@@ -58,15 +58,18 @@ const targetBytes = (t: RenderTarget) => {
 };
 
 export class Engine {
-  renderer: WebGLRenderer;
+  /** Missing only while `lost` is true because the browser has refused a picture from the start. */
+  renderer!: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   readonly quality = new AutoQuality();
   readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
   readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
   env: Environment = DAY;
-  /** The browser has taken the graphics context away. Nothing is drawn until it gives it back or `renew` gets a new one. */
+  /** The browser has taken the graphics context away or never gave one. Nothing is drawn until it comes back or `renew` gets a new one. */
   lost = false;
+  /** The screen does not show the present scene, size or quality yet. While the game is paused, it draws only when this is set. */
+  stale = true;
   onLost: () => void = () => {};
   onBack: () => void = () => {};
   /** A felled tree has just hit the ground in the picture, so its thud can come at the same moment. */
@@ -93,6 +96,8 @@ export class Engine {
   private sun = new DirectionalLight(0xffffff, 2);
   private hemi = new HemisphereLight(0xffffff, 0x888888, 1.5);
   private dirty = true;
+  /** The canvas has yet to take on the window's size and the quality level. */
+  private unfit = true;
   private refillAt = 0;
   private time = 0;
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
@@ -105,8 +110,7 @@ export class Engine {
     this.onTreeDown(x + dx * 2, z + dz * 2);
   };
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = this.open(canvas);
+  constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(this.terrain.group, this.props.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group);
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -116,8 +120,15 @@ export class Engine {
     cam.right = cam.top = 15;
     cam.near = 1;
     cam.far = 70;
-    this.readSamples();
-    this.applyQuality();
+    try {
+      this.renderer = this.open(canvas);
+      this.readSamples();
+    } catch (e) {
+      // Shown to the player as a missing picture, so a mistake in the code would otherwise go unnoticed.
+      console.error(e);
+      this.lost = true;
+    }
+    if (!this.lost) this.fit();
   }
 
   /** Throws if the browser refuses a context. */
@@ -141,7 +152,7 @@ export class Engine {
 
   private found(): void {
     this.lost = false;
-    this.renderer.domElement.style.visibility = '';
+    this.canvas.style.visibility = '';
     this.readSamples();
     this.applyQuality();
     this.onBack();
@@ -153,8 +164,7 @@ export class Engine {
    */
   renew(): boolean {
     if (!this.lost) return true;
-    const old = this.renderer;
-    const canvas = old.domElement.cloneNode() as HTMLCanvasElement;
+    const canvas = this.canvas.cloneNode() as HTMLCanvasElement;
     let next: WebGLRenderer;
     try {
       next = this.open(canvas);
@@ -168,8 +178,9 @@ export class Engine {
     // The only target the game holds on to. Everything else is uploaded again when the new renderer first meets it.
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
-    old.dispose();
-    old.domElement.replaceWith(canvas);
+    if (this.renderer) this.renderer.dispose();
+    this.canvas.replaceWith(canvas);
+    this.canvas = canvas;
     this.renderer = next;
     this.found();
     return true;
@@ -199,7 +210,7 @@ export class Engine {
       list.clear();
     }
     this.terrain.clear();
-    this.dirty = true;
+    this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
   }
@@ -209,7 +220,19 @@ export class Engine {
     return LEVELS[this.settings.quality === 'auto' ? this.quality.level : this.settings.quality]!;
   }
 
+  /** Call after a change of quality. Takes effect with the next picture. */
   applyQuality(): void {
+    this.unfit = this.stale = true;
+  }
+
+  /** Call after a change of the window's size. Takes effect with the next picture. */
+  resize(): void {
+    this.unfit = this.stale = true;
+  }
+
+  /** Changing a canvas's size wipes it, so this happens only right before drawing. Otherwise the player would see a black frame. */
+  private fit(): void {
+    this.unfit = false;
     const q = this.level;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixels));
     this.renderer.shadowMap.enabled = q.shadow > 0;
@@ -223,10 +246,6 @@ export class Engine {
     this.props.density = q.decor;
     this.particles.amount = q.particles;
     this.dirty = true;
-    this.resize();
-  }
-
-  resize(): void {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     this.renderer.setSize(w, h, false);
@@ -294,6 +313,7 @@ export class Engine {
   render(alpha: number, dt: number, target: Target | null): void {
     const sim = this.sim;
     if (!sim || this.lost) return;
+    if (this.unfit) this.fit();
     this.time += dt;
     const p = sim.state.player;
     const a = sim.area;
@@ -347,6 +367,8 @@ export class Engine {
 
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
+    // Ground arrives one piece a frame, so a paused game goes on drawing until it is all there.
+    this.stale = this.terrain.waiting;
     const info = this.renderer.info;
     this.stats.calls = info.render.calls;
     this.stats.triangles = info.render.triangles;

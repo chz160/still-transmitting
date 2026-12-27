@@ -334,6 +334,17 @@ svg {
   white-space: nowrap;
   animation: toast 1.9s both;
 }
+/* With reduced motion: the same time to read, without the slide. */
+@keyframes toast-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  75% {
+    opacity: 1;
+  }
+}
 @keyframes toast {
   0% {
     opacity: 0;
@@ -443,6 +454,10 @@ svg {
 .turn {
   z-index: 50;
 }
+/* Turning the phone does not help while there is no picture. */
+.dark {
+  z-index: 51;
+}
 .turn div {
   width: 84px;
   height: 84px;
@@ -471,9 +486,11 @@ svg {
 }
 @media (prefers-reduced-motion: reduce) {
   .turn div,
-  .btn.main svg,
-  .toast {
+  .btn.main svg {
     animation-duration: 0s;
     animation-iteration-count: 1;
+  }
+  .toast {
+    animation-name: toast-still;
   }
 }
