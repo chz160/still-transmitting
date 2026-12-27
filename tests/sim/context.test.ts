@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, WEAPON_IDS } from '../../src/data/items.ts';
 import { NODES, type NodeKind } from '../../src/data/nodes.ts';
-import { HARVEST, PLAYER } from '../../src/data/tuning.ts';
+import { COMBAT, HARVEST, PLAYER } from '../../src/data/tuning.ts';
 import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { add, count } from '../../src/sim/pack.ts';
@@ -261,7 +261,8 @@ describe('Attack', () => {
       const way = r.range(-Math.PI, Math.PI);
       const move = { x: Math.cos(way) * tilt, y: Math.sin(way) * tilt };
       run(sim, r.range(0, 0.5), () => (still(k), { move }));
-      const near = Math.hypot(k.x - p.x, k.y - p.y) < weaponStats(p.weapon).reach && canHit(sim, sim.area, p, k);
+      // Never dark while a blow would land from where the player stands, whatever would be in the way of a step.
+      const near = Math.hypot(k.x - p.x, k.y - p.y) <= weaponStats(p.weapon).reach + COMBAT.touch && canHit(sim, sim.area, p, k);
       if (pickTarget(sim)?.verb !== 'attack') {
         expect(near, `${n}`).toBe(false);
         if (canHit(sim, sim.area, p, k) && Math.hypot(k.x - p.x, k.y - p.y) < weaponStats(p.weapon).reach + 0.9) inWay++;
@@ -324,6 +325,28 @@ describe('what cannot be done', () => {
       expect(refusals(sim)).toEqual(['bagFull']);
       expect(p.act?.kind).toBe('chop');
     }
+  });
+
+  it('mentions the same heap again once the bag has had room for it', () => {
+    const sim = peaceful();
+    const p = sim.state.player;
+    const tree = alone(sim, 'pine');
+    for (let i = 0; i < 14; i++) p.pack.push({ item: 'stone', n: 30 });
+    drop(sim, p.x + (p.x - tree.x), p.y + (p.y - tree.y));
+    /** One stroke at the tree beside it. */
+    const said = () => {
+      run(sim, 1 / 30, { action: true });
+      const n = refusals(sim).length;
+      expect(p.act?.kind).toBe('chop');
+      until(sim, 2, () => p.act === null);
+      return n;
+    };
+    expect([said(), said()]).toEqual([1, 0]);
+    // Something is dropped elsewhere, and something else takes its place.
+    const last = p.pack.pop()!;
+    run(sim, 1 / 30);
+    p.pack.push(last);
+    expect([said(), said()]).toEqual([1, 0]);
   });
 
   it('says so too when the bag takes only a part', () => {
@@ -571,6 +594,33 @@ describe('trees and crates', () => {
         expect(s, `seed ${seed}`).toBeGreaterThan(0.1);
         expect(count(p.pack, 'wood')).toBeGreaterThanOrEqual(4);
       }
+    }
+  });
+
+  it.each([['a dodge', { dodge: true }], ['eating', { quick: true }]] as const)('takes a tap on Pick up during %s, for wood in the air and on the ground', (_name, start) => {
+    for (const lies of [false, true]) {
+      let tried = 0;
+      for (let wait = 0; wait < 8; wait++) {
+        const { sim, p } = felled(3);
+        add(p.pack, 14, 'berries', 1);
+        p.quick = 'berries';
+        until(sim, 1, () => p.act === null);
+        // One piece, right beside the player and still there after the dodge begins.
+        const [d] = sim.state.drops;
+        sim.state.drops.splice(1);
+        run(sim, 1 / 30, start);
+        Object.assign(d!, { x: p.x + 1.2, y: p.y, delay: lies ? 0 : 0.8 });
+        run(sim, wait / 30);
+        if (pickTarget(sim)?.verb !== 'pickup') continue;
+        const busy = p.act !== null || p.dodge !== null;
+        if (busy) tried++;
+        run(sim, 1 / 30, { action: true });
+        const name = `${lies ? 'on the ground' : 'in the air'}, tick ${wait}${busy ? ', busy' : ''}`;
+        if (!lies) expect(d!.wanted, name).toBe(true);
+        run(sim, 1);
+        expect(sim.state.drops, name).toHaveLength(0);
+      }
+      expect(tried).toBeGreaterThan(2);
     }
   });
 

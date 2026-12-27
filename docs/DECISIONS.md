@@ -42,8 +42,9 @@ Small choices made without asking. Newest last.
   mostly swallowed, so about the last 0.6 m of the offer were air. Shortening the offer instead would have taken Attack away from fights that work
   today. For the fifth of a second until the blow lands, the player cannot walk out of its reach. The step is not taken after a Kept that hops back.
 - **A press on wood that is still coming down is kept**, and the button is dimmed once everything there has been pressed for. The wood comes to hand
-  when it lands, also if the player has walked on.
-- **A full bag is mentioned once for each heap** when the button goes on to something else beside it.
+  when it lands, also if the player has walked on. Loose items can be picked up in the middle of a dodge or a meal too, so that no press on a bright
+  button is lost.
+- **A full bag is mentioned once for each heap** when the button goes on to something else beside it, and again if there has been room for it since.
 - **All lamps go into a map of the ground, instead of the nearest seven with the farthest fading out.** Fading by rank would darken a ring of equally
   distant torches, and the rules would have had to follow it. With the maps no lamp is ever left out, so the picture and `isLit` cannot disagree,
   and twenty lamps cost the shader as much as one. Lamps near each other share one direction for shading and flicker as one.

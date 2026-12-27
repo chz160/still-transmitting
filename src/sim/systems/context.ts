@@ -117,14 +117,15 @@ export function stride(sim: Sim, p: Player, foe: Point, w: ToolStats): Player | 
 
 /**
  * Whether a blow lands on someone who stands still, with the step in that goes with it. A rock or bush can be in the way of the step alone.
- * The enemy has to be in the open all the way, because the swing loses its aim as soon as something hides them.
+ * The enemy has to be in the open until the player is near enough, because the swing loses its aim as soon as something hides them.
  */
 export function lands(sim: Sim, p: Player, foe: Point, w: ToolStats): boolean {
   let at = p;
   for (let left: number = COMBAT.lunge; ; left -= STRIDE) {
     if (!canHit(sim, sim.area, at, foe)) return false;
+    if (Math.hypot(foe.x - at.x, foe.y - at.y) <= w.reach + COMBAT.touch) return true;
     const next = left > 1e-6 && stride(sim, at, foe, w);
-    if (!next) return Math.hypot(foe.x - at.x, foe.y - at.y) <= w.reach + COMBAT.touch;
+    if (!next) return false;
     at = next;
   }
 }

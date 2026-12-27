@@ -10,7 +10,10 @@ declare const window: Window & TestWindow & {
   grab(target?: Target): Shot;
   /** Brightness of a pixel as light, 0 to 1. */
   lum(s: Shot, i: number): number;
+  /** Compares the ground in the picture with the rules, every half metre around the player: which places are lit. */
+  judge(): Verdict;
 };
+interface Verdict { wrong: string[]; lit: number; dark: number }
 
 async function start(page: Page): Promise<void> {
   await holdFrames(page);
@@ -45,6 +48,34 @@ async function start(page: Page): Promise<void> {
     };
     const linear = (v: number) => (v / 255) ** 2.2;
     window.lum = ({ data }, i) => 0.21 * linear(data[i]!) + 0.72 * linear(data[i + 1]!) + 0.07 * linear(data[i + 2]!);
+    window.judge = () => {
+      const night = window.grab();
+      const { tick } = sim.state;
+      sim.state.tick = (2 * 480 + 190 - 40) * 30;
+      const day = window.grab();
+      sim.state.tick = tick;
+      const a = sim.area;
+      const seen: Verdict = { wrong: [], lit: 0, dark: 0 };
+      const [x0, y0] = [Math.round(p.x), Math.round(p.y)];
+      for (let y = y0 - 14; y < y0 + 14; y += 0.5) {
+        for (let x = x0 - 14; x < x0 + 14; x += 0.5) {
+          const h = a.height[Math.floor(y) * a.w + Math.floor(x)];
+          if (!h || h < 2) continue;
+          const at = e.camera.position.clone().set(x, h / 2, y).project(e.camera);
+          if (Math.abs(at.x) > 0.98 || Math.abs(at.y) > 0.98) continue;
+          const part = Math.min(...sim.lamps.map((l) => Math.hypot(l.x - x, l.y - y) / 6), Math.hypot(p.x - x, p.y - y) / 4);
+          // The soft edge itself is left out.
+          if (part > 0.8 && part < 1.03) continue;
+          const px = (Math.floor(((1 - at.y) / 2) * night.h) * night.w + Math.floor(((at.x + 1) / 2) * night.w)) * 4;
+          const light = window.lum(night, px) / (window.lum(day, px) + 0.01);
+          const rule = part < 1;
+          seen[rule ? 'lit' : 'dark']++;
+          // A ledge in front can hide the point, so one odd pixel says nothing; many do.
+          if (light > 0.025 !== rule) seen.wrong.push(`${x},${y}: ${light.toFixed(3)}`);
+        }
+      }
+      return seen;
+    };
     sim.state.kept.length = 0;
   });
 }
@@ -260,11 +291,8 @@ test('any number of lamps lights what the rules call lit, and nothing pops as th
       const { engine, sim } = window.__game;
       const parts = engine as unknown as { props: { group: { visible: boolean } }; actors: { visible: boolean } };
       parts.props.group.visible = parts.actors.visible = false;
-      const a = sim.area;
       const p = sim.state.player;
       const [x0, y0] = [30.5, 40.5];
-      window.scene(190, 'nothing');
-      const day = window.grab();
       window.scene(400, 'nothing', Array<'standingTorch'>(n).fill('standingTorch'));
       sim.lamps.forEach((l, i) => {
         // Two rings, so that twenty do not all shine on the same ground.
@@ -273,27 +301,8 @@ test('any number of lamps lights what the rules call lit, and nothing pops as th
         l.y = y0 + Math.sin(i * 0.7) * r;
       });
       engine.render(1, 0, null);
-      const night = window.grab();
-      // Every half metre of ground: lit in the picture or not, and what the rules say. The soft edge itself is left out.
-      const wrong: string[] = [];
-      const count = { lit: 0, dark: 0 };
-      for (let y = y0 - 14; y < y0 + 14; y += 0.5) {
-        for (let x = x0 - 14; x < x0 + 14; x += 0.5) {
-          const h = a.height[Math.floor(y) * a.w + Math.floor(x)];
-          if (!h || h < 2) continue;
-          const at = engine.camera.position.clone().set(x, h / 2, y).project(engine.camera);
-          if (Math.abs(at.x) > 0.98 || Math.abs(at.y) > 0.98) continue;
-          const part = Math.min(...sim.lamps.map((l) => Math.hypot(l.x - x, l.y - y) / 6), Math.hypot(p.x - x, p.y - y) / 4);
-          if (part > 0.8 && part < 1.03) continue;
-          const px = (Math.floor(((1 - at.y) / 2) * night.h) * night.w + Math.floor(((at.x + 1) / 2) * night.w)) * 4;
-          const light = window.lum(night, px) / (window.lum(day, px) + 0.01);
-          const rule = part < 1;
-          count[rule ? 'lit' : 'dark']++;
-          // A ledge in front can hide the point, so one odd pixel says nothing; many do.
-          if (light > 0.025 !== rule) wrong.push(`${x},${y}: ${light.toFixed(3)}`);
-        }
-      }
-      // On in steps of 5 cm with the camera held, past where all are equally far and past where the lamp maps are drawn anew.
+      const { wrong, ...count } = window.judge();
+      // On in steps of 5 cm with the camera held, past where all are equally far.
       let most = 0;
       let last: Shot | null = null;
       for (let i = 0; i < 12; i++) {
@@ -312,6 +321,50 @@ test('any number of lamps lights what the rules call lit, and nothing pops as th
     expect(seen.count.lit, `${n} lamps`).toBeGreaterThan(100);
     expect(seen.wrong.length / (seen.count.lit + seen.count.dark), `${n} lamps`).toBeLessThan(0.02);
     expect(seen.most, `${n} lamps`).toBeLessThan(0.001);
+  }
+});
+
+/**
+ * Walks across the whole island: from where to where along one axis, the place on the other one, the lamps on the way, and from where on to look.
+ * A single lamp is far outside the lamp maps when it is first told of, and nothing but the walk itself has them drawn anew after that.
+ */
+const WALKS = [
+  { name: 'south to a lamp', along: 'y', from: 17, to: 42, across: 28.5, lamps: [44.5], look: 33 },
+  { name: 'east to a lamp', along: 'x', from: 13, to: 38, across: 33.5, lamps: [40.5], look: 29 },
+  { name: 'past a row of them', along: 'y', from: 17, to: 42, across: 28.5, lamps: [14, 21, 28, 35, 42], look: 38 },
+] as const;
+
+test('a lamp far away lights up as the player walks up to it, and a row of them on the way', async ({ page }) => {
+  test.setTimeout(240_000);
+  await start(page);
+  for (const walk of WALKS) {
+    const seen = await page.evaluate(({ along, from, to, across, lamps, look }) => {
+      const { engine, sim } = window.__game;
+      const parts = engine as unknown as { props: { group: { visible: boolean } }; actors: { visible: boolean } };
+      parts.props.group.visible = parts.actors.visible = false;
+      const p = sim.state.player;
+      const spot = (at: number) => (along === 'x' ? { x: at, y: across } : { x: across, y: at });
+      const go = (at: number) => Object.assign(p, spot(at), { prevX: spot(at).x, prevY: spot(at).y });
+      window.scene(400, 'nothing');
+      go(from);
+      sim.lamps = lamps.map((at) => ({ kind: 'standingTorch', area: 'test', ...spot(at) }));
+      const out: (Verdict & { at: number })[] = [];
+      for (let at = from as number; at <= to; at++) {
+        go(at);
+        engine.render(1, 1, null);
+        if (at >= look) out.push({ at, ...window.judge() });
+      }
+      return out;
+    }, walk);
+    for (const s of seen) {
+      const where = `${walk.name}, at ${s.at}`;
+      console.log(`${where}: ${s.lit} places lit, ${s.dark} dark, ${s.wrong.length} wrong ${s.wrong.slice(0, 4).join(' ')}`);
+      // More than the player's own eyes show.
+      expect(s.lit, where).toBeGreaterThan(200);
+      expect(s.dark, where).toBeGreaterThan(200);
+      expect(s.wrong.length / (s.lit + s.dark), where).toBeLessThan(0.02);
+    }
+    expect(seen).toHaveLength(walk.to - walk.look + 1);
   }
 });
 

@@ -1,7 +1,7 @@
 import type { ItemId } from '../../data/items.ts';
 import { DT, PICKUP } from '../../data/tuning.ts';
 import { canStand } from '../move.ts';
-import { add, packSize } from '../pack.ts';
+import { add, fits, packSize } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Drop } from '../types.ts';
 import { heightAt } from '../world/area.ts';
@@ -41,6 +41,8 @@ export function collect(sim: Sim, d: Drop): boolean {
 export function stepDrops(sim: Sim): void {
   const p = sim.state.player;
   for (const d of [...sim.state.drops]) {
+    // There has been room for it since, so if it has to stay behind again, that is worth saying again.
+    if (d.left && fits(p.pack, packSize(p), d.item, d.wear)) delete d.left;
     if (d.delay > 0) {
       d.delay = Math.max(0, d.delay - DT);
       if (d.delay > 0 || !d.wanted) continue;

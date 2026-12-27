@@ -25,16 +25,17 @@ export function stepPlayer(sim: Sim, input: Input): void {
   if (input.dodge) startDodge(sim, input);
   if (input.quick && p.quick) startUse(sim, p.quick);
   if (!input.action) p.striking = false;
-  if (p.dodge) stepDodge(sim, p);
-  else {
+  if (p.dodge) {
+    if (input.action) grab(sim, pickTarget(sim));
+    stepDodge(sim, p);
+  } else {
     const job = jobOf(p);
     let foe: Kept | null = null;
     if (p.act) foe = stepAct(sim, p);
     if (input.action) {
       const t = pickTarget(sim, job);
       if (!p.act) foe = startAct(sim, t);
-      // The stroke that felled the tree is still being finished. A press in that moment counts too.
-      else if (p.act.done) note(t);
+      else grab(sim, t);
     }
     const from = { x: p.x, y: p.y };
     walk(sim, p, input);
@@ -140,7 +141,8 @@ function stepIn(sim: Sim, p: Player, foe: Kept, from: Point): void {
   const w = weaponStats(p.act.weapon);
   const was = { ...p, ...from };
   if (!lands(sim, was, foe, w)) return;
-  const to = stride(sim, was, foe, w) ?? (lands(sim, p, foe, w) ? p : was);
+  // Not a step that would put something in between, if the blow lands without it.
+  const to = [stride(sim, was, foe, w), p, was].find((at) => at && lands(sim, at, foe, w))!;
   p.x = to.x;
   p.y = to.y;
 }
@@ -157,6 +159,11 @@ function note(t: Target | null): boolean {
   if (t?.verb !== 'pickup' || t.obstacle || t.drop.delay <= 0) return false;
   t.drop.wanted = true;
   return true;
+}
+
+/** A hand is free for a loose item even in the middle of something else: the last stroke at a tree, a dodge or a meal. No press on it is lost. */
+function grab(sim: Sim, t: Target | null): void {
+  if (t?.verb === 'pickup' && !t.obstacle && !note(t)) collect(sim, t.drop);
 }
 
 /** Returns whom a blow is meant for, if this starts one that has to come close. */
