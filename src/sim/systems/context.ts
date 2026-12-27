@@ -19,9 +19,10 @@ export type Target = Common &
 
 /**
  * Lower goes first (GAME_DESIGN section 4). `job` is work already begun: only a threat interrupts it. Story and building have their place
- * here before they exist. Things that cannot be done come last.
+ * here before they exist. `landing` is a loose item that cannot be taken for another moment: it holds the button, or a thumb that stays down
+ * after a tree falls would be on the next tree before the wood is there. Things that cannot be done come last.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, open: 4, build: 5, harvest: 6, obstacle: 7 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, open: 5, build: 6, harvest: 7, obstacle: 8 };
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
@@ -74,7 +75,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
     const now = aimAt(target)!;
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
-    if (p.striking && rank > RANK.pickup) return;
+    if (p.striking && rank > RANK.landing) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
     const score = first * 100 + dist + off * TARGET.facing - (kept ? TARGET.keep : 0);
@@ -102,9 +103,9 @@ function looseItems(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
-    if (drop.area !== p.area || drop.delay > 0 || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim.area, p, drop)) continue;
+    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim.area, p, drop)) continue;
     const full = !fits(p.pack, packSize(p), drop.item, drop.wear);
-    offer(RANK.pickup, d, d - PICKUP.buttonRadius, { verb: 'pickup', x: drop.x, y: drop.y, drop, ...(full && { obstacle: 'bagFull' }) });
+    offer(drop.delay > 0 ? RANK.landing : RANK.pickup, d, d - PICKUP.buttonRadius, { verb: 'pickup', x: drop.x, y: drop.y, drop, ...(full && { obstacle: 'bagFull' }) });
   }
 }
 
@@ -154,6 +155,12 @@ function inArmsWay(a: Area, from: Spot, to: Spot): boolean {
   const start = heightAt(a, Math.floor(from.x), Math.floor(from.y));
   let h = start;
   return along(a, from, to, (x, y, rise) => Math.abs((h += rise) - start) <= HARVEST.rise && !wallAt(a, x, y));
+}
+
+/** Whether something that lies there could be picked up from where the player stands. */
+export function atHand(sim: Sim, x: number, y: number): boolean {
+  const p = sim.state.player;
+  return Math.hypot(x - p.x, y - p.y) < PICKUP.buttonRadius && inArmsWay(sim.area, p, { x, y });
 }
 
 /** Whether an arrow would get there. The rules are those of `stepArrows`: it clears a small rise, any drop, and nothing solid. */

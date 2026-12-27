@@ -89,6 +89,29 @@ describe('what the button chooses', () => {
     expect(pickTarget(sim)?.verb).toBe('pickup');
   });
 
+  it('opens a crate before it chops, mines or gathers what is nearer and straight ahead', () => {
+    const sim = peaceful();
+    const p = sim.state.player;
+    add(p.pack, 14, 'stonePick', 1);
+    const [a, b] = between(sim);
+    p.facing = Math.atan2(a.y - p.y, a.x - p.x);
+    p.x += (a.x - p.x) * 0.2;
+    p.y += (a.y - p.y) * 0.2;
+    // The map is shared by every game, so it is put back.
+    const was = [a.kind, b.kind] as const;
+    try {
+      for (const kind of ['pine', 'boulder', 'fern', 'driftwood'] as const) {
+        a.kind = kind;
+        b.kind = was[1];
+        expect(nodeOf(sim), kind).toBe(a.tile);
+        b.kind = 'crate';
+        expect(pickTarget(sim), kind).toMatchObject({ verb: 'open', node: b.tile });
+      }
+    } finally {
+      [a.kind, b.kind] = was;
+    }
+  });
+
   it('takes the nearer of two trees, and turning toward the other one selects that', () => {
     const sim = peaceful();
     const [a, b] = between(sim);
@@ -318,14 +341,16 @@ describe('under a thumb', () => {
           sim.step(input);
           continue;
         }
-        const bag = count(p.pack, 'wood') + p.pack.length;
+        // It is the same object that the tick counts down.
+        const landing = shown?.verb === 'pickup' && shown.drop.delay > 0;
         sim.step(input);
         if (!free || !input.action) continue;
         acts++;
         const act = p.act as typeof p.act;
         if (!shown) expect(act).toBeNull();
         else if (shown.obstacle) expect(sim.events).toContainEqual({ type: 'refused', why: shown.obstacle });
-        else if (shown.verb === 'pickup') expect(sim.events.some((e) => e.type === 'pickup' && e.item === shown.drop.item), `${bag}`).toBe(true);
+        else if (landing) expect(act).toBeNull();
+        else if (shown.verb === 'pickup') expect(sim.events.some((e) => e.type === 'pickup' && e.item === shown.drop.item)).toBe(true);
         else if (act) {
           expect(act.kind).toBe(shown.verb);
           if ('node' in act && 'node' in shown) expect(act.node).toBe(shown.node);
@@ -365,6 +390,36 @@ describe('trees and crates', () => {
       expect(count(p.pack, 'wood')).toBeGreaterThanOrEqual(3);
       expect(sim.state.drops).toHaveLength(0);
     }
+  });
+
+  it('gives the wood of every tree in the forest to a thumb that stays down, before the next tree', () => {
+    const ref = peaceful();
+    const trees = ref.area.nodes.filter((n) => NODES[n.kind].harvest === 'chop');
+    const next = (sim: Sim, n: MapNode) =>
+      trees.some((o) => o !== n && Math.hypot(o.x - sim.state.player.x, o.y - sim.state.player.y) - NODES[o.kind].radius < HARVEST.reach);
+    let tried = 0;
+    for (const axe of [false, true]) {
+      for (const n of trees) {
+        const sim = newGame({ seed: n.tile, peaceful: true });
+        const p = sim.state.player;
+        // At arm's length, where wood on the far side of the trunk would be out of reach.
+        const d = NODES[n.kind].radius + (n.tile % 2 ? 0.65 : HARVEST.reach - 0.1);
+        const from = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).find((ang) => stand(sim, n.x + Math.cos(ang) * d, n.y + Math.sin(ang) * d, ang + Math.PI) && nodeOf(sim) === n.tile && next(sim, n));
+        if (from === undefined) continue;
+        tried++;
+        if (axe) add(p.pack, 14, 'stoneAxe', 1);
+        expect(until(sim, 25, (s) => s.nodeOn(s.area, n.tile) === null, () => ({ action: true })), `${n.tile}`).toBeGreaterThan(0);
+        // The button says so while the trunk is still on its way down.
+        expect(pickTarget(sim), `${n.tile}`).toMatchObject({ verb: 'pickup' });
+        const s = until(sim, HARVEST.woodDelay + 0.5, (o) => !o.state.drops.length, () => ({ action: true }));
+        // All of it, but not before it is down.
+        expect(s, `${n.tile}`).toBeGreaterThan(HARVEST.woodDelay - 0.1);
+        expect(count(p.pack, 'wood')).toBeGreaterThanOrEqual(3);
+        // Then the next one, perhaps after a fern that is closer.
+        expect(until(sim, 5, (o) => o.events.some((e) => e.type === 'nodeHit'), () => ({ action: true })), `${n.tile}`).toBeGreaterThan(0);
+      }
+    }
+    expect(tried).toBeGreaterThan(120);
   });
 
   it('opens a crate in one go, shows that at once, and hands over what was in it', () => {

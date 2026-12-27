@@ -7,7 +7,7 @@ import type { Sim } from '../sim.ts';
 import type { Input, Player } from '../types.ts';
 import { G, groundAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
-import { aimAt, bestTool, jobOf, pickTarget, readyWeapon, weaponStats, type Target } from './context.ts';
+import { aimAt, atHand, bestTool, jobOf, pickTarget, readyWeapon, weaponStats, type Target } from './context.ts';
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
@@ -129,6 +129,8 @@ function startAct(sim: Sim, t: Target | null): void {
     sim.emit({ type: 'refused', why: t.obstacle });
     return;
   }
+  // Still in the air. A held button takes it as soon as it is down.
+  if (t.verb === 'pickup' && t.drop.delay > 0) return;
   const tired = p.stamina <= 0 ? STAMINA.tiredSwing : 1;
   p.facing = Math.atan2(t.y - p.y, t.x - p.x);
   switch (t.verb) {
@@ -230,7 +232,7 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
   for (const drop of def.drops) {
     if (drop.chance !== undefined && !sim.rng.chance(drop.chance)) continue;
     const total = sim.rng.int(drop.min, drop.max);
-    if (total > 0) spill(sim, a.id, n.x, n.y, drop.item, total, job === 'chop' ? HARVEST.woodDelay : HARVEST.dropDelay);
+    if (total > 0) spill(sim, a.id, n.x, n.y, drop.item, total, job === 'chop' ? HARVEST.woodDelay : HARVEST.dropDelay, undefined, (x, y) => atHand(sim, x, y));
   }
 }
 

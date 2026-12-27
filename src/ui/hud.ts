@@ -7,7 +7,7 @@ import type { Obstacle, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { icon, type IconName } from './icons.ts';
 
-/** How far a hint in the same words is held back, in ms: a held button would repeat it every tick. */
+/** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
 
 const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open' };
@@ -63,7 +63,8 @@ export class Hud {
   private live: { el: HTMLElement; until: number }[] = [];
   private verb = 'none';
   private obstacle: Obstacle | undefined;
-  private refused = { why: '', at: -REPEAT };
+  /** `now` is what the last tick refused. A held button is refused every tick, and hears it once. */
+  private refused = { now: '', why: '', at: -REPEAT };
 
   private q(sel: string): HTMLElement {
     return this.root.querySelector(sel)!;
@@ -128,12 +129,13 @@ export class Hud {
       if (e.type === 'refused') this.refuse(e.why);
       if (e.type === 'playerHurt') this.hurtLevel = 1;
     }
+    this.refused.now = events.find((e) => e.type === 'refused')?.why ?? '';
   }
 
   private refuse(why: Obstacle): void {
     const now = performance.now();
-    if (why === this.refused.why && now - this.refused.at < REPEAT) return;
-    this.refused = { why, at: now };
+    if (why === this.refused.now || (why === this.refused.why && now - this.refused.at < REPEAT)) return;
+    this.refused = { now: why, why, at: now };
     this.toast(REFUSALS[why]);
   }
 

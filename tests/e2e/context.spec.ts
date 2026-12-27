@@ -25,6 +25,8 @@ interface Inside {
 }
 declare const window: Window & TestWindow & {
   __in: Inside;
+  /** Messages shown. */
+  __said: string[];
   /** Vibrations asked for. */
   __buzz: (number | number[])[];
   /** Puts the player beside a lone node of a kind, with everything else gone, and returns its tile. */
@@ -148,48 +150,138 @@ test('the button changes its picture and name with the target', async ({ page })
   expect(new Set(drawings).size).toBe(drawings.length);
 });
 
+/** Measures what the marker adds to the picture, by taking it away. */
+async function mark(page: Page) {
+  await page.evaluate(() => window.__still(8));
+  const on = await picture(page);
+  await page.evaluate(() => {
+    window.__in.engine.marker.group.visible = false;
+    window.__still(1, 0);
+  });
+  const off = await picture(page);
+  await page.evaluate(() => (window.__in.engine.marker.group.visible = true));
+  return page.evaluate(async (pair) => {
+    const [x, y] = await Promise.all(pair.map(async (s) => {
+      const map = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
+      const c = new OffscreenCanvas(map.width, map.height).getContext('2d')!;
+      c.drawImage(map, 0, 0);
+      return c.getImageData(0, 0, map.width, map.height);
+    }));
+    const { width: w, height: h, data } = x!;
+    const light = (d: Uint8ClampedArray, i: number) => d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11;
+    let [bright, dark, far] = [0, 0, 0];
+    const red: { x: number; y: number }[] = [];
+    const seen = new Uint8Array(w * h);
+    for (let n = 0; n < w * h; n++) {
+      const i = n * 4;
+      const [px, py] = [n % w, Math.floor(n / w)];
+      // Anything that the marker touched clearly.
+      if ([0, 1, 2].some((k) => Math.abs(data[i + k]! - y!.data[i + k]!) > 24)) seen[n] = 1;
+      if (Math.abs(light(data, i) - light(y!.data, i)) < 8) continue;
+      const v = light(data, i);
+      if (v > 215) bright++;
+      if (v < 60) dark++;
+      if (data[i]! > 200 && data[i + 2]! < 120 && data[i]! - y!.data[i + 1]! > 60) red.push({ x: px, y: py });
+      if (Math.hypot(px - w / 2, py - h / 2) > 170) far++;
+    }
+    // Paint poured in at a corner of the screen gets everywhere except inside an unbroken line.
+    let inside = seen.length - seen.reduce((a, b) => a + b, 0);
+    const todo = [0];
+    seen[0] = 1;
+    while (todo.length) {
+      const n = todo.pop()!;
+      inside--;
+      const px = n % w;
+      for (const m of [px > 0 ? n - 1 : -1, px < w - 1 ? n + 1 : -1, n - w, n + w]) {
+        if (m < 0 || m >= seen.length || seen[m]) continue;
+        seen[m] = 1;
+        todo.push(m);
+      }
+    }
+    return { bright, dark, far, inside, red };
+  }, [on.toString('base64'), off.toString('base64')]);
+}
+
+/** Puts the forest back around the player and holds the button on one node. */
+const forest = (page: Page, tile: number) =>
+  page.evaluate((t) => {
+    const { sim, engine } = window.__game;
+    sim.state.nodes = {};
+    sim.state.player.aim = { on: 'node', id: t };
+    (engine as unknown as { dirty: boolean }).dirty = true;
+  }, tile);
+
 test('the target is ringed in light and dark, on pale sand and among dark trees', async ({ page }) => {
   await start(page);
   for (const kind of ['pine', 'crate', 'driftwood', 'stones'] as const) {
-    await page.evaluate((k) => {
-      window.__beside(k, k === 'pine' ? 0 : Math.PI / 2);
-      if (k === 'pine') {
-        // A real forest around it.
-        window.__game.sim.state.nodes = {};
-        (window.__game.engine as unknown as { dirty: boolean }).dirty = true;
-      }
-      window.__still(8);
-    }, kind);
-    const on = await picture(page);
-    await page.evaluate(() => {
-      window.__in.engine.marker.group.visible = false;
-      window.__still(1, 0);
-    });
-    const off = await picture(page);
-    await page.evaluate(() => (window.__in.engine.marker.group.visible = true));
-    const ring = await page.evaluate(async (pair) => {
-      const [x, y] = await Promise.all(pair.map(async (s) => {
-        const map = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
-        const c = new OffscreenCanvas(map.width, map.height).getContext('2d')!;
-        c.drawImage(map, 0, 0);
-        return c.getImageData(0, 0, map.width, map.height);
-      }));
-      const light = (d: Uint8ClampedArray, i: number) => d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11;
-      let [bright, dark, far] = [0, 0, 0];
-      for (let i = 0; i < x!.data.length; i += 4) {
-        if (Math.abs(light(x!.data, i) - light(y!.data, i)) < 8) continue;
-        const v = light(x!.data, i);
-        if (v > 215) bright++;
-        if (v < 60) dark++;
-        const [px, py] = [(i / 4) % x!.width, Math.floor(i / 4 / x!.width)];
-        if (Math.hypot(px - x!.width / 2, py - x!.height / 2) > 170) far++;
-      }
-      return { bright, dark, far };
-    }, [on.toString('base64'), off.toString('base64')]);
+    const tile = await page.evaluate((k) => window.__beside(k, k === 'pine' ? 0 : Math.PI / 2), kind);
+    if (kind === 'pine') await forest(page, tile);
+    const ring = await mark(page);
     // Both lines are really there, and nothing else on the screen changes.
     expect(ring.bright, kind).toBeGreaterThan(kind === 'stones' ? 25 : 60);
     expect(ring.dark, kind).toBeGreaterThan(kind === 'stones' ? 10 : 25);
     expect(ring.far, kind).toBe(0);
+  }
+});
+
+test('the ring around a tree is whole in a forest, from whichever side', async ({ page }) => {
+  await start(page);
+  for (const side of [1, 3, 5, 7]) {
+    // The camera looks from between two of these, so the tree is behind the player, beside, and in front, where it is cut away.
+    const tile = await page.evaluate((k) => window.__beside('pine', (k * Math.PI) / 4), side);
+    await forest(page, tile);
+    const ring = await mark(page);
+    expect(ring.inside, `side ${side}`).toBeGreaterThan(4000);
+    expect(ring.far, `side ${side}`).toBe(0);
+  }
+});
+
+/** Stands to the left of a tree, and says where things are on the ground that lie `away` metres behind the tree and `right` of it, as seen on the screen. */
+const besideTree = (page: Page, away: number, right: number) =>
+  page.evaluate(([a, r]) => {
+    const { sim, engine } = window.__game;
+    const [sin, cos] = [Math.sin(engine.cameraYaw), Math.cos(engine.cameraYaw)];
+    const tile = window.__beside('pine', Math.atan2(sin, -cos));
+    const n = sim.area.nodes.find((o) => o.tile === tile)!;
+    return { tile, x: n.x - sin * a! + cos * r!, y: n.y - cos * a! - sin * r! };
+  }, [away, right]);
+
+test('a loose item is ringed, also behind a tree', async ({ page }) => {
+  await start(page);
+  for (const hidden of [false, true]) {
+    const at = await besideTree(page, hidden ? 0.7 : -0.9, hidden ? 0.45 : 0);
+    if (hidden) await forest(page, at.tile);
+    await page.evaluate(({ x, y }) => (window.__game.sim.state.drops = [{ id: 900, area: 'test', x, y, item: 'wood', n: 2, delay: 0 }]), at);
+    const ring = await mark(page);
+    expect(await face(page)).toMatchObject({ verb: 'pickup' });
+    expect(ring.inside, `hidden: ${hidden}`).toBeGreaterThan(120);
+    expect(ring.inside, `hidden: ${hidden}`).toBeLessThan(2000);
+    expect(ring.bright, `hidden: ${hidden}`).toBeGreaterThan(60);
+    expect(ring.far, `hidden: ${hidden}`).toBe(0);
+  }
+});
+
+test('an enemy stands in red brackets, also behind the player', async ({ page }) => {
+  await start(page);
+  for (const hidden of [false, true]) {
+    const at = await besideTree(page, hidden ? 1.2 : -1, hidden ? -0.8 : 0.2);
+    if (hidden) await forest(page, at.tile);
+    await page.evaluate(({ x, y }) => {
+      const foe: Kept = {
+        id: 901, area: 'test', type: 'watcher', x, y, prevX: x, prevY: y, facing: Math.PI, vx: 0, vy: 0, hp: 45, mode: 'circle', t: 0, until: 9, next: 'circle',
+        spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0,
+      };
+      window.__game.sim.state.kept = [foe];
+    }, at);
+    const { red, far } = await mark(page);
+    expect(await face(page)).toMatchObject({ verb: 'attack' });
+    expect(far).toBe(0);
+    expect(red.length, `hidden: ${hidden}`).toBeGreaterThan(60);
+    // All four corners: right, left, below and above on the screen.
+    const mid = { x: red.reduce((a, r) => a + r.x, 0) / red.length, y: red.reduce((a, r) => a + r.y, 0) / red.length };
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      expect(red.filter((r) => (r.x - mid.x) * dx + (r.y - mid.y) * dy > 10).length, `hidden: ${hidden}, corner ${dx}, ${dy}`).toBeGreaterThan(8);
+    }
   }
 });
 
@@ -266,6 +358,8 @@ test('a held thumb shakes the tree with every stroke, fells it and gathers the w
     return false;
   });
   expect(fell).toBe(true);
+  // The wood is on its way down, and that is what the thumb is on now.
+  expect(await face(page)).toMatchObject({ verb: 'pickup' });
   await up();
   const thud = () => page.evaluate(() => ({ thud: window.__in.sound.log.includes('thud'), buzz: window.__buzz.length, falling: window.__in.engine.props.falling.length }));
   const before = await thud();
@@ -330,10 +424,32 @@ test('says once why nothing happens, however long the thumb stays down', async (
     // No drawing: this is about words, and they must not have faded by the time that they are read.
     window.__game.engine.render = () => {};
     window.__still(1);
+    window.__said = [];
+    const { hud } = window.__game;
+    const toast = hud.toast.bind(hud);
+    hud.toast = (text) => {
+      window.__said.push(text);
+      toast(text);
+    };
   });
+  // Half a minute, on the clock that the messages go by.
+  const hold = () =>
+    page.evaluate(() => {
+      const start = performance.now();
+      for (let s = 1; s <= 30; s++) {
+        performance.now = () => start + s * 1000;
+        window.__tick(3);
+      }
+      return window.__said;
+    });
   const up = await press(page);
-  await page.evaluate(() => window.__tick(30));
-  await expect(page.locator('.toast')).toHaveText(['You need a pick']);
+  expect(await hold()).toEqual(['You need a pick']);
+  await expect(page.locator('.toast')).toHaveText('You need a pick');
   await up();
+  await page.evaluate(() => window.__tick(1));
+  // A new press asks again.
+  const again = await press(page);
+  expect(await hold()).toEqual(['You need a pick', 'You need a pick']);
+  await again();
 });
 

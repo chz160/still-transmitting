@@ -19,7 +19,10 @@ Small choices made without asking. Newest last.
   A page stays up until the picture is back, and only a tap starts the world again. The browser may never give the context back (Chromium refuses
   after a second graphics crash within about two minutes), so the game also tries a new canvas for the same game every five seconds.
 - **Work under way keeps the context button.** A held chop goes on until the tree is down, even if loose wood lies closer by then; only a threat
-  interrupts it. And a hold that began as a blow never turns into chopping when the enemy hops back: the thumb has to come up first.
+  interrupts it. Wood that is still coming down with the trunk already holds the button, so a held thumb collects it before it starts on the
+  next tree, and it always lands where the player can reach it. And a hold that began as a blow never turns into chopping when the enemy hops
+  back: the thumb has to come up first.
 - **The target gets a light and dark line around it** instead of brackets on the ground, which were lost on sand and did not say which of two
-  trees. People keep the brackets. It needs a stencil buffer, which shares the four bytes that depth already had.
+  trees. It is drawn over everything, also over the player: in a forest something nearly always stands in front of what lies at the player's
+  feet, and a line with gaps reads as noise. People keep the brackets. It needs a stencil buffer, which shares the four bytes that depth already had.
 - **What cannot be done comes last and says why**: loose items with a full bag, rock without a pick. The button is dimmed and a tap explains.

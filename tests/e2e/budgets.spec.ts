@@ -83,10 +83,14 @@ async function worstScene(page: Page) {
     // Enough bursts to fill every particle slot.
     engine.onEvents(Array.from({ length: 40 }, () => ({ type: 'keptHit' as const, id: 900, x: p.x + 1, y: p.y, dx: 1, dy: 0, damage: 1, dead: true })));
 
-    gl.calls = gl.triangles = 0;
-    engine.render(1, 0.03, target);
-    engine.readMemory();
-    return { views, best, calls: gl.calls, triangles: gl.triangles, stats: { ...engine.stats } };
+    // The mark under an enemy is a few boxes. The line around a tree is that tree many times over.
+    const pine = area.nodes.filter((n) => n.kind === 'pine' && !near.includes(n)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]!;
+    const [foe, tree] = ([target, { verb: 'chop', node: pine.tile, kind: 'pine', x: pine.x, y: pine.y }] as Target[]).map((t) => {
+      gl.calls = gl.triangles = 0;
+      engine.render(1, 0.001, t);
+      return { calls: gl.calls, triangles: gl.triangles, stats: { ...engine.stats } };
+    });
+    return { views, best, ...tree!, ring: tree!.triangles - foe!.triangles };
   });
 }
 
@@ -108,7 +112,8 @@ const pixels = (page: Page) =>
 test('the heaviest scene stays inside the triangle budget', async ({ page }) => {
   await start(page);
   const s = await worstScene(page);
-  console.log(`${s.views} views tried; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} with a raid`);
+  console.log(`${s.views} views tried; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} with a raid, of which ${s.ring} around the target`);
+  expect(s.ring).toBeGreaterThan(1000);
   expect(s.triangles).toBeGreaterThan(s.best.triangles);
   // The readout must tell the truth.
   expect(s.stats.triangles).toBe(s.triangles);

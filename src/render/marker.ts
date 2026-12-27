@@ -1,9 +1,8 @@
 import {
-  AlwaysStencilFunc, BoxGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NotEqualStencilFunc, ReplaceStencilOp,
-  Vector2, type BufferGeometry, type Object3D,
+  AlwaysStencilFunc, BoxGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector2,
+  type BufferGeometry, type Object3D,
 } from 'three';
 import type { Target } from '../sim/systems/context.ts';
-import { patch } from './lighting.ts';
 
 /** Light inside dark, so that one of the two stands out on any ground: dark trees, pale sand, foam. */
 const DARK = 0x14201c;
@@ -39,13 +38,13 @@ export class TargetMarker {
       transparent: true, colorWrite: false, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp,
     }),
   );
-  private line: InstancedMesh<BufferGeometry, MeshLambertMaterial>;
+  private line: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
   private uniforms = { uPixel: { value: new Vector2() }, uWide: { value: new Vector2() }, uLight: { value: new Color(LIGHT) }, uDark: { value: new Color(DARK) } };
   private on = '';
   private age = 0;
 
   constructor() {
-    this.line = new InstancedMesh<BufferGeometry, MeshLambertMaterial>(undefined, this.lineMaterial(), COPIES * 2);
+    this.line = new InstancedMesh<BufferGeometry, MeshBasicMaterial>(undefined, this.lineMaterial(), COPIES * 2);
     // After the world and its water, in this order.
     this.inside.renderOrder = 3;
     this.line.renderOrder = 4;
@@ -59,12 +58,13 @@ export class TargetMarker {
     this.buildBrackets();
   }
 
-  /** The model drawn flat, each copy pushed a little to one side on the screen. It is cut away with the scene, or it would fill the holes. */
-  private lineMaterial(): MeshLambertMaterial {
-    const mat = patch(new MeshLambertMaterial({ transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: NotEqualStencilFunc }));
-    const lit = mat.onBeforeCompile;
-    mat.onBeforeCompile = (shader, renderer) => {
-      lit(shader, renderer);
+  /**
+   * The model drawn flat, each copy pushed a little to one side on the screen. Whatever stands in front, and the hole that opens around the
+   * player, leave the line whole: in a forest there is nearly always a branch over what lies at the player's feet.
+   */
+  private lineMaterial(): MeshBasicMaterial {
+    const mat = new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: NotEqualStencilFunc });
+    mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nuniform vec2 uPixel;\nuniform vec2 uWide;\nvarying float vInner;')
