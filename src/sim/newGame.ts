@@ -1,0 +1,38 @@
+import { PLAYER } from '../data/tuning.ts';
+import { Rng } from './rng.ts';
+import { Sim } from './sim.ts';
+import type { AreaId, GameState } from './types.ts';
+import { getArea } from './world/world.ts';
+import { spawnKept } from './systems/kept.ts';
+
+export const SAVE_VERSION = 1;
+
+export interface NewGameOptions {
+  seed: number;
+  area?: AreaId;
+  /** Starts with no enemies, for tests. */
+  peaceful?: boolean;
+}
+
+export function newGame({ seed, area = 'test', peaceful = false }: NewGameOptions): Sim {
+  const at = getArea(area).spawn;
+  const state: GameState = {
+    v: SAVE_VERSION,
+    seed,
+    rng: Rng.seeded(seed).s,
+    tick: 0,
+    nextId: 2,
+    player: {
+      id: 1, area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, facing: -Math.PI / 2, vx: 0, vy: 0,
+      name: 'Survivor', hp: PLAYER.maxHealth, stamina: PLAYER.maxStamina, rest: 9, act: null, dodge: null, dodgeCd: 0, grace: 0,
+      sinceHurt: 99, noise: 0, pack: [], weapon: null, quick: null, defeated: false,
+    },
+    kept: [],
+    drops: [],
+    arrows: [],
+    nodes: {},
+  };
+  const sim = new Sim(state);
+  if (!peaceful && area === 'test') spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
+  return sim;
+}
