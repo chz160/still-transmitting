@@ -3,27 +3,24 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Target } from '../../src/sim/systems/context.ts';
 import type { Kept } from '../../src/sim/types.ts';
 import { LEVELS } from '../../src/render/quality.ts';
-import { countGl, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
 const MB = 2 ** 20;
 
 // As dense as a real phone's screen, since memory depends on it.
 test.use({ deviceScaleFactor: 3 });
-// Software rendering on a busy machine is slow.
-test.describe.configure({ timeout: 180_000 });
 
 declare const window: Window & TestWindow;
 
 async function start(page: Page): Promise<void> {
-  await countGl(page);
+  await countGl(page, false);
+  await holdFrames(page);
   await page.goto('/');
-  // Paused, so that only the frames drawn by a test count.
   await page.evaluate(() => {
     const g = window.__game;
     g.play();
     g.pause();
-    (document.querySelector('.page.veil') as HTMLElement).style.visibility = 'hidden';
   });
 }
 
@@ -46,7 +43,6 @@ async function worstScene(page: Page) {
       for (let i = 0; i < 10; i++) engine.render(1, 10, null);
     };
 
-    gl.skip = true;
     let best = { triangles: 0, x: 0, y: 0, turn: 0 };
     let views = 0;
     for (let y = 1; y < area.h; y += 2) {
@@ -87,7 +83,6 @@ async function worstScene(page: Page) {
     // Enough bursts to fill every particle slot.
     engine.onEvents(Array.from({ length: 40 }, () => ({ type: 'keptHit' as const, id: 900, x: p.x + 1, y: p.y, dx: 1, dy: 0, damage: 1, dead: true })));
 
-    gl.skip = false;
     gl.calls = gl.triangles = 0;
     engine.render(1, 0.03, target);
     engine.readMemory();
@@ -124,7 +119,6 @@ test('the heaviest scene stays inside the draw call budget', async ({ page }) =>
   await start(page);
   const s = await worstScene(page);
   console.log(`${s.calls} draw calls`);
-  await page.screenshot({ path: test.info().outputPath('worst.png') });
   expect(s.stats.calls).toBe(s.calls);
   expect(s.calls).toBeGreaterThan(50);
   expect(s.calls).toBeLessThanOrEqual(budgets.drawCalls);
@@ -179,7 +173,6 @@ test('each quality level changes resolution, shadows, view distance and particle
   const seen = await page.evaluate(() => {
     const { sim, engine } = window.__game;
     const p = sim.state.player;
-    window.__gl.skip = true;
     return [0, 1, 2, 3].map((q) => {
       engine.settings.quality = q;
       engine.applyQuality();
@@ -206,20 +199,19 @@ test('each quality level changes resolution, shadows, view distance and particle
 });
 
 test('late frames lower the quality while playing', async ({ page }) => {
+  await countGl(page, false);
   // Frame times are made up, because the speed of a test machine says nothing about a phone.
-  await page.addInitScript(() => {
-    const real = window.requestAnimationFrame.bind(window);
-    let now = 0;
-    window.requestAnimationFrame = (f) => real(() => f((now += 100)));
-  });
+  await holdFrames(page);
   await page.goto('/');
   const look = () => page.evaluate(() => ({ level: window.__game.engine.level.name, width: window.__game.engine.renderer.domElement.width, shadow: window.__game.engine.renderer.shadowMap.enabled }));
   await page.getByRole('button', { name: 'Play' }).click();
   expect(await look()).toEqual({ level: 'medium', width: 1372, shadow: true });
-  await expect.poll(look, { timeout: 60_000 }).toEqual({ level: 'lowest', width: 915, shadow: false });
+  await page.evaluate(() => window.__frames(100, 100));
+  expect(await look()).toEqual({ level: 'lowest', width: 915, shadow: false });
 });
 
 test('the readout shows the numbers a playtester should report', async ({ page }) => {
+  await countGl(page, false);
   await page.goto('/');
   const readout = page.locator('.readout');
   await page.getByRole('button', { name: 'Play' }).click();

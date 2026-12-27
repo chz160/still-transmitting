@@ -1,10 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { compare, countGl, type TestWindow } from '../helpers/page.ts';
+import { compare, countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
-// Software rendering on a busy machine is slow.
-test.describe.configure({ timeout: 180_000 });
-// Small, because every frame here is drawn in software and the size does not matter to what is tested.
-test.use({ viewport: { width: 640, height: 288 } });
 
 declare const window: Window & TestWindow & { __loss: WEBGL_lose_context };
 
@@ -17,15 +13,20 @@ const restore = (page: Page) => page.evaluate(() => window.__loss.restoreContext
 const lost = (page: Page) => page.evaluate(() => window.__game.engine.lost);
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
 
-/** The world alone, without the interface over it, after at least two more frames. */
+/** The world alone, without the interface over it, after two more frames. */
 async function picture(page: Page, name: string): Promise<Buffer> {
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.evaluate(() => {
+    window.__gl.skip = false;
+    window.__frames(2);
+    window.__gl.skip = true;
+  });
   return page.screenshot({ path: test.info().outputPath(`${name}.png`) });
 }
 
 /** Starts a game that has something to lose: a felled tree, a chipped one, loot, a wound, things in the bag and enemies in view. */
 async function start(page: Page): Promise<void> {
-  await countGl(page);
+  await countGl(page, false);
+  await holdFrames(page);
   await page.goto('/');
   await page.addStyleTag({ content: '.page, .hud { visibility: hidden }' });
   await page.evaluate(() => {
@@ -40,11 +41,9 @@ async function start(page: Page): Promise<void> {
     sim.state.kept = [0, 1].map((i) => ({ ...sim.state.kept[0]!, id: 50 + i, x: p.x + 3 + i * 2, y: p.y - 2, prevX: p.x + 3 + i * 2, prevY: p.y - 2, mode: 'recover', t: 0, until: 999 }));
     sim.state.drops = [{ id: 60, area: 'test', x: p.x + 1.5, y: p.y + 1.5, item: 'wood', n: 2, delay: 0 }];
     window.__game.play();
-    window.__gl.skip = true;
+    // Until the ground is there and the camera has come to rest. Only the frames that become pictures are drawn.
+    window.__frames(90);
   });
-  // Until the ground is there and the camera has come to rest. Nobody looks at these frames, so they are not drawn.
-  await expect.poll(() => page.evaluate(() => window.__game.sim.state.tick), { timeout: 60_000 }).toBeGreaterThan(60);
-  await page.evaluate(() => (window.__gl.skip = false));
 }
 
 test('a context lost while paused comes back with the same game and the same picture', async ({ page }) => {
@@ -57,7 +56,7 @@ test('a context lost while paused comes back with the same game and the same pic
   const bytes = await page.evaluate(() => window.__gl.bytes());
 
   // Phones can take the context more than once.
-  for (let n = 0; n < 2; n++) {
+  for (let n = 0; n < 3; n++) {
     await lose(page);
     await expect.poll(() => lost(page)).toBe(true);
     const gone = await compare(page, before, await picture(page, `gone-${n}`));
@@ -79,11 +78,11 @@ test('a context lost while paused comes back with the same game and the same pic
   expect(errors).toEqual([]);
 
   await page.evaluate(() => {
-    window.__gl.skip = true;
     window.__game.resume();
+    window.__frames(20);
   });
   const tick = (JSON.parse(saved) as { tick: number }).tick;
-  await expect.poll(() => page.evaluate(() => window.__game.sim.state.tick), { timeout: 30_000 }).toBeGreaterThan(tick + 10);
+  expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan(tick + 10);
 });
 
 test('a context lost while playing stops the world and continues from the same moment', async ({ page }) => {
@@ -99,11 +98,13 @@ test('a context lost while playing stops the world and continues from the same m
   await page.evaluate(() => window.__game.resume());
   const gone = await compare(page, before, await picture(page, 'gone'));
   expect(gone.changed).toBeGreaterThan(0.9);
-  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__frames(30));
   expect(await state(page)).toBe(saved);
 
   await restore(page);
-  await expect.poll(() => page.evaluate(() => window.__game.sim.state.tick), { timeout: 30_000 }).toBeGreaterThan((JSON.parse(saved) as { tick: number }).tick);
+  await expect.poll(() => lost(page)).toBe(false);
+  await page.evaluate(() => window.__frames(10));
+  expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan((JSON.parse(saved) as { tick: number }).tick);
   // The game is running again, so water and breathing move a little.
   const back = await compare(page, before, await picture(page, 'after'));
   console.log(`${(gone.changed * 100).toFixed(1)}% of pixels differ while lost, ${(back.changed * 100).toFixed(2)}% after`);

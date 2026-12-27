@@ -7,6 +7,8 @@ import type { Hud } from '../../src/ui/hud.ts';
 export interface TestWindow {
   __game: { sim: Sim; engine: Engine; hud: Hud; mode: string; play(): void; pause(): void; resume(): void };
   __gl: GlTally;
+  /** With `holdFrames`: runs the game's next frames at once, each `ms` after the last. */
+  __frames(n: number, ms?: number): void;
 }
 
 /** What the page asked WebGL for, counted at the WebGL calls themselves so that it does not depend on the game's own numbers. */
@@ -21,15 +23,37 @@ export interface GlTally {
   list(): string[];
 }
 
-/** Wraps the WebGL calls that draw or allocate pixels. Must run before the game does. */
-export async function countGl(page: Page): Promise<void> {
+/**
+ * Lets the test decide when frames happen, so that it is as fast as the machine allows and the same every time. Drawing in software can take
+ * more than a second a frame on a busy CI machine. Must run before the game does.
+ */
+export async function holdFrames(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    let waiting: FrameRequestCallback[] = [];
+    let now = 0;
+    window.requestAnimationFrame = (f) => waiting.push(f);
+    Object.assign(window, {
+      __frames: (n: number, ms = 33) => {
+        for (let i = 0; i < n; i++) {
+          const due = waiting;
+          waiting = [];
+          now += ms;
+          for (const f of due) f(now);
+        }
+      },
+    });
+  });
+}
+
+/** Wraps the WebGL calls that draw or allocate pixels. Must run before the game does. Without `draw`, frames are counted but not drawn. */
+export async function countGl(page: Page, draw: boolean): Promise<void> {
+  await page.addInitScript((skip) => {
     const P = WebGL2RenderingContext.prototype;
     const held = new Map<object, Map<string, { bytes: number; note: string }>>();
     const tally = {
       calls: 0,
       triangles: 0,
-      skip: false,
+      skip,
       bytes: () => [...held.values()].flatMap((m) => [...m.values()]).reduce((a, b) => a + b.bytes, 0),
       list: () => [...held.values()].flatMap((m) => [...m.values()]).filter((v) => v.bytes > 65_536).map((v) => `${v.note}, ${(v.bytes / 1024).toFixed(0)} KB`),
     };
@@ -96,7 +120,7 @@ export async function countGl(page: Page): Promise<void> {
     wrap('drawElementsInstanced', (gl, [mode, count, , , n]) => draw(gl, mode, count, n));
     wrap('drawArraysInstanced', (gl, [mode, , count, n]) => draw(gl, mode, count, n));
     wrap('drawRangeElements', (gl, [mode, , , count]) => draw(gl, mode, count, 1));
-  });
+  }, !draw);
 }
 
 /** Mean difference per colour channel (0 to 255) between two screenshots, and the share of pixels that clearly differ. */
