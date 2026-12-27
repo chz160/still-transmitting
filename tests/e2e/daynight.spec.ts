@@ -144,12 +144,13 @@ test('at night the player, a raised arm and the marker stand out, with and witho
       const target = { verb: 'attack', x: foe[0]!.x, y: foe[0]!.y, foe: foe[0]! } as const;
       for (let i = 0; i < 3; i++) engine.render(1, 1, target);
       /** How much brighter or darker someone is than what is behind them, over the pixels that they cover. */
-      const contrast = (whole: Shot, without: Shot) => {
+      const contrast = (whole: Shot, without: Shot, brighter = false) => {
         let a = 0;
         let b = 0;
         let n = 0;
         for (let i = 0; i < whole.data.length; i += 4) {
           if ([0, 1, 2].reduce((s, c) => s + Math.abs(whole.data[i + c]! - without.data[i + c]!), 0) < 24) continue;
+          if (brighter && window.lum(whole, i) < window.lum(without, i)) continue;
           a += window.lum(whole, i);
           b += window.lum(without, i);
           n++;
@@ -165,7 +166,9 @@ test('at night the player, a raised arm and the marker stand out, with and witho
       const whole = window.grab();
       const player = contrast(whole, bare(parts.player.group));
       const kept = contrast(whole, bare(parts.kept.get(77)!.group));
-      const marker = contrast(window.grab(target), whole);
+      // The bright line on the ground: not its dark rim, nor what lies over the Kept, which is bright itself while its arm is up.
+      parts.kept.get(77)!.group.visible = false;
+      const marker = contrast(window.grab(target), window.grab(), true);
       foe.length = 0;
       return { player, kept, marker };
     }, held);
@@ -173,8 +176,7 @@ test('at night the player, a raised arm and the marker stand out, with and witho
     expect(seen.player.n).toBeGreaterThan(600);
     expect(seen.kept.n).toBeGreaterThan(600);
     expect(seen.marker.n).toBeGreaterThan(80);
-    // Part of it lies over the Kept, which is bright itself while its arm is up.
-    expect(seen.marker.ratio, held).toBeGreaterThan(2.5);
+    expect(seen.marker.ratio, held).toBeGreaterThan(4);
     expect(seen.player.ratio, held).toBeGreaterThan(1.5);
     expect(seen.kept.ratio, held).toBeGreaterThan(2);
   }
