@@ -205,6 +205,15 @@ export function stumpGeometry(): BufferGeometry {
   return geo(v, 0.15);
 }
 
+/** What is left of a crate that has been opened: a shallow tray with its lid pulled half off. Low, because it can be walked over. */
+export function openCrateGeometry(): BufferGeometry {
+  const v = new Vox(9, 4, 9);
+  v.box(0, 0, 0, 9, 3, 9, 0x8a673d).box(1, 1, 1, 7, 2, 7, -1).box(0, 0, 0, 9, 1, 9, 0x4a3823);
+  for (const [x, z] of [[0, 0], [8, 0], [0, 8], [8, 8]] as const) v.box(x, 0, z, 1, 3, 1, 0x6f5230);
+  v.box(0, 3, 0, 4, 1, 9, 0xa98050).box(0, 3, 0, 4, 1, 1, 0x7d5d37).box(0, 3, 8, 4, 1, 1, 0x7d5d37);
+  return geo(v, 0.1);
+}
+
 /** Three blades of grass. There are hundreds of these, so each blade is a single block. */
 export function tuftGeometry(color: number): BufferGeometry {
   const v = new Vox(5, 4, 5);

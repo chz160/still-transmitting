@@ -3,11 +3,17 @@ import { DODGE, PLAYER } from '../data/tuning.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { canDodge } from '../sim/systems/player.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { SimEvent } from '../sim/types.ts';
+import type { Obstacle, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { icon, type IconName } from './icons.ts';
 
+/** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
+const REPEAT = 1500;
+
 const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open' };
+
+/** What a press says when the thing cannot be done. */
+const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick' };
 
 const make = (html: string): HTMLElement => {
   const t = document.createElement('template');
@@ -56,6 +62,9 @@ export class Hud {
   private cues = this.q('.cues');
   private live: { el: HTMLElement; until: number }[] = [];
   private verb = 'none';
+  private obstacle: Obstacle | undefined;
+  /** `now` is what the last tick refused. A held button is refused every tick, and hears it once. */
+  private refused = { now: '', why: '', at: -REPEAT };
 
   private q(sel: string): HTMLElement {
     return this.root.querySelector(sel)!;
@@ -68,11 +77,14 @@ export class Hud {
   update(sim: Sim, target: Target | null, dt: number): void {
     const p = sim.state.player;
     const verb = target?.verb ?? 'none';
-    if (verb !== this.verb) {
+    const obstacle = target?.obstacle;
+    if (verb !== this.verb || obstacle !== this.obstacle) {
       this.verb = verb;
+      this.obstacle = obstacle;
       this.main.dataset.verb = verb;
+      this.main.classList.toggle('off', obstacle !== undefined);
       this.main.innerHTML = icon(verb as IconName);
-      this.main.setAttribute('aria-label', target ? LABELS[target.verb] : 'Nothing nearby');
+      this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : obstacle ? `${LABELS[target.verb]}: ${REFUSALS[obstacle].toLowerCase()}` : LABELS[target.verb]);
     }
     [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {
       if (Math.abs(v - this.shown[i]!) < 0.004 && v > 0) return;
@@ -114,9 +126,17 @@ export class Hud {
   onEvents(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.type === 'pickup') this.toast(`+${e.n} ${ITEMS[e.item].name}`);
-      if (e.type === 'packFull') this.toast('Your bag is full');
+      if (e.type === 'refused') this.refuse(e.why);
       if (e.type === 'playerHurt') this.hurtLevel = 1;
     }
+    this.refused.now = events.find((e) => e.type === 'refused')?.why ?? '';
+  }
+
+  private refuse(why: Obstacle): void {
+    const now = performance.now();
+    if (why === this.refused.now || (why === this.refused.why && now - this.refused.at < REPEAT)) return;
+    this.refused = { now: why, why, at: now };
+    this.toast(REFUSALS[why]);
   }
 
   toast(text: string): void {

@@ -52,6 +52,16 @@ export type PlayerAct =
   | { kind: Harvest; t: number; dur: number; done: boolean; node: number }
   | { kind: 'use'; t: number; dur: number; done: boolean; item: ItemId };
 
+/** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
+export interface Aim {
+  on: 'kept' | 'drop' | 'node';
+  /** An id, or the tile for a node. */
+  id: number;
+}
+
+/** Why something in reach cannot be done right now. */
+export type Obstacle = 'bagFull' | 'noPick';
+
 export interface Player extends Body {
   name: string;
   hp: number;
@@ -59,6 +69,10 @@ export interface Player extends Body {
   /** Seconds since stamina was last spent. */
   rest: number;
   act: PlayerAct | null;
+  /** Kept from tick to tick, so that the button does not flicker between two things that are about as near. */
+  aim: Aim | null;
+  /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
+  striking: boolean;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
   /** Seconds of protection left after taking a hit. */
@@ -159,10 +173,11 @@ export interface GameState {
 export type SimEvent =
   | { type: 'step'; x: number; y: number; ground: number; loud: number }
   | { type: 'swing'; x: number; y: number }
+  | { type: 'rummage'; node: number; kind: NodeKind; x: number; y: number; dx: number; dy: number }
   | { type: 'nodeHit'; node: number; kind: NodeKind; x: number; y: number; dx: number; dy: number; weak: boolean }
   | { type: 'nodeGone'; node: number; kind: NodeKind; x: number; y: number; dx: number; dy: number }
   | { type: 'pickup'; item: ItemId; n: number; x: number; y: number }
-  | { type: 'packFull' }
+  | { type: 'refused'; why: Obstacle }
   | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean }
   | { type: 'keptSpot'; id: number; x: number; y: number }
   | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number }

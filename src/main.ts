@@ -64,6 +64,10 @@ class Game {
       this.tries = this.darkFor = 0;
       this.showDark();
     };
+    this.engine.onTreeDown = (x, y) => {
+      this.playAt('thud', x, y);
+      vibrate(35);
+    };
     this.engine.onBack = () => {
       this.seen = true;
       this.showDark();
@@ -252,12 +256,15 @@ class Game {
     this.hud.showStats(s);
   }
 
+  /** Plays a sound as heard from a place on the map. */
+  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1): void {
+    const b = this.engine.bearing(x, y);
+    this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / 24) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
+  }
+
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
-    const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => {
-      const b = this.engine.bearing(x, y);
-      this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / 24) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
-    };
+    const at = this.playAt.bind(this);
     for (const e of events) {
       switch (e.type) {
         case 'step':
@@ -268,12 +275,15 @@ class Game {
           break;
         case 'nodeHit':
           at(NODES[e.kind].harvest === 'mine' ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
-          vibrate(12);
+          vibrate(e.weak ? 8 : 14);
+          break;
+        case 'rummage':
+          at(e.kind === 'crate' ? 'open' : 'rustle', e.x, e.y, 0.5, 0.8);
           break;
         case 'nodeGone': {
           const h = NODES[e.kind].harvest;
           at(h === 'chop' || h === 'mine' ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
-          if (h === 'chop') setTimeout(() => at('thud', e.x, e.y), 750);
+          vibrate(h === 'chop' || h === 'mine' ? 20 : 10);
           break;
         }
         case 'pickup':

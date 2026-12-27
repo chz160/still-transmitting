@@ -36,6 +36,11 @@ export function add(pack: Stack[], limit: number, item: ItemId, n: number, wear?
   return n;
 }
 
+/** Whether there is room for at least one more. */
+export function fits(pack: Stack[], limit: number, item: ItemId, wear?: number): boolean {
+  return pack.length < limit || (wear === undefined && pack.some((s) => s.item === item && s.wear === undefined && s.n < ITEMS[item].stack));
+}
+
 /** Removes exactly n, or nothing if there are not enough. */
 export function take(pack: Stack[], item: ItemId, n: number): boolean {
   if (count(pack, item) < n) return false;

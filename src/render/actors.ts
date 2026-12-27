@@ -3,7 +3,7 @@ import { KEPT, type KeptType } from '../data/enemies.ts';
 import type { ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
-import { bestTool } from '../sim/systems/player.ts';
+import { bestTool } from '../sim/systems/context.ts';
 import type { Body, Kept, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
