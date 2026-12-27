@@ -19,7 +19,8 @@ Small choices made without asking. Newest last.
   A page stays up until the picture is back, and only a tap starts the world again. The browser may never give the context back (Chromium refuses
   after a second graphics crash within about two minutes), so the game also tries a new canvas for the same game every five seconds.
 - **Bare hands at night: 4 m of sight, not a light.** The player sees that far, but it does not count as lit, so the Kept are not held off by it.
-- **A torch burns only in the hand**, day or night. It gutters for its last 15 seconds, then the next torch in the bag is lit. With none left the hand is empty.
+- **A torch burns only in the hand**, day or night. It gutters for its last 15 seconds, then the next torch in the bag is lit. With none left the hand takes
+  up the melee weapon that hits hardest, and the message names it.
 - **The sun never goes lower than about 30 degrees**, or its shadows would cover the whole picture at dawn and dusk.
 - **Work under way keeps the context button.** A held chop goes on until the tree is down, even if loose wood lies closer by then; only a threat
   interrupts it. Wood that is still coming down with the trunk already holds the button, so a held thumb collects it before it starts on the
@@ -37,5 +38,19 @@ Small choices made without asking. Newest last.
   walking.
 - **A new Watcher is put down in the middle of a tile where its body has room.** At a random point beside a cliff it could not take one step, and
   stayed there for good. Below a ledge that it cannot climb, a Kept wades round rather than wait at the last dry spot.
+- **A blow comes with a step in of up to 0.75 m, and Attack lights up exactly as far out as that carries.** The old step was a push that friction
+  mostly swallowed, so about the last 0.6 m of the offer were air. Shortening the offer instead would have taken Attack away from fights that work
+  today. For the fifth of a second until the blow lands, the player cannot walk out of its reach. The step is not taken after a Kept that hops back.
+- **A press on wood that is still coming down is kept**, and the button is dimmed once everything there has been pressed for. The wood comes to hand
+  when it lands, also if the player has walked on. Loose items can be picked up in the middle of a dodge or a meal too, so that no press on a bright
+  button is lost.
+- **A full bag is mentioned once for each heap** when the button goes on to something else beside it, and again if there has been room for it since.
+- **All lamps go into a map of the ground, instead of the nearest seven with the farthest fading out.** Fading by rank would darken a ring of equally
+  distant torches, and the rules would have had to follow it. With the maps no lamp is ever left out, so the picture and `isLit` cannot disagree,
+  and twenty lamps cost the shader as much as one. Lamps near each other share one direction for shading and flicker as one.
+- **The sun stands still while the player does**, and catches up at 0.008 radians for each metre walked. Moving it in small steps would only have
+  made the shadow edges twitch now and then instead of all the time.
+- **The map has no gap that the player fits through and a Kept does not.** `shutCracks` moves two trunks or rocks up to a few centimetres together.
+  Behind such a pair at 39, 19 a player was out of reach for good.
 - **No migrations before there are saves.** Until #15 nothing is ever stored, so a change to the shape of `sim.state` gets no version bump, migration
   or fixture. #15 sets the first version, and the rule in `CLAUDE.md` applies from there.

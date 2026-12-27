@@ -25,6 +25,10 @@ The other Kept (#17) are being built early because they depend on nothing else.
   (`docs/DECISIONS.md`).
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`.
 
+## To ask at the next playtest
+- Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
+  makes every offered blow land (#62). Is a first fight still dangerous enough?
+
 ## How to work here
 - One worktree and branch per issue. When approved branches overlap, merge them into one another in merge order, let CI and a different
   agent check the exact result, then merge the pull requests in that order with merge commits.
