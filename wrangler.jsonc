@@ -5,7 +5,8 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // The built site is embedded in the script by scripts/embed-site.mjs.
+  "rules": [{ "type": "Data", "globs": ["**/*.bin"], "fallthrough": true }],
   "d1_databases": [
     { "binding": "DB", "database_name": "still-transmitting", "database_id": "93bc3183-caad-439d-a6d1-8dc93cf9deea", "migrations_dir": "worker/migrations" }
   ],

@@ -8,7 +8,7 @@ const headless = {
 };
 
 export default tseslint.config(
-  { ignores: ['dist', '.wrangler', 'node_modules', '.claude'] },
+  { ignores: ['dist', 'worker/site.gen.js', '.wrangler', 'node_modules', '.claude'] },
   ...tseslint.configs.recommended,
   {
     rules: {
