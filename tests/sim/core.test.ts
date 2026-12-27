@@ -7,6 +7,7 @@ import { cloneState, hashState } from '../../src/sim/save.ts';
 import { hurtPlayer } from '../../src/sim/systems/player.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { G, groundAt, heightAt } from '../../src/sim/world/area.ts';
+import type { Input } from '../../src/sim/types.ts';
 import { run, scriptedInputs } from '../helpers/inputs.ts';
 
 function play(seed: number, ticks: number): Sim {
@@ -50,10 +51,11 @@ describe('determinism', () => {
 
   it('is not changed by reading the map', () => {
     const a = newGame({ seed: 1 });
-    a.nodeChange('test', a.area.nodes[0]!.tile).back = 3;
+    const tile = a.area.nodes[0]!.tile;
+    a.nodeChange('test', tile).back = 3;
     a.state.tick = 5;
     const before = hashState(a.state);
-    expect(a.nodeOn(a.area, a.area.nodes[0]!.tile)).not.toBeNull();
+    expect(a.nodeOn(a.area, tile)).toBeNull();
     expect(hashState(a.state)).toBe(before);
   });
 
@@ -152,6 +154,62 @@ describe('movement', () => {
     run(sim, 0.6, { move: { x: 0.56, y: 0.56 } });
     expect(p.x).toBeLessThan(20.75);
     expect(p.y - from).toBeGreaterThan(0.8);
+  });
+
+  it('comes to rest when pushed into a gap instead of shaking', () => {
+    const reversals = (sim: Sim, ticks: number, next: () => Partial<Input>) => {
+      const p = sim.state.player;
+      let n = 0;
+      let dx = 0;
+      let dy = 0;
+      for (let i = 0; i < ticks; i++) {
+        run(sim, DT, next());
+        const mx = p.x - p.prevX;
+        const my = p.y - p.prevY;
+        if (mx * dx + my * dy < -1e-5) n++;
+        dx = mx;
+        dy = my;
+      }
+      return n;
+    };
+    const sim = newGame({ seed: 1, peaceful: true });
+    Object.assign(sim.state.player, { x: 37.2, y: 24.88 });
+    expect(reversals(sim, 150, () => ({ move: { x: -0.8845, y: 0.4666 } }))).toBeLessThan(3);
+
+    // Every pair of close trees on the map, pushed into from eight sides.
+    const { area } = sim;
+    const solid = area.nodes.filter((n) => ['pine', 'birch', 'boulder', 'crate'].includes(n.kind));
+    let tried = 0;
+    for (const a of solid) {
+      for (const b of solid) {
+        const gap = Math.hypot(a.x - b.x, a.y - b.y);
+        if (a.tile >= b.tile || gap > 1.4) continue;
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4;
+          const at = { x: (a.x + b.x) / 2 - Math.cos(ang) * 1.3, y: (a.y + b.y) / 2 - Math.sin(ang) * 1.3 };
+          const h = heightAt(area, Math.floor(at.x), Math.floor(at.y));
+          if (!canStand(sim, area, at.x, at.y, PLAYER.radius, h) || obstacleDepth(sim, area, at.x, at.y, PLAYER.radius) > 0) continue;
+          Object.assign(sim.state.player, { ...at, vx: 0, vy: 0 });
+          tried++;
+          expect(reversals(sim, 45, () => ({ move: { x: Math.cos(ang + 0.2) * 0.8, y: Math.sin(ang + 0.2) * 0.8 } }))).toBeLessThan(4);
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(50);
+  });
+
+  it('never lets a tree or boulder grow back around someone', () => {
+    const sim = newGame({ seed: 1, peaceful: true });
+    const p = sim.state.player;
+    for (const n of sim.area.nodes.filter((x) => x.kind === 'boulder' || x.kind === 'pine').slice(0, 40)) {
+      sim.nodeChange('test', n.tile).back = sim.state.tick;
+      Object.assign(p, { x: n.x, y: n.y, vx: 0, vy: 0 });
+      run(sim, 2.5);
+      expect(sim.nodeOn(sim.area, n.tile)).toBeNull();
+      Object.assign(p, sim.area.spawn);
+      run(sim, 1.1);
+      expect(sim.nodeOn(sim.area, n.tile)).not.toBeNull();
+    }
   });
 
   it('wades slower than it walks', () => {

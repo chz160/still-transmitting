@@ -1,6 +1,6 @@
 import { Bone, Matrix4, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import type { KeptType } from '../../data/enemies.ts';
-import { hash2 } from '../../sim/world/noise.ts';
+import { hash2, noise2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
 
 /** Bones shared by every two-legged figure. */
@@ -29,21 +29,29 @@ export interface Outfit {
 const S = 1 / 12;
 const LICHEN = 0x7df0c8;
 
-/** Glowing growth breaking through on one side, denser toward the shoulder and head. */
+/**
+ * Growth breaking through on one side, denser toward the shoulder and head. It grows in patches with a few glowing points in the middle:
+ * scattered single blocks would read as noise at game size and hide what the person was wearing.
+ */
 function grow(v: Vox, amount: number, seed: number): void {
   if (!amount) return;
+  const spots: [number, number, number][] = [];
   for (let z = 0; z < v.d; z++) {
     for (let y = 0; y < v.h; y++) {
       for (let x = 0; x < v.w; x++) {
         if (v.get(x, y, z) < 0) continue;
         const open = v.get(x + 1, y, z) < 0 || v.get(x - 1, y, z) < 0 || v.get(x, y + 1, z) < 0 || v.get(x, y, z - 1) < 0 || v.get(x, y, z + 1) < 0;
         if (!open) continue;
-        const n = hash2(x + z * 13, y + z * 7, seed);
-        const side = x / v.w;
-        if (n < amount * 0.32 * side) v.set(x, y, z, LICHEN, true);
-        else if (n < amount * 0.6 * side) v.set(x, y, z, 0xb9c8b4);
+        const patch = noise2(x * 0.45 + z * 0.4, y * 0.45 + z * 0.17, seed);
+        const reach = amount * 0.62 * (0.25 + 0.75 * (x / v.w));
+        if (patch < reach * 0.62) spots.push([x, y, z]);
+        else if (patch < reach) v.set(x, y, z, hash2(x + z, y, seed) < 0.5 ? 0xb9c8b4 : 0x9fb39c);
       }
     }
+  }
+  for (const [x, y, z] of spots) {
+    const lit = hash2(x + z * 13, y + z * 7, seed) < 0.55;
+    v.set(x, y, z, lit ? LICHEN : 0x6fae96, lit);
   }
 }
 
@@ -167,7 +175,7 @@ export const PLAYER_OUTFIT: Outfit = {
 };
 
 export const KEPT_OUTFIT: Record<KeptType, Outfit> = {
-  watcher: { skin: 0xb4b9a6, hair: 0x6b6f63, hairStyle: 'hood', coat: 0x4f5b43, coatTrim: 0x3c4633, over: 'poncho', overColor: 0x66704f, legs: 0x4a463c, boots: 0x33302a, growth: 0.8, scale: 1.04 },
+  watcher: { skin: 0xb4b9a6, hair: 0x6b6f63, hairStyle: 'hood', coat: 0x77725a, coatTrim: 0x55513d, over: 'poncho', overColor: 0x968c66, legs: 0x4a463c, boots: 0x33302a, growth: 0.8, scale: 1.04 },
   caller: { skin: 0xbcbfae, hair: 0x8b8f84, hairStyle: 'short', coat: 0x8b7a55, coatTrim: 0x5f543c, over: 'straps', overColor: 0x57503f, legs: 0x45423b, boots: 0x33302a, headset: true, growth: 0.9 },
   breaker: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x5a5560, coatTrim: 0x3f3b45, over: 'harness', overColor: 0xb08a35, legs: 0x3e3b40, boots: 0x2a2829, beard: true, growth: 0.9, scale: 1.22, bulk: 2 },
   hollow: { skin: 0xc9cdbd, hair: 0xb8beb0, hairStyle: 'long', coat: 0x7b8078, coatTrim: 0x5f645d, over: 'none', overColor: 0, legs: 0x63665f, boots: 0x55574f, growth: 1.6 },

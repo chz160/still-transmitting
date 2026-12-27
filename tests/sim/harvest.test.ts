@@ -49,6 +49,8 @@ describe('harvesting', () => {
     until(sim, 2, (x) => x.events.some((e) => e.type === 'nodeGone'), () => ({ action: true }));
     expect(sim.nodeOn(sim.area, tile)).toBeNull();
     sim.state.tick += 480 * 30 * 2;
+    sim.state.player.x += 3;
+    run(sim, 1.1);
     expect(sim.nodeOn(sim.area, tile)).not.toBeNull();
   });
 
@@ -81,4 +83,7 @@ it('keeps the wear of a dropped torch', () => {
   expect(p.pack).toHaveLength(0);
   run(sim, 2, { action: true });
   expect(p.pack[0]).toEqual({ item: 'torch', n: 1, wear: 10 });
+  p.pack.push({ item: 'torch', n: 1, wear: 50 });
+  run(sim, 1 / 30, { commands: [{ type: 'drop', item: 'torch', count: 2 }] });
+  expect(sim.state.drops.map((d) => d.wear).sort()).toEqual([10, 50]);
 });

@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { BufferAttribute, BufferGeometry, Color, type Mesh } from 'three';
+import { ELEVATION } from './direction.ts';
 
 /** Extra voxel flags packed above the 24-bit colour. */
 const GLOW = 1 << 24;
@@ -71,9 +72,13 @@ export interface MeshData {
   glow: number[];
   bone: number[];
   idx: number[];
+  /** Triangles that no game camera can see. Drawn only when a model topples over. */
+  unseen: number[];
+  /** A coarse stand-in that is drawn into the shadow map instead of the model. */
+  shadow: number[];
 }
 
-export const emptyMesh = (): MeshData => ({ pos: [], nor: [], col: [], glow: [], bone: [], idx: [] });
+export const emptyMesh = (): MeshData => ({ pos: [], nor: [], col: [], glow: [], bone: [], idx: [], unseen: [], shadow: [] });
 
 const tmp = new Color();
 const linear = new Map<number, [number, number, number]>();
@@ -98,105 +103,194 @@ export interface MeshOptions {
   /** Where to put that origin. */
   at?: [number, number, number];
   bone?: number;
+  /**
+   * For things that stand upright: faces that are hidden from every direction the camera can take go to `unseen`. The camera always
+   * looks down at the same angle, so undersides and most of the space between branches can never be seen.
+   */
+  upright?: boolean;
+}
+
+/** Directions from a model toward the camera, all the way round, so that nothing goes missing during a turn. */
+const TO_CAMERA = Array.from({ length: 16 }, (_, i) => {
+  const yaw = (i * Math.PI) / 8;
+  return [Math.sin(yaw) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(yaw) * Math.cos(ELEVATION)] as const;
+});
+const SAMPLES = [[0.5, 0.5], [0.12, 0.12], [0.88, 0.12], [0.88, 0.88], [0.12, 0.88]] as const;
+const STEP = 0.4;
+
+/** Whether any part of a voxel's face has a clear line to the camera from some direction. */
+function canBeSeen(v: Vox, p: readonly number[], axis: number, u: number, w: number, dir: number): boolean {
+  if (axis === 1 && dir < 0) return false;
+  const q = [0, 0, 0];
+  for (const to of TO_CAMERA) {
+    if (to[axis]! * dir < 0.01) continue;
+    for (const [a, b] of SAMPLES) {
+      q[axis] = p[axis]! + (dir > 0 ? 1.01 : -0.01);
+      q[u] = p[u]! + a;
+      q[w] = p[w]! + b;
+      let clear = true;
+      // Only upward, so leaving through the top is the only way out besides the sides, where nothing is solid.
+      while (q[1]! < v.h) {
+        if (v.get(Math.floor(q[0]!), Math.floor(q[1]!), Math.floor(q[2]!)) !== EMPTY) {
+          clear = false;
+          break;
+        }
+        q[0]! += to[0] * STEP;
+        q[1]! += to[1] * STEP;
+        q[2]! += to[2] * STEP;
+      }
+      if (clear) return true;
+    }
+  }
+  return false;
 }
 
 /** Appends a model to a mesh. Neighbouring faces with the same colour and shading are merged. */
-export function meshVox(out: MeshData, v: Vox, { size, origin, at = [0, 0, 0], bone = 0 }: MeshOptions): MeshData {
+export function meshVox(out: MeshData, v: Vox, o: MeshOptions): MeshData {
+  greedy(v, true, o.upright ?? false, (axis, dir, s, i, j, run, rows, c, ao, seen) =>
+    quad(out, seen ? out.idx : out.unseen, axis, dir, dir > 0 ? s + 1 : s, i, j, run, rows, c, ao, o));
+  return out;
+}
+
+/**
+ * Appends a stand-in with voxels twice as large for casting shadows: no shading and no colours, so nearly everything merges. The shadow
+ * pass draws back faces and the sun is always above, so tops are left out.
+ */
+export function meshShadow(out: MeshData, v: Vox, o: MeshOptions): MeshData {
+  const half = new Vox(Math.ceil(v.w / 2), Math.ceil(v.h / 2), Math.ceil(v.d / 2));
+  for (let z = 0; z < half.d; z++) {
+    for (let y = 0; y < half.h; y++) {
+      for (let x = 0; x < half.w; x++) {
+        let n = 0;
+        for (let k = 0; k < 8; k++) if (v.get(x * 2 + (k & 1), y * 2 + ((k >> 1) & 1), z * 2 + (k >> 2)) !== EMPTY) n++;
+        if (n >= 3) half.set(x, y, z, 0);
+      }
+    }
+  }
+  const at: MeshOptions = { ...o, size: o.size * 2, origin: [o.origin[0] / 2, o.origin[1] / 2, o.origin[2] / 2] };
+  greedy(half, false, false, (axis, dir, s, i, j, run, rows, c, ao) => {
+    if (axis !== 1 || dir < 0) quad(out, out.shadow, axis, dir, dir > 0 ? s + 1 : s, i, j, run, rows, c, ao, at);
+  });
+  return out;
+}
+
+type Emit = (axis: number, dir: number, slice: number, i: number, j: number, run: number, rows: number, color: number, ao: number, seen: boolean) => void;
+
+/** Corner `k` of four shades packed two bits each. */
+const shadeAt = (ao: number, k: number) => (ao >> (k * 2)) & 3;
+const UNSEEN = 256;
+
+/** Finds every exposed face and hands out rectangles of equal ones. */
+function greedy(v: Vox, shaded: boolean, upright: boolean, emit: Emit): void {
   const dims = [v.w, v.h, v.d];
-  const solid = (p: number[]) => v.get(p[0]!, p[1]!, p[2]!) !== EMPTY;
+  const p = [0, 0, 0];
+  const n = [0, 0, 0];
   for (let axis = 0; axis < 3; axis++) {
     const u = (axis + 1) % 3;
     const w = (axis + 2) % 3;
     const du = dims[u]!;
     const dw = dims[w]!;
+    const color = new Int32Array(du * dw);
+    // Four corner shades, plus whether the camera can ever see it.
+    const look = new Int32Array(du * dw);
     for (const dir of [1, -1]) {
+      const solid = (a: number, b: number) => {
+        n[axis] = p[axis]! + dir;
+        n[u] = p[u]! + a;
+        n[w] = p[w]! + b;
+        return v.get(n[0]!, n[1]!, n[2]!) === EMPTY ? 0 : 1;
+      };
+      const corner = (a: number, b: number) => {
+        const s1 = solid(a, 0);
+        const s2 = solid(0, b);
+        return s1 && s2 ? 0 : 3 - (s1 + s2 + solid(a, b));
+      };
       for (let s = 0; s < dims[axis]!; s++) {
-        // mask holds colour and four corner shades per cell
-        const mask: ({ c: number; a: number[]; key: string } | null)[] = new Array(du * dw).fill(null);
+        color.fill(EMPTY);
         let any = false;
         for (let j = 0; j < dw; j++) {
           for (let i = 0; i < du; i++) {
-            const p = [0, 0, 0];
             p[axis] = s;
             p[u] = i;
             p[w] = j;
             const c = v.get(p[0]!, p[1]!, p[2]!);
-            if (c === EMPTY) continue;
-            const q = [...p];
-            q[axis]! += dir;
-            if (solid(q)) continue;
-            const side = (a: number, b: number) => {
-              const n = [...q];
-              n[u]! += a;
-              n[w]! += b;
-              return solid(n) ? 1 : 0;
-            };
-            const corner = (a: number, b: number) => {
-              const s1 = side(a, 0);
-              const s2 = side(0, b);
-              return s1 && s2 ? 0 : 3 - (s1 + s2 + side(a, b));
-            };
-            const a = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
-            mask[j * du + i] = { c, a, key: `${c}:${a.join('')}` };
+            if (c === EMPTY || solid(0, 0)) continue;
+            const at = j * du + i;
+            color[at] = c;
+            look[at] = shaded ? corner(-1, -1) | (corner(1, -1) << 2) | (corner(1, 1) << 4) | (corner(-1, 1) << 6) : 255;
+            if (upright && !canBeSeen(v, p, axis, u, w, dir)) look[at]! |= UNSEEN;
             any = true;
           }
         }
         if (!any) continue;
         for (let j = 0; j < dw; j++) {
           for (let i = 0; i < du; ) {
-            const m = mask[j * du + i];
-            if (!m) {
+            const at = j * du + i;
+            const c = color[at]!;
+            if (c === EMPTY) {
               i++;
               continue;
             }
+            const l = look[at]!;
+            const [a, b, d, e] = [shadeAt(l, 0), shadeAt(l, 1), shadeAt(l, 2), shadeAt(l, 3)];
+            // A shaded edge may run along any number of voxels, but a gradient must not be stretched across them.
+            const wide = a === b && d === e;
+            const deep = a === e && b === d;
             let run = 1;
             let rows = 1;
-            // Only flat-shaded faces merge; a gradient stretched over several voxels would look wrong.
-            if (m.a[0] === m.a[1] && m.a[1] === m.a[2] && m.a[2] === m.a[3]) {
-              while (i + run < du && mask[j * du + i + run]?.key === m.key) run++;
+            if (wide) while (i + run < du && color[at + run] === c && look[at + run] === l) run++;
+            if (deep) {
               grow: while (j + rows < dw) {
-                for (let k = 0; k < run; k++) if (mask[(j + rows) * du + i + k]?.key !== m.key) break grow;
+                for (let k = 0; k < run; k++) if (color[at + rows * du + k] !== c || look[at + rows * du + k] !== l) break grow;
                 rows++;
               }
             }
-            for (let b = 0; b < rows; b++) for (let k = 0; k < run; k++) mask[(j + b) * du + i + k] = null;
-            quad(out, axis, u, w, dir, dir > 0 ? s + 1 : s, i, j, run, rows, m.c, m.a, size, origin, at, bone);
+            for (let y = 0; y < rows; y++) for (let k = 0; k < run; k++) color[at + y * du + k] = EMPTY;
+            emit(axis, dir, s, i, j, run, rows, c, l & 255, (l & UNSEEN) === 0);
             i += run;
           }
         }
       }
     }
   }
-  return out;
 }
 
 function quad(
-  out: MeshData, axis: number, u: number, w: number, dir: number, plane: number, i: number, j: number, run: number, rows: number,
-  c: number, ao: number[], size: number, origin: number[], at: number[], bone: number,
+  out: MeshData, idx: number[], axis: number, dir: number, plane: number, i: number, j: number, run: number, rows: number, c: number, ao: number,
+  { size, origin, at = [0, 0, 0], bone = 0 }: MeshOptions,
 ): void {
+  const u = (axis + 1) % 3;
+  const w = (axis + 2) % 3;
   const base = out.pos.length / 3;
   const [r, g, b] = toLinear(c & 0xffffff);
   const glow = c & GLOW ? 1 : 0;
-  const corners = [[i, j], [i + run, j], [i + run, j + rows], [i, j + rows]] as const;
-  corners.forEach(([a, e], k) => {
+  for (let k = 0; k < 4; k++) {
     const p = [0, 0, 0];
     p[axis] = plane;
-    p[u] = a;
-    p[w] = e;
-    for (let n = 0; n < 3; n++) out.pos.push((p[n]! - origin[n]!) * size + at[n]!);
-    const nor = [0, 0, 0];
-    nor[axis] = dir;
-    out.nor.push(...nor);
-    const s = glow ? 1 : AO[ao[k]!]!;
+    p[u] = i + (k === 1 || k === 2 ? run : 0);
+    p[w] = j + (k > 1 ? rows : 0);
+    for (let n = 0; n < 3; n++) {
+      out.pos.push((p[n]! - origin[n]!) * size + at[n]!);
+      out.nor.push(n === axis ? dir : 0);
+    }
+    const s = glow ? 1 : AO[shadeAt(ao, k)]!;
     out.col.push(r * s, g * s, b * s);
     out.glow.push(glow);
     out.bone.push(bone);
-  });
+  }
   // Split along the brighter diagonal so that corner shading does not crease.
-  const flip = ao[0]! + ao[2]! < ao[1]! + ao[3]!;
+  const flip = shadeAt(ao, 0) + shadeAt(ao, 2) < shadeAt(ao, 1) + shadeAt(ao, 3);
   const order = flip ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3];
   if (dir < 0) order.reverse();
-  for (const o of order) out.idx.push(base + o);
+  for (const o of order) idx.push(base + o);
+}
+
+/** Parts of an index buffer, as start and count. */
+export interface Ranges {
+  main: [number, number];
+  /** With the faces that are normally out of sight. */
+  whole: [number, number];
+  shadow: [number, number];
 }
 
 export function toGeometry(m: MeshData, skinned = false): BufferGeometry {
@@ -216,9 +310,36 @@ export function toGeometry(m: MeshData, skinned = false): BufferGeometry {
     g.setAttribute('skinIndex', new BufferAttribute(idx, 4));
     g.setAttribute('skinWeight', new BufferAttribute(weight, 4, true));
   }
-  g.setIndex(m.pos.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(m.idx), 1) : new BufferAttribute(new Uint16Array(m.idx), 1));
+  const idx = [...m.idx, ...m.unseen, ...m.shadow];
+  g.setIndex(m.pos.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(idx), 1) : new BufferAttribute(new Uint16Array(idx), 1));
+  const whole = m.idx.length + m.unseen.length;
+  setRanges(g, { main: [0, m.idx.length], whole: [0, whole], shadow: m.shadow.length ? [whole, m.shadow.length] : [0, whole] });
   g.computeBoundingSphere();
   return g;
+}
+
+export function setRanges(g: BufferGeometry, r: Ranges): void {
+  g.userData.ranges = r;
+  g.setDrawRange(...r.main);
+}
+
+export const rangesOf = (g: BufferGeometry) => g.userData.ranges as Ranges;
+
+/** Makes a mesh draw only the shadow part of its geometry into the shadow map. */
+export function castPart(mesh: Mesh): void {
+  mesh.onBeforeShadow = (_r, _o, _c, _s, g) => g.setDrawRange(...rangesOf(g).shadow);
+  mesh.onAfterShadow = (_r, _o, _c, _s, g) => g.setDrawRange(...rangesOf(g).main);
+}
+
+/** The same model with every face, for something that will not stay upright. Shares its buffers. */
+export function wholeGeometry(g: BufferGeometry): BufferGeometry {
+  const all = new BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) all.setAttribute(name, a);
+  all.setIndex(g.index);
+  all.boundingSphere = g.boundingSphere;
+  const { whole } = rangesOf(g);
+  setRanges(all, { main: whole, whole, shadow: whole });
+  return all;
 }
 
 /** Shifts a colour's brightness by a fraction, for hand-placed variation. */

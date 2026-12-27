@@ -1,6 +1,7 @@
+import { NODES } from '../data/nodes.ts';
 import { DT } from '../data/tuning.ts';
 import { Rng } from './rng.ts';
-import type { AreaId, GameState, Input, SimEvent } from './types.ts';
+import type { AreaId, GameState, Input, NodeChange, SimEvent } from './types.ts';
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
 import { stepPlayer } from './systems/player.ts';
@@ -36,7 +37,7 @@ export class Sim {
       b.prevY = b.y;
     }
     if (s.player.defeated) return;
-    if (s.tick % 300 === 0) this.tidyNodes();
+    if (s.tick % 30 === 0) this.regrow();
     runCommands(this, input);
     stepPlayer(this, input);
     stepKept(this);
@@ -56,24 +57,29 @@ export class Sim {
   nodeOn(area: Area, tile: number): MapNode | null {
     const i = area.nodeAt[tile];
     if (i === undefined || i < 0) return null;
-    const change = this.state.nodes[area.id]?.[tile];
-    // Reading must not change state: the renderer and HUD call this too. `tidyNodes` clears what has grown back.
-    if (change?.back !== undefined && this.state.tick < change.back) return null;
-    return area.nodes[i]!;
+    // Reading must not change state: the renderer and HUD call this too. Only `regrow` brings nodes back.
+    return this.state.nodes[area.id]?.[tile]?.back === undefined ? area.nodes[i]! : null;
   }
 
-  /** Forgets nodes that have grown back, so the save does not collect them. */
-  private tidyNodes(): void {
-    for (const map of Object.values(this.state.nodes)) {
-      for (const [tile, c] of Object.entries(map)) if (c.back !== undefined && this.state.tick >= c.back) delete map[Number(tile)];
+  /** Brings back what is due, but never on top of someone: a boulder returning around the player could trap them. */
+  private regrow(): void {
+    const { tick, player, kept, nodes } = this.state;
+    for (const [id, map] of Object.entries(nodes) as [AreaId, Record<number, NodeChange>][]) {
+      const area = getArea(id);
+      const bodies = [player, ...kept].filter((b) => b.area === id);
+      for (const [key, c] of Object.entries(map)) {
+        const tile = Number(key);
+        if (c.back === undefined || tick < c.back) continue;
+        const n = area.nodes[area.nodeAt[tile]!];
+        if (n && bodies.some((b) => Math.hypot(b.x - n.x, b.y - n.y) < NODES[n.kind].radius + 1)) continue;
+        delete map[tile];
+      }
     }
   }
 
-  nodeChange(area: AreaId, tile: number) {
+  nodeChange(area: AreaId, tile: number): NodeChange {
     const map = (this.state.nodes[area] ??= {});
-    const c = (map[tile] ??= {});
-    if (c.back !== undefined && this.state.tick >= c.back) delete c.back;
-    return c;
+    return (map[tile] ??= {});
   }
 
   get seconds(): number {
