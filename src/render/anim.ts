@@ -24,10 +24,12 @@ export interface Pose {
   /** Radians the head turns away from the body. */
   look: number;
   holding: boolean;
+  /** Set by `applyPose`: how far the hand tips a held tool toward the line of the arm, in radians. */
+  wrist: number;
 }
 
 export const restPose = (): Pose => ({
-  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, dodge: -1, hurt: 9, down: 0, crouch: 0, kept: false, look: 0, holding: false,
+  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, dodge: -1, hurt: 9, down: 0, crouch: 0, kept: false, look: 0, holding: false, wrist: 0,
 });
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -41,6 +43,7 @@ export function applyPose(f: Figure, p: Pose): void {
   const s = Math.sin(p.stride);
   const amp = lerp(0.45, 0.95, run) * go;
 
+  p.wrist = 0;
   root!.rotation.set(0, 0, 0);
   root!.position.y = f.hipHeight + Math.abs(Math.cos(p.stride)) * 0.06 * go - p.crouch * 0.1;
   body!.rotation.set(0.05 + run * 0.22 * go + p.crouch * 0.45, s * 0.1 * go, 0);
@@ -82,16 +85,23 @@ export function applyPose(f: Figure, p: Pose): void {
         const k = t < 0.3 ? -ease(t / 0.3) * 0.7 : lerp(-0.7, 1, ease(Math.min(1, (t - 0.3) / 0.22)));
         const back = t > 0.6 ? 1 - ease((t - 0.6) / 0.4) : 1;
         body!.rotation.y = -k * 0.75 * back;
-        armR!.rotation.set(-1.45 * back, 0, (0.9 - k * 1.1) * back);
+        body!.rotation.x += Math.max(0, k) * 0.16 * back;
+        armR!.rotation.set(-1.35 * back, 0, (0.9 - k * 1.1) * back);
+        // The blade follows the arm, so that the arc of the cut is as wide as its reach.
+        p.wrist = 1.35 * back;
         armL!.rotation.x = 0.5 * back;
         break;
       }
       case 'chop': {
-        const k = t < 0.36 ? ease(t / 0.36) : 1 - ease(Math.min(1, (t - 0.36) / 0.16)) * 1.25;
+        // Both hands go up over the head, then stop level with the trunk where the head of the tool bites.
+        const k = t < 0.36 ? ease(t / 0.36) : 1 - ease(Math.min(1, (t - 0.36) / 0.1));
         const back = t > 0.65 ? 1 - ease((t - 0.65) / 0.35) : 1;
-        armR!.rotation.x = -lerp(0.7, 2.6, k) * back;
-        armL!.rotation.x = -lerp(0.7, 2.2, k) * back;
-        body!.rotation.x += lerp(0.35, -0.2, k) * back;
+        armR!.rotation.set(-lerp(1.4, 2.6, k) * back, 0, -0.12 * back);
+        armL!.rotation.set(-lerp(1.25, 2.4, k) * back, 0, 0.3 * back);
+        body!.rotation.x += lerp(0.32, -0.2, k) * back;
+        legL!.rotation.x -= 0.25 * (1 - k) * back;
+        legR!.rotation.x += 0.2 * (1 - k) * back;
+        p.wrist = lerp(1.05, -0.35, k) * back;
         break;
       }
       case 'thrust': {
@@ -123,13 +133,25 @@ export function applyPose(f: Figure, p: Pose): void {
     }
   }
   if (p.dodge >= 0) {
-    const t = p.dodge;
-    root!.rotation.x = ease(t) * Math.PI * 2;
-    root!.position.y = f.hipHeight * (1 - Math.sin(t * Math.PI) * 0.35);
-    body!.rotation.x = 0.9;
-    legL!.rotation.x = legR!.rotation.x = -1.5 * Math.sin(t * Math.PI);
-    armL!.rotation.x = armR!.rotation.x = -1.2;
-  }
+    // A tucked roll. The middle of the ball is up and forward of the hips, so the hips have to swing around it, or the head would go
+    // through the ground halfway.
+    const turn = ease(p.dodge) * Math.PI * 2;
+    const tuck = Math.min(1, Math.sin(p.dodge * Math.PI) * 1.8);
+    const up = 0.28 * tuck;
+    const front = 0.38 * tuck;
+    const c = Math.cos(turn);
+    const s1 = Math.sin(turn);
+    root!.rotation.x = turn;
+    // The ball is longer on the head's side, so it rides higher while the head is underneath.
+    const wave = Math.sin(p.dodge * Math.PI * 2);
+    root!.position.y = lerp(f.hipHeight, 0.6, tuck) + wave * (wave > 0 ? 0.33 : 0.2) - (up * c - front * s1);
+    root!.position.z = front - (up * s1 + front * c);
+    body!.rotation.set(1.05 * tuck, 0, 0);
+    head!.rotation.set(0.9 * tuck, 0, 0);
+    legL!.rotation.x = legR!.rotation.x = -1.55 * tuck;
+    armL!.rotation.set(-1.1 * tuck, 0, 0.25 * tuck);
+    armR!.rotation.set(-1.1 * tuck, 0, -0.25 * tuck);
+  } else root!.position.z = 0;
   if (p.hurt < 0.3) {
     const k = 1 - p.hurt / 0.3;
     body!.rotation.x -= k * 0.5;

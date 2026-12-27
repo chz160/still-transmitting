@@ -1,24 +1,21 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
 import { G, SEA, type Area } from '../sim/world/area.ts';
 import { hash2, noise2 } from '../sim/world/noise.ts';
-import { blockMaterial, patch, uniforms } from './lighting.ts';
+import { blockMaterial, patch } from './lighting.ts';
 import { GROUND, WATER } from './palette.ts';
-import { emptyMesh, toGeometry, toLinear, type MeshData } from './voxel.ts';
+import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } from './voxel.ts';
 
 export const CHUNK = 16;
 /** Height of the water surface in metres. */
 export const WATER_Y = SEA / 2 - 0.14;
 
-function tileColor(area: Area, sx: number, sy: number, ground: number): [number, number, number] {
-  const pal = GROUND[ground]!.top;
+/** Which of a ground's three tones a half-metre block has. */
+function tone(sx: number, sy: number): number {
   const n = noise2(sx * 0.11, sy * 0.11, 77);
   const r = hash2(sx, sy, 41);
   // Broad patches with a few stray blocks of the neighbouring tone.
-  let i = n < 0.38 ? 1 : n > 0.66 ? 2 : 0;
-  if (r < 0.14) i = 1;
-  else if (r > 0.9) i = 2;
-  void area;
-  return toLinear(pal[i]!);
+  const i = n < 0.38 ? 1 : n > 0.66 ? 2 : 0;
+  return r < 0.14 ? 1 : r > 0.9 ? 2 : i;
 }
 
 function push(m: MeshData, p: number[][], n: number[], c: readonly number[], ao: number[]): void {
@@ -34,6 +31,43 @@ function push(m: MeshData, p: number[][], n: number[], c: readonly number[], ao:
 }
 
 const SHADE = [1, 0.8, 0.66, 0.56];
+/** Blocks along one side of a chunk. */
+const N = CHUNK * 2;
+/** Merged tops overlap by a hair, so that no gaps show where a long edge meets two short ones. */
+const LAP = 0.002;
+
+/** Merges neighbouring tops that look the same. Cells hold a packed look, or -1. */
+function mergeTops(m: MeshData, look: Int32Array, x0: number, z0: number): void {
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; ) {
+      const l = look[j * N + i]!;
+      if (l < 0) {
+        i++;
+        continue;
+      }
+      const [nw, sw, se, ne] = [l & 3, (l >> 2) & 3, (l >> 4) & 3, (l >> 6) & 3];
+      let run = 1;
+      let rows = 1;
+      // Shading may run along merged blocks but never fade across them.
+      if (nw === ne && sw === se) while (i + run < N && look[j * N + i + run] === l) run++;
+      if (nw === sw && ne === se) {
+        grow: while (j + rows < N) {
+          for (let k = 0; k < run; k++) if (look[(j + rows) * N + i + k] !== l) break grow;
+          rows++;
+        }
+      }
+      for (let b = 0; b < rows; b++) look.fill(-1, (j + b) * N + i, (j + b) * N + i + run);
+      const y = ((l >> 14) - 64) / 2;
+      const xa = x0 + i / 2 - LAP;
+      const xb = x0 + (i + run) / 2 + LAP;
+      const za = z0 + j / 2 - LAP;
+      const zb = z0 + (j + rows) / 2 + LAP;
+      const c = toLinear(GROUND[(l >> 8) & 15]!.top[(l >> 12) & 3]!);
+      push(m, [[xa, y, za], [xa, y, zb], [xb, y, zb], [xb, y, za]], [0, 1, 0], c, [SHADE[nw]!, SHADE[sw]!, SHADE[se]!, SHADE[ne]!]);
+      i += run;
+    }
+  }
+}
 
 /** Builds one 16×16 block of ground. Each tile is four small blocks so that the surface has some grain. */
 export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferGeometry; water: BufferGeometry | null } {
@@ -42,39 +76,28 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
   const wcol: number[] = [];
   const wfoam: number[] = [];
   const widx: number[] = [];
+  const look = new Int32Array(N * N).fill(-1);
   const H = (x: number, y: number) => (x < 0 || y < 0 || x >= area.w || y >= area.h ? -1 : area.height[y * area.w + x]!);
   for (let ty = cy * CHUNK; ty < Math.min(area.h, (cy + 1) * CHUNK); ty++) {
     for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
       const i = ty * area.w + tx;
       const h = area.height[i]!;
       const ground = area.ground[i]!;
-      const y = h / 2;
       const up = (dx: number, dy: number) => (H(tx + dx, ty + dy) > h ? 1 : 0);
       const n = up(0, -1);
       const s = up(0, 1);
       const w = up(-1, 0);
       const e = up(1, 0);
-      const corner = (a: number, b: number, c: number) => SHADE[a && b ? 3 : a + b + c]!;
+      const corner = (a: number, b: number, c: number) => (a && b ? 3 : a + b + c);
       const nw = corner(n, w, up(-1, -1));
       const ne = corner(n, e, up(1, -1));
       const sw = corner(s, w, up(-1, 1));
       const se = corner(s, e, up(1, 1));
-      const nm = SHADE[n]!;
-      const sm = SHADE[s]!;
-      const wm = SHADE[w]!;
-      const em = SHADE[e]!;
-      const grid = [[nw, nm, ne], [wm, 1, em], [sw, sm, se]];
+      const grid = [[nw, n, ne], [w, 0, e], [sw, s, se]];
       for (let v = 0; v < 2; v++) {
         for (let u = 0; u < 2; u++) {
-          const x0 = tx + u / 2;
-          const z0 = ty + v / 2;
-          push(
-            m,
-            [[x0, y, z0], [x0, y, z0 + 0.5], [x0 + 0.5, y, z0 + 0.5], [x0 + 0.5, y, z0]],
-            [0, 1, 0],
-            tileColor(area, tx * 2 + u, ty * 2 + v, ground),
-            [grid[v]![u]!, grid[v + 1]![u]!, grid[v + 1]![u + 1]!, grid[v]![u + 1]!],
-          );
+          const shades = grid[v]![u]! | (grid[v + 1]![u]! << 2) | (grid[v + 1]![u + 1]! << 4) | (grid[v]![u + 1]! << 6);
+          look[((ty - cy * CHUNK) * 2 + v) * N + (tx - cx * CHUNK) * 2 + u] = shades | (ground << 8) | (tone(tx * 2 + u, ty * 2 + v) << 12) | ((h + 64) << 14);
         }
       }
       // Sides, one half-metre block at a time.
@@ -130,6 +153,11 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       }
     }
   }
+  // Flat ground hides nothing from the sun, so only the sides go into the shadow map. They come first in the index.
+  const sides = m.idx.length;
+  mergeTops(m, look, cx * CHUNK, cy * CHUNK);
+  const geometry = toGeometry(m);
+  setRanges(geometry, { main: [0, m.idx.length], whole: [0, m.idx.length], shadow: [0, sides] });
   let water: BufferGeometry | null = null;
   if (widx.length) {
     water = new BufferGeometry();
@@ -140,12 +168,12 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
     water.setIndex(widx);
     water.computeBoundingSphere();
   }
-  return { ground: toGeometry(m), water };
+  return { ground: geometry, water };
 }
 
 /** Water uses the `glow` attribute as nearness to land and turns it into moving foam. */
 function waterMaterial(): MeshLambertMaterial {
-  const mat = patch(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }), { cut: false });
+  const mat = patch(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }), 'none');
   const compile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
@@ -169,14 +197,66 @@ function waterMaterial(): MeshLambertMaterial {
   return mat;
 }
 
+/** Tiles around the player that the cut-away could open up. */
+const REACH = 5;
+
 /** Keeps ground meshes for the chunks near the player. */
 export class TerrainView {
   readonly group = new Group();
   private chunks = new Map<number, Mesh[]>();
-  private mat = blockMaterial();
+  private mat = blockMaterial('ground');
   private water = waterMaterial();
   private area: Area | null = null;
-  private queue: [number, number][] = [];
+  /** Chunk range last asked for, and whether any of it is still to be built. */
+  private range = [0, -1, 0, -1];
+  private waiting = false;
+  private floor = new Mesh(new BufferGeometry(), blockMaterial('none'));
+  private floorAt = -1;
+
+  constructor() {
+    const most = (REACH * 2 + 1) ** 2;
+    const g = this.floor.geometry;
+    g.setAttribute('position', new BufferAttribute(new Float32Array(most * 12), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(most * 12).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(most * 12), 3));
+    g.setAttribute('glow', new BufferAttribute(new Float32Array(most * 4), 1));
+    g.setIndex(Array.from({ length: most }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)).flat());
+    g.setDrawRange(0, 0);
+    this.floor.frustumCulled = false;
+    this.floor.matrixAutoUpdate = false;
+    this.group.add(this.floor);
+  }
+
+  /**
+   * Lays dark earth at the player's feet inside any higher ground around them. It is buried and unseen until the cut-away opens a cliff,
+   * and then the opening shows solid ground instead of the sky.
+   */
+  private fillCut(area: Area, x: number, y: number): void {
+    const px = Math.max(0, Math.min(area.w - 1, Math.floor(x)));
+    const py = Math.max(0, Math.min(area.h - 1, Math.floor(y)));
+    const at = py * area.w + px;
+    if (at === this.floorAt) return;
+    this.floorAt = at;
+    const feet = area.height[at]!;
+    const g = this.floor.geometry;
+    const pos = g.getAttribute('position') as BufferAttribute;
+    const col = g.getAttribute('color') as BufferAttribute;
+    let n = 0;
+    for (let ty = Math.max(0, py - REACH); ty <= Math.min(area.h - 1, py + REACH); ty++) {
+      for (let tx = Math.max(0, px - REACH); tx <= Math.min(area.w - 1, px + REACH); tx++) {
+        const i = ty * area.w + tx;
+        if (area.height[i]! <= feet) continue;
+        const [r, gr, b] = toLinear(GROUND[area.ground[i]!]!.side);
+        for (let k = 0; k < 4; k++) {
+          pos.setXYZ(n, tx + (k > 1 ? 1 : 0), feet / 2, ty + (k === 1 || k === 2 ? 1 : 0));
+          col.setXYZ(n++, r * 0.45, gr * 0.45, b * 0.45);
+        }
+      }
+    }
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
+    g.setDrawRange(0, (n / 4) * 6);
+  }
 
   /** Returns true if the set of visible chunks changed. */
   update(area: Area, x: number, y: number, radius: number, all = false): boolean {
@@ -187,20 +267,18 @@ export class TerrainView {
       all = true;
       changed = true;
     }
-    const want = new Set<number>();
+    this.fillCut(area, x, y);
     const x0 = Math.max(0, Math.floor((x - radius) / CHUNK));
     const x1 = Math.min(Math.ceil(area.w / CHUNK) - 1, Math.floor((x + radius) / CHUNK));
     const y0 = Math.max(0, Math.floor((y - radius) / CHUNK));
     const y1 = Math.min(Math.ceil(area.h / CHUNK) - 1, Math.floor((y + radius) / CHUNK));
-    this.queue.length = 0;
-    for (let cy = y0; cy <= y1; cy++) {
-      for (let cx = x0; cx <= x1; cx++) {
-        want.add(cy * 1000 + cx);
-        if (!this.chunks.has(cy * 1000 + cx)) this.queue.push([cx, cy]);
-      }
-    }
+    const r = this.range;
+    if (!changed && !this.waiting && r[0] === x0 && r[1] === x1 && r[2] === y0 && r[3] === y1) return false;
+    this.range = [x0, x1, y0, y1];
     for (const [key, meshes] of this.chunks) {
-      if (want.has(key)) continue;
+      const cx = key % 1000;
+      const cy = Math.floor(key / 1000);
+      if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) continue;
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         this.group.remove(mesh);
@@ -209,9 +287,16 @@ export class TerrainView {
       changed = true;
     }
     // One chunk a frame while walking, so that crossing a border never drops a frame.
-    for (const [cx, cy] of all ? this.queue : this.queue.slice(0, 1)) {
-      this.build(area, cx, cy);
-      changed = true;
+    let left = all ? Infinity : 1;
+    this.waiting = false;
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        if (this.chunks.has(cy * 1000 + cx)) continue;
+        if (left-- > 0) {
+          this.build(area, cx, cy);
+          changed = true;
+        } else this.waiting = true;
+      }
     }
     return changed;
   }
@@ -221,6 +306,7 @@ export class TerrainView {
     const mesh = new Mesh(ground, this.mat);
     mesh.receiveShadow = true;
     mesh.castShadow = true;
+    castPart(mesh);
     const list = [mesh];
     if (water) {
       const wm = new Mesh(water, this.water);
@@ -242,7 +328,9 @@ export class TerrainView {
       }
     }
     this.chunks.clear();
+    // A new game may use the same map again. Forgetting it makes the next update build everything at once.
+    this.area = null;
+    this.range = [0, -1, 0, -1];
+    this.floorAt = -1;
   }
 }
-
-export { uniforms };
