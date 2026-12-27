@@ -1,0 +1,241 @@
+# Still Transmitting: game design
+
+This expands section 2 of `PROMPT.md` into exact rules. Numbers are starting values; the
+live values are in `src/data/`, and that is where to tune them. **Rules** may not change
+without a `needs-noah` issue. **Numbers** may.
+
+Units: 1 tile = 1 m. Times are real seconds of play unless stated. `0–100` meters unless stated.
+
+## 1. Story
+
+Eleven years ago Dr. Imogen Vale led five people to an uncharted island to study a lichen
+that glows and, when it glows, emits faint radio pulses. They called it **the Choir**. People who sleep near it
+stop ageing, stop speaking, and start listening. Her crew changed one by one. They are **the
+Kept**: still wearing waxed jackets, headsets and survey vests, lichen grown through the seams.
+
+Vale found that a steady carrier wave keeps the Choir drowsy and the Kept slow. So she has kept
+the beacon on for eleven years. It was never a call for help. Her voice was once on it, saying *do not come*,
+but the modulator failed in the second winter and only the carrier was left. To everyone else a
+bare carrier is a distress beacon. Her warning is what lured the flotilla, and the player, here.
+
+**Final choice**, in the Choir chamber:
+
+- **Silence it.** Cut the beacon and burn the root. The Choir dies and Vale, who is half Choir by
+  now, dies with it. Nobody will be drawn here again. Afterwards, on the island: the Kept are
+  leaderless, attention gains are halved and raids are at most 3 strong.
+- **Keep transmitting.** Fit the modulator (the player finds it as story progress) so the beacon
+  finally carries her warning. Vale stays to tend it. Afterwards, on the island: the Kept are as before, but
+  the beacon mast area is a safe zone and Vale's voice can be heard on the radio.
+
+Either way the player leaves by the flotilla tender moored in the sea cave behind the chamber, credits roll,
+and they may then keep surviving on the same island.
+
+Tone: spare, damp, lonely, a little dry. The Kept are colleagues who did not get to leave.
+Never tribal: no masks, bones, totems, face paint, chanting villages, spears or huts.
+
+## 2. Time
+
+| | |
+|---|---|
+| Full day | 480 s |
+| Daylight | 330 s, including 30 s dawn and 45 s dusk |
+| Night | 150 s |
+| New game starts | 40 s into the day (early morning) |
+| Sleep | Allowed in a shelter from dusk on, not while enemies are within 14 m. Skips to dawn. Needs fall by 60% of the awake rate. |
+| Sleep attack chance | watch 0%, scout 10%, probe 35%, raid 70%. Halved if the shelter is enclosed. An attack wakes the player partway through the night. |
+
+## 3. Survival needs
+
+| Need | Falls from 100 to 0 in | Weakens below 25 | At 0 |
+|---|---|---|---|
+| Hunger | 14 min | stamina cap 60 | −0.35 health/s |
+| Thirst | 10 min | stamina regen halved | −0.45 health/s |
+| Warmth | varies | move speed −12%, slower swings | −0.4 health/s |
+
+- Health 100. Regenerates 0.35/s when hunger and thirst are both over 50 and no damage in 8 s.
+- Stamina 100. Regenerates 16/s after 0.6 s without use. Costs: chop 5, attack 8, dodge 18, run 3.5/s.
+  At 0 the player cannot dodge or run; swings are 40% slower. Never fully blocked.
+- Warmth target depends on day/night, region (Cinder Ridge −25), rain (−25 unless coat or roof),
+  fire (+80 within 5 m), torch (+15), hide coat (+30), wading (−15). Warmth moves toward the target at 1.2/s when
+  cooling and 5/s when warming.
+- Multiple needs at 0 add up, but from full neglect takes over 4 minutes to kill.
+
+## 4. Movement and actions
+
+- Joystick tilt sets speed: below 55% tilt is a **quiet walk** (2.2 m/s, noise 1), above is a walk
+  (4.2 m/s, noise 4), full tilt is a **run** (5.6 m/s, noise 8, uses stamina). Noise is radius in metres.
+- Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s.
+- Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
+  wading (60% speed); deeper is blocked.
+- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → use/open → needs
+  materials (build) → harvest → nothing. Then nearest, weighted toward facing. Holding repeats.
+
+## 5. Enemies: the Kept
+
+| Type | Who they were | Health | Damage | Speed | Role |
+|---|---|---|---|---|---|
+| Watcher | surveyors in ponchos | 45 | 9 | 5.0 | Watches, scouts, flanks, feints |
+| Caller | radio operator, headset | 35 | 6 | 4.4 | Calls others, drags wounded away |
+| Breaker | engineer in a harness | 130 | 22 | 3.2 | Goes for structures, slow heavy swing |
+| Hollow | sleepers grown into the caves | 55 | 14 | 4.8 | Blind; hunts by noise only, caves only |
+| **The Warden** (final) | Tobias Renn, Vale's second | 420 | 24 | 3.8 | 3 phases, see section 11 |
+
+Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
+
+### Behaviour
+
+- **Watch:** stand 11–16 m away at the edge of sight, partly behind trees. Hold still while looked at. Retreat
+  when the player gets within 8 m. Leave for good if chased for more than 6 s.
+- **Fight:** at most 2 attack at once; the rest circle at 4–6 m and try to get behind the player. 35% of charges are
+  fakes that stop 2.5 m short. After landing a hit they back off.
+- **Wounded:** under 30% health a Kept falls back. If downed (0 health, 60% chance if an ally is within 12 m) it lies
+  for 10 s; an ally tries to drag it away. Being dragged off costs the player no attention; finishing one does.
+- **Flee:** the group's nerve breaks when half are down or the leader (Caller, Breaker) is down.
+- **Light:** they hesitate at the edge of a fire's light and do not stand in it unless raiding.
+
+### Attention
+
+A hidden value from 0 to 100. The player must be able to read it from signs, never from a meter.
+
+| Raises | | Lowers | |
+|---|---|---|---|
+| Chop hit / tree falls | 0.25 / 1.5 | Time | −3.5 per minute |
+| Mine hit | 0.3 | Over 60 m from the base and last noise | −3.5 per minute more |
+| Burning fire at night | 2 per minute | After a raid ends | set to 30 |
+| Killing a Kept | 9 | Sleep | −8 |
+| Fight noise (hit) | 0.3 | Decoy active | −6 per minute |
+
+Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one raid per night.
+
+| Stage | Attention | What they do | How the player can tell |
+|---|---|---|---|
+| Watch | 0–24 | One or two watch from tree lines, leave when approached | A figure at the edge, a twig snap, birds going quiet |
+| Scout | 25–49 | Pairs circle the base, leave markers | Radio-click calls, footprints, survey flags tied near the base |
+| Probe | 50–74 | At night, hit a wall and run; test gates | Knocking on walls, two-tone calls, damaged walls, missing items |
+| Raid | 75–100 | 3–7 come after dark, Breakers on walls | Low carrier hum builds from dusk, all birds stop, glow in the trees |
+
+Going up a stage takes effect at the next dusk or dawn, so there is always warning.
+
+## 6. Fear and sight
+
+- Night light radius 4 m bare, 7 m torch, 8.5 m lantern, 8 m campfire, 6 m standing torch. Beyond: near black with fog.
+- Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
+- Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
+  **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
+- Cave rooms are black until entered, then stay dim.
+
+## 7. Death and legacy
+
+1. **First defeat: capture.** Screen goes dark; the survivor wakes in the holding cell in the Tidewell cave with
+   40 health and needs at 50 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
+   past two Hollows, leave. Half a day passes.
+2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause.
+3. **New survivor** with a generated name and look lands in a different region's landing point, day continues, needs 80,
+   with a small salvage pack (a torch, 2 food, 1 bandage).
+4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed).
+5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
+   overgrown. Storage keeps 50% of stacks. 40% of ruins hold 1–3 Kept. Journal is always there.
+6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map.
+7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location.
+8. **Never unwinnable:** opened barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
+   Required items (machete, steel pick, filter mask, modulator) are either carried, in remains, in storage, or at their
+   source. A test checks this after every death.
+
+## 8. Building
+
+Snap to a 1-tile grid, 4 rotations. Place a ghost for free, then hold the context button to add one material at a time. The
+model shows 3 build stages. A ghost does not block movement; a finished piece does. Damaged pieces show 3 damage states
+and can be repaired for materials in proportion. A piece can be taken down for 50% back.
+
+| Blueprint | Size | Cost | Health | Effect |
+|---|---|---|---|---|
+| Campfire | 1 | 4 wood, 3 stone | 40 | Light, warmth, cooking, boiling. Burns fuel, 90 s per wood, up to 5 |
+| Shelter | 2×2 | 10 wood, 6 leaves, 2 rope | 120 | Sleep, save |
+| Wall | 1 | 4 wood | 160 | Blocks |
+| Stone wall | 1 | 3 wood, 6 stone | 380 | Blocks |
+| Gate | 1 | 5 wood, 1 rope | 180 | Opens for the player only |
+| Storage box | 1 | 8 wood | 100 | 16 stacks |
+| Spike trap | 1 | 4 wood, 2 rope | 60 | 35 damage to Kept, 5 uses, repairable |
+| Snare | 1 | 2 wood, 1 rope | 30 | Catches a hare, 40% per half day |
+| Water collector | 1 | 5 wood, 3 leaves | 60 | Fills 1 water per 60 s; 1 per 8 s in rain; holds 5 |
+| Drying rack | 1 | 5 wood, 1 rope | 60 | Dries up to 3 meat, 120 s each |
+| Workbench | 1 | 8 wood, 4 stone | 120 | Unlocks advanced recipes |
+| Standing torch | 1 | 2 wood, 1 resin | 40 | Light for the whole night, relit at dusk with 1 wood |
+
+## 9. Items
+
+Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
+
+**Resources:** wood, stone, fibre, leaves, resin, hide, feather, scrap, rope.
+**Food and drink:** berries, raw meat, cooked meat, dried meat, dirty water, clean water, herb tea, stew, herbs, ration.
+**Other:** bandage, poultice, arrows, decoy, hide coat, padded vest, waterskin, satchel, modulator.
+
+**Tools and weapons (10):**
+
+| Tool | From | Damage | Notes |
+|---|---|---|---|
+| Driftwood club | craft | 14 | Fast start |
+| Stone axe | craft | 16 | Chops: 5 hits per pine |
+| Stone pick | craft | 12 | Mines stone |
+| Spear | craft | 22 | Longer reach 2.4 m |
+| Bow | craft | 26 | 11 m, uses arrows |
+| Torch | craft | 8 | Light 7 m, burns 180 s |
+| Machete | Tidewell cave | 30 | **Key gear.** Cuts choir growth |
+| Steel pick | Rootcellar cave | 24 | **Key gear.** Breaks rubble, mines twice as fast |
+| Lantern | Tidewell cave | 0 | Light 8.5 m, no fuel, used in the off hand |
+| Filter mask | Sump cave | 0 | **Key gear.** Safe in spores; worn |
+
+Fists do 6. The right tool is chosen automatically for harvesting and barriers.
+
+**Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,
+*(workbench)* poultice, hide coat, padded vest, satchel, *(fire)* cooked meat, clean water, herb tea, stew, *(drying rack)* dried meat.
+
+## 10. World
+
+One island, 208×208 tiles, about 170 across, the same every game. The seed changes creatures, weather and loot in ordinary
+crates, not the map.
+
+| Region | Where | Character | Gives |
+|---|---|---|---|
+| Wreck Coast | south | Shingle, driftwood, the broken flotilla. Safest | wood, scrap, crabs, crates |
+| Pinewood | centre and west | Dense tall pines, dark even by day | wood, resin, deer, hares, herbs |
+| Drowned Fen | east | Pools, reeds, dead trees, frequent fog | fibre, herbs, dirty water, boars |
+| Pale Orchard | north-west | Expedition camp, bleached fruit trees, choir growth | berries, scrap, notes, more Kept |
+| Cinder Ridge | north | Dark rock terraces, cold wind, the beacon mast | stone, little food |
+
+**Caves**
+
+| Cave | Entrance | Barrier | Holds |
+|---|---|---|---|
+| 1 Tidewell | Wreck Coast, west end | none | Machete, lantern, 2 clues, the holding cells |
+| 2 Rootcellar | Pinewood | choir growth (machete) | Steel pick, 2 clues |
+| 3 The Sump | Drowned Fen | rubble (steel pick) | Filter mask, modulator, 2 clues |
+| 4 The Choir | Cinder Ridge, under the mast | spores (filter mask) | 2 clues, Vale, the Warden, the way out |
+
+**Animals:** shore crab (food, slow), hare (snare, flees), deer (hide, flees), **boar (dangerous:** 60 health, 16 damage, charges if
+within 5 m or hurt).
+
+**Weather:** clear 60%, rain 25%, fog 15%, lasting 90–240 s. The Fen has twice the fog. Rain puts out torches held in the open
+after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m.
+
+**Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day.
+
+## 11. The Warden
+
+Renn, the engineer, fused to the root in a round chamber with four carrier relays.
+
+1. **Tethered** (100–65%): sweeping arm swings and a slam with a ring on the floor. 
+2. **Walking** (65–30%): tears free, charges; charges into a relay stagger him for 3 s.
+3. **Lights out** (30–0%): the relays fail and the room goes dark; he hunts by sound. Relays can be restarted with the context button for light.
+
+Losing follows the normal defeat rules; the Warden resets to the start of the phase he had reached.
+
+## 12. Fifteen clues
+
+Each is a short note (under 70 words) in someone's voice. 2 in each cave, 7 on the surface: 2 Wreck Coast, 1 Pinewood, 1 Fen, 2
+Orchard, 1 Ridge. None is required to finish, but Vale's dialogue changes with 10 or more.
+
+## 13. Pacing target
+
+First full playthrough 3–5 hours. Expected: first shelter night 1; Tidewell day 2–3; Rootcellar day 6–8; Sump day 12–15; Choir day 20+.
+Key gear, needs and night limits create the pacing. Do not pad.

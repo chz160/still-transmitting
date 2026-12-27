@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "still-transmitting",
+  "account_id": "765fe493d4dc5a1969d2daf9a186bb71",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "still-transmitting", "database_id": "93bc3183-caad-439d-a6d1-8dc93cf9deea", "migrations_dir": "worker/migrations" }
+  ],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "4101", "simple": { "limit": 10, "period": 60 } }],
+  "env": {
+    "preview": {
+      "name": "still-transmitting-preview",
+      "d1_databases": [
+        { "binding": "DB", "database_name": "still-transmitting-preview", "database_id": "d57ffe7e-41d6-428d-9a40-b7b631be9262", "migrations_dir": "worker/migrations" }
+      ],
+      "ratelimits": [{ "name": "LIMITER", "namespace_id": "4102", "simple": { "limit": 10, "period": 60 } }]
+    }
+  }
+}

@@ -1,0 +1,53 @@
+# Architecture
+
+```
+src/data      typed content and tuning. No logic.
+src/sim       the game. Pure TypeScript, headless, deterministic. Imports only data.
+src/bot       automated player. Reads the sim, returns Input frames like a person's.
+src/render    Three.js view. Reads the sim, never writes to it.
+src/ui        HTML/CSS HUD, menus, touch and keyboard input.
+src/audio     WebAudio synthesis driven by sim events.
+src/platform  full screen, storage, backup, page lifecycle.
+src/main.ts   wires them together and runs the loop.
+worker        Cloudflare Worker: static files and /api/backup.
+```
+
+ESLint enforces that `data`, `sim` and `bot` never import the client, use the DOM, `Math.random` or `Date.now`.
+
+## Data flow
+
+```
+touch/keyboard ─► Input ─► sim.step(input) ─► state + events ─► render / hud / audio
+bot ───────────────┘                                     └─► autosave (IndexedDB)
+```
+
+- **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
+  the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act.
+- **Fixed step:** 30 ticks a second. The client accumulates real time, runs whole ticks, and interpolates `prevX/prevY` to
+  `x/y` when drawing. At most 5 ticks run in a frame, then time is dropped.
+- **`Sim`** owns `state` (plain JSON, exactly what is saved), `world` (static map, never saved), and `rt` (caches rebuilt after a
+  load: occupancy, paths, ids). Anything that must survive a reload belongs in `state`.
+- **Systems** are functions `(sim, …) => void` in `src/sim/systems/`, called in a fixed order by `Sim.step`.
+- **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
+  (a hit, a call, a stage change). Never needed to reconstruct state.
+- **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
+
+## Areas
+
+The island and each cave are separate `Area` grids (`src/sim/world/`). Entities have an `area`. Caves are written as text maps.
+Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
+In Three.js: `x → x`, `y → z`, `height/2 → y`.
+
+## Rendering
+
+- Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only.
+- Props (trees, rocks, plants, structures) are `InstancedMesh` per model, refilled when the visible set changes.
+- Characters are voxel parts merged into one rigid skinned mesh each: one draw call per character.
+- All world materials share one shader patch (`render/lighting.ts`): light radius, fog, darkness, cut-away around the player.
+- Quality levels scale resolution, shadows, view distance and particles from measured frame time.
+
+## Saves
+
+`src/sim/save.ts` serialises `state` with a `v` number. `migrations[n]` turns version n into n+1. Old fixtures live in
+`tests/fixtures/saves/` and every one must load. IndexedDB holds the current save and one previous copy.
+Cloud backup is optional: `PUT/GET /api/backup` keyed by a random recovery code; D1 stores only the SHA-256 of the code.

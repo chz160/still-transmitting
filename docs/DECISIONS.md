@@ -1,0 +1,11 @@
+# Decisions
+
+Small choices made without asking. Newest last.
+
+- **Run is full joystick tilt**, not a button: the prompt allows only three small buttons.
+- **Key gear order** is machete → steel pick → filter mask, one per cave, so caves open in sequence and each gives a use for the last.
+- **Lantern** is found, not crafted, and has no fuel. Darkness should be a planning problem once, not a chore.
+- **Holding cells are in the first cave**, the easiest one, so capture is survivable by a player who has seen nothing else.
+- **TypeScript 6.0**, not 7: `typescript-eslint` does not support 7 yet.
+- **CI does not deploy.** Deploys run from the working session so that no Cloudflare token is stored in GitHub.
+- **Separate Workers** `still-transmitting-preview` and `still-transmitting`, each with its own D1 database.

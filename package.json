@@ -1,0 +1,38 @@
+{
+  "name": "still-transmitting",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build && node scripts/build-sw.mjs",
+    "build:preview": "vite build --mode preview && node scripts/build-sw.mjs",
+    "serve": "vite preview --port ${PORT:-4173} --strictPort",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:sim": "vitest run --project sim",
+    "test:e2e": "playwright test --trace off",
+    "bot": "tsx scripts/bot.ts",
+    "budgets": "node scripts/check-budgets.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:sim",
+    "deploy:preview": "npm run build:preview && wrangler d1 migrations apply DB --remote --env preview && wrangler deploy --env preview",
+    "deploy:production": "npm run build && wrangler d1 migrations apply DB --remote --env=\"\" && wrangler deploy --env=\"\""
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
