@@ -387,6 +387,49 @@ test('a held thumb shakes the tree with every stroke, fells it and gathers the w
   expect(got.left).toBe(0);
 });
 
+test('a tap on wood that is still coming down dims the button, and the wood comes to hand', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    window.__beside('pine');
+    window.__game.engine.render = () => {};
+    const s = window.__game.sim.state;
+    s.player.pack.length = 0;
+    s.drops = [{ id: 900, area: 'test', x: s.player.x + 0.5, y: s.player.y + 0.5, item: 'wood', n: 3, delay: 0.5 }];
+    window.__still(1);
+  });
+  expect(await face(page)).toMatchObject({ verb: 'pickup', label: 'Pick up', off: false });
+  // A tap, through the browser, that is over long before the wood is down.
+  const up = await press(page);
+  await page.evaluate(() => window.__tick(2));
+  await up();
+  await page.evaluate(() => window.__tick(2));
+  expect(await face(page)).toMatchObject({ verb: 'pickup', label: 'Pick up: as soon as it lands', off: true });
+  const got = () => page.evaluate(() => [window.__game.sim.state.drops.length, window.__game.sim.state.player.pack.find((s) => s.item === 'wood')?.n ?? 0]);
+  expect(await got()).toEqual([1, 0]);
+  await page.evaluate(() => window.__tick(15));
+  expect(await got()).toEqual([0, 3]);
+  expect(await face(page)).toMatchObject({ verb: 'chop', off: false });
+});
+
+test('says once that the bag is full while a held thumb works on beside the wood', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    window.__beside('pine');
+    window.__game.engine.render = () => {};
+    const s = window.__game.sim.state;
+    s.player.pack = Array.from({ length: 14 }, () => ({ item: 'stone', n: 30 }));
+    s.drops = [{ id: 900, area: 'test', x: s.player.x + 0.4, y: s.player.y + 0.4, item: 'wood', n: 3, delay: 0 }];
+    window.__said = [];
+    window.__game.hud.toast = (text) => void window.__said.push(text);
+    window.__still(1);
+  });
+  expect(await face(page)).toMatchObject({ verb: 'chop' });
+  const up = await press(page);
+  await page.evaluate(() => window.__tick(60));
+  await up();
+  expect(await page.evaluate(() => [window.__said, window.__game.sim.state.player.pack.length])).toEqual([['Your bag is full'], 14]);
+});
+
 test('a crate opens, and what is left of it stays', async ({ page }) => {
   await start(page);
   const tile = await page.evaluate(() => {

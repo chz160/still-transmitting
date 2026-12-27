@@ -13,8 +13,8 @@ import { heightAt } from '../sim/world/area.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
-import { blankEnvironment, environmentAt } from './environment.ts';
-import { blockMaterial, MAX_LIGHTS, uniforms } from './lighting.ts';
+import { blankEnvironment, environmentAt, SteadySun } from './environment.ts';
+import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
 import { PropsView, type View } from './props.ts';
@@ -107,6 +107,8 @@ export class Engine {
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
   private middle = new Vector3();
   private lamps: Lamp[] = [];
+  private maps = new LampMaps();
+  private steady = new SteadySun();
   /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
   private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
@@ -217,6 +219,7 @@ export class Engine {
     }
     this.terrain.clear();
     this.own.radius = 0;
+    this.steady.reset();
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
@@ -375,6 +378,7 @@ export class Engine {
     this.view.halfW = this.camera.right / this.camera.zoom;
     this.view.halfH = this.camera.top / this.camera.zoom;
     environmentAt(dayTime(sim), this.env);
+    this.steady.hold(this.env, dayTime(sim), at.x, at.z);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
@@ -410,6 +414,7 @@ export class Engine {
     this.scene.traverse((o) => {
       if (o instanceof SkinnedMesh && o.skeleton.boneTexture) bytes += dataBytes(o.skeleton.boneTexture);
     });
+    bytes += dataBytes(uniforms.uLampGlow.value) + dataBytes(uniforms.uLampFrom.value);
     this.stats.textureBytes = bytes;
   }
 
@@ -443,7 +448,7 @@ export class Engine {
     const sim = this.sim!;
     const p = sim.state.player;
     const dark = darkness(sim);
-    const waver = (seed: number) => Math.sin(this.time * 9.1 + seed) * 0.5 + Math.sin(this.time * 23.7 + seed * 2.3) * 0.3 + Math.sin(this.time * 4.3 + seed * 3.1) * 0.2;
+    const waver = Math.sin(this.time * 9.1) * 0.5 + Math.sin(this.time * 23.7) * 0.3 + Math.sin(this.time * 4.3) * 0.2;
     // Lights are for the dark. By day a fire only warms the ground around it a little.
     const strength = 0.12 + 0.88 * dark;
 
@@ -451,7 +456,7 @@ export class Engine {
     const torch = burningTorch(p);
     // A torch that is about to go out says so.
     const weak = torch?.wear === undefined ? 0 : Math.max(0, 1 - torch.wear / GUTTER);
-    const power = def.power * strength * (1 + waver(0) * (def.flicker + weak * 0.2) - weak * 0.35);
+    const power = def.power * strength * (1 + waver * (def.flicker + weak * 0.2) - weak * 0.35);
     const k = this.own.radius ? 1 - Math.exp(-dt * 9) : 1;
     this.own.radius += (def.radius - this.own.radius) * k;
     this.own.color.lerp(tint.setHex(def.color).multiplyScalar(power), k);
@@ -459,19 +464,13 @@ export class Engine {
     // The sim's own distance, except in the moment after a torch is lit or lost.
     uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
     uniforms.uVeil.value = 1 - 0.1 * dark - dark * (1 - dark);
-    const spots = uniforms.uLights.value;
-    const colors = uniforms.uLightColors.value;
-    spots[0]!.set(at.x, at.y + def.height, at.z, this.own.radius);
-    colors[0]!.copy(this.own.color);
-    let n = 1;
-    for (const l of lightsAround(sim, this.lamps)) {
-      if (n >= MAX_LIGHTS) break;
-      if (l.carried) continue;
-      const d = LIGHTS[l.kind];
-      spots[n]!.set(l.x, groundY(sim.area, l.x, l.y) + d.height, l.y, d.radius);
-      colors[n++]!.setHex(d.color).multiplyScalar(d.power * strength * (1 + waver(l.x * 3 + l.y) * d.flicker));
-    }
-    uniforms.uLightCount.value = n;
+    uniforms.uOwn.value.set(at.x, at.y + def.height, at.z, this.own.radius);
+    uniforms.uOwnColor.value.copy(this.own.color);
+    const standing = lightsAround(sim, this.lamps);
+    if (standing[0]?.carried) standing.shift();
+    this.maps.update(standing, at.x, at.z, (x, y) => groundY(sim.area, x, y));
+    const flicker = standing.reduce((n, l) => n + LIGHTS[l.kind].flicker, 0) / (standing.length || 1);
+    uniforms.uLampPower.value.set(standing.length ? strength : 0, flicker);
   }
 
   /** Opens the view onto the Kept that are raising an arm, most open first. */

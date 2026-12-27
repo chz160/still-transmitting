@@ -350,6 +350,9 @@ class Game {
         case 'shoot':
           at('shoot', e.x, e.y);
           break;
+        case 'burnedOut':
+          this.sound.play('fizzle');
+          break;
         case 'used':
           this.sound.play('eat');
           break;

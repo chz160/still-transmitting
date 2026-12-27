@@ -180,6 +180,10 @@ export interface Drop {
   /** Seconds before it can be collected, so that it visibly lands first. */
   delay: number;
   wear?: number;
+  /** The button was pressed for it while it was still coming down, so it goes into the bag when it lands. */
+  wanted?: true;
+  /** The player has been told that the bag has no room for it. */
+  left?: true;
 }
 
 export interface Arrow {
@@ -250,5 +254,6 @@ export type SimEvent =
   | { type: 'dodged'; x: number; y: number }
   | { type: 'shoot'; x: number; y: number }
   | { type: 'used'; item: ItemId }
-  | { type: 'burnedOut'; item: ItemId }
+  /** `next` is what the hand holds now. */
+  | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
   | { type: 'defeat' };
