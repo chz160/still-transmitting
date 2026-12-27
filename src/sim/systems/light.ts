@@ -1,4 +1,4 @@
-import { ITEMS } from '../../data/items.ts';
+import { ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
 import { DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
 import { DT } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
@@ -31,7 +31,13 @@ export function burningTorch(p: Player): Stack | null {
 }
 const left = (s: Stack) => s.wear ?? ITEMS.torch.tool!.burns!;
 
-/** Burns down the torch in the player's hand. The next one is lit from it, if there is one. */
+/** What the hand takes up when the last torch is gone: the hardest blow in the bag, or null for bare hands. */
+function bestBlade(p: Player): ItemId | null {
+  const all = WEAPON_IDS.filter((id) => !ITEMS[id].tool!.ranged && has(p.pack, id));
+  return all.sort((a, b) => ITEMS[b].tool!.damage - ITEMS[a].tool!.damage)[0] ?? null;
+}
+
+/** Burns down the torch in the player's hand. The next one is lit from it, if there is one. In the dark nobody should be left with bare fists. */
 export function stepLight(sim: Sim): void {
   const p = sim.state.player;
   const torch = burningTorch(p);
@@ -39,8 +45,8 @@ export function stepLight(sim: Sim): void {
   torch.wear = left(torch) - DT;
   if (torch.wear > 1e-6) return;
   p.pack.splice(p.pack.indexOf(torch), 1);
-  if (!has(p.pack, 'torch')) p.weapon = null;
-  sim.emit({ type: 'burnedOut', item: 'torch' });
+  if (!has(p.pack, 'torch')) p.weapon = bestBlade(p);
+  sim.emit({ type: 'burnedOut', item: 'torch', next: p.weapon });
 }
 
 /**

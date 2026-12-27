@@ -50,7 +50,7 @@ export const TARGET = {
   keep: 0.7,
   /** What the button is on may be this much further away than something new. */
   linger: 0.5,
-  /** The same for an enemy: less, because a blow would fall short. */
+  /** The same for an enemy: less, because this comes off the distance at which the button first lights up. */
   lingerFoe: 0.15,
 };
 
@@ -60,9 +60,14 @@ export const COMBAT = {
   hitAt: 0.35,
   /** Total width of a melee arc in radians. */
   arc: 2.1,
-  /** Auto-aim looks for a threat this far beyond weapon reach, and steps toward it. */
+  /** A blow touches a body whose middle is this far beyond the weapon's reach. */
+  touch: 0.35,
+  /** The step in that goes with a blow, so that it lands on someone just out of reach. The button lights up as far out as this carries. */
+  lunge: 0.75,
+  /** Where that step ends, beyond the weapon's reach. Well inside `touch`, so that a small move of the enemy does not spoil the blow. */
+  stepTo: 0.02,
+  /** How far beyond its reach a bow takes aim. A Kept steps back from a swing that starts about this near. */
   aimSlack: 1.1,
-  lunge: 0.5,
   playerKnock: 0.55,
   /** Grace after being hit, so that two enemies cannot land a hit together. */
   hurtGrace: 0.45,

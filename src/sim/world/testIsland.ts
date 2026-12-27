@@ -1,4 +1,4 @@
-import { addNode, createArea, G, SEA, type Area } from './area.ts';
+import { addNode, createArea, G, SEA, shutCracks, type Area } from './area.ts';
 import { fbm, hash2 } from './noise.ts';
 
 /** The small island from the first milestone. Kept as a compact arena for tests. */
@@ -53,5 +53,6 @@ export function buildTestIsland(): Area {
       }
     }
   }
+  shutCracks(a);
   return a;
 }

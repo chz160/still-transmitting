@@ -4,11 +4,12 @@ import { NODES } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import { count, take } from '../pack.ts';
+import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Input, Player } from '../types.ts';
+import type { Input, Kept, Player } from '../types.ts';
 import { G, groundAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
-import { aimAt, atHand, bestTool, jobOf, pickTarget, readyWeapon, weaponStats, type Target } from './context.ts';
+import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
@@ -26,12 +27,21 @@ export function stepPlayer(sim: Sim, input: Input): void {
   if (input.dodge) startDodge(sim, input);
   if (input.quick && p.quick) startUse(sim, p.quick);
   if (!input.action) p.striking = false;
-  if (p.dodge) stepDodge(sim, p);
-  else {
+  if (p.dodge) {
+    if (input.action) grab(sim, pickTarget(sim));
+    stepDodge(sim, p);
+  } else {
     const job = jobOf(p);
-    if (p.act) stepAct(sim, p);
-    if (!p.act && input.action) startAct(sim, pickTarget(sim, job));
+    let foe: Kept | null = null;
+    if (p.act) foe = stepAct(sim, p);
+    if (input.action) {
+      const t = pickTarget(sim, job);
+      if (!p.act) foe = startAct(sim, t);
+      else grab(sim, t);
+    }
+    const from = { x: p.x, y: p.y };
     walk(sim, p, input);
+    if (foe) stepIn(sim, p, foe, from);
   }
   p.aim = aimAt(pickTarget(sim));
 }
@@ -124,15 +134,52 @@ function walk(sim: Sim, p: Player, input: Input): void {
   if (moved > 0.02 && Math.floor((sim.state.tick + 1) / 9) !== before) sim.emit({ type: 'step', x: p.x, y: p.y, ground: groundAt(a, p.x, p.y), loud: noise });
 }
 
-function startAct(sim: Sim, t: Target | null): void {
+/**
+ * While a blow is on its way, carries the player to where it lands: a short step in, and then not out of its reach again or behind a trunk or
+ * ledge, whatever the stick says. That is a fifth of a second. If the enemy moves, it can still miss.
+ */
+function stepIn(sim: Sim, p: Player, foe: Kept, from: Point): void {
+  // Not after one that is hopping back: that would only carry the player into its answer.
+  if (p.act?.kind !== 'attack' || foe.mode === 'evade') return;
+  const w = weaponStats(p.act.weapon);
+  const was = { ...p, ...from };
+  if (!lands(sim, was, foe, w)) return;
+  // Not a step that would put something in between, if the blow lands without it.
+  const to = [stride(sim, was, foe, w), p, was].find((at) => at && lands(sim, at, foe, w))!;
+  p.x = to.x;
+  p.y = to.y;
+}
+
+/** Says once about each heap that it stays behind, before the button goes on to something else. More of it beside the same heap needs no second word. */
+function mentionFull(sim: Sim): void {
+  const lying = leftLying(sim);
+  if (lying.length && !lying.some((d) => d.left)) sim.emit({ type: 'refused', why: 'bagFull' });
+  for (const d of lying) d.left = true;
+}
+
+/** Remembers a press for something that is still coming down, however short it was. Returns false if the target is anything else. */
+function note(t: Target | null): boolean {
+  if (t?.verb !== 'pickup' || t.obstacle || t.drop.delay <= 0) return false;
+  t.drop.wanted = true;
+  return true;
+}
+
+/** A hand is free for a loose item even in the middle of something else: the last stroke at a tree, a dodge or a meal. No press on it is lost. */
+function grab(sim: Sim, t: Target | null): void {
+  if (t?.verb === 'pickup' && !t.obstacle && !note(t)) collect(sim, t.drop);
+}
+
+/** Returns whom a blow is meant for, if this starts one that has to come close. */
+function startAct(sim: Sim, t: Target | null): Kept | null {
   const p = sim.state.player;
-  if (!t) return;
+  if (!t) return null;
   if (t.obstacle) {
+    if (t.verb === 'pickup') t.drop.left = true;
     sim.emit({ type: 'refused', why: t.obstacle });
-    return;
+    return null;
   }
-  // Still in the air. A held button takes it as soon as it is down.
-  if (t.verb === 'pickup' && t.drop.delay > 0) return;
+  if (note(t)) return null;
+  if (t.verb !== 'attack' && t.verb !== 'pickup') mentionFull(sim);
   const slow = (p.stamina <= 0 ? STAMINA.tiredSwing : 1) * swingTime(p);
   p.facing = Math.atan2(t.y - p.y, t.x - p.x);
   switch (t.verb) {
@@ -143,14 +190,7 @@ function startAct(sim: Sim, t: Target | null): void {
       p.striking = true;
       spend(p, STAMINA.attack);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
-      // Step in when just out of reach, so that auto-aim connects.
-      const gap = Math.hypot(t.x - p.x, t.y - p.y) - w.reach + 0.2;
-      if (gap > 0 && !w.ranged) {
-        const v = Math.min(gap, COMBAT.lunge) / 0.12;
-        p.vx += Math.cos(p.facing) * v;
-        p.vy += Math.sin(p.facing) * v;
-      }
-      break;
+      return w.ranged ? null : t.foe;
     }
     case 'pickup':
       collect(sim, t.drop);
@@ -167,20 +207,23 @@ function startAct(sim: Sim, t: Target | null): void {
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
   }
+  return null;
 }
 
-/** Keeps a swing pointed at whoever it was meant for, and leads a moving target with the bow. */
-function trackFoe(sim: Sim, p: Player, ranged: boolean): void {
+/** Keeps a swing pointed at whoever it was meant for, and leads a moving target with the bow. Returns whom it has to come close to. */
+function trackFoe(sim: Sim, p: Player, ranged: boolean): Kept | null {
   const t = pickTarget(sim);
-  if (t?.verb !== 'attack') return;
+  if (t?.verb !== 'attack') return null;
   const lead = ranged ? Math.hypot(t.x - p.x, t.y - p.y) / COMBAT.arrowSpeed : 0;
   p.facing = Math.atan2(t.y + t.foe.vy * lead - p.y, t.x + t.foe.vx * lead - p.x);
+  return ranged ? null : t.foe;
 }
 
-function stepAct(sim: Sim, p: Player): void {
+/** Returns whom a blow that has yet to land is meant for, if it has to come close. */
+function stepAct(sim: Sim, p: Player): Kept | null {
   const act = p.act!;
   act.t += DT;
-  if (act.kind === 'attack' && !act.done) trackFoe(sim, p, weaponStats(act.weapon).ranged === true);
+  const foe = act.kind === 'attack' && !act.done ? trackFoe(sim, p, weaponStats(act.weapon).ranged === true) : null;
   const at = act.kind === 'attack' ? COMBAT.hitAt : act.kind === 'chop' || act.kind === 'mine' ? HARVEST.hitAt : 1;
   if (!act.done && act.t >= act.dur * at) {
     act.done = true;
@@ -189,6 +232,7 @@ function stepAct(sim: Sim, p: Player): void {
     else hitNode(sim, act.node, act.kind);
   }
   if (act.t >= act.dur) p.act = null;
+  return act.done ? null : foe;
 }
 
 function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
@@ -208,7 +252,7 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
     const dx = k.x - p.x;
     const dy = k.y - p.y;
     const d = Math.hypot(dx, dy);
-    if (d > w.reach + 0.35 || Math.abs(angleDiff(Math.atan2(dy, dx), p.facing)) > COMBAT.arc / 2 || !canHit(sim, getArea(p.area), p, k)) continue;
+    if (d > w.reach + COMBAT.touch || Math.abs(angleDiff(Math.atan2(dy, dx), p.facing)) > COMBAT.arc / 2 || !canHit(sim, getArea(p.area), p, k)) continue;
     hurtKept(sim, k, w.damage, dx / (d || 1), dy / (d || 1));
   }
 }

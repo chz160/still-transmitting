@@ -32,7 +32,8 @@ bot ───────────────┘                            
   `skipTime`, which moves the tick on.
 - **Light** (`systems/light.ts`, numbers in `data/light.ts`): `lightsAround` is the one list of lights, and the renderer draws exactly that.
   `isLit` asks about daylight, fires and torches; `inSight` adds how far the player sees without them. Standing lights go in `sim.lamps`,
-  a cache that structures fill.
+  a cache that structures fill. There may be any number of them: `LampMaps` (`render/lighting.ts`) draws them all into two small maps of the
+  ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
@@ -60,6 +61,7 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
   `Cut` says how a material takes part: `scene` opens fully, for the player and for a Kept that is winding up; `ground` opens for the
   player only; `figure` only thins out; `none` is left alone.
 - `render/environment.ts` blends sun, sky and fog colours through the day. How far one sees at night is not there: it comes from the sim.
+  `SteadySun` moves the drawn sun on only while the player walks.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
 - A new window size or quality level takes effect with the next picture (`Engine.fit`), because resizing a canvas wipes it.

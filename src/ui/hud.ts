@@ -88,11 +88,10 @@ export class Hud {
   private readout = this.q('.readout');
   private cues = this.q('.cues');
   private live: { el: HTMLElement; until: number }[] = [];
-  private verb = 'none';
   private clock = this.q('.clock');
   private hand = this.q('.clock i');
   private told = '';
-  private obstacle: Obstacle | undefined;
+  private face = '';
   /** `now` is what the last tick refused. A held button is refused every tick, and hears it once. */
   private refused = { now: '', why: '', at: -REPEAT };
 
@@ -107,14 +106,14 @@ export class Hud {
   update(sim: Sim, target: Target | null, dt: number): void {
     const p = sim.state.player;
     const verb = target?.verb ?? 'none';
-    const obstacle = target?.obstacle;
-    if (verb !== this.verb || obstacle !== this.obstacle) {
-      this.verb = verb;
-      this.obstacle = obstacle;
+    // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
+    const dim = target?.obstacle ? REFUSALS[target.obstacle].toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    if (verb + dim !== this.face) {
+      this.face = verb + dim;
       this.main.dataset.verb = verb;
-      this.main.classList.toggle('off', obstacle !== undefined);
+      this.main.classList.toggle('off', dim !== '');
       this.main.innerHTML = icon(verb as IconName);
-      this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : obstacle ? `${LABELS[target.verb]}: ${REFUSALS[obstacle].toLowerCase()}` : LABELS[target.verb]);
+      this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : LABELS[target.verb] + (dim && `: ${dim}`));
     }
     [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {
       if (Math.abs(v - this.shown[i]!) < 0.004 && v > 0) return;
@@ -193,7 +192,7 @@ export class Hud {
   onEvents(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.type === 'pickup') this.toast(`+${e.n} ${ITEMS[e.item].name}`);
-      if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out`);
+      if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'refused') this.refuse(e.why);
       if (e.type === 'playerHurt') this.hurtLevel = 1;

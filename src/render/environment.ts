@@ -74,6 +74,37 @@ export function environmentAt(time: number, out: Environment): Environment {
   return out;
 }
 
+/** How far the shadows may turn while the player walks a metre, in radians. An even walk all day needs 0.002. */
+const TURN = 0.008;
+
+/**
+ * Lets the sun move on only while the player walks, when the whole picture moves anyway. For someone who stands still, shadow edges that
+ * creep from pixel to pixel look like something moving in the grass. What was missed while standing is made up over the next metres.
+ */
+export class SteadySun {
+  private shown: { turn: number; height: number; time: number; x: number; z: number } | null = null;
+
+  /** The next light is taken as it is. */
+  reset(): void {
+    this.shown = null;
+  }
+
+  /** Puts the sun of `e` where it is to be drawn. */
+  hold(e: Environment, time: number, x: number, z: number): void {
+    const s = this.shown;
+    // After sleep or a jump to another place there is nothing to be smooth about, and without light no shadow to see.
+    if (!s || Math.abs(time - s.time) > 2 || Math.hypot(x - s.x, z - s.z) > 2 || e.sunPower < 0.02) {
+      this.shown = { turn: e.sunTurn, height: e.sunHeight, time, x, z };
+      return;
+    }
+    const [turn, height] = [e.sunTurn - s.turn, e.sunHeight - s.height];
+    const part = Math.min(1, (TURN * Math.hypot(x - s.x, z - s.z)) / (Math.hypot(turn, height) || 1));
+    e.sunTurn = s.turn += turn * part;
+    e.sunHeight = s.height += height * part;
+    Object.assign(s, { time, x, z });
+  }
+}
+
 export const blankEnvironment = (): Environment => ({
   sun: new Color(), sunPower: 0, sunHeight: 1, sunTurn: 0, sky: new Color(), ground: new Color(), ambient: 0, fog: new Color(),
 });
