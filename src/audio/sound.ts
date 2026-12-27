@@ -1,0 +1,163 @@
+/** Short effects made from oscillators and filtered noise. No audio files. */
+
+export interface PlayOptions {
+  gain?: number;
+  /** −1 left to 1 right. */
+  pan?: number;
+  /** Pitch multiplier. */
+  rate?: number;
+}
+
+type Recipe = (s: Voice) => void;
+
+/** Helpers for building one sound. Times are seconds from its start. */
+class Voice {
+  constructor(private ctx: AudioContext, private out: AudioNode, private noiseBuffer: AudioBuffer, private t0: number, private rate: number) {}
+
+  private env(gain: number, attack: number, decay: number, at: number): GainNode {
+    const g = this.ctx.createGain();
+    const t = this.t0 + at;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    g.connect(this.out);
+    return g;
+  }
+
+  tone(type: OscillatorType, from: number, to: number, decay: number, gain: number, at = 0, attack = 0.004): void {
+    const o = this.ctx.createOscillator();
+    const t = this.t0 + at;
+    o.type = type;
+    o.frequency.setValueAtTime(from * this.rate, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, to * this.rate), t + attack + decay);
+    o.connect(this.env(gain, attack, decay, at));
+    o.start(t);
+    o.stop(t + attack + decay + 0.05);
+  }
+
+  noise(filter: BiquadFilterType, from: number, to: number, q: number, decay: number, gain: number, at = 0, attack = 0.003): void {
+    const n = this.ctx.createBufferSource();
+    const f = this.ctx.createBiquadFilter();
+    const t = this.t0 + at;
+    n.buffer = this.noiseBuffer;
+    f.type = filter;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(from * this.rate, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(30, to * this.rate), t + attack + decay);
+    n.connect(f).connect(this.env(gain, attack, decay, at));
+    n.start(t, Math.random() * 0.8);
+    n.stop(t + attack + decay + 0.05);
+  }
+}
+
+const SOUNDS = {
+  step: (v) => v.noise('lowpass', 700, 250, 0.7, 0.07, 0.16),
+  splash: (v) => v.noise('bandpass', 1400, 500, 0.8, 0.16, 0.2),
+  swing: (v) => v.noise('bandpass', 700, 2200, 1.4, 0.13, 0.16, 0, 0.03),
+  chop: (v) => {
+    v.tone('triangle', 190, 90, 0.09, 0.5);
+    v.noise('bandpass', 1500, 500, 1.6, 0.08, 0.5);
+  },
+  mine: (v) => {
+    v.tone('square', 1500, 900, 0.05, 0.09);
+    v.tone('triangle', 420, 160, 0.09, 0.35);
+    v.noise('highpass', 3000, 2000, 0.8, 0.05, 0.3);
+  },
+  crack: (v) => {
+    for (let i = 0; i < 5; i++) v.noise('bandpass', 1800 - i * 200, 700, 2, 0.05, 0.4, i * 0.07);
+  },
+  thud: (v) => {
+    v.tone('sine', 95, 38, 0.3, 0.8);
+    v.noise('lowpass', 900, 120, 0.6, 0.35, 0.5);
+  },
+  rustle: (v) => {
+    v.noise('highpass', 2200, 3600, 0.6, 0.1, 0.16);
+    v.noise('highpass', 2600, 1800, 0.6, 0.12, 0.13, 0.08);
+  },
+  open: (v) => {
+    v.tone('sawtooth', 160, 240, 0.16, 0.08);
+    v.noise('bandpass', 900, 400, 1, 0.12, 0.3, 0.12);
+  },
+  pickup: (v) => {
+    v.tone('triangle', 520, 560, 0.06, 0.18);
+    v.tone('triangle', 780, 820, 0.09, 0.16, 0.055);
+  },
+  hit: (v) => {
+    v.tone('triangle', 230, 70, 0.12, 0.7);
+    v.noise('lowpass', 2600, 300, 0.8, 0.1, 0.6);
+  },
+  hurt: (v) => {
+    v.tone('sawtooth', 150, 60, 0.22, 0.35);
+    v.noise('lowpass', 1400, 200, 0.8, 0.18, 0.6);
+  },
+  dodge: (v) => v.noise('bandpass', 500, 1500, 0.9, 0.2, 0.3, 0, 0.05),
+  /** The Kept: a radio squelch, never a growl. Rising means that a strike is coming. */
+  windup: (v) => {
+    v.tone('sawtooth', 210, 620, 0.36, 0.14, 0, 0.08);
+    v.noise('bandpass', 900, 3200, 5, 0.36, 0.35, 0, 0.1);
+  },
+  call: (v) => {
+    for (const at of [0, 0.13, 0.36]) v.tone('square', 880, 860, 0.05, 0.09, at);
+    v.noise('bandpass', 1900, 1700, 7, 0.5, 0.16, 0, 0.05);
+  },
+  shoot: (v) => {
+    v.tone('triangle', 340, 120, 0.12, 0.35);
+    v.noise('highpass', 1800, 4200, 0.8, 0.12, 0.2);
+  },
+  eat: (v) => {
+    for (let i = 0; i < 3; i++) v.noise('bandpass', 1100, 700, 2, 0.05, 0.3, i * 0.12);
+  },
+  tap: (v) => v.tone('triangle', 640, 520, 0.05, 0.14),
+  defeat: (v) => {
+    v.tone('sine', 220, 55, 1.6, 0.5, 0, 0.05);
+    v.noise('lowpass', 500, 60, 1, 1.6, 0.4, 0, 0.2);
+  },
+} satisfies Record<string, Recipe>;
+
+export type SoundName = keyof typeof SOUNDS;
+
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private noise: AudioBuffer | null = null;
+  volume = 0.8;
+  /** Names of sounds played, newest last. Lets tests check audio without listening. */
+  readonly log: SoundName[] = [];
+
+  /** Browsers only allow sound after a tap. */
+  unlock(): void {
+    if (!this.ctx) {
+      try {
+        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      } catch {
+        return;
+      }
+      const limit = this.ctx.createDynamicsCompressor();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.volume;
+      this.master.connect(limit).connect(this.ctx.destination);
+      this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    void this.ctx.resume();
+  }
+
+  suspend(): void {
+    void this.ctx?.suspend();
+  }
+
+  play(name: SoundName, { gain = 1, pan = 0, rate = 1 }: PlayOptions = {}): void {
+    this.log.push(name);
+    if (this.log.length > 60) this.log.shift();
+    if (!this.ctx || this.ctx.state !== 'running' || gain < 0.02) return;
+    const g = this.ctx.createGain();
+    const p = this.ctx.createStereoPanner();
+    g.gain.value = gain;
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    g.connect(p).connect(this.master!);
+    // A little pitch variation keeps repeated hits from sounding mechanical.
+    SOUNDS[name](new Voice(this.ctx, g, this.noise!, this.ctx.currentTime + 0.005, rate * (0.94 + Math.random() * 0.12)));
+    setTimeout(() => p.disconnect(), 2500);
+  }
+}

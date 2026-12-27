@@ -1,0 +1,392 @@
+import {
+  BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Vector3, WebGLRenderer,
+} from 'three';
+import { NODES } from '../data/nodes.ts';
+import type { Target } from '../sim/systems/context.ts';
+import type { Sim } from '../sim/sim.ts';
+import type { SimEvent } from '../sim/types.ts';
+import { angleDiff } from '../sim/move.ts';
+import { heightAt } from '../sim/world/area.ts';
+import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
+import { worldToScreen } from './direction.ts';
+import { Particles } from './effects.ts';
+import { DAY, type Environment } from './environment.ts';
+import { blockMaterial, uniforms } from './lighting.ts';
+import { dropGeometry } from './models/tools.ts';
+import { PropsView } from './props.ts';
+import { AutoQuality, LEVELS } from './quality.ts';
+import { TerrainView } from './terrain.ts';
+
+/** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
+const VIEW_HEIGHT = 10.5;
+const ELEVATION = 0.66;
+const DISTANCE = 60;
+
+export interface EngineSettings {
+  /** 'auto' or a fixed index into LEVELS. */
+  quality: 'auto' | number;
+  shake: number;
+}
+
+export interface FrameStats {
+  fps: number;
+  /** Time spent on simulation, scene updates and draw calls, in ms. */
+  work: number;
+  frame: number;
+  calls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  textureBytes: number;
+  quality: string;
+}
+
+export class Engine {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
+  readonly quality = new AutoQuality();
+  readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
+  readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
+  env: Environment = DAY;
+  lost = false;
+  /** Quarter turns. The drawn angle eases toward it. */
+  private turn = 0;
+  private yaw = Math.PI / 4;
+  private focus = new Vector3();
+  private shake = 0;
+  private bump = { x: 0, y: 0 };
+  private sim: Sim | null = null;
+  private terrain = new TerrainView();
+  private mat = blockMaterial();
+  private plain = blockMaterial(false);
+  private props = new PropsView(this.mat);
+  private particles = new Particles(this.plain);
+  private player = new PlayerView(this.plain);
+  private kept = new Map<number, KeptView>();
+  private drops = new Map<number, Mesh>();
+  private arrows = new Map<number, Mesh>();
+  private actors = new Group();
+  private marker = new Group();
+  private sun = new DirectionalLight(0xffffff, 2);
+  private hemi = new HemisphereLight(0xffffff, 0x888888, 1.5);
+  private dirty = true;
+  private refillAt = 0;
+  private time = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.info.autoReset = false;
+    this.scene.add(this.terrain.group, this.props.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker);
+    this.actors.add(this.player.group);
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.03;
+    const cam = this.sun.shadow.camera;
+    cam.left = cam.bottom = -15;
+    cam.right = cam.top = 15;
+    cam.near = 1;
+    cam.far = 70;
+    this.buildMarker();
+    this.applyQuality();
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.lost = true;
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.lost = false;
+      this.dirty = true;
+      this.applyQuality();
+    });
+  }
+
+  /** Current direction from the player to the camera, for turning stick movement into map movement. */
+  get cameraYaw(): number {
+    return Math.PI / 4 + (this.turn * Math.PI) / 2;
+  }
+
+  rotate(by: 1 | -1): void {
+    this.turn += by;
+  }
+
+  setSim(sim: Sim): void {
+    this.sim = sim;
+    for (const v of this.kept.values()) v.dispose();
+    this.kept.clear();
+    for (const list of [this.drops, this.arrows]) {
+      for (const m of list.values()) m.removeFromParent();
+      list.clear();
+    }
+    this.terrain.clear();
+    this.dirty = true;
+    const p = sim.state.player;
+    this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
+  }
+
+  /** The level in force, whether chosen or automatic. */
+  get level() {
+    return LEVELS[this.settings.quality === 'auto' ? this.quality.level : this.settings.quality]!;
+  }
+
+  applyQuality(): void {
+    const q = this.level;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixels));
+    this.renderer.shadowMap.enabled = q.shadow > 0;
+    this.sun.castShadow = q.shadow > 0;
+    if (q.shadow && this.sun.shadow.mapSize.x !== q.shadow) {
+      this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.props.density = q.decor;
+    this.particles.amount = q.particles;
+    this.dirty = true;
+    this.resize();
+  }
+
+  resize(): void {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.renderer.setSize(w, h, false);
+    // Very wide phones see more to the sides; a narrow window zooms out a little instead of cropping.
+    const vh = Math.max(VIEW_HEIGHT, 15 / (w / h));
+    const vw = (vh * w) / h;
+    Object.assign(this.camera, { left: -vw / 2, right: vw / 2, top: vh / 2, bottom: -vh / 2 });
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Reacts to what happened in one simulation tick. */
+  onEvents(events: readonly SimEvent[]): void {
+    const a = this.sim!.area;
+    const y = (x: number, z: number) => groundY(a, x, z);
+    for (const e of events) {
+      switch (e.type) {
+        case 'nodeHit': {
+          this.props.shake(e.node, e.dx, e.dy);
+          const rock = NODES[e.kind].harvest === 'mine';
+          this.particles.burst(e.x - e.dx * 0.4, y(e.x, e.y) + 0.8, e.y - e.dy * 0.4, {
+            n: 9, speed: 2.4, up: 3, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.6, size: rock ? 0.1 : 0.09, colors: rock ? [0x9b9d95, 0xb7b9b0, 0x6f726c] : [0xd6b27c, 0xb98f5a, 0x5b4433],
+          });
+          if (!rock) this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 4, speed: 0.8, up: 0.2, gravity: 2.5, life: 1.3, drag: 1, size: 0.09, colors: [0x376746, 0x5d8740] });
+          this.nudge(e.dx, e.dy, 0.1);
+          break;
+        }
+        case 'nodeGone':
+          if (NODES[e.kind].harvest === 'chop') this.props.fell(e.node, e.dx, e.dy);
+          else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
+          this.dirty = true;
+          break;
+        case 'keptHit':
+          this.kept.get(e.id)!.pose.hurt = 0;
+          this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: [0x7df0c8, 0xb9c8b4, 0x55665a] });
+          this.nudge(e.dx, e.dy, 0.16);
+          break;
+        case 'playerHurt':
+          this.player.pose.hurt = 0;
+          this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: 8, speed: 2.4, up: 2, dx: e.dx, dz: e.dy, spread: 0.5, colors: [0xb8323f, 0x8c2430] });
+          this.nudge(e.dx, e.dy, 0.34);
+          this.shake = Math.max(this.shake, 0.22);
+          break;
+        case 'dodge':
+        case 'step':
+          if (e.type === 'dodge' || e.loud >= 8) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: e.type === 'dodge' ? 7 : 2, speed: 0.9, up: 0.8, gravity: 3, life: 0.45, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
+          break;
+        case 'pickup':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.4, e.y, { n: 4, speed: 0.6, up: 2.2, gravity: 4, life: 0.4, size: 0.06, colors: [0xfff1c4, 0xf6d98a] });
+          break;
+        default:
+      }
+    }
+  }
+
+  private nudge(dx: number, dy: number, by: number): void {
+    this.bump.x += dx * by * this.settings.shake;
+    this.bump.y += dy * by * this.settings.shake;
+  }
+
+  /** Draws one frame. `alpha` is how far to blend from the last tick to this one. */
+  render(alpha: number, dt: number, target: Target | null): void {
+    const sim = this.sim;
+    if (!sim || this.lost) return;
+    this.time += dt;
+    const p = sim.state.player;
+    const a = sim.area;
+    const q = this.level;
+
+    this.player.sync(p, a, alpha, dt);
+    this.syncKept(sim, alpha, dt);
+    this.syncLoose(sim, alpha);
+
+    const at = this.player.group.position;
+    // Look slightly ahead of the player, so there is more warning in the direction of travel.
+    const ahead = 0.9;
+    const k = 1 - Math.exp(-dt * 7);
+    this.focus.x += (at.x + (p.vx / 5) * ahead - this.focus.x) * k;
+    this.focus.z += (at.z + (p.vy / 5) * ahead - this.focus.z) * k;
+    this.focus.y += (at.y + 0.7 - this.focus.y) * (1 - Math.exp(-dt * 5));
+    this.yaw += angleDiff(this.cameraYaw, this.yaw) * (1 - Math.exp(-dt * 11));
+    this.bump.x *= Math.exp(-dt * 13);
+    this.bump.y *= Math.exp(-dt * 13);
+    this.shake = Math.max(0, this.shake - dt);
+    const j = this.shake * 0.5 * this.settings.shake;
+    const fx = this.focus.x + this.bump.x + Math.sin(this.time * 71) * j;
+    const fz = this.focus.z + this.bump.y + Math.sin(this.time * 83) * j;
+    const flat = Math.cos(ELEVATION) * DISTANCE;
+    this.camera.position.set(fx + Math.sin(this.yaw) * flat, this.focus.y + Math.sin(ELEVATION) * DISTANCE, fz + Math.cos(this.yaw) * flat);
+    this.camera.lookAt(fx, this.focus.y, fz);
+    this.camera.updateMatrixWorld();
+
+    const changed = this.terrain.update(a, p.x, p.y, q.view);
+    if (changed || this.dirty || sim.state.tick > this.refillAt) {
+      this.props.refill(sim, a, p.x, p.y, q.view);
+      this.dirty = false;
+      // Catches things that grew back.
+      this.refillAt = sim.state.tick + 150;
+    }
+    for (const l of this.props.animate(dt)) this.particles.burst(l.x, l.y, l.z, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
+    this.particles.update(dt);
+    this.placeMarker(target);
+    this.light(at);
+
+    this.renderer.info.reset();
+    this.renderer.render(this.scene, this.camera);
+    const info = this.renderer.info;
+    this.stats.calls = info.render.calls;
+    this.stats.triangles = info.render.triangles;
+    this.stats.geometries = info.memory.geometries;
+    this.stats.textures = info.memory.textures;
+    // Colour, depth and shadow targets are the only large ones; bone textures are a few hundred bytes each.
+    const c = this.renderer.domElement;
+    this.stats.textureBytes = c.width * c.height * 8 + (q.shadow ? q.shadow * q.shadow * 4 : 0) + info.memory.textures * 1024;
+    this.stats.quality = q.name;
+  }
+
+  private light(at: Vector3): void {
+    const e = this.env;
+    this.sun.color.copy(e.sun);
+    this.sun.intensity = e.sunPower;
+    this.hemi.color.copy(e.sky);
+    this.hemi.groundColor.copy(e.ground);
+    this.hemi.intensity = e.ambient;
+    // Snapping to shadow texels stops shadow edges from crawling while walking.
+    const texel = 30 / (this.level.shadow || 1024);
+    const sx = Math.round(at.x / texel) * texel;
+    const sz = Math.round(at.z / texel) * texel;
+    this.sun.target.position.set(sx, at.y, sz);
+    const flat = Math.cos(e.sunHeight) * 35;
+    this.sun.position.set(sx + Math.sin(e.sunTurn) * flat, at.y + Math.sin(e.sunHeight) * 35, sz + Math.cos(e.sunTurn) * flat);
+    uniforms.uTime.value = this.time;
+    uniforms.uPlayer.value.copy(at);
+    uniforms.uFog.value.copy(e.fog);
+    uniforms.uSight.value = e.sight;
+    this.renderer.setClearColor(e.fog);
+    const c = uniforms.uCut.value;
+    const v = new Vector3(at.x, at.y + 0.85, at.z).applyMatrix4(this.camera.matrixWorldInverse);
+    c.set(v.x, v.y, v.z, at.y);
+  }
+
+  private syncKept(sim: Sim, alpha: number, dt: number): void {
+    const seen = new Set<number>();
+    for (const k of sim.state.kept) {
+      if (k.area !== sim.state.player.area) continue;
+      seen.add(k.id);
+      let v = this.kept.get(k.id);
+      if (!v) {
+        v = new KeptView(k.type, this.mat);
+        this.kept.set(k.id, v);
+        this.actors.add(v.group);
+      }
+      v.sync(k, sim, sim.area, alpha, dt);
+    }
+    this.prune(this.kept, seen);
+  }
+
+  private prune(list: Map<number, ActorView>, seen: Set<number>): void {
+    for (const [id, v] of list) {
+      if (seen.has(id)) continue;
+      v.dispose();
+      list.delete(id);
+    }
+  }
+
+  private syncLoose(sim: Sim, alpha: number): void {
+    const a = sim.area;
+    const seen = new Set<number>();
+    for (const d of sim.state.drops) {
+      if (d.area !== a.id) continue;
+      seen.add(d.id);
+      let m = this.drops.get(d.id);
+      if (!m) {
+        m = new Mesh(dropGeometry(d.item), this.mat);
+        m.castShadow = true;
+        m.rotation.y = d.id * 1.3;
+        this.drops.set(d.id, m);
+        this.actors.add(m);
+      }
+      // Pops up out of the ground, then lies still.
+      const hop = d.delay > 0 ? Math.sin(Math.min(1, d.delay / 0.35) * Math.PI) * 0.5 : 0;
+      m.position.set(d.x, groundY(a, d.x, d.y) + hop, d.y);
+    }
+    for (const [id, m] of this.drops) {
+      if (seen.has(id)) continue;
+      m.removeFromParent();
+      this.drops.delete(id);
+    }
+    const flying = new Set<number>();
+    for (const r of sim.state.arrows) {
+      flying.add(r.id);
+      let m = this.arrows.get(r.id);
+      if (!m) {
+        m = new Mesh(arrowShape, arrowMaterial);
+        this.arrows.set(r.id, m);
+        this.actors.add(m);
+        m.rotation.y = Math.PI / 2 - Math.atan2(r.vy, r.vx);
+      }
+      m.position.set(r.prevX + (r.x - r.prevX) * alpha, heightAt(a, Math.floor(r.x), Math.floor(r.y)) / 2 + 0.95, r.prevY + (r.y - r.prevY) * alpha);
+    }
+    for (const [id, m] of this.arrows) {
+      if (flying.has(id)) continue;
+      m.removeFromParent();
+      this.arrows.delete(id);
+    }
+  }
+
+  /** Four corner brackets around whatever the context button would act on. */
+  private buildMarker(): void {
+    const mat = new MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.95, depthTest: false });
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+      const long = new Mesh(new BoxGeometry(0.24, 0.05, 0.06), mat);
+      long.position.set(x * 0.42, 0, z * 0.51);
+      const wide = new Mesh(new BoxGeometry(0.06, 0.05, 0.24), mat);
+      wide.position.set(x * 0.51, 0, z * 0.42);
+      for (const o of [long, wide]) {
+        o.renderOrder = 5;
+        this.marker.add(o);
+      }
+    }
+    this.marker.visible = false;
+  }
+
+  private placeMarker(t: Target | null): void {
+    this.marker.visible = t !== null && !this.sim!.state.player.defeated;
+    if (!t) return;
+    let { x, y } = t;
+    if (t.verb === 'attack') {
+      const v = this.kept.get(t.foe.id);
+      if (v) ({ x, z: y } = v.group.position);
+    }
+    const size = t.verb === 'attack' ? 1.15 : t.verb === 'pickup' ? 0.75 : 0.95 + ('kind' in t ? NODES[t.kind].radius * 0.6 : 0);
+    this.marker.position.set(x, groundY(this.sim!.area, x, y) + 0.06, y);
+    this.marker.scale.setScalar(size * (1 + Math.sin(this.time * 6) * 0.05));
+    ((this.marker.children[0] as Mesh).material as MeshBasicMaterial).color.setHex(t.verb === 'attack' ? 0xff7a5c : 0xfff1c4);
+  }
+
+  /** Screen direction of a map point from the player, for edge cues and stereo. */
+  bearing(x: number, y: number): { right: number; up: number; dist: number } {
+    const p = this.sim!.state.player;
+    const d = Math.hypot(x - p.x, y - p.y);
+    return { ...worldToScreen(x - p.x, y - p.y, this.cameraYaw), dist: d };
+  }
+}
+
+const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
+const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });

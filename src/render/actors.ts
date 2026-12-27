@@ -1,0 +1,147 @@
+import { Group, Mesh, type BufferGeometry, type Material } from 'three';
+import { KEPT, type KeptType } from '../data/enemies.ts';
+import type { ItemId } from '../data/items.ts';
+import { DODGE } from '../data/tuning.ts';
+import type { Sim } from '../sim/sim.ts';
+import { bestTool } from '../sim/systems/player.ts';
+import type { Body, Kept, Player } from '../sim/types.ts';
+import { angleDiff } from '../sim/move.ts';
+import type { Area } from '../sim/world/area.ts';
+import { applyPose, restPose } from './anim.ts';
+import { Figure, KEPT_OUTFIT, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
+import { toolGeometry } from './models/tools.ts';
+
+/** Smooth ground height, so that steps are walked up rather than jumped. */
+export function groundY(a: Area, x: number, y: number): number {
+  const tx = Math.max(0, Math.min(a.w - 1, Math.floor(x)));
+  const ty = Math.max(0, Math.min(a.h - 1, Math.floor(y)));
+  return a.height[ty * a.w + tx]! / 2;
+}
+
+/** One drawn person: smooths position and turning, and chooses the pose. */
+export class ActorView {
+  readonly group = new Group();
+  readonly figure: Figure;
+  readonly pose = restPose();
+  private tool: Mesh | null = null;
+  private toolItem: ItemId | null = null;
+  private y: number | null = null;
+  private yaw: number | null = null;
+  private lastX = 0;
+  private lastZ = 0;
+
+  constructor(outfit: Outfit, geometry: BufferGeometry, private material: Material) {
+    this.figure = new Figure(geometry, material, outfit);
+    this.group.add(this.figure.mesh);
+  }
+
+  hold(item: ItemId | null): void {
+    if (item === this.toolItem) return;
+    this.toolItem = item;
+    if (this.tool) {
+      this.tool.removeFromParent();
+      this.tool = null;
+    }
+    const g = item ? toolGeometry(item) : null;
+    if (!g) return;
+    this.tool = new Mesh(g, this.material);
+    this.tool.castShadow = true;
+    this.tool.frustumCulled = false;
+    this.tool.position.set(0, -0.6, 0.06);
+    this.tool.rotation.x = item === 'bow' ? 0.2 : 1.35;
+    this.figure.bones[4]!.add(this.tool);
+    this.pose.holding = true;
+  }
+
+  /** Moves toward the body's drawn position. */
+  place(a: Area, b: Body, alpha: number, dt: number): void {
+    const x = b.prevX + (b.x - b.prevX) * alpha;
+    const z = b.prevY + (b.y - b.prevY) * alpha;
+    const target = groundY(a, x, z);
+    this.y = this.y === null || Math.abs(target - this.y) > 2 ? target : this.y + (target - this.y) * Math.min(1, dt * 16);
+    const yaw = Math.PI / 2 - b.facing;
+    this.yaw = this.yaw === null ? yaw : this.yaw + angleDiff(yaw, this.yaw) * Math.min(1, dt * 18);
+    this.group.position.set(x, this.y, z);
+    this.group.rotation.y = this.yaw;
+    const moved = Math.hypot(x - this.lastX, z - this.lastZ);
+    this.lastX = x;
+    this.lastZ = z;
+    const v = dt > 0 && moved < 2 ? moved / dt : 0;
+    this.pose.speed += (v - this.pose.speed) * Math.min(1, dt * 14);
+    // Distance drives the stride, a little slower than life so that it reads at this size.
+    this.pose.stride += Math.min(moved, 1) * 2.9;
+    this.pose.time += dt;
+    this.pose.hurt += dt;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    this.figure.dispose();
+  }
+}
+
+export class PlayerView extends ActorView {
+  constructor(material: Material) {
+    super(PLAYER_OUTFIT, personGeometry(PLAYER_OUTFIT), material);
+  }
+
+  sync(p: Player, a: Area, alpha: number, dt: number): void {
+    this.place(a, p, alpha, dt);
+    const act = p.act;
+    const o = this.pose;
+    o.swing = act ? Math.min(1, act.t / act.dur) : -1;
+    let item: ItemId | null = p.weapon;
+    if (act) {
+      switch (act.kind) {
+        case 'attack':
+          item = act.weapon;
+          o.swingKind = act.weapon === 'spear' ? 'thrust' : act.weapon === 'bow' ? 'shoot' : 'slash';
+          break;
+        case 'chop':
+        case 'mine':
+          item = bestTool(p, act.kind).item;
+          o.swingKind = 'chop';
+          break;
+        case 'use':
+          item = null;
+          o.swingKind = 'eat';
+          break;
+        default:
+          item = null;
+          o.swingKind = 'reach';
+      }
+    }
+    this.hold(item);
+    o.holding = item !== null;
+    o.dodge = p.dodge ? Math.min(1, (p.dodge.t + alpha / 30) / DODGE.time) : -1;
+    if (p.dodge) this.group.rotation.y = Math.atan2(p.dodge.dx, p.dodge.dy);
+    o.down = p.defeated ? Math.min(1, o.down + dt * 1.6) : 0;
+    applyPose(this.figure, o);
+  }
+}
+
+const keptGeometry = new Map<KeptType, BufferGeometry>();
+
+export class KeptView extends ActorView {
+  constructor(public readonly type: KeptType, material: Material) {
+    let g = keptGeometry.get(type);
+    if (!g) keptGeometry.set(type, (g = personGeometry(KEPT_OUTFIT[type])));
+    super(KEPT_OUTFIT[type], g, material);
+    this.pose.kept = true;
+  }
+
+  sync(k: Kept, sim: Sim, a: Area, alpha: number, dt: number): void {
+    this.place(a, k, alpha, dt);
+    const o = this.pose;
+    const def = KEPT[k.type];
+    const p = sim.state.player;
+    o.windup = k.mode === 'strike' ? k.t / def.windup : -1;
+    o.swing = k.mode === 'recover' && k.t < 0.4 ? 0.3 + k.t : -1;
+    o.swingKind = 'slash';
+    o.down = k.mode === 'down' ? Math.min(1, k.t * 2.4) : 0;
+    o.crouch = k.mode === 'circle' ? 0.75 : k.mode === 'charge' ? 0.5 : k.mode === 'recover' ? 0.9 : k.hp < def.hp * 0.3 ? 0.8 : 0.1;
+    const turn = angleDiff(k.facing, Math.atan2(p.y - k.y, p.x - k.x));
+    o.look = k.mode === 'flee' || k.mode === 'down' ? 0 : Math.max(-1.1, Math.min(1.1, turn));
+    applyPose(this.figure, o);
+  }
+}
