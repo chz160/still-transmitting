@@ -328,6 +328,8 @@ export class TerrainView {
       }
     }
     this.chunks.clear();
+    // A new game may use the same map again. Forgetting it makes the next update build everything at once.
+    this.area = null;
     this.range = [0, -1, 0, -1];
     this.floorAt = -1;
   }

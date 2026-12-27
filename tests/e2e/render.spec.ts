@@ -5,7 +5,7 @@ const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<
 
 /** The parts of the preview build's debug hook that these tests use. Private members are fair game here: the tests pose exact scenes. */
 interface Node { kind: string; x: number; y: number; tile: number }
-interface Kept { id: number; type: string; x: number; y: number; prevX: number; prevY: number; facing: number; mode: string; t: number; until: number }
+interface Kept { id: number; hp: number; type: string; x: number; y: number; prevX: number; prevY: number; facing: number; mode: string; t: number; until: number }
 interface Person { group: { visible: boolean }; figure: { bones: { rotation: { x: number } }[] } }
 interface Hook {
   play(): void;
@@ -27,7 +27,7 @@ interface Hook {
     settings: { quality: number };
     stats: { calls: number; triangles: number; textureBytes: number };
     focus: { set(x: number, y: number, z: number): void };
-    terrain: { group: { visible: boolean }; update(...a: unknown[]): boolean; mat: object };
+    terrain: { group: { visible: boolean }; chunks: Map<number, object>; update(...a: unknown[]): boolean; mat: object };
     props: { group: { visible: boolean; removeFromParent(): void }; mat: object };
     renderer: { properties: { get(m: object): { uniforms: { uCut: { value: { z: number } }; uFoes: { value: { w: number }[] } } } }; domElement: HTMLCanvasElement };
     light(at: object): void;
@@ -39,6 +39,8 @@ interface Hook {
 declare global {
   interface Window {
     __game: Hook;
+    /** Pieces of ground there were in each frame drawn since the player tried again. */
+    groundSeen: number[];
     pose(x: number, y: number, turn: number): void;
     /** Puts the Watcher somewhere around the player, by steps to the right on the screen and toward the camera. */
     enemy(right: number, near: number, mode: string): void;
@@ -317,7 +319,7 @@ test('people move as the game says: they walk, wind up, and rock back when hit',
     const foe = sim.state.kept[0]!;
     Object.assign(foe, { until: 9, t: 0 });
     const turnOf = (b: Person, bone: number) => b.figure.bones[bone]!.rotation.x;
-    const out = { walk: [] as number[], charge: [] as number[], arms: [] as number[], hurt: [] as number[] };
+    const out = { walk: [] as number[], charge: [] as number[], arms: [] as number[], hurt: [] as number[], bent: 0, struck: 9 };
     let hit = -1;
     for (let i = 0; i < 90 && (hit < 0 || i < hit + 6); i++) {
       sim.step({ move: { x: i < 20 ? -0.8 : 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
@@ -330,6 +332,21 @@ test('people move as the game says: they walk, wind up, and rock back when hit',
       if (hit < 0 && p.hp < 100) hit = i;
       if (hit >= 0) out.hurt.push(turnOf(engine.player, 1));
     }
+    // Now the player hits back, with bare hands. The Kept is bent forward until the blow lands.
+    window.enemy(0, 1, 'recover');
+    Object.assign(foe, { until: 9, t: 0 });
+    const full = foe.hp;
+    for (let i = 0; i < 60; i++) {
+      sim.step({ move: { x: 0, y: 0 }, action: true, dodge: false, quick: false, commands: [] });
+      engine.onEvents(sim.events);
+      engine.render(1, 1 / 30, null);
+      const body = turnOf(engine.kept.get(foe.id)!, 1);
+      if (foe.hp < full) {
+        out.struck = body;
+        break;
+      }
+      out.bent = body;
+    }
     return out;
   });
   const spread = (n: number[]) => Math.max(...n) - Math.min(...n);
@@ -339,6 +356,36 @@ test('people move as the game says: they walk, wind up, and rock back when hit',
   }
   expect(Math.min(...seen.arms)).toBeLessThan(-2.4);
   expect(Math.min(...seen.hurt)).toBeLessThan(-0.2);
+  expect(seen.struck).toBeLessThan(seen.bent - 0.3);
+});
+
+test('trying again starts on finished ground', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /play/i }).click();
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const p = sim.state.player;
+    p.hp = 3;
+    Object.assign(sim.state.kept[0]!, { x: p.x + 1.2, y: p.y, prevX: p.x + 1.2, prevY: p.y, mode: 'charge', t: 0, until: 9 });
+  });
+  const again = page.getByRole('button', { name: /again/i });
+  await expect(again).toBeVisible({ timeout: 20_000 });
+  // Counts the ground in every frame that is drawn, starting with the first of the new game.
+  await page.evaluate(() => {
+    const g = window.__game;
+    const draw = g.engine.render.bind(g.engine);
+    const old = g.sim;
+    window.groundSeen = [];
+    g.engine.render = (...a) => {
+      draw(...a);
+      if (g.sim !== old) window.groundSeen.push(g.engine.terrain.chunks.size);
+    };
+  });
+  await again.tap();
+  await expect.poll(() => page.evaluate(() => window.groundSeen.length), { timeout: 20_000 }).toBeGreaterThan(14);
+  const frames = await page.evaluate(() => window.groundSeen);
+  expect(frames.at(-1)).toBeGreaterThan(6);
+  expect(frames[0]).toBe(frames.at(-1));
 });
 
 test('dense forest stays far inside the drawing budget at the highest quality', async ({ page }) => {

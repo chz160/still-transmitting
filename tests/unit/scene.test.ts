@@ -1,10 +1,10 @@
-import { InstancedMesh, Material, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three';
+import { InstancedMesh, Material, Mesh, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyPose, restPose, type Pose } from '../../src/render/anim.ts';
 import { ELEVATION } from '../../src/render/direction.ts';
 import { Figure, KEPT_OUTFIT, personGeometry, PLAYER_OUTFIT, type Outfit } from '../../src/render/models/people.ts';
 import { PropsView, type View } from '../../src/render/props.ts';
-import { CHUNK, meshChunk } from '../../src/render/terrain.ts';
+import { CHUNK, meshChunk, TerrainView } from '../../src/render/terrain.ts';
 import { rangesOf } from '../../src/render/voxel.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { createArea, G } from '../../src/sim/world/area.ts';
@@ -62,6 +62,104 @@ describe('terrain', () => {
     expect(at(8, 7.5)).toBeGreaterThan(0);
     expect(at(8, 8)).toBeLessThan(at(8, 7.5) * 0.9);
     area.height[8 * 32 + 8] = 4;
+  });
+
+  it('shades each corner of a tile by the higher ground that touches it, in every arrangement', () => {
+    const around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
+    const small = createArea('test', 3, 3);
+    small.ground.fill(G.grass);
+    /** Brightness of the middle tile's corners. A merged face is shaded evenly along its length, so its own end will do. */
+    const corners = () => {
+      const g = meshChunk(small, 0, 0).ground;
+      const p = g.getAttribute('position');
+      const c = g.getAttribute('color');
+      return ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sz]) => {
+        const x = 1.5 + sx * 0.4;
+        const z = 1.5 + sz * 0.4;
+        for (let q = 0; q < p.count; q += 4) {
+          const v = [q, q + 1, q + 2, q + 3];
+          const xs = v.map((i) => p.getX(i));
+          const zs = v.map((i) => p.getZ(i));
+          if (g.getAttribute('normal').getY(q) < 0.5 || Math.min(...xs) > x || Math.max(...xs) < x || Math.min(...zs) > z || Math.max(...zs) < z) continue;
+          const ex = sx < 0 ? Math.min(...xs) : Math.max(...xs);
+          const ez = sz < 0 ? Math.min(...zs) : Math.max(...zs);
+          return c.getY(v.find((i) => p.getX(i) === ex && p.getZ(i) === ez)!);
+        }
+        throw new Error('no ground there');
+      });
+    };
+    small.height.fill(4);
+    const open = corners();
+    for (let set = 0; set < 256; set++) {
+      const high = (x: number, y: number) => ((set >> around.findIndex(([a, b]) => a === x && b === y)) & 1);
+      small.height.fill(4);
+      for (const [x, y] of around) if (high(x, y)) small.height[(y + 1) * 3 + x + 1] = 6;
+      const shade = corners().map((c, i) => c / open[i]!);
+      ([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).forEach(([x, y], i) => {
+        const want = high(x, 0) && high(0, y) ? 0.56 : [1, 0.8, 0.66][high(x, 0) + high(0, y) + high(x, y)]!;
+        expect(shade[i], `corner ${x}, ${y} with higher ground ${set.toString(2)}`).toBeCloseTo(want, 3);
+      });
+    }
+  });
+});
+
+describe('ground around the player', () => {
+  const { area } = newGame({ seed: 1, peaceful: true });
+  /** Everything but the earth that waits inside cliffs, which is the first child. */
+  const pieces = (view: TerrainView) => view.group.children.length - 1;
+
+  it('is complete on the first frame of every game, also when the map is the same one', () => {
+    const view = new TerrainView();
+    const { x, y } = area.spawn;
+    expect(view.update(area, x, y, 23)).toBe(true);
+    const whole = pieces(view);
+    expect(whole).toBeGreaterThan(6);
+    // What Engine.setSim does when the player tries again.
+    view.clear();
+    expect(pieces(view)).toBe(0);
+    expect(view.update(area, x, y, 23)).toBe(true);
+    expect(pieces(view)).toBe(whole);
+    expect(view.update(area, x, y, 23)).toBe(false);
+  });
+
+  it('is added a piece at a time while walking', () => {
+    const view = new TerrainView();
+    const { x, y } = area.spawn;
+    view.update(area, x, y, 0);
+    const before = pieces(view);
+    view.update(area, x, y, 23);
+    // One block of ground, and perhaps its water.
+    expect(pieces(view) - before).toBeGreaterThan(0);
+    expect(pieces(view) - before).toBeLessThanOrEqual(2);
+  });
+
+  it('has earth at foot level inside the cliffs near the player, and nowhere else', () => {
+    const hill = createArea('test', 32, 32);
+    hill.height.fill(4);
+    hill.ground.fill(G.grass);
+    const cliff = [[17, 15], [18, 15], [18, 18], [13, 12]] as const;
+    for (const [x, y] of [...cliff, [30, 30] as const]) hill.height[y * 32 + x] = 9;
+    const view = new TerrainView();
+    const laid = () => {
+      const g = (view.group.children[0] as Mesh).geometry;
+      const p = g.getAttribute('position');
+      const out = new Set<string>();
+      for (let i = 0; i < g.drawRange.count; i += 6) {
+        const v = [0, 1, 2, 5].map((k) => new Vector3().fromBufferAttribute(p, g.index!.getX(i + k)));
+        const mid = v.reduce((a, b) => a.clone().add(b)).divideScalar(4);
+        expect(v[1]!.clone().sub(v[0]!).cross(v[2]!.clone().sub(v[0]!)).y).toBeCloseTo(1);
+        expect(mid.y).toBeCloseTo(2);
+        out.add(`${mid.x - 0.5},${mid.z - 0.5}`);
+      }
+      return out;
+    };
+    const wanted = new Set(cliff.map(String));
+    view.update(hill, 15.5, 15.5, 10);
+    expect(laid()).toEqual(wanted);
+    view.update(hill, 5.5, 25.5, 10);
+    expect(laid().size).toBe(0);
+    view.update(hill, 15.5, 15.5, 10);
+    expect(laid()).toEqual(wanted);
   });
 });
 

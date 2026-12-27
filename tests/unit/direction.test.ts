@@ -1,5 +1,6 @@
+import { OrthographicCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Swing } from '../../src/render/direction.ts';
+import { ELEVATION, screenToWorld, Swing, worldToScreen } from '../../src/render/direction.ts';
 
 const QUARTER = Math.PI / 2;
 
@@ -52,5 +53,27 @@ describe('turning the camera', () => {
     for (let i = 0; i < 60; i++) most = Math.max(most, s.step(1 / 60));
     expect(most - Math.PI / 4).toBeLessThan(QUARTER);
     expect(s.yaw).toBeCloseTo(Math.PI / 4);
+  });
+});
+
+describe('directions on the screen', () => {
+  it('are the ones that the camera shows, whichever way it is turned', () => {
+    for (let turn = 0; turn < 8; turn++) {
+      const yaw = (turn * Math.PI) / 4;
+      const cam = new OrthographicCamera(-5, 5, 5, -5, 1, 140);
+      cam.position.set(Math.sin(yaw) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(yaw) * Math.cos(ELEVATION)).multiplyScalar(60);
+      cam.lookAt(0, 0, 0);
+      cam.updateMatrixWorld();
+      for (const [right, up] of [[1, 0], [0, 1], [-0.6, 0.8]] as const) {
+        const w = screenToWorld(right, up, yaw);
+        const seen = new Vector3(w.x, 0, w.y).project(cam).multiplyScalar(5);
+        expect(seen.x).toBeCloseTo(right);
+        // Seen at a slant, so distances up the screen look shorter.
+        expect(seen.y).toBeCloseTo(up * Math.sin(ELEVATION));
+        const back = worldToScreen(w.x, w.y, yaw);
+        expect(back.right).toBeCloseTo(right);
+        expect(back.up).toBeCloseTo(up);
+      }
+    }
   });
 });

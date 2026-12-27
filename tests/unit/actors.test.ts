@@ -14,8 +14,12 @@ interface Look {
   /** Turns of the body and head from side to side. */
   twist: number;
   head: number;
+  /** How far the head tips to one side. */
+  tip: number;
   armL: number;
   armR: number;
+  /** How far the right arm swings across the body. */
+  across: number;
   legL: number;
   legR: number;
   yaw: number;
@@ -23,9 +27,9 @@ interface Look {
 }
 
 function look(v: ActorView): Look {
-  const [root, body, head, armL, armR, legL, legR] = v.figure.bones.map((b) => b.rotation) as { x: number; y: number }[];
+  const [root, body, head, armL, armR, legL, legR] = v.figure.bones.map((b) => b.rotation) as { x: number; y: number; z: number }[];
   return {
-    root: root!.x, body: body!.x, twist: body!.y, head: head!.y, armL: armL!.x, armR: armR!.x, legL: legL!.x, legR: legR!.x,
+    root: root!.x, body: body!.x, twist: body!.y, head: head!.y, tip: head!.z, armL: armL!.x, armR: armR!.x, across: armR!.z, legL: legL!.x, legR: legR!.x,
     yaw: v.group.rotation.y, tool: v.figure.bones[4]!.children.length > 0,
   };
 }
@@ -99,6 +103,31 @@ describe('what the game does reaches the figures', () => {
     expect(Math.min(...shots.map((s) => s.player.armR))).toBeLessThan(-1.2);
     // The one that was hit rocks back.
     expect(Math.min(...shots.map((s) => s.kept!.body))).toBeLessThan(-0.05);
+  });
+
+  it('a spear is thrust forward, and a club is swung sideways', () => {
+    const blow = (weapon: 'spear' | 'club') => {
+      const sim = duel();
+      Object.assign(sim.state.kept[0]!, { mode: 'recover', until: 9 });
+      add(sim.state.player.pack, 14, weapon, 1);
+      sim.state.player.weapon = weapon;
+      return film(sim, 0.8, { action: true }).map((s) => s.player);
+    };
+    const thrust = blow('spear');
+    expect(spread(thrust.map((s) => s.across))).toBeLessThan(0.1);
+    expect(Math.min(...thrust.map((s) => s.armR))).toBeLessThan(-1.4);
+    expect(spread(blow('club').map((s) => s.across))).toBeGreaterThan(1);
+  });
+
+  it('a Kept that stands still tips its head slowly and snaps it back', () => {
+    const sim = duel();
+    Object.assign(sim.state.kept[0]!, { mode: 'recover', until: 99 });
+    const shots = film(sim, 8.5).slice(30).map((s) => s.kept!);
+    const steps = shots.slice(1).map((s, i) => s.tip - shots[i]!.tip);
+    expect(spread(shots.map((s) => s.tip))).toBeGreaterThan(0.3);
+    // The way back takes a small part of the time.
+    expect(steps.filter((d) => d > 0).length).toBeGreaterThan(steps.filter((d) => d < 0).length * 6);
+    expect(spread(shots.map((s) => s.body))).toBeLessThan(0.001);
   });
 
   it('chopping raises both hands over the head and brings them down', () => {
