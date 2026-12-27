@@ -223,7 +223,7 @@ class Game {
     this.falling = null;
     this.mode = 'defeat';
     this.hud.root.hidden = true;
-    this.pages.open('defeat', defeatPage(), { again: () => this.restart() });
+    this.pages.open('defeat', defeatPage(this.sim.state.player.cause ?? 'kept'), { again: () => this.restart() });
   }
 
   /** Keeps the health bar of the last Kept that was hit above its head for a while. */
@@ -317,6 +317,10 @@ class Game {
           break;
         case 'used':
           this.sound.play('eat');
+          break;
+        case 'need':
+          this.sound.play('warn', { rate: e.level === 2 ? 0.75 : 1 });
+          vibrate(e.level === 2 ? [40, 60, 40] : 25);
           break;
         case 'defeat':
           this.sound.play('defeat');

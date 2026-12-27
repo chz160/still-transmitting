@@ -37,3 +37,7 @@ Small choices made without asking. Newest last.
   walking.
 - **A new Watcher is put down in the middle of a tile where its body has room.** At a random point beside a cliff it could not take one step, and
   stayed there for good. Below a ledge that it cannot climb, a Kept wades round rather than wait at the last dry spot.
+- **A dry night without fire makes the player cold but does not kill; a night in water does.** Warmth settles at 80 by day and at 15 at night. A torch
+  (+15) is just enough to stay out of the weak zone, and rain, water or the ridge take a night down to 0.
+- **A low need is a label with a word**, in the place of its small gauge. One message and one sound tell what it does; they come again only after the
+  need has recovered by 10 points, so that wading in and out does not repeat them.

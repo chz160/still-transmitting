@@ -12,6 +12,7 @@ import { aimAt, atHand, bestTool, jobOf, pickTarget, readyWeapon, weaponStats, t
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
+import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
   const p = sim.state.player;
@@ -19,7 +20,8 @@ export function stepPlayer(sim: Sim, input: Input): void {
   p.dodgeCd = Math.max(0, p.dodgeCd - DT);
   p.sinceHurt += DT;
   p.rest += DT;
-  if (p.rest > STAMINA.regenDelay) p.stamina = Math.min(PLAYER.maxStamina, p.stamina + STAMINA.regen * DT);
+  if (p.rest > STAMINA.regenDelay) p.stamina += STAMINA.regen * staminaRegen(p) * DT;
+  p.stamina = Math.min(staminaCap(p), p.stamina);
 
   if (input.dodge) startDodge(sim, input);
   if (input.quick && p.quick) startUse(sim, p.quick);
@@ -106,6 +108,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
     }
   }
   if (groundAt(a, p.x, p.y) === G.shallow) speed *= PLAYER.wadeFactor;
+  speed *= pace(p);
   // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
   if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : 0.2;
   const ux = tilt > 0 ? input.move.x / Math.hypot(input.move.x, input.move.y) : 0;
@@ -130,13 +133,13 @@ function startAct(sim: Sim, t: Target | null): void {
   }
   // Still in the air. A held button takes it as soon as it is down.
   if (t.verb === 'pickup' && t.drop.delay > 0) return;
-  const tired = p.stamina <= 0 ? STAMINA.tiredSwing : 1;
+  const slow = (p.stamina <= 0 ? STAMINA.tiredSwing : 1) * swingTime(p);
   p.facing = Math.atan2(t.y - p.y, t.x - p.x);
   switch (t.verb) {
     case 'attack': {
       const weapon = readyWeapon(p);
       const w = weaponStats(weapon);
-      p.act = { kind: 'attack', t: 0, dur: w.swing * tired, done: false, weapon };
+      p.act = { kind: 'attack', t: 0, dur: w.swing * slow, done: false, weapon };
       p.striking = true;
       spend(p, STAMINA.attack);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
@@ -154,7 +157,7 @@ function startAct(sim: Sim, t: Target | null): void {
       break;
     case 'chop':
     case 'mine':
-      p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * tired, done: false, node: t.node };
+      p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * slow, done: false, node: t.node };
       spend(p, STAMINA.chop);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       break;
@@ -266,10 +269,6 @@ export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number): bo
   p.act = null;
   moveBody(sim, getArea(p.area), p, dx * COMBAT.playerKnock, dy * COMBAT.playerKnock, PLAYER.radius);
   sim.emit({ type: 'playerHurt', x: p.x, y: p.y, dx, dy, damage: dealt });
-  if (p.hp <= 0) {
-    p.hp = 0;
-    p.defeated = true;
-    sim.emit({ type: 'defeat' });
-  }
+  if (p.hp <= 0) defeat(sim, 'kept');
   return true;
 }

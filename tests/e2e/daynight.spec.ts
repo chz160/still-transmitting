@@ -186,7 +186,7 @@ test('the controls and the clock stay readable at noon and at night', async ({ p
   await start(page);
   for (const seconds of [190, 400]) {
     await page.evaluate((t) => window.scene(t, 'nothing'), seconds);
-    for (const part of ['[data-b=bag]', '[data-b=dodge]', '[data-b=rotate]', '[data-b=pause]', '.clock b', '.health', '.stick i']) {
+    for (const part of ['[data-b=bag]', '[data-b=dodge]', '[data-b=rotate]', '[data-b=pause]', '.clock b', '.health', '[data-need=thirst]', '[data-need=hunger]', '.stick i']) {
       const png = await page.locator(part).screenshot();
       // Contrast between the drawing and what is around it, as WCAG counts it.
       const ratio = await page.evaluate(async (s) => {

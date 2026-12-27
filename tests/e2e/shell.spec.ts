@@ -666,6 +666,20 @@ test.describe('layout', () => {
             }
           }, lefty);
           expect(await audit(page, [...hud, '.stick.hint'], inset), lefty ? 'left-handed' : 'right-handed').toEqual([]);
+          // The needs take the most room when all of them are empty. The clock is stopped meanwhile, or the day would warm the player.
+          await page.evaluate(() => {
+            const { sim, hud, clock } = (window as any).__game;
+            clock.advance = () => 0;
+            sim.state.player.needs = { thirst: 0, warmth: 0, hunger: 0 };
+            hud.update(sim, null, 0);
+          });
+          await expect(page.locator('.need[data-level="2"]')).toHaveCount(3);
+          expect(await audit(page, ['.bar', '.clock', '.need', ...hud.slice(1), '.stick.hint'], inset), 'all needs empty').toEqual([]);
+          await page.evaluate(() => {
+            const { sim, clock } = (window as any).__game;
+            delete clock.advance;
+            sim.state.player.needs = { thirst: 100, warmth: 80, hunger: 100 };
+          });
         }
 
         await page.evaluate(() => (window as any).__game.pause());

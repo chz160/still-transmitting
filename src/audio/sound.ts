@@ -107,6 +107,11 @@ const SOUNDS = {
   eat: (v) => {
     for (let i = 0; i < 3; i++) v.noise('bandpass', 1100, 700, 2, 0.05, 0.3, i * 0.12);
   },
+  /** The body complains: two soft falling notes. */
+  warn: (v) => {
+    v.tone('triangle', 392, 370, 0.22, 0.28, 0, 0.02);
+    v.tone('triangle', 294, 262, 0.4, 0.28, 0.2, 0.02);
+  },
   tap: (v) => v.tone('triangle', 640, 520, 0.05, 0.14),
   defeat: (v) => {
     v.tone('sine', 220, 55, 1.6, 0.5, 0, 0.05);
