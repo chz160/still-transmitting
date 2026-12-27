@@ -13,8 +13,11 @@ export const canTurnScreen = (): boolean => canFullscreen() && typeof (screen.or
 /** Already running from the home screen. */
 export const isInstalled = (): boolean => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
-/** Must be called from a tap. Every step is optional: the game plays the same if the browser says no. */
-export async function enterFullscreen(): Promise<void> {
+/**
+ * Must be called from a tap. Every step is optional: the game plays the same if the browser says no. Returns whether it agreed to landscape.
+ * Some phones agree without turning, and Chrome only answers once the screen has turned, so this may never finish. Do not wait for it alone.
+ */
+export async function enterFullscreen(): Promise<boolean> {
   const el = document.documentElement as OldElement;
   try {
     if (!document.fullscreenElement && !isInstalled()) await (el.requestFullscreen?.({ navigationUI: 'hide' }) ?? el.webkitRequestFullscreen?.());
@@ -22,9 +25,13 @@ export async function enterFullscreen(): Promise<void> {
     // Refused or unsupported.
   }
   try {
-    await (screen.orientation as LockableOrientation | undefined)?.lock?.('landscape');
+    const o = screen.orientation as LockableOrientation | undefined;
+    if (!o?.lock) return false;
+    await o.lock('landscape');
+    return true;
   } catch {
     // Desktop browsers and Safari refuse this.
+    return false;
   }
 }
 

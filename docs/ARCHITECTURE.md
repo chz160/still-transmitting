@@ -51,7 +51,10 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
   player only; `figure` only thins out; `none` is left alone.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
-- The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context). Never keep a reference to either.
+- A new window size or quality level takes effect with the next picture (`Engine.fit`), because resizing a canvas wipes it.
+- The paused game draws only while `Engine.stale` is set. Whatever changes how the paused picture looks must set it.
+- The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
+  the browser refuses a picture from the start. Never keep a reference to either.
 
 ## Saves
 

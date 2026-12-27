@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { compare, countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
-declare const window: Window & TestWindow & { __loss: WEBGL_lose_context; __refuse: boolean };
+declare const window: Window & TestWindow & { __loss: WEBGL_lose_context; __refuse: boolean; __covered(): boolean };
 
 const lose = (page: Page) =>
   page.evaluate(() => {
@@ -14,6 +14,30 @@ const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.s
 
 /** The page that explains the loss, while it is up. `start` makes pages invisible, so this looks at the attribute that opens and closes it. */
 const gonePage = (page: Page) => page.locator('.page:not([hidden])', { hasText: 'The picture is gone' });
+
+/** Makes the browser refuse every WebGL context until `__refuse` is false. Runs in the page. */
+const refuse = () => {
+  const real = HTMLCanvasElement.prototype.getContext;
+  window.__refuse = true;
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
+    return window.__refuse && a[0] !== '2d' ? null : (real as (...a: unknown[]) => unknown).apply(this, a);
+  } as typeof real;
+};
+
+/** The browser under test cannot resize a page that is in full screen. Must run before the game does. */
+const stayWindowed = (page: Page) => page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
+
+/** WebGL draw calls made in each of the next frames. */
+const drawsIn = (page: Page, frames: number) =>
+  page.evaluate(
+    (n) =>
+      Array.from({ length: n }, () => {
+        const before = window.__gl.calls;
+        window.__frames(1);
+        return window.__gl.calls - before;
+      }),
+    frames,
+  );
 
 /** The world alone, without the interface over it, after two more frames. */
 async function picture(page: Page, name: string): Promise<Buffer> {
@@ -64,8 +88,8 @@ test('a context lost while paused comes back with the same game and the same pic
     const gone = await compare(page, before, await picture(page, `gone-${n}`));
     expect(gone.changed, 'the picture is really gone').toBeGreaterThan(0.9);
     await expect(page.locator('#view')).toBeHidden();
-    // A change of size and quality in the meantime must not break the return.
-    await page.evaluate(() => window.__game.engine.applyQuality());
+    // A change of size and quality in the meantime must not break the return. The first time there is none, which must not matter either.
+    if (n) await page.evaluate(() => window.__game.engine.applyQuality());
 
     await restore(page);
     await expect.poll(() => lost(page)).toBe(false);
@@ -136,13 +160,7 @@ test('a context that never comes back is explained, and replaced as soon as the 
   const bytes = await page.evaluate(() => window.__gl.bytes());
   await page.evaluate(() => window.__game.resume());
   // What Chromium does for two minutes after a second crash of its graphics process.
-  await page.evaluate(() => {
-    const real = HTMLCanvasElement.prototype.getContext;
-    window.__refuse = true;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
-      return window.__refuse && a[0] !== '2d' ? null : (real as (...a: unknown[]) => unknown).apply(this, a);
-    } as typeof real;
-  });
+  await page.evaluate(refuse);
   await lose(page);
   await expect.poll(() => lost(page)).toBe(true);
   const again = gonePage(page).locator('button:not([hidden])', { hasText: 'Try now' });
@@ -162,6 +180,8 @@ test('a context that never comes back is explained, and replaced as soon as the 
 
   await page.evaluate(() => {
     window.__refuse = false;
+    // The paused game draws the new picture once, as soon as it can.
+    window.__gl.skip = false;
     window.__frames(6, 1000);
   });
   expect(await lost(page)).toBe(false);
@@ -214,4 +234,157 @@ test('a context lost on the title page is explained there, and the title comes b
   await page.getByRole('button', { name: 'Resume' }).click();
   await page.evaluate(() => window.__frames(3));
   expect(await page.evaluate(() => window.__game.sim.state.player.dodge)).toBeNull();
+});
+
+test('a browser that refuses a picture from the start gets a plain explanation, and another try starts the game', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.addInitScript(refuse);
+  await page.goto('/');
+  const heading = page.getByRole('heading', { name: 'No picture yet' });
+  const text = page.locator('.dark p');
+  const again = page.getByRole('button', { name: 'Try now' });
+  await expect(heading).toBeVisible();
+  await expect(text).toContainText('did not let the game draw');
+
+  // Also while the phone is still upright: turning it would not help.
+  for (const [width, height] of [[360, 740], [740, 360]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+    for (const part of [heading, text, again]) {
+      const b = (await part.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(16);
+      expect(b.y).toBeGreaterThanOrEqual(16);
+      expect(b.x + b.width).toBeLessThanOrEqual(width - 16);
+      expect(b.y + b.height).toBeLessThanOrEqual(height - 16);
+    }
+    const b = (await again.boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(48);
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.textContent, [b.x + b.width / 2, b.y + b.height / 2])).toBe('Try now');
+  }
+
+  // Nothing that a player tries breaks it, and it says that it tried.
+  await page.evaluate(() => {
+    window.__game.play();
+    window.__game.engine.applyQuality();
+    window.__frames(3);
+  });
+  await again.tap();
+  await expect(text).toContainText('after 1 try.');
+  // It also goes on by itself.
+  await page.evaluate(() => window.__frames(6, 1000));
+  await expect(text).toContainText('after 2 tries.');
+  await page.screenshot({ path: test.info().outputPath('refused.png') });
+
+  await page.evaluate(() => (window.__refuse = false));
+  await again.tap();
+  await expect(heading).toBeHidden();
+  expect(await drawsIn(page, 1)).not.toContain(0);
+  await page.getByRole('button', { name: 'Play' }).tap();
+  await page.evaluate(() => window.__frames(5));
+  expect(await page.evaluate(() => [window.__game.mode, window.__game.sim.state.tick > 0])).toEqual(['playing', true]);
+  expect(errors).toEqual([]);
+
+  // From now on there is a picture to lose, and the page says so.
+  await lose(page);
+  await expect(gonePage(page)).toContainText('usually short');
+});
+
+test.describe('on a sharp screen', () => {
+  // As on a phone, where every quality level has its own canvas size. Only a real change of size wipes the canvas.
+  test.use({ deviceScaleFactor: 3 });
+
+  test('a change of automatic quality or of the window never leaves an empty frame', async ({ page }) => {
+    await countGl(page, false);
+    await holdFrames(page);
+    await page.goto('/');
+    const run = await page.evaluate(() => {
+      const { engine } = window.__game;
+      const probe = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
+      // What the browser would show now. A canvas that has been wiped and not drawn again is see-through.
+      window.__covered = () => {
+        probe.clearRect(0, 0, 1, 1);
+        probe.drawImage(engine.renderer.domElement, 0, 0, 1, 1);
+        return probe.getImageData(0, 0, 1, 1).data[3] === 255;
+      };
+      window.__game.play();
+      const levels = new Set<string>();
+      const widths = new Set<number>();
+      const empty: string[] = [];
+      // Late frames, as on a phone that cannot keep up.
+      for (let i = 0; i < 100; i++) {
+        window.__frames(1, 100);
+        levels.add(engine.level.name);
+        widths.add(engine.renderer.domElement.width);
+        if (!window.__covered()) empty.push(`frame ${i}, ${engine.level.name}`);
+      }
+      return { levels: [...levels], widths: [...widths], empty };
+    });
+    expect(run).toEqual({ levels: ['medium', 'low', 'lowest'], widths: [1372, 1143, 915], empty: [] });
+
+    // After a turn the last picture stays as well, until the next is drawn. In one go, because the browser takes a finished picture away.
+    const turned = await page.evaluate(() => {
+      const { domElement } = window.__game.engine.renderer;
+      window.__frames(1);
+      Object.assign(window, { innerWidth: 740, innerHeight: 360 });
+      window.dispatchEvent(new Event('resize'));
+      const kept = window.__covered();
+      window.__frames(1);
+      return { kept, drawn: window.__covered(), width: domElement.width };
+    });
+    expect(turned).toEqual({ kept: true, drawn: true, width: 740 });
+  });
+});
+
+test('the paused game draws only when the picture has to change, and it is always the right one', async ({ page }) => {
+  await stayWindowed(page);
+  await start(page);
+  await page.evaluate(() => window.__game.pause());
+  const before = await picture(page, 'before');
+  const chunks = () => page.evaluate(() => (window.__game.engine as unknown as { terrain: { chunks: Map<number, object> } }).terrain.chunks.size);
+  const ground = await chunks();
+  const idle = async (when: string) => expect((await drawsIn(page, 40)).filter(Boolean), when).toEqual([]);
+  await idle('after pausing');
+
+  // Upright and back, as when the phone is laid down for a moment.
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect.poll(() => page.evaluate(() => window.__game.engine.stale)).toBe(true);
+  expect((await drawsIn(page, 1))[0]).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.__game.engine.renderer.domElement.height)).toBe(915);
+  await idle('upright');
+  await page.setViewportSize({ width: 915, height: 412 });
+  await expect.poll(() => page.evaluate(() => window.__game.engine.stale)).toBe(true);
+  expect((await compare(page, before, await picture(page, 'turned'))).changed).toBeLessThan(0.001);
+  await idle('after turning back');
+
+  // Another quality level, there and back. The far ground arrives a piece at a time.
+  const quality = (level: number) =>
+    page.evaluate((q) => {
+      window.__game.engine.settings.quality = q;
+      window.__game.engine.applyQuality();
+    }, level);
+  await quality(0);
+  expect((await compare(page, before, await picture(page, 'lowest'))).changed).toBeGreaterThan(0.01);
+  await page.evaluate(() => window.__frames(20));
+  await idle('at the lowest quality');
+  expect(await chunks()).toBeLessThan(ground);
+  await quality(3);
+  await page.evaluate(() => {
+    window.__gl.skip = false;
+    window.__frames(20);
+    window.__gl.skip = true;
+  });
+  expect((await compare(page, before, await page.screenshot())).changed).toBeLessThan(0.001);
+  expect(await chunks()).toBe(ground);
+  await idle('at the highest quality');
+
+  // Browsers may drop the picture of a page that was in the background.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  expect((await drawsIn(page, 1))[0]).toBeGreaterThan(0);
+  await idle('after coming back to the page');
+
+  await page.evaluate(() => window.__game.resume());
+  expect(await drawsIn(page, 10)).not.toContain(0);
 });

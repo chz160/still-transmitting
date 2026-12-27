@@ -39,15 +39,19 @@ class Fingers {
   }
 }
 
-type FullscreenKind = 'works' | 'missing' | 'rejects' | 'throws';
+type FullscreenKind = 'works' | 'missing' | 'rejects' | 'throws' | 'lock hangs' | 'hangs';
 
-/** Replaces the browser's full screen and orientation calls with recorded ones. */
+/**
+ * Replaces the browser's full screen and orientation calls with recorded ones. Chrome on Android answers a lock only once the screen has turned,
+ * so a phone that stays upright never answers: 'lock hangs'. The emulation that these tests run in answers at once.
+ */
 async function fakeScreen(page: Page, kind: FullscreenKind) {
   await page.addInitScript((k) => {
     const calls: string[] = ((window as any).__calls = []);
     const answer = (name: string) => {
       calls.push(name);
       if (k === 'throws') throw new TypeError('no');
+      if (k === 'hangs' || (k === 'lock hangs' && name !== 'fullscreen')) return new Promise(() => {});
       return k === 'rejects' ? Promise.reject(new TypeError('no')) : Promise.resolve();
     };
     const el = Element.prototype as any;
@@ -211,9 +215,185 @@ test.describe('portrait', () => {
     await expect(page.getByText('rotation lock')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Turn the screen for me' })).toHaveCount(0);
   });
+
+  // Refused at once, agreed to without anything happening, and never answered.
+  for (const kind of ['rejects', 'works', 'lock hangs', 'hangs'] as const) {
+    test(`explains the rotation lock when the browser offers to turn the screen and then does not: ${kind}`, async ({ page }) => {
+      await fakeScreen(page, kind);
+      await page.setViewportSize({ width: 412, height: 915 });
+      await page.goto('/');
+      const turn = page.getByRole('button', { name: 'Turn the screen for me' });
+      const hint = page.getByText('rotation lock');
+      await expect(turn).toBeVisible();
+      await expect(hint).toBeHidden();
+      await turn.tap();
+      await expect(hint).toBeVisible();
+      await expect(turn).toBeVisible();
+      expect(await audit(page, ['.turn h2', '.turn p', '.turn button'], { left: 0, right: 0, top: 0, bottom: 0 })).toEqual([]);
+
+      // The phone turned after all, so the next time starts with the button alone.
+      await page.setViewportSize({ width: 915, height: 412 });
+      await expect(turn).toBeHidden();
+      await page.setViewportSize({ width: 412, height: 915 });
+      await expect(turn).toBeVisible();
+      await expect(hint).toBeHidden();
+    });
+  }
+
+  test('says nothing about the rotation lock when the screen turns', async ({ page }) => {
+    await page.clock.install();
+    await fakeScreen(page, 'lock hangs');
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Turn the screen for me' }).tap();
+    await page.setViewportSize({ width: 915, height: 412 });
+    await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeHidden();
+    // Jumps there without playing every frame in between.
+    await page.clock.fastForward(5000);
+    await page.setViewportSize({ width: 412, height: 915 });
+    await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
+    await expect(page.getByText('rotation lock')).toBeHidden();
+  });
+});
+
+/** Presses the joystick and the action button and waits until the game feels both. */
+async function holdBoth(page: Page): Promise<Fingers> {
+  const f = await Fingers.on(page);
+  const a = await box(page, button('action'));
+  await f.down(1, 160, 280);
+  await f.move(1, 200, 280);
+  await f.down(2, a.cx, a.cy);
+  expect((await nextInputs(page)).at(-1)).toMatchObject({ action: true, move: expect.closeTo(0.8, 1) });
+  return f;
+}
+
+/** Distance in CSS px from the joystick's knob to the middle of its ring. */
+const knobOff = async (page: Page) => {
+  const ring = await box(page, '.stick');
+  const knob = await box(page, '.stick i');
+  return Math.hypot(knob.cx - ring.cx, knob.cy - ring.cy);
+};
+
+test.describe('interruptions', () => {
+  test('hiding the page pauses the game and lets go of everything', async ({ page }) => {
+    await play(page);
+    const f = await holdBoth(page);
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((h) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+        document.dispatchEvent(new Event('visibilitychange'));
+        return (window as any).__game.sim.state.tick;
+      }, hidden);
+    const stopped = await setHidden(true);
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+    await expect(page.locator('.stick.on, .btn.down')).toHaveCount(0);
+    // Coming back does not start the world either.
+    await setHidden(false);
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => (window as any).__game.sim.state.tick)).toBe(stopped);
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+    const r = await box(page, '[data-act="resume"]');
+    await f.tap(3, r.cx, r.cy);
+    for (const i of await nextInputs(page)) expect(i).toMatchObject({ move: 0, action: false });
+  });
+
+  test('losing focus lets go of everything', async ({ page }) => {
+    await play(page);
+    await holdBoth(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    for (const i of await nextInputs(page)) expect(i).toMatchObject({ move: 0, action: false });
+    await expect(page.locator('.stick.on, .btn.down')).toHaveCount(0);
+
+    await page.keyboard.down('KeyD');
+    await page.keyboard.down('Space');
+    expect((await nextInputs(page)).at(-1)).toMatchObject({ move: expect.closeTo(0.9, 1), action: true });
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    for (const i of await nextInputs(page)) expect(i).toMatchObject({ move: 0, action: false });
+  });
+
+  test('the joystick returns to the middle after a pause, a lost picture and Try again', async ({ page }) => {
+    await play(page);
+    const f = await Fingers.on(page);
+    const push = async () => {
+      await f.down(1, 160, 280);
+      await f.move(1, 200, 260);
+      await expect.poll(() => knobOff(page)).toBeGreaterThan(40);
+    };
+    const middle = async (after: string) => {
+      await expect(page.locator('.hud')).toBeVisible();
+      expect(await knobOff(page), after).toBeLessThan(1);
+      await f.up(1);
+    };
+    const resume = page.getByRole('button', { name: 'Resume' });
+
+    await push();
+    await page.evaluate(() => (window as any).__game.pause());
+    await resume.click();
+    await middle('a pause');
+
+    await push();
+    await page.evaluate(() => {
+      const { engine } = (window as any).__game;
+      (window as any).__loss = engine.renderer.getContext().getExtension('WEBGL_lose_context');
+      (window as any).__loss.loseContext();
+    });
+    await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeVisible();
+    await page.evaluate(() => (window as any).__loss.restoreContext());
+    await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
+    await resume.click();
+    await middle('a lost picture');
+
+    await push();
+    await page.evaluate(() => (window as any).__game.react([{ type: 'defeat' }]));
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await middle('Try again');
+  });
+});
+
+test('short messages are readable for just as long with reduced motion', async ({ page }) => {
+  await play(page);
+  const seen = async (reducedMotion: 'reduce' | 'no-preference') => {
+    await page.emulateMedia({ reducedMotion });
+    return page.evaluate(() => {
+      const { hud } = (window as any).__game;
+      hud.toast('Your bag is full');
+      const el = document.querySelector('.toast:last-child')!;
+      const [a] = el.getAnimations();
+      if (!a) return null;
+      a.pause();
+      return Array.from({ length: 19 }, (_, i) => {
+        a.currentTime = i * 100;
+        const s = getComputedStyle(el);
+        return { opacity: Number(s.opacity), still: s.transform === 'none' || new DOMMatrix(s.transform).f === 0 };
+      });
+    });
+  };
+  const usual = (await seen('no-preference'))!;
+  const calm = (await seen('reduce'))!;
+  expect(usual.filter((s) => s.opacity === 1).length).toBeGreaterThan(11);
+  expect(calm.map((s) => s.opacity)).toEqual(usual.map((s) => s.opacity));
+  expect(usual.every((s) => s.still)).toBe(false);
+  expect(calm.every((s) => s.still)).toBe(true);
 });
 
 test.describe('touch', () => {
+  test('two fingers on one button: it is held until both are gone', async ({ page }) => {
+    await play(page);
+    const f = await Fingers.on(page);
+    const a = await box(page, button('action'));
+    for (const [first, second] of [[1, 2], [2, 1]] as const) {
+      await f.down(1, a.cx - 20, a.cy);
+      await f.down(2, a.cx + 20, a.cy);
+      expect((await nextInputs(page)).at(-1)).toMatchObject({ action: true });
+      await f.up(first);
+      for (const i of await nextInputs(page)) expect(i).toMatchObject({ action: true });
+      await expect(page.locator(button('action'))).toHaveClass(/\bdown\b/);
+      await f.up(second);
+      for (const i of (await nextInputs(page)).slice(1)) expect(i).toMatchObject({ action: false });
+      await expect(page.locator('.btn.down')).toHaveCount(0);
+    }
+  });
+
   test('the joystick appears under the thumb wherever it lands', async ({ page }) => {
     await play(page);
     const f = await Fingers.on(page);
