@@ -24,3 +24,5 @@ Small choices made without asking. Newest last.
   along either diagonal of the map, beside a tree if there is a good one, and with few trees in front of it from any side. In 240 simulated games it
   is now in the picture 80% of the time and clear of the controls 71%: 85% if the player stands still, 74% if they gather, 52% if they never stop
   walking.
+- **A new Watcher is put down in the middle of a tile where its body has room.** At a random point beside a cliff it could not take one step, and
+  stayed there for good. Below a ledge that it cannot climb, a Kept wades round rather than wait at the last dry spot.

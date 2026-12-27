@@ -18,6 +18,10 @@ const COVER: ReadonlySet<NodeKind> = new Set(['pine', 'birch', 'deadTree', 'pale
 
 const wet = (a: Area, x: number, y: number) => groundAt(a, x, y) === G.shallow;
 
+/** Whether a body of this width has room at a point. One that is put down where it has none cannot take a single step. */
+export const fits = (sim: Sim, a: Area, at: Point, r: number) =>
+  canStand(sim, a, at.x, at.y, r, heightAt(a, Math.floor(at.x), Math.floor(at.y))) && obstacleDepth(sim, a, at.x, at.y, r) === 0;
+
 /** Whether a body of this width can walk straight there. Stricter than `lineClear`, which lets shoulders catch on ledges. */
 function canWalk(sim: Sim, a: Area, k: Kept, to: Point, from: Point = k): boolean {
   const r = KEPT[k.type].radius;
@@ -94,12 +98,14 @@ export function orbit(sim: Sim, k: Kept, d: number, near: number, far: number, s
 function planRing(sim: Sim, k: Kept, out: number, near: number, far: number): boolean {
   const p = sim.state.player;
   const a = getArea(k.area);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
+    // The second half of the tries go farther round, and will do with wet feet: below a ledge there may be no dry part of the ring at all.
+    const last = i >= 8;
     const side = i % 4 < 3 ? -k.spin : k.spin;
-    const ang = out + side * sim.rng.range(0.5, 1.6);
+    const ang = out + side * sim.rng.range(0.5, last ? Math.PI : 1.6);
     const r = sim.rng.range(near, far);
     const at = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
-    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y)) continue;
+    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || (!last && wet(a, at.x, at.y))) continue;
     const route = sim.paths.find(a, k, at, { limit: AI.ringSearch, cost: dryCost(a) });
     if (!route?.length) continue;
     setOut(sim, k, route);
@@ -126,6 +132,11 @@ export function hop(sim: Sim, k: Kept): boolean {
 /** Follows the current route. Returns false when there is none left. */
 export function follow(sim: Sim, k: Kept, speed: number): boolean {
   const a = getArea(k.area);
+  // Pushed off its way, with a ledge now between: a new route from here is needed, or it would push against the ledge for good.
+  if (k.stuck >= AI.stuckFor) {
+    k.stuck = 0;
+    k.route = [];
+  }
   // Skips ahead whenever the way is clear, which turns tile steps into smooth lines. In a tight corner it goes to the point itself:
   // turning off early would leave its shoulder caught on a ledge.
   let clear = true;
@@ -175,7 +186,7 @@ function strikeFrom(sim: Sim, a: Area, k: Kept, to: Point, tx: number, ty: numbe
   const { radius } = KEPT[k.type];
   for (const { x, y } of PLACES) {
     const at = { x: tx + 0.5 + x, y: ty + 0.5 + y };
-    if (Math.hypot(at.x - to.x, at.y - to.y) > far - ON_THE_SPOT || !canStand(sim, a, at.x, at.y, radius, heightAt(a, tx, ty)) || obstacleDepth(sim, a, at.x, at.y, radius) > 0) continue;
+    if (Math.hypot(at.x - to.x, at.y - to.y) > far - ON_THE_SPOT || !fits(sim, a, at, radius)) continue;
     // Not through a crack: a hand's breadth to any side must do as well, because it never stands quite still.
     if (canHit(sim, a, at, to) && NUDGES.every(([nx, ny]) => canHit(sim, a, { x: at.x + nx, y: at.y + ny }, to))) return at;
   }
@@ -186,7 +197,8 @@ function strikeFrom(sim: Sim, a: Area, k: Kept, to: Point, tx: number, ty: numbe
 export function chase(sim: Sim, k: Kept, to: Point, speed: number): boolean {
   const a = getArea(k.area);
   if (canWalk(sim, a, k, to)) {
-    k.route = [];
+    // Kept as a route of one step, so that one on its way in to the ring still knows it in the next moment.
+    k.route = [{ x: to.x, y: to.y }];
     // If the way closes again in the next moment, it must not have to stop and wait for a route.
     k.plan = Math.min(k.plan, AI.replan / 4);
     const ang = Math.atan2(to.y - k.y, to.x - k.x);

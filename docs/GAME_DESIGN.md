@@ -88,7 +88,7 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
 - **Watch:** stand 7–9 m away, near the edge of the picture, beside trees rather than behind them. Hold still while looked at. Follow when the
   player walks off. Retreat when the player gets within 6 m. Leave for good if chased for more than 6 s.
 - **Fight:** at most 2 attack at once; the rest circle at 4–6 m and try to get behind the player. 35% of charges are
-  fakes that stop 2.5 m short. After landing a hit they back off.
+  fakes that stop 2.5 m short. After landing a hit they back off. One that cannot reach the player comes as near as it can and keeps moving.
 - **The exchange:** a raised arm always means a blow; fakes never raise it. Its last moment is a lunge of about a metre, so
   stepping straight back is not enough. A Kept with its arm up is committed: hits only graze it (×0.35) and do not stop it. After
   a miss it is open for about a second, and hits then count ×1.5. The same goes for a player hit in the middle of a swing: ×1.5 and

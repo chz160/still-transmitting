@@ -128,6 +128,8 @@ export const KEPT_AI = {
   sightRange: 18,
   /** Shortest time between two route searches. */
   replan: 0.4,
+  /** Seconds of getting nowhere before it drops its route, or, with the player close, turns and fights. */
+  stuckFor: 0.6,
   searchLimit: 1500,
   /** A way round to another part of the ring is short, or not worth it. */
   ringSearch: 150,

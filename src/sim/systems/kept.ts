@@ -4,10 +4,10 @@ import { angleDiff, moveBody, turnToward } from '../move.ts';
 import { lineClear } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
-import { G } from '../world/area.ts';
+import { G, groundAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { weaponStats } from './context.ts';
-import { canHit, chase, escape, follow, hop, isLookout, offRing, orbit, planLookout, separate, still, strikeRange } from './keptMove.ts';
+import { canHit, chase, escape, fits, follow, hop, isLookout, offRing, orbit, planLookout, separate, still, strikeRange } from './keptMove.ts';
 import { hurtPlayer } from './player.ts';
 
 export function spawnKept(sim: Sim, type: KeptType, x: number, y: number): Kept {
@@ -238,7 +238,7 @@ const MODES: Record<KeptMode, (sim: Sim, k: Kept, s: Senses) => void> = {
 
 /** With nowhere left to run, it turns and fights. */
 function cornered(sim: Sim, k: Kept, s: Senses): boolean {
-  if (k.stuck < 0.6 || s.d > AI.circleMin) return false;
+  if (k.stuck < AI.stuckFor || s.d > AI.circleMin) return false;
   k.feint = false;
   if (k.mode === 'retreat') sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
   enter(k, 'charge', AI.chargeTime);
@@ -269,9 +269,9 @@ function arrive(sim: Sim, type: KeptType): void {
   for (let i = 0; i < 80; i++) {
     const ang = sim.rng.range(-Math.PI, Math.PI);
     const r = sim.rng.range(AI.arriveAt[0], AI.arriveAt[1]);
-    const at = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
-    const tile = Math.floor(at.y) * a.w + Math.floor(at.x);
-    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || a.ground[tile] === G.shallow) continue;
+    // The middle of the tile, because that is where routes run: at its edge, a cliff or trunk beside it may leave the body no room.
+    const at = { x: Math.floor(p.x + Math.cos(ang) * r) + 0.5, y: Math.floor(p.y + Math.sin(ang) * r) + 0.5 };
+    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || groundAt(a, at.x, at.y) === G.shallow || !fits(sim, a, at, KEPT[type].radius)) continue;
     if (!sim.paths.find(a, at, p, { near: 1 })) continue;
     spawnKept(sim, type, at.x, at.y);
     return;
