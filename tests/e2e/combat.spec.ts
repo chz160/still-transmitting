@@ -149,6 +149,22 @@ test('hits show on both figures, on the health bar and above the Kept', async ({
   expect(await page.evaluate(() => (window as any).__game.sound.log)).toEqual(expect.arrayContaining(['hit', 'hurt']));
 });
 
+test('a slow frame at the last blow does not skip the fall', async ({ page }) => {
+  await duel(page);
+  const modes = await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.sim.state.player.hp = 5;
+    g.pose('strike', 0.3, 1.4);
+    g.run();
+    // Frames that each take longer than the whole fall.
+    const slowFrame = () => (g.frame(g.last + 2000), g.mode);
+    let blow = '';
+    for (let i = 0; i < 20 && !g.sim.state.player.defeated; i++) blow = slowFrame();
+    return { defeated: g.sim.state.player.defeated, blow, next: slowFrame() };
+  });
+  expect(modes).toEqual({ defeated: true, blow: 'playing', next: 'defeat' });
+});
+
 test('zero health shows the defeat page once, and trying again starts fresh', async ({ page }) => {
   await duel(page);
   await page.evaluate(() => {
@@ -156,11 +172,13 @@ test('zero health shows the defeat page once, and trying again starts fresh', as
     g.first = g.sim;
     g.sim.state.player.hp = 5;
     g.pose('strike', 0.3, 1.4);
+    // Pauses in the first frame after the last blow. Asked from out here, a slow machine may have shown the whole fall by then.
+    const watch = () => (g.sim.state.player.defeated ? g.pause() : requestAnimationFrame(watch));
+    requestAnimationFrame(watch);
     g.run();
   });
   await expect.poll(() => page.evaluate(() => (window as any).__game.sim.state.player.defeated)).toBe(true);
   // A pause during the fall must not skip the page or show it early.
-  await page.evaluate(() => (window as any).__game.pause());
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.waitForTimeout(1800);
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
