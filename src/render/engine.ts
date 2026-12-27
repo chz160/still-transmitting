@@ -1,26 +1,24 @@
 import {
-  BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh, Vector3, WebGLRenderer,
-  type RenderTarget, type Texture,
+  BoxGeometry, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
+  Vector3, WebGLRenderer, type RenderTarget, type Texture,
 } from 'three';
 import { NODES } from '../data/nodes.ts';
 import type { Target } from '../sim/systems/context.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
-import { angleDiff } from '../sim/move.ts';
 import { heightAt } from '../sim/world/area.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
-import { worldToScreen } from './direction.ts';
+import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { DAY, type Environment } from './environment.ts';
 import { blockMaterial, uniforms } from './lighting.ts';
 import { dropGeometry } from './models/tools.ts';
-import { PropsView } from './props.ts';
+import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
 import { TerrainView } from './terrain.ts';
 
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
-const ELEVATION = 0.66;
 const DISTANCE = 60;
 
 export interface EngineSettings {
@@ -71,16 +69,16 @@ export class Engine {
   onLost: () => void = () => {};
   onBack: () => void = () => {};
   private samples = 0;
-  /** Quarter turns. The drawn angle eases toward it. */
-  private turn = 0;
-  private yaw = Math.PI / 4;
+  private swing = new Swing();
+  private yaw = this.swing.yaw;
   private focus = new Vector3();
   private shake = 0;
   private bump = { x: 0, y: 0 };
   private sim: Sim | null = null;
   private terrain = new TerrainView();
   private mat = blockMaterial();
-  private plain = blockMaterial(false);
+  private plain = blockMaterial('none');
+  private figures = blockMaterial('figure');
   private props = new PropsView(this.mat);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
@@ -88,12 +86,18 @@ export class Engine {
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
   private actors = new Group();
-  private marker = new Group();
+  private marker = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.95, depthTest: false }), 8);
   private sun = new DirectionalLight(0xffffff, 2);
   private hemi = new HemisphereLight(0xffffff, 0x888888, 1.5);
   private dirty = true;
   private refillAt = 0;
   private time = 0;
+  /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
+  private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
+  private middle = new Vector3();
+  private seen = new Set<number>();
+  private dust = (x: number, y: number, z: number) =>
+    this.particles.burst(x, y, z, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = this.open(canvas);
@@ -174,11 +178,11 @@ export class Engine {
 
   /** Current direction from the player to the camera, for turning stick movement into map movement. */
   get cameraYaw(): number {
-    return Math.PI / 4 + (this.turn * Math.PI) / 2;
+    return this.swing.target;
   }
 
   rotate(by: 1 | -1): void {
-    this.turn += by;
+    this.swing.turn(by);
   }
 
   setSim(sim: Sim): void {
@@ -297,7 +301,7 @@ export class Engine {
     this.focus.x += (at.x + (p.vx / 5) * ahead - this.focus.x) * k;
     this.focus.z += (at.z + (p.vy / 5) * ahead - this.focus.z) * k;
     this.focus.y += (at.y + 0.7 - this.focus.y) * (1 - Math.exp(-dt * 5));
-    this.yaw += angleDiff(this.cameraYaw, this.yaw) * (1 - Math.exp(-dt * 11));
+    this.yaw = this.swing.step(dt);
     this.bump.x *= Math.exp(-dt * 13);
     this.bump.y *= Math.exp(-dt * 13);
     this.shake = Math.max(0, this.shake - dt);
@@ -316,7 +320,18 @@ export class Engine {
       // Catches things that grew back.
       this.refillAt = sim.state.tick + 150;
     }
-    for (const l of this.props.animate(dt)) this.particles.burst(l.x, l.y, l.z, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
+    this.view.x = fx;
+    this.view.y = this.focus.y;
+    this.view.z = fz;
+    this.view.yaw = this.yaw;
+    this.view.halfW = this.camera.right / this.camera.zoom;
+    this.view.halfH = this.camera.top / this.camera.zoom;
+    // Near the horizon a shadow has no end, but it fades into the haze long before.
+    const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
+    this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
+    this.view.leanZ = -Math.cos(this.env.sunTurn) * lean;
+    this.props.cull(this.view);
+    this.props.animate(dt, this.dust);
     this.particles.update(dt);
     this.placeMarker(target);
     this.light(at);
@@ -367,18 +382,33 @@ export class Engine {
     uniforms.uSight.value = e.sight;
     this.renderer.setClearColor(e.fog);
     const c = uniforms.uCut.value;
-    const v = new Vector3(at.x, at.y + 0.85, at.z).applyMatrix4(this.camera.matrixWorldInverse);
+    const v = this.middle.set(at.x, at.y + 0.85, at.z).applyMatrix4(this.camera.matrixWorldInverse);
     c.set(v.x, v.y, v.z, at.y);
+    this.uncover();
+  }
+
+  /** Opens the view onto the Kept that are raising an arm, most open first. */
+  private uncover(): void {
+    const slots = uniforms.uFoes.value;
+    for (const s of slots) s.w = 0;
+    for (const v of this.kept.values()) {
+      let least = slots[0]!;
+      for (const s of slots) if (s.w < least.w) least = s;
+      if (v.open <= least.w) continue;
+      const { x, y, z } = v.group.position;
+      least.set(x, y, z, v.open);
+    }
   }
 
   private syncKept(sim: Sim, alpha: number, dt: number): void {
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
     for (const k of sim.state.kept) {
       if (k.area !== sim.state.player.area) continue;
       seen.add(k.id);
       let v = this.kept.get(k.id);
       if (!v) {
-        v = new KeptView(k.type, this.mat);
+        v = new KeptView(k.type, this.figures);
         this.kept.set(k.id, v);
         this.actors.add(v.group);
       }
@@ -397,7 +427,8 @@ export class Engine {
 
   private syncLoose(sim: Sim, alpha: number): void {
     const a = sim.area;
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
     for (const d of sim.state.drops) {
       if (d.area !== a.id) continue;
       seen.add(d.id);
@@ -418,9 +449,9 @@ export class Engine {
       m.removeFromParent();
       this.drops.delete(id);
     }
-    const flying = new Set<number>();
+    seen.clear();
     for (const r of sim.state.arrows) {
-      flying.add(r.id);
+      seen.add(r.id);
       let m = this.arrows.get(r.id);
       if (!m) {
         m = new Mesh(arrowShape, arrowMaterial);
@@ -431,7 +462,7 @@ export class Engine {
       m.position.set(r.prevX + (r.x - r.prevX) * alpha, heightAt(a, Math.floor(r.x), Math.floor(r.y)) / 2 + 0.95, r.prevY + (r.y - r.prevY) * alpha);
     }
     for (const [id, m] of this.arrows) {
-      if (flying.has(id)) continue;
+      if (seen.has(id)) continue;
       m.removeFromParent();
       this.arrows.delete(id);
     }
@@ -439,17 +470,13 @@ export class Engine {
 
   /** Four corner brackets around whatever the context button would act on. */
   private buildMarker(): void {
-    const mat = new MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.95, depthTest: false });
+    let n = 0;
     for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-      const long = new Mesh(new BoxGeometry(0.24, 0.05, 0.06), mat);
-      long.position.set(x * 0.42, 0, z * 0.51);
-      const wide = new Mesh(new BoxGeometry(0.06, 0.05, 0.24), mat);
-      wide.position.set(x * 0.51, 0, z * 0.42);
-      for (const o of [long, wide]) {
-        o.renderOrder = 5;
-        this.marker.add(o);
-      }
+      this.marker.setMatrixAt(n++, new Matrix4().makeScale(0.24, 0.05, 0.06).setPosition(x * 0.42, 0, z * 0.51));
+      this.marker.setMatrixAt(n++, new Matrix4().makeScale(0.06, 0.05, 0.24).setPosition(x * 0.51, 0, z * 0.42));
     }
+    this.marker.renderOrder = 5;
+    this.marker.frustumCulled = false;
     this.marker.visible = false;
   }
 
@@ -464,7 +491,7 @@ export class Engine {
     const size = t.verb === 'attack' ? 1.15 : t.verb === 'pickup' ? 0.75 : 0.95 + ('kind' in t ? NODES[t.kind].radius * 0.6 : 0);
     this.marker.position.set(x, groundY(this.sim!.area, x, y) + 0.06, y);
     this.marker.scale.setScalar(size * (1 + Math.sin(this.time * 6) * 0.05));
-    ((this.marker.children[0] as Mesh).material as MeshBasicMaterial).color.setHex(t.verb === 'attack' ? 0xff7a5c : 0xfff1c4);
+    this.marker.material.color.setHex(t.verb === 'attack' ? 0xff7a5c : 0xfff1c4);
   }
 
   /** Screen direction of a map point from the player, for edge cues and stereo. */
