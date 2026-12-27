@@ -7,6 +7,9 @@ export const canFullscreen = (): boolean => {
   return Boolean(el.requestFullscreen ?? el.webkitRequestFullscreen) && document.fullscreenEnabled !== false;
 };
 
+/** Whether the page may ask for landscape. Only possible in full screen, and a desktop may still refuse. */
+export const canTurnScreen = (): boolean => canFullscreen() && typeof (screen.orientation as LockableOrientation | undefined)?.lock === 'function';
+
 /** Already running from the home screen. */
 export const isInstalled = (): boolean => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
@@ -23,6 +26,12 @@ export async function enterFullscreen(): Promise<void> {
   } catch {
     // Desktop browsers and Safari refuse this.
   }
+}
+
+/** Calls back when the player leaves full screen, for example with the back gesture. */
+export function onLeaveFullscreen(left: () => void): void {
+  const doc = document as Document & { webkitFullscreenElement?: Element | null };
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => (doc.fullscreenElement ?? doc.webkitFullscreenElement) || left());
 }
 
 export const isPortrait = (): boolean => window.innerHeight > window.innerWidth;

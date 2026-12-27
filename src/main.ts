@@ -1,7 +1,7 @@
 import './ui/style.css';
 import { Sound, type SoundName } from './audio/sound.ts';
 import { NODES } from './data/nodes.ts';
-import { enterFullscreen, isPortrait, vibrate } from './platform/screen.ts';
+import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
@@ -9,7 +9,7 @@ import { pickTarget } from './sim/systems/context.ts';
 import type { SimEvent } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
-import { blockGestures, Controls } from './ui/input.ts';
+import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { defeatPage, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
@@ -21,7 +21,7 @@ class Game {
   readonly engine: Engine;
   readonly hud = new Hud();
   readonly pages = new Pages();
-  readonly turn = make(turnPage());
+  readonly turn = make(turnPage(canTurnScreen()));
   readonly controls: Controls;
   readonly sound = new Sound();
   private clock = new FixedClock();
@@ -40,9 +40,14 @@ class Game {
     this.controls.bind(this.hud.button('quick'), 'quick');
     this.controls.onRotate = (by) => this.engine.rotate(by);
     this.controls.onPause = () => (this.mode === 'paused' ? this.resume() : this.pause());
-    this.hud.button('rotate').addEventListener('click', () => this.engine.rotate(1));
-    this.hud.button('pause').addEventListener('click', () => this.pause());
-    this.hud.button('bag').addEventListener('click', () => this.hud.toast('The bag comes in the next build'));
+    this.controls.onBag = () => this.hud.toast('The bag comes in the next build');
+    onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
+    onTap(this.hud.button('pause'), () => this.pause());
+    onTap(this.hud.button('bag'), () => this.controls.onBag());
+    onTap(this.turn, () => void enterFullscreen());
+    onLeaveFullscreen(() => this.pause());
+    // A phone call can stop the sound, and older Safari only starts it from a touchend.
+    document.addEventListener('touchend', () => this.mode === 'playing' && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) return;
@@ -61,15 +66,17 @@ class Game {
   }
 
   play(): void {
+    this.hud.root.hidden = false;
+    this.controls.hint();
+    this.start();
+  }
+
+  private start(): void {
     void enterFullscreen();
     this.sound.unlock();
     this.pages.close();
     this.mode = 'playing';
-    this.hud.root.hidden = false;
-    this.controls.enabled = true;
-    this.hud.stick.style.left = '17%';
-    this.hud.stick.style.top = '66%';
-    this.hud.stick.classList.add('hint');
+    this.controls.enabled = !this.sim.state.player.defeated;
     this.clock.reset();
   }
 
@@ -88,13 +95,7 @@ class Game {
   }
 
   resume(): void {
-    if (this.mode !== 'paused') return;
-    void enterFullscreen();
-    this.sound.unlock();
-    this.pages.close();
-    this.mode = 'playing';
-    this.controls.enabled = true;
-    this.clock.reset();
+    if (this.mode === 'paused' && !isPortrait()) this.start();
   }
 
   private restart(): void {
