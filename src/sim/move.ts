@@ -86,6 +86,8 @@ export function moveBody(sim: Sim, a: Area, b: Body, dx: number, dy: number, r: 
           y += (d > 1e-4 ? oy / d : 0) * push;
         });
       }
+      // Being pushed back past the starting point means a dead end. Stopping there keeps the body from shaking in a narrow gap.
+      if (depth < 0.002 && (x - b.x) * dx + (y - b.y) * dy < 0) return false;
       if (!canStand(sim, a, x, y, r, h) || obstacleDepth(sim, a, x, y, r) > Math.max(depth - 1e-6, 0.002)) return false;
       b.x = x;
       b.y = y;
