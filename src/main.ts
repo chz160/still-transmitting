@@ -18,8 +18,8 @@ import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage }
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
 const RETRY_PICTURE = 5000;
 
-/** How long a phone that agreed to turn the screen gets to do it, in ms, before the page says how to do it by hand. */
-const TURN_TIME = 1000;
+/** How long after the tap a phone that did not refuse gets to turn the screen, in ms, before the page says how to do it by hand. */
+const TURN_TIME = 1500;
 
 /** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
 const FALL_TIME = 1.4;
@@ -34,6 +34,7 @@ class Game {
   readonly hud = new Hud();
   readonly pages = new Pages();
   readonly turn = make(turnPage(canTurnScreen()));
+  private turnHint = this.turn.querySelector<HTMLElement>('.dim')!;
   /** Lies over whatever page is open while there is no picture, so that page is still there afterwards. */
   readonly dark = make(lostPage());
   readonly controls: Controls;
@@ -166,14 +167,18 @@ class Game {
   }
 
   private async turnScreen(): Promise<void> {
-    if (await enterFullscreen()) await new Promise((done) => setTimeout(done, TURN_TIME));
-    if (isPortrait()) this.turn.querySelector<HTMLElement>('.dim')!.hidden = false;
+    const late = new Promise((done) => setTimeout(done, TURN_TIME));
+    // Only a refusal ends the wait early. Chrome answers a lock once the screen has turned, so on a phone that stays upright it never does.
+    await Promise.race([late, enterFullscreen().then((agreed) => agreed && late)]);
+    if (isPortrait()) this.turnHint.hidden = false;
   }
 
   private layout(): void {
     this.engine.resize();
     this.turn.hidden = !isPortrait();
     if (isPortrait()) this.pause();
+    // The next time starts with the button alone again, if there is one.
+    else this.turnHint.hidden = canTurnScreen();
   }
 
   private frame = (now: number): void => {

@@ -39,15 +39,19 @@ class Fingers {
   }
 }
 
-type FullscreenKind = 'works' | 'missing' | 'rejects' | 'throws';
+type FullscreenKind = 'works' | 'missing' | 'rejects' | 'throws' | 'lock hangs' | 'hangs';
 
-/** Replaces the browser's full screen and orientation calls with recorded ones. */
+/**
+ * Replaces the browser's full screen and orientation calls with recorded ones. Chrome on Android answers a lock only once the screen has turned,
+ * so a phone that stays upright never answers: 'lock hangs'. The emulation that these tests run in answers at once.
+ */
 async function fakeScreen(page: Page, kind: FullscreenKind) {
   await page.addInitScript((k) => {
     const calls: string[] = ((window as any).__calls = []);
     const answer = (name: string) => {
       calls.push(name);
       if (k === 'throws') throw new TypeError('no');
+      if (k === 'hangs' || (k === 'lock hangs' && name !== 'fullscreen')) return new Promise(() => {});
       return k === 'rejects' ? Promise.reject(new TypeError('no')) : Promise.resolve();
     };
     const el = Element.prototype as any;
@@ -212,20 +216,43 @@ test.describe('portrait', () => {
     await expect(page.getByRole('button', { name: 'Turn the screen for me' })).toHaveCount(0);
   });
 
-  test('explains the rotation lock when the browser offers to turn the screen and then does not', async ({ page }) => {
-    // Refused at once, and agreed to without anything happening.
-    for (const kind of ['rejects', 'works'] as const) {
+  // Refused at once, agreed to without anything happening, and never answered.
+  for (const kind of ['rejects', 'works', 'lock hangs', 'hangs'] as const) {
+    test(`explains the rotation lock when the browser offers to turn the screen and then does not: ${kind}`, async ({ page }) => {
       await fakeScreen(page, kind);
       await page.setViewportSize({ width: 412, height: 915 });
       await page.goto('/');
       const turn = page.getByRole('button', { name: 'Turn the screen for me' });
+      const hint = page.getByText('rotation lock');
       await expect(turn).toBeVisible();
-      await expect(page.getByText('rotation lock')).toBeHidden();
+      await expect(hint).toBeHidden();
       await turn.tap();
-      await expect(page.getByText('rotation lock')).toBeVisible();
+      await expect(hint).toBeVisible();
       await expect(turn).toBeVisible();
-      expect(await audit(page, ['.turn h2', '.turn p', '.turn button'], { left: 0, right: 0, top: 0, bottom: 0 }), kind).toEqual([]);
-    }
+      expect(await audit(page, ['.turn h2', '.turn p', '.turn button'], { left: 0, right: 0, top: 0, bottom: 0 })).toEqual([]);
+
+      // The phone turned after all, so the next time starts with the button alone.
+      await page.setViewportSize({ width: 915, height: 412 });
+      await expect(turn).toBeHidden();
+      await page.setViewportSize({ width: 412, height: 915 });
+      await expect(turn).toBeVisible();
+      await expect(hint).toBeHidden();
+    });
+  }
+
+  test('says nothing about the rotation lock when the screen turns', async ({ page }) => {
+    await page.clock.install();
+    await fakeScreen(page, 'lock hangs');
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Turn the screen for me' }).tap();
+    await page.setViewportSize({ width: 915, height: 412 });
+    await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeHidden();
+    // Jumps there without playing every frame in between.
+    await page.clock.fastForward(5000);
+    await page.setViewportSize({ width: 412, height: 915 });
+    await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
+    await expect(page.getByText('rotation lock')).toBeHidden();
   });
 });
 

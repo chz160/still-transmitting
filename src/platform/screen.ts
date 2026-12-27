@@ -14,8 +14,8 @@ export const canTurnScreen = (): boolean => canFullscreen() && typeof (screen.or
 export const isInstalled = (): boolean => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
 /**
- * Must be called from a tap. Every step is optional: the game plays the same if the browser says no. Returns whether it agreed to landscape,
- * which some phones do without turning.
+ * Must be called from a tap. Every step is optional: the game plays the same if the browser says no. Returns whether it agreed to landscape.
+ * Some phones agree without turning, and Chrome only answers once the screen has turned, so this may never finish. Do not wait for it alone.
  */
 export async function enterFullscreen(): Promise<boolean> {
   const el = document.documentElement as OldElement;

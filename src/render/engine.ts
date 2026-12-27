@@ -118,7 +118,9 @@ export class Engine {
     try {
       this.renderer = this.open(canvas);
       this.readSamples();
-    } catch {
+    } catch (e) {
+      // Shown to the player as a missing picture, so a mistake in the code would otherwise go unnoticed.
+      console.error(e);
       this.lost = true;
     }
     if (!this.lost) this.fit();
