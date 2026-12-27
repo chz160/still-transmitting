@@ -1,5 +1,6 @@
 import {
-  BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Vector3, WebGLRenderer,
+  BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh, Vector3, WebGLRenderer,
+  type RenderTarget, type Texture,
 } from 'three';
 import { NODES } from '../data/nodes.ts';
 import type { Target } from '../sim/systems/context.ts';
@@ -32,14 +33,30 @@ export interface FrameStats {
   fps: number;
   /** Time spent on simulation, scene updates and draw calls, in ms. */
   work: number;
+  /** Average time between frames, in ms. */
   frame: number;
+  /** Longest recent time between frames, in ms. */
+  worst: number;
   calls: number;
   triangles: number;
   geometries: number;
   textures: number;
+  /** Canvas with its antialiasing, shadow map and data textures. */
   textureBytes: number;
   quality: string;
 }
+
+/** Every texture and target the game makes has four bytes per value: RGBA8 colour, 24-bit depth (padded), or RGBA32F with four values. */
+const VALUE_BYTES = 4;
+const dataBytes = (t: Texture) => {
+  const { width, height, data } = t.image as { width: number; height: number; data?: ArrayBufferView | null };
+  return data ? data.byteLength : width * height * VALUE_BYTES;
+};
+const targetBytes = (t: RenderTarget) => {
+  const one = t.width * t.height * VALUE_BYTES;
+  // With antialiasing, colour and depth are stored once per sample, and the colour once more when resolved.
+  return t.textures.length * one * (t.samples ? t.samples + 1 : 1) + (t.depthBuffer ? one * (t.samples || 1) : 0);
+};
 
 export class Engine {
   readonly renderer: WebGLRenderer;
@@ -47,9 +64,12 @@ export class Engine {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   readonly quality = new AutoQuality();
   readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
-  readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
+  readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
   env: Environment = DAY;
+  /** The browser has taken the graphics context away. Nothing is drawn until it gives one back. */
   lost = false;
+  onLost: () => void = () => {};
+  private samples = 0;
   /** Quarter turns. The drawn angle eases toward it. */
   private turn = 0;
   private yaw = Math.PI / 4;
@@ -87,16 +107,28 @@ export class Engine {
     cam.near = 1;
     cam.far = 70;
     this.buildMarker();
+    this.readSamples();
     this.applyQuality();
+    // three.js rebuilds its own objects on these events. Its listeners were added first, so it is ready again when ours run.
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.lost = true;
+      // Browsers show a white page with a broken-image mark in its place, which is a flashbang in a dark game.
+      canvas.style.visibility = 'hidden';
+      this.onLost();
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.lost = false;
-      this.dirty = true;
+      canvas.style.visibility = '';
+      this.readSamples();
       this.applyQuality();
     });
+  }
+
+  /** How many samples the browser really gave the canvas. Zero without antialiasing. */
+  private readSamples(): void {
+    const gl = this.renderer.getContext();
+    this.samples = gl.getParameter(gl.SAMPLES) as number;
   }
 
   /** Current direction from the player to the camera, for turning stick movement into map movement. */
@@ -132,11 +164,12 @@ export class Engine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixels));
     this.renderer.shadowMap.enabled = q.shadow > 0;
     this.sun.castShadow = q.shadow > 0;
-    if (q.shadow && this.sun.shadow.mapSize.x !== q.shadow) {
-      this.sun.shadow.mapSize.set(q.shadow, q.shadow);
-      this.sun.shadow.map?.dispose();
+    // Freed at once, also when shadows go off, so that a lower level really needs less memory.
+    if (this.sun.shadow.map && this.sun.shadow.map.width !== q.shadow) {
+      this.sun.shadow.map.dispose();
       this.sun.shadow.map = null;
     }
+    if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
     this.props.density = q.decor;
     this.particles.amount = q.particles;
     this.dirty = true;
@@ -254,10 +287,23 @@ export class Engine {
     this.stats.triangles = info.render.triangles;
     this.stats.geometries = info.memory.geometries;
     this.stats.textures = info.memory.textures;
-    // Colour, depth and shadow targets are the only large ones; bone textures are a few hundred bytes each.
-    const c = this.renderer.domElement;
-    this.stats.textureBytes = c.width * c.height * 8 + (q.shadow ? q.shadow * q.shadow * 4 : 0) + info.memory.textures * 1024;
-    this.stats.quality = q.name;
+    this.stats.quality = this.settings.quality !== 'auto' ? q.name : `auto ${q.name}${this.quality.aim === 30 ? ', aims for 30' : ''}`;
+  }
+
+  /**
+   * Adds up what is really allocated, from the canvas and targets that exist. The browser keeps further copies of the canvas for the screen,
+   * and some phones resolve antialiasing without storing every sample, so this is what the game asks for, not a reading from the phone.
+   */
+  readMemory(): void {
+    const gl = this.renderer.getContext();
+    const one = gl.drawingBufferWidth * gl.drawingBufferHeight * VALUE_BYTES;
+    // Every sample has a colour and a depth. The picture is then resolved into one more colour buffer.
+    let bytes = this.samples ? one * (this.samples * 2 + 1) : one * 2;
+    if (this.sun.shadow.map) bytes += targetBytes(this.sun.shadow.map);
+    this.scene.traverse((o) => {
+      if (o instanceof SkinnedMesh && o.skeleton.boneTexture) bytes += dataBytes(o.skeleton.boneTexture);
+    });
+    this.stats.textureBytes = bytes;
   }
 
   private light(at: Vector3): void {

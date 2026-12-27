@@ -120,7 +120,12 @@ export class Hud {
 
   showStats(s: FrameStats | null): void {
     this.readout.hidden = !s;
-    if (s) this.readout.textContent = `${s.fps.toFixed(0)} fps  ${s.frame.toFixed(1)} ms  work ${s.work.toFixed(1)} ms\n${s.calls} calls  ${(s.triangles / 1000).toFixed(0)}k tris  ${s.quality}`;
+    if (!s) return;
+    this.readout.textContent = [
+      `${s.fps.toFixed(0)} fps  ${s.frame.toFixed(1)} ms  worst ${s.worst.toFixed(0)}  work ${s.work.toFixed(1)}`,
+      `${s.calls} calls  ${(s.triangles / 1000).toFixed(0)}k tris  ${(s.textureBytes / 2 ** 20).toFixed(0)} MB`,
+      s.quality,
+    ].join('\n');
   }
 }
 

@@ -1,21 +1,26 @@
 // Fails when the compressed first load is over budget. Everything in dist counts, because the service worker fetches it all.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8'));
+const limit = JSON.parse(readFileSync('docs/budgets.json', 'utf8')).firstLoadBytes;
+// A missing or misspelled limit would otherwise pass every build: nothing is greater than undefined.
+if (!(limit > 0)) fail('docs/budgets.json has no firstLoadBytes.');
+if (!existsSync('dist/index.html')) fail('Nothing to measure in dist. Build first.');
+
 const files = readdirSync('dist', { recursive: true })
   .map((f) => join('dist', String(f)))
-  .filter((f) => statSync(f).isFile() && !f.endsWith('.map'));
+  .filter((f) => statSync(f).isFile() && !f.endsWith('.map'))
+  .map((file) => ({ file, size: gzipSync(readFileSync(file)).length }))
+  .sort((a, b) => b.size - a.size);
 
-let total = 0;
-for (const file of files) {
-  const size = gzipSync(readFileSync(file)).length;
-  total += size;
-  console.log(`${(size / 1024).toFixed(1).padStart(8)} KB  ${file}`);
-}
-console.log(`${(total / 1024).toFixed(1).padStart(8)} KB  total, budget ${(budgets.firstLoadBytes / 1024).toFixed(0)} KB`);
-if (total > budgets.firstLoadBytes) {
-  console.error('First load is over budget.');
+const kb = (bytes) => (bytes / 1024).toFixed(1).padStart(8);
+for (const { file, size } of files) console.log(`${kb(size)} KB  ${file}`);
+const total = files.reduce((sum, f) => sum + f.size, 0);
+console.log(`${kb(total)} KB  total, ${((100 * total) / limit).toFixed(0)}% of the ${(limit / 1024).toFixed(0)} KB budget`);
+if (total > limit) fail(`First load is over budget by ${kb(total - limit).trim()} KB.`);
+
+function fail(why) {
+  console.error(why);
   process.exit(1);
 }

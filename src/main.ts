@@ -28,12 +28,15 @@ class Game {
   private last = 0;
   private statsOn = false;
   private times: number[] = [];
+  private workSum = 0;
 
   constructor(app: HTMLElement) {
     app.append(this.canvas, this.hud.root, this.pages.root, this.turn);
     blockGestures(app);
     this.engine = new Engine(this.canvas);
     this.engine.setSim(this.sim);
+    // The world stands still without a picture. Pausing also gives the player a moment to look around once it is back.
+    this.engine.onLost = () => this.pause();
     this.controls = new Controls(this.hud.stickZone, this.hud.stick);
     this.controls.bind(this.hud.button('action'), 'action');
     this.controls.bind(this.hud.button('dodge'), 'dodge');
@@ -71,6 +74,7 @@ class Game {
     this.hud.stick.style.top = '66%';
     this.hud.stick.classList.add('hint');
     this.clock.reset();
+    this.engine.quality.settle();
   }
 
   pause(): void {
@@ -82,6 +86,7 @@ class Game {
       resume: () => this.resume(),
       stats: () => {
         this.statsOn = !this.statsOn;
+        this.engine.readMemory();
         this.hud.showStats(this.statsOn ? this.engine.stats : null);
       },
     });
@@ -95,6 +100,8 @@ class Game {
     this.mode = 'playing';
     this.controls.enabled = true;
     this.clock.reset();
+    this.engine.quality.settle();
+    if (this.engine.lost) this.hud.toast('Waiting for the picture');
   }
 
   private restart(): void {
@@ -130,16 +137,21 @@ class Game {
   };
 
   private measure(ms: number, work: number): void {
-    if (this.mode !== 'playing') return;
+    // Frames without a picture cost nothing and would look like a fast phone.
+    if (this.mode !== 'playing' || this.engine.lost) return;
     if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work)) this.engine.applyQuality();
     this.times.push(ms);
-    const s = this.engine.stats;
-    s.work += (work - s.work) * 0.1;
+    this.workSum += work;
     if (this.times.length < 30) return;
+    const s = this.engine.stats;
     s.frame = this.times.reduce((a, b) => a + b, 0) / this.times.length;
+    s.worst = Math.max(...this.times);
+    s.work = this.workSum / this.times.length;
     s.fps = 1000 / s.frame;
-    this.times.length = 0;
-    if (this.statsOn) this.hud.showStats(s);
+    this.times.length = this.workSum = 0;
+    if (!this.statsOn) return;
+    this.engine.readMemory();
+    this.hud.showStats(s);
   }
 
   /** Sound and vibration for what just happened. */

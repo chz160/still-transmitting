@@ -12,3 +12,7 @@ Small choices made without asking. Newest last.
 - **Clues are only in caves**, and the Kept include castaways beyond the expedition: both from an independent check of the design against the prompt.
 - **Site files are embedded** in the Worker script instead of using Workers static assets. The asset upload uses its own short-lived
   token, which the cloud session's credential proxy replaces, so it always fails there. Embedding keeps one Worker and one deploy command.
+- **Texture budget 24 → 72 MB, because the old figure was measured wrong.** It assumed one sample per pixel and one shadow texture. The canvas has
+  four samples of colour and depth, and three.js pairs the shadow depth with a colour texture. The same picture that was counted as 20.5 MB really
+  asks for 70 MB. Nothing drawn got heavier. Meeting 24 MB would mean about 1.2 pixels per CSS px, or no antialiasing and a smaller shadow map.
+- **Losing the graphics context pauses the game**, so that nobody is attacked behind a blank screen or in the moment that the picture returns.

@@ -5,11 +5,41 @@
 | Budget | Limit | Checked by |
 |---|---|---|
 | First load, compressed | 8 MB hard limit from the prompt; 1.5 MB working limit | `npm run budgets` |
-| Draw calls per frame | 180 | browser test, busiest scenes |
-| Triangles per frame | 350,000 | browser test |
-| Texture memory | 24 MB | browser test (counts render targets) |
-| Sim time per tick | 4 ms mean, 12 ms p99 on CI | sim test |
-| Save size | 400 KB JSON | sim test |
+| Draw calls per frame | 180 | `tests/e2e/budgets.spec.ts`, heaviest scene |
+| Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
+| Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
+| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering and a full raid |
+| Save size | 400 KB JSON | `tests/sim/budget.test.ts` |
+
+**Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
+most triangles, and adds a raid of seven, a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
+screen in numbers (structures, animals) must be added to that scene.
+
+**Texture memory** counts everything with pixels: the canvas with every antialiasing sample of colour and depth plus the resolved picture, both
+textures of the shadow map, and data textures. The test counts at the WebGL calls and checks that the on-screen readout agrees. It uses the
+Pixel 9 Pro's screen (915×412 CSS px). The canvas grows with the screen, so a tablet needs more. The browser's own copies for display are not
+visible to the page and not counted; phones that resolve antialiasing on the fly need less.
+
+| Quality | Pixels per CSS px | Canvas | Shadow map | Total |
+|---|---|---|---|---|
+| lowest | 1 | 12.9 MB | – | 12.9 MB |
+| low | 1.25 | 20.2 MB | – | 20.2 MB |
+| medium | 1.5 | 29.1 MB | 8 MB | 37.1 MB |
+| high | 2 | 51.8 MB | 18 MB | 69.8 MB |
+
+**Sim time** takes the shortest of three identical runs for each tick, so that other programs on the machine do not count.
 
 Frame rate is not in this table on purpose. Headless browsers render in software, so their frame rate says nothing about a phone.
 Real frame rates come from the playtest phone with the on-screen readout in preview builds.
+
+## Automatic quality
+
+`src/render/quality.ts` picks one of four levels from measured frame times. It aims for 60 fps: two late seconds drop a level, eight good
+ones try a higher one, and each failed try doubles the wait before the next (90 s to 15 min). If the lowest level cannot reach 60, or a battery
+saver holds the phone at 30, it aims for a steady 30 at the best level that keeps it, and now and then checks for 60 again.
+
+The screen hides spare time: a 3 ms frame and a 16 ms frame both arrive after 16.7 ms. So a climb also needs main-thread work below 9 ms. Time
+on the graphics chip cannot be read reliably in a browser, which is why a climb is a trial that one late second ends.
+
+The readout (pause menu, preview builds only) shows frames per second, average and longest frame time, main-thread work, draw calls, triangles,
+texture memory, and the quality level.
