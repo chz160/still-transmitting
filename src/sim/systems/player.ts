@@ -10,6 +10,7 @@ import { getArea } from '../world/world.ts';
 import { pickTarget, weaponStats, type Target } from './context.ts';
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
+import { canHit } from './keptMove.ts';
 
 const SECONDS_PER_DAY = 480;
 
@@ -37,18 +38,38 @@ export function spend(p: Player, stamina: number): void {
   p.rest = 0;
 }
 
+/** Whether a press of Dodge would do anything. The button uses this too, so that it never asks for a dodge that would be ignored. */
+export function canDodge(p: Player): boolean {
+  return !p.defeated && !p.dodge && p.dodgeCd <= 0 && p.stamina >= 1;
+}
+
 function startDodge(sim: Sim, input: Input): void {
   const p = sim.state.player;
-  if (p.dodge || p.dodgeCd > 0 || p.stamina < 1) return;
+  if (!canDodge(p)) return;
   const len = Math.hypot(input.move.x, input.move.y);
-  // With no direction held, hop backwards: away from what the player is facing.
-  const dx = len > 0.2 ? input.move.x / len : -Math.cos(p.facing);
-  const dy = len > 0.2 ? input.move.y / len : -Math.sin(p.facing);
+  // With no direction held, hop straight away from a raised arm, or else backwards.
+  const back = threatAngle(sim) ?? p.facing;
+  const dx = len > 0.2 ? input.move.x / len : -Math.cos(back);
+  const dy = len > 0.2 ? input.move.y / len : -Math.sin(back);
   p.act = null;
   p.dodge = { t: 0, dx, dy };
   p.dodgeCd = DODGE.cooldown;
   spend(p, STAMINA.dodge);
   sim.emit({ type: 'dodge', x: p.x, y: p.y });
+}
+
+/** Direction of the nearest Kept that is about to strike, if one is close. */
+function threatAngle(sim: Sim): number | null {
+  const p = sim.state.player;
+  let near: number = DODGE.threatRange;
+  let ang: number | null = null;
+  for (const k of sim.state.kept) {
+    const d = Math.hypot(k.x - p.x, k.y - p.y);
+    if (k.area !== p.area || k.mode !== 'strike' || d >= near) continue;
+    near = d;
+    ang = Math.atan2(k.y - p.y, k.x - p.x);
+  }
+  return ang;
 }
 
 function stepDodge(sim: Sim, p: Player): void {
@@ -151,9 +172,18 @@ function startAct(sim: Sim, t: Target | null): void {
   }
 }
 
+/** Keeps a swing pointed at whoever it was meant for, and leads a moving target with the bow. */
+function trackFoe(sim: Sim, p: Player, ranged: boolean): void {
+  const t = pickTarget(sim);
+  if (t?.verb !== 'attack') return;
+  const lead = ranged ? Math.hypot(t.x - p.x, t.y - p.y) / COMBAT.arrowSpeed : 0;
+  p.facing = Math.atan2(t.y + t.foe.vy * lead - p.y, t.x + t.foe.vx * lead - p.x);
+}
+
 function stepAct(sim: Sim, p: Player): void {
   const act = p.act!;
   act.t += DT;
+  if (act.kind === 'attack' && !act.done) trackFoe(sim, p, weaponStats(act.weapon).ranged === true);
   const at = act.kind === 'attack' ? COMBAT.hitAt : act.kind === 'chop' || act.kind === 'mine' ? HARVEST.hitAt : 1;
   if (!act.done && act.t >= act.dur * at) {
     act.done = true;
@@ -181,7 +211,7 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
     const dx = k.x - p.x;
     const dy = k.y - p.y;
     const d = Math.hypot(dx, dy);
-    if (d > w.reach + 0.35 || Math.abs(angleDiff(Math.atan2(dy, dx), p.facing)) > COMBAT.arc / 2) continue;
+    if (d > w.reach + 0.35 || Math.abs(angleDiff(Math.atan2(dy, dx), p.facing)) > COMBAT.arc / 2 || !canHit(sim, getArea(p.area), p, k)) continue;
     hurtKept(sim, k, w.damage, dx / (d || 1), dy / (d || 1));
   }
 }
@@ -235,13 +265,14 @@ export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number): bo
     return false;
   }
   if (p.grace > 0) return false;
-  p.hp -= damage;
+  // Being caught in the middle of a swing hurts more, the same rule as for the Kept, and any hit breaks off whatever the player was doing.
+  const dealt = damage * (p.act?.kind === 'attack' ? COMBAT.openBonus : 1);
+  p.hp -= dealt;
   p.grace = COMBAT.hurtGrace;
   p.sinceHurt = 0;
-  // Being hit interrupts eating and chopping but not an attack, so trading blows stays a choice.
-  if (p.act && p.act.kind !== 'attack') p.act = null;
+  p.act = null;
   moveBody(sim, getArea(p.area), p, dx * COMBAT.playerKnock, dy * COMBAT.playerKnock, PLAYER.radius);
-  sim.emit({ type: 'playerHurt', x: p.x, y: p.y, dx, dy, damage });
+  sim.emit({ type: 'playerHurt', x: p.x, y: p.y, dx, dy, damage: dealt });
   if (p.hp <= 0) {
     p.hp = 0;
     p.defeated = true;

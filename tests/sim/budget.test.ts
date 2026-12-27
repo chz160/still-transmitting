@@ -52,7 +52,8 @@ it('keeps simulation time per tick inside the budget in a full raid', () => {
     const sim = newGame({ seed: 3, peaceful: true });
     const s = sim.state;
     const p = s.player;
-    const at = { x: p.x, y: p.y };
+    // Opposite ends of the test island. Kept that have reached the player only circle, so the player has to keep getting away.
+    const ends = [{ x: p.x, y: p.y }, { x: 20.5, y: 20.5 }];
     const find = sim.paths.find.bind(sim.paths);
     sim.paths.find = (...a) => (searches++, find(...a));
     let n = 0;
@@ -60,10 +61,11 @@ it('keeps simulation time per tick inside the budget in a full raid', () => {
       // Nobody may win, or the fight ends and the rest of the ticks cost nothing.
       p.hp = 100;
       if (s.kept.some((k) => k.mode === 'charge' || k.mode === 'strike')) fighting++;
-      s.kept = s.kept.filter((k) => k.mode !== 'down' && k.mode !== 'flee');
+      // Planning an escape is the dearest search of all, so the beaten ones stay for a moment.
+      s.kept = s.kept.filter((k) => k.mode !== 'down' && !(k.mode === 'flee' && k.t > 2));
       // Newcomers start across the island, behind trees and cliffs, so that they need paths.
       for (; s.kept.length < RAID.length; n++) spawnKept(sim, RAID[n % RAID.length]!, 20 + (n % 5) * 4, 24 + (n % 3) * 3).mode = 'circle';
-      if (s.tick % 600 === 0) Object.assign(p, at);
+      if (s.tick % 120 === 0) Object.assign(p, ends[(s.tick / 120) % 2]);
       if (s.tick % 90 === 0) s.arrows.push({ id: sim.id(), area: 'test', x: p.x, y: p.y, prevX: p.x, prevY: p.y, vx: 18, vy: 0, left: 11, damage: 1 });
       if (s.drops.length < 60) spill(sim, 'test', p.x + 4, p.y, 'wood', 1);
     };

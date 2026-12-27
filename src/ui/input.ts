@@ -3,6 +3,10 @@ import type { Command, Input } from '../sim/types.ts';
 
 /** Distance from the stick's centre, in CSS px, that counts as full tilt. */
 const STICK_RADIUS = 50;
+/** The camera looks down at a slant, so a metre of ground is drawn this much shorter up the screen than across it (engine ELEVATION). */
+const SQUASH = Math.sin(0.66);
+/** How far outside a button, in CSS px, a thumb may lift and still press it. */
+const SLACK = 12;
 type HoldButton = 'action' | 'dodge' | 'quick';
 
 /**
@@ -14,6 +18,7 @@ export class Controls {
   private pressed = new Set<HoldButton>();
   private keys = new Set<string>();
   private commands: Command[] = [];
+  private buttons: { el: HTMLElement; id: number }[] = [];
   enabled = false;
   /** Set once the player has moved the stick, so the resting hint can go away. */
   used = false;
@@ -32,18 +37,21 @@ export class Controls {
 
   /** Wires a button that acts while held. */
   bind(el: HTMLElement, name: HoldButton): void {
-    let id = -1;
+    const b = { el, id: -1 };
+    this.buttons.push(b);
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      id = e.pointerId;
-      el.setPointerCapture(id);
+      if (!this.enabled || e.button !== 0) return;
+      // Capture means the release arrives here even if the thumb has slid off the button.
+      el.setPointerCapture(e.pointerId);
+      b.id = e.pointerId;
       el.classList.add('down');
       this.held.add(name);
       this.pressed.add(name);
     });
     const end = (e: PointerEvent) => {
-      if (e.pointerId !== id) return;
-      id = -1;
+      if (e.pointerId !== b.id) return;
+      b.id = -1;
       el.classList.remove('down');
       this.held.delete(name);
     };
@@ -59,11 +67,22 @@ export class Controls {
     this.held.clear();
     this.pressed.clear();
     this.keys.clear();
+    for (const b of this.buttons) {
+      b.id = -1;
+      b.el.classList.remove('down');
+    }
     this.endStick();
   }
 
+  /** Shows a faint stick at rest until the player has found it. */
+  hint(): void {
+    if (this.used) return;
+    this.ring.removeAttribute('style');
+    this.ring.classList.add('hint');
+  }
+
   private down = (e: PointerEvent) => {
-    if (this.stick.id >= 0 || !this.enabled) return;
+    if (this.stick.id >= 0 || !this.enabled || e.button !== 0) return;
     e.preventDefault();
     this.zone.setPointerCapture(e.pointerId);
     this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
@@ -113,24 +132,27 @@ export class Controls {
 
   private key = (e: KeyboardEvent) => {
     const isDown = e.type === 'keydown';
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Browser shortcuts are not ours, but a release always counts or the key would stick.
+    if (isDown && (e.metaKey || e.ctrlKey || e.altKey)) return;
     if (isDown && !e.repeat && this.enabled) {
       if (e.code === 'KeyE') this.onRotate(1);
       if (e.code === 'KeyR') this.onRotate(-1);
       if (e.code === 'Tab' || e.code === 'KeyI') this.onBag();
     }
     if (isDown && !e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) this.onPause();
-    if (e.code === 'Tab') e.preventDefault();
+    if (e.code === 'Tab' && this.enabled) e.preventDefault();
     if (isDown) this.keys.add(e.code);
     else this.keys.delete(e.code);
     const map: Record<string, HoldButton> = { Space: 'action', ShiftLeft: 'dodge', KeyQ: 'quick' };
     const b = map[e.code];
-    if (!b || !this.enabled) return;
+    if (!b) return;
+    if (!isDown) this.held.delete(b);
+    if (!this.enabled) return;
     e.preventDefault();
     if (isDown && !e.repeat) {
       this.held.add(b);
       this.pressed.add(b);
-    } else if (!isDown) this.held.delete(b);
+    }
   };
 
   /** Builds the input for one tick and clears the presses it used. */
@@ -142,8 +164,11 @@ export class Controls {
       // A small dead zone, then tilt grows evenly to the rim.
       if (d > 6) {
         const tilt = Math.min(1, d / STICK_RADIUS);
-        right = (this.stick.dx / d) * tilt;
-        up = (-this.stick.dy / d) * tilt;
+        // Undo the slant, so that the player goes exactly where the thumb points on the glass. Keys keep to the map's diagonals instead.
+        const rise = -this.stick.dy / SQUASH;
+        const len = Math.hypot(this.stick.dx, rise);
+        right = (this.stick.dx / len) * tilt;
+        up = (rise / len) * tilt;
       }
     } else {
       const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
@@ -170,6 +195,37 @@ export class Controls {
   }
 }
 
+/**
+ * Calls back when a button inside `root` is tapped. Browsers send no `click` for a second finger while the first is down, so
+ * with `click` alone the camera and pause buttons would be dead while walking.
+ */
+export function onTap(root: HTMLElement, act: (button: HTMLElement) => void): void {
+  const down = new Map<number, HTMLElement>();
+  const find = (e: Event) => (e.target as Element).closest<HTMLElement>('button');
+  root.addEventListener('pointerdown', (e) => {
+    const b = find(e);
+    if (!b || e.button !== 0) return;
+    b.setPointerCapture(e.pointerId);
+    b.classList.add('down');
+    down.set(e.pointerId, b);
+  });
+  const end = (e: PointerEvent) => {
+    const b = down.get(e.pointerId);
+    if (!b) return;
+    down.delete(e.pointerId);
+    b.classList.remove('down');
+    const r = b.getBoundingClientRect();
+    const inside = e.clientX > r.left - SLACK && e.clientX < r.right + SLACK && e.clientY > r.top - SLACK && e.clientY < r.bottom + SLACK;
+    if (e.type === 'pointerup' && inside) act(b);
+  };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) root.addEventListener(t, end);
+  // Keyboard and screen readers click without a pointer, which shows as a click count of zero.
+  root.addEventListener('click', (e) => {
+    const b = find(e);
+    if (b && e.detail === 0) act(b);
+  });
+}
+
 /** Stops the browser from treating play as scrolling, zooming or selecting. */
 export function blockGestures(root: HTMLElement): void {
   const stop = (e: Event) => e.preventDefault();
@@ -178,7 +234,7 @@ export function blockGestures(root: HTMLElement): void {
     'touchmove',
     (e) => {
       // Lists may scroll; nothing else may.
-      if (!(e.target as Element).closest('.scroll') || e.touches.length > 1) e.preventDefault();
+      if (e.cancelable && (!(e.target as Element).closest('.scroll') || e.touches.length > 1)) e.preventDefault();
     },
     { passive: false },
   );

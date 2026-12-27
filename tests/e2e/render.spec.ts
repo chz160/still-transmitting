@@ -36,18 +36,17 @@ interface Hook {
     render(alpha: number, dt: number, target: null): void;
   };
 }
-declare global {
-  interface Window {
-    __game: Hook;
-    /** Runs the game's own loop for some frames, a number of milliseconds apart. */
-    advance(count: number, ms: number): void;
-    pose(x: number, y: number, turn: number): void;
-    /** Puts the Watcher somewhere around the player, by steps to the right on the screen and toward the camera. */
-    enemy(right: number, near: number, mode: string): void;
-    /** Share of someone's outline that is really drawn, and how much of the area around the player is bare background. */
-    look(cutAway: boolean, who?: 'player' | 'kept'): { visible: number; sky: number };
-  }
-}
+// Not on the global type: other tests describe the same hook in their own way.
+declare const window: Window & {
+  __game: Hook;
+  /** Runs the game's own loop for some frames, a number of milliseconds apart. */
+  advance(count: number, ms: number): void;
+  pose(x: number, y: number, turn: number): void;
+  /** Puts the Watcher somewhere around the player, by steps to the right on the screen and toward the camera. */
+  enemy(right: number, near: number, mode: string): void;
+  /** Share of someone's outline that is really drawn, and how much of the area around the player is bare background. */
+  look(cutAway: boolean, who?: 'player' | 'kept'): { visible: number; sky: number };
+};
 
 /**
  * Starts a game that only moves on when a test calls `advance`. Drawing in software takes most of a slow machine, so frames that no
@@ -395,6 +394,8 @@ test('trying again starts on finished ground', async ({ page }) => {
   });
   expect(first.hp).toBe(0);
   expect(first.ground).toBeGreaterThan(6);
+  // The fall is shown first, in play time.
+  await page.evaluate(() => window.advance(20, 100));
   await page.getByRole('button', { name: /again/i }).tap();
   const again = await page.evaluate(() => {
     const g = window.__game;

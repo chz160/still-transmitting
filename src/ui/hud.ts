@@ -1,5 +1,7 @@
 import { ITEMS } from '../data/items.ts';
+import { DODGE, PLAYER } from '../data/tuning.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { canDodge } from '../sim/systems/player.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
@@ -21,8 +23,9 @@ export class Hud {
       <div class="stick-zone"></div>
       <div class="stick"><i></i></div>
       <div class="layer cues"></div>
+      <div class="foe" hidden><b></b><i></i></div>
       <div class="vitals">
-        <div class="bar health" role="meter" aria-label="Health">${icon('heart')}<div><i></i></div></div>
+        <div class="bar health" role="meter" aria-label="Health">${icon('heart')}<div><b></b><i></i></div></div>
         <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i></div></div>
       </div>
       <div class="corner">
@@ -43,6 +46,9 @@ export class Hud {
   private hurt = this.q('.hurt');
   private hurtLevel = 0;
   private main = this.button('action');
+  private dodge = this.button('dodge');
+  private lost = this.q('.health b');
+  private foe = this.q('.foe');
   private bars = [this.q('.health i'), this.q('.stamina i')];
   private shown = [1, 1];
   private toasts = this.q('.toasts');
@@ -68,11 +74,14 @@ export class Hud {
       this.main.innerHTML = icon(verb as IconName);
       this.main.setAttribute('aria-label', target ? LABELS[target.verb] : 'Nothing nearby');
     }
-    [p.hp / 100, p.stamina / 100].forEach((v, i) => {
-      if (Math.abs(v - this.shown[i]!) < 0.004) return;
+    [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {
+      if (Math.abs(v - this.shown[i]!) < 0.004 && v > 0) return;
       this.shown[i] = v;
       this.bars[i]!.style.transform = `scaleX(${Math.max(0, v).toFixed(3)})`;
+      // The part just lost lingers in white; CSS shrinks it.
+      if (i === 0) this.lost.style.transform = this.bars[0]!.style.transform;
     });
+    this.showOpenings(sim, target);
     // A quick pulse on a hit, and a steady edge when close to defeat.
     this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : 0, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);
@@ -82,6 +91,24 @@ export class Hud {
       c.el.remove();
       return false;
     });
+  }
+
+  /** The buttons themselves say when to use them: dodge while an arm is raised and a dodge is possible, attack while the Kept is open. */
+  private showOpenings(sim: Sim, target: Target | null): void {
+    const p = sim.state.player;
+    const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange);
+    const ready = canDodge(p);
+    this.dodge.classList.toggle('now', raised && ready);
+    this.dodge.classList.toggle('off', !ready);
+    this.main.classList.toggle('now', target?.verb === 'attack' && target.foe.mode === 'recover');
+  }
+
+  /** Shows how hurt a Kept is, above its head. Position in CSS px; null hides it. */
+  showFoe(at: { x: number; y: number } | null, health: number): void {
+    this.foe.hidden = !at;
+    if (!at) return;
+    this.foe.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    for (const el of this.foe.children) (el as HTMLElement).style.transform = `scaleX(${Math.max(0, health).toFixed(3)})`;
   }
 
   onEvents(events: readonly SimEvent[]): void {

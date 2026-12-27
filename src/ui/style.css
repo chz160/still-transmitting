@@ -21,6 +21,9 @@
 }
 * {
   box-sizing: border-box;
+  /* On every element, because Safari ignores the viewport's zoom limits and touch-action does not inherit. */
+  touch-action: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 html,
@@ -30,10 +33,8 @@ body {
   inset: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-touch-callout: none;
   font-size: 16px;
 }
 #app,
@@ -50,6 +51,10 @@ body {
 .layer {
   pointer-events: none;
 }
+.scroll,
+.scroll * {
+  touch-action: pan-y;
+}
 [hidden] {
   display: none !important;
 }
@@ -59,7 +64,6 @@ button {
   border: 0;
   padding: 0;
   background: none;
-  touch-action: none;
 }
 svg {
   width: 100%;
@@ -90,7 +94,10 @@ svg {
 .stick.on {
   opacity: 1;
 }
+/* Resting place, until a thumb lands somewhere. */
 .stick.hint {
+  left: calc(var(--sl) + 116px);
+  top: calc(100% - var(--sb) - 136px);
   opacity: 0.45;
 }
 .stick i {
@@ -128,7 +135,6 @@ svg {
   width: 56%;
   height: 56%;
 }
-.btn:active,
 .btn.down {
   background: #f4f6f1;
   color: #132024;
@@ -150,7 +156,6 @@ svg {
 .btn.main:not([data-verb='none'], [data-verb='attack']) {
   border-color: #fff1c4b0;
 }
-.btn.main:active,
 .btn.main.down {
   color: #132024;
 }
@@ -161,6 +166,26 @@ svg {
 .btn.dodge {
   right: calc(122px * var(--button));
   bottom: 0;
+}
+.btn.dodge.off {
+  color: #ffffff66;
+}
+.btn.dodge.now {
+  background: #f2dc9a;
+  border-color: #fff;
+  color: #24190a;
+  transform: scale(1.12);
+}
+.btn.main.now {
+  background: var(--bad);
+  border-color: #fff;
+  color: #24110a;
+}
+/* A press still shows on a button that is lit. */
+.btn.main.now:active,
+.btn.main.now.down {
+  background: #f4f6f1;
+  color: #132024;
 }
 .btn.quick {
   right: calc(110px * var(--button));
@@ -186,6 +211,9 @@ svg {
   left: auto;
   right: 0;
 }
+.lefty .stick.hint {
+  left: calc(100% - var(--sr) - 116px);
+}
 .lefty .pad {
   right: auto;
   left: calc(var(--sl) + var(--edge));
@@ -193,6 +221,11 @@ svg {
 }
 .lefty .pad .btn svg {
   transform: scaleX(-1);
+}
+
+/* Dimmed controls behind a menu only look like more buttons. */
+.hud:has(+ .layer > .veil) :is(.pad, .corner, .stick) {
+  visibility: hidden;
 }
 
 /* Condition, top left */
@@ -218,6 +251,7 @@ svg {
   height: 20px;
 }
 .bar div {
+  position: relative;
   height: 10px;
   border-radius: 5px;
   background: #0b1214b3;
@@ -233,13 +267,44 @@ svg {
   background: #e8604c;
   transform-origin: left;
 }
+.bar b,
+.foe b {
+  position: absolute;
+  inset: 0;
+  background: #fff3dc;
+  transform-origin: left;
+  transition: transform 0.35s 0.25s ease-in;
+}
+.bar i,
+.foe i {
+  position: relative;
+}
+/* How hurt the last Kept that was hit is */
+.foe {
+  position: absolute;
+  left: -25px;
+  top: -4px;
+  width: 50px;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0b1214cc;
+  border: 1px solid #ffffff59;
+}
+.foe i {
+  display: block;
+  height: 100%;
+  background: #7fdcbc;
+  transform-origin: left;
+}
 .bar.stamina i {
   background: #e6c65c;
 }
+/* Between the bars and the corner buttons: thumbs and the player cover everywhere else. */
 .toasts {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--sb) + 18px);
+  top: calc(var(--st) + 14px);
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
@@ -257,7 +322,7 @@ svg {
 @keyframes toast {
   0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(-10px);
   }
   10%,
   75% {
@@ -332,6 +397,12 @@ svg {
   max-width: 44ch;
   line-height: 1.45;
 }
+.page.veil p {
+  text-wrap: balance;
+}
+.page .dim {
+  color: var(--dim);
+}
 .go {
   min-width: 168px;
   min-height: 60px;
@@ -347,7 +418,7 @@ svg {
   color: var(--ink);
   border: 2px solid var(--line);
 }
-.go:active {
+.go.down {
   filter: brightness(1.2);
 }
 .row {
@@ -374,7 +445,7 @@ svg {
 }
 .readout {
   position: absolute;
-  top: calc(var(--st) + 10px);
+  bottom: calc(var(--sb) + 6px);
   left: 50%;
   transform: translateX(-50%);
   font: 600 12px/1.35 ui-monospace, Menlo, monospace;

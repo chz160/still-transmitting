@@ -1,5 +1,6 @@
 import { icon } from './icons.ts';
 import { make } from './hud.ts';
+import { onTap } from './input.ts';
 
 /** Full-screen pages. Only one is open at a time. */
 export class Pages {
@@ -11,10 +12,7 @@ export class Pages {
     this.close();
     this.name = name;
     this.current = make(html);
-    this.current.addEventListener('click', (e) => {
-      const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
-      if (act) actions[act]?.();
-    });
+    onTap(this.current, (b) => actions[b.dataset.act ?? '']?.());
     this.root.append(this.current);
   }
 
@@ -42,7 +40,7 @@ export const pausePage = () => `
 export const defeatPage = () => `
   <section class="page veil">
     <h2>They got you</h2>
-    <p>Watch for the raised arm. Dodge as it falls, then hit back.</p>
+    <p>When an arm goes up, dodge. Then hit back before it recovers.</p>
     <button class="go" data-act="again">Try again</button>
   </section>`;
 
@@ -58,4 +56,11 @@ export const lostText = (tries: number) =>
     ? `Still no picture after ${tries} ${tries === 1 ? 'try' : 'tries'}. This can take a few minutes. The game keeps trying, and closing other apps may help. Leave this page open: your game waits here.`
     : 'The browser has taken the graphics away. This is usually short. Your game is paused and waits for you.';
 
-export const turnPage = () => `<section class="page solid turn" hidden><div>${icon('phone')}</div><h2>Turn your phone</h2><p>Still Transmitting is played sideways.</p></section>`;
+/** With `canTurn` the page offers to do it, for phones whose own rotation is switched off. */
+export const turnPage = (canTurn: boolean) => `
+  <section class="page solid turn" hidden>
+    <div>${icon('phone')}</div>
+    <h2>Turn your phone</h2>
+    <p>Still Transmitting is played sideways.</p>
+    ${canTurn ? '<button class="go">Turn the screen for me</button>' : '<p class="dim">Nothing happening? Switch off your phone’s rotation lock.</p>'}
+  </section>`;
