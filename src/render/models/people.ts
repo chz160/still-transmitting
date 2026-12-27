@@ -1,4 +1,4 @@
-import { Bone, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
+import { Bone, Matrix4, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import type { KeptType } from '../../data/enemies.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
@@ -147,8 +147,9 @@ export class Figure {
     this.hipHeight = 8 * S;
     this.mesh = new SkinnedMesh(geometry, material);
     this.mesh.add(root);
-    // The geometry is written in bone-local space, so the bind pose is the identity.
-    this.mesh.bind(new Skeleton(this.bones, this.bones.map(() => root.matrixWorld.clone().identity())));
+    // The geometry is written in bone-local space, so every bind matrix is the identity. Without the second
+    // argument three.js would work out its own from the bones and collapse the figure.
+    this.mesh.bind(new Skeleton(this.bones, this.bones.map(() => new Matrix4())), new Matrix4());
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     // Bones move the mesh well outside its bind-pose bounds.

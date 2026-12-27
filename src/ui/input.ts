@@ -3,8 +3,7 @@ import type { Command, Input } from '../sim/types.ts';
 
 /** Distance from the stick's centre, in CSS px, that counts as full tilt. */
 const STICK_RADIUS = 50;
-const HOLD_BUTTONS = ['action', 'dodge', 'quick'] as const;
-type HoldButton = (typeof HOLD_BUTTONS)[number];
+type HoldButton = 'action' | 'dodge' | 'quick';
 
 /**
  * Gathers touch, mouse and keyboard into one Input per tick. Presses are latched, so a tap shorter than a tick still counts.
