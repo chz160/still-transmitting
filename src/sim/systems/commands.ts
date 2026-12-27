@@ -24,8 +24,9 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'drop': {
       const n = Math.min(Math.floor(c.count), count(p.pack, c.item));
+      const wear = p.pack.findLast((s) => s.item === c.item)?.wear;
       if (n > 0 && take(p.pack, c.item, n)) {
-        spill(sim, p.area, p.x + Math.cos(p.facing) * 1.2, p.y + Math.sin(p.facing) * 1.2, c.item, n, 1.2);
+        spill(sim, p.area, p.x + Math.cos(p.facing) * 1.2, p.y + Math.sin(p.facing) * 1.2, c.item, n, 1.2, wear);
         if (p.weapon === c.item && !has(p.pack, c.item)) p.weapon = null;
       }
       break;

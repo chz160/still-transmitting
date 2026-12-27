@@ -32,35 +32,35 @@ export function canStand(sim: Sim, a: Area, x: number, y: number, r: number, fro
   return true;
 }
 
-/** Pushes a point out of round obstacles (trees, rocks, crates). */
-function pushFromNodes(sim: Sim, a: Area, b: Body, r: number): void {
-  const tx = Math.floor(b.x);
-  const ty = Math.floor(b.y);
+/** Calls back for every standing round obstacle (tree, rock, crate) that a circle overlaps. */
+function overlaps(sim: Sim, a: Area, x: number, y: number, r: number, hit: (nx: number, ny: number, min: number, d: number) => void): void {
+  const tx = Math.floor(x);
+  const ty = Math.floor(y);
   for (let cy = ty - 1; cy <= ty + 1; cy++) {
     for (let cx = tx - 1; cx <= tx + 1; cx++) {
       if (cx < 0 || cy < 0 || cx >= a.w || cy >= a.h) continue;
       const n = sim.nodeOn(a, cy * a.w + cx);
-      if (!n) continue;
-      const nr = NODES[n.kind].radius;
-      if (!nr) continue;
-      const dx = b.x - n.x;
-      const dy = b.y - n.y;
-      const d = Math.hypot(dx, dy);
-      const min = nr + r;
-      if (d >= min) continue;
-      const ux = d > 1e-4 ? dx / d : 1;
-      const uy = d > 1e-4 ? dy / d : 0;
-      const nx = n.x + ux * min;
-      const ny = n.y + uy * min;
-      if (canStand(sim, a, nx, ny, r, heightAt(a, tx, ty))) {
-        b.x = nx;
-        b.y = ny;
-      }
+      const nr = n ? NODES[n.kind].radius : 0;
+      if (!n || !nr) continue;
+      const d = Math.hypot(x - n.x, y - n.y);
+      if (d < nr + r) hit(n.x, n.y, nr + r, d);
     }
   }
 }
 
-/** Moves a body, sliding along whatever it meets. Returns the distance actually covered. */
+/** How deep a circle is inside the obstacle that it overlaps most. 0 when clear. */
+export function obstacleDepth(sim: Sim, a: Area, x: number, y: number, r: number): number {
+  let depth = 0;
+  overlaps(sim, a, x, y, r, (_nx, _ny, min, d) => (depth = Math.max(depth, min - d)));
+  return depth;
+}
+
+/**
+ * Moves a body, sliding along whatever it meets. Returns the distance actually covered.
+ *
+ * Every candidate position is pushed out of obstacles and then checked again. It is only taken if it is standable and no deeper inside
+ * an obstacle than before, so a cliff or shoreline behind the body can never squeeze it through a tree.
+ */
 export function moveBody(sim: Sim, a: Area, b: Body, dx: number, dy: number, r: number): number {
   const sx = b.x;
   const sy = b.y;
@@ -70,17 +70,28 @@ export function moveBody(sim: Sim, a: Area, b: Body, dx: number, dy: number, r: 
   const iy = dy / steps;
   for (let i = 0; i < steps; i++) {
     const h = heightAt(a, Math.floor(b.x), Math.floor(b.y));
-    const px = b.x;
-    const py = b.y;
-    if (canStand(sim, a, px + ix, py + iy, r, h)) {
-      b.x += ix;
-      b.y += iy;
-    } else if (ix !== 0 && canStand(sim, a, px + ix, py, r, h)) {
-      b.x += ix;
-    } else if (iy !== 0 && canStand(sim, a, px, py + iy, r, h)) {
-      b.y += iy;
-    }
-    pushFromNodes(sim, a, b, r);
+    const depth = obstacleDepth(sim, a, b.x, b.y, r);
+    const attempt = (mx: number, my: number): boolean => {
+      let x = b.x + mx;
+      let y = b.y + my;
+      for (let k = 0; k < 2; k++) {
+        overlaps(sim, a, x, y, r, (nx, ny, min) => {
+          const ox = x - nx;
+          const oy = y - ny;
+          const d = Math.hypot(ox, oy);
+          if (d >= min) return;
+          // A body already deep inside (a tree grew back on it) is eased out, not thrown.
+          const push = Math.min(min - d, 0.2);
+          x += (d > 1e-4 ? ox / d : 1) * push;
+          y += (d > 1e-4 ? oy / d : 0) * push;
+        });
+      }
+      if (!canStand(sim, a, x, y, r, h) || obstacleDepth(sim, a, x, y, r) > Math.max(depth - 1e-6, 0.002)) return false;
+      b.x = x;
+      b.y = y;
+      return true;
+    };
+    if (!(attempt(ix, iy) || (ix !== 0 && attempt(ix, 0)) || (iy !== 0 && attempt(0, iy)))) break;
   }
   return Math.hypot(b.x - sx, b.y - sy);
 }

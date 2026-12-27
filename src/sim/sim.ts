@@ -36,6 +36,7 @@ export class Sim {
       b.prevY = b.y;
     }
     if (s.player.defeated) return;
+    if (s.tick % 300 === 0) this.tidyNodes();
     runCommands(this, input);
     stepPlayer(this, input);
     stepKept(this);
@@ -56,16 +57,23 @@ export class Sim {
     const i = area.nodeAt[tile];
     if (i === undefined || i < 0) return null;
     const change = this.state.nodes[area.id]?.[tile];
-    if (change?.back !== undefined) {
-      if (this.state.tick < change.back) return null;
-      delete this.state.nodes[area.id]![tile];
-    }
+    // Reading must not change state: the renderer and HUD call this too. `tidyNodes` clears what has grown back.
+    if (change?.back !== undefined && this.state.tick < change.back) return null;
     return area.nodes[i]!;
+  }
+
+  /** Forgets nodes that have grown back, so the save does not collect them. */
+  private tidyNodes(): void {
+    for (const map of Object.values(this.state.nodes)) {
+      for (const [tile, c] of Object.entries(map)) if (c.back !== undefined && this.state.tick >= c.back) delete map[Number(tile)];
+    }
   }
 
   nodeChange(area: AreaId, tile: number) {
     const map = (this.state.nodes[area] ??= {});
-    return (map[tile] ??= {});
+    const c = (map[tile] ??= {});
+    if (c.back !== undefined && this.state.tick >= c.back) delete c.back;
+    return c;
   }
 
   get seconds(): number {

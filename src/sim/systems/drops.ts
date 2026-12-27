@@ -8,7 +8,7 @@ import { heightAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 
 /** Puts an item on the ground near a point, always somewhere that can be stood on. */
-export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId, n: number, delay = PICKUP.delay): void {
+export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId, n: number, delay = PICKUP.delay, wear?: number): void {
   const a = getArea(area);
   const p = sim.state.player;
   const h = heightAt(a, Math.floor(x), Math.floor(y));
@@ -23,7 +23,7 @@ export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId
       break;
     }
   }
-  sim.state.drops.push({ id: sim.id(), area, ...at, item, n, delay });
+  sim.state.drops.push({ id: sim.id(), area, ...at, item, n, delay, ...(wear === undefined ? {} : { wear }) });
 }
 
 /** Moves a drop into the pack. Returns false if there was no room for any of it. */
