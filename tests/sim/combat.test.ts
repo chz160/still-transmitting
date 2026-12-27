@@ -369,7 +369,7 @@ describe('how the Watcher moves', () => {
 
   it('holds still while stared at, and shifts when the player looks away', () => {
     const moved = (facing: number) => {
-      const { sim, foes } = arena(3, null, [0, -13]);
+      const { sim, foes } = arena(3, null, [0, -(KEPT_AI.watchMin + KEPT_AI.watchMax) / 2]);
       const k = foes[0]!;
       k.until = 99;
       let sum = 0;

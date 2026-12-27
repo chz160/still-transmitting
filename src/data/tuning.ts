@@ -56,9 +56,29 @@ export const KEPT_AI = {
   accel: 12,
 
   /* Watching */
-  watchMin: 11,
-  watchMax: 16,
-  retreatAt: 8,
+  watchMin: 6.8,
+  watchMax: 8.8,
+  /**
+   * The picture is wide but low, and stands diagonally on the map whichever way it is turned. So this is the farthest that a Watcher
+   * stands from the player along either diagonal: straight north, east, south or west it has more room than between them.
+   */
+  watchAcross: 6.6,
+  /** While stared at it holds still even if it is this far outside that ring, or every shuffle of the player would move it. */
+  watchSlack: 0.3,
+  retreatAt: 6,
+  /**
+   * Choosing a lookout: how near a tree gives it an edge to stand at, and what that is worth; what it costs for each side that it would be
+   * hidden from; and what a metre of walking costs.
+   */
+  coverNear: 2.3,
+  coverWorth: 4,
+  hiddenCost: 3,
+  walkCost: 0.25,
+  /** Parts of its speed that it uses to move from lookout to lookout, and to keep up with a player who walks away. */
+  creep: 0.4,
+  keepUp: 0.9,
+  /** It hurries when it is this far outside the ring. */
+  hurryAt: 1,
   /** Seconds of being chased before it leaves for good, and how fast that is forgotten. */
   leaveAfterChase: 6,
   calm: 0.2,
@@ -66,6 +86,8 @@ export const KEPT_AI = {
   staredAt: 0.6,
   /** Seconds between moves from one lookout to the next. */
   shiftAfter: [2, 4.5] as const,
+  /** How far it goes at least, so that it is seen to have moved. */
+  shiftBy: 1.5,
   /** Seconds of watching before it attacks. They pass more slowly while it is stared at. */
   boldAfter: [14, 26] as const,
   boldWatched: 0.75,
@@ -106,6 +128,10 @@ export const KEPT_AI = {
   sightRange: 18,
   /** Shortest time between two route searches. */
   replan: 0.4,
+  /** Seconds of getting nowhere before it drops its route, or, with the player close, turns and fights. */
+  stuckFor: 0.6,
   searchLimit: 1500,
+  /** A way round to another part of the ring is short, or not worth it. */
+  ringSearch: 150,
   waterCost: 4,
 };
