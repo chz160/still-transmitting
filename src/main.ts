@@ -140,7 +140,8 @@ class Game {
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
-      if (this.falling !== null && (this.falling -= dt) <= 0) this.defeat();
+      // Real time, not the capped step: a slow phone must not wait longer for the page.
+      if (this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
     this.measure(ms, performance.now() - start);
   };

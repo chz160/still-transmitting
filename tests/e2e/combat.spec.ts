@@ -1,4 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect as base, test, type Page } from '@playwright/test';
+
+// CI draws about a frame a second in software, so what takes a moment on a phone can take several seconds there.
+const expect = base.configure({ timeout: 20_000 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the preview build's debug hook is untyped */
 
