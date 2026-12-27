@@ -210,10 +210,18 @@ svg {
   right: calc(34px * var(--button));
   bottom: calc(118px * var(--button));
 }
-.corner {
+/* Condition, messages and corner buttons share one row, so that messages take the room that is left whatever the phone's font. */
+.top {
   position: absolute;
-  top: calc(var(--st) + 10px);
+  left: calc(var(--sl) + var(--edge));
   right: calc(var(--sr) + var(--edge));
+  top: calc(var(--st) + 10px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.corner {
   display: flex;
   gap: 12px;
 }
@@ -245,9 +253,7 @@ svg {
 
 /* Condition, top left */
 .vitals {
-  position: absolute;
-  left: calc(var(--sl) + var(--edge));
-  top: calc(var(--st) + 12px);
+  margin-top: 2px;
   display: grid;
   gap: 6px;
 }
@@ -353,12 +359,9 @@ svg {
   background: #fff;
   box-shadow: 0 0 0 1.5px #0b1214;
 }
-/* The gap between the bars and the corner buttons: thumbs and the player cover everywhere else. */
+/* Between the bars and the corner buttons: thumbs and the player cover everywhere else. */
 .toasts {
-  position: absolute;
-  left: calc(var(--sl) + var(--edge) + 176px);
-  right: calc(var(--sr) + var(--edge) + 120px);
-  top: calc(var(--st) + 14px);
+  margin-top: 4px;
   display: grid;
   justify-items: center;
   gap: 4px;
