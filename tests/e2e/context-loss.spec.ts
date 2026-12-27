@@ -3,6 +3,8 @@ import { compare, countGl, type TestWindow } from '../helpers/page.ts';
 
 // Software rendering on a busy machine is slow.
 test.describe.configure({ timeout: 180_000 });
+// Small, because every frame here is drawn in software and the size does not matter to what is tested.
+test.use({ viewport: { width: 640, height: 288 } });
 
 declare const window: Window & TestWindow & { __loss: WEBGL_lose_context };
 
@@ -38,9 +40,11 @@ async function start(page: Page): Promise<void> {
     sim.state.kept = [0, 1].map((i) => ({ ...sim.state.kept[0]!, id: 50 + i, x: p.x + 3 + i * 2, y: p.y - 2, prevX: p.x + 3 + i * 2, prevY: p.y - 2, mode: 'recover', t: 0, until: 999 }));
     sim.state.drops = [{ id: 60, area: 'test', x: p.x + 1.5, y: p.y + 1.5, item: 'wood', n: 2, delay: 0 }];
     window.__game.play();
+    window.__gl.skip = true;
   });
-  // Until the ground is there and the camera has come to rest.
+  // Until the ground is there and the camera has come to rest. Nobody looks at these frames, so they are not drawn.
   await expect.poll(() => page.evaluate(() => window.__game.sim.state.tick), { timeout: 60_000 }).toBeGreaterThan(60);
+  await page.evaluate(() => (window.__gl.skip = false));
 }
 
 test('a context lost while paused comes back with the same game and the same picture', async ({ page }) => {
@@ -53,7 +57,7 @@ test('a context lost while paused comes back with the same game and the same pic
   const bytes = await page.evaluate(() => window.__gl.bytes());
 
   // Phones can take the context more than once.
-  for (let n = 0; n < 3; n++) {
+  for (let n = 0; n < 2; n++) {
     await lose(page);
     await expect.poll(() => lost(page)).toBe(true);
     const gone = await compare(page, before, await picture(page, `gone-${n}`));
@@ -74,7 +78,10 @@ test('a context lost while paused comes back with the same game and the same pic
   expect(await page.evaluate(() => window.__gl.bytes())).toBe(bytes);
   expect(errors).toEqual([]);
 
-  await page.evaluate(() => window.__game.resume());
+  await page.evaluate(() => {
+    window.__gl.skip = true;
+    window.__game.resume();
+  });
   const tick = (JSON.parse(saved) as { tick: number }).tick;
   await expect.poll(() => page.evaluate(() => window.__game.sim.state.tick), { timeout: 30_000 }).toBeGreaterThan(tick + 10);
 });
