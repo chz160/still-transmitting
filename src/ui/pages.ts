@@ -46,4 +46,16 @@ export const defeatPage = () => `
     <button class="go" data-act="again">Try again</button>
   </section>`;
 
+export const lostPage = () => `
+  <section class="page solid" hidden>
+    <h2>The picture is gone</h2>
+    <p></p>
+    <button class="go">Try now</button>
+  </section>`;
+
+export const lostText = (tries: number) =>
+  tries
+    ? `Still no picture after ${tries} ${tries === 1 ? 'try' : 'tries'}. This can take a few minutes. The game keeps trying, and closing other apps may help. Leave this page open: your game waits here.`
+    : 'The browser has taken the graphics away. This is usually short. Your game is paused and waits for you.';
+
 export const turnPage = () => `<section class="page solid turn" hidden><div>${icon('phone')}</div><h2>Turn your phone</h2><p>Still Transmitting is played sideways.</p></section>`;

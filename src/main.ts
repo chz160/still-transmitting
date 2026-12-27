@@ -10,18 +10,22 @@ import type { SimEvent } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
 import { blockGestures, Controls } from './ui/input.ts';
-import { defeatPage, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
+import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
+
+/** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
+const RETRY_PICTURE = 5000;
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
 class Game {
   sim = newGame({ seed: (Date.now() / 1000) | 0 });
   mode: Mode = 'title';
-  readonly canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
   readonly engine: Engine;
   readonly hud = new Hud();
   readonly pages = new Pages();
   readonly turn = make(turnPage());
+  /** Lies over whatever page is open while there is no picture, so that page is still there afterwards. */
+  readonly dark = make(lostPage());
   readonly controls: Controls;
   readonly sound = new Sound();
   private clock = new FixedClock();
@@ -29,14 +33,23 @@ class Game {
   private statsOn = false;
   private times: number[] = [];
   private workSum = 0;
+  private darkFor = 0;
+  private tries = 0;
 
   constructor(app: HTMLElement) {
-    app.append(this.canvas, this.hud.root, this.pages.root, this.turn);
+    const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
+    app.append(canvas, this.hud.root, this.pages.root, this.dark, this.turn);
     blockGestures(app);
-    this.engine = new Engine(this.canvas);
+    this.engine = new Engine(canvas);
     this.engine.setSim(this.sim);
-    // The world stands still without a picture. Pausing also gives the player a moment to look around once it is back.
-    this.engine.onLost = () => this.pause();
+    // The world stands still without a picture, and only a tap starts it again, so the player can look around first.
+    this.engine.onLost = () => {
+      this.pause();
+      this.tries = this.darkFor = 0;
+      this.showDark();
+    };
+    this.engine.onBack = () => this.showDark();
+    this.dark.querySelector('button')!.addEventListener('click', () => this.renewPicture());
     this.controls = new Controls(this.hud.stickZone, this.hud.stick);
     this.controls.bind(this.hud.button('action'), 'action');
     this.controls.bind(this.hud.button('dodge'), 'dodge');
@@ -64,6 +77,7 @@ class Game {
   }
 
   play(): void {
+    if (this.engine.lost) return;
     void enterFullscreen();
     this.sound.unlock();
     this.pages.close();
@@ -93,7 +107,7 @@ class Game {
   }
 
   resume(): void {
-    if (this.mode !== 'paused') return;
+    if (this.mode !== 'paused' || this.engine.lost) return;
     void enterFullscreen();
     this.sound.unlock();
     this.pages.close();
@@ -101,10 +115,22 @@ class Game {
     this.controls.enabled = true;
     this.clock.reset();
     this.engine.quality.settle();
-    if (this.engine.lost) this.hud.toast('Waiting for the picture');
+  }
+
+  private showDark(): void {
+    this.dark.hidden = !this.engine.lost;
+    this.dark.querySelector('p')!.textContent = lostText(this.tries);
+    this.dark.querySelector('button')!.hidden = !this.tries;
+  }
+
+  private renewPicture(): void {
+    this.darkFor = 0;
+    this.tries++;
+    if (!this.engine.renew()) this.showDark();
   }
 
   private restart(): void {
+    if (this.engine.lost) return;
     this.sim = newGame({ seed: (Date.now() / 1000) | 0 });
     this.engine.setSim(this.sim);
     this.play();
@@ -122,7 +148,12 @@ class Game {
     this.last = now;
     const dt = Math.min(0.1, ms / 1000);
     const start = performance.now();
-    if (this.mode === 'playing' && !this.engine.lost) {
+    if (this.engine.lost) {
+      // One long gap, such as a visit to another app, is not waiting: the browser needs its moment after that.
+      this.darkFor += Math.min(ms, 1000);
+      if (this.darkFor >= RETRY_PICTURE) this.renewPicture();
+    }
+    if (this.mode === 'playing') {
       for (let n = this.clock.advance(ms / 1000); n > 0; n--) {
         this.sim.step(this.controls.take(this.engine.cameraYaw));
         this.engine.onEvents(this.sim.events);
@@ -137,8 +168,7 @@ class Game {
   };
 
   private measure(ms: number, work: number): void {
-    // Frames without a picture cost nothing and would look like a fast phone.
-    if (this.mode !== 'playing' || this.engine.lost) return;
+    if (this.mode !== 'playing') return;
     if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work)) this.engine.applyQuality();
     this.times.push(ms);
     this.workSum += work;

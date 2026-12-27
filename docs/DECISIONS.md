@@ -16,3 +16,5 @@ Small choices made without asking. Newest last.
   four samples of colour and depth, and three.js pairs the shadow depth with a colour texture. The same picture that was counted as 20.5 MB really
   asks for 70 MB. Nothing drawn got heavier. Meeting 24 MB would mean about 1.2 pixels per CSS px, or no antialiasing and a smaller shadow map.
 - **Losing the graphics context pauses the game**, so that nobody is attacked behind a blank screen or in the moment that the picture returns.
+  A page stays up until the picture is back, and only a tap starts the world again. The browser may never give the context back (Chromium refuses
+  after a second graphics crash within about two minutes), so the game also tries a new canvas for the same game every five seconds.

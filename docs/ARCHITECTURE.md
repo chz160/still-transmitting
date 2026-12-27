@@ -45,6 +45,7 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 - Characters are voxel parts merged into one rigid skinned mesh each: one draw call per character.
 - All world materials share one shader patch (`render/lighting.ts`): light radius, fog, darkness, cut-away around the player.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
+- The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context). Never keep a reference to either.
 
 ## Saves
 

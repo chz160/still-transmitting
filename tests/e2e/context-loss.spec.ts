@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { compare, countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
-
-declare const window: Window & TestWindow & { __loss: WEBGL_lose_context };
+declare const window: Window & TestWindow & { __loss: WEBGL_lose_context; __refuse: boolean };
 
 const lose = (page: Page) =>
   page.evaluate(() => {
@@ -12,6 +11,9 @@ const lose = (page: Page) =>
 const restore = (page: Page) => page.evaluate(() => window.__loss.restoreContext());
 const lost = (page: Page) => page.evaluate(() => window.__game.engine.lost);
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
+
+/** The page that explains the loss, while it is up. `start` makes pages invisible, so this looks at the attribute that opens and closes it. */
+const gonePage = (page: Page) => page.locator('.page:not([hidden])', { hasText: 'The picture is gone' });
 
 /** The world alone, without the interface over it, after two more frames. */
 async function picture(page: Page, name: string): Promise<Buffer> {
@@ -94,16 +96,28 @@ test('a context lost while playing stops the world and continues from the same m
   expect(await page.evaluate(() => window.__game.mode)).toBe('paused');
   expect(JSON.parse(saved)).toMatchObject({ player: { pack: [{ item: 'stoneAxe', n: 1 }, { item: 'wood', n: 7 }] } });
 
-  // Even a player who presses Resume at once loses nothing: time waits for the picture.
-  await page.evaluate(() => window.__game.resume());
+  // Nothing that a player tries on the dark screen starts the world, now or later.
+  await expect(gonePage(page)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    window.__game.resume();
+    window.__game.play();
+    window.__frames(30);
+  });
   const gone = await compare(page, before, await picture(page, 'gone'));
   expect(gone.changed).toBeGreaterThan(0.9);
-  await page.evaluate(() => window.__frames(30));
   expect(await state(page)).toBe(saved);
 
   await restore(page);
   await expect.poll(() => lost(page)).toBe(false);
-  await page.evaluate(() => window.__frames(10));
+  await expect(gonePage(page)).toHaveCount(0);
+  // The picture alone does not start it either: the player gets to look around first.
+  await page.evaluate(() => window.__frames(30));
+  expect(await state(page)).toBe(saved);
+  await page.evaluate(() => {
+    window.__game.resume();
+    window.__frames(10);
+  });
   expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan((JSON.parse(saved) as { tick: number }).tick);
   // The game is running again, so water and breathing move a little.
   const back = await compare(page, before, await picture(page, 'after'));
@@ -112,4 +126,92 @@ test('a context lost while playing stops the world and continues from the same m
   const now = JSON.parse(await state(page)) as { nodes: unknown; player: { hp: number } };
   expect(now.nodes).toEqual((JSON.parse(saved) as { nodes: unknown }).nodes);
   expect(now.player.hp).toBe(63);
+});
+
+test('a context that never comes back is explained, and replaced as soon as the browser allows a new one', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => window.__game.pause());
+  const before = await picture(page, 'before');
+  const saved = await state(page);
+  const bytes = await page.evaluate(() => window.__gl.bytes());
+  await page.evaluate(() => window.__game.resume());
+  // What Chromium does for two minutes after a second crash of its graphics process.
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    window.__refuse = true;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
+      return window.__refuse && a[0] !== '2d' ? null : (real as (...a: unknown[]) => unknown).apply(this, a);
+    } as typeof real;
+  });
+  await lose(page);
+  await expect.poll(() => lost(page)).toBe(true);
+  const again = gonePage(page).locator('button:not([hidden])', { hasText: 'Try now' });
+  await expect(gonePage(page)).toContainText('The picture is gone');
+  await expect(gonePage(page)).toContainText('usually short');
+  await expect(again).toHaveCount(0);
+
+  // It stays, says that it takes long, and tries by itself and on request.
+  await page.evaluate(() => window.__frames(6, 1000));
+  await expect(gonePage(page)).toContainText('after 1 try.');
+  await page.evaluate(() => window.__frames(60, 1000));
+  await expect(gonePage(page)).toContainText('after 13 tries.');
+  await again.dispatchEvent('click');
+  await expect(gonePage(page)).toContainText('after 14 tries.');
+  expect(await lost(page)).toBe(true);
+  expect(await state(page)).toBe(saved);
+
+  await page.evaluate(() => {
+    window.__refuse = false;
+    window.__frames(6, 1000);
+  });
+  expect(await lost(page)).toBe(false);
+  await expect(gonePage(page)).toHaveCount(0);
+  await expect(page.locator('#view')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__game.mode)).toBe('paused');
+  expect(await state(page)).toBe(saved);
+  const back = await compare(page, before, await picture(page, 'after'));
+  console.log(`${(back.changed * 100).toFixed(3)}% of pixels differ on the new canvas`);
+  expect(back.changed).toBeLessThan(0.001);
+  expect(await page.evaluate(() => window.__gl.bytes())).toBe(bytes);
+  await page.evaluate(() => {
+    window.__game.resume();
+    window.__frames(10);
+  });
+  expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan((JSON.parse(saved) as { tick: number }).tick);
+
+  // The new canvas can be lost in its turn.
+  await page.evaluate(() => window.__game.engine.renderer.getContext().getExtension('WEBGL_lose_context')!.loseContext());
+  await expect.poll(() => lost(page)).toBe(true);
+  await expect(gonePage(page)).toContainText('usually short');
+  await page.evaluate(() => window.__frames(6, 1000));
+  expect(await lost(page)).toBe(false);
+});
+
+test('a context lost on the title page is explained there, and the title comes back with the picture', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.goto('/');
+  await lose(page);
+  await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('lost.png') });
+  await page.evaluate(() => {
+    window.__game.play();
+    window.__frames(5);
+  });
+  expect(await page.evaluate(() => [window.__game.mode, window.__game.sim.state.tick])).toEqual(['title', 0]);
+  await restore(page);
+  await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.evaluate(() => window.__frames(5));
+  expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan(0);
+
+  // Taps where the buttons used to be are not saved up for later.
+  const dodge = (await page.locator('[data-b="dodge"]').boundingBox())!;
+  await lose(page);
+  await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeVisible();
+  await page.touchscreen.tap(dodge.x + dodge.width / 2, dodge.y + dodge.height / 2);
+  await restore(page);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.evaluate(() => window.__frames(3));
+  expect(await page.evaluate(() => window.__game.sim.state.player.dodge)).toBeNull();
 });

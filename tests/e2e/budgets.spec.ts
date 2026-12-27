@@ -210,6 +210,51 @@ test('late frames lower the quality while playing', async ({ page }) => {
   expect(await look()).toEqual({ level: 'lowest', width: 915, shadow: false });
 });
 
+test('spare time raises the quality while playing, but only when the main thread has some too', async ({ page }) => {
+  const after = async (work: number) => {
+    await page.goto('/');
+    return page.evaluate((ms) => {
+      const { engine } = window.__game;
+      // Each frame seems to take this long to produce, whatever the test machine needs.
+      let now = 0;
+      performance.now = () => now;
+      const draw = engine.render.bind(engine);
+      engine.render = (...a) => {
+        now += ms;
+        draw(...a);
+      };
+      window.__game.play();
+      // Fifteen seconds at 60 fps.
+      window.__frames(900, 16.7);
+      return engine.level.name;
+    }, work);
+  };
+  await countGl(page, false);
+  await holdFrames(page);
+  expect(await after(4)).toBe('high');
+  expect(await after(12)).toBe('medium');
+});
+
+test('slow frames right after a pause do not count against the quality', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.goto('/');
+  const level = (frames: number) =>
+    page.evaluate((n) => {
+      window.__frames(n, 100);
+      return window.__game.engine.level.name;
+    }, frames);
+  await page.evaluate(() => window.__game.play());
+  // One late second and most of another. A few more would drop a level.
+  expect(await level(30)).toBe('medium');
+  await page.evaluate(() => {
+    window.__game.pause();
+    window.__game.resume();
+  });
+  expect(await level(15)).toBe('medium');
+  expect(await level(15)).toBe('low');
+});
+
 test('the readout shows the numbers a playtester should report', async ({ page }) => {
   await countGl(page, false);
   await page.goto('/');

@@ -59,16 +59,17 @@ const targetBytes = (t: RenderTarget) => {
 };
 
 export class Engine {
-  readonly renderer: WebGLRenderer;
+  renderer: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   readonly quality = new AutoQuality();
   readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
   readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
   env: Environment = DAY;
-  /** The browser has taken the graphics context away. Nothing is drawn until it gives one back. */
+  /** The browser has taken the graphics context away. Nothing is drawn until it gives it back or `renew` gets a new one. */
   lost = false;
   onLost: () => void = () => {};
+  onBack: () => void = () => {};
   private samples = 0;
   /** Quarter turns. The drawn angle eases toward it. */
   private turn = 0;
@@ -95,8 +96,7 @@ export class Engine {
   private time = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.info.autoReset = false;
+    this.renderer = this.open(canvas);
     this.scene.add(this.terrain.group, this.props.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker);
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -109,20 +109,61 @@ export class Engine {
     this.buildMarker();
     this.readSamples();
     this.applyQuality();
-    // three.js rebuilds its own objects on these events. Its listeners were added first, so it is ready again when ours run.
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
+  }
+
+  /** Throws if the browser refuses a context. */
+  private open(canvas: HTMLCanvasElement): WebGLRenderer {
+    const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.info.autoReset = false;
+    // three.js asks for the context back and rebuilds its own objects on these events. Its listeners were added first, so it is ready again
+    // when ours run. A canvas that has been replaced no longer matters.
+    canvas.addEventListener('webglcontextlost', () => {
+      if (this.renderer !== renderer) return;
       this.lost = true;
       // Browsers show a white page with a broken-image mark in its place, which is a flashbang in a dark game.
       canvas.style.visibility = 'hidden';
       this.onLost();
     });
     canvas.addEventListener('webglcontextrestored', () => {
-      this.lost = false;
-      canvas.style.visibility = '';
-      this.readSamples();
-      this.applyQuality();
+      if (this.renderer === renderer) this.found();
     });
+    return renderer;
+  }
+
+  private found(): void {
+    this.lost = false;
+    this.renderer.domElement.style.visibility = '';
+    this.readSamples();
+    this.applyQuality();
+    this.onBack();
+  }
+
+  /**
+   * Browsers can keep a lost context for good and still allow a new one, at once or minutes later. This puts a fresh canvas in place of the
+   * dead one and draws the same world on it. Returns false if the browser refuses.
+   */
+  renew(): boolean {
+    if (!this.lost) return true;
+    const old = this.renderer;
+    const canvas = old.domElement.cloneNode() as HTMLCanvasElement;
+    let next: WebGLRenderer;
+    try {
+      next = this.open(canvas);
+    } catch {
+      return false;
+    }
+    if (next.getContext().isContextLost()) {
+      next.dispose();
+      return false;
+    }
+    // The only target the game holds on to. Everything else is uploaded again when the new renderer first meets it.
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    old.dispose();
+    old.domElement.replaceWith(canvas);
+    this.renderer = next;
+    this.found();
+    return true;
   }
 
   /** How many samples the browser really gave the canvas. Zero without antialiasing. */
