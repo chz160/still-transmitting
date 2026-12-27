@@ -9,10 +9,12 @@ const MAX_FOES = KEPT_AI.maxAttackers;
 export const uniforms = {
   uTime: { value: 0 },
   uPlayer: { value: new Vector3() },
-  /** Distance at which the world is fully hidden. */
+  /** Distance at which the world is hidden, where no light falls. */
   uSight: { value: 60 },
+  /** How completely. At night a trace of the outlines is left, and more of them at dusk and dawn. */
+  uVeil: { value: 1 },
   uFog: { value: new Color(0x9fb4b8) },
-  /** xyz position, w radius. */
+  /** xyz position, w reach on the ground. */
   uLights: { value: Array.from({ length: MAX_LIGHTS }, () => new Vector4(0, 0, 0, 0)) },
   uLightColors: { value: Array.from({ length: MAX_LIGHTS }, () => new Color(0, 0, 0)) },
   uLightCount: { value: 0 },
@@ -87,6 +89,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         uniform float uTime;
         uniform vec3 uPlayer;
         uniform float uSight;
+        uniform float uVeil;
         uniform vec3 uFog;
         uniform vec4 uLights[${MAX_LIGHTS}];
         uniform vec3 uLightColors[${MAX_LIGHTS}];
@@ -115,24 +118,28 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         `{
           vec3 n = normalize(vWorldNormal);
           vec3 extra = vec3(0.0);
+          float dark = 1.0;
           for (int i = 0; i < ${MAX_LIGHTS}; i++) {
             if (i >= uLightCount) break;
             vec3 to = uLights[i].xyz - vWorld;
-            float d = length(to) / max(uLights[i].w, 0.001);
+            // Reach counts along the ground only, as in the sim, so that a step up or down does not change what is lit.
+            float d = length(to.xz) / max(uLights[i].w, 0.001);
             if (d >= 1.0) continue;
-            float fall = (1.0 - d * d);
-            // Three soft steps instead of a smooth ramp suits the blocks.
-            fall = mix(fall * fall, floor(fall * fall * 7.0 + 0.5) / 7.0, 0.35);
-            extra += uLightColors[i] * fall * (0.45 + 0.55 * max(0.0, dot(n, normalize(to))));
+            float edge = smoothstep(1.0, 0.6, d);
+            dark = min(dark, 1.0 - edge);
+            float high = to.y / (uLights[i].w * 0.9);
+            extra += uLightColors[i] * edge * (1.0 - 0.75 * d) / (1.0 + high * high) * (0.45 + 0.55 * max(0.0, dot(n, normalize(to))));
           }
           ${cut === 'scene' || cut === 'ground' ? '' : LIFT}
           outgoingLight += diffuseColor.rgb * extra;
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);
           float far = distance(vWorld.xz, uPlayer.xz);
-          outgoingLight = mix(outgoingLight, uFog, smoothstep(uSight * 0.55, uSight, far));
+          outgoingLight = mix(outgoingLight, uFog, smoothstep(uSight * 0.55, uSight, far) * dark * uVeil);
         }
         #include <opaque_fragment>`,
-      );
+      )
+      // Less than one step of colour, scattered: without it the soft edges of a light show as rings on a dark screen.
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb += (grain(gl_FragCoord.xy) - 0.5) / 255.0;');
   };
   mat.customProgramCacheKey = () => `st-${mat.type}-${cut}`;
   return mat;

@@ -1,0 +1,35 @@
+import { TIME } from '../../data/light.ts';
+import { TICK_RATE } from '../../data/tuning.ts';
+import type { Sim } from '../sim.ts';
+
+export type Phase = 'dawn' | 'day' | 'dusk' | 'night';
+
+const DAY_TICKS = TIME.day * TICK_RATE;
+const START = TIME.start * TICK_RATE;
+
+/** Seconds since the last first light, 0 up to TIME.day. */
+export const dayTime = (sim: Sim): number => ((sim.state.tick + START) % DAY_TICKS) / TICK_RATE;
+
+/** The first day is 1. A new day begins at dawn. */
+export const dayNumber = (sim: Sim): number => Math.floor((sim.state.tick + START) / DAY_TICKS) + 1;
+
+export function phase(sim: Sim): Phase {
+  const t = dayTime(sim);
+  return t < TIME.dawnEnds ? 'dawn' : t < TIME.duskStarts ? 'day' : t < TIME.nightStarts ? 'dusk' : 'night';
+}
+
+export const isNight = (sim: Sim): boolean => phase(sim) === 'night';
+
+/** 0 by day and 1 at night, with a smooth change through dusk and dawn. */
+export function darkness(sim: Sim): number {
+  const t = dayTime(sim);
+  const k = t < TIME.dawnEnds ? 1 - t / TIME.dawnEnds : Math.max(0, Math.min(1, (t - TIME.duskStarts) / (TIME.nightStarts - TIME.duskStarts)));
+  return k * k * (3 - 2 * k);
+}
+
+export const untilDawn = (sim: Sim): number => TIME.day - dayTime(sim);
+
+/** Lets time pass at once, as in sleep: `skipTime(sim, untilDawn(sim))`. Plants grow back as if it had been waited out. */
+export function skipTime(sim: Sim, seconds: number): void {
+  sim.state.tick += Math.round(seconds * TICK_RATE);
+}

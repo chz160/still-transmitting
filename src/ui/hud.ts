@@ -1,13 +1,19 @@
 import { ITEMS } from '../data/items.ts';
 import { DODGE, PLAYER } from '../data/tuning.ts';
+import { TIME } from '../data/light.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { canDodge } from '../sim/systems/player.ts';
+import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { icon, type IconName } from './icons.ts';
 
 const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open' };
+
+const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
+/** Places on the strip that shows the day, in percent. */
+const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 
 const make = (html: string): HTMLElement => {
   const t = document.createElement('template');
@@ -27,6 +33,9 @@ export class Hud {
       <div class="vitals">
         <div class="bar health" role="meter" aria-label="Health">${icon('heart')}<div><b></b><i></i></div></div>
         <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i></div></div>
+        <div class="clock" role="img" style="--dawn:${share(TIME.dawnEnds)};--dusk:${share(TIME.duskStarts)};--night:${share(TIME.nightStarts)}">
+          <span></span><div><i></i></div><b></b>
+        </div>
       </div>
       <div class="corner">
         <button class="btn" data-b="rotate" aria-label="Turn camera">${icon('rotate')}</button>
@@ -56,6 +65,9 @@ export class Hud {
   private cues = this.q('.cues');
   private live: { el: HTMLElement; until: number }[] = [];
   private verb = 'none';
+  private clock = this.q('.clock');
+  private hand = this.q('.clock i');
+  private told = '';
 
   private q(sel: string): HTMLElement {
     return this.root.querySelector(sel)!;
@@ -81,6 +93,7 @@ export class Hud {
       // The part just lost lingers in white; CSS shrinks it.
       if (i === 0) this.lost.style.transform = this.bars[0]!.style.transform;
     });
+    this.showTime(sim);
     this.showOpenings(sim, target);
     // A quick pulse on a hit, and a steady edge when close to defeat.
     this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : 0, this.hurtLevel - dt * 1.8);
@@ -91,6 +104,19 @@ export class Hud {
       c.el.remove();
       return false;
     });
+  }
+
+  /** The marker moves along a strip from dawn to the end of the night, so that a player sees how much light is left. */
+  private showTime(sim: Sim): void {
+    this.hand.style.left = share(dayTime(sim));
+    const now = phase(sim);
+    const day = `Day ${dayNumber(sim)}`;
+    if (this.told === day + now) return;
+    this.told = day + now;
+    this.clock.dataset.phase = now;
+    this.clock.setAttribute('aria-label', `${day}, ${PHASES[now]}`);
+    this.clock.querySelector('span')!.innerHTML = icon(now);
+    this.clock.querySelector('b')!.textContent = day;
   }
 
   /** The buttons themselves say when to use them: dodge while an arm is raised and a dodge is possible, attack while the Kept is open. */
@@ -114,6 +140,7 @@ export class Hud {
   onEvents(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.type === 'pickup') this.toast(`+${e.n} ${ITEMS[e.item].name}`);
+      if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out`);
       if (e.type === 'packFull') this.toast('Your bag is full');
       if (e.type === 'playerHurt') this.hurtLevel = 1;
     }

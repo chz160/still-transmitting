@@ -8,6 +8,7 @@ import { stepPlayer } from './systems/player.ts';
 import { stepKept } from './systems/kept.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
+import { stepLight, type Lamp } from './systems/light.ts';
 import { runCommands } from './systems/commands.ts';
 import { Paths } from './path.ts';
 
@@ -18,6 +19,8 @@ export class Sim {
   readonly rng: Rng;
   events: SimEvent[] = [];
   readonly paths = new Paths(this);
+  /** Fires and torches that burn somewhere in the world. Rebuilt from the structures, so not saved. */
+  lamps: Lamp[] = [];
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
@@ -40,6 +43,7 @@ export class Sim {
     if (s.tick % 30 === 0) this.regrow();
     runCommands(this, input);
     stepPlayer(this, input);
+    stepLight(this);
     stepKept(this);
     stepArrows(this);
     stepDrops(this);

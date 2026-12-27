@@ -28,6 +28,11 @@ bot ───────────────┘                            
 - **`Sim`** owns `state` (plain JSON, exactly what is saved), `world` (static map, never saved), and `rt` (caches rebuilt after a
   load: occupancy, paths, ids). Anything that must survive a reload belongs in `state`.
 - **Systems** are functions `(sim, …) => void` in `src/sim/systems/`, called in a fixed order by `Sim.step`.
+- **Time** is `state.tick` and nothing else (`systems/time.ts`: `dayTime`, `phase`, `isNight`, `darkness`, `dayNumber`, `untilDawn`). Sleeping is
+  `skipTime`, which moves the tick on.
+- **Light** (`systems/light.ts`, numbers in `data/light.ts`): `lightsAround` is the one list of lights, and the renderer draws exactly that.
+  `isLit` asks about daylight, fires and torches; `inSight` adds how far the player sees without them. Standing lights go in `sim.lamps`,
+  a cache that structures fill.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
@@ -49,6 +54,7 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 - All world materials share one shader patch (`render/lighting.ts`): light radius, fog, darkness, cut-away around the player.
   `Cut` says how a material takes part: `scene` opens fully, for the player and for a Kept that is winding up; `ground` opens for the
   player only; `figure` only thins out; `none` is left alone.
+- `render/environment.ts` blends sun, sky and fog colours through the day. How far one sees at night is not there: it comes from the sim.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context). Never keep a reference to either.

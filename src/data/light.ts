@@ -1,0 +1,47 @@
+import { ITEMS } from './items.ts';
+
+/** The day, in seconds from first light. Night fills what is left after dusk. */
+export const TIME = {
+  day: 480,
+  dawnEnds: 30,
+  duskStarts: 285,
+  nightStarts: 330,
+  /** When a new game begins. */
+  start: 40,
+  /** Daylight stops counting as light once darkness has come this far, from 0 (day) to 1 (night). */
+  litUntil: 0.5,
+};
+
+/** How far the player sees by day, in metres. At night their own light decides. */
+export const DAY_SIGHT = 26;
+
+export interface LightDef {
+  /** Reach on the ground in metres. The rules and the picture both use this one. */
+  radius: number;
+  /** Colour, and brightness where 1 is about as bright as noon. */
+  color: number;
+  power: number;
+  /** Height above the ground in metres. */
+  height: number;
+  /** How much a flame wavers, as a part of its brightness. */
+  flicker: number;
+}
+
+const FLAME = 0xff9c54;
+
+export const LIGHTS = {
+  /** Eyes used to the dark, not a real light: it shows the player what is near, but nothing is lit by it. */
+  bare: { radius: 4, color: 0xaebbe0, power: 0.36, height: 2.4, flicker: 0 },
+  torch: { radius: ITEMS.torch.tool!.light!, color: FLAME, power: 1.2, height: 2.2, flicker: 0.07 },
+  lantern: { radius: ITEMS.lantern.tool!.light!, color: 0xffd79a, power: 1, height: 2, flicker: 0 },
+  campfire: { radius: 8, color: 0xff9448, power: 1.25, height: 0.9, flicker: 0.1 },
+  standingTorch: { radius: 6, color: FLAME, power: 1.05, height: 1.9, flicker: 0.07 },
+} satisfies Record<string, LightDef>;
+
+export type LightKind = keyof typeof LIGHTS;
+
+/** Seconds before the end at which a torch starts to gutter, as a warning. */
+export const GUTTER = 15;
+
+/** Lights farther than this beyond their own reach cannot touch the picture. */
+export const LIGHT_RANGE = 17;

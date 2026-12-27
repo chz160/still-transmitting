@@ -173,4 +173,5 @@ export type SimEvent =
   | { type: 'dodged'; x: number; y: number }
   | { type: 'shoot'; x: number; y: number }
   | { type: 'used'; item: ItemId }
+  | { type: 'burnedOut'; item: ItemId }
   | { type: 'defeat' };
