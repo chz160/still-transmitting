@@ -1,7 +1,10 @@
 import './ui/style.css';
+import { Vector3 } from 'three';
 import { Sound, type SoundName } from './audio/sound.ts';
+import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen, vibrate } from './platform/screen.ts';
+import { groundY } from './render/actors.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
@@ -11,6 +14,10 @@ import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { defeatPage, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
+
+/** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
+const FALL_TIME = 1.4;
+const FOE_TIME = 4;
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
@@ -26,6 +33,9 @@ class Game {
   readonly sound = new Sound();
   private clock = new FixedClock();
   private last = 0;
+  /** Seconds of play left until the defeat page, or null while standing. */
+  private falling: number | null = null;
+  private foe = { id: -1, left: 0 };
   private statsOn = false;
   private times: number[] = [];
 
@@ -101,6 +111,8 @@ class Game {
   private restart(): void {
     this.sim = newGame({ seed: (Date.now() / 1000) | 0 });
     this.engine.setSim(this.sim);
+    this.falling = null;
+    this.foe.left = 0;
     this.play();
   }
 
@@ -116,6 +128,8 @@ class Game {
     this.last = now;
     const dt = Math.min(0.1, ms / 1000);
     const start = performance.now();
+    // Not the frame of the last blow: a slow one would use up the whole fall before any of it is drawn.
+    const wasFalling = this.falling !== null;
     if (this.mode === 'playing' && !this.engine.lost) {
       for (let n = this.clock.advance(ms / 1000); n > 0; n--) {
         this.sim.step(this.controls.take(this.engine.cameraYaw));
@@ -126,9 +140,35 @@ class Game {
     }
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
     this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, target);
-    if (this.mode === 'playing') this.hud.update(this.sim, target, dt);
+    if (this.mode === 'playing') {
+      this.hud.update(this.sim, target, dt);
+      this.showFoe(dt);
+      // Real time, not the capped step: a slow phone must not wait longer for the page.
+      if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
+    }
     this.measure(ms, performance.now() - start);
   };
+
+  /** Counted in play time, so that pausing or turning the phone during the fall cannot lose or double the page. */
+  private defeat(): void {
+    this.falling = null;
+    this.mode = 'defeat';
+    this.hud.root.hidden = true;
+    this.pages.open('defeat', defeatPage(), { again: () => this.restart() });
+  }
+
+  /** Keeps the health bar of the last Kept that was hit above its head for a while. */
+  private showFoe(dt: number): void {
+    this.foe.left -= dt;
+    const k = this.foe.left > 0 && this.falling === null ? this.sim.state.kept.find((o) => o.id === this.foe.id) : undefined;
+    // Empties over a fallen one, then goes.
+    if (!k || (k.mode === 'down' && k.t > 0.6)) return this.hud.showFoe(null, 0);
+    const a = this.clock.alpha;
+    const x = k.prevX + (k.x - k.prevX) * a;
+    const y = k.prevY + (k.y - k.prevY) * a;
+    head.set(x, groundY(this.sim.area, x, y) + 2.15, y).project(this.engine.camera);
+    this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / KEPT[k.type].hp);
+  }
 
   private measure(ms: number, work: number): void {
     if (this.mode !== 'playing') return;
@@ -172,6 +212,7 @@ class Game {
           break;
         case 'keptHit':
           at('hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
+          this.foe = { id: e.id, left: FOE_TIME };
           vibrate(20);
           break;
         case 'keptSpot':
@@ -202,17 +243,15 @@ class Game {
           this.sound.play('defeat');
           this.controls.enabled = false;
           this.controls.release();
-          setTimeout(() => {
-            this.mode = 'defeat';
-            this.hud.root.hidden = true;
-            this.pages.open('defeat', defeatPage(), { again: () => this.restart() });
-          }, 1400);
+          this.falling = FALL_TIME;
           break;
         default:
       }
     }
   }
 }
+
+const head = new Vector3();
 
 const game = new Game(document.getElementById('app')!);
 

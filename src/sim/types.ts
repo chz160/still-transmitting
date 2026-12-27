@@ -79,6 +79,7 @@ export type KeptMode =
   | 'charge' // running in; may be a feint
   | 'strike' // wind-up and hit
   | 'recover' // open to a counter
+  | 'evade' // hopping back out of reach
   | 'stagger' // was just hit
   | 'flee' // gone for now
   | 'down'; // out of the fight
@@ -91,6 +92,8 @@ export interface Kept extends Body {
   t: number;
   /** Mode-specific timer goal. */
   until: number;
+  /** What it does after this mode, where that depends on how it got here. */
+  next: 'circle' | 'charge' | 'evade';
   /** Circling direction. */
   spin: 1 | -1;
   feint: boolean;
@@ -98,6 +101,12 @@ export interface Kept extends Body {
   bold: number;
   /** Seconds the player has been chasing it. */
   chased: number;
+  /** Points still to walk through, nearest first. */
+  route: { x: number; y: number }[];
+  /** Seconds before it may look for a new route. */
+  plan: number;
+  /** Seconds that something has kept it from moving. */
+  stuck: number;
 }
 
 export interface Drop {
