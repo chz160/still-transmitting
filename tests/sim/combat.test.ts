@@ -4,8 +4,9 @@ import { ITEMS, type ItemId } from '../../src/data/items.ts';
 import { COMBAT, KEPT_AI } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { add } from '../../src/sim/pack.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
+import { canDodge } from '../../src/sim/systems/player.ts';
 import type { Input, Kept } from '../../src/sim/types.ts';
 import { G, groundAt, heightAt } from '../../src/sim/world/area.ts';
 import { run, until } from '../helpers/inputs.ts';
@@ -147,19 +148,22 @@ describe('the duel', () => {
     }
   });
 
-  it('beats a masher with bare hands more often than not', () => {
+  it('costs a masher with bare hands most of their health', () => {
     const fights = SEEDS.map((s) => firstFight(s, null, holdsAttack));
     expect(mean(fights.map((f) => f.lost))).toBeGreaterThan(60);
   });
 
-  it('aims at the nearest threat in reach, whichever way the player faces', () => {
-    const { sim, foes } = arena(1, 'club', [0, 1.9], [-1.3, 0]);
-    sim.state.player.facing = Math.PI / 2 + 0.6;
-    for (const k of foes) k.mode = 'recover';
-    for (const k of foes) k.until = 9;
+  it.each<[string, [number, number], [number, number][]]>([
+    ['the nearer of two when neither is much more in front', [-1.3, 0], [[0, 1.9]]],
+    ['one in front rather than a nearer one behind', [0, 1.9], [[0, -1]]],
+    ['one behind when nobody else is in reach', [0, -1], []],
+  ])('aims at %s', (_name, target, others) => {
+    const { sim, foes } = arena(1, 'club', target, ...others);
+    sim.state.player.facing = Math.PI / 2 + (target[0] ? 0.6 : 0);
+    for (const k of foes) Object.assign(k, { mode: 'recover', until: 9 });
     until(sim, 1, (s) => s.events.some((e) => e.type === 'keptHit'), () => ({ action: true }));
-    expect(foes[1]!.hp).toBeLessThan(45);
-    expect(foes[0]!.hp).toBe(45);
+    expect(foes[0]!.hp).toBeLessThan(45);
+    for (const k of foes.slice(1)) expect(k.hp).toBe(45);
   });
 
   it('hops back from most swings, takes no damage, and punishes the miss at once', () => {
@@ -241,6 +245,44 @@ describe('the duel', () => {
       until(sim, 1, (s) => s.events.some((e) => e.type === 'keptStrike'), () => ({ dodge: k.mode === 'strike' && k.t > at, move: { x, y } }));
       expect(sim.state.player.hp, `dodge at ${at}`).toBe(100);
     }
+  });
+
+  it('lets a walk to the side avoid the blow, because it stops turning halfway through the wind-up', () => {
+    for (const d of [1.6, 1.9]) {
+      for (const at of [0.2, 0.25, 0.3]) {
+        for (const y of [-0.8, 0.8]) {
+          const { sim, foes } = arena(2, null, [d, 0]);
+          const k = foes[0]!;
+          k.mode = 'strike';
+          k.facing = Math.PI;
+          until(sim, 1, (s) => s.events.some((e) => e.type === 'keptStrike'), () => (k.t >= at ? { move: { x: 0, y } } : {}));
+          expect(sim.state.player.hp, `from ${d} m, walking at ${at} s`).toBe(100);
+        }
+      }
+    }
+  });
+
+  it('knows beforehand whether a dodge would start, all through a fight', () => {
+    const seen = { ready: 0, not: 0 };
+    for (const seed of SEEDS) {
+      const { sim, foes } = arena(seed, null, [2, 0]);
+      const p = sim.state.player;
+      foes[0]!.mode = 'charge';
+      for (let i = 0; i < 30 * 20 && !p.defeated; i++) {
+        // Dodges now and then as well as mashing, so that both the cooldown and empty stamina come up.
+        run(sim, 1 / 30, { action: true, dodge: i % 70 === 0 });
+        const ready = canDodge(p);
+        const copy = new Sim(structuredClone(sim.state));
+        run(copy, 1 / 30, { dodge: true });
+        const started = copy.events.some((e) => e.type === 'dodge');
+        if (ready) expect(started || p.defeated).toBe(true);
+        // One tick of rest may be all that was missing.
+        else if (p.dodge || p.dodgeCd > 0.04 || p.stamina < 0.4) expect(started).toBe(false);
+        seen[ready ? 'ready' : 'not']++;
+      }
+    }
+    expect(seen.ready).toBeGreaterThan(100);
+    expect(seen.not).toBeGreaterThan(100);
   });
 
   it('never lets more than two attack at once', () => {

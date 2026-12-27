@@ -39,6 +39,56 @@ test('a raised arm lights the dodge button, and an opening lights the attack but
   await expect(attack).toHaveClass(/now/);
 });
 
+test('the dodge button does not ask for a dodge that would be ignored', async ({ page }) => {
+  await duel(page);
+  const dodge = page.getByRole('button', { name: 'Dodge' });
+  const set = (now: object) => page.evaluate((o) => Object.assign((window as any).__game.sim.state.player, o), now);
+  await page.evaluate(() => (window as any).__game.pose('strike', 0.2, 1.6));
+  await expect(dodge).toHaveClass(/now/);
+  await expect(dodge).not.toHaveClass(/off/);
+  for (const why of [{ stamina: 0, dodgeCd: 0 }, { stamina: 100, dodgeCd: 0.6 }]) {
+    await set(why);
+    await expect(dodge).toHaveClass(/off/);
+    await expect(dodge).not.toHaveClass(/now/);
+    await set({ stamina: 100, dodgeCd: 0 });
+    await expect(dodge).toHaveClass(/now/);
+    await expect(dodge).not.toHaveClass(/off/);
+  }
+  // Lit means that a tap works.
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.dodges = 0;
+    const step = g.sim.step.bind(g.sim);
+    g.sim.step = (input: unknown) => {
+      step(input);
+      g.dodges += g.sim.events.filter((e: any) => e.type === 'dodge').length;
+    };
+  });
+  const at = (await dodge.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await page.evaluate(() => (window as any).__game.run());
+  await expect.poll(() => page.evaluate(() => (window as any).__game.dodges)).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).__game.sim.state.player.hp)).toBe(100);
+});
+
+test('a raised arm glows, and is never cut away in front of the player', async ({ page }) => {
+  await duel(page);
+  /** How the Watcher is drawn right now. The shader's key ends in whether the cut-away applies to it. */
+  const drawn = () =>
+    page.evaluate(() => {
+      const g = (window as any).__game;
+      const f = g.engine.kept.get(g.foe0.id)?.figure;
+      if (!f) return null;
+      const m = f.mesh.material;
+      return { glows: Math.max(...m.emissive.toArray()) > 0.05, armUp: f.bones[4].rotation.x < -2, cut: !m.customProgramCacheKey().endsWith('-false') };
+    });
+  const modes: [string, number, boolean][] = [['circle', 1, false], ['strike', 0.35, true], ['charge', 0.3, false], ['strike', 0.5, true], ['recover', 0.6, false]];
+  for (const [mode, t, raised] of modes) {
+    await page.evaluate(([m, at]) => (window as any).__game.pose(m, at, 1.6), [mode, t] as const);
+    await expect.poll(drawn, { message: mode }).toEqual({ glows: raised, armUp: raised, cut: false });
+  }
+});
+
 test('hits show on both figures, on the health bar and above the Kept', async ({ page }) => {
   await duel(page);
   await page.evaluate(() => {

@@ -176,6 +176,12 @@ svg {
   border-color: #fff;
   color: #24110a;
 }
+/* A press still shows on a button that is lit. */
+.btn.main.now:active,
+.btn.main.now.down {
+  background: #f4f6f1;
+  color: #132024;
+}
 .btn.quick {
   right: calc(110px * var(--button));
   bottom: calc(76px * var(--button));

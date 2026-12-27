@@ -38,9 +38,14 @@ export function spend(p: Player, stamina: number): void {
   p.rest = 0;
 }
 
+/** Whether a press of Dodge would do anything. The button uses this too, so that it never asks for a dodge that would be ignored. */
+export function canDodge(p: Player): boolean {
+  return !p.defeated && !p.dodge && p.dodgeCd <= 0 && p.stamina >= 1;
+}
+
 function startDodge(sim: Sim, input: Input): void {
   const p = sim.state.player;
-  if (p.dodge || p.dodgeCd > 0 || p.stamina < 1) return;
+  if (!canDodge(p)) return;
   const len = Math.hypot(input.move.x, input.move.y);
   // With no direction held, hop straight away from a raised arm, or else backwards.
   const back = threatAngle(sim) ?? p.facing;

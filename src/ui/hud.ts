@@ -1,6 +1,7 @@
 import { ITEMS } from '../data/items.ts';
 import { DODGE, PLAYER } from '../data/tuning.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { canDodge } from '../sim/systems/player.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
@@ -92,12 +93,13 @@ export class Hud {
     });
   }
 
-  /** The buttons themselves say when to use them: dodge while an arm is raised, attack while the Kept is open. */
+  /** The buttons themselves say when to use them: dodge while an arm is raised and a dodge is possible, attack while the Kept is open. */
   private showOpenings(sim: Sim, target: Target | null): void {
     const p = sim.state.player;
     const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange);
-    this.dodge.classList.toggle('now', raised && !p.dodge);
-    this.dodge.classList.toggle('off', p.dodgeCd > 0 || p.stamina < 1);
+    const ready = canDodge(p);
+    this.dodge.classList.toggle('now', raised && ready);
+    this.dodge.classList.toggle('off', !ready);
     this.main.classList.toggle('now', target?.verb === 'attack' && target.foe.mode === 'recover');
   }
 
