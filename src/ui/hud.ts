@@ -13,6 +13,8 @@ import { icon, type IconName } from './icons.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
+/** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
+const MESSAGE_ROOM = 118;
 
 const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open' };
 
@@ -211,7 +213,8 @@ export class Hud {
     el.className = 'toast';
     el.textContent = text;
     this.toasts.append(el);
-    while (this.toasts.childElementCount > 3) this.toasts.firstElementChild!.remove();
+    const { children } = this.toasts;
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > MESSAGE_ROOM)) children[0]!.remove();
     setTimeout(() => el.remove(), 1900);
   }
 

@@ -655,8 +655,8 @@ test.describe('layout', () => {
         await expect(page.locator('.clock b')).toHaveText('Day 188');
         const hud = ['.vitals', '.corner .btn', '.pad .btn', '.toast'];
         for (const [lefty, wide] of [[false, false], [true, false], [false, true], [true, true]]) {
-          // Some phones have a wider font than this machine.
-          await page.evaluate((on) => document.body.style.setProperty('letter-spacing', on ? '0.12em' : ''), wide);
+          // Some phones have a wider font than this machine, and so has the machine that runs CI.
+          await page.evaluate((on) => (document.body.style.cssText = on ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : ''), wide);
           await page.evaluate((on) => {
             const { hud } = (window as any).__game;
             hud.root.classList.toggle('lefty', on);
@@ -679,7 +679,7 @@ test.describe('layout', () => {
           await expect(page.locator('.need[data-level="2"]')).toHaveCount(3);
           // Beside them, what the game itself says as they get low and then empty.
           for (const level of [1, 2]) {
-            await page.evaluate((level) => {
+            const said = await page.evaluate((level) => {
               const { hud } = (window as any).__game;
               document.querySelector('.toasts')!.replaceChildren();
               hud.onEvents(['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level })));
@@ -687,7 +687,9 @@ test.describe('layout', () => {
                 a.pause();
                 a.currentTime = 500;
               }
+              return document.querySelectorAll('.toast').length;
             }, level);
+            if (!wide) expect(said).toBe(3);
             expect(await audit(page, ['.bar', '.clock', '.need', ...hud.slice(1), '.stick.hint'], inset), `${how}, all needs empty, messages of level ${level}`).toEqual([]);
           }
           await page.evaluate(() => {
@@ -697,7 +699,7 @@ test.describe('layout', () => {
             hud.update(sim, null, 0);
           });
         }
-        await page.evaluate(() => document.body.style.removeProperty('letter-spacing'));
+        await page.evaluate(() => document.body.removeAttribute('style'));
 
         await page.evaluate(() => (window as any).__game.pause());
         expect(await audit(page, ['.page h2', '.page button'], inset)).toEqual([]);

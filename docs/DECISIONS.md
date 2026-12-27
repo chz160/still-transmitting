@@ -41,5 +41,6 @@ Small choices made without asking. Newest last.
   (+15) is just enough to stay out of the weak zone, and rain, water or the ridge take a night down to 0.
 - **A low need is a label with a word**, in the place of its small gauge. One message and one sound tell what it does; they come again only after the
   need has recovered by 10 points, so that wading in and out does not repeat them.
+- **Messages at the top take a limited height.** If long ones wrap in a phone's wide font, the oldest leaves early rather than cover the joystick.
 - **No migrations before there are saves.** Until #15 nothing is ever stored, so a change to the shape of `sim.state` gets no version bump, migration
   or fixture. #15 sets the first version, and the rule in `CLAUDE.md` applies from there.
