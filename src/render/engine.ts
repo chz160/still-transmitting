@@ -291,7 +291,8 @@ export class Engine {
       seen.add(k.id);
       let v = this.kept.get(k.id);
       if (!v) {
-        v = new KeptView(k.type, this.mat);
+        // Never cut away: a raised arm between the player and the camera is the last thing to hide.
+        v = new KeptView(k.type, this.plain);
         this.kept.set(k.id, v);
         this.actors.add(v.group);
       }

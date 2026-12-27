@@ -162,6 +162,20 @@ svg {
   right: calc(122px * var(--button));
   bottom: 0;
 }
+.btn.dodge.off {
+  color: #ffffff66;
+}
+.btn.dodge.now {
+  background: #f2dc9a;
+  border-color: #fff;
+  color: #24190a;
+  transform: scale(1.12);
+}
+.btn.main.now {
+  background: var(--bad);
+  border-color: #fff;
+  color: #24110a;
+}
 .btn.quick {
   right: calc(110px * var(--button));
   bottom: calc(76px * var(--button));
@@ -218,6 +232,7 @@ svg {
   height: 20px;
 }
 .bar div {
+  position: relative;
   height: 10px;
   border-radius: 5px;
   background: #0b1214b3;
@@ -231,6 +246,36 @@ svg {
   display: block;
   height: 100%;
   background: #e8604c;
+  transform-origin: left;
+}
+.bar b,
+.foe b {
+  position: absolute;
+  inset: 0;
+  background: #fff3dc;
+  transform-origin: left;
+  transition: transform 0.35s 0.25s ease-in;
+}
+.bar i,
+.foe i {
+  position: relative;
+}
+/* How hurt the last Kept that was hit is */
+.foe {
+  position: absolute;
+  left: -25px;
+  top: -4px;
+  width: 50px;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0b1214cc;
+  border: 1px solid #ffffff59;
+}
+.foe i {
+  display: block;
+  height: 100%;
+  background: #7fdcbc;
   transform-origin: left;
 }
 .bar.stamina i {

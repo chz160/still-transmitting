@@ -1,0 +1,102 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the preview build's debug hook is untyped */
+
+/** Starts a game with the Watcher beside the player and the clock stopped, so that one moment can be looked at. */
+async function duel(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play' }).tap();
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.advance = g.clock.advance;
+    g.clock.advance = () => 0;
+    const p = g.sim.state.player;
+    const k = g.sim.state.kept[0];
+    Object.assign(p, { weapon: 'stoneAxe', pack: [{ item: 'stoneAxe', n: 1 }], facing: 0 });
+    g.foe0 = k;
+    g.pose = (mode: string, t: number, d: number) => Object.assign(k, { mode, t, until: 9, x: p.x + d, prevX: p.x + d, y: p.y, prevY: p.y, facing: Math.PI, feint: false });
+    g.run = () => (g.clock.advance = g.advance.bind(g.clock));
+  });
+}
+
+const scale = (page: Page, sel: string) => page.locator(sel).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+
+test('a raised arm lights the dodge button, and an opening lights the attack button', async ({ page }) => {
+  await duel(page);
+  const dodge = page.getByRole('button', { name: 'Dodge' });
+  const attack = page.locator('[data-b=action]');
+  await page.evaluate(() => (window as any).__game.pose('circle', 1, 2));
+  await expect(attack).toHaveAttribute('aria-label', 'Attack');
+  await expect(dodge).not.toHaveClass(/now/);
+  await expect(attack).not.toHaveClass(/now/);
+  await page.evaluate(() => (window as any).__game.pose('strike', 0.3, 1.8));
+  await expect(dodge).toHaveClass(/now/);
+  await page.evaluate(() => (window as any).__game.pose('recover', 0.3, 1.8));
+  await expect(dodge).not.toHaveClass(/now/);
+  await expect(attack).toHaveClass(/now/);
+});
+
+test('hits show on both figures, on the health bar and above the Kept', async ({ page }) => {
+  await duel(page);
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    // Remembers the brightest each figure gets: a flash is over too soon to catch from here.
+    g.peak = { player: 0, kept: 0 };
+    const draw = g.engine.renderer.render.bind(g.engine.renderer);
+    g.engine.renderer.render = (s: unknown, c: unknown) => {
+      const lit = (v: any) => v?.figure.mesh.material.emissive.r ?? 0;
+      g.peak.player = Math.max(g.peak.player, lit(g.engine.player));
+      if (g.foe0.mode !== 'strike') g.peak.kept = Math.max(g.peak.kept, lit(g.engine.kept.get(g.foe0.id)));
+      draw(s, c);
+    };
+  });
+  await expect(page.locator('.foe')).toBeHidden();
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.pose('recover', 0, 1.6);
+    g.run();
+  });
+  const attack = (await page.locator('[data-b=action]').boundingBox())!;
+  await page.touchscreen.tap(attack.x + attack.width / 2, attack.y + attack.height / 2);
+  await expect(page.locator('.foe')).toBeVisible();
+  await expect.poll(() => scale(page, '.foe i')).toBeCloseTo((45 - 24) / 45, 1);
+  await expect.poll(() => page.evaluate(() => (window as any).__game.peak.kept)).toBeGreaterThan(0.1);
+  expect(await page.evaluate(() => (window as any).__game.peak.player)).toBe(0);
+
+  await page.evaluate(() => (window as any).__game.pose('strike', 0.3, 1.4));
+  await expect.poll(() => scale(page, '.health i')).toBeCloseTo(0.91, 1);
+  await expect.poll(() => page.evaluate(() => (window as any).__game.peak.player)).toBeGreaterThan(0.1);
+  expect(await page.evaluate(() => (window as any).__game.sound.log)).toEqual(expect.arrayContaining(['hit', 'hurt']));
+});
+
+test('zero health shows the defeat page once, and trying again starts fresh', async ({ page }) => {
+  await duel(page);
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.first = g.sim;
+    g.sim.state.player.hp = 5;
+    g.pose('strike', 0.3, 1.4);
+    g.run();
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).__game.sim.state.player.defeated)).toBe(true);
+  // A pause during the fall must not skip the page or show it early.
+  await page.evaluate(() => (window as any).__game.pause());
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await page.waitForTimeout(1800);
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await page.getByRole('button', { name: 'Resume' }).tap();
+  await expect(page.getByRole('heading', { name: 'They got you' })).toBeVisible();
+  await expect(page.locator('.hud')).toBeHidden();
+
+  const again = page.getByRole('button', { name: 'Try again' });
+  expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await again.tap();
+  await expect(page.getByRole('heading', { name: 'They got you' })).toBeHidden();
+  await expect(page.locator('.hud')).toBeVisible();
+  const now = await page.evaluate(() => {
+    const g = (window as any).__game;
+    return { fresh: g.sim !== g.first, hp: g.sim.state.player.hp, mode: g.mode, controls: g.controls.enabled };
+  });
+  expect(now).toEqual({ fresh: true, hp: 100, mode: 'playing', controls: true });
+  await expect.poll(() => scale(page, '.health i')).toBeCloseTo(1, 1);
+});

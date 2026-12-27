@@ -42,7 +42,7 @@ export const pausePage = () => `
 export const defeatPage = () => `
   <section class="page veil">
     <h2>They got you</h2>
-    <p>Watch for the raised arm. Dodge as it falls, then hit back.</p>
+    <p>When an arm goes up, dodge. Then hit back before it recovers.</p>
     <button class="go" data-act="again">Try again</button>
   </section>`;
 

@@ -1,4 +1,4 @@
-import { Group, Mesh, type BufferGeometry, type Material } from 'three';
+import { Group, Mesh, type BufferGeometry, type Material, type MeshLambertMaterial } from 'three';
 import { KEPT, type KeptType } from '../data/enemies.ts';
 import type { ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
@@ -8,6 +8,7 @@ import type { Body, Kept, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
+import { blockMaterial } from './lighting.ts';
 import { Figure, KEPT_OUTFIT, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
 import { toolGeometry } from './models/tools.ts';
 
@@ -18,11 +19,19 @@ export function groundY(a: Area, x: number, y: number): number {
   return a.height[ty * a.w + tx]! / 2;
 }
 
+/** How brightly a struck figure lights up, 0 to 1. The one place to soften or switch off flashing. */
+export function hitFlash(sinceHit: number): number {
+  return sinceHit < 0.16 ? 1 - sinceHit / 0.16 : 0;
+}
+
+const WINDUP_COLOR = 0x8a3a14;
+
 /** One drawn person: smooths position and turning, and chooses the pose. */
 export class ActorView {
   readonly group = new Group();
   readonly figure: Figure;
   readonly pose = restPose();
+  private lit: MeshLambertMaterial | null = null;
   private tool: Mesh | null = null;
   private toolItem: ItemId | null = null;
   private y: number | null = null;
@@ -33,6 +42,21 @@ export class ActorView {
   constructor(outfit: Outfit, geometry: BufferGeometry, private material: Material) {
     this.figure = new Figure(geometry, material, outfit);
     this.group.add(this.figure.mesh);
+  }
+
+  /**
+   * Brightens the figure just after a hit, or steadily while it winds up for one (0 to 1). Each figure needs its own material for this,
+   * made when it is first lit; the shader is shared.
+   */
+  protected light(hitColor: number, windup = 0): void {
+    const flash = hitFlash(this.pose.hurt);
+    if (flash <= 0 && windup <= 0) {
+      this.figure.mesh.material = this.material;
+      return;
+    }
+    this.lit ??= blockMaterial(false);
+    this.lit.emissive.setHex(flash > 0 ? hitColor : WINDUP_COLOR).multiplyScalar(flash > 0 ? flash : Math.min(1, windup * 1.6));
+    this.figure.mesh.material = this.lit;
   }
 
   hold(item: ItemId | null): void {
@@ -77,6 +101,7 @@ export class ActorView {
   dispose(): void {
     this.group.removeFromParent();
     this.figure.dispose();
+    this.lit?.dispose();
   }
 }
 
@@ -117,6 +142,7 @@ export class PlayerView extends ActorView {
     if (p.dodge) this.group.rotation.y = Math.atan2(p.dodge.dx, p.dodge.dy);
     o.down = p.defeated ? Math.min(1, o.down + dt * 1.6) : 0;
     applyPose(this.figure, o);
+    this.light(0xc4402f);
   }
 }
 
@@ -143,5 +169,6 @@ export class KeptView extends ActorView {
     const turn = angleDiff(k.facing, Math.atan2(p.y - k.y, p.x - k.x));
     o.look = k.mode === 'flee' || k.mode === 'down' ? 0 : Math.max(-1.1, Math.min(1.1, turn));
     applyPose(this.figure, o);
+    this.light(0xa9b8ad, o.windup);
   }
 }

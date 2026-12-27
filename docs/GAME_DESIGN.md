@@ -89,6 +89,11 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
   when the player gets within 8 m. Leave for good if chased for more than 6 s.
 - **Fight:** at most 2 attack at once; the rest circle at 4–6 m and try to get behind the player. 35% of charges are
   fakes that stop 2.5 m short. After landing a hit they back off.
+- **The exchange:** a raised arm always means a blow; fakes never raise it. Its last moment is a lunge of about a metre, so
+  stepping straight back is not enough. A Kept with its arm up is committed: hits only graze it (×0.35) and do not stop it. After
+  a miss it is open for about a second, and hits then count ×1.5. The same goes for a player hit in the middle of a swing: ×1.5 and
+  the swing is lost. A Watcher steps back from most swings that it sees coming and charges into the gap. After any hit it
+  breaks away, so nobody can be stunned over and over.
 - **Wounded:** under 30% health a Kept falls back. If downed (0 health, 60% chance if an ally is within 12 m) it lies
   for 10 s; an ally tries to drag it away. Being dragged off costs the player no attention; finishing one does.
 - **Flee:** the group's nerve breaks when half are down or the leader (Caller, Breaker) is down.

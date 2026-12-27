@@ -63,6 +63,7 @@ function circle(sim: Sim, k: Kept, wait: readonly [number, number]): void {
   const p = sim.state.player;
   const side = angleDiff(Math.atan2(k.y - p.y, k.x - p.x), p.facing);
   if (Math.abs(side) > 0.3 && Math.abs(side) < 2.6) k.spin = side > 0 ? 1 : -1;
+  k.next = 'circle';
   enter(k, 'circle', sim.rng.range(wait[0], wait[1]));
 }
 
@@ -144,13 +145,17 @@ const MODES: Record<KeptMode, (sim: Sim, k: Kept, s: Senses) => void> = {
     if (k.t < wait + (s.see ? 0 : 1.5) || s.d > AI.circleMax + 1.5) return;
     if (!mayAttack(sim, k)) return circle(sim, k, AI.waitShort);
     k.feint = sim.rng.chance(AI.feintChance);
+    k.next = 'circle';
     enter(k, 'charge', AI.chargeTime);
   },
 
   /** Runs in. A feint stops short and never raises its arm, so a raised arm always means a blow. */
   charge(sim, k, s) {
-    if (readsSwing(sim, s)) return evade(k, 'charge');
+    // One that is punishing a miss does not hop away a second time, or it would go in and out for as long as the button is held.
+    if (k.next !== 'charge' && readsSwing(sim, s)) return evade(k, 'charge');
     const reachable = chase(sim, k, sim.state.player, s.def.speed);
+    // Going round by a ramp takes as long as it takes. The clock runs once the way is straight.
+    if (k.route.length > 1 && k.t < AI.detourTime) k.until = k.t + AI.chargeTime;
     if (s.see) k.facing = turnToward(k.facing, s.toPlayer, 10 * DT);
     if (k.feint && s.d < AI.feintStop) return circle(sim, k, AI.waitShort);
     if (s.d < s.def.reach + s.def.leap * 0.5 && canHit(sim, getArea(k.area), k, sim.state.player)) {
@@ -194,6 +199,8 @@ const MODES: Record<KeptMode, (sim: Sim, k: Kept, s: Senses) => void> = {
     const room = hop(sim, k);
     if (room && k.t < k.until) return;
     if (k.next === 'charge' && mayAttack(sim, k)) {
+      // Plants its feet and springs, or it would drift back too long to catch the swing's recovery.
+      k.vx = k.vy = 0;
       k.feint = false;
       enter(k, 'charge', AI.chargeTime);
     } else circle(sim, k, AI.waitLong);

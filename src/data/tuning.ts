@@ -75,12 +75,14 @@ export const KEPT_AI = {
   circleMax: 6,
   maxAttackers: 2,
   /** Seconds on the ring before a charge: at first, after a real exchange, and after a feint. */
-  waitFirst: [3, 4.5] as const,
-  waitLong: [2.6, 4.4] as const,
+  waitFirst: [4, 5.5] as const,
+  waitLong: [3.2, 5] as const,
   waitShort: [1, 1.8] as const,
   /** Part of that wait when the player's back is turned. */
   waitBehind: 0.6,
+  /** Seconds that it keeps up a charge, and the most that it spends on a way round first. */
   chargeTime: 2.2,
+  detourTime: 12,
   feintChance: 0.35,
   feintStop: 2.5,
   /** The lunge fills the last moments of the wind-up. */
@@ -90,7 +92,7 @@ export const KEPT_AI = {
   recoverAfterHit: 0.1,
   staggerTime: 0.35,
   hopSpeed: 7.5,
-  hopTime: 0.2,
+  hopTime: 0.13,
 
   /* Leaving */
   woundedBelow: 0.3,
