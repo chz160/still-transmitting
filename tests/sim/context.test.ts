@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { ITEMS, WEAPON_IDS } from '../../src/data/items.ts';
 import { NODES, type NodeKind } from '../../src/data/nodes.ts';
 import { HARVEST, PLAYER } from '../../src/data/tuning.ts';
 import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { add, count } from '../../src/sim/pack.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import { aimAt, pickTarget } from '../../src/sim/systems/context.ts';
+import { aimAt, pickTarget, weaponStats } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
-import { canHit } from '../../src/sim/systems/keptMove.ts';
-import type { SimEvent } from '../../src/sim/types.ts';
+import { canHit, fits } from '../../src/sim/systems/keptMove.ts';
+import type { Kept, SimEvent } from '../../src/sim/types.ts';
 import { heightAt, type MapNode } from '../../src/sim/world/area.ts';
 import { run, scriptedInputs, until } from '../helpers/inputs.ts';
 
@@ -200,6 +202,80 @@ describe('what the button chooses', () => {
   });
 });
 
+describe('Attack', () => {
+  const MELEE = [null, ...WEAPON_IDS.filter((id) => !ITEMS[id].tool!.ranged)];
+  const still = (k: Kept) => Object.assign(k, { mode: 'recover', t: 0, until: 99, vx: 0, vy: 0, hp: 45 });
+  /** One tap, with the stick held as it was. Whether the blow landed. */
+  const lands = (sim: Sim, k: Kept, move: { x: number; y: number }) =>
+    until(sim, 1, (s) => s.events.some((e) => e.type === 'keptHit' && e.id === k.id), (s) => (still(k), { move, action: s.state.player.act === null && !s.state.player.striking })) >= 0;
+
+  it.each(MELEE)('with %s lights up only where the first blow lands, however the player moves', (weapon) => {
+    const from: Record<string, number> = {};
+    for (const [name, speed] of [['standing', 0], ['walking up', 0.8], ['running up', 1], ['walking away', -0.8], ['running away', -1]] as const) {
+      let farthest = 0;
+      for (let far = 1; far < 4.5; far += 0.03) {
+        const sim = peaceful();
+        clear(sim);
+        const p = sim.state.player;
+        p.weapon = weapon;
+        if (weapon) add(p.pack, 14, weapon, 1);
+        const k = watcherAt(sim, speed ? 6 : far, 0);
+        p.facing = 0;
+        const move = { x: speed, y: 0 };
+        if (speed > 0) until(sim, 3, () => k.x - p.x <= far, () => (still(k), { move }));
+        if (speed < 0) {
+          run(sim, 0.4, { move });
+          k.x = p.x + far;
+        }
+        const d = k.x - p.x;
+        const lit = pickTarget(sim)?.verb === 'attack';
+        // Never dark while a blow would land without so much as a step.
+        if (d < weaponStats(weapon).reach) expect(lit, `${name}, ${d.toFixed(2)} m`).toBe(true);
+        if (!lit) continue;
+        farthest = Math.max(farthest, d);
+        expect(lands(sim, k, move), `${name}, ${d.toFixed(2)} m`).toBe(true);
+      }
+      from[name] = +(farthest - weaponStats(weapon).reach).toFixed(2);
+    }
+    console.log(`${weapon ?? 'bare hands'}: lit up to this far beyond its reach`, JSON.stringify(from));
+    // Someone who comes closer sees it well before they are in the Kept's own reach.
+    expect(Math.min(...Object.values(from))).toBeGreaterThan(0.7);
+  });
+
+  it('keeps that promise all over the map, beside trees, rocks, ledges and water', () => {
+    const r = Rng.seeded(62);
+    let lit = 0;
+    let inWay = 0;
+    for (let n = 0; n < 12_000; n++) {
+      const sim = newGame({ seed: n, peaceful: true });
+      const p = sim.state.player;
+      if (!stand(sim, r.range(4, 52), r.range(4, 52), r.range(-Math.PI, Math.PI))) continue;
+      p.weapon = r.pick(MELEE);
+      if (p.weapon) add(p.pack, 14, p.weapon, 1);
+      const ang = r.range(-Math.PI, Math.PI);
+      const d = r.range(0.7, 3.6);
+      const at = { x: p.x + Math.cos(ang) * d, y: p.y + Math.sin(ang) * d };
+      if (!fits(sim, sim.area, at, 0.32)) continue;
+      const k = watcherAt(sim, at.x - p.x, at.y - p.y);
+      const tilt = r.pick([0, 0.4, 0.8, 1]);
+      const way = r.range(-Math.PI, Math.PI);
+      const move = { x: Math.cos(way) * tilt, y: Math.sin(way) * tilt };
+      run(sim, r.range(0, 0.5), () => (still(k), { move }));
+      const near = Math.hypot(k.x - p.x, k.y - p.y) < weaponStats(p.weapon).reach && canHit(sim, sim.area, p, k);
+      if (pickTarget(sim)?.verb !== 'attack') {
+        expect(near, `${n}`).toBe(false);
+        if (canHit(sim, sim.area, p, k) && Math.hypot(k.x - p.x, k.y - p.y) < weaponStats(p.weapon).reach + 0.9) inWay++;
+        continue;
+      }
+      lit++;
+      expect(lands(sim, k, move), `${n}: ${p.weapon} at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, foe at ${k.x.toFixed(2)}, ${k.y.toFixed(2)}`).toBe(true);
+    }
+    console.log(`${lit} blows, all landed; ${inWay} times something was in the way of the step`);
+    expect(lit).toBeGreaterThan(1500);
+    expect(inWay).toBeGreaterThan(2);
+  });
+});
+
 describe('what cannot be done', () => {
   const refusals = (sim: Sim) => sim.events.filter((e): e is SimEvent & { type: 'refused' } => e.type === 'refused').map((e) => e.why);
 
@@ -220,6 +296,47 @@ describe('what cannot be done', () => {
     run(sim, 1 / 30, { action: true });
     expect(refusals(sim)).toEqual(['bagFull']);
     expect(sim.state.drops).toHaveLength(1);
+  });
+
+  it('says once that the bag is full when a held button moves on from the wood to the next tree', () => {
+    for (const taps of [false, true]) {
+      const sim = peaceful();
+      const p = sim.state.player;
+      const [a, b] = between(sim);
+      add(p.pack, 14, 'stoneAxe', 1);
+      while (p.pack.length < 14) p.pack.push({ item: 'stone', n: 30 });
+      p.facing = Math.atan2(a.y - p.y, a.x - p.x);
+      const said: { tick: number; why: string }[] = [];
+      run(sim, 14, (s) => {
+        said.push(...refusals(s).map((why) => ({ tick: s.state.tick, why })));
+        // Both trees come down, and then the thumb is on nothing but what the bag has no room for.
+        return { action: s.nodeOn(s.area, b.tile) !== null && (!taps || s.state.tick % 6 < 3) };
+      });
+      expect([sim.nodeOn(sim.area, a.tile), sim.nodeOn(sim.area, b.tile)]).toEqual([null, null]);
+      expect(said.map((s) => s.why), taps ? 'tapping' : 'holding').toEqual(['bagFull']);
+      expect(count(p.pack, 'wood')).toBe(0);
+      // Somewhere else, wood that is left behind is worth another word.
+      sim.state.nodes = {};
+      sim.state.drops.length = 0;
+      const c = alone(sim, 'birch');
+      drop(sim, p.x + (p.x - c.x), p.y + (p.y - c.y));
+      run(sim, 1 / 30, { action: true });
+      expect(refusals(sim)).toEqual(['bagFull']);
+      expect(p.act?.kind).toBe('chop');
+    }
+  });
+
+  it('says so too when the bag takes only a part', () => {
+    const sim = peaceful();
+    const p = sim.state.player;
+    const tree = alone(sim, 'pine');
+    for (let i = 0; i < 13; i++) p.pack.push({ item: 'stone', n: 30 });
+    p.pack.push({ item: 'wood', n: 28 });
+    drop(sim, p.x + (p.x - tree.x) * 1.4, p.y + (p.y - tree.y) * 1.4);
+    sim.state.drops[0]!.n = 5;
+    let said = 0;
+    run(sim, 3, (s) => ((said += refusals(s).length), { action: true }));
+    expect([count(p.pack, 'wood'), sim.state.drops[0]!.n, said]).toEqual([30, 3, 1]);
   });
 
   it('asks for a pick instead of beating on rock with bare hands', () => {
@@ -420,6 +537,59 @@ describe('trees and crates', () => {
       }
     }
     expect(tried).toBeGreaterThan(120);
+  });
+
+  /** A tree that has just been felled by short taps, with its wood on the way down. */
+  const felled = (seed: number) => {
+    const sim = newGame({ seed, peaceful: true });
+    add(sim.state.player.pack, 14, 'stoneAxe', 1);
+    const tree = alone(sim, 'pine');
+    until(sim, 12, (s) => s.nodeOn(s.area, tree.tile) === null, (s) => ({ action: s.state.player.act === null }));
+    return { sim, p: sim.state.player, tree };
+  };
+
+  it('remembers a tap on wood that is still coming down, also when the player walks on', () => {
+    for (const walks of [false, true]) {
+      for (let seed = 0; seed < 10; seed++) {
+        const { sim, p } = felled(seed);
+        const falling = sim.state.drops.length;
+        // While the last stroke is still being finished, and after it.
+        run(sim, seed % 2 ? 0.4 : 0.1);
+        expect(p.act === null).toBe(seed % 2 === 1);
+        // One tap of a single tick for each thing that the button names, and then nothing more.
+        for (let i = 0; i < falling; i++) {
+          const t = pickTarget(sim);
+          expect(t).toMatchObject({ verb: 'pickup' });
+          expect(t?.noted, `tap ${i}`).toBeUndefined();
+          run(sim, 1 / 30, { action: true });
+          run(sim, 1 / 30);
+        }
+        // The button shows that they have all been noted, and so does not ask for more.
+        expect(pickTarget(sim)).toMatchObject({ verb: 'pickup', noted: true });
+        expect(count(p.pack, 'wood')).toBe(0);
+        const s = until(sim, 1, (o) => !o.state.drops.length, () => (walks ? { move: { x: 0, y: 0.9 } } : {}));
+        expect(s, `seed ${seed}`).toBeGreaterThan(0.1);
+        expect(count(p.pack, 'wood')).toBeGreaterThanOrEqual(4);
+      }
+    }
+  });
+
+  it('does not pick up what was not asked for, and says so if the bag has filled up by the time that it lands', () => {
+    const { sim, p } = felled(3);
+    // Nobody pressed since: it lies there.
+    const lying = structuredClone(sim.state);
+    run(sim, 1);
+    expect(sim.state.drops.length).toBeGreaterThan(0);
+    // Pressed for, but then something else takes the last place.
+    Object.assign(sim.state, lying);
+    expect(sim.state.player).not.toBe(p);
+    run(sim, 1 / 30, { action: true });
+    while (sim.state.player.pack.length < 14) sim.state.player.pack.push({ item: 'stone', n: 30 });
+    let said = 0;
+    run(sim, 1, (s) => ((said += s.events.filter((e) => e.type === 'refused').length), {}));
+    expect(said).toBe(1);
+    expect(count(sim.state.player.pack, 'wood')).toBe(0);
+    expect(sim.state.drops.every((d) => !d.wanted)).toBe(true);
   });
 
   it('opens a crate in one go, shows that at once, and hands over what was in it', () => {

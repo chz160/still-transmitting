@@ -16,7 +16,7 @@ most triangles, and adds a raid of seven, a fight, three falling trees, loot, ar
 screen in numbers (structures, animals) must be added to that scene.
 
 **Texture memory** counts everything with pixels: the canvas with every antialiasing sample of colour and depth plus the resolved picture, both
-textures of the shadow map, and data textures. The test counts at the WebGL calls and checks that the on-screen readout agrees. It uses the
+textures of the shadow map, and data textures (the two lamp maps are 0.15 MB together). The test counts at the WebGL calls and checks that the on-screen readout agrees. It uses the
 Pixel 9 Pro's screen (915×412 CSS px). The canvas grows with the screen, so a tablet needs more. The browser's own copies for display are not
 visible to the page and not counted; phones that resolve antialiasing on the fly need less.
 

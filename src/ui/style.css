@@ -156,7 +156,7 @@ svg {
 .btn.main:not([data-verb='none'], [data-verb='attack']) {
   border-color: #fff1c4b0;
 }
-/* Nearby, but a press would only say why not. */
+/* Nearby, but a press would only say why not, or has been noted already. */
 .btn.main.off {
   color: #ffffff80;
   border-color: var(--line);

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import type { ItemId } from '../../src/data/items.ts';
 import { LIGHTS, type LightKind } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState } from '../../src/sim/save.ts';
@@ -119,10 +120,20 @@ it('lists the lights around the player: their own first, then the nearest', () =
   expect(sim.lamps).toHaveLength(5);
 });
 
-it('burns a torch down in the hand only, then lights the next, then leaves the player in the dark', () => {
+it.each([1, 8, 9, 20])('counts every one of %i lamps, and offers them all to the renderer', (n) => {
+  const sim = at(NIGHT);
+  const p = sim.state.player;
+  sim.lamps = Array.from({ length: n }, (_, i) => ({ kind: 'standingTorch' as const, area: p.area, x: p.x + Math.cos(i) * 13, y: p.y + Math.sin(i) * 13 }));
+  expect(lightsAround(sim)).toHaveLength(n);
+  for (const l of sim.lamps) expect([isLit(sim, l.x, l.y), inSight(sim, l.x, l.y)]).toEqual([true, true]);
+  expect(isLit(sim, p.x, p.y)).toBe(false);
+});
+
+it('burns a torch down in the hand only, then lights the next, then takes up the best weapon', () => {
   const sim = at(NIGHT - 60);
   const p = sim.state.player;
   p.pack.push({ item: 'torch', n: 1 }, { item: 'torch', n: 1, wear: 5 }, { item: 'club', n: 1 });
+  const next: (string | null)[] = [];
   run(sim, 10);
   expect(p.pack.map((s) => s.wear)).toEqual([undefined, 5, undefined]);
   p.weapon = 'torch';
@@ -130,7 +141,8 @@ it('burns a torch down in the hand only, then lights the next, then leaves the p
   const burn = (seconds: number) => {
     for (let i = 0; i < seconds * 30; i++) {
       run(sim, 1 / 30);
-      out += sim.events.filter((e) => e.type === 'burnedOut').length;
+      for (const e of sim.events) if (e.type === 'burnedOut') next.push(e.next);
+      out = next.length;
     }
   };
   burn(4.9);
@@ -141,5 +153,21 @@ it('burns a torch down in the hand only, then lights the next, then leaves the p
   burn(179);
   expect([out, p.weapon]).toEqual([1, 'torch']);
   burn(1);
-  expect([out, p.weapon, p.pack.map((s) => s.item)]).toEqual([2, null, ['club']]);
+  expect([out, p.weapon, p.pack.map((s) => s.item)]).toEqual([2, 'club', ['club']]);
+  expect(next).toEqual(['torch', 'club']);
+});
+
+it.each<[string, ItemId[], ItemId | null]>([
+  ['the hardest blow of several', ['club', 'stonePick', 'stoneAxe', 'spear'], 'spear'],
+  ['key gear when that is best', ['machete', 'spear', 'steelPick'], 'machete'],
+  ['no bow, which needs arrows and both hands', ['bow', 'arrow', 'club'], 'club'],
+  ['nothing that is no weapon', ['bow', 'lantern', 'filterMask', 'wood'], null],
+])('after the last torch the hand takes up %s', (_name, pack, weapon) => {
+  const sim = at(NIGHT);
+  const p = sim.state.player;
+  p.weapon = 'torch';
+  p.pack.push(...pack.map((item) => ({ item, n: 1 })), { item: 'torch', n: 1, wear: 0.01 });
+  run(sim, 1 / 30);
+  expect(sim.events).toContainEqual({ type: 'burnedOut', item: 'torch', next: weapon });
+  expect(p.weapon).toBe(weapon);
 });

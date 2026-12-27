@@ -1,4 +1,6 @@
 import { NODES, type NodeKind } from '../../data/nodes.ts';
+import { KEPT } from '../../data/enemies.ts';
+import { PLAYER } from '../../data/tuning.ts';
 import type { AreaId } from '../types.ts';
 
 /** Ground types. Stored as bytes, so order matters only within one build: areas are never saved. */
@@ -46,6 +48,38 @@ export function addNode(a: Area, kind: NodeKind, tx: number, ty: number, jx: num
   const j = NODES[kind].radius > 0 ? 0.2 : 0.6;
   a.nodes.push({ tile, kind, x: tx + 0.5 + (jx - 0.5) * j, y: ty + 0.5 + (jy - 0.5) * j, vary });
   return true;
+}
+
+/**
+ * Gaps that the player fits through and a Kept built like a person does not, with a little to spare. A body moves in steps of up to 0.2 m, which
+ * is enough to skip across a gap a centimetre or two too narrow for it.
+ */
+const CRACK = [PLAYER.radius * 2 - 0.04, Math.max(KEPT.watcher.radius, KEPT.caller.radius, KEPT.hollow.radius) * 2 + 0.01] as const;
+
+/**
+ * Shuts such gaps by moving the two things a few centimetres together. Behind one, the player would be out of reach for good. Call when the
+ * map is complete. Only things in tiles that touch at a corner can be that close: side by side they leave no gap, farther apart a wide one.
+ */
+export function shutCracks(a: Area): void {
+  for (let pass = 0, found = true; found && pass < 20; pass++) {
+    found = false;
+    for (const n of a.nodes) {
+      for (const beside of [a.w - 1, a.w + 1]) {
+        const o = a.nodes[a.nodeAt[n.tile + beside] ?? -1];
+        if (!o || !NODES[n.kind].radius || !NODES[o.kind].radius) continue;
+        const d = Math.hypot(o.x - n.x, o.y - n.y);
+        const gap = d - NODES[n.kind].radius - NODES[o.kind].radius;
+        if (gap <= CRACK[0] || gap >= CRACK[1]) continue;
+        found = true;
+        const by = (gap - CRACK[0] + 0.001) / 2 / d;
+        const [dx, dy] = [(o.x - n.x) * by, (o.y - n.y) * by];
+        n.x += dx;
+        n.y += dy;
+        o.x -= dx;
+        o.y -= dy;
+      }
+    }
+  }
 }
 
 /** Ground that can never be stood on. */

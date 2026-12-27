@@ -1,8 +1,9 @@
-import { FISTS, ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
+import { FISTS, ITEMS, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
-import { COMBAT, HARVEST, PICKUP, TARGET } from '../../data/tuning.ts';
-import { angleDiff } from '../move.ts';
+import { COMBAT, DT, HARVEST, PICKUP, PLAYER, TARGET } from '../../data/tuning.ts';
+import { angleDiff, moveBody } from '../move.ts';
 import { fits, has, packSize } from '../pack.ts';
+import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Aim, Drop, Kept, Obstacle, Player } from '../types.ts';
 import { G, heightAt, type Area } from '../world/area.ts';
@@ -13,6 +14,8 @@ interface Common {
   y: number;
   /** Set when a press would only say why this cannot be done. */
   obstacle?: Obstacle;
+  /** Set when a press has already been noted, and will be carried out by itself. */
+  noted?: true;
 }
 export type Target = Common &
   ({ verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind });
@@ -20,9 +23,10 @@ export type Target = Common &
 /**
  * Lower goes first (GAME_DESIGN section 4). `job` is work already begun: only a threat interrupts it. Story and building have their place
  * here before they exist. `landing` is a loose item that cannot be taken for another moment: it holds the button, or a thumb that stays down
- * after a tree falls would be on the next tree before the wood is there. Things that cannot be done come last.
+ * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
+ * press is for the next one. Things that cannot be done come last.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, open: 5, build: 6, harvest: 7, obstacle: 8 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, open: 6, build: 7, harvest: 8, obstacle: 9 };
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
@@ -75,7 +79,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
     const now = aimAt(target)!;
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
-    if (p.striking && rank > RANK.landing) return;
+    if (p.striking && rank > RANK.noted) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
     const score = first * 100 + dist + off * TARGET.facing - (kept ? TARGET.keep : 0);
@@ -90,12 +94,38 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
 function threats(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   const w = weaponStats(readyWeapon(p));
-  const reach = w.reach + COMBAT.aimSlack;
-  const lands = w.ranged ? canShoot : canHit;
+  // An enemy that the button is on may be a little farther, so what it lights up for first is that much nearer: the blow lands either way.
+  const reach = w.reach + (w.ranged ? COMBAT.aimSlack : COMBAT.touch + COMBAT.lunge - TARGET.lingerFoe);
   for (const foe of sim.state.kept) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
-    if (foe.area !== p.area || foe.mode === 'down' || d > reach + TARGET.lingerFoe || !lands(sim, sim.area, p, foe)) continue;
+    if (foe.area !== p.area || foe.mode === 'down' || d > reach + TARGET.lingerFoe || !(w.ranged ? canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
     offer(RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
+  }
+}
+
+/** How far the step in carries in one tick. The quickest swing still gets all of it. */
+const STRIDE = COMBAT.lunge / Math.ceil((FISTS.swing * COMBAT.hitAt) / DT);
+
+/** Where the step in of a blow takes the player in one tick, or null if they are near enough. */
+export function stride(sim: Sim, p: Player, foe: Point, w: ToolStats): Player | null {
+  const d = Math.hypot(foe.x - p.x, foe.y - p.y);
+  const by = Math.min(d - w.reach - COMBAT.stepTo, STRIDE);
+  if (by < 1e-3) return null;
+  const at = { ...p };
+  return moveBody(sim, sim.area, at, ((foe.x - p.x) / d) * by, ((foe.y - p.y) / d) * by, PLAYER.radius) > 1e-3 ? at : null;
+}
+
+/**
+ * Whether a blow lands on someone who stands still, with the step in that goes with it. A rock or bush can be in the way of the step alone.
+ * The enemy has to be in the open all the way, because the swing loses its aim as soon as something hides them.
+ */
+export function lands(sim: Sim, p: Player, foe: Point, w: ToolStats): boolean {
+  let at = p;
+  for (let left: number = COMBAT.lunge; ; left -= STRIDE) {
+    if (!canHit(sim, sim.area, at, foe)) return false;
+    const next = left > 1e-6 && stride(sim, at, foe, w);
+    if (!next) return Math.hypot(foe.x - at.x, foe.y - at.y) <= w.reach + COMBAT.touch;
+    at = next;
   }
 }
 
@@ -104,10 +134,17 @@ function looseItems(sim: Sim, offer: Offer): void {
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
     if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim.area, p, drop)) continue;
-    const full = !fits(p.pack, packSize(p), drop.item, drop.wear);
-    offer(drop.delay > 0 ? RANK.landing : RANK.pickup, d, d - PICKUP.buttonRadius, { verb: 'pickup', x: drop.x, y: drop.y, drop, ...(full && { obstacle: 'bagFull' }) });
+    const full = noRoom(p, drop);
+    offer(drop.wanted ? RANK.noted : drop.delay > 0 ? RANK.landing : RANK.pickup, d, d - PICKUP.buttonRadius, {
+      verb: 'pickup', x: drop.x, y: drop.y, drop, ...(full ? { obstacle: 'bagFull' } : drop.wanted && { noted: true }),
+    });
   }
 }
+
+const noRoom = (p: Player, d: Drop) => !fits(p.pack, packSize(p), d.item, d.wear);
+
+/** What lies in reach and has to stay there, because the bag is full. */
+export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => d.area === sim.area.id && noRoom(sim.state.player, d) && atHand(sim, d.x, d.y));
 
 function nodes(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
@@ -129,13 +166,8 @@ function nodes(sim: Sim, offer: Offer): void {
   }
 }
 
-interface Spot {
-  x: number;
-  y: number;
-}
-
 /** Walks a straight line in short steps. False as soon as one of them is refused. */
-function along(a: Area, from: Spot, to: Spot, ok: (x: number, y: number, rise: number) => boolean): boolean {
+function along(a: Area, from: Point, to: Point, ok: (x: number, y: number, rise: number) => boolean): boolean {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.25));
   let last = heightAt(a, Math.floor(from.x), Math.floor(from.y));
   for (let i = 1; i <= steps; i++) {
@@ -151,7 +183,7 @@ function along(a: Area, from: Spot, to: Spot, ok: (x: number, y: number, rise: n
 const wallAt = (a: Area, x: number, y: number) => a.ground[Math.floor(y) * a.w + Math.floor(x)] === G.wall;
 
 /** Whether the player could put a hand on it: up to a waist-high ledge, but not a taller one, and not through a wall. */
-function inArmsWay(a: Area, from: Spot, to: Spot): boolean {
+function inArmsWay(a: Area, from: Point, to: Point): boolean {
   const start = heightAt(a, Math.floor(from.x), Math.floor(from.y));
   let h = start;
   return along(a, from, to, (x, y, rise) => Math.abs((h += rise) - start) <= HARVEST.rise && !wallAt(a, x, y));
@@ -164,7 +196,7 @@ export function atHand(sim: Sim, x: number, y: number): boolean {
 }
 
 /** Whether an arrow would get there. The rules are those of `stepArrows`: it clears a small rise, any drop, and nothing solid. */
-function canShoot(sim: Sim, a: Area, from: Spot, to: Spot): boolean {
+function canShoot(sim: Sim, a: Area, from: Point, to: Point): boolean {
   return along(a, from, to, (x, y, rise) => {
     const n = sim.nodeOn(a, Math.floor(y) * a.w + Math.floor(x));
     return rise <= 2 && !wallAt(a, x, y) && !(n && Math.hypot(n.x - x, n.y - y) < NODES[n.kind].radius);

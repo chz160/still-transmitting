@@ -1,9 +1,25 @@
-import { Color, MeshLambertMaterial, Vector3, Vector4, type Material } from 'three';
+import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambertMaterial, RGBAFormat, Vector2, Vector3, Vector4, type Material } from 'three';
+import { LIGHT_RANGE, LIGHTS } from '../data/light.ts';
 import { KEPT_AI } from '../data/tuning.ts';
+import type { Lamp } from '../sim/systems/light.ts';
 
-export const MAX_LIGHTS = 8;
+/** The lamp maps: texels along a side, and metres to a texel. */
+const MAP = 96;
+const TEXEL = 0.4;
+/** How far the player gets from the middle of the maps before they are drawn anew. */
+const ROOM = (MAP * TEXEL) / 2 - LIGHT_RANGE - TEXEL;
 /** As many as may attack at once. */
 const MAX_FOES = KEPT_AI.maxAttackers;
+
+const lampMap = () => {
+  const t = new DataTexture(new Uint16Array(MAP * MAP * 4), MAP, MAP, RGBAFormat, HalfFloatType);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+};
+
+/** The usual reach of a standing lamp. Only decides how quickly its light fades with height. */
+const REACH = (LIGHTS.campfire.radius + LIGHTS.standingTorch.radius) / 2;
 
 /** Values shared by every world material. Written once a frame by the engine. */
 export const uniforms = {
@@ -14,14 +30,92 @@ export const uniforms = {
   /** How completely. At night a trace of the outlines is left, and more of them at dusk and dawn. */
   uVeil: { value: 1 },
   uFog: { value: new Color(0x9fb4b8) },
-  /** xyz position, w reach on the ground. */
-  uLights: { value: Array.from({ length: MAX_LIGHTS }, () => new Vector4(0, 0, 0, 0)) },
-  uLightColors: { value: Array.from({ length: MAX_LIGHTS }, () => new Color(0, 0, 0)) },
-  uLightCount: { value: 0 },
+  /** The light that the player sees by: xyz position, w reach on the ground. */
+  uOwn: { value: new Vector4(0, 0, 0, 0) },
+  uOwnColor: { value: new Color(0, 0, 0) },
+  /** Every lamp that stands about, see `LampMaps`. */
+  uLampGlow: { value: lampMap() },
+  uLampFrom: { value: lampMap() },
+  /** xy the corner of the maps in the world, z one over their size. */
+  uLampAt: { value: new Vector3() },
+  /** x how bright the lamps are, 0 for none; y how much they flicker. */
+  uLampPower: { value: new Vector2() },
   /** Player's position in camera space; w is the feet height in the world. */
   uCut: { value: new Vector4(0, 0, -1e6, 0) },
   /** Kept about to strike: where their feet are in the world, and the size of the opening around them (0 for none). */
   uFoes: { value: Array.from({ length: MAX_FOES }, () => new Vector4(0, 0, 0, 0)) },
+};
+
+/**
+ * Draws all the lamps around the player into two small maps of the ground, so that the shader looks a place up instead of asking lamp after
+ * lamp. Twenty torches cost as much as one, none is ever left out, and the picture agrees with `isLit` about every place.
+ *
+ * `glow` holds the colour that falls there and, in alpha, how far the dark is pushed back. `from` holds the mean place of the lamps that it
+ * comes from, for the side of a block that faces them: distance along x, height, distance along z, all times the weight in w.
+ */
+export class LampMaps {
+  private drawn: Lamp[] = [];
+  private x = NaN;
+  private z = NaN;
+  private glow = new Float32Array(MAP * MAP * 4);
+  private from = new Float32Array(MAP * MAP * 4);
+
+  /** Draws them anew if other lamps burn now or the player has come near the edge. `floor` is the height of the ground at a point. */
+  update(lamps: readonly Lamp[], x: number, z: number, floor: (x: number, z: number) => number): void {
+    const same = lamps.length === this.drawn.length && lamps.every((l) => this.drawn.some((d) => d.x === l.x && d.y === l.y && d.kind === l.kind && d.area === l.area));
+    if (same && (!lamps.length || Math.max(Math.abs(x - this.x), Math.abs(z - this.z)) < ROOM)) return;
+    this.drawn = lamps.map((l) => ({ ...l }));
+    this.x = x;
+    this.z = z;
+    this.glow.fill(0);
+    this.from.fill(0);
+    // Texels keep their places in the world, or the light would shift a little every time.
+    const left = Math.round(x / TEXEL) - MAP / 2;
+    const top = Math.round(z / TEXEL) - MAP / 2;
+    for (const l of lamps) this.add(l, floor(l.x, l.y), left, top);
+    for (const [map, values] of [[uniforms.uLampGlow.value, this.glow], [uniforms.uLampFrom.value, this.from]] as const) {
+      const data = map.image.data as unknown as Uint16Array;
+      for (let i = 0; i < data.length; i++) data[i] = values[i] ? DataUtils.toHalfFloat(values[i]!) : 0;
+      map.needsUpdate = true;
+    }
+    uniforms.uLampAt.value.set(left * TEXEL, top * TEXEL, 1 / (MAP * TEXEL));
+  }
+
+  private add(l: Lamp, ground: number, left: number, top: number): void {
+    const { radius, color, power, height } = LIGHTS[l.kind];
+    tint.setHex(color).multiplyScalar(power);
+    // The outermost texels stay dark, because everything beyond the maps gets their light.
+    const cells = (at: number, corner: number) => [Math.max(1, Math.floor((at - radius) / TEXEL) - corner), Math.min(MAP - 2, Math.ceil((at + radius) / TEXEL) - corner)] as const;
+    const [i0, i1] = cells(l.x, left);
+    const [j0, j1] = cells(l.y, top);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const dx = l.x - (left + i + 0.5) * TEXEL;
+        const dz = l.y - (top + j + 0.5) * TEXEL;
+        // Reach counts along the ground only, as in the sim, so that a step up or down does not change what is lit.
+        const d = Math.hypot(dx, dz) / radius;
+        if (d >= 1) continue;
+        const edge = softEdge(d);
+        const here = edge * (1 - 0.75 * d);
+        const at = (j * MAP + i) * 4;
+        this.glow[at]! += tint.r * here;
+        this.glow[at + 1]! += tint.g * here;
+        this.glow[at + 2]! += tint.b * here;
+        this.glow[at + 3] = Math.max(this.glow[at + 3]!, edge);
+        this.from[at]! += dx * here;
+        this.from[at + 1]! += (ground + height) * here;
+        this.from[at + 2]! += dz * here;
+        this.from[at + 3]! += here;
+      }
+    }
+  }
+}
+
+const tint = new Color();
+/** The same soft edge as `smoothstep(1.0, 0.6, d)` in the shader. */
+const softEdge = (d: number) => {
+  const t = Math.min(1, (1 - d) / 0.4);
+  return t * t * (3 - 2 * t);
 };
 
 /** People stay a little brighter than the shade that they stand in, so that they can be picked out under the trees. */
@@ -91,14 +185,22 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         uniform float uSight;
         uniform float uVeil;
         uniform vec3 uFog;
-        uniform vec4 uLights[${MAX_LIGHTS}];
-        uniform vec3 uLightColors[${MAX_LIGHTS}];
-        uniform int uLightCount;
+        uniform vec4 uOwn;
+        uniform vec3 uOwnColor;
+        uniform highp sampler2D uLampGlow;
+        uniform highp sampler2D uLampFrom;
+        uniform vec3 uLampAt;
+        uniform vec2 uLampPower;
         uniform vec4 uCut;
         uniform vec4 uFoes[${MAX_FOES}];
         varying float vGlow;
         varying vec3 vWorld;
         varying vec3 vWorldNormal;
+        /** How strongly a light shines on a face, by the way to it and its reach. */
+        float falls(vec3 to, float reach) {
+          float high = to.y / (reach * 0.9);
+          return (0.45 + 0.55 * max(0.0, dot(normalize(vWorldNormal), normalize(to)))) / (1.0 + high * high);
+        }
         float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
         ${cut === 'none' ? '' : STAYS(cut)}`,
       )
@@ -116,19 +218,27 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
       .replace(
         '#include <opaque_fragment>',
         `{
-          vec3 n = normalize(vWorldNormal);
           vec3 extra = vec3(0.0);
           float dark = 1.0;
-          for (int i = 0; i < ${MAX_LIGHTS}; i++) {
-            if (i >= uLightCount) break;
-            vec3 to = uLights[i].xyz - vWorld;
-            // Reach counts along the ground only, as in the sim, so that a step up or down does not change what is lit.
-            float d = length(to.xz) / max(uLights[i].w, 0.001);
-            if (d >= 1.0) continue;
+          vec3 to = uOwn.xyz - vWorld;
+          float d = length(to.xz) / max(uOwn.w, 0.001);
+          if (d < 1.0) {
             float edge = smoothstep(1.0, 0.6, d);
-            dark = min(dark, 1.0 - edge);
-            float high = to.y / (uLights[i].w * 0.9);
-            extra += uLightColors[i] * edge * (1.0 - 0.75 * d) / (1.0 + high * high) * (0.45 + 0.55 * max(0.0, dot(n, normalize(to))));
+            dark = 1.0 - edge;
+            extra = uOwnColor * edge * (1.0 - 0.75 * d) * falls(to, uOwn.w);
+          }
+          if (uLampPower.x > 0.0) {
+            vec2 at = (vWorld.xz - uLampAt.xy) * uLampAt.z;
+            vec4 glow = texture2D(uLampGlow, at);
+            if (glow.a > 0.0) {
+              vec4 from = texture2D(uLampFrom, at);
+              to = from.xyz / max(from.w, 1e-4) - vec3(0.0, vWorld.y, 0.0);
+              // Lamps apart from each other waver apart from each other.
+              float turn = dot(vWorld.xz + to.xz, vec2(0.9, 0.7));
+              float waver = 0.6 * sin(uTime * 9.1 + turn) + 0.4 * sin(uTime * 23.7 + turn * 2.3);
+              dark = min(dark, 1.0 - glow.a);
+              extra += glow.rgb * uLampPower.x * (1.0 + uLampPower.y * waver) * falls(to, ${REACH.toFixed(1)});
+            }
           }
           ${cut === 'scene' || cut === 'ground' ? '' : LIFT}
           outgoingLight += diffuseColor.rgb * extra;

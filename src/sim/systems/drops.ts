@@ -37,11 +37,15 @@ export function collect(sim: Sim, d: Drop): boolean {
   return true;
 }
 
-/** Walking over a loose item picks it up. */
+/** Walking over a loose item picks it up, and so does a press while it was still in the air, wherever the player has gone since. */
 export function stepDrops(sim: Sim): void {
   const p = sim.state.player;
   for (const d of [...sim.state.drops]) {
-    if (d.delay > 0) d.delay = Math.max(0, d.delay - DT);
-    else if (d.area === p.area && Math.hypot(d.x - p.x, d.y - p.y) < PICKUP.autoRadius) collect(sim, d);
+    if (d.delay > 0) {
+      d.delay = Math.max(0, d.delay - DT);
+      if (d.delay > 0 || !d.wanted) continue;
+      delete d.wanted;
+      if (d.area === p.area && !collect(sim, d)) sim.emit({ type: 'refused', why: 'bagFull' });
+    } else if (d.area === p.area && Math.hypot(d.x - p.x, d.y - p.y) < PICKUP.autoRadius) collect(sim, d);
   }
 }

@@ -227,3 +227,137 @@ test('lighting a torch opens up the dark within a second, and it says so when it
   expect(said).toContain('Your torch burned out');
   expect(await page.evaluate(() => window.__game.sim.state.player.weapon)).toBeNull();
 });
+
+test('a spent torch is heard, and the message names what is in the hand now', async ({ page }) => {
+  await start(page);
+  const burn = (pack: string[]) =>
+    page.evaluate((items) => {
+      const g = window.__game;
+      const log = (g as unknown as { sound: { log: string[] } }).sound.log;
+      const p = g.sim.state.player;
+      g.engine.render = () => {};
+      document.querySelector('.toasts')!.replaceChildren();
+      p.pack = [{ item: 'torch', n: 1, wear: 0.01 }, ...items.map((item) => ({ item, n: 1 }))] as typeof p.pack;
+      p.weapon = 'torch';
+      const from = log.length;
+      g.mode = 'playing';
+      window.__frames(4);
+      return { text: [...document.querySelectorAll('.toast')].map((t) => t.textContent), heard: log.slice(from).filter((s) => s === 'fizzle').length, weapon: p.weapon };
+    }, pack);
+  expect(await burn(['club', 'spear'])).toEqual({ text: ['Your torch burned out. Spear in hand'], heard: 1, weapon: 'spear' });
+  expect(await burn(['torch', 'club'])).toEqual({ text: ['Your torch burned out. Next one lit'], heard: 1, weapon: 'torch' });
+  expect(await burn([])).toEqual({ text: ['Your torch burned out'], heard: 1, weapon: null });
+});
+
+/** Lamps in a ring around a spot 1.8 m from where the player starts, so that on the way there every one becomes the nearest or the farthest. */
+const RINGS = [1, 8, 9, 20];
+
+test('any number of lamps lights what the rules call lit, and nothing pops as the player walks', async ({ page }) => {
+  test.setTimeout(240_000);
+  await start(page);
+  for (const n of RINGS) {
+    const seen = await page.evaluate((n) => {
+      const { engine, sim } = window.__game;
+      const parts = engine as unknown as { props: { group: { visible: boolean } }; actors: { visible: boolean } };
+      parts.props.group.visible = parts.actors.visible = false;
+      const a = sim.area;
+      const p = sim.state.player;
+      const [x0, y0] = [30.5, 40.5];
+      window.scene(190, 'nothing');
+      const day = window.grab();
+      window.scene(400, 'nothing', Array<'standingTorch'>(n).fill('standingTorch'));
+      sim.lamps.forEach((l, i) => {
+        // Two rings, so that twenty do not all shine on the same ground.
+        const r = i < 10 ? 5 : 8;
+        l.x = x0 + 1.8 + Math.cos(i * 0.7) * r;
+        l.y = y0 + Math.sin(i * 0.7) * r;
+      });
+      engine.render(1, 0, null);
+      const night = window.grab();
+      // Every half metre of ground: lit in the picture or not, and what the rules say. The soft edge itself is left out.
+      const wrong: string[] = [];
+      const count = { lit: 0, dark: 0 };
+      for (let y = y0 - 14; y < y0 + 14; y += 0.5) {
+        for (let x = x0 - 14; x < x0 + 14; x += 0.5) {
+          const h = a.height[Math.floor(y) * a.w + Math.floor(x)];
+          if (!h || h < 2) continue;
+          const at = engine.camera.position.clone().set(x, h / 2, y).project(engine.camera);
+          if (Math.abs(at.x) > 0.98 || Math.abs(at.y) > 0.98) continue;
+          const part = Math.min(...sim.lamps.map((l) => Math.hypot(l.x - x, l.y - y) / 6), Math.hypot(p.x - x, p.y - y) / 4);
+          if (part > 0.8 && part < 1.03) continue;
+          const px = (Math.floor(((1 - at.y) / 2) * night.h) * night.w + Math.floor(((at.x + 1) / 2) * night.w)) * 4;
+          const light = window.lum(night, px) / (window.lum(day, px) + 0.01);
+          const rule = part < 1;
+          count[rule ? 'lit' : 'dark']++;
+          // A ledge in front can hide the point, so one odd pixel says nothing; many do.
+          if (light > 0.025 !== rule) wrong.push(`${x},${y}: ${light.toFixed(3)}`);
+        }
+      }
+      // On in steps of 5 cm with the camera held, past where all are equally far and past where the lamp maps are drawn anew.
+      let most = 0;
+      let last: Shot | null = null;
+      for (let i = 0; i < 12; i++) {
+        p.x = p.prevX = x0 + 1.5 + i * 0.05;
+        const now = window.grab();
+        if (last) {
+          let changed = 0;
+          for (let k = 0; k < now.data.length; k += 4) if ([0, 1, 2].reduce((s, c) => s + Math.abs(now.data[k + c]! - last!.data[k + c]!), 0) > 24) changed++;
+          most = Math.max(most, changed / (now.data.length / 4));
+        }
+        last = now;
+      }
+      return { wrong, count, most };
+    }, n);
+    console.log(`${n} lamps: ${seen.count.lit} places lit, ${seen.count.dark} dark, ${seen.wrong.length} wrong ${seen.wrong.slice(0, 4).join(' ')}; most in one step ${(seen.most * 100).toFixed(3)}%`);
+    expect(seen.count.lit, `${n} lamps`).toBeGreaterThan(100);
+    expect(seen.wrong.length / (seen.count.lit + seen.count.dark), `${n} lamps`).toBeLessThan(0.02);
+    expect(seen.most, `${n} lamps`).toBeLessThan(0.001);
+  }
+});
+
+test('by day the shadows keep still while the player does, and never jump', async ({ page }) => {
+  test.setTimeout(240_000);
+  await start(page);
+  const seen = await page.evaluate(() => {
+    const { engine, sim } = window.__game;
+    const p = sim.state.player;
+    const env = (engine as unknown as { env: { sunTurn: number } }).env;
+    const changed = (a: Shot, b: Shot, by: number) => {
+      let n = 0;
+      for (let k = 0; k < a.data.length; k += 4) if ([0, 1, 2].reduce((s, c) => s + Math.abs(a.data[k + c]! - b.data[k + c]!), 0) > by) n++;
+      return n;
+    };
+    window.scene(120, 'nothing');
+    const first = window.grab();
+    const turn = env.sunTurn;
+    let last = first;
+    const ticks = Array.from({ length: 8 }, () => {
+      sim.state.tick++;
+      const now = window.grab();
+      const n = changed(last, now, 12);
+      last = now;
+      return n;
+    });
+    // Twenty seconds in all, a second at a time. The colours of the day may drift.
+    for (let i = 0; i < 20; i++) {
+      sim.state.tick += 30;
+      engine.render(1, 0, null);
+    }
+    const stood = window.grab();
+    const later = changed(first, stood, 30);
+    const kept = env.sunTurn === turn;
+    // The first step after that: the shadows go on, but not all at once.
+    p.x = p.prevX = p.x + 0.05;
+    const actors = (engine as unknown as { actors: { visible: boolean } }).actors;
+    const step = window.grab();
+    actors.visible = false;
+    const [a, moved] = [window.grab(), env.sunTurn !== turn];
+    p.x = p.prevX = p.x + 0.05;
+    return { ticks, later, kept, moved, step: changed(a, window.grab(), 24) / (a.data.length / 4), size: step.data.length / 4 };
+  });
+  console.log(JSON.stringify(seen));
+  expect(Math.max(...seen.ticks)).toBeLessThan(20);
+  expect(seen.later).toBeLessThan(200);
+  expect([seen.kept, seen.moved]).toEqual([true, true]);
+  expect(seen.step).toBeLessThan(0.003);
+});
