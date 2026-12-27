@@ -5,10 +5,9 @@ import { NODES } from '../data/nodes.ts';
 import type { Target } from '../sim/systems/context.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
-import { angleDiff } from '../sim/move.ts';
 import { heightAt } from '../sim/world/area.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
-import { ELEVATION, worldToScreen } from './direction.ts';
+import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { DAY, type Environment } from './environment.ts';
 import { blockMaterial, uniforms } from './lighting.ts';
@@ -20,8 +19,6 @@ import { TerrainView } from './terrain.ts';
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
 const DISTANCE = 60;
-/** Seconds for a quarter turn. */
-const TURN_TIME = 0.34;
 
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
@@ -51,10 +48,8 @@ export class Engine {
   readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
   env: Environment = DAY;
   lost = false;
-  /** Quarter turns. The drawn angle swings toward it from where it was. */
-  private turn = 0;
-  private yaw = Math.PI / 4;
-  private swing = { from: Math.PI / 4, t: 1 };
+  private swing = new Swing();
+  private yaw = this.swing.yaw;
   private focus = new Vector3();
   private shake = 0;
   private bump = { x: 0, y: 0 };
@@ -110,13 +105,11 @@ export class Engine {
 
   /** Current direction from the player to the camera, for turning stick movement into map movement. */
   get cameraYaw(): number {
-    return Math.PI / 4 + (this.turn * Math.PI) / 2;
+    return this.swing.target;
   }
 
   rotate(by: 1 | -1): void {
-    this.turn += by;
-    this.swing.from = this.yaw;
-    this.swing.t = 0;
+    this.swing.turn(by);
   }
 
   setSim(sim: Sim): void {
@@ -234,10 +227,7 @@ export class Engine {
     this.focus.x += (at.x + (p.vx / 5) * ahead - this.focus.x) * k;
     this.focus.z += (at.z + (p.vy / 5) * ahead - this.focus.z) * k;
     this.focus.y += (at.y + 0.7 - this.focus.y) * (1 - Math.exp(-dt * 5));
-    const w = this.swing;
-    w.t = Math.min(1, w.t + dt / TURN_TIME);
-    // Starts and ends gently, so that the eye can follow where everything goes.
-    this.yaw = w.from + angleDiff(this.cameraYaw, w.from) * w.t * w.t * (3 - 2 * w.t);
+    this.yaw = this.swing.step(dt);
     this.bump.x *= Math.exp(-dt * 13);
     this.bump.y *= Math.exp(-dt * 13);
     this.shake = Math.max(0, this.shake - dt);
@@ -307,6 +297,20 @@ export class Engine {
     const c = uniforms.uCut.value;
     const v = this.middle.set(at.x, at.y + 0.85, at.z).applyMatrix4(this.camera.matrixWorldInverse);
     c.set(v.x, v.y, v.z, at.y);
+    this.uncover();
+  }
+
+  /** Opens the view onto the Kept that are raising an arm, most open first. */
+  private uncover(): void {
+    const slots = uniforms.uFoes.value;
+    for (const s of slots) s.w = 0;
+    for (const v of this.kept.values()) {
+      let least = slots[0]!;
+      for (const s of slots) if (s.w < least.w) least = s;
+      if (v.open <= least.w) continue;
+      const { x, y, z } = v.group.position;
+      least.set(x, y, z, v.open);
+    }
   }
 
   private syncKept(sim: Sim, alpha: number, dt: number): void {

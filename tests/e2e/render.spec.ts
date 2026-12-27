@@ -5,25 +5,31 @@ const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<
 
 /** The parts of the preview build's debug hook that these tests use. Private members are fair game here: the tests pose exact scenes. */
 interface Node { kind: string; x: number; y: number; tile: number }
+interface Kept { id: number; type: string; x: number; y: number; prevX: number; prevY: number; facing: number; mode: string; t: number; until: number }
+interface Person { group: { visible: boolean }; figure: { bones: { rotation: { x: number } }[] } }
 interface Hook {
   play(): void;
   mode: string;
   sim: {
     area: { w: number; h: number; height: Int8Array; ground: Uint8Array; nodes: Node[]; nodeAt: Int32Array };
-    state: { player: { x: number; y: number; prevX: number; prevY: number; facing: number }; kept: object[] };
+    events: object[];
+    state: { player: { x: number; y: number; prevX: number; prevY: number; facing: number; hp: number }; kept: Kept[] };
+    step(input: object): void;
   };
   engine: {
     cameraYaw: number;
     yaw: number;
-    turn: number;
-    swing: { from: number; t: number };
+    swing: { jump(quarters: number): void };
+    player: Person;
+    kept: Map<number, Person>;
+    onEvents(events: object[]): void;
     dirty: boolean;
     settings: { quality: number };
     stats: { calls: number; triangles: number; textureBytes: number };
     focus: { set(x: number, y: number, z: number): void };
     terrain: { group: { visible: boolean }; update(...a: unknown[]): boolean; mat: object };
-    props: { group: { visible: boolean }; mat: object };
-    renderer: { properties: { get(m: object): { uniforms: { uCut: { value: { z: number } } } } }; domElement: HTMLCanvasElement };
+    props: { group: { visible: boolean; removeFromParent(): void }; mat: object };
+    renderer: { properties: { get(m: object): { uniforms: { uCut: { value: { z: number } }; uFoes: { value: { w: number }[] } } } }; domElement: HTMLCanvasElement };
     light(at: object): void;
     applyQuality(): void;
     rotate(by: 1 | -1): void;
@@ -34,8 +40,10 @@ declare global {
   interface Window {
     __game: Hook;
     pose(x: number, y: number, turn: number): void;
-    /** Share of the player's outline that is really drawn, and how much of the area around them is bare background. */
-    look(cutAway: boolean): { visible: number; sky: number };
+    /** Puts the Watcher somewhere around the player, by steps to the right on the screen and toward the camera. */
+    enemy(right: number, near: number, mode: string): void;
+    /** Share of someone's outline that is really drawn, and how much of the area around the player is bare background. */
+    look(cutAway: boolean, who?: 'player' | 'kept'): { visible: number; sky: number };
   }
 }
 
@@ -47,20 +55,33 @@ async function hold(page: Page, quality: number): Promise<void> {
     const g = window.__game;
     const e = g.engine;
     g.mode = 'paused';
-    g.sim.state.kept.length = 0;
+    const foe = g.sim.state.kept.pop()!;
     e.settings.quality = q;
     e.applyQuality();
     window.pose = (x, y, turn) => {
       const a = g.sim.area;
       Object.assign(g.sim.state.player, { x, y, prevX: x, prevY: y, facing: 0.6 });
-      e.turn = turn;
-      e.swing = { from: Math.PI / 4 + (turn * Math.PI) / 2, t: 1 };
+      e.swing.jump(turn);
       e.terrain.update(a, x, y, 23, true);
       e.dirty = true;
       e.focus.set(x, a.height[Math.floor(y) * a.w + Math.floor(x)]! / 2 + 0.7, y);
-      // The first settles the figure onto the ground, the second draws it there.
+      g.sim.state.kept.length = 0;
+      settle();
+    };
+    // The first settles the figure onto the ground, the second draws it there.
+    const settle = () => {
       e.render(1, 1, null);
       e.render(1, 0, null);
+    };
+    window.enemy = (right, near, mode) => {
+      const p = g.sim.state.player;
+      const s = Math.sin(e.cameraYaw);
+      const c = Math.cos(e.cameraYaw);
+      const x = p.x + right * c + near * s;
+      const y = p.y - right * s + near * c;
+      Object.assign(foe, { x, y, prevX: x, prevY: y, facing: Math.atan2(p.y - y, p.x - x), mode, t: 0.3 });
+      g.sim.state.kept = [foe];
+      settle();
     };
     const light = e.light.bind(e);
     let cut = true;
@@ -69,21 +90,29 @@ async function hold(page: Page, quality: number): Promise<void> {
       if (cut) return;
       const u = e.renderer.properties.get(e.terrain.mat).uniforms;
       u.uCut.value.z = 1e6;
+      for (const v of u.uFoes.value) v.w = 0;
     };
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    const SIZE = 130;
+    const SIZE = 150;
     const grab = () => {
       e.render(1, 0, null);
       const src = e.renderer.domElement;
       canvas.width = canvas.height = SIZE;
-      ctx.drawImage(src, (src.width - SIZE) / 2, (src.height - SIZE) / 2, SIZE, SIZE, 0, 0, SIZE, SIZE);
+      // Whole pixels, or the copy would blend each one with its neighbours.
+      ctx.drawImage(src, (src.width - SIZE) >> 1, (src.height - SIZE) >> 1, SIZE, SIZE, 0, 0, SIZE, SIZE);
       return ctx.getImageData(0, 0, SIZE, SIZE).data;
     };
-    window.look = (cutAway) => {
+    window.look = (cutAway, who = 'player') => {
+      const [k] = e.kept.values();
+      const other = who === 'player' ? k : e.player;
+      // Uncut, so that a Kept is whole here even where it covers the player.
+      cut = false;
       e.terrain.group.visible = e.props.group.visible = false;
+      if (other) other.group.visible = false;
       const alone = grab();
       e.terrain.group.visible = e.props.group.visible = true;
+      if (other) other.group.visible = true;
       cut = cutAway;
       const scene = grab();
       cut = true;
@@ -132,6 +161,26 @@ test('the camera turns a quarter at a time, smoothly, around the player', async 
   expect(steps.filter((s) => s > 0.01).length).toBeGreaterThan(12);
   expect(turned.yaws.at(-1)).toBeCloseTo(turned.target, 3);
   expect(turned.seen).toBeGreaterThan(0.85);
+});
+
+test('three quick taps turn the camera three quarters of the way round, never backwards', async ({ page }) => {
+  await hold(page, 0);
+  const turned = await page.evaluate(() => {
+    const e = window.__game.engine;
+    const p = window.__game.sim.state.player;
+    window.pose(p.x, p.y, 0);
+    const from = e.yaw;
+    const yaws = [from];
+    for (let i = 0; i < 70; i++) {
+      if (i < 24 && i % 8 === 0) e.rotate(1);
+      e.render(1, 1 / 60, null);
+      yaws.push(e.yaw);
+    }
+    return { from, target: e.cameraYaw, yaws };
+  });
+  expect(turned.target - turned.from).toBeCloseTo(Math.PI * 1.5);
+  expect(turned.yaws.at(-1)).toBeCloseTo(turned.target, 3);
+  expect(Math.min(...turned.yaws.slice(1).map((y, i) => y - turned.yaws[i]!))).toBeGreaterThanOrEqual(-1e-6);
 });
 
 test('the turn button turns the camera', async ({ page }) => {
@@ -192,6 +241,105 @@ for (const what of ['tree', 'cliff'] as const) {
     }
   });
 }
+
+test('a Kept in front of the player hides neither of them', async ({ page }) => {
+  await hold(page, 0);
+  const seen = await page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const a = sim.area;
+    // Level ground with nothing on it, so that only the two people can cover each other.
+    engine.props.group.removeFromParent();
+    const level = (x: number, y: number) => {
+      const h = a.height[y * a.w + x]!;
+      for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (h < 2 || a.height[(y + j) * a.w + x + i] !== h) return false;
+      return true;
+    };
+    const free: [number, number][] = [];
+    for (let y = 6; y < a.h - 6; y++) for (let x = 6; x < a.w - 6; x++) if (level(x, y)) free.push([x + 0.5, y + 0.5]);
+    const [x, y] = free[Math.floor(free.length / 2)]!;
+    return [0, 1, 2, 3].flatMap((turn) =>
+      (['circle', 'strike'] as const).flatMap((mode) =>
+        ([[0, 0.7], [0, 1.2], [0.45, 0.9], [-0.45, 0.9], [1.1, 0.8]] as const).map(([right, near]) => {
+          window.pose(x, y, turn);
+          window.enemy(right, near, mode);
+          return { turn, mode, right, near, player: window.look(true).visible, kept: window.look(true, 'kept').visible, uncut: window.look(false).visible };
+        }),
+      ),
+    );
+  });
+  for (const s of seen) {
+    const where = `${s.mode}, ${s.right} right, ${s.near} nearer, direction ${s.turn}`;
+    const aside = Math.abs(s.right) > 1;
+    // The player's own head and shoulders stay clear, and the rest shows through. Most of the Kept is always there.
+    expect(s.player, where).toBeGreaterThan(aside ? 0.9 : 0.35);
+    expect(s.kept, where).toBeGreaterThan(aside ? 0.9 : 0.7);
+    if (s.uncut < 0.5) expect(s.player, where).toBeGreaterThan(s.uncut + 0.1);
+  }
+});
+
+test('a tree does not hide a Kept that is about to strike', async ({ page }) => {
+  await hold(page, 0);
+  for (let turn = 0; turn < 4; turn++) {
+    let covered = 1;
+    for (const [x, y] of await spots(page, 'tree', turn)) {
+      const seen = await page.evaluate(([x, y, turn]) => {
+        // The Kept is right behind the tree. The player is beside it, too far for their own opening to help.
+        const yaw = Math.PI / 4 + (turn * Math.PI) / 2;
+        const px = x - 1.5 * Math.cos(yaw);
+        const py = y + 1.5 * Math.sin(yaw);
+        const a = window.__game.sim.area;
+        const h = (x: number, y: number) => a.height[Math.floor(y) * a.w + Math.floor(x)];
+        if (h(px, py) !== h(x, y)) return null;
+        window.pose(px, py, turn);
+        window.enemy(1.5, 0, 'circle');
+        const before = window.look(true, 'kept');
+        window.enemy(1.5, 0, 'strike');
+        return { before, strike: window.look(true, 'kept') };
+      }, [x, y, turn] as const);
+      if (!seen) continue;
+      const where = `tree at ${x.toFixed(1)}, ${y.toFixed(1)}, direction ${turn}`;
+      // The ground is not opened here, so a ledge may still cover the shins. The raised arms are what counts.
+      expect(seen.strike.visible, where).toBeGreaterThan(0.8);
+      expect(seen.strike.sky, where).toBeLessThan(0.002);
+      covered = Math.min(covered, seen.before.visible);
+    }
+    expect(covered, `most covered Kept, direction ${turn}`).toBeLessThan(0.5);
+  }
+});
+
+test('people move as the game says: they walk, wind up, and rock back when hit', async ({ page }) => {
+  await hold(page, 0);
+  const seen = await page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const p = sim.state.player;
+    window.pose(p.x, p.y, 0);
+    window.enemy(0, 5, 'charge');
+    const foe = sim.state.kept[0]!;
+    Object.assign(foe, { until: 9, t: 0 });
+    const turnOf = (b: Person, bone: number) => b.figure.bones[bone]!.rotation.x;
+    const out = { walk: [] as number[], charge: [] as number[], arms: [] as number[], hurt: [] as number[] };
+    let hit = -1;
+    for (let i = 0; i < 90 && (hit < 0 || i < hit + 6); i++) {
+      sim.step({ move: { x: i < 20 ? -0.8 : 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
+      engine.onEvents(sim.events);
+      engine.render(1, 1 / 30, null);
+      const view = engine.kept.get(foe.id)!;
+      if (i < 20) out.walk.push(turnOf(engine.player, 5));
+      if (foe.mode === 'charge') out.charge.push(turnOf(view, 5));
+      if (foe.mode === 'strike') out.arms.push(turnOf(view, 4));
+      if (hit < 0 && p.hp < 100) hit = i;
+      if (hit >= 0) out.hurt.push(turnOf(engine.player, 1));
+    }
+    return out;
+  });
+  const spread = (n: number[]) => Math.max(...n) - Math.min(...n);
+  for (const legs of [seen.walk, seen.charge]) {
+    expect(spread(legs)).toBeGreaterThan(0.8);
+    expect(Math.max(...legs)).toBeGreaterThan(0.2);
+  }
+  expect(Math.min(...seen.arms)).toBeLessThan(-2.4);
+  expect(Math.min(...seen.hurt)).toBeLessThan(-0.2);
+});
 
 test('dense forest stays far inside the drawing budget at the highest quality', async ({ page }) => {
   await hold(page, 3);

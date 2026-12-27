@@ -204,7 +204,7 @@ const REACH = 5;
 export class TerrainView {
   readonly group = new Group();
   private chunks = new Map<number, Mesh[]>();
-  private mat = blockMaterial();
+  private mat = blockMaterial('ground');
   private water = waterMaterial();
   private area: Area | null = null;
   /** Chunk range last asked for, and whether any of it is still to be built. */

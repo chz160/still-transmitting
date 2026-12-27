@@ -130,11 +130,16 @@ export class PlayerView extends ActorView {
 const keptGeometry = new Map<KeptType, BufferGeometry>();
 
 export class KeptView extends ActorView {
+  /** How far the view is opened onto this one, in figure sizes. Grows while it winds up, because that is the player's cue to dodge. */
+  open = 0;
+  private readonly size: number;
+
   constructor(public readonly type: KeptType, material: Material) {
     let g = keptGeometry.get(type);
     if (!g) keptGeometry.set(type, (g = personGeometry(KEPT_OUTFIT[type])));
     super(KEPT_OUTFIT[type], g, material);
     this.pose.kept = true;
+    this.size = KEPT_OUTFIT[type].scale ?? 1;
   }
 
   sync(k: Kept, sim: Sim, a: Area, alpha: number, dt: number): void {
@@ -143,6 +148,8 @@ export class KeptView extends ActorView {
     const def = KEPT[k.type];
     const p = sim.state.player;
     o.windup = k.mode === 'strike' ? k.t / def.windup : -1;
+    // Quick to open, slower to close, so that the trees do not flicker between two blows.
+    this.open = k.mode === 'strike' ? Math.min(this.size, this.open + this.size * dt * 10) : Math.max(0, this.open - this.size * dt * 2.5);
     o.swing = k.mode === 'recover' && k.t < 0.4 ? 0.3 + k.t : -1;
     o.swingKind = 'slash';
     o.down = k.mode === 'down' ? Math.min(1, k.t * 2.4) : 0;

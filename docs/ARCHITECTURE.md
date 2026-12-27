@@ -47,7 +47,9 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
   fixed; shown only when a tree falls), and a coarse stand-in for the shadow map.
 - Characters are voxel parts merged into one rigid skinned mesh each: one draw call per character.
 - All world materials share one shader patch (`render/lighting.ts`): light radius, fog, darkness, cut-away around the player.
-  `Cut` says how a material takes part: `scene` opens fully, `figure` only thins out, `none` is left alone.
+  `Cut` says how a material takes part: `scene` opens fully, for the player and for a Kept that is winding up; `ground` opens for the
+  player only; `figure` only thins out; `none` is left alone.
+- `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
 
 ## Saves

@@ -1,4 +1,4 @@
-import { Material, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three';
+import { InstancedMesh, Material, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyPose, restPose, type Pose } from '../../src/render/anim.ts';
 import { ELEVATION } from '../../src/render/direction.ts';
@@ -107,6 +107,41 @@ describe('culling', () => {
     view.leanX = view.leanZ = 0;
     props.cull(view);
     expect(long).toBeGreaterThan(props.drawn.casting);
+  });
+
+  it('lends the shadow map everything that casts, then goes back to what is on the screen', () => {
+    Object.assign(view, { yaw: Math.PI / 4, leanX: -0.4, leanZ: -0.6 });
+    props.cull(view);
+    let more = 0;
+    for (const mesh of props.group.children as InstancedMesh[]) {
+      if (!mesh.castShadow) continue;
+      const g = mesh.geometry;
+      const count = mesh.count;
+      const range = { ...g.drawRange };
+      const call = (f: 'onBeforeShadow' | 'onAfterShadow') => (mesh[f] as (...a: unknown[]) => void)(null, null, null, null, g, null, null);
+      call('onBeforeShadow');
+      expect(mesh.count).toBeGreaterThanOrEqual(count);
+      more += mesh.count - count;
+      expect(g.drawRange).not.toEqual(range);
+      call('onAfterShadow');
+      expect(mesh.count).toBe(count);
+      expect(g.drawRange).toEqual(range);
+    }
+    expect(more).toBe(props.drawn.casting);
+    expect(more).toBeGreaterThan(0);
+  });
+
+  it('draws less grass at lower settings, and never fewer trees', () => {
+    const count = (density: number) => {
+      props.density = density;
+      props.refill(sim, sim.area, at.x, at.z, 23);
+      return [items.filter((it) => !it.node).length, items.filter((it) => it.node).length] as const;
+    };
+    const [none, half, full] = [count(0), count(0.5), count(1)];
+    expect(none[0]).toBe(0);
+    expect(half[0] / full[0]).toBeGreaterThan(0.4);
+    expect(half[0] / full[0]).toBeLessThan(0.6);
+    expect(none[1]).toBe(full[1]);
   });
 
   it('swaps a felled tree for a stump', () => {
