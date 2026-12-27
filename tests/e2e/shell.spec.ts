@@ -361,16 +361,8 @@ test('the player goes where the thumb points at all four camera angles', async (
   const yaws = new Set<number>();
   for (let turn = 0; turn < 4; turn++) {
     const home = await toClearing(page);
-    // Wait until the camera has stopped turning and following.
-    let last = '';
-    await expect
-      .poll(async () => {
-        const now = await page.evaluate(() => (window as any).__game.engine.camera.matrixWorld.elements.map((v: number) => v.toFixed(3)).join());
-        const still = now === last;
-        last = now;
-        return still;
-      })
-      .toBe(true);
+    // One long frame lets the camera finish easing to its new angle, however slow this machine draws.
+    await page.evaluate(() => (window as any).__game.engine.render(1, 5, null));
     yaws.add(
       await page.evaluate(() => {
         const e = (window as any).__game.engine.camera.matrixWorld.elements;
