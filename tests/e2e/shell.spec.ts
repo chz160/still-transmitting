@@ -650,8 +650,13 @@ test.describe('layout', () => {
 
         await page.getByRole('button', { name: 'Play' }).tap();
         await page.locator(button('quick')).evaluate((b) => b.toggleAttribute('hidden', false));
+        // The day number at its widest.
+        await page.evaluate(() => ((window as any).__game.sim.state.tick = 480 * 30 * 187));
+        await expect(page.locator('.clock b')).toHaveText('Day 188');
         const hud = ['.vitals', '.corner .btn', '.pad .btn', '.toast'];
-        for (const lefty of [false, true]) {
+        for (const [lefty, wide] of [[false, false], [true, false], [false, true], [true, true]]) {
+          // Some phones have a wider font than this machine.
+          await page.evaluate((on) => document.body.style.setProperty('letter-spacing', on ? '0.12em' : ''), wide);
           await page.evaluate((on) => {
             const { hud } = (window as any).__game;
             hud.root.classList.toggle('lefty', on);
@@ -662,8 +667,9 @@ test.describe('layout', () => {
               a.currentTime = 500;
             }
           }, lefty);
-          expect(await audit(page, [...hud, '.stick.hint'], inset), lefty ? 'left-handed' : 'right-handed').toEqual([]);
+          expect(await audit(page, [...hud, '.stick.hint'], inset), `${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
         }
+        await page.evaluate(() => document.body.style.removeProperty('letter-spacing'));
 
         await page.evaluate(() => (window as any).__game.pause());
         expect(await audit(page, ['.page h2', '.page button'], inset)).toEqual([]);

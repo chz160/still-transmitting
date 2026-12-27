@@ -36,6 +36,8 @@ async function worstScene(page: Page) {
     const area = sim.area;
     engine.settings.quality = 3;
     engine.applyQuality();
+    // Nightfall, when the sun is lowest: long shadows bring in things from farther outside the picture.
+    sim.state.tick = 289 * 30;
     const look = (x: number, y: number) => {
       p.x = p.prevX = x;
       p.y = p.prevY = y;

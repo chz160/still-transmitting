@@ -210,10 +210,18 @@ svg {
   right: calc(34px * var(--button));
   bottom: calc(118px * var(--button));
 }
-.corner {
+/* Condition, messages and corner buttons share one row, so that messages take the room that is left whatever the phone's font. */
+.top {
   position: absolute;
-  top: calc(var(--st) + 10px);
+  left: calc(var(--sl) + var(--edge));
   right: calc(var(--sr) + var(--edge));
+  top: calc(var(--st) + 10px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.corner {
   display: flex;
   gap: 12px;
 }
@@ -245,9 +253,7 @@ svg {
 
 /* Condition, top left */
 .vitals {
-  position: absolute;
-  left: calc(var(--sl) + var(--edge));
-  top: calc(var(--st) + 12px);
+  margin-top: 2px;
   display: grid;
   gap: 6px;
 }
@@ -257,7 +263,7 @@ svg {
   align-items: center;
   gap: 6px;
   color: #f3b0a5;
-  filter: drop-shadow(0 1px 2px #0009);
+  filter: drop-shadow(0 0 1px #000c) drop-shadow(0 1px 2px #000a);
 }
 .bar.stamina {
   color: #f2dc9a;
@@ -315,12 +321,47 @@ svg {
 .bar.stamina i {
   background: #e6c65c;
 }
+/* Time of day: a strip with dawn, day, dusk and night, and a marker for now. */
+.clock {
+  display: grid;
+  grid-template-columns: 20px 76px auto;
+  align-items: center;
+  gap: 6px;
+  color: #ffe9b0;
+  font-size: 16px;
+  line-height: 20px;
+  filter: drop-shadow(0 0 1px #000c) drop-shadow(0 1px 2px #000a);
+}
+.clock[data-phase='night'] {
+  color: #b9cdf5;
+}
+.clock b {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.clock svg {
+  height: 20px;
+}
+.clock div {
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  border: 1px solid #ffffff3d;
+  background: linear-gradient(90deg, #f0998a, #f6d98a var(--dawn) var(--dusk), #e2694c calc((var(--dusk) + var(--night)) / 2), #25305c var(--night) 100%) border-box;
+}
+.clock i {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 15px;
+  margin: -7.5px 0 0 -2.5px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #0b1214;
+}
 /* Between the bars and the corner buttons: thumbs and the player cover everywhere else. */
 .toasts {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--st) + 14px);
-  transform: translateX(-50%);
+  margin-top: 4px;
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -331,7 +372,7 @@ svg {
   background: var(--panel);
   font-size: 16px;
   font-weight: 600;
-  white-space: nowrap;
+  text-align: center;
   animation: toast 1.9s both;
 }
 /* With reduced motion: the same time to read, without the slide. */

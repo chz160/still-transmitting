@@ -1,0 +1,84 @@
+import { ITEMS } from '../../data/items.ts';
+import { DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
+import { DT } from '../../data/tuning.ts';
+import { has } from '../pack.ts';
+import type { Sim } from '../sim.ts';
+import type { AreaId, Player, Stack } from '../types.ts';
+import { darkness } from './time.ts';
+
+/** A light that stands somewhere in the world. */
+export interface Lamp {
+  kind: LightKind;
+  area: AreaId;
+  x: number;
+  y: number;
+  /** In the player's hand. */
+  carried?: true;
+}
+
+/** What the player sees by at night: the lantern, a burning torch, or only their own eyes. */
+export function ownLight(p: Player): 'bare' | 'torch' | 'lantern' {
+  if (has(p.pack, 'lantern')) return 'lantern';
+  return p.weapon === 'torch' && has(p.pack, 'torch') ? 'torch' : 'bare';
+}
+
+/** The torch that is burning: the one with the least left. A torch that was never lit has no wear yet. */
+export function burningTorch(p: Player): Stack | null {
+  if (p.weapon !== 'torch') return null;
+  let best: Stack | null = null;
+  for (const s of p.pack) if (s.item === 'torch' && (!best || left(s) < left(best))) best = s;
+  return best;
+}
+const left = (s: Stack) => s.wear ?? ITEMS.torch.tool!.burns!;
+
+/** Burns down the torch in the player's hand. The next one is lit from it, if there is one. */
+export function stepLight(sim: Sim): void {
+  const p = sim.state.player;
+  const torch = burningTorch(p);
+  if (!torch) return;
+  torch.wear = left(torch) - DT;
+  if (torch.wear > 1e-6) return;
+  p.pack.splice(p.pack.indexOf(torch), 1);
+  if (!has(p.pack, 'torch')) p.weapon = null;
+  sim.emit({ type: 'burnedOut', item: 'torch' });
+}
+
+/**
+ * Every light that can reach what is around the player, the player's own first, then the nearest. The renderer draws exactly this list.
+ * Fills `out`, so that it can be asked for every frame.
+ */
+export function lightsAround(sim: Sim, out: Lamp[] = []): Lamp[] {
+  const p = sim.state.player;
+  out.length = 0;
+  for (const l of sim.lamps) if (l.area === p.area && away(l, p) < LIGHT_RANGE + LIGHTS[l.kind].radius) out.push(l);
+  out.sort((a, b) => away(a, p) - away(b, p));
+  const own = ownLight(p);
+  if (own !== 'bare') out.unshift({ kind: own, area: p.area, x: p.x, y: p.y, carried: true });
+  return out;
+}
+const away = (l: Lamp, at: { x: number; y: number }) => Math.hypot(l.x - at.x, l.y - at.y);
+
+/** Whether a fire, torch or lantern reaches a point in the player's area. */
+function reached(sim: Sim, at: { x: number; y: number }): boolean {
+  const p = sim.state.player;
+  const own = ownLight(p);
+  if (own !== 'bare' && Math.hypot(at.x - p.x, at.y - p.y) < LIGHTS[own].radius) return true;
+  return sim.lamps.some((l) => l.area === p.area && away(l, at) < LIGHTS[l.kind].radius);
+}
+
+/** Whether a point in the player's area has light on it: daylight, or a fire, torch or lantern in reach. */
+export function isLit(sim: Sim, x: number, y: number): boolean {
+  return darkness(sim) < TIME.litUntil || reached(sim, { x, y });
+}
+
+/** How far the player sees where no other light falls. */
+export function sightRadius(sim: Sim): number {
+  // By ratio, not by metres, so that the world closes in at an even pace through dusk.
+  return DAY_SIGHT * (LIGHTS[ownLight(sim.state.player)].radius / DAY_SIGHT) ** darkness(sim);
+}
+
+/** Whether the player could make out something at this point. Says nothing about what stands in between. */
+export function inSight(sim: Sim, x: number, y: number): boolean {
+  const p = sim.state.player;
+  return Math.hypot(x - p.x, y - p.y) < sightRadius(sim) || reached(sim, { x, y });
+}

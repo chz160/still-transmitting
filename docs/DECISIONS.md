@@ -18,6 +18,9 @@ Small choices made without asking. Newest last.
 - **Losing the graphics context pauses the game**, so that nobody is attacked behind a blank screen or in the moment that the picture returns.
   A page stays up until the picture is back, and only a tap starts the world again. The browser may never give the context back (Chromium refuses
   after a second graphics crash within about two minutes), so the game also tries a new canvas for the same game every five seconds.
+- **Bare hands at night: 4 m of sight, not a light.** The player sees that far, but it does not count as lit, so the Kept are not held off by it.
+- **A torch burns only in the hand**, day or night. It gutters for its last 15 seconds, then the next torch in the bag is lit. With none left the hand is empty.
+- **The sun never goes lower than about 30 degrees**, or its shadows would cover the whole picture at dawn and dusk.
 - **Work under way keeps the context button.** A held chop goes on until the tree is down, even if loose wood lies closer by then; only a threat
   interrupts it. Wood that is still coming down with the trunk already holds the button, so a held thumb collects it before it starts on the
   next tree, and it always lands where the player can reach it. And a hold that began as a blow never turns into chopping when the enemy hops

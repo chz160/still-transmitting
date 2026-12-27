@@ -1,17 +1,20 @@
 import {
-  BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
+  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
   Vector3, WebGLRenderer, type RenderTarget, type Texture,
 } from 'three';
+import { GUTTER, LIGHTS } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { burningTorch, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
+import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
-import { DAY, type Environment } from './environment.ts';
-import { blockMaterial, uniforms } from './lighting.ts';
+import { blankEnvironment, environmentAt } from './environment.ts';
+import { blockMaterial, MAX_LIGHTS, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
 import { PropsView, type View } from './props.ts';
@@ -65,7 +68,7 @@ export class Engine {
   readonly quality = new AutoQuality();
   readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
   readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
-  env: Environment = DAY;
+  readonly env = blankEnvironment();
   /** The browser has taken the graphics context away or never gave one. Nothing is drawn until it comes back or `renew` gets a new one. */
   lost = false;
   /** The screen does not show the present scene, size or quality yet. While the game is paused, it draws only when this is set. */
@@ -103,6 +106,9 @@ export class Engine {
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
   private middle = new Vector3();
+  private lamps: Lamp[] = [];
+  /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
+  private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
   private land = (x: number, y: number, z: number, dx: number, dz: number) => {
     for (let i = 1; i < 4; i++) this.particles.burst(x + dx * i, y + 0.2, z + dz * i, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
@@ -210,6 +216,7 @@ export class Engine {
       list.clear();
     }
     this.terrain.clear();
+    this.own.radius = 0;
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
@@ -355,6 +362,7 @@ export class Engine {
     this.view.yaw = this.yaw;
     this.view.halfW = this.camera.right / this.camera.zoom;
     this.view.halfH = this.camera.top / this.camera.zoom;
+    environmentAt(dayTime(sim), this.env);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
@@ -363,7 +371,7 @@ export class Engine {
     this.props.animate(dt, this.land);
     this.particles.update(dt);
     this.placeMarker(target, dt);
-    this.light(at);
+    this.light(at, dt);
 
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
@@ -393,7 +401,7 @@ export class Engine {
     this.stats.textureBytes = bytes;
   }
 
-  private light(at: Vector3): void {
+  private light(at: Vector3, dt = 0): void {
     const e = this.env;
     this.sun.color.copy(e.sun);
     this.sun.intensity = e.sunPower;
@@ -410,12 +418,48 @@ export class Engine {
     uniforms.uTime.value = this.time;
     uniforms.uPlayer.value.copy(at);
     uniforms.uFog.value.copy(e.fog);
-    uniforms.uSight.value = e.sight;
+    this.lightPools(at, dt);
     this.renderer.setClearColor(e.fog);
     const c = uniforms.uCut.value;
     const v = this.middle.set(at.x, at.y + 0.85, at.z).applyMatrix4(this.camera.matrixWorldInverse);
     c.set(v.x, v.y, v.z, at.y);
     this.uncover();
+  }
+
+  /** Hands the shader the lights that the sim says are there, and how far the player sees. */
+  private lightPools(at: Vector3, dt: number): void {
+    const sim = this.sim!;
+    const p = sim.state.player;
+    const dark = darkness(sim);
+    const waver = (seed: number) => Math.sin(this.time * 9.1 + seed) * 0.5 + Math.sin(this.time * 23.7 + seed * 2.3) * 0.3 + Math.sin(this.time * 4.3 + seed * 3.1) * 0.2;
+    // Lights are for the dark. By day a fire only warms the ground around it a little.
+    const strength = 0.12 + 0.88 * dark;
+
+    const def = LIGHTS[ownLight(p)];
+    const torch = burningTorch(p);
+    // A torch that is about to go out says so.
+    const weak = torch?.wear === undefined ? 0 : Math.max(0, 1 - torch.wear / GUTTER);
+    const power = def.power * strength * (1 + waver(0) * (def.flicker + weak * 0.2) - weak * 0.35);
+    const k = this.own.radius ? 1 - Math.exp(-dt * 9) : 1;
+    this.own.radius += (def.radius - this.own.radius) * k;
+    this.own.color.lerp(tint.setHex(def.color).multiplyScalar(power), k);
+
+    // The sim's own distance, except in the moment after a torch is lit or lost.
+    uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
+    uniforms.uVeil.value = 1 - 0.1 * dark - dark * (1 - dark);
+    const spots = uniforms.uLights.value;
+    const colors = uniforms.uLightColors.value;
+    spots[0]!.set(at.x, at.y + def.height, at.z, this.own.radius);
+    colors[0]!.copy(this.own.color);
+    let n = 1;
+    for (const l of lightsAround(sim, this.lamps)) {
+      if (n >= MAX_LIGHTS) break;
+      if (l.carried) continue;
+      const d = LIGHTS[l.kind];
+      spots[n]!.set(l.x, groundY(sim.area, l.x, l.y) + d.height, l.y, d.radius);
+      colors[n++]!.setHex(d.color).multiplyScalar(d.power * strength * (1 + waver(l.x * 3 + l.y) * d.flicker));
+    }
+    uniforms.uLightCount.value = n;
   }
 
   /** Opens the view onto the Kept that are raising an arm, most open first. */
@@ -524,5 +568,6 @@ export class Engine {
   }
 }
 
+const tint = new Color();
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
 const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });

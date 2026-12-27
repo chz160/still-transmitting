@@ -1,4 +1,5 @@
 import { ITEMS, type ItemId } from '../../data/items.ts';
+import { TIME } from '../../data/light.ts';
 import { NODES } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
@@ -11,8 +12,6 @@ import { aimAt, atHand, bestTool, jobOf, pickTarget, readyWeapon, weaponStats, t
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
-
-const SECONDS_PER_DAY = 480;
 
 export function stepPlayer(sim: Sim, input: Input): void {
   const p = sim.state.player;
@@ -227,7 +226,7 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
     if (change.hp > 0) return;
   }
   delete change.hp;
-  change.back = sim.state.tick + Math.round(def.regrowDays * SECONDS_PER_DAY * TICK_RATE);
+  change.back = sim.state.tick + Math.round(def.regrowDays * TIME.day * TICK_RATE);
   sim.emit({ type: 'nodeGone', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir });
   for (const drop of def.drops) {
     if (drop.chance !== undefined && !sim.rng.chance(drop.chance)) continue;
