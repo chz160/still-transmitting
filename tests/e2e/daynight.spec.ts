@@ -138,7 +138,7 @@ test('at night the player, a raised arm and the marker stand out, with and witho
       window.scene(400, held);
       const foe = window.__game.sim.state.kept;
       foe.push({
-        id: 77, area: 'test', type: 'watcher', hp: 45, mode: 'strike', t: 0.4, until: 9, next: 'circle', spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0,
+        id: 77, area: 'test', type: 'watcher', hp: 45, mode: 'strike', t: 0.4, until: 9, next: 'circle', spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 9, calls: 0, callIn: 0, grudge: 0,
         x: p.x + 2.2, y: p.y - 0.9, prevX: p.x + 2.2, prevY: p.y - 0.9, facing: 2.8, vx: 0, vy: 0,
       });
       const target = { verb: 'attack', x: foe[0]!.x, y: foe[0]!.y, foe: foe[0]! } as const;

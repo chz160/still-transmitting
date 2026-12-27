@@ -21,8 +21,9 @@ export type Target = Common &
  * Lower goes first (GAME_DESIGN section 4). `job` is work already begun: only a threat interrupts it. Story and building have their place
  * here before they exist. `landing` is a loose item that cannot be taken for another moment: it holds the button, or a thumb that stays down
  * after a tree falls would be on the next tree before the wood is there. Things that cannot be done come last.
+ * `finish` is a Kept that is down but alive. It comes after `landing`, so a thumb held down in a fight never does that by accident.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, open: 5, build: 6, harvest: 7, obstacle: 8 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, finish: 4.5, open: 5, build: 6, harvest: 7, obstacle: 8 };
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
@@ -94,8 +95,8 @@ function threats(sim: Sim, offer: Offer): void {
   const lands = w.ranged ? canShoot : canHit;
   for (const foe of sim.state.kept) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
-    if (foe.area !== p.area || foe.mode === 'down' || d > reach + TARGET.lingerFoe || !lands(sim, sim.area, p, foe)) continue;
-    offer(RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
+    if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe || !lands(sim, sim.area, p, foe)) continue;
+    offer(foe.mode === 'down' ? RANK.finish : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }
 

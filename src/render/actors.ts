@@ -4,12 +4,12 @@ import type { ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
-import type { Body, Kept, Player } from '../sim/types.ts';
+import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
 import { blockMaterial, type Cut } from './lighting.ts';
-import { Figure, KEPT_OUTFIT, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
+import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
 import { toolGeometry } from './models/tools.ts';
 
 /** Smooth ground height, so that steps are walked up rather than jumped. */
@@ -155,20 +155,28 @@ export class PlayerView extends ActorView {
   }
 }
 
-const keptGeometry = new Map<KeptType, BufferGeometry>();
+/** How far each of them bends, by what it is doing. */
+const CROUCH: Partial<Record<KeptMode, number>> = { circle: 0.75, charge: 0.5, recover: 0.9, hunt: 0.9, call: 0, wreck: 0.4 };
+
+/** The part of the swing that is shown after the blow has come down, over so many seconds. */
+const BLOW = { quick: { time: 0.4, from: 0.3, to: 0.7 }, heavy: { time: 1.05, from: 0.02, to: 1 } };
+
+const keptGeometry = new Map<Outfit, BufferGeometry>();
 
 export class KeptView extends ActorView {
   protected override readonly cut = 'figure';
   /** How far the view is opened onto this one, in figure sizes. Grows while it winds up, because that is the player's cue to dodge. */
   open = 0;
+  private wasDown = false;
   private readonly size: number;
 
-  constructor(public readonly type: KeptType, material: Material) {
-    let g = keptGeometry.get(type);
-    if (!g) keptGeometry.set(type, (g = personGeometry(KEPT_OUTFIT[type])));
-    super(KEPT_OUTFIT[type], g, material);
+  constructor(public readonly type: KeptType, material: Material, id = 0) {
+    const outfit = outfitOf(type, id);
+    let g = keptGeometry.get(outfit);
+    if (!g) keptGeometry.set(outfit, (g = personGeometry(outfit)));
+    super(outfit, g, material);
     this.pose.kept = true;
-    this.size = KEPT_OUTFIT[type].scale ?? 1;
+    this.size = outfit.scale ?? 1;
   }
 
   sync(k: Kept, sim: Sim, a: Area, alpha: number, dt: number): void {
@@ -176,15 +184,23 @@ export class KeptView extends ActorView {
     const o = this.pose;
     const def = KEPT[k.type];
     const p = sim.state.player;
+    o.heavy = this.type === 'breaker';
     o.windup = k.mode === 'strike' ? k.t / def.windup : -1;
     // Quick to open, slower to close, so that the trees do not flicker between two blows.
     this.open = k.mode === 'strike' ? Math.min(this.size, this.open + this.size * dt * 10) : Math.max(0, this.open - this.size * dt * 2.5);
-    o.swing = k.mode === 'recover' && k.t < 0.4 ? 0.3 + k.t : -1;
-    o.swingKind = 'slash';
+    const blow = o.heavy ? BLOW.heavy : BLOW.quick;
+    o.swing = k.mode === 'recover' && k.t < blow.time ? blow.from + (k.t / blow.time) * (blow.to - blow.from) : -1;
+    o.swingKind = o.heavy ? 'slam' : 'slash';
     o.down = k.mode === 'down' ? Math.min(1, k.t * 2.4) : 0;
-    o.crouch = k.mode === 'circle' ? 0.75 : k.mode === 'charge' ? 0.5 : k.mode === 'recover' ? 0.9 : k.hp < def.hp * 0.3 ? 0.8 : 0.1;
+    // One that is being dragged stays on its back whatever the clock says.
+    if (k.mode === 'down' && !k.dead && this.wasDown) o.down = 1;
+    this.wasDown = o.down === 1;
+    o.stirs = k.mode === 'down' && !k.dead;
+    o.busy = k.mode === 'call' ? 'call' : k.mode === 'drag' ? 'drag' : k.mode === 'listen' || (k.mode === 'hunt' && k.t < k.until) ? 'grope' : 'none';
+    o.crouch = CROUCH[k.mode] ?? (k.hp < def.hp * 0.3 ? 0.8 : def.blind ? 0.7 : 0.1);
     const turn = angleDiff(k.facing, Math.atan2(p.y - k.y, p.x - k.x));
-    o.look = k.mode === 'flee' || k.mode === 'down' ? 0 : Math.max(-1.1, Math.min(1.1, turn));
+    // The blind do not look at anyone.
+    o.look = def.blind || k.mode === 'flee' || k.mode === 'down' || k.mode === 'drag' ? 0 : Math.max(-1.1, Math.min(1.1, turn));
     this.act();
     this.light(0xa9b8ad, o.windup);
   }

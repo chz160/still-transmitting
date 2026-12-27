@@ -96,7 +96,14 @@ export type KeptMode =
   | 'evade' // hopping back out of reach
   | 'stagger' // was just hit
   | 'flee' // gone for now
-  | 'down'; // out of the fight
+  | 'down' // out of the fight: dead, or lying until an ally drags it away
+  | 'lead' // a Caller keeping back while the others fight
+  | 'call' // a Caller on the radio, bringing others in
+  | 'fetch' // going to one that is down
+  | 'drag' // pulling it away
+  | 'listen' // a Hollow standing in the dark
+  | 'hunt' // a Hollow on its way to what it heard
+  | 'wreck'; // a Breaker on its way to a structure
 
 export interface Kept extends Body {
   type: KeptType;
@@ -121,6 +128,34 @@ export interface Kept extends Body {
   plan: number;
   /** Seconds that something has kept it from moving. */
   stuck: number;
+  /** Key in `state.groups`, or 0 for one on its own. */
+  group: number;
+  /** While down: nobody can help it any more. */
+  dead: boolean;
+  /** The downed one that it is fetching or dragging, or 0. */
+  ward: number;
+  /** The structure that it is about to hit, or 0 for the player. */
+  prey: number;
+  /** Where the last thing that it heard was. Only the blind go by this. */
+  heard: { x: number; y: number } | null;
+  /** Seconds since it heard anything. */
+  quiet: number;
+  /** Times that it can still call for others, and seconds until it may. */
+  calls: number;
+  callIn: number;
+  /** Seconds that it goes on after whoever hit it, before it turns to structures again. */
+  grudge: number;
+}
+
+/** Kept that came together. They fight together and lose their nerve together. */
+export interface KeptGroup {
+  size: number;
+  /** How many of them have gone down, whether or not they were dragged away since. */
+  down: number;
+  /** Their nerve has gone. */
+  broken: boolean;
+  /** On a raid nothing makes them hesitate. */
+  raid: boolean;
 }
 
 export interface Drop {
@@ -164,6 +199,9 @@ export interface GameState {
   nextId: number;
   player: Player;
   kept: Kept[];
+  groups: Record<number, KeptGroup>;
+  /** Tick at which the last blow lands that a Kept has raised its arm for. The next one has to leave room for a dodge. */
+  blowAt: number;
   drops: Drop[];
   arrows: Arrow[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
@@ -183,6 +221,15 @@ export type SimEvent =
   | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number }
   | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean }
   | { type: 'keptFlee'; id: number; x: number; y: number }
+  /** Running in. Real or not: nothing here says which. */
+  | { type: 'keptCharge'; id: number; x: number; y: number }
+  | { type: 'keptCall'; id: number; x: number; y: number; seconds: number }
+  | { type: 'keptHear'; id: number; x: number; y: number }
+  /** Down but alive. */
+  | { type: 'keptDown'; id: number; x: number; y: number }
+  | { type: 'keptDrag'; id: number; x: number; y: number }
+  /** A whole group loses its nerve at once. */
+  | { type: 'keptBreak'; x: number; y: number }
   | { type: 'playerHurt'; x: number; y: number; dx: number; dy: number; damage: number }
   | { type: 'dodge'; x: number; y: number }
   | { type: 'dodged'; x: number; y: number }

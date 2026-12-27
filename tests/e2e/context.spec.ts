@@ -136,7 +136,7 @@ test('the button changes its picture and name with the target', async ({ page })
     const [x, y] = [s.player.x + 1.5, s.player.y];
     const foe: Kept = {
       id: 901, area: 'test', type: 'watcher', x, y, prevX: x, prevY: y, facing: Math.PI, vx: 0, vy: 0, hp: 45, mode: 'circle', t: 0, until: 9, next: 'circle',
-      spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0,
+      spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 9, calls: 0, callIn: 0, grudge: 0,
     };
     s.kept.push(foe);
   });
@@ -269,7 +269,7 @@ test('an enemy stands in red brackets, also behind the player', async ({ page })
     await page.evaluate(({ x, y }) => {
       const foe: Kept = {
         id: 901, area: 'test', type: 'watcher', x, y, prevX: x, prevY: y, facing: Math.PI, vx: 0, vy: 0, hp: 45, mode: 'circle', t: 0, until: 9, next: 'circle',
-        spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0,
+        spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 9, calls: 0, callIn: 0, grudge: 0,
       };
       window.__game.sim.state.kept = [foe];
     }, at);

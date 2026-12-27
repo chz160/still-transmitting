@@ -9,6 +9,7 @@ import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { pickTarget } from './sim/systems/context.ts';
+import { inSight } from './sim/systems/light.ts';
 import type { SimEvent } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
@@ -262,6 +263,23 @@ class Game {
     this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / 24) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
   }
 
+  /**
+   * Plays a sound that the player should act on, with a mark at the edge of the screen toward it if it comes from far off, from outside the
+   * picture or out of the dark. `near` leaves out the first of these, for things that happen all the time in a fight.
+   */
+  private announce(name: SoundName, x: number, y: number, near = false): void {
+    this.playAt(name, x, y);
+    const b = this.engine.bearing(x, y);
+    if ((!near && b.dist > 5) || this.unseen(x, y)) this.hud.cue(b.right, b.up, 900);
+  }
+
+  /** Whether somebody who stands there is outside the picture or in the dark. */
+  private unseen(x: number, y: number): boolean {
+    if (!inSight(this.sim, x, y)) return true;
+    head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
+    return Math.max(Math.abs(head.x), Math.abs(head.y)) > 0.96;
+  }
+
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     const at = this.playAt.bind(this);
@@ -296,14 +314,31 @@ class Game {
           break;
         case 'keptSpot':
         case 'keptFlee':
+          this.announce('call', e.x, e.y);
+          break;
         case 'keptWindup': {
-          at(e.type === 'keptWindup' ? 'windup' : 'call', e.x, e.y);
-          const b = this.engine.bearing(e.x, e.y);
-          if (b.dist > 5) this.hud.cue(b.right, b.up, 900);
+          const type = this.sim.state.kept.find((k) => k.id === e.id)?.type;
+          this.announce(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);
           break;
         }
+        case 'keptCharge':
+          this.announce('charge', e.x, e.y, true);
+          break;
+        case 'keptHear':
+          this.announce('prick', e.x, e.y);
+          break;
+        case 'keptCall':
+          this.announce('radio', e.x, e.y);
+          break;
+        case 'keptBreak':
+          this.announce('lost', e.x, e.y);
+          break;
+        case 'keptDrag':
+          this.announce('scrape', e.x, e.y, true);
+          break;
         case 'keptStrike':
-          at('swing', e.x, e.y, 1.2, 0.7);
+          if (this.sim.state.kept.find((k) => k.id === e.id)?.type === 'breaker') at('slam', e.x, e.y);
+          else at('swing', e.x, e.y, 1.2, 0.7);
           break;
         case 'playerHurt':
           at('hurt', e.x, e.y);

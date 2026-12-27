@@ -37,3 +37,16 @@ Small choices made without asking. Newest last.
   walking.
 - **A new Watcher is put down in the middle of a tile where its body has room.** At a random point beside a cliff it could not take one step, and
   stayed there for good. Below a ledge that it cannot climb, a Kept wades round rather than wait at the last dry spot.
+- **Blows of a group land at least 0.9 s apart**, about one dodge and its cooldown. One that is in reach while another arm is up stands ready until there
+  is room. The more of them circle, the longer each one waits, so a big group is pressure and not a storm.
+- **A fire keeps the Kept out unless they raid; a torch in the hand only makes them wait longer and farther off.** Otherwise carrying a torch would end
+  every fight. By day light means nothing to them, and a Hollow never notices it.
+- **A Kept that is down can be finished off, but only with a new press.** A thumb held down in the fight never does it. If nobody comes for ten
+  seconds it dies by itself. An ally does not come near while the player stands over it.
+- **A Breaker walks through hits** and only stops for one that lands after its own blow. It goes for whatever is in `sim.breakables`, which is empty
+  until structures exist (#13, #21), and for the player if they hit it or stand in its way.
+- **A Hollow goes to the place where the sound was**, not to the player, and swings there. It starts at the first sound after a silence, which gives a
+  moment to freeze.
+- **Who comes to the test island goes by the clock** (`VISITS` in `data/enemies.ts`): only the one Watcher for the first 160 seconds of a new
+  game, then a Caller, a Breaker with a Watcher, a Hollow, and all three together, until morning. Attention replaces this (#18).
+- **The mark at the edge of the screen also points at a Kept that is in the picture but in the dark**, because it is heard and cannot be seen.

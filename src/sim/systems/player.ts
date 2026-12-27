@@ -137,7 +137,8 @@ function startAct(sim: Sim, t: Target | null): void {
       const weapon = readyWeapon(p);
       const w = weaponStats(weapon);
       p.act = { kind: 'attack', t: 0, dur: w.swing * tired, done: false, weapon };
-      p.striking = true;
+      // A blow at one that is down is no fight. It may go on until it lands.
+      p.striking = t.foe.mode !== 'down';
       spend(p, STAMINA.attack);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       // Step in when just out of reach, so that auto-aim connects.
@@ -201,11 +202,14 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
     return;
   }
   for (const k of [...sim.state.kept]) {
-    if (k.area !== p.area || k.mode === 'down') continue;
+    // One that is down is only hit by a blow that is meant for it.
+    if (k.area !== p.area || (k.mode === 'down' && !(p.aim?.on === 'kept' && p.aim.id === k.id))) continue;
     const dx = k.x - p.x;
     const dy = k.y - p.y;
     const d = Math.hypot(dx, dy);
     if (d > w.reach + 0.35 || Math.abs(angleDiff(Math.atan2(dy, dx), p.facing)) > COMBAT.arc / 2 || !canHit(sim, getArea(p.area), p, k)) continue;
+    // Afterwards the thumb has to come up again before it does anything else.
+    if (k.mode === 'down') p.striking = true;
     hurtKept(sim, k, w.damage, dx / (d || 1), dy / (d || 1));
   }
 }

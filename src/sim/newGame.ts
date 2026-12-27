@@ -28,6 +28,8 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
       sinceHurt: 99, noise: 0, pack: [], weapon: null, quick: null, defeated: false,
     },
     kept: [],
+    groups: {},
+    blowAt: 0,
     drops: [],
     arrows: [],
     nodes: {},

@@ -1,12 +1,15 @@
 import { KEPT } from '../../data/enemies.ts';
 import type { NodeKind } from '../../data/nodes.ts';
-import { DT, KEPT_AI as AI, PLAYER } from '../../data/tuning.ts';
+import { LIGHTS, TIME } from '../../data/light.ts';
+import { DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../move.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept } from '../types.ts';
 import { G, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
+import { ownLight, type Lamp } from './light.ts';
+import { darkness } from './time.ts';
 
 /**
  * How the Kept get around. Routes live on the Kept itself, so a loaded game continues exactly as it would have, and `plan` limits how
@@ -15,6 +18,27 @@ import { getArea } from '../world/world.ts';
 
 /** Tall enough to stand half behind. */
 const COVER: ReadonlySet<NodeKind> = new Set(['pine', 'birch', 'deadTree', 'paleTree']);
+
+/** The fire or standing torch whose light falls on a point, or null. By day no fire stands out. `more` widens its light, in metres. */
+export function fireAt(sim: Sim, at: Point, more = 0): Lamp | null {
+  if (!sim.lamps.length || darkness(sim) < TIME.litUntil) return null;
+  return sim.lamps.find((l) => l.area === sim.state.player.area && Math.hypot(l.x - at.x, l.y - at.y) < LIGHTS[l.kind].radius + more) ?? null;
+}
+
+/** The blind do not know that there is a light, and on a raid nobody cares. */
+export const fearsLight = (sim: Sim, k: Kept) => !KEPT[k.type].blind && !sim.state.groups[k.group]?.raid;
+
+/** How far the light in the player's hand reaches, if it makes this one hesitate. 0 if not. */
+export function heldLight(sim: Sim, k: Kept): number {
+  const own = ownLight(sim.state.player);
+  return own === 'bare' || darkness(sim) < TIME.litUntil || !fearsLight(sim, k) ? 0 : LIGHTS[own].radius;
+}
+
+/** The ring that it waits on around the player: at the edge of a light in their hand, as far as the picture allows. */
+export function ringOf(sim: Sim, k: Kept): { near: number; far: number } {
+  const near = Math.max(AI.circleMin, Math.min(heldLight(sim, k), PACK.torchRing));
+  return { near, far: near + AI.circleMax - AI.circleMin };
+}
 
 const wet = (a: Area, x: number, y: number) => groundAt(a, x, y) === G.shallow;
 
@@ -55,18 +79,19 @@ export function still(k: Kept): void {
 function openWay(sim: Sim, k: Kept, want: number, ahead: number): number | null {
   const a = getArea(k.area);
   const wading = wet(a, k.x, k.y);
+  // One that already stands in a fire's light may go through it, to get out.
+  const shy = sim.lamps.length > 0 && fearsLight(sim, k) && !fireAt(sim, k);
   for (const off of [0, 0.45, -0.45, 0.9, -0.9]) {
     // The first try to each side follows the way it is circling, so it does not dither in front of a tree.
     const ang = want + off * k.spin;
     const to = { x: k.x + Math.cos(ang) * ahead, y: k.y + Math.sin(ang) * ahead };
-    if ((wading || !wet(a, to.x, to.y)) && canWalk(sim, a, k, to)) return ang;
+    if ((wading || !wet(a, to.x, to.y)) && canWalk(sim, a, k, to) && !(shy && fireAt(sim, to))) return ang;
   }
   return null;
 }
 
-/** Goes round the player on a ring, drifting toward the middle of it. */
-export function orbit(sim: Sim, k: Kept, d: number, near: number, far: number, speed: number): void {
-  const p = sim.state.player;
+/** Goes round the player, or round another place, on a ring, drifting toward the middle of it. `d` is how far away that is now. */
+export function orbit(sim: Sim, k: Kept, d: number, near: number, far: number, speed: number, p: Point = sim.state.player): void {
   const end = k.route.at(-1);
   if (end) {
     const left = Math.hypot(end.x - p.x, end.y - p.y);
@@ -90,13 +115,12 @@ export function orbit(sim: Sim, k: Kept, d: number, near: number, far: number, s
   // Turns round at a shore or cliff, but not again at once: between two obstacles it waits instead of twitching.
   if (k.plan <= 0) {
     k.plan = AI.replan * 2;
-    if (!planRing(sim, k, out, near, far)) k.spin = k.spin === 1 ? -1 : 1;
+    if (!planRing(sim, k, out, near, far, p)) k.spin = k.spin === 1 ? -1 : 1;
   }
 }
 
 /** Finds a way to another part of the ring when trees or a cliff bar it here, by either side. Returns false if there is none. */
-function planRing(sim: Sim, k: Kept, out: number, near: number, far: number): boolean {
-  const p = sim.state.player;
+function planRing(sim: Sim, k: Kept, out: number, near: number, far: number, p: Point): boolean {
   const a = getArea(k.area);
   for (let i = 0; i < 16; i++) {
     // The second half of the tries go farther round, and will do with wet feet: below a ledge there may be no dry part of the ring at all.
@@ -106,14 +130,14 @@ function planRing(sim: Sim, k: Kept, out: number, near: number, far: number): bo
     const r = sim.rng.range(near, far);
     const at = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
     if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || (!last && wet(a, at.x, at.y))) continue;
-    const route = sim.paths.find(a, k, at, { limit: AI.ringSearch, cost: dryCost(a) });
+    const route = sim.paths.find(a, k, at, { limit: AI.ringSearch, cost: dryCost(sim, a, k) });
     if (!route?.length) continue;
     setOut(sim, k, route);
     k.spin = side === 1 ? 1 : -1;
     return true;
   }
   // Then closer in, along the way to the player, as far as the ring goes.
-  const inward = sim.paths.find(a, k, p, { limit: AI.ringSearch, near: 1, cost: dryCost(a) }) ?? [];
+  const inward = sim.paths.find(a, k, p, { limit: AI.ringSearch, near: 1, cost: dryCost(sim, a, k) }) ?? [];
   setOut(sim, k, inward.filter((at) => Math.hypot(at.x - p.x, at.y - p.y) > near));
   return k.route.length > 0;
 }
@@ -166,7 +190,12 @@ function setOut(sim: Sim, k: Kept, route: Point[]): void {
   k.route = next && !canWalk(sim, a, k, next) && canWalk(sim, a, k, own) && canWalk(sim, a, k, next, own) ? [own, ...route] : route;
 }
 
-const dryCost = (a: Area) => (tx: number, ty: number) => (a.ground[ty * a.w + tx] === G.shallow ? AI.waterCost : 0);
+/** What it would rather not walk through: water, and the light of a fire. */
+function dryCost(sim: Sim, a: Area, k: Kept): (tx: number, ty: number) => number {
+  const wade = (tx: number, ty: number) => (a.ground[ty * a.w + tx] === G.shallow ? AI.waterCost : 0);
+  if (!sim.lamps.length || !fearsLight(sim, k)) return wade;
+  return (tx, ty) => wade(tx, ty) + (fireAt(sim, { x: tx + 0.5, y: ty + 0.5 }) ? PACK.lightCost : 0);
+}
 
 /** Close enough to a point of a route, if it has to go to the point itself. */
 const ON_THE_SPOT = 0.07;
@@ -208,7 +237,7 @@ export function chase(sim: Sim, k: Kept, to: Point, speed: number): boolean {
   }
   if (k.plan <= 0) {
     k.plan = AI.replan;
-    const route = sim.paths.find(a, k, to, { limit: AI.searchLimit, accept: (tx, ty) => strikeFrom(sim, a, k, to, tx, ty), cost: dryCost(a) });
+    const route = sim.paths.find(a, k, to, { limit: AI.searchLimit, accept: (tx, ty) => strikeFrom(sim, a, k, to, tx, ty), cost: dryCost(sim, a, k) });
     if (!route) {
       // As near as it can get, rather than standing wherever it happens to be.
       setOut(sim, k, sim.paths.nearest(a));
@@ -242,7 +271,7 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
   }
   spots.sort((x, y) => y.score - x.score);
   const near = Math.hypot(k.x - p.x, k.y - p.y);
-  const dry = dryCost(a);
+  const dry = dryCost(sim, a, k);
   const cost = (tx: number, ty: number) => {
     const d = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
     return dry(tx, ty) + (d < near && d < AI.circleMin ? 12 : 0);
@@ -290,6 +319,9 @@ export function planLookout(sim: Sim, k: Kept): boolean {
   const a = getArea(k.area);
   const now = Math.atan2(k.y - p.y, k.x - p.x);
   const behind = offRing(p, k) > AI.watchSlack;
+  const shy = fearsLight(sim, k);
+  // Where the others of its group stand or are going to stand.
+  const taken = sim.state.kept.filter((o) => o !== k && k.group > 0 && o.group === k.group && o.mode === 'watch').map((o) => o.route.at(-1) ?? o);
   let best: Point | null = null;
   let bestScore = -Infinity;
   for (let i = 0; i < 32; i++) {
@@ -300,6 +332,8 @@ export function planLookout(sim: Sim, k: Kept): boolean {
     const at = { x: Math.floor(p.x + Math.cos(ang) * r) + 0.5, y: Math.floor(p.y + Math.sin(ang) * r) + 0.5 };
     const walk = Math.hypot(at.x - k.x, at.y - k.y);
     if (walk < AI.shiftBy || !isLookout(p, at) || !sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y) || !lineClear(sim, a, at, p, 'sight')) continue;
+    if (shy && fireAt(sim, at, PACK.edge[0])) continue;
+    if (taken.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < PACK.watchApart)) continue;
     const score = cover(sim, a, at) - walk * AI.walkCost;
     if (score > bestScore) {
       bestScore = score;
@@ -307,7 +341,7 @@ export function planLookout(sim: Sim, k: Kept): boolean {
     }
   }
   // Not past the player on the way there.
-  const dry = dryCost(a);
+  const dry = dryCost(sim, a, k);
   const cost = (tx: number, ty: number) => dry(tx, ty) + (Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < AI.retreatAt + 0.5 ? 12 : 0);
   setOut(sim, k, (best && sim.paths.find(a, k, best, { limit: 500, cost })) ?? []);
   return k.route.length > 0;
@@ -358,7 +392,14 @@ export function canHit(sim: Sim, a: Area, from: Point, to: Point): boolean {
   return lineClear(sim, a, from, to, 'sight');
 }
 
-/** Keeps bodies from standing inside each other or the player. */
+/** On its way somewhere, rather than waiting or holding its ground. */
+const underWay = (k: Kept) => k.vx * k.vx + k.vy * k.vy > 0.25;
+const FIRM: ReadonlySet<Kept['mode']> = new Set(['strike', 'recover', 'stagger']);
+
+/**
+ * Keeps bodies from standing inside each other or the player. Of two Kept, one that only stands there makes way for one that is on its way
+ * somewhere, or it would shut a narrow gap for as long as it likes.
+ */
 export function separate(sim: Sim): void {
   const p = sim.state.player;
   const list = sim.state.kept.filter((k) => k.area === p.area && k.mode !== 'down');
@@ -366,14 +407,33 @@ export function separate(sim: Sim): void {
   for (let i = 0; i < list.length; i++) {
     const k = list[i]!;
     const r = KEPT[k.type].radius;
-    for (const o of [p, ...list.slice(i + 1)]) {
-      const min = r + (o === p ? PLAYER.radius : KEPT[(o as Kept).type].radius);
-      const dx = k.x - o.x;
-      const dy = k.y - o.y;
+    const min = r + PLAYER.radius;
+    const px = k.x - p.x;
+    const py = k.y - p.y;
+    const pd = Math.hypot(px, py);
+    if (pd < min && !p.dodge) {
+      const push = (min - pd) * 0.6;
+      moveBody(sim, a, k, (px / (pd || 1)) * push, (py / (pd || 1)) * push, r);
+    }
+    for (const o of list.slice(i + 1)) {
+      const apart = r + KEPT[o.type].radius;
+      let dx = k.x - o.x;
+      let dy = k.y - o.y;
       const d = Math.hypot(dx, dy);
-      if (d >= min || (o === p && p.dodge)) continue;
-      const push = (min - d) * 0.6;
-      moveBody(sim, a, k, (dx / (d || 1)) * push, (dy / (d || 1)) * push, r);
+      if (d >= apart) continue;
+      if (d < 0.01) [dx, dy] = [Math.cos(k.id), Math.sin(k.id)];
+      const ang = Math.atan2(dy, dx);
+      const push = (apart - d) * 0.8;
+      // How much of it falls to the first of the two.
+      const mine = FIRM.has(k.mode) !== FIRM.has(o.mode) ? (FIRM.has(k.mode) ? 0.1 : 0.9) : underWay(k) === underWay(o) ? 0.5 : underWay(k) ? 0.1 : 0.9;
+      shove(sim, a, k, ang, push * mine, r);
+      shove(sim, a, o, ang + Math.PI, push * (1 - mine), KEPT[o.type].radius);
     }
   }
+}
+
+/** Pushes one aside, a little toward its own right, so that two who meet head on slip past each other. */
+function shove(sim: Sim, a: Area, k: Kept, ang: number, by: number, r: number): void {
+  const way = ang + PACK.slip;
+  if (moveBody(sim, a, k, Math.cos(way) * by, Math.sin(way) * by, r) < by * 0.3) moveBody(sim, a, k, Math.cos(ang) * by, Math.sin(ang) * by, r);
 }
