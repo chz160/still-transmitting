@@ -522,6 +522,9 @@ test('the browser does not zoom, scroll, select or open menus', async ({ page })
       if (!e.defaultPrevented) seen.freeMoves++;
     });
   });
+  // Two layers, because browsers differ in which one they respect: the style, and cancelled touch moves (counted above).
+  const loose = await page.evaluate(() => [...document.body.querySelectorAll('*')].filter((e) => getComputedStyle(e).touchAction !== 'none' && !e.closest('.scroll')).length);
+  expect(loose).toBe(0);
   const f = await Fingers.on(page);
   const calm = async (what: string) =>
     expect(
@@ -605,7 +608,10 @@ test('keyboard and mouse work for development', async ({ page }) => {
   await page.mouse.move(a.cx, a.cy);
   await page.mouse.down();
   expect(await last()).toMatchObject({ action: true, move: 0 });
+  // Released away from the button, which a mouse does not report to the button by itself.
+  await page.mouse.move(480, 200);
   await page.mouse.up();
+  expect((await last()).action).toBe(false);
 
   // Clicking a corner button must not leave Space pressing it.
   const yaw = () => page.evaluate(() => (window as any).__game.engine.cameraYaw);
