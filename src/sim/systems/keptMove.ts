@@ -435,10 +435,13 @@ export function canHit(sim: Sim, a: Area, from: Point, to: Point): boolean {
 /** On its way somewhere, rather than waiting or holding its ground. */
 const underWay = (k: Kept) => k.vx * k.vx + k.vy * k.vy > 0.25;
 const FIRM: ReadonlySet<Kept['mode']> = new Set(['strike', 'recover', 'stagger']);
+const URGENT: ReadonlySet<Kept['mode']> = new Set(['charge', 'flee', 'fetch', 'drag', 'hunt']);
+/** Who makes way for whom: the lower for the higher. */
+const claim = (k: Kept) => (FIRM.has(k.mode) ? 3 : !underWay(k) ? 0 : URGENT.has(k.mode) ? 2 : 1);
 
 /**
  * Keeps bodies from standing inside each other or the player. Of two Kept, one that only stands there makes way for one that is on its way
- * somewhere, or it would shut a narrow gap for as long as it likes.
+ * somewhere, and one that only circles for one in a hurry, or they would shut a narrow gap for as long as they like.
  */
 export function separate(sim: Sim): void {
   const p = sim.state.player;
@@ -465,7 +468,8 @@ export function separate(sim: Sim): void {
       const ang = Math.atan2(dy, dx);
       const push = (apart - d) * 0.8;
       // How much of it falls to the first of the two.
-      const mine = FIRM.has(k.mode) !== FIRM.has(o.mode) ? (FIRM.has(k.mode) ? 0.1 : 0.9) : underWay(k) === underWay(o) ? 0.5 : underWay(k) ? 0.1 : 0.9;
+      const more = claim(k) - claim(o);
+      const mine = more === 0 ? 0.5 : more > 0 ? 0.1 : 0.9;
       shove(sim, a, k, ang, push * mine, r);
       shove(sim, a, o, ang + Math.PI, push * (1 - mine), KEPT[o.type].radius);
     }
