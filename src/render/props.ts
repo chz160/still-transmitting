@@ -1,10 +1,12 @@
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import { NODES } from '../data/nodes.ts';
+import { NODES, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
-import { propGeometry, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
+import { ELEVATION } from './direction.ts';
+import { propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
 import { CHUNK } from './terrain.ts';
+import { rangesOf, wholeGeometry } from './voxel.ts';
 
 const UP = new Vector3(0, 1, 0);
 const m4 = new Matrix4();
@@ -18,7 +20,9 @@ const axis = new Vector3();
 class Batch {
   mesh: InstancedMesh;
   n = 0;
-  constructor(private group: Group, private geometry: BufferGeometry, private material: Material, private shadows: boolean, capacity = 64) {
+  /** How many of them the camera sees. The rest come after and only cast shadows. */
+  seen = 0;
+  constructor(private group: Group, private geometry: BufferGeometry, private material: Material, readonly shadows: boolean, capacity = 64) {
     this.mesh = this.create(capacity);
   }
   private create(capacity: number): InstancedMesh {
@@ -27,33 +31,82 @@ class Batch {
     mesh.frustumCulled = false;
     mesh.castShadow = this.shadows;
     mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    if (this.shadows) {
+      const { main, shadow } = rangesOf(this.geometry);
+      mesh.onBeforeShadow = (_r, _o, _c, _s, g) => {
+        mesh.count = this.n;
+        g.setDrawRange(...shadow);
+      };
+      mesh.onAfterShadow = (_r, _o, _c, _s, g) => {
+        mesh.count = this.seen;
+        g.setDrawRange(...main);
+      };
+    }
     this.group.add(mesh);
     return mesh;
   }
-  add(m: Matrix4): number {
+  add(m: ArrayLike<number>): number {
     if (this.n >= this.mesh.instanceMatrix.count) {
       const old = this.mesh;
       this.mesh = this.create(old.instanceMatrix.count * 2);
-      (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array);
+      this.mesh.instanceMatrix.array.set(old.instanceMatrix.array);
       this.group.remove(old);
       old.dispose();
     }
-    this.mesh.setMatrixAt(this.n, m);
+    this.write(this.n, m);
     return this.n++;
   }
-  flush(): void {
-    this.mesh.count = this.n;
-    this.mesh.visible = this.n > 0;
+  write(i: number, m: ArrayLike<number>): void {
+    const to = this.mesh.instanceMatrix.array;
+    for (let k = 0; k < 16; k++) to[i * 16 + k] = m[k]!;
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  flush(): void {
+    this.mesh.count = this.seen;
+    this.mesh.visible = this.n > 0;
   }
 }
 
-interface Placed {
+/** One thing on the map, with everything worked out that does not change from frame to frame. */
+interface Item {
   batch: Batch;
-  i: number;
-  node: MapNode;
+  /** Column-major transform. */
+  m: Float32Array;
+  x: number;
   y: number;
+  z: number;
+  /** Half its width, and its height, in metres. */
+  r: number;
+  h: number;
+  /** Place in the batch, or -1 when it is not drawn. */
+  i: number;
+  /** Grass appears when this is below the density setting. */
+  rank: number;
+  /** null for grass. */
+  node: MapNode | null;
+  standing: boolean;
 }
+
+/** What the camera sees, for leaving out what it does not. */
+export interface View {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** Half the size of the view in metres. */
+  halfW: number;
+  halfH: number;
+  /** How far a shadow falls for each metre of height. */
+  leanX: number;
+  leanZ: number;
+}
+
+/** Slack around the view, so that small camera movements need no new culling. */
+const MARGIN = 1.1;
+const REACH = 0.7;
+const SIN = Math.sin(ELEVATION);
+const COS = Math.cos(ELEVATION);
 
 interface Falling {
   mesh: Mesh;
@@ -69,12 +122,19 @@ export class PropsView {
   readonly group = new Group();
   /** Tufts per tile, 0 to 1. Set by quality. */
   density = 1;
+  /** How many were drawn after the last cull, for tests and tuning. */
+  readonly drawn = { seen: 0, casting: 0 };
   private batches = new Map<string, Batch>();
-  private placed = new Map<number, Placed>();
+  private chunks = new Map<number, Item[]>();
+  private items: Item[] = [];
+  private byTile = new Map<number, Item>();
   private shakes = new Map<number, { t: number; dx: number; dy: number }>();
   private falling: Falling[] = [];
   private byChunk = new Map<number, MapNode[]>();
   private area: Area | null = null;
+  private last: View = { x: 1e9, y: 0, z: 0, yaw: 0, halfW: 0, halfH: 0, leanX: 0, leanZ: 0 };
+  private stale = true;
+  private toWarm = Object.keys(NODES).flatMap((k) => Array.from({ length: VARIANTS }, (_, v) => [k as NodeKind, v] as const));
 
   constructor(private material: Material) {}
 
@@ -84,11 +144,12 @@ export class PropsView {
     return b;
   }
 
-  /** Rebuilds the visible set. Called when chunks come and go, or when something is felled or grows back. */
+  /** Updates the set of things near the player. Called when chunks come and go, or when something is felled or grows back. */
   refill(sim: Sim, area: Area, x: number, y: number, radius: number): void {
     if (area !== this.area) {
       this.area = area;
       this.byChunk.clear();
+      this.chunks.clear();
       for (const n of area.nodes) {
         const key = Math.floor(n.y / CHUNK) * 1000 + Math.floor(n.x / CHUNK);
         const list = this.byChunk.get(key);
@@ -96,34 +157,111 @@ export class PropsView {
         else this.byChunk.set(key, [n]);
       }
     }
-    for (const b of this.batches.values()) b.n = 0;
-    this.placed.clear();
-    const x0 = Math.floor((x - radius) / CHUNK);
+    const x0 = Math.max(0, Math.floor((x - radius) / CHUNK));
     const x1 = Math.floor((x + radius) / CHUNK);
-    const y0 = Math.floor((y - radius) / CHUNK);
+    const y0 = Math.max(0, Math.floor((y - radius) / CHUNK));
     const y1 = Math.floor((y + radius) / CHUNK);
+    for (const key of this.chunks.keys()) {
+      const cx = key % 1000;
+      const cy = Math.floor(key / 1000);
+      if (cx < x0 || cx > x1 || cy < y0 || cy > y1) this.chunks.delete(key);
+    }
+    this.items.length = 0;
+    this.byTile.clear();
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
-        for (const n of this.byChunk.get(cy * 1000 + cx) ?? []) this.place(sim, area, n);
-        if (cx >= 0 && cy >= 0 && this.density > 0) this.tufts(area, cx, cy);
+        const key = cy * 1000 + cx;
+        let list = this.chunks.get(key);
+        if (!list) {
+          list = (this.byChunk.get(key) ?? []).map((n) => this.item(area, n));
+          this.tufts(area, cx, cy, list);
+          this.chunks.set(key, list);
+        }
+        for (const it of list) {
+          if (it.node) {
+            this.byTile.set(it.node.tile, it);
+            const standing = sim.nodeOn(area, it.node.tile) !== null;
+            if (standing !== it.standing) this.dress(it, standing);
+            if (!standing && NODES[it.node.kind].harvest !== 'chop') continue;
+          } else if (it.rank >= this.density) continue;
+          this.items.push(it);
+        }
       }
     }
-    for (const b of this.batches.values()) b.flush();
+    this.stale = true;
   }
 
-  private place(sim: Sim, area: Area, n: MapNode): void {
-    const y = heightAt(area, Math.floor(n.x), Math.floor(n.y)) / 2;
-    if (!sim.nodeOn(area, n.tile)) {
-      if (NODES[n.kind].harvest === 'chop') {
-        const b = this.batch('stump', stumpGeometry, true);
-        b.add(m4.compose(pos.set(n.x, y, n.y), q.setFromAxisAngle(UP, n.vary * 6.28), scl.setScalar(1)));
+  /** Works out which things the camera sees and which only throw a shadow into view. Cheap when little has moved. */
+  cull(v: View): void {
+    const l = this.last;
+    if (
+      !this.stale && Math.abs(v.x - l.x) + Math.abs(v.z - l.z) + Math.abs(v.y - l.y) < REACH && Math.abs(v.yaw - l.yaw) < 0.015 &&
+      v.halfW === l.halfW && v.halfH === l.halfH && Math.abs(v.leanX - l.leanX) + Math.abs(v.leanZ - l.leanZ) < 0.05
+    ) return;
+    this.stale = false;
+    Object.assign(l, v);
+    for (const b of this.batches.values()) b.n = 0;
+    const s = Math.sin(v.yaw);
+    const c = Math.cos(v.yaw);
+    const w = v.halfW + MARGIN;
+    const h = v.halfH + MARGIN;
+    const shiftR = v.leanX * c - v.leanZ * s;
+    const shiftU = (-v.leanX * s - v.leanZ * c) * SIN;
+    let later = 0;
+    for (const it of this.items) {
+      it.i = -1;
+      const dx = it.x - v.x;
+      const dz = it.z - v.z;
+      const right = dx * c - dz * s;
+      const up = (-dx * s - dz * c) * SIN + (it.y - v.y) * COS;
+      const flat = it.r * SIN;
+      if (Math.abs(right) < w + it.r && up - flat < h && up + flat + it.h * COS > -h) {
+        it.i = it.batch.add(it.m);
+        continue;
       }
-      return;
+      if (!it.batch.shadows) continue;
+      const r2 = right + shiftR * it.h;
+      const u2 = up + shiftU * it.h;
+      if (Math.max(right, r2) + it.r > -w && Math.min(right, r2) - it.r < w && Math.max(up, u2) + flat > -h && Math.min(up, u2) - flat < h) this.casting[later++] = it;
     }
-    const variant = Math.floor(n.vary * 997) % VARIANTS;
-    const b = this.batch(`${n.kind}${variant}`, () => propGeometry(n.kind, variant), true);
-    this.matrix(n, y, 0, 0, 0);
-    this.placed.set(n.tile, { batch: b, i: b.add(m4), node: n, y });
+    this.drawn.seen = 0;
+    for (const b of this.batches.values()) this.drawn.seen += b.seen = b.n;
+    for (let k = 0; k < later; k++) this.casting[k]!.i = this.casting[k]!.batch.add(this.casting[k]!.m);
+    this.drawn.casting = later;
+    for (const b of this.batches.values()) b.flush();
+  }
+  /** Reused between culls. */
+  private casting: Item[] = [];
+
+  private item(area: Area, n: MapNode): Item {
+    const y = heightAt(area, Math.floor(n.x), Math.floor(n.y)) / 2;
+    const it: Item = { batch: null!, m: new Float32Array(16), x: n.x, y, z: n.y, r: 0, h: 0, i: -1, rank: 0, node: n, standing: true };
+    this.dress(it, true);
+    return it;
+  }
+
+  /** Gives a node its model: itself, or the stump that it left. */
+  private dress(it: Item, standing: boolean): void {
+    const n = it.node!;
+    it.standing = standing;
+    if (standing) {
+      const variant = Math.floor(n.vary * 997) % VARIANTS;
+      it.batch = this.batch(`${n.kind}${variant}`, () => propGeometry(n.kind, variant), !SHADOWLESS.has(n.kind));
+      this.matrix(n, it.y, 0, 0, 0).toArray(it.m);
+    } else {
+      it.batch = this.batch('stump', stumpGeometry, true);
+      m4.compose(pos.set(n.x, it.y, n.y), q.setFromAxisAngle(UP, (Math.floor(n.vary * 4) * Math.PI) / 2), scl.setScalar(1)).toArray(it.m);
+    }
+    this.measure(it);
+  }
+
+  private measure(it: Item): void {
+    const g = it.batch.mesh.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!;
+    const s = Math.hypot(it.m[0]!, it.m[2]!);
+    it.r = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * s;
+    it.h = b.max.y * s;
   }
 
   private matrix(n: MapNode, y: number, lean: number, dx: number, dy: number): Matrix4 {
@@ -134,7 +272,7 @@ export class PropsView {
     return m4.compose(pos.set(n.x, y, n.y), q, scl.setScalar(s));
   }
 
-  private tufts(area: Area, cx: number, cy: number): void {
+  private tufts(area: Area, cx: number, cy: number, list: Item[]): void {
     for (let ty = cy * CHUNK; ty < Math.min(area.h, (cy + 1) * CHUNK); ty++) {
       for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
         const i = ty * area.w + tx;
@@ -142,11 +280,15 @@ export class PropsView {
         const kind = g === G.grass ? 0 : g === G.forest ? 1 : g === G.pale ? 2 : g === G.mud ? 3 : -1;
         if (kind < 0) continue;
         const r = hash2(tx, ty, 201);
-        if (r > 0.42 * this.density) continue;
+        if (r > 0.42) continue;
         const color = [0x7f9f52, 0x55773f, 0xc4c3a0, 0x7a7a48][kind]!;
-        const b = this.batch(`tuft${kind}`, () => tuftGeometry(color), false);
-        const h = area.height[i]! / 2;
-        b.add(m4.compose(pos.set(tx + hash2(tx, ty, 202), h, ty + hash2(tx, ty, 203)), q.setFromAxisAngle(UP, Math.floor(r * 40) * 1.57), scl.setScalar(0.8 + hash2(tx, ty, 204) * 0.5)));
+        const x = tx + hash2(tx, ty, 202);
+        const z = ty + hash2(tx, ty, 203);
+        const y = area.height[i]! / 2;
+        const it: Item = { batch: this.batch(`tuft${kind}`, () => tuftGeometry(color), false), m: new Float32Array(16), x, y, z, r: 0, h: 0, i: -1, rank: r / 0.42, node: null, standing: true };
+        m4.compose(pos.set(x, y, z), q.setFromAxisAngle(UP, Math.floor(r * 40) * 1.57), scl.setScalar(0.8 + hash2(tx, ty, 204) * 0.5)).toArray(it.m);
+        this.measure(it);
+        list.push(it);
       }
     }
   }
@@ -156,42 +298,54 @@ export class PropsView {
   }
 
   fell(tile: number, dx: number, dy: number): void {
-    const p = this.placed.get(tile);
-    if (!p) return;
-    const variant = Math.floor(p.node.vary * 997) % VARIANTS;
-    const mesh = new Mesh(propGeometry(p.node.kind, variant), this.material);
-    this.matrix(p.node, p.y, 0, 0, 0).decompose(mesh.position, mesh.quaternion, mesh.scale);
+    const it = this.byTile.get(tile);
+    if (!it?.node || !it.standing) return;
+    const n = it.node;
+    const mesh = new Mesh(this.whole(n), this.material);
+    this.matrix(n, it.y, 0, 0, 0).decompose(mesh.position, mesh.quaternion, mesh.scale);
     mesh.castShadow = true;
     this.group.add(mesh);
-    this.falling.push({ mesh, t: 0, dx, dy, spin: Math.floor(p.node.vary * 4) * (Math.PI / 2), size: mesh.scale.x });
+    this.falling.push({ mesh, t: 0, dx, dy, spin: Math.floor(n.vary * 4) * (Math.PI / 2), size: mesh.scale.x });
   }
 
-  /** Returns points where a falling tree just hit the ground, for dust and sound. */
-  animate(dt: number): { x: number; y: number; z: number }[] {
-    const landed: { x: number; y: number; z: number }[] = [];
+  /** A falling tree shows its underside, which the standing ones leave out. */
+  private whole(n: MapNode): BufferGeometry {
+    const variant = Math.floor(n.vary * 997) % VARIANTS;
+    const key = `${n.kind}${variant}`;
+    let g = this.wholes.get(key);
+    if (!g) this.wholes.set(key, (g = wholeGeometry(propGeometry(n.kind, variant))));
+    return g;
+  }
+  private wholes = new Map<string, BufferGeometry>();
+
+  /** Moves shaken and falling trees. `landed` is called for points where a falling tree just hit the ground, for dust. */
+  animate(dt: number, landed: (x: number, y: number, z: number) => void): void {
+    // Building a model takes a few milliseconds, so the ones not yet seen are made ahead of time, one a frame.
+    const next = this.toWarm.pop();
+    if (next) propGeometry(...next);
     for (const [tile, s] of this.shakes) {
       s.t += dt;
-      const p = this.placed.get(tile);
+      const it = this.byTile.get(tile);
       const done = s.t > 0.35;
-      if (p) {
+      if (it?.node && it.standing) {
         const lean = done ? 0 : Math.sin(s.t * 38) * 0.09 * (1 - s.t / 0.35);
-        p.batch.mesh.setMatrixAt(p.i, this.matrix(p.node, p.y, lean, s.dx, s.dy));
-        p.batch.mesh.instanceMatrix.needsUpdate = true;
+        this.matrix(it.node, it.y, lean, s.dx, s.dy).toArray(it.m);
+        if (it.i >= 0) it.batch.write(it.i, it.m);
       }
-      if (done || !p) this.shakes.delete(tile);
+      if (done || !it) this.shakes.delete(tile);
     }
-    this.falling = this.falling.filter((f) => {
+    for (let k = this.falling.length - 1; k >= 0; k--) {
+      const f = this.falling[k]!;
       const before = f.t;
       f.t += dt;
       // Slow at first, then all at once, like a real trunk.
-      const k = Math.min(1, (f.t / 0.75) ** 2.6);
-      f.mesh.quaternion.setFromAxisAngle(UP, f.spin).premultiply(q2.setFromAxisAngle(axis.set(f.dy, 0, -f.dx), k * 1.45));
-      if (before < 0.75 && f.t >= 0.75) for (let i = 1; i < 4; i++) landed.push({ x: f.mesh.position.x + f.dx * i, y: f.mesh.position.y + 0.2, z: f.mesh.position.z + f.dy * i });
+      const t = Math.min(1, (f.t / 0.75) ** 2.6);
+      f.mesh.quaternion.setFromAxisAngle(UP, f.spin).premultiply(q2.setFromAxisAngle(axis.set(f.dy, 0, -f.dx), t * 1.45));
+      if (before < 0.75 && f.t >= 0.75) for (let i = 1; i < 4; i++) landed(f.mesh.position.x + f.dx * i, f.mesh.position.y + 0.2, f.mesh.position.z + f.dy * i);
       if (f.t > 0.95) f.mesh.scale.setScalar(Math.max(0.01, f.size * (1 - (f.t - 0.95) / 0.3)));
-      if (f.t < 1.25) return true;
+      if (f.t < 1.25) continue;
       this.group.remove(f.mesh);
-      return false;
-    });
-    return landed;
+      this.falling.splice(k, 1);
+    }
   }
 }

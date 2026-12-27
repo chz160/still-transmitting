@@ -97,21 +97,22 @@ test('the dodge button does not ask for a dodge that would be ignored', async ({
   await expect.poll(() => page.evaluate(() => (window as any).__game.sim.state.player.hp)).toBe(100);
 });
 
-test('a raised arm glows, and is never cut away in front of the player', async ({ page }) => {
+test('a raised arm glows, and lighting up does not change how the Watcher is cut away', async ({ page }) => {
   await duel(page);
-  /** How the Watcher is drawn right now. The shader's key ends in whether the cut-away applies to it. */
+  /** How the Watcher is drawn right now. The shader's key ends in how the cut-away applies to it:
+   * `figure` keeps most of a Kept that covers the player. render.spec.ts measures that on the picture, raised arm included. */
   const drawn = () =>
     page.evaluate(() => {
       const g = (window as any).__game;
       const f = g.engine.kept.get(g.foe0.id)?.figure;
       if (!f) return null;
       const m = f.mesh.material;
-      return { glows: Math.max(...m.emissive.toArray()) > 0.05, armUp: f.bones[4].rotation.x < -2, cut: !m.customProgramCacheKey().endsWith('-false') };
+      return { glows: Math.max(...m.emissive.toArray()) > 0.05, armUp: f.bones[4].rotation.x < -2, cut: m.customProgramCacheKey().split('-').pop() };
     });
   const modes: [string, number, boolean][] = [['circle', 1, false], ['strike', 0.35, true], ['charge', 0.3, false], ['strike', 0.5, true], ['recover', 0.6, false]];
   for (const [mode, t, raised] of modes) {
     await pose(page, mode, t, 1.6);
-    expect(await drawn(), mode).toEqual({ glows: raised, armUp: raised, cut: false });
+    expect(await drawn(), mode).toEqual({ glows: raised, armUp: raised, cut: 'figure' });
   }
 });
 
