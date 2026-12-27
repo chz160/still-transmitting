@@ -18,7 +18,9 @@ export class Controls {
   private pressed = new Set<HoldButton>();
   private keys = new Set<string>();
   private commands: Command[] = [];
-  private buttons: { el: HTMLElement; id: number }[] = [];
+  /** With the fingers on each. */
+  private buttons: { el: HTMLElement; ids: Set<number> }[] = [];
+  private knob: HTMLElement;
   enabled = false;
   /** Set once the player has moved the stick, so the resting hint can go away. */
   used = false;
@@ -27,6 +29,7 @@ export class Controls {
   onPause: () => void = () => {};
 
   constructor(private zone: HTMLElement, private ring: HTMLElement) {
+    this.knob = ring.firstElementChild as HTMLElement;
     zone.addEventListener('pointerdown', this.down);
     zone.addEventListener('pointermove', this.move);
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(t, this.up);
@@ -37,21 +40,21 @@ export class Controls {
 
   /** Wires a button that acts while held. */
   bind(el: HTMLElement, name: HoldButton): void {
-    const b = { el, id: -1 };
+    const b = { el, ids: new Set<number>() };
     this.buttons.push(b);
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (!this.enabled || e.button !== 0) return;
       // Capture means the release arrives here even if the thumb has slid off the button.
       el.setPointerCapture(e.pointerId);
-      b.id = e.pointerId;
+      b.ids.add(e.pointerId);
       el.classList.add('down');
       this.held.add(name);
       this.pressed.add(name);
     });
     const end = (e: PointerEvent) => {
-      if (e.pointerId !== b.id) return;
-      b.id = -1;
+      // A second finger may still hold it.
+      if (!b.ids.delete(e.pointerId) || b.ids.size) return;
       el.classList.remove('down');
       this.held.delete(name);
     };
@@ -68,7 +71,7 @@ export class Controls {
     this.pressed.clear();
     this.keys.clear();
     for (const b of this.buttons) {
-      b.id = -1;
+      b.ids.clear();
       b.el.classList.remove('down');
     }
     this.endStick();
@@ -115,6 +118,7 @@ export class Controls {
     this.stick.id = -1;
     this.stick.dx = this.stick.dy = 0;
     this.ring.classList.remove('on', 'run');
+    this.knob.style.transform = '';
   }
 
   private draw(): void {
@@ -124,7 +128,7 @@ export class Controls {
     this.ring.style.top = `${s.y - box.top}px`;
     const d = Math.hypot(s.dx, s.dy);
     const k = d > STICK_RADIUS ? STICK_RADIUS / d : 1;
-    (this.ring.firstElementChild as HTMLElement).style.transform = `translate(${s.dx * k}px, ${s.dy * k}px)`;
+    this.knob.style.transform = `translate(${s.dx * k}px, ${s.dy * k}px)`;
     this.ring.classList.add('on');
     this.ring.classList.remove('hint');
     this.ring.classList.toggle('run', d >= STICK_RADIUS);

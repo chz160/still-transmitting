@@ -18,6 +18,9 @@ import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage }
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
 const RETRY_PICTURE = 5000;
 
+/** How long a phone that agreed to turn the screen gets to do it, in ms, before the page says how to do it by hand. */
+const TURN_TIME = 1000;
+
 /** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
 const FALL_TIME = 1.4;
 const FOE_TIME = 4;
@@ -45,6 +48,8 @@ class Game {
   private workSum = 0;
   private darkFor = 0;
   private tries = 0;
+  /** There has been a picture since the game was opened. */
+  private seen: boolean;
 
   constructor(app: HTMLElement) {
     const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
@@ -58,7 +63,13 @@ class Game {
       this.tries = this.darkFor = 0;
       this.showDark();
     };
-    this.engine.onBack = () => this.showDark();
+    this.engine.onBack = () => {
+      this.seen = true;
+      this.showDark();
+    };
+    // Some browsers refuse a picture from the start. The game then waits behind the page that says so.
+    this.seen = !this.engine.lost;
+    this.showDark();
     this.dark.querySelector('button')!.addEventListener('click', () => this.renewPicture());
     this.controls = new Controls(this.hud.stickZone, this.hud.stick);
     this.controls.bind(this.hud.button('action'), 'action');
@@ -70,13 +81,14 @@ class Game {
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
     onTap(this.hud.button('bag'), () => this.controls.onBag());
-    onTap(this.turn, () => void enterFullscreen());
+    onTap(this.turn, () => void this.turnScreen());
     onLeaveFullscreen(() => this.pause());
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
     document.addEventListener('touchend', () => this.mode === 'playing' && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) return;
+      // Browsers may drop the picture of a page that nobody sees.
+      if (!document.hidden) return void (this.engine.stale = true);
       this.pause();
       this.sound.suspend();
     });
@@ -113,6 +125,8 @@ class Game {
     this.mode = 'paused';
     this.controls.enabled = false;
     this.controls.release();
+    // Once more, without the marker on what the player could act on.
+    this.engine.stale = true;
     this.pages.open('pause', pausePage(), {
       resume: () => this.resume(),
       stats: () => {
@@ -129,8 +143,11 @@ class Game {
 
   private showDark(): void {
     this.dark.hidden = !this.engine.lost;
-    this.dark.querySelector('p')!.textContent = lostText(this.tries);
-    this.dark.querySelector('button')!.hidden = !this.tries;
+    const [title, text] = lostText(this.tries, this.seen);
+    this.dark.querySelector('h2')!.textContent = title;
+    this.dark.querySelector('p')!.textContent = text;
+    // A picture that was there comes back quickest if the browser is left alone for a moment.
+    this.dark.querySelector('button')!.hidden = this.seen && !this.tries;
   }
 
   private renewPicture(): void {
@@ -146,6 +163,11 @@ class Game {
     this.falling = null;
     this.foe.left = 0;
     this.play();
+  }
+
+  private async turnScreen(): Promise<void> {
+    if (await enterFullscreen()) await new Promise((done) => setTimeout(done, TURN_TIME));
+    if (isPortrait()) this.turn.querySelector<HTMLElement>('.dim')!.hidden = false;
   }
 
   private layout(): void {
@@ -174,7 +196,8 @@ class Game {
       }
     }
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
-    this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, target);
+    // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
+    if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, target);
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
