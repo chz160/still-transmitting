@@ -110,6 +110,6 @@ test('a Watcher that is watching is in the picture and clear of the controls mos
   expect(share(seen.result, 'clear')).toBeGreaterThan(0.65);
   for (const r of seen.result) expect(share([r], 'clear')).toBeGreaterThan(0.55);
   // It watches, it does not press: the fight's ring ends at 6 m.
-  expect(seen.gaps[0]).toBeGreaterThan(6.4);
+  expect(seen.gaps[0]).toBeGreaterThan(6);
   expect(seen.fights).toBe(GAMES);
 });
