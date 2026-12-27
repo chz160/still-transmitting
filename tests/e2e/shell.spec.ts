@@ -171,6 +171,9 @@ test.describe('portrait', () => {
     await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
     const tick = () => page.evaluate(() => (window as any).__game.sim.state.tick);
     const stopped = await tick();
+    await page.waitForTimeout(400);
+    expect(await tick()).toBe(stopped);
+    // The pause key must not resume the game behind this screen.
     await page.keyboard.press('KeyP');
     await page.waitForTimeout(400);
     expect(await tick()).toBe(stopped);
@@ -472,7 +475,7 @@ test.describe('layout', () => {
           await page.evaluate((on) => {
             const { hud } = (window as any).__game;
             hud.root.classList.toggle('lefty', on);
-            for (const t of ['The bag comes in the next build', '+12 Driftwood', 'Your bag is full']) hud.toast(t);
+            for (const t of ['+12 Driftwood', 'Your bag is full', 'The bag comes in the next build']) hud.toast(t);
             // Hold the messages at the moment they have finished sliding in.
             for (const a of document.getAnimations()) {
               a.pause();
