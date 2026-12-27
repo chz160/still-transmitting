@@ -123,7 +123,9 @@ it('lists the lights around the player: their own first, then the nearest', () =
 it.each([1, 8, 9, 20])('counts every one of %i lamps, and offers them all to the renderer', (n) => {
   const sim = at(NIGHT);
   const p = sim.state.player;
-  sim.lamps = Array.from({ length: n }, (_, i) => ({ kind: 'standingTorch' as const, area: p.area, x: p.x + Math.cos(i) * 13, y: p.y + Math.sin(i) * 13 }));
+  // Far enough apart that none stands in the light of another.
+  const turn = (i: number) => (i / n) * Math.PI * 2;
+  sim.lamps = Array.from({ length: n }, (_, i) => ({ kind: 'standingTorch' as const, area: p.area, x: p.x + Math.cos(turn(i)) * 21, y: p.y + Math.sin(turn(i)) * 21 }));
   expect(lightsAround(sim)).toHaveLength(n);
   for (const l of sim.lamps) expect([isLit(sim, l.x, l.y), inSight(sim, l.x, l.y)]).toEqual([true, true]);
   expect(isLit(sim, p.x, p.y)).toBe(false);
