@@ -3,6 +3,7 @@ import type { Region } from '../../src/data/needs.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState } from '../../src/sim/save.ts';
 import { surroundings, warmthTarget, type Surroundings } from '../../src/sim/systems/needs.ts';
+import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { hurtPlayer } from '../../src/sim/systems/player.ts';
 import { dayTime, skipTime } from '../../src/sim/systems/time.ts';
 import { Sim } from '../../src/sim/sim.ts';
@@ -82,9 +83,19 @@ describe('needs, by the table of GAME_DESIGN section 3', () => {
     expect(weak.cap).toBe(60);
     expect(weak.regen).toBeCloseTo(8, 3);
     expect(weak.pace / well.pace).toBeCloseTo(0.88, 2);
-    expect(weak.dur).toBeGreaterThan(well.dur * 1.1);
+    expect(weak.dur / well.dur).toBeCloseTo(1.15, 5);
     // Empty stamina adds its 40% in both cases.
     expect([well.tired, weak.tired]).toEqual([expect.closeTo(1.4, 5), expect.closeTo(1.4, 5)]);
+    // A blow at a Kept slows down by the same part as one at a tree.
+    const strike = (warmth: number) => {
+      const sim = at(game(), NOON);
+      const p = sim.state.player;
+      spawnKept(sim, 'watcher', p.x + 1, p.y);
+      hold(sim, 1 / 30, { warmth }, { action: true });
+      expect(p.act).toMatchObject({ kind: 'attack' });
+      return p.act!.dur;
+    };
+    expect(strike(20) / strike(26)).toBeCloseTo(1.15, 5);
     // Each does its own thing only.
     expect(measure({ hunger: 10, warmth: 60 })).toMatchObject({ cap: 60, regen: well.regen, dur: well.dur });
     expect(measure({ thirst: 10, warmth: 60 })).toMatchObject({ cap: 100, dur: well.dur });
@@ -123,6 +134,23 @@ describe('needs, by the table of GAME_DESIGN section 3', () => {
     run(sim, 3);
     expect(sim.state.player.hp).toBe(100);
   });
+
+  it('health lost to a need counts as damage: healing waits 8 s after the need is met', () => {
+    for (const need of ['hunger', 'thirst', 'warmth'] as const) {
+      // At night in water, or the cold would end by itself.
+      const sim = wade(at(game(), NIGHT));
+      const p = sim.state.player;
+      const met = { hunger: 60, thirst: 60, warmth: 60 };
+      // Longer than the wait, so that only the loss itself can hold healing back.
+      hold(sim, 10, { ...met, [need]: 0 });
+      const { hp } = p;
+      expect(hp).toBeLessThan(98);
+      hold(sim, 7.9, met);
+      expect(p.hp, need).toBe(hp);
+      hold(sim, 4.1, met);
+      expect(p.hp - hp, need).toBeCloseTo(0.35 * 4, 1);
+    }
+  });
 });
 
 describe('warmth', () => {
@@ -131,10 +159,10 @@ describe('warmth', () => {
   const fire = (dist: number) => ({ heat: [{ kind: 'campfire' as const, dist }] });
 
   it('the target adds up time, region, water and heat', () => {
-    const day = warmthTarget(calm);
+    expect(warmthTarget(calm)).toBe(80);
+    expect(warmthTarget(night)).toBe(15);
     const cold = warmthTarget({ ...calm, dark: 0.5 });
-    expect(day).toBeGreaterThan(cold);
-    expect(cold).toBeGreaterThan(warmthTarget(night));
+    expect(cold).toBe(47.5);
     const by = (o: Partial<Surroundings>, from = cold) => warmthTarget({ ...calm, dark: 0.5, ...o }) - from;
     expect(by({ region: 'ridge' })).toBe(-25);
     for (const region of ['coast', 'pinewood', 'fen', 'orchard'] as Region[]) expect(by({ region })).toBe(0);
@@ -230,29 +258,35 @@ describe('warnings', () => {
 });
 
 describe('full neglect', () => {
-  /** Plays without any input. Seconds until the first need is low, until health is lost, and until the end. */
+  /**
+   * Plays without any input. Seconds until the first need is low, until the start of the last stretch with a need low all the time,
+   * until health is lost, and until the end. A cold night that a warm day follows is a warning, but not of the death that comes later.
+   */
   function neglect(sim: Sim) {
     const p = sim.state.player;
     const start = sim.seconds;
     let weak = -1;
+    let last = -1;
     let harm = -1;
     const end = until(sim, 3600, () => {
       const now = sim.seconds - start;
-      if (weak < 0 && Object.values(p.needs).some((v) => v < 25)) weak = now;
+      if (Object.values(p.needs).every((v) => v >= 25)) last = -1;
+      else if (last < 0) last = now;
+      if (weak < 0) weak = last;
       if (harm < 0 && p.hp < 100) harm = now;
       return p.defeated;
     });
-    return { weak, harm, end, cause: p.cause };
+    return { weak, last, harm, end, cause: p.cause };
   }
   const minutes = (s: number) => `${(s / 60).toFixed(1)} min`;
   const report = (name: string, r: ReturnType<typeof neglect>) =>
-    console.log(`${name}: weak after ${minutes(r.weak)}, losing health after ${minutes(r.harm)}, dead after ${minutes(r.end)} (${r.cause})`);
+    console.log(`${name}: weak after ${minutes(r.weak)}, for good after ${minutes(r.last)}, losing health after ${minutes(r.harm)}, dead after ${minutes(r.end)} (${r.cause})`);
 
   it('on dry land from a new game', () => {
     const r = neglect(game());
     report('new game, on the beach', r);
     expect(r.weak).toBeGreaterThan(0);
-    expect(r.end - r.weak).toBeGreaterThan(120);
+    expect(r.end - r.last).toBeGreaterThan(120);
     expect(r.cause).toBe('thirst');
   });
 
@@ -261,7 +295,7 @@ describe('full neglect', () => {
     for (let begins = 0; begins < 480; begins += 20) {
       const sim = wade(at(game(), begins));
       const r = neglect(sim);
-      const gap = r.end - r.weak;
+      const gap = r.end - r.last;
       if (begins === 40) report('new game, standing in water', r);
       if (!worst || gap < worst.gap) worst = { ...r, gap, begins };
     }

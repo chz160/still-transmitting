@@ -674,7 +674,19 @@ test.describe('layout', () => {
             hud.update(sim, null, 0);
           });
           await expect(page.locator('.need[data-level="2"]')).toHaveCount(3);
-          expect(await audit(page, ['.bar', '.clock', '.need', ...hud.slice(1), '.stick.hint'], inset), 'all needs empty').toEqual([]);
+          // Beside them, what the game itself says as they get low and then empty.
+          for (const level of [1, 2]) {
+            await page.evaluate((level) => {
+              const { hud } = (window as any).__game;
+              document.querySelector('.toasts')!.replaceChildren();
+              hud.onEvents(['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level })));
+              for (const a of document.getAnimations()) {
+                a.pause();
+                a.currentTime = 500;
+              }
+            }, level);
+            expect(await audit(page, ['.bar', '.clock', '.need', ...hud.slice(1), '.stick.hint'], inset), `all needs empty, messages of level ${level}`).toEqual([]);
+          }
           await page.evaluate(() => {
             const { sim, clock } = (window as any).__game;
             delete clock.advance;
