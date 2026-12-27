@@ -39,8 +39,8 @@ interface Hook {
 declare global {
   interface Window {
     __game: Hook;
-    /** Pieces of ground there were in each frame drawn since the player tried again. */
-    groundSeen: number[];
+    /** Runs the game's own loop for some frames, a number of milliseconds apart. */
+    advance(count: number, ms: number): void;
     pose(x: number, y: number, turn: number): void;
     /** Puts the Watcher somewhere around the player, by steps to the right on the screen and toward the camera. */
     enemy(right: number, near: number, mode: string): void;
@@ -49,10 +49,29 @@ declare global {
   }
 }
 
-/** Starts a game, then holds it still so that every render call shows exactly the scene that was set up. */
-async function hold(page: Page, quality: number): Promise<void> {
+/**
+ * Starts a game that only moves on when a test calls `advance`. Drawing in software takes most of a slow machine, so frames that no
+ * test looks at would use up its time.
+ */
+async function start(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let next: FrameRequestCallback = () => {};
+    let now = 0;
+    window.requestAnimationFrame = (f) => {
+      next = f;
+      return 1;
+    };
+    window.advance = (count, ms) => {
+      while (count-- > 0) next((now += ms));
+    };
+  });
   await page.goto('/');
   await page.getByRole('button', { name: /play/i }).click();
+}
+
+/** Starts a game, then holds it still so that every render call shows exactly the scene that was set up. */
+async function hold(page: Page, quality: number): Promise<void> {
+  await start(page);
   await page.evaluate((q) => {
     const g = window.__game;
     const e = g.engine;
@@ -186,12 +205,15 @@ test('three quick taps turn the camera three quarters of the way round, never ba
 });
 
 test('the turn button turns the camera', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /play/i }).click();
-  const yaw = () => page.evaluate(() => window.__game.engine.yaw);
+  await start(page);
+  const yaw = () =>
+    page.evaluate(() => {
+      window.advance(12, 50);
+      return window.__game.engine.yaw;
+    });
   const before = await yaw();
   await page.getByRole('button', { name: /turn|rotate/i }).click();
-  await expect.poll(yaw, { timeout: 20_000 }).toBeCloseTo(before + Math.PI / 2, 2);
+  expect(await yaw()).toBeCloseTo(before + Math.PI / 2, 2);
 });
 
 /** Places directly behind something, seen from a camera direction. */
@@ -360,32 +382,26 @@ test('people move as the game says: they walk, wind up, and rock back when hit',
 });
 
 test('trying again starts on finished ground', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /play/i }).click();
-  await page.evaluate(() => {
-    const { sim } = window.__game;
-    const p = sim.state.player;
-    p.hp = 3;
-    Object.assign(sim.state.kept[0]!, { x: p.x + 1.2, y: p.y, prevX: p.x + 1.2, prevY: p.y, mode: 'charge', t: 0, until: 9 });
-  });
-  const again = page.getByRole('button', { name: /again/i });
-  await expect(again).toBeVisible({ timeout: 20_000 });
-  // Counts the ground in every frame that is drawn, starting with the first of the new game.
-  await page.evaluate(() => {
+  await start(page);
+  const first = await page.evaluate(() => {
     const g = window.__game;
-    const draw = g.engine.render.bind(g.engine);
-    const old = g.sim;
-    window.groundSeen = [];
-    g.engine.render = (...a) => {
-      draw(...a);
-      if (g.sim !== old) window.groundSeen.push(g.engine.terrain.chunks.size);
-    };
+    const { player, kept } = g.sim.state;
+    window.advance(1, 16);
+    const ground = g.engine.terrain.chunks.size;
+    player.hp = 3;
+    Object.assign(kept[0]!, { x: player.x + 1.2, y: player.y, prevX: player.x + 1.2, prevY: player.y, mode: 'charge', t: 0, until: 9 });
+    for (let i = 0; i < 60 && player.hp > 0; i++) window.advance(1, 100);
+    return { ground, hp: player.hp };
   });
-  await again.tap();
-  await expect.poll(() => page.evaluate(() => window.groundSeen.length), { timeout: 20_000 }).toBeGreaterThan(14);
-  const frames = await page.evaluate(() => window.groundSeen);
-  expect(frames.at(-1)).toBeGreaterThan(6);
-  expect(frames[0]).toBe(frames.at(-1));
+  expect(first.hp).toBe(0);
+  expect(first.ground).toBeGreaterThan(6);
+  await page.getByRole('button', { name: /again/i }).tap();
+  const again = await page.evaluate(() => {
+    const g = window.__game;
+    window.advance(1, 16);
+    return { ground: g.engine.terrain.chunks.size, hp: g.sim.state.player.hp };
+  });
+  expect(again).toEqual({ ground: first.ground, hp: 100 });
 });
 
 test('dense forest stays far inside the drawing budget at the highest quality', async ({ page }) => {
