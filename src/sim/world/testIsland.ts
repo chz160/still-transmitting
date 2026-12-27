@@ -1,6 +1,9 @@
 import { addNode, createArea, G, SEA, shutCracks, type Area } from './area.ts';
 import { fbm, hash2 } from './noise.ts';
 
+/** Not nearer to the west: the level ground at 21, 33 is the only patch of its size, and tests need it. */
+const POND = { x: 40, y: 39 };
+
 /** The small island from the first milestone. Kept as a compact arena for tests. */
 export function buildTestIsland(): Area {
   const n = 56;
@@ -24,6 +27,18 @@ export function buildTestIsland(): Area {
       a.ground[i] = h < SEA - 1 ? G.deep : h < SEA ? G.shallow : h === SEA ? G.sand : h >= SEA + 5 ? G.rock : f > 0.47 ? G.forest : G.grass;
     }
   }
+  // A pond a short walk from the start, for fresh water. Its bank is one step down, so that it can be waded into and out of again.
+  for (let y = POND.y - 3; y <= POND.y + 3; y++) {
+    for (let x = POND.x - 3; x <= POND.x + 3; x++) {
+      const d = Math.hypot(x - POND.x, y - POND.y);
+      const i = y * n + x;
+      if (d > 2.3) continue;
+      const water = d < 1.5;
+      a.height[i] = water ? SEA - 1 : SEA;
+      a.ground[i] = water ? G.shallow : G.mud;
+      if (water) a.fresh[i] = 1;
+    }
+  }
   const spawn = { x: 28.5, y: 44.5 };
   a.spawn = spawn;
   for (let y = 1; y < n - 1; y++) {
@@ -37,6 +52,7 @@ export function buildTestIsland(): Area {
         if (r < 0.16) put('pine');
         else if (r < 0.2) put('fern');
         else if (r < 0.215) put('bush');
+        else if (r < 0.222) put('herb');
       } else if (g === G.grass) {
         if (r < 0.02) put('birch');
         else if (r < 0.035) put('bush');
@@ -46,7 +62,9 @@ export function buildTestIsland(): Area {
       } else if (g === G.sand) {
         if (r < 0.04) put('driftwood');
         else if (r < 0.055) put('stones');
-        else if (r < 0.06) put('crate');
+        else if (r < 0.072) put('crate');
+      } else if (g === G.mud) {
+        if (r < 0.4) put('reeds');
       } else if (g === G.rock) {
         if (r < 0.1) put('boulder');
         else if (r < 0.15) put('stones');

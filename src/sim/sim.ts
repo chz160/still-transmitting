@@ -11,6 +11,7 @@ import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
+import type { StationAt } from './systems/crafting.ts';
 import { Paths } from './path.ts';
 
 /**
@@ -22,6 +23,8 @@ export class Sim {
   readonly paths = new Paths(this);
   /** Fires and torches that burn somewhere in the world. Rebuilt from the structures, so not saved. */
   lamps: Lamp[] = [];
+  /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
+  stations: StationAt[] = [];
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);

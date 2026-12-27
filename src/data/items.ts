@@ -12,6 +12,7 @@ export type ItemId =
 
 export type ItemKind = 'resource' | 'food' | 'medicine' | 'ammo' | 'gadget' | 'worn' | 'tool' | 'story';
 
+/** What it adds to a need or to health. Below 0 it takes that away. */
 export interface Consumable {
   hunger?: number;
   thirst?: number;
@@ -80,7 +81,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   bandage: { name: 'Bandage', kind: 'medicine', stack: 10, about: 'Stops the bleeding.', use: { health: 30, time: 1.6 } },
   poultice: { name: 'Poultice', kind: 'medicine', stack: 10, about: 'Herbs and resin. Closes deep wounds.', use: { health: 65, time: 1.8 } },
   arrow: { name: 'Arrow', kind: 'ammo', stack: 30, about: 'For the bow. Can often be picked up again.' },
-  decoy: { name: 'Decoy', kind: 'gadget', stack: 5, about: 'A rattling tin. They go and look.', use: { time: 0.4 } },
+  decoy: { name: 'Decoy', kind: 'gadget', stack: 5, about: 'A rattling tin. They go and look.' },
   hideCoat: { name: 'Hide coat', kind: 'worn', stack: 1, about: 'Warm, and keeps off the rain.' },
   paddedVest: { name: 'Padded vest', kind: 'worn', stack: 1, about: 'Takes the edge off a blow.' },
   waterskin: { name: 'Waterskin', kind: 'worn', stack: 1, about: 'Each drink goes further.' },
@@ -104,3 +105,18 @@ export const TOOL_IDS = ITEM_IDS.filter((id) => ITEMS[id].kind === 'tool');
 /** Tools that can be chosen as the active weapon. Fists are `null`. */
 export const WEAPON_IDS = TOOL_IDS.filter((id) => ITEMS[id].tool!.damage > 0);
 export const FISTS: ToolStats = { damage: 6, reach: 1.4, swing: 0.42, chop: 4 };
+
+/** What the quick-item button offers as long as the player has not chosen an item for it. */
+export const QUICK = {
+  /** Below this much health a bandage comes before food and drink. */
+  hurtBelow: 50,
+  /** A need above this is left alone, so that a press is not wasted on a player who is fine. */
+  needBelow: 90,
+  /** Raw meat and dirty water wait until their need is this much worse than one that something harmless would help with. */
+  harmful: 50,
+  /** Things that give less are for cooking, not for eating. */
+  least: 5,
+};
+
+/** Drawing water where it is fresh. One handful at a time, and no more than one stack: the water does not run out, but the bag would fill with it. */
+export const WATER = { item: 'dirtyWater', time: 0.8, reach: 0.9 } as const;

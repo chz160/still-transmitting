@@ -1,28 +1,29 @@
-import { ITEMS } from '../data/items.ts';
+import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { DODGE, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
-import { canDodge } from '../sim/systems/player.ts';
+import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
+import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
-import { icon, type IconName } from './icons.ts';
+import { icon, itemIcon, type IconName } from './icons.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
 /** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
 const MESSAGE_ROOM = 118;
 
-const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open' };
+const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water' };
 
 const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
-const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick' };
+const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water' };
 
 /** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
 const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {
@@ -77,6 +78,7 @@ export class Hud {
   private hurtLevel = 0;
   private main = this.button('action');
   private dodge = this.button('dodge');
+  private quick = this.button('quick');
   private lost = this.q('.health b');
   private foe = this.q('.foe');
   private bars = [this.q('.health i'), this.q('.stamina i')];
@@ -92,6 +94,7 @@ export class Hud {
   private hand = this.q('.clock i');
   private told = '';
   private face = '';
+  private offered = '';
   /** `now` is what the last tick refused. A held button is refused every tick, and hears it once. */
   private refused = { now: '', why: '', at: -REPEAT };
 
@@ -124,6 +127,7 @@ export class Hud {
     });
     this.showNeeds(p);
     this.showTime(sim);
+    this.showQuick(p);
     this.showOpenings(sim, target);
     // A quick pulse on a hit, and a steady edge when close to defeat.
     const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
@@ -156,6 +160,23 @@ export class Hud {
       n.el.setAttribute('aria-valuenow', value.toFixed(0));
       n.el.setAttribute('aria-valuetext', `${Math.ceil(value)}%${level ? `, ${word.toLowerCase()}` : ''}`);
     }
+  }
+
+  /** Shows what a press would use, and how many there are. Gone while nothing in the bag would help. */
+  private showQuick(p: Player): void {
+    // While one is being eaten the button keeps showing it, dimmed, because another press would do nothing.
+    const busy = p.act?.kind === 'use' ? p.act.item : null;
+    const item: ItemId | null = busy ?? quickItem(p);
+    const n = item ? count(p.pack, item) : 0;
+    const now = `${item} ${n} ${busy}`;
+    if (now === this.offered) return;
+    this.offered = now;
+    this.quick.hidden = !item;
+    if (!item) return;
+    this.quick.classList.toggle('off', busy !== null);
+    this.quick.dataset.item = item;
+    this.quick.innerHTML = `${itemIcon(item)}<b>${n}</b>`;
+    this.quick.setAttribute('aria-label', `Use ${ITEMS[item].name.toLowerCase()}, ${n} left`);
   }
 
   /** The marker moves along a strip from dawn to the end of the night, so that a player sees how much light is left. */
@@ -192,6 +213,7 @@ export class Hud {
   onEvents(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.type === 'pickup') this.toast(`+${e.n} ${ITEMS[e.item].name}`);
+      if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'refused') this.refuse(e.why);

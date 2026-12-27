@@ -9,6 +9,7 @@ import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { pickTarget } from './sim/systems/context.ts';
+import { inSight } from './sim/systems/light.ts';
 import type { SimEvent } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
@@ -231,7 +232,8 @@ class Game {
     this.foe.left -= dt;
     const k = this.foe.left > 0 && this.falling === null ? this.sim.state.kept.find((o) => o.id === this.foe.id) : undefined;
     // Empties over a fallen one, then goes.
-    if (!k || (k.mode === 'down' && k.t > 0.6)) return this.hud.showFoe(null, 0);
+    // An arrow can reach a Kept that has gone back into the dark: the bar must not follow it there.
+    if (!k || (k.mode === 'down' && k.t > 0.6) || !inSight(this.sim, k.x, k.y)) return this.hud.showFoe(null, 0);
     const a = this.clock.alpha;
     const x = k.prevX + (k.x - k.prevX) * a;
     const y = k.prevY + (k.y - k.prevY) * a;
@@ -286,6 +288,12 @@ class Game {
           vibrate(h === 'chop' || h === 'mine' ? 20 : 10);
           break;
         }
+        case 'fill':
+          at('splash', e.x, e.y, 0.7, 0.8);
+          break;
+        case 'crafted':
+          this.sound.play('pickup');
+          break;
         case 'pickup':
           at('pickup', e.x, e.y);
           break;
