@@ -10,8 +10,9 @@ Units: 1 tile = 1 m. Times are real seconds of play unless stated. `0–100` met
 
 Eleven years ago Dr. Imogen Vale led five people to an uncharted island to study a lichen
 that glows and, when it glows, emits faint radio pulses. They called it **the Choir**. People who sleep near it
-stop ageing, stop speaking, and start listening. Her crew changed one by one. They are **the
-Kept**: still wearing waxed jackets, headsets and survey vests, lichen grown through the seams.
+stop ageing, stop speaking, and start listening. Her crew changed one by one, and so did others before and after them:
+castaways, a salvage crew, sailors who came to help. They are **the Kept**: still wearing waxed jackets, headsets, survey vests
+and life jackets, lichen grown through the seams.
 
 Vale found that a steady carrier wave keeps the Choir drowsy and the Kept slow. So she has kept
 the beacon on for eleven years. It was never a call for help. Her voice was once on it, saying *do not come*,
@@ -25,7 +26,7 @@ bare carrier is a distress beacon. Her warning is what lured the flotilla, and t
   leaderless, attention gains are halved and raids are at most 3 strong.
 - **Keep transmitting.** Fit the modulator (the player finds it as story progress) so the beacon
   finally carries her warning. Vale stays to tend it. Afterwards, on the island: the Kept are as before, but
-  the beacon mast area is a safe zone and Vale's voice can be heard on the radio.
+  the beacon mast area is a safe zone and Vale's warning repeats there as on-screen text over a generated signal tone (no speech).
 
 Either way the player leaves by the flotilla tender moored in the sea cave behind the chamber, credits roll,
 and they may then keep surviving on the same island.
@@ -134,7 +135,7 @@ Going up a stage takes effect at the next dusk or dawn, so there is always warni
    with a small salvage pack (a torch, 2 food, 1 bandage).
 4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed).
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
-   overgrown. Storage keeps 50% of stacks. 40% of ruins hold 1–3 Kept. Journal is always there.
+   overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
 6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map.
 7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location.
 8. **Never unwinnable:** opened barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
@@ -200,17 +201,17 @@ crates, not the map.
 | Wreck Coast | south | Shingle, driftwood, the broken flotilla. Safest | wood, scrap, crabs, crates |
 | Pinewood | centre and west | Dense tall pines, dark even by day | wood, resin, deer, hares, herbs |
 | Drowned Fen | east | Pools, reeds, dead trees, frequent fog | fibre, herbs, dirty water, boars |
-| Pale Orchard | north-west | Expedition camp, bleached fruit trees, choir growth | berries, scrap, notes, more Kept |
+| Pale Orchard | north-west | Expedition camp, bleached fruit trees, choir growth | berries, scrap, more Kept |
 | Cinder Ridge | north | Dark rock terraces, cold wind, the beacon mast | stone, little food |
 
 **Caves**
 
 | Cave | Entrance | Barrier | Holds |
 |---|---|---|---|
-| 1 Tidewell | Wreck Coast, west end | none | Machete, lantern, 2 clues, the holding cells |
-| 2 Rootcellar | Pinewood | choir growth (machete) | Steel pick, 2 clues |
-| 3 The Sump | Drowned Fen | rubble (steel pick) | Filter mask, modulator, 2 clues |
-| 4 The Choir | Cinder Ridge, under the mast | spores (filter mask) | 2 clues, Vale, the Warden, the way out |
+| 1 Tidewell | Wreck Coast, west end | none | Machete, lantern, 3 clues, the holding cells |
+| 2 Rootcellar | Pinewood | choir growth (machete) | Steel pick, 4 clues |
+| 3 The Sump | Drowned Fen | rubble (steel pick) | Filter mask, modulator, 4 clues |
+| 4 The Choir | Cinder Ridge, under the mast | spores (filter mask) | 4 clues, Vale, the Warden, the way out |
 
 **Animals:** shore crab (food, slow), hare (snare, flees), deer (hide, flees), **boar (dangerous:** 60 health, 16 damage, charges if
 within 5 m or hurt).
@@ -232,10 +233,10 @@ Losing follows the normal defeat rules; the Warden resets to the start of the ph
 
 ## 12. Fifteen clues
 
-Each is a short note (under 70 words) in someone's voice. 2 in each cave, 7 on the surface: 2 Wreck Coast, 1 Pinewood, 1 Fen, 2
-Orchard, 1 Ridge. None is required to finish, but Vale's dialogue changes with 10 or more.
+Each is a short note (under 70 words) in someone's voice. All are in the caves: 3 in the Tidewell and 4 in each of the others. None is required to finish, but Vale's dialogue changes with 10 or more.
 
 ## 13. Pacing target
 
-First full playthrough 3–5 hours. Expected: first shelter night 1; Tidewell day 2–3; Rootcellar day 6–8; Sump day 12–15; Choir day 20+.
+First full playthrough 3–5 hours, which is about 25–45 days when most nights are slept through. Expected: first shelter night 1;
+Tidewell day 3–4; Rootcellar day 9–12; Sump day 17–22; Choir day 25+.
 Key gear, needs and night limits create the pacing. Do not pad.

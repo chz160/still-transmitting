@@ -27,7 +27,8 @@ In parallel worktrees, set `PORT` so that Playwright servers do not collide.
 - The renderer and UI never write to sim state. They send `Input`.
 - UI: touch targets ≥ 48 CSS px, body text ≥ 16 CSS px, safe-area insets, left-handed layout must work.
 - Everything a player hears must also be visible (edge cue), and the reverse.
-- The Kept are changed colleagues in field gear. Never tribal imagery.
+- The Kept are changed expedition members and other castaways, in field or sea gear. Never tribal imagery.
+- No recorded or synthesised speech. Clues are found only in caves.
 - Comments explain why, not what. Player-facing text is short and plain.
 
 ## Loop rules (PROMPT.md sections 6 and 7)
@@ -35,6 +36,7 @@ In parallel worktrees, set `PORT` so that Playwright servers do not collide.
 - GitHub Issues is the source of truth. The `v1` list is frozen: only bugs, missed requirements and Noah's requests join it. Other ideas get `post-v1`.
 - One branch and pull request per issue, linked with `Closes #n`. A different agent reviews by running the game, with evidence.
 - Merge only when CI and review pass. Never force-push or rewrite `main`. Never weaken, skip or delete a test to pass.
+- At the end of each milestone: deploy the preview, open a `playtest` issue assigned to `chz160` with the link, what is new and 3–5 questions.
 - Close each issue with evidence per criterion. Then update `docs/PROGRESS.md`.
 - After three failed attempts, each a different approach: label `needs-noah`, assign `chz160`, explain, move on to independent work.
 - Never cut a feature, mark it done, or move it to `post-v1` because it is hard. That is Noah's decision.

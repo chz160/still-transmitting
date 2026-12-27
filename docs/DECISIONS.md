@@ -9,3 +9,4 @@ Small choices made without asking. Newest last.
 - **TypeScript 6.0**, not 7: `typescript-eslint` does not support 7 yet.
 - **CI does not deploy.** Deploys run from the working session so that no Cloudflare token is stored in GitHub.
 - **Separate Workers** `still-transmitting-preview` and `still-transmitting`, each with its own D1 database.
+- **Clues are only in caves**, and the Kept include castaways beyond the expedition: both from an independent check of the design against the prompt.
