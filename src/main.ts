@@ -128,6 +128,8 @@ class Game {
     this.last = now;
     const dt = Math.min(0.1, ms / 1000);
     const start = performance.now();
+    // Not the frame of the last blow: a slow one would use up the whole fall before any of it is drawn.
+    const wasFalling = this.falling !== null;
     if (this.mode === 'playing' && !this.engine.lost) {
       for (let n = this.clock.advance(ms / 1000); n > 0; n--) {
         this.sim.step(this.controls.take(this.engine.cameraYaw));
@@ -142,7 +144,7 @@ class Game {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
       // Real time, not the capped step: a slow phone must not wait longer for the page.
-      if (this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
+      if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
     this.measure(ms, performance.now() - start);
   };
