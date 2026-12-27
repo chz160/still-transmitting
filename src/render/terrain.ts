@@ -209,7 +209,7 @@ export class TerrainView {
   private area: Area | null = null;
   /** Chunk range last asked for, and whether any of it is still to be built. */
   private range = [0, -1, 0, -1];
-  private waiting = false;
+  waiting = false;
   private floor = new Mesh(new BufferGeometry(), blockMaterial('none'));
   private floorAt = -1;
 
