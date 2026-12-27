@@ -383,6 +383,9 @@ svg {
   max-width: 44ch;
   line-height: 1.45;
 }
+.page.veil p {
+  text-wrap: balance;
+}
 .go {
   min-width: 168px;
   min-height: 60px;

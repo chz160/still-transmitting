@@ -155,6 +155,7 @@ describe('the duel', () => {
 
   it.each<[string, [number, number], [number, number][]]>([
     ['the nearer of two when neither is much more in front', [-1.3, 0], [[0, 1.9]]],
+    ['one much nearer rather than one a little more in front', [-1, -0.4], [[0, 1.9]]],
     ['one in front rather than a nearer one behind', [0, 1.9], [[0, -1]]],
     ['one behind when nobody else is in reach', [0, -1], []],
   ])('aims at %s', (_name, target, others) => {

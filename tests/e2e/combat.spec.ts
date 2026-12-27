@@ -1,9 +1,23 @@
 import { expect as base, test, type Page } from '@playwright/test';
 
-// CI draws about a frame a second in software, so what takes a moment on a phone can take several seconds there.
-const expect = base.configure({ timeout: 20_000 });
+// CI draws about a frame a second in software, and at the start may draw nothing for over 20 s while it prepares the shaders. No limit here
+// says anything about how fast the game is.
+const expect = base.configure({ timeout: 60_000 });
+test.describe.configure({ timeout: 240_000 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the preview build's debug hook is untyped */
+
+const drawnFrames = (page: Page): Promise<number> => page.evaluate(() => (window as any).__game.engine.renderer.info.render.frame);
+
+/** Waits until more than `since` frames have been drawn. If none come, the message says whether the game stopped or the picture was lost. */
+async function newFrame(page: Page, since: number, why: string): Promise<void> {
+  const now = () =>
+    page.evaluate((n) => {
+      const { engine, mode } = (window as any).__game;
+      return { mode, pictureLost: engine.lost, newFrame: engine.renderer.info.render.frame > n };
+    }, since);
+  await expect.poll(now, { message: `a new frame: ${why}` }).toEqual({ mode: 'playing', pictureLost: false, newFrame: true });
+}
 
 /** Starts a game with the Watcher beside the player and the clock stopped, so that one moment can be looked at. */
 async function duel(page: Page): Promise<void> {
@@ -20,6 +34,18 @@ async function duel(page: Page): Promise<void> {
     g.pose = (mode: string, t: number, d: number) => Object.assign(k, { mode, t, until: 9, x: p.x + d, prevX: p.x + d, y: p.y, prevY: p.y, facing: Math.PI, feint: false });
     g.run = () => (g.clock.advance = g.advance.bind(g.clock));
   });
+  // Several, because the browser queues a few frames before it waits for the first to finish.
+  await newFrame(page, (await drawnFrames(page)) + 3, 'the game starts');
+}
+
+/** Poses the Watcher while the clock is stopped, and waits until that is on the screen. The old picture may look the same as the new one. */
+async function pose(page: Page, mode: string, t: number, d: number): Promise<void> {
+  const before = await page.evaluate(([m, at, far]) => {
+    const g = (window as any).__game;
+    g.pose(m, at, far);
+    return g.engine.renderer.info.render.frame as number;
+  }, [mode, t, d] as const);
+  await newFrame(page, before, mode);
 }
 
 const scale = (page: Page, sel: string) => page.locator(sel).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
@@ -28,13 +54,13 @@ test('a raised arm lights the dodge button, and an opening lights the attack but
   await duel(page);
   const dodge = page.getByRole('button', { name: 'Dodge' });
   const attack = page.locator('[data-b=action]');
-  await page.evaluate(() => (window as any).__game.pose('circle', 1, 2));
+  await pose(page, 'circle', 1, 2);
   await expect(attack).toHaveAttribute('aria-label', 'Attack');
   await expect(dodge).not.toHaveClass(/now/);
   await expect(attack).not.toHaveClass(/now/);
-  await page.evaluate(() => (window as any).__game.pose('strike', 0.3, 1.8));
+  await pose(page, 'strike', 0.3, 1.8);
   await expect(dodge).toHaveClass(/now/);
-  await page.evaluate(() => (window as any).__game.pose('recover', 0.3, 1.8));
+  await pose(page, 'recover', 0.3, 1.8);
   await expect(dodge).not.toHaveClass(/now/);
   await expect(attack).toHaveClass(/now/);
 });
@@ -43,7 +69,7 @@ test('the dodge button does not ask for a dodge that would be ignored', async ({
   await duel(page);
   const dodge = page.getByRole('button', { name: 'Dodge' });
   const set = (now: object) => page.evaluate((o) => Object.assign((window as any).__game.sim.state.player, o), now);
-  await page.evaluate(() => (window as any).__game.pose('strike', 0.2, 1.6));
+  await pose(page, 'strike', 0.2, 1.6);
   await expect(dodge).toHaveClass(/now/);
   await expect(dodge).not.toHaveClass(/off/);
   for (const why of [{ stamina: 0, dodgeCd: 0 }, { stamina: 100, dodgeCd: 0.6 }]) {
@@ -84,8 +110,8 @@ test('a raised arm glows, and is never cut away in front of the player', async (
     });
   const modes: [string, number, boolean][] = [['circle', 1, false], ['strike', 0.35, true], ['charge', 0.3, false], ['strike', 0.5, true], ['recover', 0.6, false]];
   for (const [mode, t, raised] of modes) {
-    await page.evaluate(([m, at]) => (window as any).__game.pose(m, at, 1.6), [mode, t] as const);
-    await expect.poll(drawn, { message: mode }).toEqual({ glows: raised, armUp: raised, cut: false });
+    await pose(page, mode, t, 1.6);
+    expect(await drawn(), mode).toEqual({ glows: raised, armUp: raised, cut: false });
   }
 });
 
@@ -140,6 +166,14 @@ test('zero health shows the defeat page once, and trying again starts fresh', as
   await page.getByRole('button', { name: 'Resume' }).tap();
   await expect(page.getByRole('heading', { name: 'They got you' })).toBeVisible();
   await expect(page.locator('.hud')).toBeHidden();
+
+  // No line of the hint is left with a single word.
+  const lines = await page.locator('.veil p').evaluate((p) => {
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    return [...range.getClientRects()].map((r) => r.width);
+  });
+  expect(Math.min(...lines)).toBeGreaterThan(Math.max(...lines) / 2);
 
   const again = page.getByRole('button', { name: 'Try again' });
   expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(48);
