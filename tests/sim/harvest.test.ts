@@ -72,3 +72,13 @@ describe('harvesting', () => {
     expect(sim.state.drops).toHaveLength(1);
   });
 });
+
+it('keeps the wear of a dropped torch', () => {
+  const sim = newGame({ seed: 1, peaceful: true });
+  const p = sim.state.player;
+  p.pack.push({ item: 'torch', n: 1, wear: 10 });
+  run(sim, 1 / 30, { commands: [{ type: 'drop', item: 'torch', count: 1 }] });
+  expect(p.pack).toHaveLength(0);
+  run(sim, 2, { action: true });
+  expect(p.pack[0]).toEqual({ item: 'torch', n: 1, wear: 10 });
+});

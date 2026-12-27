@@ -53,8 +53,9 @@ function startDodge(sim: Sim, input: Input): void {
 
 function stepDodge(sim: Sim, p: Player): void {
   const d = p.dodge!;
-  const v = DODGE.distance / DODGE.time;
-  moveBody(sim, getArea(p.area), p, d.dx * v * DT, d.dy * v * DT, PLAYER.radius);
+  // The dodge does not last a whole number of ticks, so the last one covers only what is left.
+  const step = (DODGE.distance / DODGE.time) * Math.min(DT, DODGE.time - d.t);
+  moveBody(sim, getArea(p.area), p, d.dx * step, d.dy * step, PLAYER.radius);
   p.noise = PLAYER.noise.walk;
   d.t += DT;
   if (d.t >= DODGE.time) {

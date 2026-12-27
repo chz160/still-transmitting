@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DODGE, DT, PLAYER, STAMINA } from '../../src/data/tuning.ts';
 import { FixedClock } from '../../src/sim/clock.ts';
-import { canStand } from '../../src/sim/move.ts';
+import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
+import { hurtPlayer } from '../../src/sim/systems/player.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { G, groundAt, heightAt } from '../../src/sim/world/area.ts';
 import { run, scriptedInputs } from '../helpers/inputs.ts';
@@ -35,15 +36,25 @@ describe('determinism', () => {
   });
 
   it('does not depend on the display rate', () => {
-    const hashes = [30, 60, 120].map((fps) => {
+    // The clock alone decides how many ticks run in 40 s of frames.
+    const runs = [30, 60, 90, 120].map((fps) => {
       const sim = newGame({ seed: 4 });
       const next = scriptedInputs(8);
       const clock = new FixedClock();
-      let ticks = 0;
-      for (let f = 0; ticks < 900; f++) for (let n = clock.advance(1 / fps); n > 0 && ticks < 900; n--, ticks++) sim.step(next());
-      return hashState(sim.state);
+      for (let f = 0; f < 40 * fps; f++) for (let n = clock.advance(1 / fps); n > 0; n--) sim.step(next());
+      return { tick: sim.state.tick, hash: hashState(sim.state) };
     });
-    expect(new Set(hashes).size).toBe(1);
+    expect(runs[0]!.tick).toBe(1200);
+    for (const r of runs) expect(r).toEqual(runs[0]);
+  });
+
+  it('is not changed by reading the map', () => {
+    const a = newGame({ seed: 1 });
+    a.nodeChange('test', a.area.nodes[0]!.tile).back = 3;
+    a.state.tick = 5;
+    const before = hashState(a.state);
+    expect(a.nodeOn(a.area, a.area.nodes[0]!.tile)).not.toBeNull();
+    expect(hashState(a.state)).toBe(before);
   });
 
   it('drops time after a stall instead of racing to catch up', () => {
@@ -72,17 +83,20 @@ describe('movement', () => {
   });
 
   it('never ends up inside something solid, up a cliff or in deep water', () => {
-    for (let seed = 0; seed < 12; seed++) {
+    for (let seed = 0; seed < 40; seed++) {
       const sim = newGame({ seed, peaceful: true });
       const next = scriptedInputs(seed);
       const p = sim.state.player;
       let from = heightAt(sim.area, Math.floor(p.x), Math.floor(p.y));
-      for (let i = 0; i < 4000; i++) {
-        sim.step(next());
+      for (let i = 0; i < 3000; i++) {
+        // Nothing is gathered, so every obstacle stays where it is.
+        sim.step({ ...next(), action: false });
         const h = heightAt(sim.area, Math.floor(p.x), Math.floor(p.y));
         expect(Math.abs(h - from)).toBeLessThanOrEqual(2);
         expect(groundAt(sim.area, p.x, p.y)).not.toBe(G.deep);
-        expect(canStand(sim, sim.area, p.x, p.y, 0.1, h)).toBe(true);
+        expect(canStand(sim, sim.area, p.x, p.y, PLAYER.radius, h)).toBe(true);
+        expect(obstacleDepth(sim, sim.area, p.x, p.y, PLAYER.radius)).toBeLessThan(0.01);
+        expect(Math.hypot(p.x - p.prevX, p.y - p.prevY)).toBeLessThan(0.6);
         from = h;
       }
     }
@@ -120,6 +134,40 @@ describe('movement', () => {
     expect(climb(29.5, 22.5)).toBeGreaterThanOrEqual(8);
   });
 
+  it('slides along a tree and along a cliff instead of stopping', () => {
+    const sim = newGame({ seed: 1, peaceful: true });
+    const p = sim.state.player;
+    const tree = sim.area.nodes.find((n) => n.kind === 'pine' && [-1, 0, 1].every((x) => [0, 1, 2].every((y) => sim.paths.open(sim.area, Math.floor(n.x) + x, Math.floor(n.y) + y) || (x === 0 && y === 0))))!;
+    p.x = tree.x - 0.15;
+    p.y = tree.y + 1.5;
+    const y = p.y;
+    run(sim, 1.6, { move: { x: 0, y: -0.8 } });
+    expect(p.x).toBeLessThan(tree.x - 0.4);
+    expect(p.y).toBeLessThan(y - 1);
+
+    // West face of the terrace, pushed diagonally into it.
+    p.x = 20.5;
+    p.y = 12.5;
+    const from = p.y;
+    run(sim, 0.6, { move: { x: 0.56, y: 0.56 } });
+    expect(p.x).toBeLessThan(20.75);
+    expect(p.y - from).toBeGreaterThan(0.8);
+  });
+
+  it('wades slower than it walks', () => {
+    const sim = newGame({ seed: 1, peaceful: true });
+    const p = sim.state.player;
+    const { area } = sim;
+    let at = -1;
+    for (let i = 0; i < area.ground.length && at < 0; i++) if ([0, 1, 2, 3, 4].every((k) => area.ground[i + k] === G.shallow && area.nodeAt[i + k]! < 0 && area.ground[i + k - area.w] !== G.deep && area.ground[i + k + area.w] !== G.deep)) at = i;
+    p.x = (at % area.w) + 0.5;
+    p.y = Math.floor(at / area.w) + 0.5;
+    run(sim, 0.4, { move: { x: 0.8, y: 0 } });
+    const x = p.x;
+    run(sim, 0.3, { move: { x: 0.8, y: 0 } });
+    expect((p.x - x) / 0.3).toBeCloseTo(PLAYER.walkSpeed * PLAYER.wadeFactor, 1);
+  });
+
   it('dodges the set distance, costs stamina and has a cooldown', () => {
     const sim = newGame({ seed: 1, peaceful: true });
     const p = sim.state.player;
@@ -127,13 +175,26 @@ describe('movement', () => {
     sim.step({ move: { x: 1, y: 0 }, action: false, dodge: true, quick: false, commands: [] });
     expect(p.dodge).not.toBeNull();
     expect(p.stamina).toBeCloseTo(PLAYER.maxStamina - STAMINA.dodge, 5);
-    for (let i = 0; p.dodge && i < 30; i++) run(sim, DT);
-    expect(p.x - x).toBeGreaterThan(DODGE.distance * 0.9);
-    expect(p.x - x).toBeLessThan(DODGE.distance * 1.15);
+    let ticks = 1;
+    for (; p.dodge && ticks < 30; ticks++) run(sim, DT);
+    expect(ticks).toBe(Math.ceil(DODGE.time / DT));
+    expect(p.x - x).toBeCloseTo(DODGE.distance, 1);
     run(sim, DT, { dodge: true });
     expect(p.dodge).toBeNull();
     run(sim, DODGE.cooldown);
     run(sim, DT, { dodge: true });
     expect(p.dodge).not.toBeNull();
+  });
+
+  it('cannot be hurt in the first part of a dodge, and can after it', () => {
+    const hitAt = (t: number) => {
+      const sim = newGame({ seed: 1, peaceful: true });
+      run(sim, DT, { dodge: true, move: { x: 1, y: 0 } });
+      sim.state.player.dodge!.t = t;
+      return hurtPlayer(sim, 10, 1, 0);
+    };
+    expect(hitAt(0.02)).toBe(false);
+    expect(hitAt(DODGE.invulnerable - 0.01)).toBe(false);
+    expect(hitAt(DODGE.invulnerable + 0.01)).toBe(true);
   });
 });
