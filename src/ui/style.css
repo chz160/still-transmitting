@@ -210,10 +210,18 @@ svg {
   right: calc(34px * var(--button));
   bottom: calc(118px * var(--button));
 }
-.corner {
+/* Condition, messages and corner buttons share one row, so that messages take the room that is left whatever the phone's font. */
+.top {
   position: absolute;
-  top: calc(var(--st) + 10px);
+  left: calc(var(--sl) + var(--edge));
   right: calc(var(--sr) + var(--edge));
+  top: calc(var(--st) + 10px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.corner {
   display: flex;
   gap: 12px;
 }
@@ -245,9 +253,7 @@ svg {
 
 /* Condition, top left */
 .vitals {
-  position: absolute;
-  left: calc(var(--sl) + var(--edge));
-  top: calc(var(--st) + 12px);
+  margin-top: 2px;
   display: grid;
   gap: 6px;
 }
@@ -354,12 +360,16 @@ svg {
   box-shadow: 0 0 0 1.5px #0b1214;
 }
 /* Needs: a small gauge each while all is well, and a label with a word once one is low. */
-.needs {
+/* The first two stay side by side whatever the phone's font, because a third row would reach the buttons and the joystick of a small phone. */
+.needs,
+.needs > div:first-child {
   display: flex;
-  flex-wrap: wrap;
   gap: 3px 10px;
-  /* As far as the messages beside it. */
+}
+.needs {
+  flex-wrap: wrap;
   width: 174px;
+  min-width: min-content;
 }
 .need {
   position: relative;
@@ -450,12 +460,9 @@ svg {
   inset: 0 0 0 auto;
   background: repeating-linear-gradient(135deg, #0b1214 0 3px, #8d949a 3px 5px);
 }
-/* The gap between the bars and the corner buttons: thumbs and the player cover everywhere else. */
+/* Between the bars and the corner buttons: thumbs and the player cover everywhere else. */
 .toasts {
-  position: absolute;
-  left: calc(var(--sl) + var(--edge) + 176px);
-  right: calc(var(--sr) + var(--edge) + 120px);
-  top: calc(var(--st) + 14px);
+  margin-top: 4px;
   display: grid;
   justify-items: center;
   gap: 4px;

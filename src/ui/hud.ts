@@ -24,9 +24,9 @@ const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick
 
 /** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
 const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {
-  thirst: { meter: 'Water', word: 'Thirsty', said: ['Thirsty: stamina returns slowly', 'Thirst is costing you health'] },
-  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold: you move and swing slower', 'The cold is costing you health'] },
-  hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is costing you health'] },
+  thirst: { meter: 'Water', word: 'Thirsty', said: ['Thirsty: stamina returns slowly', 'Thirst is hurting you'] },
+  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold: you are slower', 'The cold is hurting you'] },
+  hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
 const needMeter = (n: Need) =>
   `<div class="need" data-need="${n}" data-level="0" role="meter" aria-label="${NEED_TEXT[n].meter}" aria-valuemin="0" aria-valuemax="${NEEDS.full}">${icon(n)}<span></span><div><i></i></div></div>`;
@@ -46,17 +46,20 @@ export class Hud {
       <div class="stick"><i></i></div>
       <div class="layer cues"></div>
       <div class="foe" hidden><b></b><i></i></div>
+      <div class="top">
       <div class="vitals">
         <div class="bar health" role="meter" aria-label="Health">${icon('heart')}<div><b></b><i></i></div></div>
         <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i><u></u></div></div>
         <div class="clock" role="img" style="--dawn:${share(TIME.dawnEnds)};--dusk:${share(TIME.duskStarts)};--night:${share(TIME.nightStarts)}">
           <span></span><div><i></i></div><b></b>
         </div>
-        <div class="needs">${NEED_IDS.map(needMeter).join('')}</div>
+        <div class="needs"><div>${NEED_IDS.slice(0, 2).map(needMeter).join('')}</div>${NEED_IDS.slice(2).map(needMeter).join('')}</div>
       </div>
+      <div class="toasts" aria-live="polite"></div>
       <div class="corner">
         <button class="btn" data-b="rotate" aria-label="Turn camera">${icon('rotate')}</button>
         <button class="btn" data-b="pause" aria-label="Pause">${icon('pause')}</button>
+      </div>
       </div>
       <div class="pad">
         <button class="btn small bag" data-b="bag" aria-label="Bag">${icon('bag')}</button>
@@ -64,7 +67,6 @@ export class Hud {
         <button class="btn small dodge" data-b="dodge" aria-label="Dodge">${icon('dodge')}</button>
         <button class="btn main" data-b="action" data-verb="none" aria-label="Nothing nearby">${icon('none')}</button>
       </div>
-      <div class="toasts" aria-live="polite"></div>
       <div class="readout" hidden></div>
     </div>`);
   readonly stickZone = this.q('.stick-zone');

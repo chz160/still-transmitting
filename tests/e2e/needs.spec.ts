@@ -57,7 +57,7 @@ test('the needs are small while all is well, and a low one says so in words, onc
   expect(hungry.closed).toBeCloseTo(0.4, 1);
   expect(await after(page, { warmth: 24 })).toMatchObject({ words: ['Thirsty', 'Cold', 'Hungry'], heard: 1 });
   // By day it warms up again, so the cold is set once more.
-  expect(await after(page, { thirst: 0, warmth: 20 })).toMatchObject({ words: ['Thirsty!', 'Cold', 'Hungry'], said: ['Thirst is costing you health'], heard: 1, edge: 0.35 });
+  expect(await after(page, { thirst: 0, warmth: 20 })).toMatchObject({ words: ['Thirsty!', 'Cold', 'Hungry'], said: ['Thirst is hurting you'], heard: 1, edge: 0.35 });
   expect(await after(page, { thirst: 90, warmth: 70, hunger: 90 })).toEqual({ words: ['', '', ''], said: [], heard: 0, edge: expect.any(Number), closed: 0 });
 });
 
