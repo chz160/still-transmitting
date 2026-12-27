@@ -1,0 +1,251 @@
+import { FISTS, ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
+import { NODES } from '../../data/nodes.ts';
+import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
+import { angleDiff, moveBody, turnToward } from '../move.ts';
+import { count, has, take } from '../pack.ts';
+import type { Sim } from '../sim.ts';
+import type { Input, Player } from '../types.ts';
+import { G, groundAt } from '../world/area.ts';
+import { getArea } from '../world/world.ts';
+import { pickTarget, weaponStats, type Target } from './context.ts';
+import { collect, spill } from './drops.ts';
+import { hurtKept } from './kept.ts';
+
+const SECONDS_PER_DAY = 480;
+
+export function stepPlayer(sim: Sim, input: Input): void {
+  const p = sim.state.player;
+  p.grace = Math.max(0, p.grace - DT);
+  p.dodgeCd = Math.max(0, p.dodgeCd - DT);
+  p.sinceHurt += DT;
+  p.rest += DT;
+  if (p.rest > STAMINA.regenDelay) p.stamina = Math.min(PLAYER.maxStamina, p.stamina + STAMINA.regen * DT);
+
+  if (input.dodge) startDodge(sim, input);
+  if (input.quick && p.quick) startUse(sim, p.quick);
+  if (p.dodge) {
+    stepDodge(sim, p);
+    return;
+  }
+  if (p.act) stepAct(sim, p);
+  if (!p.act && input.action) startAct(sim, pickTarget(sim));
+  walk(sim, p, input);
+}
+
+export function spend(p: Player, stamina: number): void {
+  p.stamina = Math.max(0, p.stamina - stamina);
+  p.rest = 0;
+}
+
+function startDodge(sim: Sim, input: Input): void {
+  const p = sim.state.player;
+  if (p.dodge || p.dodgeCd > 0 || p.stamina < 1) return;
+  const len = Math.hypot(input.move.x, input.move.y);
+  // With no direction held, hop backwards: away from what the player is facing.
+  const dx = len > 0.2 ? input.move.x / len : -Math.cos(p.facing);
+  const dy = len > 0.2 ? input.move.y / len : -Math.sin(p.facing);
+  p.act = null;
+  p.dodge = { t: 0, dx, dy };
+  p.dodgeCd = DODGE.cooldown;
+  spend(p, STAMINA.dodge);
+  sim.emit({ type: 'dodge', x: p.x, y: p.y });
+}
+
+function stepDodge(sim: Sim, p: Player): void {
+  const d = p.dodge!;
+  // The dodge does not last a whole number of ticks, so the last one covers only what is left.
+  const step = (DODGE.distance / DODGE.time) * Math.min(DT, DODGE.time - d.t);
+  moveBody(sim, getArea(p.area), p, d.dx * step, d.dy * step, PLAYER.radius);
+  p.noise = PLAYER.noise.walk;
+  d.t += DT;
+  if (d.t >= DODGE.time) {
+    p.vx = d.dx * PLAYER.walkSpeed;
+    p.vy = d.dy * PLAYER.walkSpeed;
+    p.dodge = null;
+  }
+}
+
+function walk(sim: Sim, p: Player, input: Input): void {
+  const a = getArea(p.area);
+  const tilt = Math.min(1, Math.hypot(input.move.x, input.move.y));
+  let speed = 0;
+  let noise = PLAYER.noise.still;
+  if (tilt > 0.12) {
+    if (tilt < PLAYER.quietTilt) {
+      speed = PLAYER.quietSpeed;
+      noise = PLAYER.noise.quiet;
+    } else if (tilt >= PLAYER.runTilt && p.stamina > 0) {
+      speed = PLAYER.runSpeed;
+      noise = PLAYER.noise.run;
+      spend(p, STAMINA.run * DT);
+    } else {
+      speed = PLAYER.walkSpeed;
+      noise = PLAYER.noise.walk;
+    }
+  }
+  if (groundAt(a, p.x, p.y) === G.shallow) speed *= PLAYER.wadeFactor;
+  // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
+  if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : 0.2;
+  const ux = tilt > 0 ? input.move.x / Math.hypot(input.move.x, input.move.y) : 0;
+  const uy = tilt > 0 ? input.move.y / Math.hypot(input.move.x, input.move.y) : 0;
+  const k = Math.min(1, PLAYER.accel * DT);
+  p.vx += (ux * speed - p.vx) * k;
+  p.vy += (uy * speed - p.vy) * k;
+  if (Math.hypot(p.vx, p.vy) < 0.05) p.vx = p.vy = 0;
+  const before = Math.floor(sim.state.tick / 9);
+  const moved = moveBody(sim, a, p, p.vx * DT, p.vy * DT, PLAYER.radius);
+  if (speed > 0 && !p.act) p.facing = turnToward(p.facing, Math.atan2(uy, ux), 14 * DT);
+  p.noise = moved > 0.01 ? noise : 0;
+  if (moved > 0.02 && Math.floor((sim.state.tick + 1) / 9) !== before) sim.emit({ type: 'step', x: p.x, y: p.y, ground: groundAt(a, p.x, p.y), loud: noise });
+}
+
+/** The best tool in the pack for a job. Never has to be picked by hand. */
+export function bestTool(p: Player, job: 'chop' | 'mine'): { item: ItemId | null; power: number } {
+  let item: ItemId | null = null;
+  let power = (job === 'chop' ? FISTS.chop : FISTS.mine) ?? 0;
+  for (const id of WEAPON_IDS) {
+    const v = ITEMS[id].tool![job] ?? 0;
+    if (v > power && has(p.pack, id)) {
+      item = id;
+      power = v;
+    }
+  }
+  return { item, power };
+}
+
+function startAct(sim: Sim, t: Target | null): void {
+  const p = sim.state.player;
+  if (!t) return;
+  const tired = p.stamina <= 0 ? STAMINA.tiredSwing : 1;
+  p.facing = Math.atan2(t.y - p.y, t.x - p.x);
+  switch (t.verb) {
+    case 'attack': {
+      const bow = p.weapon === 'bow' && !has(p.pack, 'arrow');
+      const weapon = bow ? null : p.weapon;
+      const w = weaponStats(weapon);
+      p.act = { kind: 'attack', t: 0, dur: w.swing * tired, done: false, weapon };
+      spend(p, STAMINA.attack);
+      sim.emit({ type: 'swing', x: p.x, y: p.y });
+      // Step in when just out of reach, so that auto-aim connects.
+      const gap = t.foe ? Math.hypot(t.x - p.x, t.y - p.y) - w.reach + 0.2 : 0;
+      if (gap > 0 && !w.ranged) {
+        const v = Math.min(gap, COMBAT.lunge) / 0.12;
+        p.vx += Math.cos(p.facing) * v;
+        p.vy += Math.sin(p.facing) * v;
+      }
+      break;
+    }
+    case 'pickup':
+      if (!collect(sim, t.drop) && sim.state.tick % 30 === 0) sim.emit({ type: 'packFull' });
+      break;
+    case 'chop':
+    case 'mine':
+      p.act = { kind: t.verb, t: 0, dur: 0.55 * tired, done: false, node: t.node };
+      spend(p, STAMINA.chop);
+      sim.emit({ type: 'swing', x: p.x, y: p.y });
+      break;
+    case 'gather':
+    case 'open':
+      p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
+      break;
+  }
+}
+
+function stepAct(sim: Sim, p: Player): void {
+  const act = p.act!;
+  act.t += DT;
+  const at = act.kind === 'attack' ? COMBAT.hitAt : act.kind === 'chop' || act.kind === 'mine' ? HARVEST.hitAt : 1;
+  if (!act.done && act.t >= act.dur * at) {
+    act.done = true;
+    if (act.kind === 'attack') strike(sim, p, act.weapon);
+    else if (act.kind === 'use') finishUse(sim, p, act.item);
+    else hitNode(sim, act.node, act.kind);
+  }
+  if (act.t >= act.dur) p.act = null;
+}
+
+function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
+  const w = weaponStats(weapon);
+  if (w.ranged) {
+    if (!take(p.pack, 'arrow', 1)) return;
+    const c = Math.cos(p.facing);
+    const s = Math.sin(p.facing);
+    const x = p.x + c * 0.4;
+    const y = p.y + s * 0.4;
+    sim.state.arrows.push({ id: sim.id(), area: p.area, x, y, prevX: x, prevY: y, vx: c * COMBAT.arrowSpeed, vy: s * COMBAT.arrowSpeed, left: (w.reach + 3) / COMBAT.arrowSpeed, damage: w.damage });
+    sim.emit({ type: 'shoot', x, y });
+    return;
+  }
+  for (const k of [...sim.state.kept]) {
+    if (k.area !== p.area || k.mode === 'down') continue;
+    const dx = k.x - p.x;
+    const dy = k.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > w.reach + 0.35 || Math.abs(angleDiff(Math.atan2(dy, dx), p.facing)) > COMBAT.arc / 2) continue;
+    hurtKept(sim, k, w.damage, dx / (d || 1), dy / (d || 1));
+  }
+}
+
+function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open'): void {
+  const p = sim.state.player;
+  const a = getArea(p.area);
+  const n = sim.nodeOn(a, tile);
+  if (!n) return;
+  const def = NODES[n.kind];
+  const d = Math.hypot(n.x - p.x, n.y - p.y) || 1;
+  const dir = { dx: (n.x - p.x) / d, dy: (n.y - p.y) / d };
+  const change = sim.nodeChange(a.id, tile);
+  if (job === 'chop' || job === 'mine') {
+    const { power } = bestTool(p, job);
+    change.hp = (change.hp ?? def.hp) - power;
+    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: power < 10 });
+    if (change.hp > 0) return;
+  }
+  delete change.hp;
+  change.back = sim.state.tick + Math.round(def.regrowDays * SECONDS_PER_DAY * TICK_RATE);
+  sim.emit({ type: 'nodeGone', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir });
+  const fall = job === 'chop' ? 0.3 : 0;
+  for (const drop of def.drops) {
+    if (drop.chance !== undefined && !sim.rng.chance(drop.chance)) continue;
+    const total = sim.rng.int(drop.min, drop.max);
+    if (total > 0) spill(sim, a.id, n.x + dir.dx * fall, n.y + dir.dy * fall, drop.item, total, job === 'chop' ? 0.8 : 0.15);
+  }
+}
+
+export function startUse(sim: Sim, item: ItemId): void {
+  const p = sim.state.player;
+  const use = ITEMS[item].use;
+  if (!use || p.act || p.dodge || count(p.pack, item) < 1) return;
+  p.act = { kind: 'use', t: 0, dur: use.time, done: false, item };
+}
+
+function finishUse(sim: Sim, p: Player, item: ItemId): void {
+  const use = ITEMS[item].use!;
+  if (!take(p.pack, item, 1)) return;
+  if (use.health) p.hp = Math.max(1, Math.min(PLAYER.maxHealth, p.hp + use.health));
+  sim.emit({ type: 'used', item });
+}
+
+/** Damage from any source. Returns true if it landed. */
+export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number): boolean {
+  const p = sim.state.player;
+  if (p.defeated) return false;
+  if (p.dodge && p.dodge.t < DODGE.invulnerable) {
+    sim.emit({ type: 'dodged', x: p.x, y: p.y });
+    return false;
+  }
+  if (p.grace > 0) return false;
+  p.hp -= damage;
+  p.grace = COMBAT.hurtGrace;
+  p.sinceHurt = 0;
+  // Being hit interrupts eating and chopping but not an attack, so trading blows stays a choice.
+  if (p.act && p.act.kind !== 'attack') p.act = null;
+  moveBody(sim, getArea(p.area), p, dx * COMBAT.playerKnock, dy * COMBAT.playerKnock, PLAYER.radius);
+  sim.emit({ type: 'playerHurt', x: p.x, y: p.y, dx, dy, damage });
+  if (p.hp <= 0) {
+    p.hp = 0;
+    p.defeated = true;
+    sim.emit({ type: 'defeat' });
+  }
+  return true;
+}

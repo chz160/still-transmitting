@@ -8,3 +8,5 @@ playwright-report
 shots
 *.log
 .claude/worktrees
+worker/site/
+worker/site.gen.js

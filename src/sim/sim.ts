@@ -1,0 +1,88 @@
+import { NODES } from '../data/nodes.ts';
+import { DT } from '../data/tuning.ts';
+import { Rng } from './rng.ts';
+import type { AreaId, GameState, Input, NodeChange, SimEvent } from './types.ts';
+import { getArea } from './world/world.ts';
+import type { Area, MapNode } from './world/area.ts';
+import { stepPlayer } from './systems/player.ts';
+import { stepKept } from './systems/kept.ts';
+import { stepDrops } from './systems/drops.ts';
+import { stepArrows } from './systems/arrows.ts';
+import { runCommands } from './systems/commands.ts';
+import { Paths } from './path.ts';
+
+/**
+ * One running game. `state` is exactly what gets saved. Everything else is a cache that can be rebuilt from it.
+ */
+export class Sim {
+  readonly rng: Rng;
+  events: SimEvent[] = [];
+  readonly paths = new Paths(this);
+
+  constructor(public readonly state: GameState) {
+    this.rng = new Rng(state.rng);
+  }
+
+  /** The area the player is in. Only this one is simulated. */
+  get area(): Area {
+    return getArea(this.state.player.area);
+  }
+
+  step(input: Input): void {
+    const s = this.state;
+    s.tick++;
+    this.events = [];
+    for (const b of [s.player, ...s.kept, ...s.arrows]) {
+      b.prevX = b.x;
+      b.prevY = b.y;
+    }
+    if (s.player.defeated) return;
+    if (s.tick % 30 === 0) this.regrow();
+    runCommands(this, input);
+    stepPlayer(this, input);
+    stepKept(this);
+    stepArrows(this);
+    stepDrops(this);
+  }
+
+  emit(e: SimEvent): void {
+    this.events.push(e);
+  }
+
+  id(): number {
+    return this.state.nextId++;
+  }
+
+  /** The node on a tile if it is standing, else null. */
+  nodeOn(area: Area, tile: number): MapNode | null {
+    const i = area.nodeAt[tile];
+    if (i === undefined || i < 0) return null;
+    // Reading must not change state: the renderer and HUD call this too. Only `regrow` brings nodes back.
+    return this.state.nodes[area.id]?.[tile]?.back === undefined ? area.nodes[i]! : null;
+  }
+
+  /** Brings back what is due, but never on top of someone: a boulder returning around the player could trap them. */
+  private regrow(): void {
+    const { tick, player, kept, nodes } = this.state;
+    for (const [id, map] of Object.entries(nodes) as [AreaId, Record<number, NodeChange>][]) {
+      const area = getArea(id);
+      const bodies = [player, ...kept].filter((b) => b.area === id);
+      for (const [key, c] of Object.entries(map)) {
+        const tile = Number(key);
+        if (c.back === undefined || tick < c.back) continue;
+        const n = area.nodes[area.nodeAt[tile]!];
+        if (n && bodies.some((b) => Math.hypot(b.x - n.x, b.y - n.y) < NODES[n.kind].radius + 1)) continue;
+        delete map[tile];
+      }
+    }
+  }
+
+  nodeChange(area: AreaId, tile: number): NodeChange {
+    const map = (this.state.nodes[area] ??= {});
+    return (map[tile] ??= {});
+  }
+
+  get seconds(): number {
+    return this.state.tick * DT;
+  }
+}

@@ -1,0 +1,167 @@
+import type { ItemId } from '../data/items.ts';
+import type { Harvest, NodeKind } from '../data/nodes.ts';
+import type { KeptType } from '../data/enemies.ts';
+import type { RngState } from './rng.ts';
+
+export type AreaId = 'test' | 'island' | 'tidewell' | 'rootcellar' | 'sump' | 'choir';
+
+/** Menu actions. They travel in the same frame as movement, so the bot and a person act the same way. */
+export type Command =
+  | { type: 'equip'; item: ItemId | null }
+  | { type: 'setQuick'; item: ItemId | null }
+  | { type: 'use'; item: ItemId }
+  | { type: 'drop'; item: ItemId; count: number };
+
+/** One frame of player intent. The only way anything outside the sim can affect it. */
+export interface Input {
+  /** World-axis direction with length 0 to 1 (joystick tilt). */
+  move: { x: number; y: number };
+  /** Context button held. */
+  action: boolean;
+  /** Pressed this frame. */
+  dodge: boolean;
+  quick: boolean;
+  commands: Command[];
+}
+
+export const idleInput = (): Input => ({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
+
+export interface Body {
+  id: number;
+  area: AreaId;
+  x: number;
+  y: number;
+  /** Position at the previous tick, for smooth drawing. */
+  prevX: number;
+  prevY: number;
+  /** Radians; 0 faces +x, positive turns toward +y. */
+  facing: number;
+  vx: number;
+  vy: number;
+}
+
+export interface Stack {
+  item: ItemId;
+  n: number;
+  /** Seconds of use left, for things that burn out. */
+  wear?: number;
+}
+
+export type PlayerAct =
+  | { kind: 'attack'; t: number; dur: number; done: boolean; weapon: ItemId | null }
+  | { kind: Harvest; t: number; dur: number; done: boolean; node: number }
+  | { kind: 'use'; t: number; dur: number; done: boolean; item: ItemId };
+
+export interface Player extends Body {
+  name: string;
+  hp: number;
+  stamina: number;
+  /** Seconds since stamina was last spent. */
+  rest: number;
+  act: PlayerAct | null;
+  dodge: { t: number; dx: number; dy: number } | null;
+  dodgeCd: number;
+  /** Seconds of protection left after taking a hit. */
+  grace: number;
+  sinceHurt: number;
+  /** Noise made this tick, as a radius in metres. */
+  noise: number;
+  pack: Stack[];
+  weapon: ItemId | null;
+  quick: ItemId | null;
+  defeated: boolean;
+}
+
+export type KeptMode =
+  | 'watch' // stand off and stare
+  | 'retreat' // back away from an approaching player
+  | 'circle' // in a fight, waiting for an opening
+  | 'charge' // running in; may be a feint
+  | 'strike' // wind-up and hit
+  | 'recover' // open to a counter
+  | 'stagger' // was just hit
+  | 'flee' // gone for now
+  | 'down'; // out of the fight
+
+export interface Kept extends Body {
+  type: KeptType;
+  hp: number;
+  mode: KeptMode;
+  /** Seconds in the current mode. */
+  t: number;
+  /** Mode-specific timer goal. */
+  until: number;
+  /** Circling direction. */
+  spin: 1 | -1;
+  feint: boolean;
+  /** Grows while the player ignores it; decides when watching turns into a fight. */
+  bold: number;
+  /** Seconds the player has been chasing it. */
+  chased: number;
+}
+
+export interface Drop {
+  id: number;
+  area: AreaId;
+  x: number;
+  y: number;
+  item: ItemId;
+  n: number;
+  /** Seconds before it can be collected, so that it visibly lands first. */
+  delay: number;
+  wear?: number;
+}
+
+export interface Arrow {
+  id: number;
+  area: AreaId;
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  vx: number;
+  vy: number;
+  left: number;
+  damage: number;
+}
+
+/** What has changed about a map node, keyed by tile index. Untouched nodes are absent. */
+export interface NodeChange {
+  hp?: number;
+  /** Tick when it grows back. Present means it is gone now. */
+  back?: number;
+}
+
+/** The whole save. Plain JSON only. */
+export interface GameState {
+  v: number;
+  seed: number;
+  rng: RngState;
+  tick: number;
+  nextId: number;
+  player: Player;
+  kept: Kept[];
+  drops: Drop[];
+  arrows: Arrow[];
+  nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
+}
+
+/** Things that just happened, for sound, particles and the HUD. Cleared every tick. */
+export type SimEvent =
+  | { type: 'step'; x: number; y: number; ground: number; loud: number }
+  | { type: 'swing'; x: number; y: number }
+  | { type: 'nodeHit'; node: number; kind: NodeKind; x: number; y: number; dx: number; dy: number; weak: boolean }
+  | { type: 'nodeGone'; node: number; kind: NodeKind; x: number; y: number; dx: number; dy: number }
+  | { type: 'pickup'; item: ItemId; n: number; x: number; y: number }
+  | { type: 'packFull' }
+  | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean }
+  | { type: 'keptSpot'; id: number; x: number; y: number }
+  | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number }
+  | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean }
+  | { type: 'keptFlee'; id: number; x: number; y: number }
+  | { type: 'playerHurt'; x: number; y: number; dx: number; dy: number; damage: number }
+  | { type: 'dodge'; x: number; y: number }
+  | { type: 'dodged'; x: number; y: number }
+  | { type: 'shoot'; x: number; y: number }
+  | { type: 'used'; item: ItemId }
+  | { type: 'defeat' };

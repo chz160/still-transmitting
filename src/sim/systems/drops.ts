@@ -1,0 +1,47 @@
+import type { ItemId } from '../../data/items.ts';
+import { DT, PICKUP } from '../../data/tuning.ts';
+import { canStand } from '../move.ts';
+import { add, packSize } from '../pack.ts';
+import type { Sim } from '../sim.ts';
+import type { AreaId, Drop } from '../types.ts';
+import { heightAt } from '../world/area.ts';
+import { getArea } from '../world/world.ts';
+
+/** Puts an item on the ground near a point, always somewhere that can be stood on. */
+export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId, n: number, delay = PICKUP.delay, wear?: number): void {
+  const a = getArea(area);
+  const p = sim.state.player;
+  const h = heightAt(a, Math.floor(x), Math.floor(y));
+  let at = { x: p.x, y: p.y };
+  for (let i = 0; i < 8; i++) {
+    const ang = sim.rng.range(0, Math.PI * 2);
+    const d = sim.rng.range(0.15, 0.75);
+    const nx = x + Math.cos(ang) * d;
+    const ny = y + Math.sin(ang) * d;
+    if (canStand(sim, a, nx, ny, 0.15, h)) {
+      at = { x: nx, y: ny };
+      break;
+    }
+  }
+  sim.state.drops.push({ id: sim.id(), area, ...at, item, n, delay, ...(wear === undefined ? {} : { wear }) });
+}
+
+/** Moves a drop into the pack. Returns false if there was no room for any of it. */
+export function collect(sim: Sim, d: Drop): boolean {
+  const p = sim.state.player;
+  const left = add(p.pack, packSize(p), d.item, d.n, d.wear);
+  if (left === d.n) return false;
+  sim.emit({ type: 'pickup', item: d.item, n: d.n - left, x: d.x, y: d.y });
+  d.n = left;
+  if (!left) sim.state.drops.splice(sim.state.drops.indexOf(d), 1);
+  return true;
+}
+
+/** Walking over a loose item picks it up. */
+export function stepDrops(sim: Sim): void {
+  const p = sim.state.player;
+  for (const d of [...sim.state.drops]) {
+    if (d.delay > 0) d.delay = Math.max(0, d.delay - DT);
+    else if (d.area === p.area && Math.hypot(d.x - p.x, d.y - p.y) < PICKUP.autoRadius) collect(sim, d);
+  }
+}
