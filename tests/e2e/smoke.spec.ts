@@ -1,9 +1,22 @@
 import { expect, test } from '@playwright/test';
 
-test('the page loads without errors', async ({ page }) => {
+test('opens, plays and draws without errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Still Transmitting' })).toBeVisible();
+  await expect(page.getByRole('meter', { name: 'Health' })).toBeHidden();
+
+  await page.getByRole('button', { name: 'Play' }).tap();
+  await expect(page.getByRole('heading', { name: 'Still Transmitting' })).toBeHidden();
+  await expect(page.getByRole('meter', { name: 'Health' })).toBeVisible();
+  for (const name of ['Dodge', 'Bag', 'Turn camera', 'Pause']) await expect(page.getByRole('button', { name })).toBeVisible();
+
+  // The world is running and there is something on the canvas.
+  const tick = () => page.evaluate(() => (window as any).__game.sim.state.tick as number); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const before = await tick();
+  await expect.poll(tick).toBeGreaterThan(before);
+  await expect.poll(() => page.evaluate(() => (window as any).__game.engine.stats.triangles as number)).toBeGreaterThan(1000); // eslint-disable-line @typescript-eslint/no-explicit-any
   expect(errors).toEqual([]);
 });

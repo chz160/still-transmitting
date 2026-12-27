@@ -7,7 +7,7 @@ const PATHS = {
   open: '<path d="M4 10h16v10H4zM4 10l2-5h12l2 5M10 13h4"/>',
   pickup: '<path d="M12 3v10M8 9.500l4 4 4-4"/><path d="M4 15v5h16v-5"/>',
   none: '<circle cx="12" cy="12" r="2.500"/>',
-  dodge: '<path d="M4 12h11M11 7l5 5-5 5"/><path d="M20 6v12"/>',
+  dodge: '<path d="m13 5 7 7-7 7"/><path d="M6 7h3M3 12h9M6 17h3"/>',
   bag: '<path d="M6 9h12l1 11H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M9 14h6"/>',
   rotate: '<path d="M19 12a7 7 0 1 1-2.500-5.400"/><path d="M20 3v4.500h-4.500"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
