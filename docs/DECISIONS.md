@@ -37,3 +37,5 @@ Small choices made without asking. Newest last.
   walking.
 - **A new Watcher is put down in the middle of a tile where its body has room.** At a random point beside a cliff it could not take one step, and
   stayed there for good. Below a ledge that it cannot climb, a Kept wades round rather than wait at the last dry spot.
+- **No migrations before there are saves.** Until #15 nothing is ever stored, so a change to the shape of `sim.state` gets no version bump, migration
+  or fixture. #15 sets the first version, and the rule in `CLAUDE.md` applies from there.
