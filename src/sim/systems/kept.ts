@@ -7,7 +7,7 @@ import type { Kept, KeptMode } from '../types.ts';
 import { G } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { weaponStats } from './context.ts';
-import { canHit, chase, escape, follow, hop, orbit, planLookout, separate, still } from './keptMove.ts';
+import { canHit, chase, escape, follow, hop, isLookout, offRing, orbit, planLookout, separate, still, strikeRange } from './keptMove.ts';
 import { hurtPlayer } from './player.ts';
 
 export function spawnKept(sim: Sim, type: KeptType, x: number, y: number): Kept {
@@ -105,18 +105,27 @@ const MODES: Record<KeptMode, (sim: Sim, k: Kept, s: Senses) => void> = {
       sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
       return circle(sim, k, AI.waitFirst);
     }
-    if (s.d > AI.watchMax) {
-      chase(sim, k, sim.state.player, s.def.speed * 0.5);
-      return;
-    }
-    if (s.watched) still(k);
-    else if (!follow(sim, k, s.def.speed * 0.4)) {
-      still(k);
-      if (k.plan <= 0) {
-        planLookout(sim, k);
-        k.plan = sim.rng.range(AI.shiftAfter[0], AI.shiftAfter[1]);
+    const p = sim.state.player;
+    const off = offRing(p, k);
+    // Well outside the ring it is out of the picture, so nobody is really staring at it there.
+    if (!s.watched || off > AI.watchSlack) {
+      // One that was waiting to change its lookout must not wait when the player walks away.
+      if (off > 0) k.plan = Math.min(k.plan, AI.replan);
+      let going = isLookout(p, k.route.at(-1));
+      if (!going && k.plan <= 0 && planLookout(sim, k)) {
+        going = true;
+        k.plan = off > 0 ? AI.replan * 2 : sim.rng.range(AI.shiftAfter[0], AI.shiftAfter[1]);
       }
-    }
+      const speed = s.def.speed * (off > AI.hurryAt ? AI.keepUp : AI.creep);
+      if (!going || !follow(sim, k, speed)) {
+        if (off > 0) chase(sim, k, p, speed);
+        else {
+          still(k);
+          k.route = [];
+          k.plan = Math.max(k.plan, AI.replan);
+        }
+      }
+    } else still(k);
     k.facing = turnToward(k.facing, s.toPlayer, 6 * DT);
   },
 
@@ -158,7 +167,7 @@ const MODES: Record<KeptMode, (sim: Sim, k: Kept, s: Senses) => void> = {
     if (k.route.length > 1 && k.t < AI.detourTime) k.until = k.t + AI.chargeTime;
     if (s.see) k.facing = turnToward(k.facing, s.toPlayer, 10 * DT);
     if (k.feint && s.d < AI.feintStop) return circle(sim, k, AI.waitShort);
-    if (s.d < s.def.reach + s.def.leap * 0.5 && canHit(sim, getArea(k.area), k, sim.state.player)) {
+    if (s.d < strikeRange(k) && canHit(sim, getArea(k.area), k, sim.state.player)) {
       enter(k, 'strike');
       sim.emit({ type: 'keptWindup', id: k.id, x: k.x, y: k.y, seconds: s.def.windup });
     } else if (!reachable || k.t > k.until) circle(sim, k, AI.waitLong);

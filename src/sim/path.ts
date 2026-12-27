@@ -13,6 +13,8 @@ export interface PathOptions {
   limit?: number;
   /** Accept any tile within this many tiles of the goal. */
   near?: number;
+  /** Also end at a tile that will do instead of the goal, by giving the point in it to go to. Asked only for tiles that can be walked to. */
+  accept?: (tx: number, ty: number) => Point | null;
   /** Extra cost for a tile, or Infinity to forbid it. */
   cost?: (tx: number, ty: number) => number;
 }
@@ -25,6 +27,7 @@ export class Paths {
   private from = new Int32Array(0);
   private seen = new Uint32Array(0);
   private stamp = 0;
+  private closest = 0;
   private heapT: number[] = [];
   private heapF: number[] = [];
 
@@ -45,7 +48,7 @@ export class Paths {
       this.seen = new Uint32Array(size);
       this.stamp = 0;
     }
-    const { limit = 4000, near = 0, cost } = opts;
+    const { limit = 4000, near = 0, accept, cost } = opts;
     const gx = Math.floor(to.x);
     const gy = Math.floor(to.y);
     const sx = Math.floor(from.x);
@@ -68,6 +71,8 @@ export class Paths {
     this.seen[start] = OPEN;
     this.push(start, h(sx, sy));
     let expanded = 0;
+    let least = Infinity;
+    this.closest = start;
     while (this.heapT.length) {
       const cur = this.pop();
       if (this.seen[cur] === CLOSED) continue;
@@ -75,7 +80,14 @@ export class Paths {
       const cx = cur % a.w;
       const cy = (cur - cx) / a.w;
       if (Math.max(Math.abs(cx - gx), Math.abs(cy - gy)) <= near) return this.trace(a, cur);
+      const instead = accept?.(cx, cy);
+      if (instead) return [...this.trace(a, cur), instead];
       if (++expanded > limit) return null;
+      const left = h(cx, cy);
+      if (left < least) {
+        least = left;
+        this.closest = cur;
+      }
       const ch = a.height[cur]!;
       for (const [dx, dy, step] of DIRS) {
         const nx = cx + dx;
@@ -103,6 +115,11 @@ export class Paths {
       }
     }
     return null;
+  }
+
+  /** After a search that failed: the way to the nearest place to the goal that it did reach. */
+  nearest(a: Area): Point[] {
+    return this.trace(a, this.closest);
   }
 
   private trace(a: Area, end: number): Point[] {

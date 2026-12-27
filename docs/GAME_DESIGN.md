@@ -85,8 +85,8 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
 
 ### Behaviour
 
-- **Watch:** stand 11–16 m away at the edge of sight, partly behind trees. Hold still while looked at. Retreat
-  when the player gets within 8 m. Leave for good if chased for more than 6 s.
+- **Watch:** stand 7–9 m away, near the edge of the picture, beside trees rather than behind them. Hold still while looked at. Follow when the
+  player walks off. Retreat when the player gets within 6 m. Leave for good if chased for more than 6 s.
 - **Fight:** at most 2 attack at once; the rest circle at 4–6 m and try to get behind the player. 35% of charges are
   fakes that stop 2.5 m short. After landing a hit they back off.
 - **The exchange:** a raised arm always means a blow; fakes never raise it. Its last moment is a lunge of about a metre, so

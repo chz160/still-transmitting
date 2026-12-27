@@ -18,3 +18,9 @@ Small choices made without asking. Newest last.
 - **Losing the graphics context pauses the game**, so that nobody is attacked behind a blank screen or in the moment that the picture returns.
   A page stays up until the picture is back, and only a tap starts the world again. The browser may never give the context back (Chromium refuses
   after a second graphics crash within about two minutes), so the game also tries a new canvas for the same game every five seconds.
+- **A Watcher watches from 7–9 m, not 11–16 m, and retreats within 6 m, not 8 m.** On a 915x412 screen the picture reaches 11.7 m to the sides but only
+  about 7 m up and down, so at the old distance it was in the picture 16% of the time and clear of the controls 7%. Fights are fought at 4–6 m, so
+  watching stays outside that. The simulation does not know how the camera is turned, so a lookout is chosen to suit all four turns: at most 6.6 m
+  along either diagonal of the map, beside a tree if there is a good one, and with few trees in front of it from any side. In 240 simulated games it
+  is now in the picture 80% of the time and clear of the controls 71%: 85% if the player stands still, 74% if they gather, 52% if they never stop
+  walking.
