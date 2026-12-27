@@ -35,6 +35,7 @@ export class Hud {
       <div class="stick"><i></i></div>
       <div class="layer cues"></div>
       <div class="foe" hidden><b></b><i></i></div>
+      <div class="top">
       <div class="vitals">
         <div class="bar health" role="meter" aria-label="Health">${icon('heart')}<div><b></b><i></i></div></div>
         <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i></div></div>
@@ -42,9 +43,11 @@ export class Hud {
           <span></span><div><i></i></div><b></b>
         </div>
       </div>
+      <div class="toasts" aria-live="polite"></div>
       <div class="corner">
         <button class="btn" data-b="rotate" aria-label="Turn camera">${icon('rotate')}</button>
         <button class="btn" data-b="pause" aria-label="Pause">${icon('pause')}</button>
+      </div>
       </div>
       <div class="pad">
         <button class="btn small bag" data-b="bag" aria-label="Bag">${icon('bag')}</button>
@@ -52,7 +55,6 @@ export class Hud {
         <button class="btn small dodge" data-b="dodge" aria-label="Dodge">${icon('dodge')}</button>
         <button class="btn main" data-b="action" data-verb="none" aria-label="Nothing nearby">${icon('none')}</button>
       </div>
-      <div class="toasts" aria-live="polite"></div>
       <div class="readout" hidden></div>
     </div>`);
   readonly stickZone = this.q('.stick-zone');
