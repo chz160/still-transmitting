@@ -158,6 +158,9 @@ export class PlayerView extends ActorView {
 /** How far each of them bends, by what it is doing. */
 const CROUCH: Partial<Record<KeptMode, number>> = { circle: 0.75, charge: 0.5, recover: 0.9, hunt: 0.9, call: 0, wreck: 0.4 };
 
+/** How much of its fall a figure covers in a second. */
+const FALL = 2.4;
+
 /** The part of the swing that is shown after the blow has come down, over so many seconds. */
 const BLOW = { quick: { time: 0.4, from: 0.3, to: 0.7 }, heavy: { time: 1.05, from: 0.02, to: 1 } };
 
@@ -167,7 +170,6 @@ export class KeptView extends ActorView {
   protected override readonly cut = 'figure';
   /** How far the view is opened onto this one, in figure sizes. Grows while it winds up, because that is the player's cue to dodge. */
   open = 0;
-  private wasDown = false;
   private readonly size: number;
 
   constructor(public readonly type: KeptType, material: Material, id = 0) {
@@ -191,10 +193,9 @@ export class KeptView extends ActorView {
     const blow = o.heavy ? BLOW.heavy : BLOW.quick;
     o.swing = k.mode === 'recover' && k.t < blow.time ? blow.from + (k.t / blow.time) * (blow.to - blow.from) : -1;
     o.swingKind = o.heavy ? 'slam' : 'slash';
-    o.down = k.mode === 'down' ? Math.min(1, k.t * 2.4) : 0;
-    // One that is being dragged stays on its back whatever the clock says.
-    if (k.mode === 'down' && !k.dead && this.wasDown) o.down = 1;
-    this.wasDown = o.down === 1;
+    // It only ever goes down. The clock tells how far it had come before this view was made; later on it stands still for one that is
+    // dragged, and starts again for one that dies.
+    o.down = k.mode === 'down' ? Math.min(1, Math.max(o.down + dt * FALL, k.t * FALL)) : 0;
     o.stirs = k.mode === 'down' && !k.dead;
     o.busy = k.mode === 'call' ? 'call' : k.mode === 'drag' ? 'drag' : k.mode === 'listen' || (k.mode === 'hunt' && k.t < k.until) ? 'grope' : 'none';
     o.crouch = CROUCH[k.mode] ?? (k.hp < def.hp * 0.3 ? 0.8 : def.blind ? 0.7 : 0.1);

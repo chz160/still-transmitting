@@ -7,7 +7,7 @@ import { getArea } from '../world/world.ts';
 import { reinforce } from './keptArrive.ts';
 import { circle, cornered, enter, evade, flee, mayAttack, readsSwing, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
 import { ally, canBeSaved, groupOf, playerGuards } from './keptGroup.ts';
-import { canHit, chase, escape, follow, orbit, still, strikeRange } from './keptMove.ts';
+import { canHit, chase, escape, fearsLight, fireAt, follow, keepsToTheDark, orbit, still, strikeRange } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
 import { preyFor } from './quarry.ts';
 
@@ -35,17 +35,20 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
     if (!k.calls && !hasFriends(sim, k)) return flee(sim, k);
     if (readsSwing(sim, s)) return evade(k, 'circle');
     const reach = Math.min(CALLER.pressed, strikeRange(k));
-    if (s.d < reach && mayAttack(sim, k) && canHit(sim, getArea(k.area), k, sim.state.player) && windUp(sim, k)) return;
+    const shy = fearsLight(sim, k);
+    // Someone who has made it to a fire is as safe from it as from the others.
+    if (s.d < reach && !(shy && fireAt(sim, sim.state.player)) && mayAttack(sim, k) && canHit(sim, getArea(k.area), k, sim.state.player) && windUp(sim, k)) return;
     if (s.d < CALLER.backOff) {
       escape(sim, k, 8, s.def.speed * 0.85);
       cornered(sim, k, s);
       return;
     }
-    if (k.callIn <= 0 && k.calls > 0) {
+    if (k.callIn <= 0 && k.calls > 0 && !(shy && fireAt(sim, k))) {
       enter(k, 'call');
       sim.emit({ type: 'keptCall', id: k.id, x: k.x, y: k.y, seconds: CALLER.time });
       return;
     }
+    if (keepsToTheDark(sim, k, s, 0.45)) return;
     if (s.d > CALLER.far + 0.4) chase(sim, k, sim.state.player, s.def.speed * 0.75);
     else orbit(sim, k, s.d, CALLER.near, CALLER.far, s.def.speed * 0.45);
     k.facing = turnToward(k.facing, s.toPlayer, 9 * DT);
@@ -155,7 +158,7 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
 
 /** Takes note of the clearest sound there is, if any. */
 function listenIn(sim: Sim, k: Kept): boolean {
-  const n = hearFrom(sim, k.x, k.y);
+  const n = hearFrom(sim, k);
   if (n) k.heard = { x: n.x, y: n.y };
   return n !== null;
 }

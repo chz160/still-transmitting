@@ -2,9 +2,10 @@ import { MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { KeptView, PlayerView, type ActorView } from '../../src/render/actors.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { PACK } from '../../src/data/tuning.ts';
 import { add } from '../../src/sim/pack.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { idleInput, type Input, type Kept, type KeptMode } from '../../src/sim/types.ts';
 
 /** How one person stood in one frame, read from the bones, because those are what is drawn. */
@@ -199,6 +200,52 @@ describe('what the game does reaches the figures', () => {
     const fall = film(won, 1.5, { action: true });
     expect(fall.at(-1)!.mode).toBe('down');
     expect(fall.at(-1)!.kept!.root).toBeCloseTo(-1.5);
+  });
+});
+
+describe('one that is down', () => {
+  const fallen = (over: Partial<Kept>) => {
+    const sim = duel();
+    const k = Object.assign(sim.state.kept[0]!, { mode: 'down', t: 0, hp: 0, dead: false } as Partial<Kept>, over);
+    return { sim, k };
+  };
+  /** How far it leans back in each frame after it has fallen over for the first time. */
+  const onceDown = (shots: ReturnType<typeof film>) => {
+    const lean = shots.map((s) => s.kept!.root);
+    const first = lean.findIndex((x) => x < -1.49);
+    expect(first).toBeGreaterThan(0);
+    return lean.slice(first);
+  };
+
+  it('stays on its back when it dies there by itself', () => {
+    const { sim, k } = fallen({});
+    const after = onceDown(film(sim, PACK.downTime + 2));
+    expect(k.dead).toBe(true);
+    expect(Math.max(...after)).toBeLessThan(-1.49);
+  });
+
+  it('stays on its back when the player finishes it, also in the middle of its fall', () => {
+    for (const at of [0.2, 3]) {
+      const { sim, k } = fallen({});
+      let last = 0;
+      let rises = 0;
+      const shots = film(sim, at + 2, () => {
+        if (!k.dead && k.t > at) hurtKept(sim, k, 5, 1, 0);
+        return {};
+      });
+      expect(k.dead).toBe(true);
+      for (const s of shots) {
+        rises = Math.max(rises, s.kept!.root - last);
+        last = s.kept!.root;
+      }
+      expect(rises, `finished after ${at} s`).toBeLessThan(0.001);
+      expect(last).toBeCloseTo(-1.5);
+    }
+  });
+
+  it('is already lying when it comes into view later on', () => {
+    const { sim } = fallen({ t: 4 });
+    expect(film(sim, 0.1)[0]!.kept!.root).toBeCloseTo(-1.5);
   });
 });
 

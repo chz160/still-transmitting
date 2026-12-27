@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { KEPT, VISITS, type KeptType } from '../../src/data/enemies.ts';
+import { KEPT, VISIT_LULL, VISITS, type KeptType } from '../../src/data/enemies.ts';
 import { LIGHTS, TIME } from '../../src/data/light.ts';
 import { NOISE } from '../../src/data/noise.ts';
-import { CALLER, COMBAT, KEPT_AI, PACK, PLAYER } from '../../src/data/tuning.ts';
+import { CALLER, COMBAT, HOLLOW, KEPT_AI, PACK, PLAYER } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { add } from '../../src/sim/pack.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
@@ -381,6 +382,20 @@ describe('the Breaker', () => {
   });
 });
 
+describe('a blow of the Breaker at a structure that is gone when it lands', () => {
+  it('hits nobody, not even a player who stands where it comes down', () => {
+    const { sim, p, foes } = meet(1, [['breaker', 0, -1.6]]);
+    const k = foes[0]!;
+    sim.breakables = [{ id: 5000, area: 'test', x: p.x, y: p.y, radius: 0.5, hurt: () => {} }];
+    Object.assign(k, { mode: 'strike', t: 0, prey: 5000, facing: Math.PI / 2 });
+    run(sim, 0.3);
+    sim.breakables = [];
+    expect(until(sim, 2, (s) => s.events.some((e) => e.type === 'keptStrike' && !e.hit))).toBeGreaterThan(0.3);
+    expect(k.mode).toBe('recover');
+    expect(p.hp).toBe(100);
+  });
+});
+
 describe('the Hollow', () => {
   /** Whether a lone Hollow sets out within a time, for a player who does this. */
   const noticed = (d: number, input: Partial<Input> | ((sim: Sim) => Partial<Input>), seconds = 4) => {
@@ -417,7 +432,7 @@ describe('the Hollow', () => {
     const tree = a.nodes.find((n) => n.kind === 'pine' && sim.paths.open(a, Math.floor(n.x), Math.floor(n.y) + 1) && a.height[(Math.floor(n.y) + 1) * a.w + Math.floor(n.x)] === a.height[n.tile])!;
     Object.assign(p, { x: tree.x, y: tree.y + 0.95 });
     run(sim, 6, () => {
-      for (const n of sim.noises) heard.set(n.kind, n.radius);
+      for (const n of sim.state.noises) heard.set(n.kind, n.radius);
       return { action: true };
     });
     expect(Object.fromEntries(heard)).toMatchObject({ swing: NOISE.swing, chop: NOISE.chop, treeFall: NOISE.treeFall });
@@ -425,7 +440,82 @@ describe('the Hollow', () => {
     expect(NOISE.treeFall).toBeGreaterThan(NOISE.chop);
     // Nothing goes on sounding.
     run(sim, 1);
-    expect(sim.noises).toEqual([]);
+    expect(sim.state.noises).toEqual([]);
+  });
+
+  it.each<[string, KeptType, (sim: Sim, other: Kept) => void]>([
+    ['a blow that hits a silent player', 'watcher', (_, k) => Object.assign(k, { mode: 'strike', t: 0, facing: Math.PI / 2 })],
+    ['a blow of the player that lands', 'watcher', (sim, k) => {
+      Object.assign(k, { mode: 'recover', until: 9 });
+      sim.state.player.act = { kind: 'attack', t: 0, dur: 0.5, done: false, weapon: 'stoneAxe' };
+    }],
+    ['an arrow that lands', 'watcher', (sim, k) => {
+      Object.assign(k, { mode: 'recover', until: 9 });
+      const p = sim.state.player;
+      sim.state.arrows.push({ id: 800, area: 'test', x: p.x, y: p.y - 0.4, prevX: p.x, prevY: p.y - 0.4, vx: 0, vy: -COMBAT.arrowSpeed, left: 1, damage: 5 });
+    }],
+  ])('hears %s, as far as a fight carries and no farther', (_name, type, begin) => {
+    const hears = (d: number) => {
+      const { sim, p, foes } = meet(1, [[type, 0, -1.3], ['hollow', 0, -1.3]], { together: false });
+      const [other, hollow] = foes as [Kept, Kept];
+      // Off to the other side, where nothing else than this sound can reach it.
+      Object.assign(hollow, { x: p.x, y: p.y + d, until: 999 });
+      begin(sim, other);
+      const loud = new Set<string>();
+      const after = until(sim, 1, () => {
+        for (const n of sim.state.noises) if (n.kind === 'fight') loud.add(`${n.kind} ${n.radius}`);
+        return hollow.mode === 'hunt';
+      });
+      expect([...loud]).toEqual([`fight ${NOISE.fight}`]);
+      return after >= 0;
+    };
+    expect(hears(NOISE.fight - 2)).toBe(true);
+    expect(hears(NOISE.fight + 1.5)).toBe(false);
+  });
+
+  it('hears a dodge as well as it hears a walk', () => {
+    let first = true;
+    const dodge = () => ({ dodge: first, ...((first = false), {}) });
+    expect(noticed(PLAYER.noise.walk - 1, dodge, 1)).toBe(true);
+    first = true;
+    expect(noticed(PLAYER.noise.walk + 3.5, dodge, 1)).toBe(false);
+  });
+
+  it('is not drawn to the sound of its own wounds', () => {
+    const { sim, p, foes } = meet(1, [['hollow', 0, -1.4]]);
+    const k = foes[0]!;
+    Object.assign(k, { mode: 'strike', t: 0, facing: Math.PI / 2, heard: { x: p.x, y: p.y } });
+    p.act = { kind: 'attack', t: 0.1, dur: 0.5, done: false, weapon: 'stoneAxe' };
+    run(sim, 0.3);
+    expect(k.hp).toBeLessThan(KEPT.hollow.hp);
+    expect(k.mode).toBe('strike');
+    expect(Math.abs(k.facing - Math.PI / 2)).toBeLessThan(0.1);
+  });
+
+  it('turns on the player when it is cornered only if it can hear them', () => {
+    const turns = (input: Partial<Input>) => {
+      const { sim, foes } = meet(1, [['hollow', 0, -3]]);
+      const k = foes[0]!;
+      Object.assign(k, { mode: 'flee' });
+      return until(sim, 0.5, () => {
+        k.stuck = KEPT_AI.stuckFor - 0.01;
+        k.route = [];
+        k.plan = 9;
+        return k.mode === 'hunt';
+      }, () => input) >= 0;
+    };
+    expect(turns({})).toBe(false);
+    expect(turns({ move: { x: 1, y: 0 } })).toBe(true);
+  });
+
+  it('hears the same after a reload at the very moment of the sound', () => {
+    const { sim, foes } = meet(1, [['hollow', 0, -5]]);
+    until(sim, 1, () => sim.state.noises.some((n) => n.radius > 5), () => ({ move: { x: 1, y: 0 } }));
+    expect(foes[0]!.mode).toBe('listen');
+    const copy = new Sim(cloneState(sim.state));
+    for (const s of [sim, copy]) run(s, 0.1);
+    expect(copy.state.kept[0]!.mode).toBe('hunt');
+    expect(hashState(copy.state)).toBe(hashState(sim.state));
   });
 
   it('hits out at the place that it heard: whoever stays there is hit, and whoever has crept away is not', () => {
@@ -518,6 +608,94 @@ describe('light', () => {
     for (const bold of [inLight(true, true), inLight(false, false)]) {
       expect(bold.blows).toBeGreaterThan(5);
       expect(bold.inside).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('keeps a Caller out of it as well, wherever the player stands in it, and it calls the others from the edge', () => {
+    const inLight = (raid: boolean, off: number, type: KeptType = 'caller') => {
+      let inside = 0;
+      let nearest = Infinity;
+      let calls = 0;
+      let n = 0;
+      for (let seed = 0; seed < 6; seed++) {
+        const { sim, p, foes } = meet(seed, [[type, 0, -10], ['watcher', 2, -10]], { raid });
+        night(sim);
+        fire(sim, p.x + off, p.y);
+        run(sim, 30, () => {
+          p.hp = 100;
+          const d = gap(foes[0]!, sim.lamps[0]!);
+          n++;
+          nearest = Math.min(nearest, d);
+          if (d < LIGHTS.campfire.radius - 0.3) inside++;
+          for (const e of sim.events) if (e.type === 'keptCall') {
+            calls++;
+            if (!raid) expect(d).toBeGreaterThan(LIGHTS.campfire.radius - 0.3);
+          }
+          return {};
+        });
+      }
+      return { inside: inside / n, nearest, calls };
+    };
+    for (const off of [0, 2, 4, 6, 7]) {
+      const calm = inLight(false, off);
+      expect(calm.inside, `${off} m from the fire`).toBeLessThan(0.02);
+      expect(calm.nearest, `${off} m from the fire`).toBeGreaterThan(LIGHTS.campfire.radius - 1.5);
+      expect(calm.calls, `${off} m from the fire`).toBe(6 * KEPT.caller.calls!);
+    }
+    expect(inLight(true, 2).inside).toBeGreaterThan(0.2);
+  });
+
+  it('makes a Caller wait with its call until it is out of the light, and leave whoever stands in it alone', () => {
+    const { sim, p, foes } = meet(1, [['caller', 0, -7], ['watcher', 3, -9]]);
+    night(sim);
+    const k = foes[0]!;
+    fire(sim, k.x, k.y - 1);
+    k.callIn = 0;
+    expect(until(sim, 15, (s) => s.events.some((e) => e.type === 'keptCall'), () => ((p.hp = 100), {}))).toBeGreaterThan(0.5);
+    expect(gap(k, sim.lamps[0]!)).toBeGreaterThan(LIGHTS.campfire.radius);
+
+    for (const lit of [true, false]) {
+      const near = meet(1, [['caller', 0, -1.4], ['watcher', 3, -9]], { mode: 'lead' });
+      night(near.sim);
+      if (lit) fire(near.sim, near.p.x, near.p.y + 7);
+      const struck = until(near.sim, 1, () => near.foes[0]!.mode === 'strike') >= 0;
+      expect(struck, lit ? 'at a fire' : 'in the dark').toBe(!lit);
+    }
+  });
+
+  it('does not draw a Caller past a player who comes at it from the side of the fire', () => {
+    const { sim, p, foes } = meet(1, [['caller', 0, -5.2], ['watcher', 5, -9]], { mode: 'lead' });
+    night(sim);
+    fire(sim, p.x, p.y + 6);
+    const [k] = foes as [Kept];
+    // It was on its way to pace along the edge of the light.
+    k.route = [{ x: p.x, y: p.y + 6 }];
+    k.callIn = 99;
+    run(sim, 1, () => {
+      expect(gap(k, p)).toBeGreaterThan(5);
+      return {};
+    });
+    expect(gap(k, p)).toBeGreaterThan(5.4);
+  });
+
+  it('makes them get out of the light of a fire that is lit beside them, wherever that is', () => {
+    const r = Rng.seeded(17);
+    for (let seed = 0; seed < 30; seed++) {
+      const { sim, p, foes } = meet(seed, [['caller', -3, -7], ['watcher', 0, -7], ['breaker', 3, -7]]);
+      night(sim);
+      run(sim, 2);
+      fire(sim, p.x + r.range(-8, 8), p.y + r.range(-10, 8));
+      run(sim, 4);
+      const inside = foes.map(() => 0);
+      run(sim, 15, () => {
+        p.hp = 100;
+        foes.forEach((k, i) => {
+          if (gap(k, sim.lamps[0]!) < LIGHTS.campfire.radius - 0.3) inside[i]! += 1 / 450;
+        });
+        return {};
+      });
+      // As above, a foot in it on the way round.
+      inside.forEach((part, i) => expect(part, `${foes[i]!.type}, seed ${seed}`).toBeLessThan(0.1));
     }
   });
 
@@ -618,6 +796,84 @@ describe('visits to the test island', () => {
       run(sim, 60, () => ((p.hp = 100), {}));
       expect(sim.state.kept.map((k) => k.type)).toEqual(['watcher']);
     }
+  });
+
+  it('go on for whoever fights them off: there is always somebody, and every type comes each night', () => {
+    for (const weapon of ['stoneAxe', null] as const) {
+      for (let seed = 0; seed < 5; seed++) {
+        const sim = newGame({ seed });
+        const p = sim.state.player;
+        if (weapon) add(p.pack, 14, weapon, 1);
+        p.weapon = weapon;
+        const play = fighter(seed);
+        for (let day = 1; day <= 2; day++) {
+          const name = `${weapon ?? 'fists'}, seed ${seed}, day ${day}`;
+          const met = new Set<KeptType>();
+          let driven = 0;
+          let alone = 0;
+          let longest = 0;
+          run(sim, TIME.day - (day === 1 ? TIME.start : 0), () => {
+            p.hp = 100;
+            driven += sim.events.filter((e) => e.type === 'keptFlee' || e.type === 'keptDown' || (e.type === 'keptHit' && e.dead)).length;
+            for (const k of sim.state.kept) if (gap(k, p) < KEPT_AI.watchMax + 1) met.add(k.type);
+            alone = sim.state.kept.some((k) => k.mode !== 'down') ? 0 : alone + 1 / 30;
+            longest = Math.max(longest, alone);
+            return play(sim);
+          });
+          expect(driven, name).toBeGreaterThan(3);
+          expect(longest, name).toBeLessThan(VISIT_LULL + 1);
+          expect([...met].sort(), name).toEqual(['breaker', 'caller', 'hollow', 'watcher']);
+        }
+      }
+    }
+  });
+
+  it('do not end when the lone Watcher dies while others are there, or goes in some other way', () => {
+    for (let seed = 0; seed < 6; seed++) {
+      const sim = newGame({ seed });
+      const p = sim.state.player;
+      const idle = () => ((p.hp = 100), {});
+      run(sim, 312 - TIME.start, idle);
+      kill(sim, sim.state.kept.find((k) => k.type === 'watcher' && !k.group)!);
+      run(sim, TIME.day - 312 + 60, idle);
+      expect(sim.state.kept.map((k) => k.type), `seed ${seed}`).toEqual(['watcher']);
+      // As when it is dragged off, or finds no room to come back at once.
+      sim.state.kept = [];
+      run(sim, VISIT_LULL - 1, idle);
+      expect(sim.state.kept).toEqual([]);
+      run(sim, 2, idle);
+      expect(sim.state.kept.map((k) => k.type), `seed ${seed}`).toEqual(['watcher']);
+    }
+  });
+
+  it('bring a Hollow that comes near but does not know where a silent player is, and finds one who moves', () => {
+    const visit = VISITS.find((v) => v.types.includes('hollow'))!;
+    const meets = (seed: number, input: () => Partial<Input>) => {
+      const sim = newGame({ seed });
+      const p = sim.state.player;
+      sim.state.tick = (visit.at - 1 - TIME.start) * 30;
+      let nearest = Infinity;
+      let hunted = false;
+      run(sim, 60, () => {
+        for (const k of sim.state.kept) {
+          if (k.type === 'watcher') Object.assign(k, { mode: 'watch', bold: 0 });
+          if (k.type !== 'hollow') continue;
+          nearest = Math.min(nearest, gap(k, p));
+          hunted ||= k.mode === 'hunt';
+        }
+        return input();
+      });
+      return { nearest, hunted, lost: 100 - p.hp };
+    };
+    let found = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const silent = meets(seed, () => ({}));
+      expect(silent.nearest, `seed ${seed}`).toBeLessThan(HOLLOW.comesTo[1] + 0.5);
+      expect(silent.hunted, `seed ${seed}`).toBe(false);
+      expect(silent.lost, `seed ${seed}`).toBe(0);
+      if (meets(seed, scriptedInputs(seed)).hunted) found++;
+    }
+    expect(found).toBeGreaterThan(14);
   });
 
   it('do not come to a game that began with nobody about', () => {

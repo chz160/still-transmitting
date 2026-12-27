@@ -237,6 +237,8 @@ export const HOLLOW = {
   wanderAfter: [3, 6] as const,
   wander: 4,
   shuffle: 0.25,
+  /** One that comes to the test island heads for a place this far from the player: near enough to be met, too far to be any threat to the silent. */
+  comesTo: [6.5, 8.5] as const,
 };
 
 export const BREAKER = {

@@ -8,6 +8,7 @@ import { getArea } from '../world/world.ts';
 import { weaponStats } from './context.ts';
 import { groupOf } from './keptGroup.ts';
 import { heldLight } from './keptMove.ts';
+import { hearFrom } from './noise.ts';
 
 /** What a Kept knows, and the moves between modes that all types share. */
 
@@ -126,8 +127,11 @@ export function cornered(sim: Sim, k: Kept, s: Senses): boolean {
   k.feint = false;
   if (k.mode === 'retreat') sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
   if (KEPT[k.type].blind) {
+    // It has to hear who stands in its way.
+    const n = hearFrom(sim, k);
+    if (!n) return false;
     enter(k, 'hunt');
-    k.heard = { x: sim.state.player.x, y: sim.state.player.y };
+    k.heard = { x: n.x, y: n.y };
     k.quiet = 0;
     return true;
   }

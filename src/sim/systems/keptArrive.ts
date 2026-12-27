@@ -1,5 +1,5 @@
-import { KEPT, VISIT_CROWD, VISITORS_LEAVE, VISITS, type KeptType } from '../../data/enemies.ts';
-import { CALLER, KEPT_AI as AI, PACK, TICK_RATE } from '../../data/tuning.ts';
+import { KEPT, VISIT_CROWD, VISIT_LULL, VISITORS_LEAVE, VISITS, type KeptType } from '../../data/enemies.ts';
+import { CALLER, DT, HOLLOW, KEPT_AI as AI, PACK, TICK_RATE } from '../../data/tuning.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept } from '../types.ts';
@@ -70,13 +70,39 @@ export function reinforce(sim: Sim, caller: Kept): void {
   circle(sim, k, AI.waitFirst);
 }
 
+/** Draws a Hollow to a place some way from the player. It has heard nothing: it comes feeling its way, and finds only those who make a noise. */
+function drawNear(sim: Sim, k: Kept): void {
+  const p = sim.state.player;
+  const from = Math.atan2(k.y - p.y, k.x - p.x);
+  for (let i = 0; i < 20; i++) {
+    const ang = from + sim.rng.range(-1, 1);
+    const r = sim.rng.range(HOLLOW.comesTo[0], HOLLOW.comesTo[1]);
+    const at = room(sim, p.x + Math.cos(ang) * r, p.y + Math.sin(ang) * r, KEPT[k.type].radius);
+    const route = at && sim.paths.find(sim.area, k, at);
+    if (!route) continue;
+    k.route = route;
+    return;
+  }
+}
+
+/** The place of a Watcher that has gone for good is taken at once. */
+export function vacate(sim: Sim, k: Kept): void {
+  if (sim.state.visits && k.type === 'watcher') sim.state.visits.lull = VISIT_LULL;
+}
+
 /**
- * Lets every type be met on the test island. It goes by the moment that the clock passes, so nothing has to be saved, and a night that is
- * skipped brings nobody. A game that began with nobody about stays empty.
+ * Lets every type be met on the test island. One Watcher is always about, or on its way. The others go by the moment that the clock passes,
+ * so a night that is skipped brings nobody.
  */
 export function stepVisits(sim: Sim): void {
-  const { groups, kept, player } = sim.state;
-  if (player.area !== 'test' || !kept.length) return;
+  const { groups, kept, player, visits } = sim.state;
+  if (player.area !== 'test' || !visits) return;
+  // By who is there and not only by who leaves, because they go in more ways than one, and there may be no room to arrive at once.
+  visits.lull = kept.some((k) => k.type === 'watcher' && k.mode !== 'down') ? 0 : visits.lull + DT;
+  if (visits.lull >= VISIT_LULL) {
+    arrive(sim, 'watcher');
+    visits.lull = 0;
+  }
   const passes = (at: number) => Math.round(dayTime(sim) * TICK_RATE) === at * TICK_RATE;
   // Each of them goes when it can: an arm that is up still comes down. The Watcher that is always about has no group.
   const sendAway = () => {
@@ -87,8 +113,6 @@ export function stepVisits(sim: Sim): void {
     if (!passes(v.at)) continue;
     // Those who came before have had their time. Otherwise somebody who hides would never meet the later ones.
     if (kept.filter((k) => k.mode !== 'down').length >= VISIT_CROWD) sendAway();
-    const all = arriveTogether(sim, v.types);
-    // Something drew it here. It has nothing else to go by.
-    for (const k of all) if (KEPT[k.type].blind) Object.assign(k, { mode: 'hunt', heard: { x: player.x, y: player.y }, quiet: 0 });
+    for (const k of arriveTogether(sim, v.types)) if (KEPT[k.type].blind) drawNear(sim, k);
   }
 }

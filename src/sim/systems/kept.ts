@@ -1,16 +1,14 @@
 import { KEPT } from '../../data/enemies.ts';
-import { LIGHTS } from '../../data/light.ts';
 import { BREAKER, CALLER, COMBAT, DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
-import { arrive, spawnKept, stepVisits } from './keptArrive.ts';
-import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
+import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
+import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { ally, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
-import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, offRing, orbit, planLookout, ringOf, separate, still, strikeRange } from './keptMove.ts';
+import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange } from './keptMove.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
-import { stepNoise } from './noise.ts';
 import { hurtPlayer } from './player.ts';
 import { preyFor } from './quarry.ts';
 
@@ -132,10 +130,11 @@ const MODES: Record<KeptMode, Mode> = {
       moveBody(sim, a, k, Math.cos(k.facing) * step, Math.sin(k.facing) * step, s.def.radius);
     } else still(k);
     if (k.t < s.def.windup) return;
-    const prey = k.prey && sim.breakables.find((b) => b.id === k.prey);
-    if (prey) {
-      prey.hurt(s.def.damage);
-      sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit: true });
+    if (k.prey) {
+      // If it broke in the meantime, the blow goes into the air. It was never meant for the player, who was not given time for it.
+      const prey = sim.breakables.find((b) => b.id === k.prey);
+      prey?.hurt(s.def.damage);
+      sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit: prey !== undefined });
       return enter(k, 'recover', s.def.recover);
     }
     const p = sim.state.player;
@@ -206,28 +205,8 @@ function breakAway(sim: Sim, k: Kept): void {
   else evade(k, 'circle');
 }
 
-/** Paces along the edge of a fire's light while the player is in it, or gets out of it. Returns false where there is no such light. */
-function keepsToTheDark(sim: Sim, k: Kept, s: Senses, part: number): boolean {
-  if (!sim.lamps.length || !fearsLight(sim, k)) return false;
-  const own = fireAt(sim, k);
-  const fire = fireAt(sim, sim.state.player) ?? own;
-  if (!fire) return false;
-  const { radius } = LIGHTS[fire.kind];
-  const d = Math.hypot(k.x - fire.x, k.y - fire.y);
-  const speed = s.def.speed * part;
-  // Not into the arms of someone who stands at the edge as well.
-  if (s.d < AI.circleMin) k.spin = angleDiff(Math.atan2(k.y - fire.y, k.x - fire.x), Math.atan2(sim.state.player.y - fire.y, sim.state.player.x - fire.x)) > 0 ? 1 : -1;
-  if (k.mode === 'watch' && s.watched && !own) still(k);
-  else if (d > radius + PACK.edge[1] + 0.4) chase(sim, k, fire, speed);
-  else orbit(sim, k, d, radius + PACK.edge[0], radius + PACK.edge[1], speed * (own ? 2 : 1), fire);
-  k.facing = turnToward(k.facing, s.toPlayer, 9 * DT);
-  return true;
-}
-
 export function stepKept(sim: Sim): void {
   const { player: p, kept, groups } = sim.state;
-  stepNoise(sim);
-  stepVisits(sim);
   sendHelp(sim);
   const here = kept.filter((k) => k.area === p.area);
   const stuck = here.map((k) => k.stuck);
@@ -245,6 +224,7 @@ export function stepKept(sim: Sim): void {
     const v = Math.hypot(k.vx, k.vy) * DT;
     if (!k.stuck && v > 0.02 && PUSHES.has(k.mode) && Math.hypot(k.x - k.prevX, k.y - k.prevY) < v * 0.25) k.stuck = stuck[i]! + DT;
   });
+  stepVisits(sim);
   if (sim.state.tick % 30 === 0) for (const id of Object.keys(groups)) if (!kept.some((k) => k.group === Number(id))) delete groups[Number(id)];
 }
 
@@ -252,10 +232,8 @@ export function stepKept(sim: Sim): void {
 const PUSHES: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck']);
 
 function leave(sim: Sim, k: Kept): void {
-  const { kept } = sim.state;
-  kept.splice(kept.indexOf(k), 1);
-  // The test island always has one Watcher about. On the real island, attention decides who comes (#18).
-  if (k.area === 'test' && k.type === 'watcher' && !k.group && !kept.some((o) => o.type === 'watcher' && o.mode !== 'down')) arrive(sim, 'watcher');
+  sim.state.kept.splice(sim.state.kept.indexOf(k), 1);
+  vacate(sim, k);
 }
 
 export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: number): void {

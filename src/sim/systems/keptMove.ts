@@ -1,13 +1,14 @@
 import { KEPT } from '../../data/enemies.ts';
 import type { NodeKind } from '../../data/nodes.ts';
 import { LIGHTS, TIME } from '../../data/light.ts';
-import { DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
+import { CALLER, DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../move.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept } from '../types.ts';
 import { G, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
+import type { Senses } from './keptBrain.ts';
 import { ownLight, type Lamp } from './light.ts';
 import { darkness } from './time.ts';
 
@@ -27,6 +28,17 @@ export function fireAt(sim: Sim, at: Point, more = 0): Lamp | null {
 
 /** The blind do not know that there is a light, and on a raid nobody cares. */
 export const fearsLight = (sim: Sim, k: Kept) => !KEPT[k.type].blind && !sim.state.groups[k.group]?.raid;
+
+/** Whether a straight line leads through the light of a fire that it would rather go round. From inside a light, or into one, any line will do. */
+function litBetween(sim: Sim, k: Kept, to: Point): boolean {
+  if (!sim.lamps.length || darkness(sim) < TIME.litUntil || !fearsLight(sim, k) || fireAt(sim, k) || fireAt(sim, to)) return false;
+  const dx = to.x - k.x;
+  const dy = to.y - k.y;
+  return sim.lamps.some((l) => {
+    const along = Math.max(0, Math.min(1, ((l.x - k.x) * dx + (l.y - k.y) * dy) / (dx * dx + dy * dy || 1)));
+    return l.area === k.area && Math.hypot(k.x + dx * along - l.x, k.y + dy * along - l.y) < LIGHTS[l.kind].radius;
+  });
+}
 
 /** How far the light in the player's hand reaches, if it makes this one hesitate. 0 if not. */
 export function heldLight(sim: Sim, k: Kept): number {
@@ -119,6 +131,29 @@ export function orbit(sim: Sim, k: Kept, d: number, near: number, far: number, s
   }
 }
 
+/** Paces along the edge of a fire's light while the player is in it, or gets out of it. Returns false where there is no such light. */
+export function keepsToTheDark(sim: Sim, k: Kept, s: Senses, part: number): boolean {
+  if (!sim.lamps.length || !fearsLight(sim, k)) return false;
+  const own = fireAt(sim, k);
+  const fire = fireAt(sim, sim.state.player) ?? own;
+  if (!fire) return false;
+  const { radius } = LIGHTS[fire.kind];
+  const d = Math.hypot(k.x - fire.x, k.y - fire.y);
+  const speed = s.def.speed * part;
+  // Not into the arms of someone who stands at the edge as well.
+  const close = s.d < (s.def.calls ? CALLER.near : AI.circleMin);
+  if (close) k.spin = angleDiff(Math.atan2(k.y - fire.y, k.x - fire.x), Math.atan2(sim.state.player.y - fire.y, sim.state.player.x - fire.x)) > 0 ? 1 : -1;
+  const end = k.route.at(-1);
+  if (own && (close || (end && !fireAt(sim, end)))) {
+    // The nearest way out may lead to the player. Once it has found another, it goes on to the end of that.
+    if (!escape(sim, k, radius, speed * 2)) return false;
+  } else if (k.mode === 'watch' && s.watched && !own) still(k);
+  else if (d > radius + PACK.edge[1] + 0.4 && !close) chase(sim, k, fire, speed);
+  else orbit(sim, k, d, radius + PACK.edge[0], radius + PACK.edge[1], speed * (own ? 2 : 1), fire);
+  k.facing = turnToward(k.facing, s.toPlayer, 9 * DT);
+  return true;
+}
+
 /** Finds a way to another part of the ring when trees or a cliff bar it here, by either side. Returns false if there is none. */
 function planRing(sim: Sim, k: Kept, out: number, near: number, far: number, p: Point): boolean {
   const a = getArea(k.area);
@@ -167,7 +202,7 @@ export function follow(sim: Sim, k: Kept, speed: number): boolean {
   for (;;) {
     const [here, next] = k.route;
     if (!here) return false;
-    if (next && canWalk(sim, a, k, next)) k.route.shift();
+    if (next && canWalk(sim, a, k, next) && !litBetween(sim, k, next)) k.route.shift();
     else if (Math.hypot(here.x - k.x, here.y - k.y) < ON_THE_SPOT) k.route.shift();
     else {
       clear = !next && Math.hypot(here.x - k.x, here.y - k.y) > 1;
@@ -225,7 +260,7 @@ function strikeFrom(sim: Sim, a: Area, k: Kept, to: Point, tx: number, ty: numbe
 /** Heads for a moving target: straight when nothing is in the way, otherwise by a route. Returns false when it cannot get there. */
 export function chase(sim: Sim, k: Kept, to: Point, speed: number): boolean {
   const a = getArea(k.area);
-  if (canWalk(sim, a, k, to)) {
+  if (canWalk(sim, a, k, to) && !litBetween(sim, k, to)) {
     // Kept as a route of one step, so that one on its way in to the ring still knows it in the next moment.
     k.route = [{ x: to.x, y: to.y }];
     // If the way closes again in the next moment, it must not have to stop and wait for a route.
@@ -257,6 +292,7 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
   const p = sim.state.player;
   const a = getArea(k.area);
   const out = Math.atan2(k.y - p.y, k.x - p.x);
+  const shy = fearsLight(sim, k);
   const spots: { at: Point; score: number }[] = [];
   for (let i = 0; i < 16; i++) {
     const ang = out + (i * Math.PI) / 8;
@@ -266,7 +302,8 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
       const heading = Math.atan2(k.vy, k.vx);
       // Keeps to its present course when choices are close, so it does not zigzag.
       const turn = Math.hypot(k.vx, k.vy) > 1 ? Math.abs(angleDiff(ang, heading)) : 0;
-      spots.push({ at, score: Math.hypot(at.x - p.x, at.y - p.y) - turn });
+      const lit = shy && fireAt(sim, at) ? PACK.lightCost : 0;
+      spots.push({ at, score: Math.hypot(at.x - p.x, at.y - p.y) - turn - lit });
     }
   }
   spots.sort((x, y) => y.score - x.score);
@@ -294,6 +331,9 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
 /** Runs along a way out, choosing a new one when it ends or the player cuts it off. Returns false when cornered. */
 export function escape(sim: Sim, k: Kept, distance: number, speed: number): boolean {
   const p = sim.state.player;
+  // It may have been on its way to a fire, to pace along the edge of its light.
+  const end = k.route.at(-1);
+  if (end && fearsLight(sim, k) && fireAt(sim, end) && !fireAt(sim, k)) k.route = [];
   const next = k.route[0];
   const cutOff = next && Math.hypot(k.x - p.x, k.y - p.y) < AI.circleMin && Math.abs(angleDiff(Math.atan2(next.y - k.y, next.x - k.x), Math.atan2(p.y - k.y, p.x - k.x))) < 0.8;
   if (k.plan <= 0 && (!next || cutOff)) planEscape(sim, k, distance);

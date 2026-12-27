@@ -9,7 +9,7 @@ import { stepKept } from './systems/kept.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
-import type { Noise } from './systems/noise.ts';
+import { stepNoise } from './systems/noise.ts';
 import type { Breakable } from './systems/quarry.ts';
 import { runCommands } from './systems/commands.ts';
 import { Paths } from './path.ts';
@@ -25,8 +25,6 @@ export class Sim {
   lamps: Lamp[] = [];
   /** What a Breaker goes for. Rebuilt from the structures, like the lamps. */
   breakables: Breakable[] = [];
-  /** Everything that could be heard in this tick. */
-  noises: Noise[] = [];
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
@@ -53,6 +51,7 @@ export class Sim {
     stepKept(this);
     stepArrows(this);
     stepDrops(this);
+    stepNoise(this);
   }
 
   emit(e: SimEvent): void {

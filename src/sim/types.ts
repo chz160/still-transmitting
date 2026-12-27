@@ -1,6 +1,7 @@
 import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
+import type { NoiseKind } from '../data/noise.ts';
 import type { RngState } from './rng.ts';
 
 export type AreaId = 'test' | 'island' | 'tidewell' | 'rootcellar' | 'sump' | 'choir';
@@ -147,6 +148,17 @@ export interface Kept extends Body {
   grudge: number;
 }
 
+/** Something that could be heard in the last tick. */
+export interface Noise {
+  kind: NoiseKind;
+  x: number;
+  y: number;
+  /** How far it carries in metres. */
+  radius: number;
+  /** The body that it came from. */
+  of: number;
+}
+
 /** Kept that came together. They fight together and lose their nerve together. */
 export interface KeptGroup {
   size: number;
@@ -202,6 +214,9 @@ export interface GameState {
   groups: Record<number, KeptGroup>;
   /** Tick at which the last blow lands that a Kept has raised its arm for. The next one has to leave room for a dodge. */
   blowAt: number;
+  noises: Noise[];
+  /** The test island only: seconds without a Watcher. Null where nobody comes by themselves. */
+  visits: { lull: number } | null;
   drops: Drop[];
   arrows: Arrow[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;

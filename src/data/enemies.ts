@@ -49,6 +49,8 @@ export const VISITS: readonly { at: number; types: readonly KeptType[] }[] = [
   { at: 365, types: ['hollow'] },
   { at: 420, types: ['caller', 'breaker', 'watcher'] },
 ];
+/** Seconds without a Watcher before another one comes. */
+export const VISIT_LULL = 10;
 /** With this many about, those who came before leave when the next ones come. All of them leave at this time of the day. */
 export const VISIT_CROWD = 3;
 export const VISITORS_LEAVE = 10;

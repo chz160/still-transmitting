@@ -48,7 +48,9 @@ Small choices made without asking. Newest last.
 - **A Hollow goes to the place where the sound was**, not to the player, and swings there. It starts at the first sound after a silence, which gives a
   moment to freeze.
 - **Who comes to the test island goes by the clock** (`VISITS` in `data/enemies.ts`): only the one Watcher for the first 160 seconds of a new
-  game, then a Caller, a Breaker with a Watcher, a Hollow, and all three together, until morning. Attention replaces this (#18).
+  game, then a Caller, a Breaker with a Watcher, a Hollow, and all three together, until morning. After ten seconds without any Watcher another one
+  comes, whatever became of the last. The Hollow feels its way to a place about 7 m from the player and has heard nothing: whoever keeps still is
+  safe from it. Attention replaces this (#18).
 - **The mark at the edge of the screen also points at a Kept that is in the picture but in the dark**, because it is heard and cannot be seen.
 - **No migrations before there are saves.** Until #15 nothing is ever stored, so a change to the shape of `sim.state` gets no version bump, migration
   or fixture. #15 sets the first version, and the rule in `CLAUDE.md` applies from there.
