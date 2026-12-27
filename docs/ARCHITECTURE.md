@@ -51,6 +51,7 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
   player only; `figure` only thins out; `none` is left alone.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
+- The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context). Never keep a reference to either.
 
 ## Saves
 

@@ -1,0 +1,278 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import type { Target } from '../../src/sim/systems/context.ts';
+import type { Kept } from '../../src/sim/types.ts';
+import { LEVELS } from '../../src/render/quality.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+
+const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
+const MB = 2 ** 20;
+
+// As dense as a real phone's screen, since memory depends on it.
+test.use({ deviceScaleFactor: 3 });
+
+declare const window: Window & TestWindow;
+
+async function start(page: Page): Promise<void> {
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.goto('/');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.play();
+    g.pause();
+  });
+}
+
+/**
+ * Finds the heaviest view on the map at the highest quality, looking from every second tile in all four directions, then adds the most that
+ * play can put into it: a whole raid close by, a fight, falling trees, flying arrows, loot and as many particles as fit.
+ */
+async function worstScene(page: Page) {
+  return page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const gl = window.__gl;
+    const p = sim.state.player;
+    const area = sim.area;
+    engine.settings.quality = 3;
+    engine.applyQuality();
+    const look = (x: number, y: number) => {
+      p.x = p.prevX = x;
+      p.y = p.prevY = y;
+      // Terrain arrives one chunk a frame. The long time step lets the camera arrive at once.
+      for (let i = 0; i < 10; i++) engine.render(1, 10, null);
+    };
+
+    let best = { triangles: 0, x: 0, y: 0, turn: 0 };
+    let views = 0;
+    for (let y = 1; y < area.h; y += 2) {
+      for (let x = 1; x < area.w; x += 2) {
+        if (area.height[y * area.w + x]! < 1) continue;
+        look(x + 0.5, y + 0.5);
+        for (let turn = 0; turn < 4; turn++) {
+          engine.render(1, 10, null);
+          if (engine.stats.triangles > best.triangles) best = { triangles: engine.stats.triangles, x: x + 0.5, y: y + 0.5, turn };
+          engine.rotate(1);
+          views++;
+        }
+      }
+    }
+    look(best.x, best.y);
+    for (let i = 0; i < best.turn; i++) engine.rotate(1);
+    engine.render(1, 10, null);
+
+    // GAME_DESIGN section 5: a raid is at most seven, with Breakers.
+    const model = sim.state.kept[0]!;
+    const types: Kept['type'][] = ['watcher', 'watcher', 'watcher', 'caller', 'breaker', 'breaker', 'watcher'];
+    const modes: Kept['mode'][] = ['strike', 'charge', 'circle', 'circle', 'strike', 'recover', 'down'];
+    sim.state.kept = types.map((type, i) => {
+      const a = (i / types.length) * Math.PI * 2;
+      const x = p.x + Math.cos(a) * 3;
+      const y = p.y + Math.sin(a) * 3;
+      return { ...model, id: 900 + i, type, mode: modes[i]!, t: 0.3, x, y, prevX: x, prevY: y, facing: a + Math.PI };
+    });
+    p.act = { kind: 'attack', t: 0.2, dur: 0.5, done: false, weapon: 'machete' };
+    const items = ['wood', 'stone', 'fibre', 'leaves', 'scrap', 'arrow', 'rope', 'berries'] as const;
+    sim.state.drops = Array.from({ length: 16 }, (_, i) => ({ id: 1000 + i, area: area.id, x: p.x + Math.cos(i * 2.4) * (1 + i * 0.25), y: p.y + Math.sin(i * 2.4) * (1 + i * 0.25), item: items[i % items.length]!, n: 1, delay: 0 }));
+    sim.state.arrows = [0, 1].map((i) => ({ id: 1100 + i, area: area.id, x: p.x + 1, y: p.y + i, prevX: p.x + 0.5, prevY: p.y + i, vx: 18, vy: 0, left: 5, damage: 1 }));
+    // Felled in the picture but still standing in the state, so that this frame has the trees twice.
+    const near = area.nodes.filter((n) => n.kind === 'pine').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
+    engine.onEvents(near.map((n) => ({ type: 'nodeGone' as const, node: n.tile, kind: n.kind, x: n.x, y: n.y, dx: 1, dy: 0 })));
+    const target: Target = { verb: 'attack', foe: sim.state.kept[0]!, x: p.x, y: p.y };
+    for (let i = 0; i < 12; i++) engine.render(1, 0.001, target);
+    // Enough bursts to fill every particle slot.
+    engine.onEvents(Array.from({ length: 40 }, () => ({ type: 'keptHit' as const, id: 900, x: p.x + 1, y: p.y, dx: 1, dy: 0, damage: 1, dead: true })));
+
+    gl.calls = gl.triangles = 0;
+    engine.render(1, 0.03, target);
+    engine.readMemory();
+    return { views, best, calls: gl.calls, triangles: gl.triangles, stats: { ...engine.stats } };
+  });
+}
+
+/** Canvas memory from what the browser says it gave us, plus everything counted at the WebGL calls. */
+const pixels = (page: Page) =>
+  page.evaluate(() => {
+    const { engine } = window.__game;
+    const gl = engine.renderer.getContext();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const get = (k: number) => gl.getParameter(k) as number;
+    // Eight-bit colour, and depth with stencil padded to a whole word. With antialiasing each sample has both, and the result one colour more.
+    const depth = get(gl.DEPTH_BITS) + get(gl.STENCIL_BITS) > 0 ? 4 : 0;
+    const samples = get(gl.SAMPLES);
+    const canvas = gl.drawingBufferWidth * gl.drawingBufferHeight * (samples > 1 ? samples * (4 + depth) + 4 : 4 + depth);
+    engine.readMemory();
+    return { width: gl.drawingBufferWidth, samples, bytes: canvas + window.__gl.bytes(), told: engine.stats.textureBytes, list: window.__gl.list() };
+  });
+
+test('the heaviest scene stays inside the triangle budget', async ({ page }) => {
+  await start(page);
+  const s = await worstScene(page);
+  console.log(`${s.views} views tried; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} with a raid`);
+  expect(s.triangles).toBeGreaterThan(s.best.triangles);
+  // The readout must tell the truth.
+  expect(s.stats.triangles).toBe(s.triangles);
+  expect(s.triangles).toBeLessThanOrEqual(budgets.triangles);
+});
+
+test('the heaviest scene stays inside the draw call budget', async ({ page }) => {
+  await start(page);
+  const s = await worstScene(page);
+  console.log(`${s.calls} draw calls`);
+  expect(s.stats.calls).toBe(s.calls);
+  expect(s.calls).toBeGreaterThan(50);
+  expect(s.calls).toBeLessThanOrEqual(budgets.drawCalls);
+});
+
+test('texture memory stays inside the budget at every quality level', async ({ page }) => {
+  await start(page);
+  const used: number[] = [];
+  // Down to the lowest and back up, so that anything a change forgets to free shows as growth.
+  const order = [3, 2, 1, 0, 1, 2, 3];
+  for (const level of order) {
+    await page.evaluate((q) => {
+      const { engine } = window.__game;
+      engine.settings.quality = q;
+      engine.applyQuality();
+      engine.render(1, 0.03, null);
+    }, level);
+    const m = await pixels(page);
+    console.log(`${LEVELS[level]!.name}: ${(m.bytes / MB).toFixed(1)} MB at ${m.width} px wide with ${m.samples} samples; ${m.list.join('; ')}`);
+    expect(m.width).toBe(Math.floor(915 * LEVELS[level]!.pixels));
+    expect(Math.abs(m.told - m.bytes) / m.bytes, 'the readout matches').toBeLessThan(0.01);
+    expect(m.bytes).toBeLessThanOrEqual(budgets.textureBytes);
+    used.push(m.bytes);
+  }
+  expect(used.slice(0, 4)).toEqual([...used.slice(0, 4)].sort((a, b) => b - a));
+  expect(new Set(used).size).toBe(4);
+  expect(used.slice(4)).toEqual([used[2], used[1], used[0]]);
+});
+
+test('texture memory does not grow as the Kept come and go', async ({ page }) => {
+  await start(page);
+  const [before, after] = await page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const model = sim.state.kept[0]!;
+    sim.state.kept = [];
+    engine.render(1, 0.03, null);
+    const first = window.__gl.bytes();
+    for (let n = 0; n < 5; n++) {
+      sim.state.kept = [0, 1, 2].map((i) => ({ ...model, id: 100 + n * 3 + i }));
+      engine.render(1, 0.03, null);
+    }
+    sim.state.kept = [];
+    engine.render(1, 0.03, null);
+    return [first, window.__gl.bytes()];
+  });
+  expect(before).toBeGreaterThan(0);
+  expect(after).toBe(before);
+});
+
+test('each quality level changes resolution, shadows, view distance and particles', async ({ page }) => {
+  await start(page);
+  const seen = await page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const p = sim.state.player;
+    return [0, 1, 2, 3].map((q) => {
+      engine.settings.quality = q;
+      engine.applyQuality();
+      // Ground meshes in reach, added up along a walk, because whole chunks come and go.
+      let chunks = 0;
+      for (let y = 10; y < 46; y += 3) {
+        p.x = p.prevX = 28.5;
+        p.y = p.prevY = y + 0.5;
+        for (let i = 0; i < 10; i++) engine.render(1, 10, null);
+        chunks += (engine as unknown as { terrain: { group: { children: object[] } } }).terrain.group.children.length;
+      }
+      engine.onEvents([{ type: 'nodeGone', node: -1, kind: 'boulder', x: p.x, y: p.y, dx: 1, dy: 0 }]);
+      engine.render(1, 0.001, null);
+      const bits = (engine as unknown as { particles: { mesh: { count: number } } }).particles.mesh.count;
+      return { width: engine.renderer.domElement.width, shadow: engine.renderer.shadowMap.enabled ? engine.level.shadow : 0, chunks, bits };
+    });
+  });
+  console.log(JSON.stringify(seen));
+  for (const key of ['width', 'shadow', 'chunks', 'bits'] as const) {
+    const v = seen.map((s) => s[key]);
+    expect(v, key).toEqual([...v].sort((a, b) => a - b));
+    expect(v[3], key).toBeGreaterThan(v[0]!);
+  }
+});
+
+test('late frames lower the quality while playing', async ({ page }) => {
+  await countGl(page, false);
+  // Frame times are made up, because the speed of a test machine says nothing about a phone.
+  await holdFrames(page);
+  await page.goto('/');
+  const look = () => page.evaluate(() => ({ level: window.__game.engine.level.name, width: window.__game.engine.renderer.domElement.width, shadow: window.__game.engine.renderer.shadowMap.enabled }));
+  await page.getByRole('button', { name: 'Play' }).click();
+  expect(await look()).toEqual({ level: 'medium', width: 1372, shadow: true });
+  await page.evaluate(() => window.__frames(100, 100));
+  expect(await look()).toEqual({ level: 'lowest', width: 915, shadow: false });
+});
+
+test('spare time raises the quality while playing, but only when the main thread has some too', async ({ page }) => {
+  const after = async (work: number) => {
+    await page.goto('/');
+    return page.evaluate((ms) => {
+      const { engine } = window.__game;
+      // Each frame seems to take this long to produce, whatever the test machine needs.
+      let now = 0;
+      performance.now = () => now;
+      const draw = engine.render.bind(engine);
+      engine.render = (...a) => {
+        now += ms;
+        draw(...a);
+      };
+      window.__game.play();
+      // Fifteen seconds at 60 fps.
+      window.__frames(900, 16.7);
+      return engine.level.name;
+    }, work);
+  };
+  await countGl(page, false);
+  await holdFrames(page);
+  expect(await after(4)).toBe('high');
+  expect(await after(12)).toBe('medium');
+});
+
+test('slow frames right after a pause do not count against the quality', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.goto('/');
+  const level = (frames: number) =>
+    page.evaluate((n) => {
+      window.__frames(n, 100);
+      return window.__game.engine.level.name;
+    }, frames);
+  await page.evaluate(() => window.__game.play());
+  // One late second and most of another. A few more would drop a level.
+  expect(await level(30)).toBe('medium');
+  await page.evaluate(() => {
+    window.__game.pause();
+    window.__game.resume();
+  });
+  expect(await level(15)).toBe('medium');
+  expect(await level(15)).toBe('low');
+});
+
+test('the readout shows the numbers a playtester should report', async ({ page }) => {
+  await countGl(page, false);
+  await page.goto('/');
+  const readout = page.locator('.readout');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(readout).toBeHidden();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Performance readout' }).click();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(readout).toHaveText(/^[1-9]\d* fps {2}[\d.]+ ms {2}worst \d+ {2}work [\d.]+\n[1-9]\d* calls {2}[1-9]\d*k tris {2}[1-9]\d* MB\nauto (lowest|low|medium|high)(, aims for 30)?$/, { timeout: 60_000 });
+  const box = (await readout.boundingBox())!;
+  for (const other of ['.vitals', '.corner', '.pad']) {
+    const o = (await page.locator(other).boundingBox())!;
+    const apart = box.x >= o.x + o.width || o.x >= box.x + box.width || box.y >= o.y + o.height || o.y >= box.y + box.height;
+    expect(apart, `clear of ${other}`).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Performance readout' }).click();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(readout).toBeHidden();
+});

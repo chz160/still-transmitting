@@ -2,7 +2,7 @@
   "firstLoadBytes": 1572864,
   "drawCalls": 180,
   "triangles": 350000,
-  "textureBytes": 25165824,
+  "textureBytes": 75497472,
   "simTickMeanMs": 4,
   "simTickP99Ms": 12,
   "saveBytes": 409600

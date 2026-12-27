@@ -1,0 +1,144 @@
+import type { Page } from '@playwright/test';
+import type { Engine } from '../../src/render/engine.ts';
+import type { Sim } from '../../src/sim/sim.ts';
+import type { Hud } from '../../src/ui/hud.ts';
+
+/** What preview builds put on the window. */
+export interface TestWindow {
+  __game: { sim: Sim; engine: Engine; hud: Hud; mode: string; play(): void; pause(): void; resume(): void };
+  __gl: GlTally;
+  /** With `holdFrames`: runs the game's next frames at once, each `ms` after the last. */
+  __frames(n: number, ms?: number): void;
+}
+
+/** What the page asked WebGL for, counted at the WebGL calls themselves so that it does not depend on the game's own numbers. */
+export interface GlTally {
+  calls: number;
+  triangles: number;
+  /** Set to skip real drawing, for scenes that only need counting. */
+  skip: boolean;
+  /** Bytes in textures and render buffers, without the canvas. */
+  bytes(): number;
+  /** The large ones, by size, for the log. */
+  list(): string[];
+}
+
+/**
+ * Lets the test decide when frames happen, so that it is as fast as the machine allows and the same every time. Drawing in software can take
+ * more than a second a frame on a busy CI machine. Must run before the game does.
+ */
+export async function holdFrames(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let waiting: FrameRequestCallback[] = [];
+    let now = 0;
+    window.requestAnimationFrame = (f) => waiting.push(f);
+    Object.assign(window, {
+      __frames: (n: number, ms = 33) => {
+        for (let i = 0; i < n; i++) {
+          const due = waiting;
+          waiting = [];
+          now += ms;
+          for (const f of due) f(now);
+        }
+      },
+    });
+  });
+}
+
+/** Wraps the WebGL calls that draw or allocate pixels. Must run before the game does. Without `draw`, frames are counted but not drawn. */
+export async function countGl(page: Page, draw: boolean): Promise<void> {
+  await page.addInitScript((skip) => {
+    const P = WebGL2RenderingContext.prototype;
+    const held = new Map<object, Map<string, { bytes: number; note: string }>>();
+    const tally = {
+      calls: 0,
+      triangles: 0,
+      skip,
+      bytes: () => [...held.values()].flatMap((m) => [...m.values()]).reduce((a, b) => a + b.bytes, 0),
+      list: () => [...held.values()].flatMap((m) => [...m.values()]).filter((v) => v.bytes > 65_536).map((v) => `${v.note}, ${(v.bytes / 1024).toFixed(0)} KB`),
+    };
+    Object.assign(window, { __gl: tally });
+
+    // Sized and unsized formats that this game or three.js uses. An unknown one throws, so that nothing is left out quietly.
+    const size: Record<number, number> = {
+      [P.RGBA]: 4, [P.RGBA8]: 4, [P.SRGB8_ALPHA8]: 4, [P.RGB]: 4, [P.RGB8]: 4, [P.RED]: 1, [P.R8]: 1, [P.RG8]: 2, [P.R16F]: 2, [P.R32F]: 4, [P.RG16F]: 4, [P.RG32F]: 8,
+      [P.RGBA16F]: 8, [P.RGBA32F]: 16, [P.RGB10_A2]: 4, [P.R11F_G11F_B10F]: 4, [P.R32UI]: 4, [P.RGBA32UI]: 16,
+      [P.DEPTH_COMPONENT16]: 2, [P.DEPTH_COMPONENT24]: 4, [P.DEPTH_COMPONENT32F]: 4, [P.DEPTH24_STENCIL8]: 4, [P.DEPTH32F_STENCIL8]: 8,
+    };
+    const bytesFor = (format: number) => {
+      if (!size[format]) throw new Error(`Texture budget: unknown format 0x${format.toString(16)}`);
+      return size[format];
+    };
+    const hold = (o: object | null, key: string, bytes: number, note: string) => {
+      if (!o) return;
+      if (!held.has(o)) held.set(o, new Map());
+      held.get(o)!.set(key, { bytes, note });
+    };
+    const bound = (gl: WebGL2RenderingContext, target: number) => {
+      const q: Record<number, number> = { [gl.TEXTURE_2D]: gl.TEXTURE_BINDING_2D, [gl.TEXTURE_3D]: gl.TEXTURE_BINDING_3D, [gl.TEXTURE_2D_ARRAY]: gl.TEXTURE_BINDING_2D_ARRAY };
+      return gl.getParameter(q[target] ?? gl.TEXTURE_BINDING_CUBE_MAP) as object | null;
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const wrap = (name: keyof WebGL2RenderingContext, before: (gl: WebGL2RenderingContext, a: any[]) => void | false) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const real = P[name] as any;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (P as any)[name] = function (this: WebGL2RenderingContext, ...a: any[]) {
+        if (before(this, a) === false) return undefined;
+        return real.apply(this, a);
+      };
+    };
+
+    wrap('texStorage2D', (gl, [target, levels, format, w, h]) => {
+      let texels = 0;
+      for (let i = 0; i < levels; i++) texels += Math.max(1, w >> i) * Math.max(1, h >> i);
+      hold(bound(gl, target), 'all', texels * bytesFor(format) * (target === gl.TEXTURE_CUBE_MAP ? 6 : 1), `texture ${w}x${h}`);
+    });
+    wrap('texStorage3D', (gl, [target, , format, w, h, d]) => hold(bound(gl, target), 'all', w * h * d * bytesFor(format), `texture ${w}x${h}x${d}`));
+    wrap('texImage2D', (gl, a) => {
+      const [target, level, format] = a;
+      const [w, h] = a.length >= 9 ? [a[3], a[4]] : [a[5].width, a[5].height];
+      hold(bound(gl, target), `${target}/${level}`, w * h * bytesFor(format), `texture ${w}x${h}`);
+    });
+    wrap('texImage3D', (gl, [target, level, format, w, h, d]) => hold(bound(gl, target), `${level}`, w * h * d * bytesFor(format), `texture ${w}x${h}x${d}`));
+    wrap('renderbufferStorage', (gl, [, format, w, h]) => hold(gl.getParameter(gl.RENDERBUFFER_BINDING), 'all', w * h * bytesFor(format), `buffer ${w}x${h}`));
+    wrap('renderbufferStorageMultisample', (gl, [, n, format, w, h]) => hold(gl.getParameter(gl.RENDERBUFFER_BINDING), 'all', w * h * Math.max(1, n) * bytesFor(format), `buffer ${w}x${h} x${n}`));
+    wrap('deleteTexture', (_, [t]) => void held.delete(t));
+    wrap('deleteRenderbuffer', (_, [t]) => void held.delete(t));
+
+    // A lost context takes everything with it.
+    window.addEventListener('webglcontextlost', () => held.clear(), true);
+
+    const draw = (gl: WebGL2RenderingContext, mode: number, count: number, copies: number) => {
+      tally.calls++;
+      if (mode === gl.TRIANGLES) tally.triangles += (count / 3) * copies;
+      else if (mode === gl.TRIANGLE_STRIP || mode === gl.TRIANGLE_FAN) tally.triangles += (count - 2) * copies;
+      return tally.skip ? (false as const) : undefined;
+    };
+    wrap('drawElements', (gl, [mode, count]) => draw(gl, mode, count, 1));
+    wrap('drawArrays', (gl, [mode, , count]) => draw(gl, mode, count, 1));
+    wrap('drawElementsInstanced', (gl, [mode, count, , , n]) => draw(gl, mode, count, n));
+    wrap('drawArraysInstanced', (gl, [mode, , count, n]) => draw(gl, mode, count, n));
+    wrap('drawRangeElements', (gl, [mode, , , count]) => draw(gl, mode, count, 1));
+  }, !draw);
+}
+
+/** Mean difference per colour channel (0 to 255) between two screenshots, and the share of pixels that clearly differ. */
+export async function compare(page: Page, a: Buffer, b: Buffer): Promise<{ mean: number; changed: number }> {
+  return page.evaluate(async (pair) => {
+    const [x, y] = await Promise.all(pair.map(async (s) => {
+      const map = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
+      const c = new OffscreenCanvas(map.width, map.height).getContext('2d')!;
+      c.drawImage(map, 0, 0);
+      return c.getImageData(0, 0, map.width, map.height).data;
+    }));
+    let sum = 0;
+    let changed = 0;
+    for (let i = 0; i < x!.length; i += 4) {
+      const d = [0, 1, 2].reduce((n, k) => n + Math.abs(x![i + k]! - y![i + k]!), 0);
+      sum += d;
+      if (d > 24) changed++;
+    }
+    return { mean: sum / ((x!.length / 4) * 3), changed: changed / (x!.length / 4) };
+  }, [a.toString('base64'), b.toString('base64')]);
+}
