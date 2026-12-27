@@ -1,3 +1,6 @@
+/** How steeply the camera looks down, in radians. Fixed, so models may leave out what it can never show. */
+export const ELEVATION = 0.66;
+
 /**
  * Turns a direction on the screen into a direction on the map. `yaw` is where the camera stands around the player: it sits at
  * (sin yaw, cos yaw) from them, so "up" on the screen points the opposite way.

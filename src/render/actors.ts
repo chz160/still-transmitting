@@ -24,6 +24,7 @@ export class ActorView {
   readonly figure: Figure;
   readonly pose = restPose();
   private tool: Mesh | null = null;
+  private tilt = 0;
   private toolItem: ItemId | null = null;
   private y: number | null = null;
   private yaw: number | null = null;
@@ -48,9 +49,14 @@ export class ActorView {
     this.tool.castShadow = true;
     this.tool.frustumCulled = false;
     this.tool.position.set(0, -0.6, 0.06);
-    this.tool.rotation.x = item === 'bow' ? 0.2 : 1.35;
+    this.tilt = item === 'bow' ? 0.2 : 1.35;
     this.figure.bones[4]!.add(this.tool);
     this.pose.holding = true;
+  }
+
+  protected act(): void {
+    applyPose(this.figure, this.pose);
+    if (this.tool) this.tool.rotation.x = this.tilt + this.pose.wrist;
   }
 
   /** Moves toward the body's drawn position. */
@@ -111,12 +117,13 @@ export class PlayerView extends ActorView {
           o.swingKind = 'reach';
       }
     }
+    if (p.defeated) item = null;
     this.hold(item);
     o.holding = item !== null;
     o.dodge = p.dodge ? Math.min(1, (p.dodge.t + alpha / 30) / DODGE.time) : -1;
     if (p.dodge) this.group.rotation.y = Math.atan2(p.dodge.dx, p.dodge.dy);
     o.down = p.defeated ? Math.min(1, o.down + dt * 1.6) : 0;
-    applyPose(this.figure, o);
+    this.act();
   }
 }
 
@@ -142,6 +149,6 @@ export class KeptView extends ActorView {
     o.crouch = k.mode === 'circle' ? 0.75 : k.mode === 'charge' ? 0.5 : k.mode === 'recover' ? 0.9 : k.hp < def.hp * 0.3 ? 0.8 : 0.1;
     const turn = angleDiff(k.facing, Math.atan2(p.y - k.y, p.x - k.x));
     o.look = k.mode === 'flee' || k.mode === 'down' ? 0 : Math.max(-1.1, Math.min(1.1, turn));
-    applyPose(this.figure, o);
+    this.act();
   }
 }

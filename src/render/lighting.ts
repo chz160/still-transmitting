@@ -17,12 +17,27 @@ export const uniforms = {
   uCut: { value: new Vector4(0, 0, -1e6, 0) },
 };
 
+/** People stay a little brighter than the shade that they stand in, so that they can be picked out under the trees. */
+const LIFT = 'outgoingLight += diffuseColor.rgb * 0.14;';
+
+/**
+ * What happens to a thing between the camera and the player. `scene` opens a hole around the player. `figure` thins out only where it
+ * covers them, and never below half, because an enemy must not vanish. `none` leaves it alone.
+ */
+export type Cut = 'scene' | 'figure' | 'none';
+
+/** How much of a fragment stays, by its offset from the player's middle. The hole is tall, or
+ * treetops would hang in the air above it, and stops at the feet, so that low things are left whole. */
+const KEEP: Record<'scene' | 'figure', string> = {
+  scene: 'smoothstep(1.05, 1.6, length(off * vec2(1.0, off.y > 0.0 ? 0.45 : 1.5)))',
+  figure: 'mix(0.55, 1.0, smoothstep(0.35, 0.75, length(off * vec2(1.0, 0.55))))',
+};
+
 /**
  * Adds the game's own lighting to a Lambert material: small coloured light pools, a sight limit around the player, glowing voxels, and a
  * cut-away so that nothing nearer the camera hides the player. One shader does all of it, so every object agrees about what is visible.
  */
-export function patch<T extends Material>(mat: T, opts: { cut?: boolean } = {}): T {
-  const cut = opts.cut ?? true;
+export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -59,19 +74,20 @@ export function patch<T extends Material>(mat: T, opts: { cut?: boolean } = {}):
       )
       .replace(
         '#include <clipping_planes_fragment>',
-        cut
-          ? `#include <clipping_planes_fragment>
+        cut === 'none'
+          ? '#include <clipping_planes_fragment>'
+          : `#include <clipping_planes_fragment>
         {
           vec3 vp = -vViewPosition;
-          float nearer = vp.z - uCut.z;
           float up = vWorld.y - uCut.w;
-          if (nearer > 0.7 && up > 0.55) {
-            float d = length((vp.xy - uCut.xy) * vec2(1.0, 0.85));
-            float keep = smoothstep(1.0, 1.9, d);
-            if (keep < 0.999 && keep * 0.9 + 0.06 < grain(gl_FragCoord.xy)) discard;
+          float nearer = vp.z - uCut.z;
+          if (nearer > ${cut === 'scene' ? '0.05' : '0.4'} && up > 0.55) {
+            // Small for the branches that the player is standing in, full size for what is well in front.
+            vec2 off = (vp.xy - uCut.xy) / mix(0.6, 1.0, smoothstep(0.05, 1.0, nearer));
+            float keep = ${KEEP[cut]};
+            if (keep < 0.999 && keep <= grain(gl_FragCoord.xy)) discard;
           }
-        }`
-          : '#include <clipping_planes_fragment>',
+        }`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -88,6 +104,7 @@ export function patch<T extends Material>(mat: T, opts: { cut?: boolean } = {}):
             fall = mix(fall * fall, floor(fall * fall * 7.0 + 0.5) / 7.0, 0.35);
             extra += uLightColors[i] * fall * (0.45 + 0.55 * max(0.0, dot(n, normalize(to))));
           }
+          ${cut === 'scene' ? '' : LIFT}
           outgoingLight += diffuseColor.rgb * extra;
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);
           float far = distance(vWorld.xz, uPlayer.xz);
@@ -101,4 +118,4 @@ export function patch<T extends Material>(mat: T, opts: { cut?: boolean } = {}):
 }
 
 /** The standard material for blocks, props and characters. */
-export const blockMaterial = (cut = true) => patch(new MeshLambertMaterial({ vertexColors: true }), { cut });
+export const blockMaterial = (cut: Cut = 'scene') => patch(new MeshLambertMaterial({ vertexColors: true }), cut);
