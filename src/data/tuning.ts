@@ -31,6 +31,27 @@ export const HARVEST = {
   openTime: 0.7,
   /** Edge-to-edge reach for gathering. */
   reach: 1.15,
+  /** Half-metre steps up or down that a hand or tool still reaches. */
+  rise: 2,
+  /** Seconds for one stroke at a tree or rock. */
+  swing: 0.55,
+  /** A stroke that takes off less than this looks and sounds feeble. */
+  weakBelow: 10,
+  /** Seconds before what was harvested can be collected. Wood waits for the trunk to come down. */
+  woodDelay: 0.8,
+  dropDelay: 0.15,
+};
+
+/** How the context button chooses between things of the same priority. Distances are metres. */
+export const TARGET = {
+  /** What looking straight at something is worth, compared with having it right behind. */
+  facing: 1.5,
+  /** Something else must be this much better before the button lets go of what it is on. */
+  keep: 0.7,
+  /** What the button is on may be this much further away than something new. */
+  linger: 0.5,
+  /** The same for an enemy: less, because a blow would fall short. */
+  lingerFoe: 0.15,
 };
 
 export const PICKUP = { autoRadius: 0.95, buttonRadius: 1.9, delay: 0.35 };

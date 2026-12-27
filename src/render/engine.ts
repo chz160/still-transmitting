@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
+  BoxGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
   Vector3, WebGLRenderer, type RenderTarget, type Texture,
 } from 'three';
 import { NODES } from '../data/nodes.ts';
@@ -12,6 +12,7 @@ import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { DAY, type Environment } from './environment.ts';
 import { blockMaterial, uniforms } from './lighting.ts';
+import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
@@ -68,6 +69,8 @@ export class Engine {
   lost = false;
   onLost: () => void = () => {};
   onBack: () => void = () => {};
+  /** A felled tree has just hit the ground in the picture, so its thud can come at the same moment. */
+  onTreeDown: (x: number, y: number) => void = () => {};
   private samples = 0;
   private swing = new Swing();
   private yaw = this.swing.yaw;
@@ -86,7 +89,7 @@ export class Engine {
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
   private actors = new Group();
-  private marker = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.95, depthTest: false }), 8);
+  private marker = new TargetMarker();
   private sun = new DirectionalLight(0xffffff, 2);
   private hemi = new HemisphereLight(0xffffff, 0x888888, 1.5);
   private dirty = true;
@@ -96,12 +99,15 @@ export class Engine {
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
   private middle = new Vector3();
   private seen = new Set<number>();
-  private dust = (x: number, y: number, z: number) =>
-    this.particles.burst(x, y, z, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
+  private land = (x: number, y: number, z: number, dx: number, dz: number) => {
+    for (let i = 1; i < 4; i++) this.particles.burst(x + dx * i, y + 0.2, z + dz * i, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
+    this.nudge(dx * 0.4, dz * 0.4, 0.3);
+    this.onTreeDown(x + dx * 2, z + dz * 2);
+  };
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = this.open(canvas);
-    this.scene.add(this.terrain.group, this.props.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker);
+    this.scene.add(this.terrain.group, this.props.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group);
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.03;
@@ -110,14 +116,13 @@ export class Engine {
     cam.right = cam.top = 15;
     cam.near = 1;
     cam.far = 70;
-    this.buildMarker();
     this.readSamples();
     this.applyQuality();
   }
 
   /** Throws if the browser refuses a context. */
   private open(canvas: HTMLCanvasElement): WebGLRenderer {
-    const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     renderer.info.autoReset = false;
     // three.js asks for the context back and rebuilds its own objects on these events. Its listeners were added first, so it is ready again
     // when ours run. A canvas that has been replaced no longer matters.
@@ -238,6 +243,9 @@ export class Engine {
     const y = (x: number, z: number) => groundY(a, x, z);
     for (const e of events) {
       switch (e.type) {
+        case 'rummage':
+          this.props.shake(e.node, e.dx, e.dy);
+          break;
         case 'nodeHit': {
           this.props.shake(e.node, e.dx, e.dy);
           const rock = NODES[e.kind].harvest === 'mine';
@@ -245,12 +253,13 @@ export class Engine {
             n: 9, speed: 2.4, up: 3, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.6, size: rock ? 0.1 : 0.09, colors: rock ? [0x9b9d95, 0xb7b9b0, 0x6f726c] : [0xd6b27c, 0xb98f5a, 0x5b4433],
           });
           if (!rock) this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 4, speed: 0.8, up: 0.2, gravity: 2.5, life: 1.3, drag: 1, size: 0.09, colors: [0x376746, 0x5d8740] });
-          this.nudge(e.dx, e.dy, 0.1);
+          this.nudge(e.dx, e.dy, e.weak ? 0.07 : 0.1);
           break;
         }
         case 'nodeGone':
           if (NODES[e.kind].harvest === 'chop') this.props.fell(e.node, e.dx, e.dy);
-          else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
+          else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : e.kind === 'crate' || e.kind === 'driftwood' ? [0xa98050, 0x7d5d37, 0xb5a68c] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
+          if (NODES[e.kind].harvest !== 'chop') this.nudge(e.dx, e.dy, e.kind === 'boulder' ? 0.14 : 0.05);
           this.dirty = true;
           break;
         case 'keptHit':
@@ -331,9 +340,9 @@ export class Engine {
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
     this.view.leanZ = -Math.cos(this.env.sunTurn) * lean;
     this.props.cull(this.view);
-    this.props.animate(dt, this.dust);
+    this.props.animate(dt, this.land);
     this.particles.update(dt);
-    this.placeMarker(target);
+    this.placeMarker(target, dt);
     this.light(at);
 
     this.renderer.info.reset();
@@ -468,30 +477,21 @@ export class Engine {
     }
   }
 
-  /** Four corner brackets around whatever the context button would act on. */
-  private buildMarker(): void {
-    let n = 0;
-    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
-      this.marker.setMatrixAt(n++, new Matrix4().makeScale(0.24, 0.05, 0.06).setPosition(x * 0.42, 0, z * 0.51));
-      this.marker.setMatrixAt(n++, new Matrix4().makeScale(0.06, 0.05, 0.24).setPosition(x * 0.51, 0, z * 0.42));
-    }
-    this.marker.renderOrder = 5;
-    this.marker.frustumCulled = false;
-    this.marker.visible = false;
-  }
-
-  private placeMarker(t: Target | null): void {
-    this.marker.visible = t !== null && !this.sim!.state.player.defeated;
-    if (!t) return;
-    let { x, y } = t;
-    if (t.verb === 'attack') {
+  private placeMarker(t: Target | null, dt: number): void {
+    if (this.sim!.state.player.defeated) t = null;
+    let around: Outlined | null = null;
+    let { x, y } = t ?? { x: 0, y: 0 };
+    if (t?.verb === 'attack') {
       const v = this.kept.get(t.foe.id);
       if (v) ({ x, z: y } = v.group.position);
-    }
-    const size = t.verb === 'attack' ? 1.15 : t.verb === 'pickup' ? 0.75 : 0.95 + ('kind' in t ? NODES[t.kind].radius * 0.6 : 0);
-    this.marker.position.set(x, groundY(this.sim!.area, x, y) + 0.06, y);
-    this.marker.scale.setScalar(size * (1 + Math.sin(this.time * 6) * 0.05));
-    this.marker.material.color.setHex(t.verb === 'attack' ? 0xff7a5c : 0xfff1c4);
+    } else if (t?.verb === 'pickup') {
+      const m = this.drops.get(t.drop.id);
+      if (m) {
+        m.updateMatrix();
+        around = m;
+      }
+    } else if (t) around = this.props.modelOf(t.node);
+    this.marker.place(t, around, x, groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 
   /** Screen direction of a map point from the player, for edge cues and stereo. */

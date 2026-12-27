@@ -30,6 +30,9 @@ bot ───────────────┘                            
 - **Systems** are functions `(sim, …) => void` in `src/sim/systems/`, called in a fixed order by `Sim.step`.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
+- **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
+  `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
+  that two things about as near do not take turns.
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
 
 ## Areas

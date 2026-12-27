@@ -156,8 +156,23 @@ svg {
 .btn.main:not([data-verb='none'], [data-verb='attack']) {
   border-color: #fff1c4b0;
 }
+/* Nearby, but a press would only say why not. */
+.btn.main.off {
+  color: #ffffff80;
+  border-color: var(--line);
+  border-style: dashed;
+}
 .btn.main.down {
   color: #132024;
+}
+/* A small jump when the target changes, so that it is noticed from the corner of the eye. */
+.btn.main svg {
+  animation: pop 0.14s ease-out;
+}
+@keyframes pop {
+  from {
+    scale: 0.72;
+  }
 }
 .btn.small {
   width: calc(60px * var(--button));
@@ -456,6 +471,7 @@ svg {
 }
 @media (prefers-reduced-motion: reduce) {
   .turn div,
+  .btn.main svg,
   .toast {
     animation-duration: 0s;
     animation-iteration-count: 1;
