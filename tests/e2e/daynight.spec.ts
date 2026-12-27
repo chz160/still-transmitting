@@ -216,10 +216,12 @@ test('lighting a torch opens up the dark within a second, and it says so when it
   });
   expect(reach[0]).toBeLessThan(5.5);
   expect(reach.at(-1)).toBeCloseTo(7, 1);
-  await page.evaluate(() => {
+  // Read at once: the message goes after two seconds, and drawing the next frames can take longer than that.
+  const said = await page.evaluate(() => {
     window.__game.mode = 'playing';
     window.__frames(4);
+    return document.querySelector('.toasts')!.textContent;
   });
-  await expect(page.getByText('Your torch burned out')).toBeAttached();
+  expect(said).toContain('Your torch burned out');
   expect(await page.evaluate(() => window.__game.sim.state.player.weapon)).toBeNull();
 });

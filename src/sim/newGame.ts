@@ -24,7 +24,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     nextId: 2,
     player: {
       id: 1, area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, facing: -Math.PI / 2, vx: 0, vy: 0,
-      name: 'Survivor', hp: PLAYER.maxHealth, stamina: PLAYER.maxStamina, rest: 9, act: null, dodge: null, dodgeCd: 0, grace: 0,
+      name: 'Survivor', hp: PLAYER.maxHealth, stamina: PLAYER.maxStamina, rest: 9, act: null, aim: null, striking: false, dodge: null, dodgeCd: 0, grace: 0,
       sinceHurt: 99, noise: 0, pack: [], weapon: null, quick: null, defeated: false,
     },
     kept: [],

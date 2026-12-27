@@ -1,18 +1,17 @@
-import { FISTS, ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
+import { ITEMS, type ItemId } from '../../data/items.ts';
+import { TIME } from '../../data/light.ts';
 import { NODES } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
-import { count, has, take } from '../pack.ts';
+import { count, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Input, Player } from '../types.ts';
 import { G, groundAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
-import { pickTarget, weaponStats, type Target } from './context.ts';
+import { aimAt, atHand, bestTool, jobOf, pickTarget, readyWeapon, weaponStats, type Target } from './context.ts';
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
-
-const SECONDS_PER_DAY = 480;
 
 export function stepPlayer(sim: Sim, input: Input): void {
   const p = sim.state.player;
@@ -24,13 +23,15 @@ export function stepPlayer(sim: Sim, input: Input): void {
 
   if (input.dodge) startDodge(sim, input);
   if (input.quick && p.quick) startUse(sim, p.quick);
-  if (p.dodge) {
-    stepDodge(sim, p);
-    return;
+  if (!input.action) p.striking = false;
+  if (p.dodge) stepDodge(sim, p);
+  else {
+    const job = jobOf(p);
+    if (p.act) stepAct(sim, p);
+    if (!p.act && input.action) startAct(sim, pickTarget(sim, job));
+    walk(sim, p, input);
   }
-  if (p.act) stepAct(sim, p);
-  if (!p.act && input.action) startAct(sim, pickTarget(sim));
-  walk(sim, p, input);
+  p.aim = aimAt(pickTarget(sim));
 }
 
 export function spend(p: Player, stamina: number): void {
@@ -120,35 +121,27 @@ function walk(sim: Sim, p: Player, input: Input): void {
   if (moved > 0.02 && Math.floor((sim.state.tick + 1) / 9) !== before) sim.emit({ type: 'step', x: p.x, y: p.y, ground: groundAt(a, p.x, p.y), loud: noise });
 }
 
-/** The best tool in the pack for a job. Never has to be picked by hand. */
-export function bestTool(p: Player, job: 'chop' | 'mine'): { item: ItemId | null; power: number } {
-  let item: ItemId | null = null;
-  let power = (job === 'chop' ? FISTS.chop : FISTS.mine) ?? 0;
-  for (const id of WEAPON_IDS) {
-    const v = ITEMS[id].tool![job] ?? 0;
-    if (v > power && has(p.pack, id)) {
-      item = id;
-      power = v;
-    }
-  }
-  return { item, power };
-}
-
 function startAct(sim: Sim, t: Target | null): void {
   const p = sim.state.player;
   if (!t) return;
+  if (t.obstacle) {
+    sim.emit({ type: 'refused', why: t.obstacle });
+    return;
+  }
+  // Still in the air. A held button takes it as soon as it is down.
+  if (t.verb === 'pickup' && t.drop.delay > 0) return;
   const tired = p.stamina <= 0 ? STAMINA.tiredSwing : 1;
   p.facing = Math.atan2(t.y - p.y, t.x - p.x);
   switch (t.verb) {
     case 'attack': {
-      const bow = p.weapon === 'bow' && !has(p.pack, 'arrow');
-      const weapon = bow ? null : p.weapon;
+      const weapon = readyWeapon(p);
       const w = weaponStats(weapon);
       p.act = { kind: 'attack', t: 0, dur: w.swing * tired, done: false, weapon };
+      p.striking = true;
       spend(p, STAMINA.attack);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       // Step in when just out of reach, so that auto-aim connects.
-      const gap = t.foe ? Math.hypot(t.x - p.x, t.y - p.y) - w.reach + 0.2 : 0;
+      const gap = Math.hypot(t.x - p.x, t.y - p.y) - w.reach + 0.2;
       if (gap > 0 && !w.ranged) {
         const v = Math.min(gap, COMBAT.lunge) / 0.12;
         p.vx += Math.cos(p.facing) * v;
@@ -157,17 +150,18 @@ function startAct(sim: Sim, t: Target | null): void {
       break;
     }
     case 'pickup':
-      if (!collect(sim, t.drop) && sim.state.tick % 30 === 0) sim.emit({ type: 'packFull' });
+      collect(sim, t.drop);
       break;
     case 'chop':
     case 'mine':
-      p.act = { kind: t.verb, t: 0, dur: 0.55 * tired, done: false, node: t.node };
+      p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * tired, done: false, node: t.node };
       spend(p, STAMINA.chop);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       break;
     case 'gather':
     case 'open':
       p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
+      sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
   }
 }
@@ -228,17 +222,16 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
   if (job === 'chop' || job === 'mine') {
     const { power } = bestTool(p, job);
     change.hp = (change.hp ?? def.hp) - power;
-    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: power < 10 });
+    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: power < HARVEST.weakBelow });
     if (change.hp > 0) return;
   }
   delete change.hp;
-  change.back = sim.state.tick + Math.round(def.regrowDays * SECONDS_PER_DAY * TICK_RATE);
+  change.back = sim.state.tick + Math.round(def.regrowDays * TIME.day * TICK_RATE);
   sim.emit({ type: 'nodeGone', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir });
-  const fall = job === 'chop' ? 0.3 : 0;
   for (const drop of def.drops) {
     if (drop.chance !== undefined && !sim.rng.chance(drop.chance)) continue;
     const total = sim.rng.int(drop.min, drop.max);
-    if (total > 0) spill(sim, a.id, n.x + dir.dx * fall, n.y + dir.dy * fall, drop.item, total, job === 'chop' ? 0.8 : 0.15);
+    if (total > 0) spill(sim, a.id, n.x, n.y, drop.item, total, job === 'chop' ? HARVEST.woodDelay : HARVEST.dropDelay, undefined, (x, y) => atHand(sim, x, y));
   }
 }
 

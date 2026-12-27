@@ -1,4 +1,5 @@
 import { KEPT } from '../../data/enemies.ts';
+import type { NodeKind } from '../../data/nodes.ts';
 import { DT, KEPT_AI as AI, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../move.ts';
 import { lineClear, type Point } from '../path.ts';
@@ -12,16 +13,23 @@ import { getArea } from '../world/world.ts';
  * often a new one is searched for.
  */
 
+/** Tall enough to stand half behind. */
+const COVER: ReadonlySet<NodeKind> = new Set(['pine', 'birch', 'deadTree', 'paleTree']);
+
 const wet = (a: Area, x: number, y: number) => groundAt(a, x, y) === G.shallow;
 
+/** Whether a body of this width has room at a point. One that is put down where it has none cannot take a single step. */
+export const fits = (sim: Sim, a: Area, at: Point, r: number) =>
+  canStand(sim, a, at.x, at.y, r, heightAt(a, Math.floor(at.x), Math.floor(at.y))) && obstacleDepth(sim, a, at.x, at.y, r) === 0;
+
 /** Whether a body of this width can walk straight there. Stricter than `lineClear`, which lets shoulders catch on ledges. */
-function canWalk(sim: Sim, a: Area, k: Kept, to: Point): boolean {
+function canWalk(sim: Sim, a: Area, k: Kept, to: Point, from: Point = k): boolean {
   const r = KEPT[k.type].radius;
-  const steps = Math.max(1, Math.ceil(Math.hypot(to.x - k.x, to.y - k.y) / 0.3));
-  let h = heightAt(a, Math.floor(k.x), Math.floor(k.y));
+  const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.3));
+  let h = heightAt(a, Math.floor(from.x), Math.floor(from.y));
   for (let i = 1; i <= steps; i++) {
-    const x = k.x + ((to.x - k.x) * i) / steps;
-    const y = k.y + ((to.y - k.y) * i) / steps;
+    const x = from.x + ((to.x - from.x) * i) / steps;
+    const y = from.y + ((to.y - from.y) * i) / steps;
     if (!canStand(sim, a, x, y, r, h) || obstacleDepth(sim, a, x, y, r) > 0.05) return false;
     h = heightAt(a, Math.floor(x), Math.floor(y));
   }
@@ -59,6 +67,18 @@ function openWay(sim: Sim, k: Kept, want: number, ahead: number): number | null 
 /** Goes round the player on a ring, drifting toward the middle of it. */
 export function orbit(sim: Sim, k: Kept, d: number, near: number, far: number, speed: number): void {
   const p = sim.state.player;
+  const end = k.route.at(-1);
+  if (end) {
+    const left = Math.hypot(end.x - p.x, end.y - p.y);
+    // On its way in between trees it goes on to the middle of the ring, or it would turn back at the edge again and again.
+    if (left < near - 0.5 && d > (near + far) / 2) {
+      chase(sim, k, p, speed);
+      return;
+    }
+    // Now it is there, or the player has moved on.
+    if (left < near - 0.5 || left > far + 0.5) k.route = [];
+    else if (follow(sim, k, speed)) return;
+  }
   const out = Math.atan2(k.y - p.y, k.x - p.x);
   const drift = Math.max(-1.3, Math.min(0.6, (d - (near + far) / 2) * 0.4));
   const way = openWay(sim, k, out + k.spin * (Math.PI / 2 + drift), 0.9);
@@ -69,9 +89,33 @@ export function orbit(sim: Sim, k: Kept, d: number, near: number, far: number, s
   still(k);
   // Turns round at a shore or cliff, but not again at once: between two obstacles it waits instead of twitching.
   if (k.plan <= 0) {
-    k.spin = k.spin === 1 ? -1 : 1;
     k.plan = AI.replan * 2;
+    if (!planRing(sim, k, out, near, far)) k.spin = k.spin === 1 ? -1 : 1;
   }
+}
+
+/** Finds a way to another part of the ring when trees or a cliff bar it here, by either side. Returns false if there is none. */
+function planRing(sim: Sim, k: Kept, out: number, near: number, far: number): boolean {
+  const p = sim.state.player;
+  const a = getArea(k.area);
+  for (let i = 0; i < 16; i++) {
+    // The second half of the tries go farther round, and will do with wet feet: below a ledge there may be no dry part of the ring at all.
+    const last = i >= 8;
+    const side = i % 4 < 3 ? -k.spin : k.spin;
+    const ang = out + side * sim.rng.range(0.5, last ? Math.PI : 1.6);
+    const r = sim.rng.range(near, far);
+    const at = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
+    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || (!last && wet(a, at.x, at.y))) continue;
+    const route = sim.paths.find(a, k, at, { limit: AI.ringSearch, cost: dryCost(a) });
+    if (!route?.length) continue;
+    setOut(sim, k, route);
+    k.spin = side === 1 ? 1 : -1;
+    return true;
+  }
+  // Then closer in, along the way to the player, as far as the ring goes.
+  const inward = sim.paths.find(a, k, p, { limit: AI.ringSearch, near: 1, cost: dryCost(a) }) ?? [];
+  setOut(sim, k, inward.filter((at) => Math.hypot(at.x - p.x, at.y - p.y) > near));
+  return k.route.length > 0;
 }
 
 /** A quick hop straight back. Returns false when there is no room. */
@@ -88,23 +132,75 @@ export function hop(sim: Sim, k: Kept): boolean {
 /** Follows the current route. Returns false when there is none left. */
 export function follow(sim: Sim, k: Kept, speed: number): boolean {
   const a = getArea(k.area);
-  // Skips ahead whenever the way is clear, which turns tile steps into smooth lines.
-  while (k.route.length && (Math.hypot(k.route[0]!.x - k.x, k.route[0]!.y - k.y) < 0.35 || (k.route[1] && canWalk(sim, a, k, k.route[1])))) k.route.shift();
-  const to = k.route[0];
-  if (!to) return false;
+  // Pushed off its way, with a ledge now between: a new route from here is needed, or it would push against the ledge for good.
+  if (k.stuck >= AI.stuckFor) {
+    k.stuck = 0;
+    k.route = [];
+  }
+  // Skips ahead whenever the way is clear, which turns tile steps into smooth lines. In a tight corner it goes to the point itself:
+  // turning off early would leave its shoulder caught on a ledge.
+  let clear = true;
+  for (;;) {
+    const [here, next] = k.route;
+    if (!here) return false;
+    if (next && canWalk(sim, a, k, next)) k.route.shift();
+    else if (Math.hypot(here.x - k.x, here.y - k.y) < ON_THE_SPOT) k.route.shift();
+    else {
+      clear = !next && Math.hypot(here.x - k.x, here.y - k.y) > 1;
+      break;
+    }
+  }
+  const to = k.route[0]!;
   const ang = Math.atan2(to.y - k.y, to.x - k.x);
   k.facing = turnToward(k.facing, ang, 10 * DT);
-  go(sim, k, ang, speed);
+  // Slows down for the last step to such a point, or it would overshoot and turn back.
+  go(sim, k, ang, clear ? speed : Math.min(speed, 0.5 + Math.hypot(to.x - k.x, to.y - k.y) * 8));
   return true;
 }
 
+/** Sets out on a route. One that stands at the edge of its tile may have to step to the middle of it first. */
+function setOut(sim: Sim, k: Kept, route: Point[]): void {
+  const own = { x: Math.floor(k.x) + 0.5, y: Math.floor(k.y) + 0.5 };
+  const a = getArea(k.area);
+  const [next] = route;
+  k.route = next && !canWalk(sim, a, k, next) && canWalk(sim, a, k, own) && canWalk(sim, a, k, next, own) ? [own, ...route] : route;
+}
+
 const dryCost = (a: Area) => (tx: number, ty: number) => (a.ground[ty * a.w + tx] === G.shallow ? AI.waterCost : 0);
+
+/** Close enough to a point of a route, if it has to go to the point itself. */
+const ON_THE_SPOT = 0.07;
+
+/** The offsets of the places tried in a tile, middle first. */
+const PLACES = [-0.4, -0.2, 0, 0.2, 0.4].flatMap((y) => [-0.4, -0.2, 0, 0.2, 0.4].map((x) => ({ x, y }))).sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y));
+
+const NUDGES = [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
+
+/**
+ * Where in a tile it could stand to hit the target, or null. The target may be in a nook between trees or on a ledge that a route cannot
+ * enter, but that an arm can: nobody is safe there.
+ */
+function strikeFrom(sim: Sim, a: Area, k: Kept, to: Point, tx: number, ty: number): Point | null {
+  const far = strikeRange(k);
+  if (Math.hypot(tx + 0.5 - to.x, ty + 0.5 - to.y) > far + 0.5) return null;
+  const { radius } = KEPT[k.type];
+  for (const { x, y } of PLACES) {
+    const at = { x: tx + 0.5 + x, y: ty + 0.5 + y };
+    if (Math.hypot(at.x - to.x, at.y - to.y) > far - ON_THE_SPOT || !fits(sim, a, at, radius)) continue;
+    // Not through a crack: a hand's breadth to any side must do as well, because it never stands quite still.
+    if (canHit(sim, a, at, to) && NUDGES.every(([nx, ny]) => canHit(sim, a, { x: at.x + nx, y: at.y + ny }, to))) return at;
+  }
+  return null;
+}
 
 /** Heads for a moving target: straight when nothing is in the way, otherwise by a route. Returns false when it cannot get there. */
 export function chase(sim: Sim, k: Kept, to: Point, speed: number): boolean {
   const a = getArea(k.area);
   if (canWalk(sim, a, k, to)) {
-    k.route = [];
+    // Kept as a route of one step, so that one on its way in to the ring still knows it in the next moment.
+    k.route = [{ x: to.x, y: to.y }];
+    // If the way closes again in the next moment, it must not have to stop and wait for a route.
+    k.plan = Math.min(k.plan, AI.replan / 4);
     const ang = Math.atan2(to.y - k.y, to.x - k.x);
     k.facing = turnToward(k.facing, ang, 10 * DT);
     go(sim, k, ang, speed);
@@ -112,14 +208,15 @@ export function chase(sim: Sim, k: Kept, to: Point, speed: number): boolean {
   }
   if (k.plan <= 0) {
     k.plan = AI.replan;
-    const route = sim.paths.find(a, k, to, { limit: AI.searchLimit, near: sim.paths.open(a, Math.floor(to.x), Math.floor(to.y)) ? 0 : 1, cost: dryCost(a) });
+    const route = sim.paths.find(a, k, to, { limit: AI.searchLimit, accept: (tx, ty) => strikeFrom(sim, a, k, to, tx, ty), cost: dryCost(a) });
     if (!route) {
-      k.route = [];
-      still(k);
+      // As near as it can get, rather than standing wherever it happens to be.
+      setOut(sim, k, sim.paths.nearest(a));
+      if (!follow(sim, k, speed)) still(k);
       return false;
     }
     // Already beside the target with only a tree between them: go straight and slide round it.
-    k.route = route.length ? route : [{ x: to.x, y: to.y }];
+    setOut(sim, k, route.length ? route : [{ x: to.x, y: to.y }]);
   }
   if (!follow(sim, k, speed)) still(k);
   return true;
@@ -150,7 +247,7 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
     const d = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
     return dry(tx, ty) + (d < near && d < AI.circleMin ? 12 : 0);
   };
-  k.route = [];
+  let way: Point[] = [];
   let best = -Infinity;
   for (const { at, score } of spots.slice(0, 5)) {
     const route = sim.paths.find(a, k, at, { limit: 400, cost });
@@ -159,8 +256,9 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
     const detour = Math.max(0, route.length - Math.hypot(at.x - k.x, at.y - k.y));
     if (score - detour * 1.5 <= best) continue;
     best = score - detour * 1.5;
-    k.route = route;
+    way = route;
   }
+  setOut(sim, k, way);
   return k.route.length > 0;
 }
 
@@ -176,33 +274,77 @@ export function escape(sim: Sim, k: Kept, distance: number, speed: number): bool
   return false;
 }
 
-/** Finds the next place to stand and stare from: on the ring, in view, and beside a tree if there is one. */
-export function planLookout(sim: Sim, k: Kept): void {
+/** How far a place is outside the ring around the player that it watches from. 0 when inside. */
+export function offRing(p: Point, at: Point): number {
+  const dx = at.x - p.x;
+  const dy = at.y - p.y;
+  return Math.max(0, Math.hypot(dx, dy) - AI.watchMax, Math.max(Math.abs(dx + dy), Math.abs(dx - dy)) * Math.SQRT1_2 - AI.watchAcross);
+}
+
+/** Whether a place is on the ring now, neither too far nor too near. */
+export const isLookout = (p: Point, at: Point | undefined) => at !== undefined && offRing(p, at) <= 0 && Math.hypot(at.x - p.x, at.y - p.y) >= AI.watchMin;
+
+/** Finds the next place to stand and stare from: on the ring, in view, and beside a tree if there is one. Returns false if there is none. */
+export function planLookout(sim: Sim, k: Kept): boolean {
   const p = sim.state.player;
   const a = getArea(k.area);
   const now = Math.atan2(k.y - p.y, k.x - p.x);
+  const behind = offRing(p, k) > AI.watchSlack;
   let best: Point | null = null;
   let bestScore = -Infinity;
-  for (let i = 0; i < 12; i++) {
-    const ang = now + sim.rng.range(-1, 1);
-    const r = sim.rng.range(AI.watchMin + 0.5, AI.watchMax - 0.5);
-    const at = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
-    if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y) || !lineClear(sim, a, at, p, 'sight')) continue;
-    const score = (besideTree(sim, a, at) ? 6 : 0) - Math.hypot(at.x - k.x, at.y - k.y) * 0.5;
+  for (let i = 0; i < 32; i++) {
+    // Nearby first, then all the way round, unless the player is getting away.
+    const ang = now + sim.rng.range(-1, 1) * (i < 20 || behind ? 1 : Math.PI);
+    const r = sim.rng.range(AI.watchMin, AI.watchMax);
+    // The middle of the tile, because that is where a route ends.
+    const at = { x: Math.floor(p.x + Math.cos(ang) * r) + 0.5, y: Math.floor(p.y + Math.sin(ang) * r) + 0.5 };
+    const walk = Math.hypot(at.x - k.x, at.y - k.y);
+    if (walk < AI.shiftBy || !isLookout(p, at) || !sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y) || !lineClear(sim, a, at, p, 'sight')) continue;
+    const score = cover(sim, a, at) - walk * AI.walkCost;
     if (score > bestScore) {
       bestScore = score;
       best = at;
     }
   }
-  k.route = (best && sim.paths.find(a, k, best, { limit: 500, cost: dryCost(a) })) ?? [];
+  // Not past the player on the way there.
+  const dry = dryCost(a);
+  const cost = (tx: number, ty: number) => dry(tx, ty) + (Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < AI.retreatAt + 0.5 ? 12 : 0);
+  setOut(sim, k, (best && sim.paths.find(a, k, best, { limit: 500, cost })) ?? []);
+  return k.route.length > 0;
 }
 
-function besideTree(sim: Sim, a: Area, at: Point): boolean {
+/** The four sides that the picture can be taken from. It is always from a corner of the map, and the player may turn it at any moment. */
+const SIDES = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+
+/**
+ * How good a place is for being half seen. A tree a step away gives it an edge to stand at; a tree or cliff close by on one of the four
+ * sides hides it altogether when the picture is taken from there.
+ */
+function cover(sim: Sim, a: Area, at: Point): number {
   const tx = Math.floor(at.x);
   const ty = Math.floor(at.y);
-  for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) if (sim.nodeOn(a, y * a.w + x)?.kind === 'pine') return true;
-  return false;
+  const h = heightAt(a, tx, ty);
+  let edge = 0;
+  const hidden = SIDES.map(([sx, sy]) => [1, 2, 3].some((n) => heightAt(a, tx + sx * n, ty + sy * n) - h > n + 2));
+  for (let y = ty - 3; y <= ty + 3; y++) {
+    for (let x = tx - 3; x <= tx + 3; x++) {
+      const n = sim.nodeOn(a, y * a.w + x);
+      if (!n || !COVER.has(n.kind)) continue;
+      const dx = n.x - at.x;
+      const dy = n.y - at.y;
+      if (Math.hypot(dx, dy) < AI.coverNear) edge = AI.coverWorth;
+      SIDES.forEach(([sx, sy], i) => {
+        const toward = (dx * sx + dy * sy) * Math.SQRT1_2;
+        // Trees narrow toward the top, and the picture looks over the far ones.
+        hidden[i] ||= toward > 0 && Math.abs(dx * sy - dy * sx) * Math.SQRT1_2 < 1.1 - toward * 0.27;
+      });
+    }
+  }
+  return edge - hidden.filter(Boolean).length * AI.hiddenCost;
 }
+
+/** How far away it raises its arm: the lunge covers the rest. */
+export const strikeRange = (k: Kept) => KEPT[k.type].reach + KEPT[k.type].leap * 0.5;
 
 /** Whether a blow can travel between two bodies: no wall or trunk between, and no cliff. Used in both directions. */
 export function canHit(sim: Sim, a: Area, from: Point, to: Point): boolean {

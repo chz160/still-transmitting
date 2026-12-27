@@ -5,6 +5,7 @@ import { add, count } from '../../src/sim/pack.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { canHit } from '../../src/sim/systems/keptMove.ts';
 import { run, until } from '../helpers/inputs.ts';
 
 /** Stands the player next to the first reachable node of a kind. */
@@ -61,7 +62,8 @@ describe('harvesting', () => {
     expect(pickTarget(sim)?.verb).toBe('chop');
     sim.state.drops.push({ id: 90, area: 'test', x: p.x, y: p.y + 1.2, item: 'wood', n: 1, delay: 0 });
     expect(pickTarget(sim)?.verb).toBe('pickup');
-    spawnKept(sim, 'watcher', p.x + 1.2, p.y);
+    const free = [0, 1, 2, 3].map((i) => ({ x: p.x + Math.cos((i * Math.PI) / 2) * 1.2, y: p.y + Math.sin((i * Math.PI) / 2) * 1.2 })).find((at) => canHit(sim, sim.area, p, at))!;
+    spawnKept(sim, 'watcher', free.x, free.y);
     expect(pickTarget(sim)?.verb).toBe('attack');
   });
 

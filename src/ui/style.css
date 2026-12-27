@@ -156,8 +156,23 @@ svg {
 .btn.main:not([data-verb='none'], [data-verb='attack']) {
   border-color: #fff1c4b0;
 }
+/* Nearby, but a press would only say why not. */
+.btn.main.off {
+  color: #ffffff80;
+  border-color: var(--line);
+  border-style: dashed;
+}
 .btn.main.down {
   color: #132024;
+}
+/* A small jump when the target changes, so that it is noticed from the corner of the eye. */
+.btn.main svg {
+  animation: pop 0.14s ease-out;
+}
+@keyframes pop {
+  from {
+    scale: 0.72;
+  }
 }
 .btn.small {
   width: calc(60px * var(--button));
@@ -338,12 +353,12 @@ svg {
   background: #fff;
   box-shadow: 0 0 0 1.5px #0b1214;
 }
-/* Between the bars and the corner buttons: thumbs and the player cover everywhere else. */
+/* The gap between the bars and the corner buttons: thumbs and the player cover everywhere else. */
 .toasts {
   position: absolute;
-  left: 50%;
+  left: calc(var(--sl) + var(--edge) + 176px);
+  right: calc(var(--sr) + var(--edge) + 120px);
   top: calc(var(--st) + 14px);
-  transform: translateX(-50%);
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -354,8 +369,19 @@ svg {
   background: var(--panel);
   font-size: 16px;
   font-weight: 600;
-  white-space: nowrap;
+  text-align: center;
   animation: toast 1.9s both;
+}
+/* With reduced motion: the same time to read, without the slide. */
+@keyframes toast-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  75% {
+    opacity: 1;
+  }
 }
 @keyframes toast {
   0% {
@@ -466,6 +492,10 @@ svg {
 .turn {
   z-index: 50;
 }
+/* Turning the phone does not help while there is no picture. */
+.dark {
+  z-index: 51;
+}
 .turn div {
   width: 84px;
   height: 84px;
@@ -494,8 +524,11 @@ svg {
 }
 @media (prefers-reduced-motion: reduce) {
   .turn div,
-  .toast {
+  .btn.main svg {
     animation-duration: 0s;
     animation-iteration-count: 1;
+  }
+  .toast {
+    animation-name: toast-still;
   }
 }

@@ -35,6 +35,9 @@ bot ───────────────┘                            
   a cache that structures fill.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
+- **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
+  `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
+  that two things about as near do not take turns.
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
 
 ## Areas
@@ -57,7 +60,10 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 - `render/environment.ts` blends sun, sky and fog colours through the day. How far one sees at night is not there: it comes from the sim.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
-- The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context). Never keep a reference to either.
+- A new window size or quality level takes effect with the next picture (`Engine.fit`), because resizing a canvas wipes it.
+- The paused game draws only while `Engine.stale` is set. Whatever changes how the paused picture looks must set it.
+- The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
+  the browser refuses a picture from the start. Never keep a reference to either.
 
 ## Saves
 

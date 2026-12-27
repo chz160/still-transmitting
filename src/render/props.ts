@@ -1,15 +1,17 @@
 import { Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import { NODES, type NodeKind } from '../data/nodes.ts';
+import { NODES, type Harvest, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
 import { ELEVATION } from './direction.ts';
-import { propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
+import type { Outlined } from './marker.ts';
+import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
 import { CHUNK } from './terrain.ts';
 import { rangesOf, wholeGeometry } from './voxel.ts';
 
 const UP = new Vector3(0, 1, 0);
 const m4 = new Matrix4();
+const at = new Matrix4();
 const q = new Quaternion();
 const q2 = new Quaternion();
 const pos = new Vector3();
@@ -67,6 +69,9 @@ class Batch {
     this.mesh.visible = this.n > 0;
   }
 }
+
+/** What stays on the ground afterwards. Everything else is carried off whole. */
+const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry };
 
 /** One thing on the map, with everything worked out that does not change from frame to frame. */
 interface Item {
@@ -182,7 +187,7 @@ export class PropsView {
             this.byTile.set(it.node.tile, it);
             const standing = sim.nodeOn(area, it.node.tile) !== null;
             if (standing !== it.standing) this.dress(it, standing);
-            if (!standing && NODES[it.node.kind].harvest !== 'chop') continue;
+            if (!standing && !REMAINS[NODES[it.node.kind].harvest]) continue;
           } else if (it.rank >= this.density) continue;
           this.items.push(it);
         }
@@ -240,7 +245,7 @@ export class PropsView {
     return it;
   }
 
-  /** Gives a node its model: itself, or the stump that it left. */
+  /** Gives a node its model: itself, or what it left behind. */
   private dress(it: Item, standing: boolean): void {
     const n = it.node!;
     it.standing = standing;
@@ -249,7 +254,8 @@ export class PropsView {
       it.batch = this.batch(`${n.kind}${variant}`, () => propGeometry(n.kind, variant), !SHADOWLESS.has(n.kind));
       this.matrix(n, it.y, 0, 0, 0).toArray(it.m);
     } else {
-      it.batch = this.batch('stump', stumpGeometry, true);
+      const harvest = NODES[n.kind].harvest;
+      it.batch = this.batch(`gone ${harvest}`, REMAINS[harvest] ?? stumpGeometry, true);
       m4.compose(pos.set(n.x, it.y, n.y), q.setFromAxisAngle(UP, (Math.floor(n.vary * 4) * Math.PI) / 2), scl.setScalar(1)).toArray(it.m);
     }
     this.measure(it);
@@ -293,6 +299,12 @@ export class PropsView {
     }
   }
 
+  /** The model that stands on a tile, as it is drawn right now. */
+  modelOf(tile: number): Outlined | null {
+    const it = this.byTile.get(tile);
+    return it?.standing && it.i >= 0 ? { geometry: it.batch.mesh.geometry, matrix: at.fromArray(it.m) } : null;
+  }
+
   shake(tile: number, dx: number, dy: number): void {
     this.shakes.set(tile, { t: 0, dx, dy });
   }
@@ -318,8 +330,8 @@ export class PropsView {
   }
   private wholes = new Map<string, BufferGeometry>();
 
-  /** Moves shaken and falling trees. `landed` is called for points where a falling tree just hit the ground, for dust. */
-  animate(dt: number, landed: (x: number, y: number, z: number) => void): void {
+  /** Moves shaken and falling trees. `landed` is called when a trunk hits the ground, with its foot and the way that it lies. */
+  animate(dt: number, landed: (x: number, y: number, z: number, dx: number, dz: number) => void): void {
     // Building a model takes a few milliseconds, so the ones not yet seen are made ahead of time, one a frame.
     const next = this.toWarm.pop();
     if (next) propGeometry(...next);
@@ -341,7 +353,7 @@ export class PropsView {
       // Slow at first, then all at once, like a real trunk.
       const t = Math.min(1, (f.t / 0.75) ** 2.6);
       f.mesh.quaternion.setFromAxisAngle(UP, f.spin).premultiply(q2.setFromAxisAngle(axis.set(f.dy, 0, -f.dx), t * 1.45));
-      if (before < 0.75 && f.t >= 0.75) for (let i = 1; i < 4; i++) landed(f.mesh.position.x + f.dx * i, f.mesh.position.y + 0.2, f.mesh.position.z + f.dy * i);
+      if (before < 0.75 && f.t >= 0.75) landed(f.mesh.position.x, f.mesh.position.y, f.mesh.position.z, f.dx, f.dy);
       if (f.t > 0.95) f.mesh.scale.setScalar(Math.max(0.01, f.size * (1 - (f.t - 0.95) / 0.3)));
       if (f.t < 1.25) continue;
       this.group.remove(f.mesh);

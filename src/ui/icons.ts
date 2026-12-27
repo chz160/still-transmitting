@@ -1,7 +1,7 @@
 /** Icons drawn as 24×24 line art so that they stay sharp at any button size. */
 const PATHS = {
   attack: '<path d="M5 19 16.5 7.5 20 4l-.6 4L8 19.4z"/><path d="m4.5 13.5 6 6M7 17l-3 3"/>',
-  chop: '<path d="M6 21 15 8"/><path d="M12 5c2-2.5 5.500-2.500 8.500.5-1 3-2.800 5-5.500 6z"/>',
+  chop: '<path d="M5.500 20.500 14 8.400"/><path fill="currentColor" d="M13.300 5.900 16.200 7.900 21.300 8.400Q21 13.300 16.500 15.300L14.300 10.600 11.400 8.600z"/>',
   mine: '<path d="M6 21 15.500 8.500"/><path d="M7 5.500c5-3 11 .5 13 7-3.500-3.500-8.500-6-13-7z"/>',
   gather: '<path d="M12 21v-9"/><path d="M12 13c-5 0-7-3-7-7 4 0 7 2 7 7zM12 11c0-4 2.500-6 7-6 0 4-2.500 6.500-7 6.500"/>',
   open: '<path d="M4 10h16v10H4zM4 10l2-5h12l2 5M10 13h4"/>',

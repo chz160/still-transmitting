@@ -21,3 +21,19 @@ Small choices made without asking. Newest last.
 - **Bare hands at night: 4 m of sight, not a light.** The player sees that far, but it does not count as lit, so the Kept are not held off by it.
 - **A torch burns only in the hand**, day or night. It gutters for its last 15 seconds, then the next torch in the bag is lit. With none left the hand is empty.
 - **The sun never goes lower than about 30 degrees**, or its shadows would cover the whole picture at dawn and dusk.
+- **Work under way keeps the context button.** A held chop goes on until the tree is down, even if loose wood lies closer by then; only a threat
+  interrupts it. Wood that is still coming down with the trunk already holds the button, so a held thumb collects it before it starts on the
+  next tree, and it always lands where the player can reach it. And a hold that began as a blow never turns into chopping when the enemy hops
+  back: the thumb has to come up first.
+- **The target gets a light and dark line around it** instead of brackets on the ground, which were lost on sand and did not say which of two
+  trees. It is drawn over everything, also over the player: in a forest something nearly always stands in front of what lies at the player's
+  feet, and a line with gaps reads as noise. People keep the brackets. It needs a stencil buffer, which shares the four bytes that depth already had.
+- **What cannot be done comes last and says why**: loose items with a full bag, rock without a pick. The button is dimmed and a tap explains.
+- **A Watcher watches from 7–9 m, not 11–16 m, and retreats within 6 m, not 8 m.** On a 915x412 screen the picture reaches 11.7 m to the sides but only
+  about 7 m up and down, so at the old distance it was in the picture 16% of the time and clear of the controls 7%. Fights are fought at 4–6 m, so
+  watching stays outside that. The simulation does not know how the camera is turned, so a lookout is chosen to suit all four turns: at most 6.6 m
+  along either diagonal of the map, beside a tree if there is a good one, and with few trees in front of it from any side. In 240 simulated games it
+  is now in the picture 80% of the time and clear of the controls 71%: 85% if the player stands still, 74% if they gather, 52% if they never stop
+  walking.
+- **A new Watcher is put down in the middle of a tile where its body has room.** At a random point beside a cliff it could not take one step, and
+  stayed there for good. Below a ledge that it cannot climb, a Kept wades round rather than wait at the last dry spot.

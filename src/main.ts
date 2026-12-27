@@ -18,6 +18,9 @@ import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage }
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
 const RETRY_PICTURE = 5000;
 
+/** How long after the tap a phone that did not refuse gets to turn the screen, in ms, before the page says how to do it by hand. */
+const TURN_TIME = 1500;
+
 /** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
 const FALL_TIME = 1.4;
 const FOE_TIME = 4;
@@ -31,6 +34,7 @@ class Game {
   readonly hud = new Hud();
   readonly pages = new Pages();
   readonly turn = make(turnPage(canTurnScreen()));
+  private turnHint = this.turn.querySelector<HTMLElement>('.dim')!;
   /** Lies over whatever page is open while there is no picture, so that page is still there afterwards. */
   readonly dark = make(lostPage());
   readonly controls: Controls;
@@ -45,6 +49,8 @@ class Game {
   private workSum = 0;
   private darkFor = 0;
   private tries = 0;
+  /** There has been a picture since the game was opened. */
+  private seen: boolean;
 
   constructor(app: HTMLElement) {
     const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
@@ -58,7 +64,17 @@ class Game {
       this.tries = this.darkFor = 0;
       this.showDark();
     };
-    this.engine.onBack = () => this.showDark();
+    this.engine.onTreeDown = (x, y) => {
+      this.playAt('thud', x, y);
+      vibrate(35);
+    };
+    this.engine.onBack = () => {
+      this.seen = true;
+      this.showDark();
+    };
+    // Some browsers refuse a picture from the start. The game then waits behind the page that says so.
+    this.seen = !this.engine.lost;
+    this.showDark();
     this.dark.querySelector('button')!.addEventListener('click', () => this.renewPicture());
     this.controls = new Controls(this.hud.stickZone, this.hud.stick);
     this.controls.bind(this.hud.button('action'), 'action');
@@ -70,13 +86,14 @@ class Game {
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
     onTap(this.hud.button('bag'), () => this.controls.onBag());
-    onTap(this.turn, () => void enterFullscreen());
+    onTap(this.turn, () => void this.turnScreen());
     onLeaveFullscreen(() => this.pause());
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
     document.addEventListener('touchend', () => this.mode === 'playing' && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) return;
+      // Browsers may drop the picture of a page that nobody sees.
+      if (!document.hidden) return void (this.engine.stale = true);
       this.pause();
       this.sound.suspend();
     });
@@ -113,6 +130,8 @@ class Game {
     this.mode = 'paused';
     this.controls.enabled = false;
     this.controls.release();
+    // Once more, without the marker on what the player could act on.
+    this.engine.stale = true;
     this.pages.open('pause', pausePage(), {
       resume: () => this.resume(),
       stats: () => {
@@ -129,8 +148,11 @@ class Game {
 
   private showDark(): void {
     this.dark.hidden = !this.engine.lost;
-    this.dark.querySelector('p')!.textContent = lostText(this.tries);
-    this.dark.querySelector('button')!.hidden = !this.tries;
+    const [title, text] = lostText(this.tries, this.seen);
+    this.dark.querySelector('h2')!.textContent = title;
+    this.dark.querySelector('p')!.textContent = text;
+    // A picture that was there comes back quickest if the browser is left alone for a moment.
+    this.dark.querySelector('button')!.hidden = this.seen && !this.tries;
   }
 
   private renewPicture(): void {
@@ -148,10 +170,19 @@ class Game {
     this.play();
   }
 
+  private async turnScreen(): Promise<void> {
+    const late = new Promise((done) => setTimeout(done, TURN_TIME));
+    // Only a refusal ends the wait early. Chrome answers a lock once the screen has turned, so on a phone that stays upright it never does.
+    await Promise.race([late, enterFullscreen().then((agreed) => agreed && late)]);
+    if (isPortrait()) this.turnHint.hidden = false;
+  }
+
   private layout(): void {
     this.engine.resize();
     this.turn.hidden = !isPortrait();
     if (isPortrait()) this.pause();
+    // The next time starts with the button alone again, if there is one.
+    else this.turnHint.hidden = canTurnScreen();
   }
 
   private frame = (now: number): void => {
@@ -165,6 +196,8 @@ class Game {
       this.darkFor += Math.min(ms, 1000);
       if (this.darkFor >= RETRY_PICTURE) this.renewPicture();
     }
+    // Not the frame of the last blow: a slow one would use up the whole fall before any of it is drawn.
+    const wasFalling = this.falling !== null;
     if (this.mode === 'playing') {
       for (let n = this.clock.advance(ms / 1000); n > 0; n--) {
         this.sim.step(this.controls.take(this.engine.cameraYaw));
@@ -174,12 +207,13 @@ class Game {
       }
     }
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
-    this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, target);
+    // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
+    if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, target);
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
       // Real time, not the capped step: a slow phone must not wait longer for the page.
-      if (this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
+      if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
     this.measure(ms, performance.now() - start);
   };
@@ -222,12 +256,15 @@ class Game {
     this.hud.showStats(s);
   }
 
+  /** Plays a sound as heard from a place on the map. */
+  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1): void {
+    const b = this.engine.bearing(x, y);
+    this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / 24) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
+  }
+
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
-    const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => {
-      const b = this.engine.bearing(x, y);
-      this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / 24) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
-    };
+    const at = this.playAt.bind(this);
     for (const e of events) {
       switch (e.type) {
         case 'step':
@@ -238,12 +275,15 @@ class Game {
           break;
         case 'nodeHit':
           at(NODES[e.kind].harvest === 'mine' ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
-          vibrate(12);
+          vibrate(e.weak ? 8 : 14);
+          break;
+        case 'rummage':
+          at(e.kind === 'crate' ? 'open' : 'rustle', e.x, e.y, 0.5, 0.8);
           break;
         case 'nodeGone': {
           const h = NODES[e.kind].harvest;
           at(h === 'chop' || h === 'mine' ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
-          if (h === 'chop') setTimeout(() => at('thud', e.x, e.y), 750);
+          vibrate(h === 'chop' || h === 'mine' ? 20 : 10);
           break;
         }
         case 'pickup':

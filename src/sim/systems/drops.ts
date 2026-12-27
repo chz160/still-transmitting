@@ -7,8 +7,8 @@ import type { AreaId, Drop } from '../types.ts';
 import { heightAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 
-/** Puts an item on the ground near a point, always somewhere that can be stood on. */
-export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId, n: number, delay = PICKUP.delay, wear?: number): void {
+/** Puts an item on the ground near a point, always somewhere that can be stood on. If none is found that is `ok`, it lands at the player's feet. */
+export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId, n: number, delay = PICKUP.delay, wear?: number, ok: (x: number, y: number) => boolean = () => true): void {
   const a = getArea(area);
   const p = sim.state.player;
   const h = heightAt(a, Math.floor(x), Math.floor(y));
@@ -18,7 +18,7 @@ export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId
     const d = sim.rng.range(0.15, 0.75);
     const nx = x + Math.cos(ang) * d;
     const ny = y + Math.sin(ang) * d;
-    if (canStand(sim, a, nx, ny, 0.15, h)) {
+    if (canStand(sim, a, nx, ny, 0.15, h) && ok(nx, ny)) {
       at = { x: nx, y: ny };
       break;
     }

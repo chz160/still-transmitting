@@ -177,7 +177,7 @@ describe('what the game does reaches the figures', () => {
 
     const aside = peaceful();
     const p = aside.state.player;
-    spawnKept(aside, 'watcher', p.x + 12, p.y).facing = Math.PI / 2;
+    spawnKept(aside, 'watcher', p.x + 8, p.y).facing = Math.PI / 2;
     const { yaw, head } = film(aside, 0.1)[0]!.kept!;
     // Its body still faces nearly +z. The player is toward -x, and its eyes are there first.
     expect(Math.sin(yaw)).toBeGreaterThan(-0.3);
