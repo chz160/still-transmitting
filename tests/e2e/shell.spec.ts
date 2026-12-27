@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the debug hook on window is untyped on purpose. */
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { expect as strict, test, type CDPSession, type Page } from '@playwright/test';
+
+// Shared CI machines draw in software and can take seconds over a frame.
+const expect = strict.configure({ timeout: 20_000 });
 
 
 /** Real multi-touch, sent through the browser's own input pipeline. */
@@ -66,15 +69,20 @@ const errorsOf = (page: Page) => {
   return errors;
 };
 
-/** Starts a quiet game at the cheapest graphics level and records every input the simulation receives. */
+/**
+ * Stops filling pixels. Everything else in a frame still runs: ticks, camera, figure positions and HUD. These tests measure those,
+ * and software drawing would otherwise take most of the time and make touches arrive seconds apart. smoke.spec.ts draws for real.
+ */
+const skipDrawing = (page: Page) => page.evaluate(() => ((window as any).__game.engine.renderer.render = () => {}));
+
+/** Starts a quiet game and records every input the simulation receives. */
 async function play(page: Page, kind: FullscreenKind = 'works') {
   await fakeScreen(page, kind);
   await page.goto('/');
+  await skipDrawing(page);
   await page.evaluate(() => {
     const game = (window as any).__game;
     game.sim.state.kept = [];
-    game.engine.settings.quality = 0;
-    game.engine.applyQuality();
     const log: any[] = ((window as any).__log = []);
     const step = game.sim.step.bind(game.sim);
     game.sim.step = (input: any) => {
@@ -454,6 +462,7 @@ test.describe('layout', () => {
         await page.setViewportSize({ width, height });
         await fakeScreen(page, 'works');
         await page.goto('/');
+        await skipDrawing(page);
         expect(await audit(page, ['.title h1', '.title p', '.title button'], inset)).toEqual([]);
 
         await page.getByRole('button', { name: 'Play' }).tap();
@@ -464,9 +473,12 @@ test.describe('layout', () => {
             const { hud } = (window as any).__game;
             hud.root.classList.toggle('lefty', on);
             for (const t of ['The bag comes in the next build', '+12 Driftwood', 'Your bag is full']) hud.toast(t);
+            // Hold the messages at the moment they have finished sliding in.
+            for (const a of document.getAnimations()) {
+              a.pause();
+              a.currentTime = 500;
+            }
           }, lefty);
-          // Toasts slide in; wait for them to settle.
-          await page.waitForTimeout(350);
           expect(await audit(page, [...hud, '.stick.hint'], inset), lefty ? 'left-handed' : 'right-handed').toEqual([]);
         }
 
