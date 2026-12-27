@@ -22,7 +22,7 @@ export const PLAYER = {
 
 export const STAMINA = { chop: 5, attack: 8, dodge: 18, run: 3.5, regen: 16, regenDelay: 0.6, tiredSwing: 1.4 };
 
-export const DODGE = { distance: 3, time: 0.28, invulnerable: 0.24, cooldown: 0.7 };
+export const DODGE = { distance: 3, time: 0.28, invulnerable: 0.24, cooldown: 0.7, threatRange: 4 };
 
 export const HARVEST = {
   /** Fraction of the swing at which the hit lands. */
@@ -45,21 +45,65 @@ export const COMBAT = {
   playerKnock: 0.55,
   /** Grace after being hit, so that two enemies cannot land a hit together. */
   hurtGrace: 0.45,
+  /** Damage multiplier for hitting someone who is open: a Kept after its blow, or a player in the middle of a swing. */
+  openBonus: 1.5,
+  /** Damage multiplier for hitting a Kept whose arm is already up. */
+  graze: 0.35,
   arrowSpeed: 18,
 };
 
 export const KEPT_AI = {
+  accel: 12,
+
+  /* Watching */
   watchMin: 11,
   watchMax: 16,
   retreatAt: 8,
+  /** Seconds of being chased before it leaves for good, and how fast that is forgotten. */
   leaveAfterChase: 6,
+  calm: 0.2,
+  /** It holds still while the player faces it to within this angle. */
+  staredAt: 0.6,
+  /** Seconds between moves from one lookout to the next. */
+  shiftAfter: [2, 4.5] as const,
+  /** Seconds of watching before it attacks. They pass more slowly while it is stared at. */
+  boldAfter: [14, 26] as const,
+  boldWatched: 0.75,
+
+  /* Fighting */
   circleMin: 4,
   circleMax: 6,
   maxAttackers: 2,
+  /** Seconds on the ring before a charge: at first, after a real exchange, and after a feint. */
+  waitFirst: [3, 4.5] as const,
+  waitLong: [2.6, 4.4] as const,
+  waitShort: [1, 1.8] as const,
+  /** Part of that wait when the player's back is turned. */
+  waitBehind: 0.6,
+  chargeTime: 2.2,
   feintChance: 0.35,
   feintStop: 2.5,
+  /** The lunge fills the last moments of the wind-up. */
+  leapTime: 0.16,
+  /** Total width of its blow in radians. */
+  strikeArc: 1.9,
+  recoverAfterHit: 0.1,
+  staggerTime: 0.35,
+  hopSpeed: 7.5,
+  hopTime: 0.2,
+
+  /* Leaving */
   woundedBelow: 0.3,
+  fleeSpeed: 1.05,
+  goneAt: 19,
+  goneAfter: 8,
+  bodyStays: 10,
+  arriveAt: [18, 26] as const,
+
+  /* Getting about */
   sightRange: 18,
-  /** Watchers get bolder the longer they are left alone. */
-  boldAfter: [14, 26] as const,
+  /** Shortest time between two route searches. */
+  replan: 0.4,
+  searchLimit: 1500,
+  waterCost: 4,
 };
