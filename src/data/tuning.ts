@@ -8,6 +8,8 @@ export const PLAYER = {
   quietSpeed: 2.2,
   walkSpeed: 4.2,
   runSpeed: 5.6,
+  /** Joystick tilt up to this is no step at all. */
+  deadZone: 0.12,
   /** Joystick tilt below this is a quiet walk. */
   quietTilt: 0.55,
   /** Joystick tilt at or above this is a run. */

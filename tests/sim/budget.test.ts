@@ -4,6 +4,7 @@ import { ITEM_IDS } from '../../src/data/items.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { seal } from '../../src/sim/save.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
@@ -12,7 +13,7 @@ import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, camp } from '../helpers/build.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
 
-const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes', number>;
+const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes' | 'saveMs', number>;
 
 /** GAME_DESIGN section 5: a raid is at most seven, with Breakers. */
 const RAID: KeptType[] = ['breaker', 'breaker', 'caller', 'watcher', 'watcher', 'watcher', 'watcher'];
@@ -135,8 +136,31 @@ it('keeps the save inside the budget when everything on the map has changed', ()
   }
   sim.base.refresh();
   for (let i = 0; i < 30; i++) sim.step(idleInput());
-  const bytes = new TextEncoder().encode(JSON.stringify(sim.state)).length;
+  // As it is stored, wrapper and all.
+  const bytes = new TextEncoder().encode(JSON.stringify(seal(sim.state, 123456, 'abcdefg', '2026-12-01 10:00'))).length;
   console.log(`save: ${(bytes / 1024).toFixed(0)} KB with ${sim.area.nodes.length} nodes changed`);
   expect(Object.keys(sim.state.nodes.test!)).toHaveLength(sim.area.nodes.length);
   expect(bytes).toBeLessThan(budgets.saveBytes);
+});
+
+it('keeps the time that a save takes out of a frame inside the budget, with a base of sixty pieces and a raid of seven', () => {
+  const sim = bare(newGame({ seed: 5 }));
+  const base = camp(sim, 23, 14);
+  expect(base.length).toBeGreaterThanOrEqual(60);
+  for (const b of base) if (b.box) b.box = Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 }));
+  for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789).route = Array.from({ length: 40 }, (_, i) => ({ x: i + 0.5, y: i + 0.5 }));
+  for (let i = 0; i < 60; i++) spill(sim, 'test', 28, 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
+  sim.step(idleInput());
+  const times: number[] = [];
+  let size = 0;
+  for (let i = 0; i < 30; i++) {
+    // Never the same text twice, or the second time would be cheaper than in a game.
+    sim.state.tick++;
+    const t = performance.now();
+    size = seal(sim.state, i, 'abcdefg', '2026-12-01 10:00').text.length;
+    times.push(performance.now() - t);
+  }
+  times.sort((a, b) => a - b);
+  console.log(`saving ${(size / 1024).toFixed(0)} KB: median ${times[15]!.toFixed(2)} ms, longest ${times.at(-1)!.toFixed(2)} ms`);
+  expect(times[15]!).toBeLessThan(budgets.saveMs);
 });

@@ -1,5 +1,6 @@
 import type { LightKind } from '../../data/light.ts';
 import { DRAIN, HEALING, LASTS, NEEDS, WARMTH, WEAK, type Need, type Region } from '../../data/needs.ts';
+import { SLEEP } from '../../data/sleep.ts';
 import { ROOF } from '../../data/structures.ts';
 import { DT, PLAYER } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
@@ -78,22 +79,36 @@ export function surroundings(sim: Sim): Surroundings {
 
 /** Runs the needs down, and lets them hurt or the player heal. */
 export function stepNeeds(sim: Sim): void {
+  passNeeds(sim, DT);
+}
+
+/**
+ * The same for any stretch of time in which nothing around the player changes. Someone asleep needs less, holds no torch, and does not die: whatever
+ * takes too much of their health wakes them. Returns the need that hurts most now, if one does.
+ */
+export function passNeeds(sim: Sim, seconds: number, asleep = false): Need | null {
   const p = sim.state.player;
   const n = p.needs;
-  n.hunger = Math.max(0, n.hunger - (NEEDS.full / LASTS.hunger) * DT);
-  n.thirst = Math.max(0, n.thirst - (NEEDS.full / LASTS.thirst) * DT);
-  const target = warmthTarget(surroundings(sim));
-  n.warmth = n.warmth < target ? Math.min(target, n.warmth + WARMTH.warming * DT) : Math.max(target, n.warmth - WARMTH.cooling * DT);
+  const less = asleep ? SLEEP.needs : 1;
+  n.hunger = Math.max(0, n.hunger - (NEEDS.full / LASTS.hunger) * less * seconds);
+  n.thirst = Math.max(0, n.thirst - (NEEDS.full / LASTS.thirst) * less * seconds);
+  const around = surroundings(sim);
+  const target = warmthTarget(asleep ? { ...around, torch: false } : around);
+  n.warmth = n.warmth < target ? Math.min(target, n.warmth + WARMTH.warming * seconds) : Math.max(target, n.warmth - WARMTH.cooling * less * seconds);
   for (const need of NEED_IDS) warn(sim, p, need);
 
   const empty = NEED_IDS.filter((need) => n[need] <= 0);
-  if (empty.length) {
-    p.hp -= empty.reduce((sum, need) => sum + DRAIN[need], 0) * DT;
-    p.sinceHurt = 0;
-    if (p.hp <= 0) defeat(sim, empty.reduce((a, b) => (DRAIN[b] > DRAIN[a] ? b : a)));
-  } else if (n.hunger > HEALING.above && n.thirst > HEALING.above && p.sinceHurt >= HEALING.after) {
-    p.hp = Math.min(PLAYER.maxHealth, p.hp + HEALING.rate * DT);
+  if (!empty.length) {
+    if (asleep) p.sinceHurt += seconds;
+    if (n.hunger > HEALING.above && n.thirst > HEALING.above && p.sinceHurt >= HEALING.after) p.hp = Math.min(PLAYER.maxHealth, p.hp + HEALING.rate * seconds);
+    return null;
   }
+  const worst = empty.reduce((a, b) => (DRAIN[b] > DRAIN[a] ? b : a));
+  const left = p.hp - empty.reduce((sum, need) => sum + DRAIN[need], 0) * seconds;
+  p.hp = asleep ? Math.max(left, Math.min(p.hp, 1) / 2) : left;
+  p.sinceHurt = 0;
+  if (p.hp <= 0) defeat(sim, worst);
+  return worst;
 }
 
 /** Says so once when a need gets worse, and not again while it only hovers around the same point. */

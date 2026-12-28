@@ -65,7 +65,7 @@ export interface Stack {
 export type Turn = 0 | 1 | 2 | 3;
 
 /** What the button does at a structure. */
-export type WorkVerb = 'build' | 'repair' | 'feed' | 'hang' | 'take' | 'store';
+export type WorkVerb = 'build' | 'repair' | 'feed' | 'hang' | 'take' | 'store' | 'sleep';
 
 /** Something that was built, or its ghost. Everything that runs on time is kept as ticks, so that it goes on while time is skipped. */
 export interface Structure {
@@ -116,7 +116,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull';
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear';
 
 /** What brought the player down. */
 export type Cause = 'kept' | Need;
@@ -280,7 +280,18 @@ export interface NodeChange {
   back?: number;
 }
 
-/** The whole save. Plain JSON only. */
+/** What went on around someone who slept: fires that went out, water that ran together, meat that got dry, hares that were caught. */
+export interface Night {
+  fires: number;
+  water: number;
+  meat: number;
+  hares: number;
+}
+
+/**
+ * The whole save. Plain JSON only. Any change to a field, here or in a type that is used here, needs a new `SAVE_VERSION`: see "Saves" in
+ * docs/ARCHITECTURE.md. A test fails otherwise.
+ */
 export interface GameState {
   v: number;
   seed: number;
@@ -299,6 +310,8 @@ export interface GameState {
   arrows: Arrow[];
   structures: Structure[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
+  /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
+  woken: number;
 }
 
 /** Things that just happened, for sound, particles and the HUD. Cleared every tick. */
@@ -345,4 +358,6 @@ export type SimEvent =
   /** `next` is what the hand holds now. */
   | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
   | { type: 'need'; need: Need; level: 1 | 2 }
+  /** The player has slept. `x`, `y` is where the first of those who came stands. `need` is what hurt too much to sleep on. */
+  | { type: 'woke'; by: 'dawn' | 'kept' | 'need'; need?: Need; x: number; y: number; night: Night }
   | { type: 'defeat' };

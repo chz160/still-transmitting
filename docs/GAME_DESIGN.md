@@ -42,8 +42,8 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 | Daylight | 330 s, including 30 s dawn and 45 s dusk |
 | Night | 150 s |
 | New game starts | 40 s into the day (early morning) |
-| Sleep | Allowed in a shelter from dusk on, not while enemies are within 14 m. Skips to dawn. Needs fall by 60% of the awake rate. |
-| Sleep attack chance | watch 0%, scout 10%, probe 35%, raid 70%. Halved if the shelter is enclosed. An attack wakes the player partway through the night. |
+| Sleep | Allowed in a shelter from dusk on, not while enemies are within 14 m. Skips to dawn. Needs fall by 60% of the awake rate. Lying down takes 1.2 s. A need that hurts too much wakes the player. |
+| Sleep attack chance | watch 0%, scout 10%, probe 35%, raid 70%. Halved if the shelter is enclosed. An attack wakes the player partway through the night, with the attackers 18 to 26 m away. One a night at most. |
 
 ## 3. Survival needs
 

@@ -126,6 +126,14 @@ export class Paths {
     return now.of[tile(from)] === now.main && now.of[tile(to)] !== now.main && bare.of[tile(from)] === bare.main && bare.of[tile(to)] === bare.main;
   }
 
+  /** Whether something built keeps everyone in the open away from all of these tiles. */
+  closedIn(a: Area, tiles: readonly number[]): boolean {
+    const now = this.patchesOf(a);
+    const bare = this.patchesOf(a, 'bare');
+    const free = tiles.filter((t) => bare.of[t] === bare.main);
+    return free.length > 0 && free.every((t) => now.of[t] !== now.main);
+  }
+
   /** The tile that can be walked to which is nearest to a goal that cannot. */
   private nextTo(a: Area, from: Point, to: Point): Point {
     const { of } = this.patchesOf(a);

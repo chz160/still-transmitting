@@ -1,6 +1,7 @@
 import { ITEMS, QUICK, WATER, type ItemId } from '../../data/items.ts';
 import { NEEDS } from '../../data/needs.ts';
 import { TIME } from '../../data/light.ts';
+import { SLEEP } from '../../data/sleep.ts';
 import { BUILD } from '../../data/structures.ts';
 import { NODES } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
@@ -41,6 +42,8 @@ export function stepPlayer(sim: Sim, input: Input): void {
   } else {
     const job = jobOf(p);
     let foe: Kept | null = null;
+    // Lying down is given up by walking off. A thumb that was still on its way up when the button was pressed does not count.
+    if (p.act?.kind === 'work' && p.act.verb === 'sleep' && p.act.t > SLEEP.settle && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
     if (p.act) foe = stepAct(sim, p);
     if (input.action) {
       const t = pickTarget(sim, job);
@@ -112,7 +115,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
   const tilt = Math.min(1, Math.hypot(input.move.x, input.move.y));
   let speed = 0;
   let noise = PLAYER.noise.still;
-  if (tilt > 0.12) {
+  if (tilt > PLAYER.deadZone) {
     if (tilt < PLAYER.quietTilt) {
       speed = PLAYER.quietSpeed;
       noise = PLAYER.noise.quiet;
@@ -228,7 +231,8 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
     case 'hang':
     case 'take':
     case 'store':
-      p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
+    case 'sleep':
+      p.act = { kind: 'work', t: 0, dur: t.verb === 'sleep' ? SLEEP.lieDown : BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
       break;
     case 'fill':
       p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };

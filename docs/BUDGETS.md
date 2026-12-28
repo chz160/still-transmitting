@@ -9,7 +9,8 @@
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
 | Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering and a full raid |
-| Save size | 400 KB JSON | `tests/sim/budget.test.ts` |
+| Save size | 400 KB JSON | `tests/sim/budget.test.ts`, everything on the map changed |
+| Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7 |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
 most triangles, and adds a raid of seven, a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on

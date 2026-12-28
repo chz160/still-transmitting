@@ -79,8 +79,8 @@ Small choices made without asking. Newest last.
   made the shadow edges twitch now and then instead of all the time.
 - **The map has no gap that the player fits through and a Kept does not.** `shutCracks` moves two trunks or rocks up to a few centimetres together.
   Behind such a pair at 39, 19 a player was out of reach for good.
-- **No migrations before there are saves.** Until #15 nothing is ever stored, so a change to the shape of `sim.state` gets no version bump, migration
-  or fixture. #15 sets the first version, and the rule in `CLAUDE.md` applies from there.
+- **Version 1 of the save was never stored by a player.** It is the state as it was before #15, kept as a fixture so that the way from an old version to a new one
+  is tried on a real case from the start. Players begin with version 2.
 - **Fresh water is taken into the bag, not drunk at the edge**, so that it can be boiled later and drinking works like all other food. The sea gives nothing.
   The test island has a pond for it, which is marked as fresh on the map (`Area.fresh`).
 - **Crafting takes no time.** It happens in the bag, which pauses the game (#12), so a wait would only be a wait. If the bag has no room, nothing is used up.
@@ -112,3 +112,20 @@ Small choices made without asking. Newest last.
 - **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
 - **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
 - **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.
+- **Coming back shows the pause page with the game behind it**, not the title. One tap goes on. A new game needs a second tap, because it takes the place of the old one.
+- **Whoever was never here can press Play at once.** Only if a game was played in this browser does the title wait for the database, which can take seconds.
+- **A page that is going away writes to localStorage as well.** IndexedDB answers later, and a phone may not wait for that. localStorage is small and holds up
+  the frame, so it is not used for the save of every minute.
+- **A defeat is saved at once**, so that closing the game does not undo it.
+- **One tab plays, the last one that was told to.** The others stop and say so. Two that save in turn would destroy each other's game.
+- **Lasting storage is asked for only where the browser decides by itself.** Firefox would put a question to the player, so it is not asked.
+- **Sleep has its own page with a few words about the night and a button.** The world waits until it is pressed, so whoever is woken by an attack can read first.
+- **Attackers at night come from 18 to 26 m away and hold off for at least 4 seconds**, and marks point at them. They come once in a night at most, so the player can lie
+  down again after a fight. Kept that were farther than 14 m when the player lay down are gone in the morning.
+- **Nobody dies in their sleep.** A need that has taken 20 health, or half of what there was, wakes the player.
+- **Lying down needs a press of its own**, takes 1.2 seconds, and is broken off by walking, a dodge or a blow. From dusk on it is offered before repairs to the
+  shelter, or a scratch would have to be mended first.
+- **A torch in the hand does not burn while its owner sleeps**, and does not warm them either.
+- **A shelter counts as walled in** if someone could walk from the open to it without what has been built, and cannot with it.
+- **Time that a save may take: 5 ms** in the middle of 30 tries on the CI machine, for a base of 60 and a raid of 7 (`saveMs`). It took 0.4 ms when it was set. The rest
+  is room for slow machines.

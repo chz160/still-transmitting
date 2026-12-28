@@ -29,7 +29,7 @@ export function darkness(sim: Sim): number {
 
 export const untilDawn = (sim: Sim): number => TIME.day - dayTime(sim);
 
-/** Lets time pass at once, as in sleep: `skipTime(sim, untilDawn(sim))`. Plants grow back as if it had been waited out. */
+/** Lets time pass at once. Plants grow back as if it had been waited out. Needs and visitors do not notice: that is what `sleep` is for. */
 export function skipTime(sim: Sim, seconds: number): void {
   sim.state.tick += Math.round(seconds * TICK_RATE);
 }

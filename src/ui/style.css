@@ -536,6 +536,12 @@ svg {
   border: 2px solid #ffe3da;
 }
 
+/* Eyes closed. Over the world and under the controls. */
+.night {
+  background: #05090b;
+  opacity: 0;
+}
+
 /* Full-screen pages */
 .page {
   position: absolute;
@@ -591,6 +597,24 @@ svg {
 }
 .page .dim {
   color: var(--dim);
+}
+/* Something the player has to know about their game. */
+.page .note {
+  max-width: 52ch;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #f2dc9a;
+  color: #24190a;
+}
+/* Only if it takes so long that somebody would wonder. */
+.page .late {
+  min-height: 60px;
+  animation: late 0.3s 0.7s both;
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
 }
 .go {
   min-width: 168px;

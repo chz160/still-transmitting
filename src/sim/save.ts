@@ -1,8 +1,32 @@
-import type { GameState } from './types.ts';
+import { KEPT } from '../data/enemies.ts';
+import { ITEMS } from '../data/items.ts';
+import { NODES } from '../data/nodes.ts';
+import { STRUCTURES } from '../data/structures.ts';
+import { PLAYER } from '../data/tuning.ts';
+import { canStand, obstacleDepth } from './move.ts';
+import { Sim } from './sim.ts';
+import { tilesUnder } from './systems/structures.ts';
+import { idleInput, type AreaId, type GameState } from './types.ts';
+import { heightAt, type Area } from './world/area.ts';
+import { getArea } from './world/world.ts';
 
-/** Order-independent only in that JSON key order is fixed by construction; used to compare runs. */
-export function hashState(state: GameState): string {
-  const text = JSON.stringify(state);
+/** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
+export const SAVE_VERSION = 2;
+
+/** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type OldState = any;
+
+/** `MIGRATIONS[n]` turns a state of version n into one of version n + 1, in place. Never change one that has been released. */
+const MIGRATIONS: Record<number, (s: OldState) => void> = {
+  // #15. Version 1 was never stored by a player. It is what games looked like before there were saves.
+  1: (s) => {
+    s.woken = 0;
+  },
+};
+
+/** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
+function checksum(text: string): string {
   let a = 0x811c9dc5;
   let b = 0x01000193;
   for (let i = 0; i < text.length; i++) {
@@ -12,4 +36,135 @@ export function hashState(state: GameState): string {
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 }
 
+/** Order-independent only in that JSON key order is fixed by construction; used to compare runs. */
+export const hashState = (state: GameState): string => checksum(JSON.stringify(state));
+
 export const cloneState = (state: GameState): GameState => JSON.parse(JSON.stringify(state)) as GameState;
+
+/**
+ * One stored copy. This wrapper never changes, or an older version of the game could not tell that a copy is newer than itself, and would write
+ * over it. It holds nothing about the player and no time: which copy is the latest goes by `n` alone, because clocks get set.
+ */
+export interface Saved {
+  /** Counts up with every save. */
+  n: number;
+  /** The open page that wrote it, by a random name. Two tabs notice each other by this. */
+  by: string;
+  /** Version of the state. */
+  v: number;
+  /** The build that wrote it. */
+  build: string;
+  /** What the map looked like, for each area that the state says something about. */
+  land: Partial<Record<AreaId, string>>;
+  /** The state as JSON. */
+  text: string;
+  sum: string;
+}
+
+/** The checksum over everything else in a copy. */
+export const sumOf = ({ n, by, v, build, land, text }: Omit<Saved, 'sum'>) => checksum(JSON.stringify([n, by, v, build, land]) + text);
+
+/** Every area that something in the state is in. */
+function areasOf(s: GameState): AreaId[] {
+  return [...new Set<AreaId>([s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(Object.keys(s.nodes) as AreaId[])])].sort();
+}
+
+const prints = new WeakMap<Area, string>();
+/** A fingerprint of a map. States name places by tile, so one from another build may no longer fit. */
+function printOf(id: AreaId): string {
+  const a = getArea(id);
+  let print = prints.get(a);
+  if (!print) prints.set(a, (print = checksum(`${a.w}x${a.h} ${a.height.join('')} ${a.ground.join('')} ${a.nodes.map((n) => n.kind + n.tile).join('')}`)));
+  return print;
+}
+
+export function seal(state: GameState, n: number, by: string, build: string): Saved {
+  const land = Object.fromEntries(areasOf(state).map((id) => [id, printOf(id)])) as Saved['land'];
+  const saved = { n, by, v: state.v, build, land, text: JSON.stringify(state) };
+  return { ...saved, sum: sumOf(saved) };
+}
+
+/** `damaged` cannot be read by anyone. `newer` is fine, but not for this version of the game: it must be left alone. */
+export type Opened = { state: GameState } | { problem: 'damaged' | 'newer' };
+
+/** More saves than anyone makes. A number above this is damage, and counting on from it would soon run out of whole numbers. */
+const MOST = 2 ** 48;
+
+export function isSaved(o: unknown): o is Saved {
+  const s = o as Partial<Saved> | null | undefined;
+  return typeof s === 'object' && s !== null && Number.isInteger(s.n) && s.n! >= 0 && s.n! < MOST && Number.isInteger(s.v) && typeof s.by === 'string' && typeof s.text === 'string';
+}
+
+/** Reads a stored copy, brings it up to this version and makes sure that the game can go on from it. */
+export function openSave(saved: unknown, build: string): Opened {
+  if (!isSaved(saved) || saved.sum !== sumOf(saved)) return { problem: 'damaged' };
+  if (saved.v > SAVE_VERSION) return { problem: 'newer' };
+  try {
+    const state = JSON.parse(saved.text) as GameState;
+    migrate(state);
+    if (!isKnown(state)) throw new Error('something in it is not in this version');
+    for (const id of areasOf(state)) if (saved.land[id] !== printOf(id)) fitToMap(state, id);
+    // Better to find out now than to fall over at every start.
+    new Sim(cloneState(state)).step(idleInput());
+    return { state };
+  } catch {
+    // The checksum is right, so this is what was written. If a later build wrote it, that one will know what to do with it.
+    return { problem: saved.build > build ? 'newer' : 'damaged' };
+  }
+}
+
+/** Brings a state up to the present version, in place. */
+export function migrate(state: GameState): void {
+  for (; state.v < SAVE_VERSION; state.v++) {
+    const step = MIGRATIONS[state.v];
+    if (!step) throw new Error(`no way from version ${state.v}`);
+    step(state);
+  }
+}
+
+/** Whether everything that the state names exists here. Items and the like may be added without a new version. */
+function isKnown(s: GameState): boolean {
+  const p = s.player;
+  const items = [...p.pack, ...s.drops, ...s.structures.flatMap((o) => o.box ?? [])];
+  return (
+    items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
+    s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
+    s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
+    [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
+  );
+}
+
+/**
+ * Makes a state fit a map that has changed since. Nobody may end up inside a rock, and nothing that was built or put down may be lost. The Kept
+ * of the area go: they come again by themselves.
+ */
+function fitToMap(s: GameState, id: AreaId): void {
+  const a = getArea(id);
+  const p = s.player;
+  const changes = s.nodes[id];
+  for (const tile of Object.keys(changes ?? {}).map(Number)) if (!((a.nodeAt[tile] ?? -1) >= 0)) delete changes![tile];
+  s.kept = s.kept.filter((k) => k.area !== id);
+  s.arrows = s.arrows.filter((o) => o.area !== id);
+  const sim = new Sim(s);
+  // What grows there now makes way for what was built, and comes back when that is gone.
+  for (const o of s.structures) if (o.area === id) for (const tile of tilesUnder(sim, o)) if (sim.nodeOn(a, tile)) sim.nodeChange(id, tile).back = s.tick;
+  const free = (x: number, y: number, r: number) => canStand(sim, a, x, y, r, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, r) === 0;
+  if (p.area === id && !free(p.x, p.y, PLAYER.radius)) {
+    let least = Infinity;
+    const to = { ...a.spawn };
+    for (let y = 1; y < a.h - 1; y++) {
+      for (let x = 1; x < a.w - 1; x++) {
+        const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
+        if (d >= least || !free(x + 0.5, y + 0.5, PLAYER.radius) || !sim.paths.canLeave(a, x, y)) continue;
+        least = d;
+        Object.assign(to, { x: x + 0.5, y: y + 0.5 });
+      }
+    }
+    Object.assign(p, { ...to, prevX: to.x, prevY: to.y, vx: 0, vy: 0, act: null, aim: null, dodge: null });
+  }
+  for (const d of s.drops) {
+    const n = sim.nodeOn(a, Math.floor(d.y) * a.w + Math.floor(d.x));
+    const buried = n !== null && Math.hypot(n.x - d.x, n.y - d.y) < NODES[n.kind].radius;
+    if (d.area === id && p.area === id && (buried || !canStand(sim, a, d.x, d.y, 0.15, heightAt(a, Math.floor(d.x), Math.floor(d.y))))) Object.assign(d, { x: p.x, y: p.y });
+  }
+}

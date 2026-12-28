@@ -1,0 +1,90 @@
+import type { Need } from '../../data/needs.ts';
+import { NIGHT_ATTACK, SLEEP, type Stage } from '../../data/sleep.ts';
+import { TIME } from '../../data/light.ts';
+import { KEPT_AI, TICK_RATE } from '../../data/tuning.ts';
+import type { Sim } from '../sim.ts';
+import type { Kept, Night, Structure } from '../types.ts';
+import { arriveTogether } from './keptArrive.ts';
+import { circle } from './keptBrain.ts';
+import { passNeeds, staminaCap } from './needs.ts';
+import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
+import { dayNumber, phase, untilDawn } from './time.ts';
+
+/** Why the player cannot lie down now, or null. */
+export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
+  if (!['dusk', 'night'].includes(phase(sim))) return 'tooEarly';
+  const p = sim.state.player;
+  const near = (k: Kept) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
+  return sim.state.kept.some(near) ? 'enemyNear' : null;
+}
+
+/** How interested the Kept are now. Attention (#18) replaces this one line. Until then nobody is attacked in their sleep. */
+export const stageNow = (_sim: Sim): Stage => 'watch';
+
+export const attackChance = (stage: Stage, enclosed: boolean): number => NIGHT_ATTACK[stage].chance * (enclosed ? SLEEP.enclosed : 1);
+
+/** Whether walls and gates keep everyone away from a shelter, on all sides. */
+export const enclosed = (sim: Sim, shelter: Structure): boolean => sim.paths.closedIn(sim.areaOf(shelter.area), tilesAround(sim, shelter));
+
+/** Those who have just woken the player and are still on their way. */
+export function besiegers(sim: Sim): Kept[] {
+  const { kept, player: p, woken } = sim.state;
+  if (woken !== dayNumber(sim)) return [];
+  return kept.filter((k) => k.area === p.area && k.mode === 'circle' && k.t < KEPT_AI.waitFirst[0] && Math.hypot(k.x - p.x, k.y - p.y) > SLEEP.enemyWithin);
+}
+
+/** What runs by itself around the sleeper. The difference between two of these is the news of the night. */
+function household(sim: Sim): Night {
+  const all = sim.state.structures.filter((s) => s.done && s.area === sim.state.player.area);
+  const sum = (of: (s: Structure) => number) => all.reduce((n, s) => n + of(s), 0);
+  return { fires: sum((s) => (s.kind === 'campfire' && !burning(sim, s) ? 1 : 0)), water: sum(waterIn), meat: sum((s) => dryOn(sim, s)), hares: sum((s) => (s.caught ? 1 : 0)) };
+}
+
+/**
+ * Lets the night pass, all in one tick: until dawn, or until somebody comes or a need hurts too much. It goes in steps of a second, so that a fire
+ * that burns down stops warming at the right time. `stage` can be given by tests.
+ */
+export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void {
+  const why = sleepProblem(sim);
+  // Somebody may have come near while the player was lying down.
+  if (why) return sim.emit({ type: 'refused', why });
+  const s = sim.state;
+  const p = s.player;
+  const dawn = s.tick + Math.round(untilDawn(sim) * TICK_RATE);
+  const before = household(sim);
+  // They come once in a night at most. Otherwise whoever has fought them off could not dare to lie down again.
+  const attacked = s.woken !== dayNumber(sim) && sim.rng.chance(attackChance(stage, enclosed(sim, shelter)));
+  const dark = Math.max(s.tick, dawn - (TIME.day - TIME.nightStarts) * TICK_RATE);
+  const attack = attacked ? Math.round(dark + (dawn - dark) * sim.rng.range(SLEEP.when[0], SLEEP.when[1])) : -1;
+
+  // Whoever was farther off has gone somewhere else by the time that the player wakes.
+  s.kept = s.kept.filter((k) => k.area !== p.area);
+  for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
+  s.arrows = s.arrows.filter((a) => a.area !== p.area);
+  Object.assign(p, { vx: 0, vy: 0, noise: 0, wants: null });
+
+  const enough = p.hp - Math.min(SLEEP.pain, p.hp / 2);
+  let hurts: Need | null = null;
+  let foe: Kept | undefined;
+  while (s.tick < dawn && !hurts && !foe) {
+    const next = attack > s.tick ? attack : dawn;
+    const ticks = Math.min(TICK_RATE, next - s.tick);
+    s.tick += ticks;
+    stepStructures(sim);
+    const need = passNeeds(sim, ticks / TICK_RATE, true);
+    if (p.hp <= enough) hurts = need;
+    if (s.tick !== attack) continue;
+    const all = arriveTogether(sim, NIGHT_ATTACK[stage].who, stage === 'raid');
+    // They have not come to watch. This is also the time that the player has to get ready: the way here, and then the wait before the first charge.
+    for (const k of all) circle(sim, k, KEPT_AI.waitFirst);
+    foe = all[0];
+  }
+  if (foe) s.woken = dayNumber(sim);
+  p.stamina = staminaCap(p);
+  const after = household(sim);
+  const news = (what: keyof Night) => Math.max(0, after[what] - before[what]);
+  sim.emit({
+    type: 'woke', by: foe ? 'kept' : hurts ? 'need' : 'dawn', x: foe?.x ?? p.x, y: foe?.y ?? p.y, ...(hurts && { need: hurts }),
+    night: { fires: news('fires'), water: news('water'), meat: news('meat'), hares: news('hares') },
+  });
+}

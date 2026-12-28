@@ -16,6 +16,7 @@
     "bot": "tsx scripts/bot.ts",
     "budgets": "node scripts/check-budgets.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:sim",
+    "save:fixture": "tsx scripts/save-fixture.ts",
     "embed": "node scripts/embed-site.mjs",
     "deploy:preview": "npm run build:preview && npm run embed && wrangler d1 migrations apply DB --remote --env preview && wrangler deploy --env preview",
     "deploy:production": "npm run build && npm run embed && wrangler d1 migrations apply DB --remote --env=\"\" && wrangler deploy --env=\"\""

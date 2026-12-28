@@ -18,7 +18,7 @@ ESLint enforces that `data`, `sim` and `bot` never import the client, use the DO
 
 ```
 touch/keyboard ─► Input ─► sim.step(input) ─► state + events ─► render / hud / audio
-bot ───────────────┘                                     └─► autosave (IndexedDB)
+bot ───────────────┘                                     └─► autosave (platform/saves.ts)
 ```
 
 - **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
@@ -29,7 +29,7 @@ bot ───────────────┘                            
   load: occupancy, paths, ids). Anything that must survive a reload belongs in `state`.
 - **Systems** are functions `(sim, …) => void` in `src/sim/systems/`, called in a fixed order by `Sim.step`.
 - **Time** is `state.tick` and nothing else (`systems/time.ts`: `dayTime`, `phase`, `isNight`, `darkness`, `dayNumber`, `untilDawn`). Sleeping is
-  `skipTime`, which moves the tick on.
+  `sleep`, below. `skipTime` only moves the tick on, for tests.
 - **Light** (`systems/light.ts`, numbers in `data/light.ts`): `lightsAround` is the one list of lights, and the renderer draws exactly that.
   `isLit` asks about daylight, fires and torches; `inSight` adds how far the player sees without them. Standing lights go in `sim.lamps`,
   a cache that structures fill. There may be any number of them: `LampMaps` (`render/lighting.ts`) draws them all into two small maps of the
@@ -49,7 +49,11 @@ bot ───────────────┘                            
   skipping time needs no extra work. `sim.base` answers what stands on a tile and fills `sim.lamps`, `sim.stations` and `sim.breakables`. It is rebuilt from the state: call
   `sim.base.refresh()` after changing `state.structures` by hand. `canPlace` only reads and says yes or why not, for screens, bot and command alike.
   `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `stash`, `fetch`. The event `openBox` asks for the screen of a box.
-  For attackers: `breakable` lists the pieces, `hurtStructure` does damage. For sleep: `shelterNear`.
+  For attackers: `breakable` lists the pieces, `hurtStructure` does damage.
+- **Sleep** (`systems/sleep.ts`, numbers in `data/sleep.ts`): the button at a finished shelter is the work `sleep`. When the player has lain down, `sleep` lets the
+  whole night pass inside one tick, in steps of a second: structures, needs at 60%, and perhaps attackers. What runs by the clock needs nothing more.
+  What runs per tick has to be added there. `stageNow` is the only place that asks how interested the Kept are; attention (#18) replaces its one line.
+  The event `woke` carries the news of the night. `main.ts` then stops the world, shows them and saves.
 - **Who is walking matters**: `blockedTile`, `canStand` and `Paths` take `'player'` or `'kept'` (the default), because of gates. `Paths` numbers the patches of ground
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is
   what is built, and not the ground, that keeps someone out. Whatever opens or shuts a tile must call `sim.paths.changed`; structures and nodes do.
@@ -95,6 +99,37 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
 ## Saves
 
-`src/sim/save.ts` serialises `state` with a `v` number. `migrations[n]` turns version n into n+1. Old fixtures live in
-`tests/fixtures/saves/` and every one must load. IndexedDB holds the current save and one previous copy.
+`src/sim/save.ts` knows what a save looks like, `src/platform/saves.ts` gets it onto the phone and back, `main.ts` says when.
+
+**When.** `Game.autosave()` is the one function to call. It runs after sleep, every minute of play, on every pause, when the page is hidden or closed, when a
+game starts, and at defeat. The way in and out of a cave (#22) has to call it too. With `last` it also writes to localStorage before it returns, because
+a phone may kill the page right afterwards.
+
+**What.** A stored copy (`Saved`) is the state as text in a wrapper with a counter, the random name of the open page, the version, the build, a fingerprint of the
+maps and a checksum. The wrapper itself must never change, or older versions could no longer tell a newer save from a damaged one. There is no time and nothing
+personal in it. Which copy is the latest goes by the counter, because clocks get set.
+
+**Where.** IndexedDB, or localStorage where that does not work. Each has two copies. `slotFor` picks the one to write over: never the best one there is, and none
+at all if a newer version of the game or another tab has written since. `load` takes the latest readable copy of all four.
+
+**Opening** migrates, checks that everything named in the state exists, fits it to the map if the map has changed since (`fitToMap`), and tries one step on a
+copy. A save from a newer version is left alone. A game goes on exactly like one that was never closed: `tests/sim/saves.test.ts` compares the two.
+
+### If you change the shape of the state
+
+Any field that comes, goes or changes in `GameState` or in a type it uses needs all of these. `tests/sim/saves.test.ts` fails until they are done.
+
+1. Raise `SAVE_VERSION` in `src/sim/save.ts` by one, and add `MIGRATIONS[old]`, which changes an old state into a new one in place.
+2. Give the field a value in `tests/helpers/richGame.ts`, so that the next migration is tried on it.
+3. Run `npm run save:fixture`. It writes `tests/fixtures/saves/vN.json` and `vN.shape.json`. Commit both. Never edit or replace the files of an older
+   version: they stand for what players have on their phones.
+
+More names in a list (an item, a structure, a mode, an area) need no new version. Run `npm run save:fixture` anyway to keep the stored list up to date. Taking
+a name away or giving it another meaning does need one.
+
+**Branches that were open when this was merged (#12, #14, #19, #23)** follow the same steps after merging `main`, if they add fields. For example, `state.known` of
+#23 needs version 3 and a migration that fills in what a new game starts with. If two branches took the same number, the one that merges second takes the next one:
+restore the files of the other from `main`, move its own migration up by one, and run the script again. A change to a map needs no version.
+Whatever changes the state while the game is paused (the bag, #12) has to call `autosave()` when it closes.
+
 Cloud backup is optional: `PUT/GET /api/backup` keyed by a random recovery code; D1 stores only the SHA-256 of the code.

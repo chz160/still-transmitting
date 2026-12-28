@@ -1,0 +1,227 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { newGame } from '../../src/sim/newGame.ts';
+import { Rng } from '../../src/sim/rng.ts';
+import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
+import { Sim } from '../../src/sim/sim.ts';
+import { idleInput, type GameState, type Input } from '../../src/sim/types.ts';
+import { bout, fighter } from '../helpers/fighter.ts';
+import { run, scriptedInputs } from '../helpers/inputs.ts';
+import { ACTS, richGame } from '../helpers/richGame.ts';
+import { changes, fieldsOf, misfits, readShape, type Shape } from '../helpers/shape.ts';
+
+const DIR = 'tests/fixtures/saves';
+const json = <T>(file: string) => JSON.parse(readFileSync(`${DIR}/${file}`, 'utf8')) as T;
+const VERSIONS = Array.from({ length: SAVE_VERSION }, (_, i) => i + 1);
+const BUILD = '2026-12-01 10:00';
+
+const opened = (saved: unknown, build = BUILD): GameState => {
+  const o = openSave(saved, build);
+  if (!('state' in o)) throw new Error(`did not open: ${o.problem}`);
+  return o.state;
+};
+/** The same copy with something else in it, and a checksum that is right. */
+const forge = (saved: Saved, change: (state: GameState) => void, build = BUILD): Saved => {
+  const state = JSON.parse(saved.text) as GameState;
+  change(state);
+  return seal(state, saved.n, saved.by, build);
+};
+
+describe('the shape of the state', () => {
+  const HELP = 'The shape of GameState has changed. Players have games in the old one. Raise SAVE_VERSION in src/sim/save.ts, add a migration, run `npm run save:fixture` and commit what it writes. "Saves" in docs/ARCHITECTURE.md has the steps';
+  const now = readShape();
+
+  it('is the one that is stored for this version', () => {
+    expect(existsSync(`${DIR}/v${SAVE_VERSION}.shape.json`), `Run \`npm run save:fixture\` for version ${SAVE_VERSION}`).toBe(true);
+    expect(changes(json<Shape>(`v${SAVE_VERSION}.shape.json`), now), HELP).toEqual([]);
+  });
+
+  it('is watched closely enough to notice a field that comes, goes or changes, but not a new item', () => {
+    const edited = (change: (text: string) => string) => changes(now, JSON.parse(change(JSON.stringify(now))) as Shape);
+    expect(edited((t) => t)).toEqual([]);
+    expect(edited((t) => t.replace('"blowAt":"number"', '"blowAt":"number","attention":"number"'))).toEqual(['state.attention was undefined, is "number"']);
+    expect(edited((t) => t.replace('"blowAt":"number",', ''))).toHaveLength(1);
+    expect(edited((t) => t.replace('"wear?":"number"', '"wear":"number"'))).not.toEqual([]);
+    expect(edited((t) => t.replace('"grudge":"number"', '"grudge":"string"'))).toHaveLength(1);
+    expect(edited((t) => t.replaceAll('"berries"', '"apple","berries"'))).toEqual([]);
+    expect(edited((t) => t.replaceAll('"berries",', ''))).not.toEqual([]);
+  });
+
+  it('has a game in every field in the stored save, so that a migration is tried on all of them', () => {
+    const stored = json<Shape>(`v${SAVE_VERSION}.shape.json`);
+    const seen = new Set<string>();
+    expect(misfits(stored, json(`v${SAVE_VERSION}.json`), seen)).toEqual([]);
+    for (const act of ACTS) expect(misfits(stored, cloneState(richGame(act).state), seen)).toEqual([]);
+    expect([...new Set(fieldsOf(stored.state))].filter((f) => !seen.has(f)), 'give these a value in tests/helpers/richGame.ts').toEqual([]);
+  });
+});
+
+describe('older versions', () => {
+  it('have a stored game and its shape each, and nothing is stored for one that does not exist', () => {
+    expect(readdirSync(DIR).sort()).toEqual(VERSIONS.flatMap((v) => [`v${v}.json`, `v${v}.shape.json`]).sort());
+  });
+
+  it.each(VERSIONS)('version %i loads, is brought up to date and can be played on', (v) => {
+    const old = json<GameState>(`v${v}.json`);
+    expect(old.v).toBe(v);
+    expect(misfits(json<Shape>(`v${v}.shape.json`), old), 'the stored save fits its own shape').toEqual([]);
+    const state = opened(seal(old, 1, 'a', BUILD));
+    expect(state.v).toBe(SAVE_VERSION);
+    expect(misfits(json<Shape>(`v${SAVE_VERSION}.shape.json`), state), 'the result of the migrations fits the present shape').toEqual([]);
+    // What the player has is all there.
+    for (const what of ['pack', 'needs', 'hp', 'weapon', 'x', 'y'] as const) expect(state.player[what]).toEqual(old.player[what]);
+    expect(state.structures).toEqual(old.structures);
+    expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
+    const sim = new Sim(state);
+    const next = scriptedInputs(3);
+    for (let i = 0; i < 900; i++) sim.step(next());
+    expect(misfits(json<Shape>(`v${SAVE_VERSION}.shape.json`), cloneState(sim.state))).toEqual([]);
+  });
+
+  it('are not guessed at if there is no way from them', () => {
+    expect(() => migrate({ ...newGame({ seed: 1 }).state, v: 0 })).toThrow();
+    expect(openSave(seal({ ...newGame({ seed: 1 }).state, v: 0 }, 1, 'a', BUILD), BUILD)).toEqual({ problem: 'damaged' });
+  });
+});
+
+describe('a stored copy', () => {
+  const state = richGame().state;
+  const saved = seal(state, 5, 'a', BUILD);
+
+  it('comes back as it was', () => {
+    expect(isSaved(saved)).toBe(true);
+    expect(opened(saved)).toEqual(state);
+    expect(hashState(opened(JSON.parse(JSON.stringify(saved))))).toBe(hashState(state));
+  });
+
+  it('is refused if any part of it is damaged', () => {
+    const r = Rng.seeded(1);
+    for (let i = 0; i < 300; i++) {
+      const at = r.int(0, saved.text.length - 1);
+      const other = String.fromCharCode(saved.text.charCodeAt(at) ^ (1 << r.int(0, 4)));
+      expect(openSave({ ...saved, text: saved.text.slice(0, at) + other + saved.text.slice(at + 1) }, BUILD), `character ${at}`).toEqual({ problem: 'damaged' });
+    }
+    // Cut off, doubled, a wrong number, a wrong version, or not a save at all.
+    for (const bad of [{ ...saved, text: saved.text.slice(0, 3000) }, { ...saved, text: saved.text + saved.text }, { ...saved, n: 6 }, { ...saved, v: 1 }, { ...saved, v: 99 }, { ...saved, sum: undefined }, {}, null, 7, 'damaged', []]) {
+      expect(openSave(bad, BUILD)).toEqual({ problem: 'damaged' });
+    }
+  });
+
+  it('from a newer version is known as such, and not called damaged', () => {
+    expect(openSave(seal({ ...state, v: SAVE_VERSION + 1 }, 5, 'a', '2027-01-01 10:00'), BUILD)).toEqual({ problem: 'newer' });
+    // The same version, but with an item that only the newer build knows.
+    const strange = (build: string) => forge(saved, (s) => (s.player.pack[0]!.item = 'telescope' as never), build);
+    expect(openSave(strange('2027-01-01 10:00'), BUILD)).toEqual({ problem: 'newer' });
+    expect(openSave(strange(BUILD), BUILD)).toEqual({ problem: 'damaged' });
+  });
+
+  it('that the game could not go on from is refused before it is played', () => {
+    expect(openSave(forge(saved, (s) => (s.player.act = { kind: 'attack' } as never)), BUILD)).toHaveProperty('state');
+    expect(openSave(forge(saved, (s) => delete (s as Partial<GameState>).kept), BUILD)).toEqual({ problem: 'damaged' });
+    expect(openSave(forge(saved, (s) => (s.player.x = null as never)), BUILD)).toEqual({ problem: 'damaged' });
+  });
+
+  it('has no time of day, no address and no name of anyone in it', () => {
+    expect(Object.keys(saved).sort()).toEqual(['build', 'by', 'land', 'n', 'sum', 'text', 'v']);
+    expect(state.player.name).toBe('Survivor');
+  });
+});
+
+describe('a map that has changed since', () => {
+  const other = (s: Saved): Saved => {
+    const changed = { ...s, land: { test: 'another' } };
+    return { ...changed, sum: sumOf(changed) };
+  };
+
+  it('keeps what the player has, and puts nobody inside a rock or into the sea', () => {
+    const sim = richGame();
+    const { player: p, structures, drops } = sim.state;
+    const a = sim.area;
+    const boulder = a.nodes.find((n) => n.kind === 'boulder' && sim.nodeOn(a, n.tile))!;
+    for (const at of [{ x: 1.5, y: 1.5 }, { x: boulder.x, y: boulder.y }]) {
+      Object.assign(p, at, { act: null });
+      Object.assign(drops[0]!, at);
+      const state = opened(other(seal(sim.state, 5, 'a', BUILD)));
+      expect(Math.hypot(state.player.x - at.x, state.player.y - at.y)).toBeGreaterThan(0.3);
+      expect(state.player.pack).toEqual(p.pack);
+      expect(state.structures.map((s) => s.id)).toEqual(structures.map((s) => s.id));
+      expect(state.drops).toHaveLength(drops.length);
+      expect(state.kept).toEqual([]);
+      // Out of there, and free to walk.
+      const next = new Sim(state);
+      const from = { x: state.player.x, y: state.player.y };
+      let far = 0;
+      for (const move of [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }]) {
+        run(next, 1, { move });
+        far = Math.max(far, Math.hypot(next.state.player.x - from.x, next.state.player.y - from.y));
+      }
+      expect(far).toBeGreaterThan(1);
+    }
+  });
+
+  it('changes nothing at all if the map is the same', () => {
+    const sim = richGame();
+    sim.state.player.x = 1.5;
+    expect(opened(seal(sim.state, 5, 'a', BUILD))).toEqual(sim.state);
+  });
+});
+
+describe('a loaded game goes on exactly like the one that was never closed', () => {
+  /** Closes the game and opens it again after some of its ticks, next to one that goes on. */
+  function twin(sim: Sim, next: (sim: Sim) => Input, ticks: number, closeAt: (i: number, sim: Sim) => boolean, least = 0): number {
+    let other = new Sim(cloneState(sim.state));
+    let closed = 0;
+    for (let i = 0; i < ticks; i++) {
+      if (closeAt(i, sim)) {
+        other = new Sim(opened(seal(other.state, i + 1, 'a', BUILD)));
+        closed++;
+      }
+      // Nobody may be beaten, or there is nothing left to compare.
+      for (const { state } of [sim, other]) state.player.hp = Math.max(state.player.hp, least);
+      const input = next(sim);
+      sim.step(input);
+      other.step(JSON.parse(JSON.stringify(input)) as Input);
+      if (JSON.stringify(other.events) !== JSON.stringify(sim.events)) throw new Error(`other events ${i} ticks in`);
+      if (i % 10 === 0 && hashState(other.state) !== hashState(sim.state)) throw new Error(`other state ${i} ticks in, closed ${closed} times`);
+    }
+    expect(hashState(other.state)).toBe(hashState(sim.state));
+    return closed;
+  }
+
+  it('over many random games, closed at random moments', () => {
+    let closed = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const r = Rng.seeded(seed);
+      const sim = seed % 3 ? newGame({ seed }) : richGame(ACTS[(seed / 3) % ACTS.length]);
+      // Any time of the day.
+      sim.state.tick += r.int(0, 14_000);
+      const next = scriptedInputs(seed);
+      closed += twin(sim, next, 1200, () => r.chance(0.02), 20);
+    }
+    expect(closed).toBeGreaterThan(300);
+  });
+
+  it('in the middle of a fight, with every blow, call, fall and dodge', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = bout(seed, ['breaker', 'caller', 'watcher', 'watcher'], () => ({}), { max: 0.2 }).sim;
+      const play = fighter(seed);
+      twin(sim, (s) => ({ ...idleInput(), ...play(s) }), 1500, (i, s) => {
+        for (const k of s.state.kept) seen.add(k.mode);
+        if (s.state.player.dodge) seen.add('dodge');
+        if (s.state.player.act) seen.add('blow');
+        return i % 7 === 0;
+      }, 50);
+    }
+    for (const what of ['strike', 'call', 'down', 'dodge', 'blow', 'charge', 'stagger', 'recover']) expect([...seen]).toContain(what);
+  });
+
+  it('in the middle of every kind of act, on every tick of it', () => {
+    for (const act of ACTS) {
+      const sim = richGame(act);
+      sim.state.kept = [];
+      expect(sim.state.player.act?.kind).toBe(act);
+      twin(sim, () => ({ ...idleInput(), action: true }), 60, () => true);
+    }
+  });
+});
