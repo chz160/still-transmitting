@@ -296,32 +296,44 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
  */
 export function quickItem(p: Player): ItemId | null {
   if (p.quick && has(p.pack, p.quick)) return p.quick;
-  let best: ItemId | null = null;
-  let bestScore = Infinity;
-  const consider = (item: ItemId, urgency: number, gain: number) => {
-    // The gain only decides between things that are equally urgent.
-    const score = urgency * 1000 - gain;
-    if (gain < QUICK.least || score >= bestScore) return;
-    bestScore = score;
-    best = item;
-  };
+  const hurt = p.hp < QUICK.hurtBelow;
+  const options: Option[] = [];
   for (const { item } of p.pack) {
     const { use, kind } = ITEMS[item];
     if (!use) continue;
+    const ill = (use.health ?? 0) < 0;
+    const offer = (urgency: number, gives: number, room: number) => {
+      const gain = Math.min(gives, room);
+      if (gain >= QUICK.least) options.push({ item, urgency, gives, gain, ill });
+    };
     if (kind === 'medicine') {
-      if (p.hp < QUICK.hurtBelow) consider(item, -1, Math.min(use.health ?? 0, PLAYER.maxHealth - p.hp));
+      if (hurt) offer(-1, use.health ?? 0, PLAYER.maxHealth - p.hp);
       continue;
     }
-    const harm = (use.health ?? 0) < 0 ? QUICK.harmful : 0;
-    const frail = harm > 0 && p.hp < QUICK.hurtBelow;
     for (const need of ['thirst', 'hunger'] as const) {
       const value = p.needs[need];
       // Someone badly hurt takes what makes them ill only once the need already weakens them.
-      if (value < (frail ? NEEDS.weakBelow : QUICK.needBelow)) consider(item, value + harm, Math.min(use[need] ?? 0, NEEDS.full - value));
+      if (value < (ill && hurt ? NEEDS.weakBelow : QUICK.needBelow)) offer(value, use[need] ?? 0, NEEDS.full - value);
     }
   }
-  return best;
+  // The gain only decides between things that are equally urgent.
+  const [best] = options.filter((o) => !o.ill || !options.some((other) => spares(other, o))).sort((a, b) => a.urgency - b.urgency || b.gain - a.gain);
+  return best?.item ?? null;
 }
+
+/** One need that something in the bag would help with. The lower the urgency, the sooner. */
+interface Option {
+  item: ItemId;
+  urgency: number;
+  /** What it adds, and how much of that there is room for. */
+  gives: number;
+  gain: number;
+  ill: boolean;
+}
+
+/** Whether something harmless is reason enough to leave what makes ill in the bag. A mouthful of berries is not, for someone who needs a drink. */
+const spares = (harmless: Option, ill: Option): boolean =>
+  !harmless.ill && harmless.gives >= ill.gives * QUICK.worthwhile && harmless.urgency < ill.urgency + QUICK.harmful;
 
 /**
  * Begins to eat, drink or put on what was asked for. Work on a tree or rock can wait, and so can the end of a blow once it has landed. Until

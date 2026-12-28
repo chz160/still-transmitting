@@ -8,7 +8,7 @@ import { shed } from './drops.ts';
 
 /** Applies menu actions. Anything impossible is ignored: the UI may be a frame out of date, so nothing that it sends is trusted. */
 export function runCommands(sim: Sim, input: Input): void {
-  for (const c of input.commands) run(sim, c);
+  for (const c of input.commands as (Command | null | undefined)[]) if (c) run(sim, c);
   settle(sim);
 }
 
@@ -24,7 +24,8 @@ function run(sim: Sim, c: Command): void {
       if (c.item === null || (carried(c.item) && ITEMS[c.item].use)) p.quick = c.item;
       break;
     case 'use':
-      if (carried(c.item) && ITEMS[c.item].use) p.wants = c.item;
+      // One that is already being used does not count again, or a double tap would cost two. Anything else waits its turn.
+      if (carried(c.item) && ITEMS[c.item].use && !(p.act?.kind === 'use' && p.act.item === c.item)) p.wants = c.item;
       break;
     case 'drop':
       if (carried(c.item)) shed(sim, remove(p.pack, c.item, Math.floor(c.count)));

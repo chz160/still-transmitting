@@ -63,7 +63,8 @@ Small choices made without asking. Newest last.
   The test island has a pond for it, which is marked as fresh on the map (`Area.fresh`).
 - **Crafting takes no time.** It happens in the bag, which pauses the game (#12), so a wait would only be a wait. If the bag has no room, nothing is used up.
 - **Eating breaks off work on a tree, but not a blow.** A press during a blow or a dodge is kept and carried out when it ends. A meal that is broken off is
-  not used up. A press during a meal does nothing, so that a double tap does not cost two bandages.
+  not used up. The quick button does nothing during a meal, and neither does Use in the bag for the same item, so that a
+  double tap does not cost two bandages. Another item chosen in the bag is no double tap: it comes next.
 - **What the player puts down stays down** until they have stepped away from it, or press the button. Otherwise it would jump back into the bag.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.

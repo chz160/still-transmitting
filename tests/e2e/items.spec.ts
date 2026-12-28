@@ -47,6 +47,8 @@ test('the quick button shows what would help and how much of it there is, and a 
   // Something else once that helps more, and gone when nothing would.
   await carry(page, { hunger: 60, thirst: 30 }, ['berries', 2], ['cleanWater', 1]);
   await expect(quick).toHaveAttribute('data-item', 'cleanWater');
+  await carry(page, { hunger: 80, thirst: 30 }, ['berries', 4], ['dirtyWater', 3]);
+  await expect(quick).toHaveAttribute('data-item', 'dirtyWater');
   await carry(page, { hunger: 100, thirst: 100 }, ['berries', 2]);
   await expect(quick).toBeHidden();
 });

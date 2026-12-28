@@ -11,6 +11,7 @@ import { spawnKept } from '../../src/sim/systems/kept.ts';
 import type { Command, Stack } from '../../src/sim/types.ts';
 import { G } from '../../src/sim/world/area.ts';
 import { run, until } from '../helpers/inputs.ts';
+import { beside } from '../helpers/place.ts';
 
 const peaceful = (...pack: Stack[]) => {
   const sim = newGame({ seed: 1, peaceful: true });
@@ -116,6 +117,23 @@ describe('eating and drinking', () => {
     run(sim, 2.5);
     expect(count(p.pack, 'bandage')).toBe(2);
   });
+
+  it('nor does a second tap in the bag, but something else that is chosen there comes next', () => {
+    const sim = peaceful({ item: 'bandage', n: 3 }, { item: 'ration', n: 2 });
+    const p = sim.state.player;
+    p.hp = 20;
+    send(sim, { type: 'use', item: 'bandage' });
+    run(sim, 0.3);
+    send(sim, { type: 'use', item: 'bandage' });
+    run(sim, 5);
+    expect([count(p.pack, 'bandage'), p.act, p.wants]).toEqual([2, null, null]);
+    send(sim, { type: 'use', item: 'bandage' });
+    run(sim, 0.3);
+    send(sim, { type: 'use', item: 'ration' });
+    expect(p.act).toMatchObject({ kind: 'use', item: 'bandage' });
+    run(sim, 5);
+    expect([count(p.pack, 'bandage'), count(p.pack, 'ration')]).toEqual([1, 1]);
+  });
 });
 
 describe('the quick button', () => {
@@ -137,6 +155,10 @@ describe('the quick button', () => {
     ['harmless food for a need that is not much better, before dirty water', { hunger: 70, thirst: 40 }, ['dirtyWater', 'ration'], 'ration'],
     ['dirty water once thirst is much worse', { hunger: 80, thirst: 20 }, ['dirtyWater', 'ration'], 'dirtyWater'],
     ['dirty water if there is nothing else', { thirst: 70 }, ['dirtyWater'], 'dirtyWater'],
+    ['dirty water to the thirsty, although berries are a little wet too', { hunger: 80, thirst: 30 }, ['berries', 'dirtyWater'], 'dirtyWater'],
+    ['berries all the same when hunger is worse', { hunger: 30, thirst: 40 }, ['berries', 'dirtyWater'], 'berries'],
+    ['berries before raw meat, which hardly gives more', { hunger: 30 }, ['rawMeat', 'berries'], 'berries'],
+    ['clean water before dirty, even for the last few points', { thirst: 88 }, ['dirtyWater', 'cleanWater'], 'cleanWater'],
     ['no dirty water to someone badly hurt who can still wait', { thirst: 70, hp: 20 }, ['dirtyWater'], null],
     ['but it does when thirst weakens', { thirst: 20, hp: 20 }, ['dirtyWater'], 'dirtyWater'],
     ['a bandage first when badly hurt', { thirst: 10, hunger: 10, hp: 40 }, ['ration', 'cleanWater', 'bandage'], 'bandage'],
@@ -229,7 +251,7 @@ describe('the bag', () => {
       { type: 'use', item: 'wood' }, { type: 'use', item: 'berries' }, { type: 'use', item: null }, { type: 'setQuick', item: 'wood' }, { type: 'setQuick', item: 'nope' },
       ...[NaN, -3, 0, 0.9, undefined, '2x'].map((n) => ({ type: 'drop', item: 'wood', count: n })), { type: 'drop', item: 'stone', count: 1 },
       ...[NaN, -1, 1.5, undefined].flatMap((n) => [{ type: 'move', from: n, to: 0 }, { type: 'move', from: 0, to: n }]), { type: 'move', from: 9, to: 0 },
-      { type: 'craft', recipe: 'nope' }, { type: 'craft', recipe: 'constructor' }, { type: 'craft' }, { type: 'nothing' },
+      { type: 'craft', recipe: 'nope' }, { type: 'craft', recipe: 'constructor' }, { type: 'craft' }, { type: 'nothing' }, null, undefined, 7, 'use',
     ];
     for (const c of bad) expect(() => send(sim, c as Command), JSON.stringify(c)).not.toThrow();
     expect(p.pack).toEqual(before);
@@ -254,6 +276,29 @@ describe('weapons and tools', () => {
     expect([p.weapon, bestTool(p, 'chop').item]).toEqual(['club', 'stoneAxe']);
     send(sim, { type: 'equip', item: null });
     expect(p.weapon).toBeNull();
+  });
+
+  it.each([['pine', 'stoneAxe'], ['boulder', 'stonePick']] as const)('fells a %s with the %s from the bag, and what the player chose stays in the hand', (kind, tool) => {
+    // Bare hands would need far more strokes at the pine and never break the boulder. At night, because a torch that leaves the hand goes out.
+    for (const weapon of ['club', 'torch', 'bow', null] as const) {
+      const sim = peaceful(one(tool), { item: 'arrow', n: 3 }, ...(weapon ? [one(weapon)] : []));
+      const p = sim.state.player;
+      sim.state.tick = 400 * 30;
+      const tile = beside(sim, kind);
+      send(sim, { type: 'equip', item: weapon });
+      const held = new Set<ItemId | null>();
+      let strokes = 0;
+      const felled = until(sim, 10, (s) => {
+        held.add(p.weapon);
+        strokes += s.events.filter((e) => e.type === 'nodeHit' && e.node === tile).length;
+        return !s.nodeOn(s.area, tile);
+      }, () => ({ action: true }));
+      expect(felled, `${weapon}`).toBeGreaterThan(0);
+      // And not once the work is over either.
+      run(sim, 1);
+      held.add(p.weapon);
+      expect([strokes, ...held], `${weapon}`).toEqual([5, weapon]);
+    }
   });
 
   /** In the middle of a swing at a Kept that stands still and does not fall. */

@@ -56,6 +56,7 @@ describe('the data', () => {
 describe('where things come from', () => {
   const map = peaceful().area;
   const standing = [...new Set(map.nodes.map((n) => n.kind))] as NodeKind[];
+  // Animals (#26) and caves (#24, #25) belong in here too, once they give something.
   const given = new Set<ItemId>([...standing.flatMap((k) => NODES[k].drops.map((d) => d.item)), ...(map.fresh.some((f) => f) ? (['dirtyWater'] as const) : [])]);
 
   it('every item has a source on this map, or is a named exception with the issue that brings one', () => {

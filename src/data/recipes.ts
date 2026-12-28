@@ -54,7 +54,8 @@ export const STATION_REACH = 3;
 
 /**
  * Where things will come from that no node, water or recipe gives yet, with the GitHub issue that brings the source. The entry goes when the
- * source is there: a test fails if an item has neither, or both.
+ * source is there. A test fails if an item has neither, or both, but it only knows those three kinds of source: whoever adds another kind, such as
+ * animals or caves, adds it to `given` in tests/sim/crafting.test.ts as well.
  */
 export const AWAITED: Partial<Record<ItemId, { from: string; issue: number }>> = {
   rawMeat: { from: 'crabs, hares, deer and boars', issue: 26 },

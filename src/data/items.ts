@@ -114,6 +114,8 @@ export const QUICK = {
   needBelow: 90,
   /** Raw meat and dirty water wait until their need is this much worse than one that something harmless would help with. */
   harmful: 50,
+  /** But they wait only for something that gives at least this share of what they give. */
+  worthwhile: 0.5,
   /** Things that give less are for cooking, not for eating. */
   least: 5,
 };

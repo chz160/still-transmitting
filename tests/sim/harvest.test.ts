@@ -1,28 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { NODES } from '../../src/data/nodes.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { add, count } from '../../src/sim/pack.ts';
-import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { canHit } from '../../src/sim/systems/keptMove.ts';
 import { run, until } from '../helpers/inputs.ts';
-
-/** Stands the player next to the first reachable node of a kind. */
-function beside(sim: Sim, kind: keyof typeof NODES): number {
-  const p = sim.state.player;
-  for (const n of sim.area.nodes.filter((x) => x.kind === kind)) {
-    for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) {
-      if (!sim.paths.open(sim.area, Math.floor(n.x + dx), Math.floor(n.y + dy))) continue;
-      p.x = p.prevX = Math.floor(n.x + dx) + 0.5;
-      p.y = p.prevY = Math.floor(n.y + dy) + 0.5;
-      p.facing = Math.atan2(n.y - p.y, n.x - p.x);
-      const t = pickTarget(sim);
-      if (t && 'node' in t && t.node === n.tile) return n.tile;
-    }
-  }
-  throw new Error(`no free ${kind}`);
-}
+import { beside } from '../helpers/place.ts';
 
 describe('harvesting', () => {
   it('takes five axe hits to fell a pine, then drops wood that can be collected', () => {

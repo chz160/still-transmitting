@@ -218,7 +218,7 @@ the result. The first axe or pick should be a couple of minutes' work.
 
 **Quick button:** the item that the player has chosen. Until they choose, or when it has run out: a bandage below 50 health, else what gives most for the
 worse of thirst and hunger. What makes ill waits until its need is 50 points worse than one that something harmless would help with, and below
-50 health until its need is weak.
+50 health until its need is weak. It does not wait for something that gives less than half as much: berries are no reason to go without water.
 
 ## 10. World
 
