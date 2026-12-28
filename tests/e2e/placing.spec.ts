@@ -1,0 +1,686 @@
+import { expect as strict, test, type Page } from '@playwright/test';
+import { MARKS } from '../../src/data/cues.ts';
+import type { ItemId } from '../../src/data/items.ts';
+import { STRUCTURE_IDS, type StructureKind } from '../../src/data/structures.ts';
+import type { Kept, Structure } from '../../src/sim/types.ts';
+import type { Placing } from '../../src/ui/placing.ts';
+import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
+
+declare const window: Window & TestWindow & {
+  __game: { sound: { log: string[] }; placing: Placing; outline(): void; react(e: object[]): void };
+  blind(on: boolean): void;
+  shaken: unknown[];
+};
+
+const expect = strict.configure({ timeout: 20_000 });
+const AT = { x: 21, y: 33 };
+
+/** Level ground with nothing on it, in which time passes only through `__frames`. The player looks at tile 21, 33. */
+async function start(page: Page): Promise<void> {
+  await holdFrames(page);
+  // The window of a browser that is really in full screen cannot be resized.
+  await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
+  await page.goto('/');
+  await page.evaluate(({ x, y }) => {
+    const g = window.__game;
+    const real = g.engine.renderer.render.bind(g.engine.renderer);
+    window.blind = (on) => void (g.engine.renderer.render = on ? () => {} : real);
+    window.blind(true);
+    window.shaken = [];
+    navigator.vibrate = (how) => window.shaken.push(how) > 0;
+    g.play();
+    const { sim } = g;
+    sim.state.kept.length = 0;
+    // Nobody comes by.
+    sim.state.visits = null;
+    for (const n of sim.area.nodes) if (Math.hypot(n.x - x, n.y - y) < 12) sim.nodeChange('test', n.tile).back = 1e9;
+    Object.assign(sim.state.player, { x: x - 0.5, y: y + 0.5, prevX: x - 0.5, prevY: y + 0.5, facing: 0 });
+    window.__frames(60);
+  }, AT);
+}
+const frames = (page: Page, n: number) => page.evaluate((n) => window.__frames(n), n);
+const button = (page: Page, name: string) => page.locator(`[data-b=${name}]`);
+const does = (page: Page, what: string) => page.locator(`[data-do=${what}]`);
+const carry = (page: Page, ...pack: [ItemId, number][]) => page.evaluate((pack) => void window.__game.sim.state.player.pack.splice(0, 99, ...pack.map(([item, n]) => ({ item, n }))), pack);
+const built = (page: Page) => page.evaluate(() => structuredClone(window.__game.sim.state.structures)) as Promise<Structure[]>;
+const heard = (page: Page) => page.evaluate(() => window.__game.sound.log.splice(0));
+const face = (page: Page, facing: number) => page.evaluate((facing) => {
+  window.__game.sim.state.player.facing = facing;
+  window.__frames(2);
+}, facing);
+const small = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pad .btn.small')].filter((b) => b.checkVisibility()).map((b) => b.dataset.b).sort());
+
+/** Puts a finished piece there. */
+const raise = (page: Page, kind: StructureKind, more: Partial<Structure> = {}) => page.evaluate(({ kind, more, at }) => {
+  const { sim } = window.__game;
+  sim.state.structures.push({ id: 700 + sim.state.structures.length, area: sim.area.id, kind, ...at, rot: 1, put: { wood: 8 }, done: true, solid: true, hp: 100, ...more });
+  sim.base.refresh();
+  window.__frames(3);
+}, { kind, more, at: AT });
+
+/** A Kept that far away, which stands and watches, or comes. */
+const visit = (page: Page, far: number, mode: Kept['mode']) => page.evaluate(({ far, mode }) => {
+  const { sim } = window.__game;
+  const { x, y } = sim.state.player;
+  sim.state.kept = [{
+    id: 77, area: sim.area.id, x: x + far, y, prevX: x + far, prevY: y, facing: Math.PI, vx: 0, vy: 0, type: 'watcher', hp: 60, mode, t: 0, until: 99, next: 'circle',
+    spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 99, calls: 0, callIn: 0, grudge: 0,
+  }];
+}, { far, mode });
+
+async function choose(page: Page, kind: StructureKind): Promise<void> {
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  await page.locator(`[data-plan=${kind}]`).tap();
+  await frames(page, 20);
+}
+
+/** Puts the thumb on a button and leaves it there. */
+async function press(page: Page, name: string): Promise<void> {
+  const box = (await button(page, name).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+}
+
+test('a blueprint from the bag: the outline goes ahead of the player, turns, and becomes the ghost', async ({ page }) => {
+  await start(page);
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+  await carry(page, ['wood', 2], ['berries', 3]);
+  await page.evaluate(() => void (window.__game.sim.state.player.needs.hunger = 40));
+  await frames(page, 2);
+  expect(await small(page)).toEqual(['bag', 'dodge', 'quick']);
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  // All twelve, each with its picture, size, materials and what it is for.
+  const tiles = page.locator('[data-plan]');
+  await expect(tiles).toHaveCount(12);
+  expect(await tiles.evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.plan))).toEqual(STRUCTURE_IDS);
+  expect(await tiles.locator('img').evaluateAll((all) => new Set((all as HTMLImageElement[]).map((i) => i.src)).size)).toBe(12);
+  const shelter = page.locator('[data-plan=shelter]');
+  await expect(shelter).toContainText('2×2');
+  await expect(shelter).toContainText('A dry place to sleep');
+  await expect(shelter.locator('.needs-row span')).toHaveText(['2/10', '0/6', '0/2']);
+  await expect(shelter.locator('.short')).toHaveCount(3);
+  // Without the materials it can be marked out all the same.
+  await shelter.tap();
+  await frames(page, 20);
+  await expect(page.locator('.menu')).toHaveCount(0);
+  expect(await small(page)).toEqual(['cancel', 'place', 'turn']);
+  await expect(page.locator('.tag')).toContainText('Shelter');
+  const spot = () => page.evaluate(() => window.__game.placing.spot);
+  const from = (await spot())!;
+  await page.keyboard.down('KeyD');
+  await frames(page, 20);
+  await page.keyboard.up('KeyD');
+  await frames(page, 15);
+  const to = (await spot())!;
+  expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(1.5);
+  await button(page, 'turn').tap();
+  await frames(page, 2);
+  const turned = (await spot())!;
+  expect(turned.rot).toBe((to.rot + 1) % 4);
+  // What the engine draws is what the press will do.
+  expect(await page.evaluate(() => window.__game.engine.outline!.look)).toMatchObject({ kind: 'shelter', x: turned.x, y: turned.y, rot: turned.rot, ok: true });
+  await heard(page);
+  await button(page, 'place').tap();
+  await frames(page, 4);
+  expect(await built(page)).toMatchObject([{ kind: 'shelter', x: turned.x, y: turned.y, rot: turned.rot, done: false, put: {} }]);
+  expect(await small(page)).toEqual(['bag', 'dodge', 'quick']);
+  expect(await page.evaluate(() => window.__game.engine.outline)).toBeNull();
+  expect(await heard(page)).toContain('rustle');
+  expect(await page.evaluate(() => window.shaken.length)).toBeGreaterThan(0);
+  // The ghost says what it still needs, and so does the bag.
+  await expect(page.locator('.tag')).toContainText('2/10');
+  // The bag has only just come back under the thumb.
+  await frames(page, 20);
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  await expect(page.locator('.about')).toContainText('One piece is marked out. Still needed:');
+  await expect(page.locator('.about .needs-row')).toContainText('2/10');
+});
+
+test('walls follow one another, and cancel gives the buttons back without placing', async ({ page }) => {
+  await start(page);
+  await choose(page, 'wall');
+  await press(page, 'place');
+  await frames(page, 3);
+  await page.keyboard.down('KeyD');
+  await frames(page, 30);
+  await page.keyboard.up('KeyD');
+  await page.mouse.up();
+  await frames(page, 3);
+  const walls = await built(page);
+  expect(walls.length).toBeGreaterThan(2);
+  expect(new Set(walls.map((s) => s.kind))).toEqual(new Set(['wall']));
+  expect(await small(page)).toEqual(['cancel', 'place', 'turn']);
+  await button(page, 'cancel').tap();
+  await frames(page, 3);
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+  expect(await built(page)).toHaveLength(walls.length);
+});
+
+/** What is drawn at the outline. Everything else holds still. */
+async function picture(page: Page): Promise<Buffer> {
+  await page.evaluate(() => {
+    window.blind(false);
+    window.__game.engine.render(1, 0, null);
+    window.blind(true);
+  });
+  return page.screenshot({ clip: { x: 357, y: 106, width: 200, height: 200 } });
+}
+
+test('where it cannot go is seen without colour, by day and by night, at every turn of the camera', async ({ page }) => {
+  test.slow();
+  await start(page);
+  await choose(page, 'wall');
+  await expect(page.locator('.tag')).not.toHaveClass(/bad/);
+  await expect(button(page, 'place')).not.toHaveClass(/off/);
+  await page.evaluate(() => (document.querySelector<HTMLElement>('.hud')!.style.visibility = 'hidden'));
+  const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
+  for (const night of [false, true]) {
+    for (let turn = 0; turn < 4; turn++) {
+      const looks: Buffer[] = [];
+      for (const ok of [true, false, null]) {
+        await page.evaluate(({ ok, night }) => {
+          const g = window.__game;
+          g.sim.state.tick = (night ? 420 : 150) * 30;
+          // From what is known about the place to the picture, the way the game does it.
+          g.placing.spot!.problem = ok ? null : 'taken';
+          g.outline();
+          if (ok === null) g.engine.outline = null;
+        }, { ok, night });
+        looks.push(await picture(page));
+      }
+      const says = `${night ? 'night' : 'day'}, turn ${turn}`;
+      const [good, bad, none] = looks as [Buffer, Buffer, Buffer];
+      expect((await compare(page, good, none)).changed, `${says}: there`).toBeGreaterThan(0.02);
+      expect((await compare(page, bad, none)).changed, `${says}: there, crossed out`).toBeGreaterThan(0.02);
+      expect((await compare(page, good, bad)).changed, `${says}: told apart`).toBeGreaterThan(0.02);
+      await page.evaluate(() => {
+        window.__game.engine.rotate(1);
+        window.__game.engine.render(1, 10, null);
+      });
+    }
+  }
+  // The same with something that really is in the way, and with nothing of this set by the test.
+  await raise(page, 'storage');
+  await frames(page, 2);
+  expect(await page.evaluate(() => window.__game.engine.outline!.look)).toMatchObject({ kind: 'wall', ...AT, ok: false });
+  const real = await picture(page);
+  await page.evaluate(() => (window.__game.engine.outline!.look.ok = true));
+  expect((await compare(page, real, await picture(page))).changed, 'a storage box in the way').toBeGreaterThan(0.02);
+  await grey.evaluate((e) => (e as Element).remove());
+  await page.evaluate(() => (document.querySelector<HTMLElement>('.hud')!.style.visibility = ''));
+  // The button and the words say it as well: a cross, a broken edge and the reason.
+  await frames(page, 1);
+  await expect(page.locator('.tag')).toHaveText('Something is here');
+  await expect(page.locator('.tag')).toHaveClass(/bad/);
+  await expect(button(page, 'place').locator('u')).toBeVisible();
+  await expect(button(page, 'place')).toHaveAttribute('aria-label', 'Cannot be placed here');
+  await heard(page);
+  await page.evaluate(() => (window.shaken = []));
+  await button(page, 'place').tap();
+  await frames(page, 3);
+  expect(await built(page)).toHaveLength(1);
+  expect([await heard(page), await page.evaluate(() => window.shaken.length)]).toEqual([['tap'], 1]);
+});
+
+test('a Kept that comes close gives the dodge button back at once, and the outline returns when it is gone', async ({ page }) => {
+  await start(page);
+  await choose(page, 'gate');
+  await visit(page, 4, 'charge');
+  // Read at once, because messages go by the real clock.
+  expect(await page.evaluate(() => (window.__frames(1), document.querySelector('.toasts')!.textContent))).toContain('Placing waits');
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+  await expect(page.locator('.tag')).toBeHidden();
+  expect(await page.evaluate(() => window.__game.engine.outline)).toBeNull();
+  // A thumb that was on its way to Place.
+  await button(page, 'dodge').tap();
+  await frames(page, 1);
+  expect(await page.evaluate(() => window.__game.sim.state.player.dodge)).not.toBeNull();
+  await page.evaluate(() => void (window.__game.sim.state.kept = []));
+  await frames(page, 90);
+  expect(await small(page)).toEqual(['cancel', 'place', 'turn']);
+  expect(await page.evaluate(() => window.__game.placing.tool)).toBe('gate');
+  expect(await built(page)).toEqual([]);
+});
+
+test('a call, the pause page or a turned phone puts nothing down and keeps the piece in hand', async ({ page }) => {
+  await start(page);
+  await choose(page, 'gate');
+  const goOn = async () => {
+    await page.getByRole('button', { name: 'Resume' }).tap();
+    await frames(page, 3);
+    expect(await small(page)).toEqual(['cancel', 'place', 'turn']);
+    expect(await built(page)).toEqual([]);
+  };
+  await button(page, 'pause').tap();
+  await goOn();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await goOn();
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(page.locator('.turn')).toBeVisible();
+  await page.setViewportSize({ width: 915, height: 412 });
+  await expect(page.locator('.turn')).toBeHidden();
+  await goOn();
+  await page.evaluate(() => {
+    window.__game.sim.state.player.hp = 1;
+    window.__game.react([{ type: 'defeat' }]);
+  });
+  expect(await page.evaluate(() => window.__game.placing.tool)).toBeNull();
+});
+
+test('taking down: through the bag, and only while the button is held', async ({ page }) => {
+  await start(page);
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  await expect(does(page, 'clear')).toHaveCount(0);
+  await does(page, 'close').or(page.locator('.rail .close')).first().tap();
+  await raise(page, 'wall', { put: { wood: 4 }, hp: 160 });
+  await button(page, 'bag').tap();
+  await does(page, 'clear').tap();
+  await frames(page, 20);
+  expect(await small(page)).toEqual(['cancel', 'place']);
+  await expect(page.locator('.tag')).toHaveText('Wall gives back2');
+  // Crossed out, like all that will not be there.
+  expect(await page.evaluate(() => window.__game.engine.outline)).toMatchObject({ look: { kind: 'wall', ...AT, ok: false }, id: 700 });
+  await button(page, 'place').tap();
+  await frames(page, 3);
+  expect(await built(page)).toHaveLength(1);
+  await press(page, 'place');
+  await frames(page, 15);
+  const held = await button(page, 'place').evaluate((b) => Number((b as HTMLElement).style.getPropertyValue('--held')));
+  expect(held).toBeGreaterThan(0.3);
+  expect(held).toBeLessThan(0.7);
+  await page.mouse.up();
+  await frames(page, 3);
+  expect(await built(page)).toHaveLength(1);
+  await expect(page.locator('.tag')).toHaveText('Hold the button');
+  await heard(page);
+  await page.evaluate(() => (window.shaken = []));
+  await press(page, 'place');
+  // Read at once, because messages go by the real clock.
+  expect(await page.evaluate(() => (window.__frames(40), document.querySelector('.toasts')!.textContent))).toBe('+2 Wood');
+  await page.mouse.up();
+  expect(await built(page)).toEqual([]);
+  expect(await page.evaluate(() => window.__game.sim.state.player.pack)).toEqual([{ item: 'wood', n: 2 }]);
+  // Heard and felt, and it needs no mark, because the player does it.
+  const marks = () => page.locator('.cues i').count();
+  expect([await heard(page), await page.evaluate(() => window.shaken), await marks()]).toEqual([['crack', 'pickup'], [20], 0]);
+  // One that a Kept breaks is not the player's work: in the dark it is heard and marked, and the phone keeps still.
+  await page.evaluate(() => {
+    window.shaken = [];
+    window.__game.sim.state.tick = 400 * 30;
+    const { x, y } = window.__game.sim.state.player;
+    window.__game.react([{ type: 'pieceGone', id: 700, kind: 'wall', x: x + 7, y, broken: true }]);
+  });
+  expect([await heard(page), await page.evaluate(() => window.shaken), await marks()]).toEqual([['crack'], [], 1]);
+});
+
+test('storage: one tap moves a stack, each side says what happened and when it is full', async ({ page }) => {
+  await start(page);
+  await carry(page, ['wood', 20], ['stone', 14], ['spear', 1]);
+  await raise(page, 'storage', { box: [{ item: 'wood', n: 25 }, { item: 'leaves', n: 3 }] });
+  await expect(button(page, 'action')).toHaveAttribute('aria-label', /open/i);
+  await press(page, 'action');
+  await frames(page, 30);
+  await page.mouse.up();
+  await expect(page.locator('.menu.chest')).toBeVisible();
+  const side = (name: 'bag' | 'box') => page.locator(`[data-side=${name}]`);
+  const pack = () => page.evaluate(() => window.__game.sim.state.player.pack.map((s) => [s.item, s.n]));
+  const box = async () => (await built(page))[0]!.box!.map((s) => [s.item, s.n]);
+  await expect(side('bag').locator('h2')).toHaveText('Your bag');
+  await expect(side('box').locator('header b')).toHaveText('2/16');
+  expect(await heard(page)).toContain('open');
+  await side('bag').locator('[data-item=stone]').tap();
+  expect([await pack(), await box()]).toEqual([[['wood', 20], ['spear', 1]], [['wood', 25], ['leaves', 3], ['stone', 14]]]);
+  await expect(side('box').locator('p')).toHaveText('Put in 14 stone');
+  await expect(side('box').locator('.fresh')).toHaveAttribute('data-item', 'stone');
+  expect(await heard(page)).toEqual(['rustle']);
+  await side('box').locator('[data-item=leaves]').tap();
+  expect([await pack(), await box()]).toEqual([[['wood', 20], ['spear', 1], ['leaves', 3]], [['wood', 25], ['stone', 14]]]);
+  await expect(side('bag').locator('p')).toHaveText('Took 3 leaves');
+  // The time stands still meanwhile.
+  const { tick } = await page.evaluate(() => ({ tick: window.__game.sim.state.tick }));
+  await frames(page, 10);
+  expect(await page.evaluate(() => window.__game.sim.state.tick)).toBe(tick);
+
+  await page.evaluate(() => {
+    const b = window.__game.sim.state.structures[0]!.box!;
+    while (b.length < 16) b.push({ item: 'fibre', n: 30 });
+  });
+  await side('bag').locator('[data-item=wood]').tap();
+  await expect(side('box').locator('p')).toHaveText('Full. Only 5 wood fitted');
+  await expect(side('box').locator('header b')).toHaveText('Full');
+  await heard(page);
+  await page.evaluate(() => (window.shaken = []));
+  await side('bag').locator('[data-item=wood]').tap();
+  await expect(side('box').locator('p')).toHaveText('The box is full');
+  expect((await pack())[0]).toEqual(['wood', 15]);
+  expect([await heard(page), await page.evaluate(() => window.shaken)]).toEqual([['tap'], [25]]);
+  await page.evaluate(() => {
+    const p = window.__game.sim.state.player.pack;
+    while (p.length < 14) p.push({ item: 'stone', n: 30 });
+  });
+  await side('box').locator('[data-item=fibre]').first().tap();
+  await expect(side('bag').locator('p')).toHaveText('Your bag is full');
+  expect(await box()).toHaveLength(16);
+  await does(page, 'close').tap();
+  await frames(page, 3);
+  await expect(page.locator('.menu')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan(tick);
+});
+
+test('storage: the satchel stays in the bag while more is carried than fits without it', async ({ page }) => {
+  await start(page);
+  await carry(page, ['satchel', 1], ['wood', 30], ['wood', 30], ...Array.from({ length: 13 }, (): [ItemId, number] => ['stone', 30]));
+  await raise(page, 'storage', { box: [] });
+  await press(page, 'action');
+  await frames(page, 30);
+  await page.mouse.up();
+  await expect(page.locator('.menu.chest')).toBeVisible();
+  const side = (name: 'bag' | 'box') => page.locator(`[data-side=${name}]`);
+  const all = () => page.evaluate(() => {
+    const { player, structures, drops } = window.__game.sim.state;
+    return [player.pack.length, structures[0]!.box!.length, drops.length];
+  });
+  expect(await all()).toEqual([16, 0, 0]);
+  await heard(page);
+  await side('bag').locator('[data-item=satchel]').tap();
+  await expect(side('bag').locator('p')).toHaveText('1 would fall out without it');
+  await expect(side('bag').locator('p')).toHaveClass('why');
+  expect([await all(), await heard(page)]).toEqual([[16, 0, 0], ['tap']]);
+  // One less, and it goes.
+  await side('bag').locator('[data-item=wood]').first().tap();
+  await side('bag').locator('[data-item=satchel]').tap();
+  await expect(side('box').locator('p')).toHaveText('Put in satchel');
+  await expect(side('bag').locator('p')).toHaveText('Tap to put in the box');
+  await expect(side('bag').locator('header b')).toHaveText('Full');
+  expect(await all()).toEqual([14, 2, 0]);
+});
+
+test('storage: a damaged box opens for a player who carries wood, and is repaired on its page', async ({ page }) => {
+  await start(page);
+  await carry(page, ['wood', 5]);
+  await raise(page, 'storage', { box: [], hp: 75 });
+  await press(page, 'action');
+  await frames(page, 30);
+  await page.mouse.up();
+  await expect(page.locator('.menu.chest')).toBeVisible();
+  expect((await built(page))[0]!.hp).toBe(75);
+  await expect(does(page, 'mend')).toContainText('5/2');
+  await does(page, 'mend').tap();
+  await does(page, 'mend').tap();
+  expect((await built(page))[0]!.hp).toBe(100);
+  await expect(page.locator('[data-side=box] p')).toHaveText('As good as new');
+  await expect(does(page, 'mend')).toBeHidden();
+  await expect(page.locator('[data-side=bag] [data-item=wood]')).toContainText('3');
+});
+
+test('a Kept behind a wall does not end placing, and is marked all the same', async ({ page }) => {
+  await start(page);
+  await page.evaluate(({ x, y }) => {
+    const { sim } = window.__game;
+    sim.state.structures = [-2, -1, 0, 1, 2].map((i) => ({ id: 800 + i, area: sim.area.id, kind: 'stoneWall', x: x + 1, y: y + i, rot: 0, put: {}, done: true, solid: true, hp: 1e6 }));
+    sim.base.refresh();
+  }, AT);
+  await choose(page, 'campfire');
+  await visit(page, 4, 'watch');
+  const seen = await page.evaluate(() => {
+    const g = window.__game;
+    const k = g.sim.state.kept[0]!;
+    const { x, y } = k;
+    let marks = 0;
+    let gone = 0;
+    // Held where it is. It stands still, so it is heard to murmur.
+    for (let i = 0; i < 90; i++) {
+      Object.assign(k, { x, y, prevX: x, prevY: y, mode: 'watch' });
+      window.__frames(1);
+      if (document.querySelector('.cues i')) marks++;
+      if (!g.placing.on) gone++;
+    }
+    return { marks, gone, shown: g.engine.shows(77), log: g.sound.log.splice(0), said: document.querySelector('.toasts')!.textContent };
+  });
+  expect(seen).toMatchObject({ gone: 0, shown: false, said: '' });
+  expect(seen.marks).toBeGreaterThan(0);
+  expect(seen.log).toContain('murmur');
+  await expect(page.locator('.tag')).toContainText('Campfire');
+  // The wall goes, and with it the outline.
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    sim.state.structures = [];
+    sim.base.refresh();
+    window.__frames(2);
+  });
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+});
+
+for (const lefty of [false, true]) {
+  test(`marks cover neither the buttons for placing nor the words at the outline, ${lefty ? 'left' : 'right'}-handed`, async ({ page }) => {
+    test.slow();
+    const inset = { left: 47, right: 47, top: 0, bottom: 21 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+    await page.setViewportSize({ width: 740, height: 360 });
+    await start(page);
+    await carry(page, ['berries', 9], ['wood', 30], ['rope', 30], ['leaves', 30]);
+    const found = await page.evaluate(([lefty, looks, inset, at]) => {
+      const { hud, sim, placing } = window.__game;
+      const p = sim.state.player;
+      hud.root.classList.toggle('lefty', lefty);
+      // Marks go by the real clock, and this takes longer than one lives on a slow machine.
+      const now = performance.now();
+      performance.now = () => now;
+      const clear = () => (hud.marks as unknown as { live: { el: HTMLElement }[] }).live.splice(0).forEach((m) => m.el.remove());
+      const rack = { id: 700, area: sim.area.id, kind: 'dryingRack' as const, ...at, rot: 1 as const, put: { wood: 6, rope: 2 }, done: true, solid: true, hp: 100, hung: [-1e6, 1e6] };
+      const lines = { id: 701, area: sim.area.id, kind: 'shelter' as const, ...at, rot: 1 as const, put: {}, done: false, solid: false, hp: 0 };
+      /** What the player has in hand before and after, what stands there, and the words that belong to the state after. */
+      const steps = [
+        { from: null, to: 'shelter', there: [], says: 'Shelter' },
+        { from: null, to: 'wall', there: [rack], says: 'Something is here' },
+        { from: null, to: 'clear', there: [rack], says: 'Gives back' },
+        { from: 'shelter', to: null, there: [], says: '' },
+        { from: 'wall', to: null, there: [lines], says: 'Shelter' },
+      ] as const;
+      const problems = new Set<string>();
+      let n = 0;
+      let aside = 0;
+      let pushed = 0;
+      for (const wide of [false, true]) {
+        document.body.style.cssText = wide ? 'letter-spacing: 0.06em; font-family: "DejaVu Sans"' : '';
+        for (const step of steps) for (const facing of step.there.length ? [0] : [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+          sim.state.structures = step.there.map((s) => structuredClone(s) as Structure);
+          sim.base.refresh();
+          p.facing = facing;
+          const take = (tool: typeof step.from | typeof step.to) => (tool ? placing.start(sim, tool) : placing.stop());
+          for (const look of looks) for (let i = 0; i < 48; i++) {
+            const turn = (i / 48) * Math.PI * 2;
+            const where = `${wide ? 'wide, ' : ''}${step.from} to ${step.to}, facing ${facing.toFixed(1)}: ${look} at ${Math.round((turn * 180) / Math.PI)} degrees`;
+            clear();
+            document.querySelector('.toasts')!.replaceChildren();
+            // Half of the marks are there first and have to make room for what comes, in the very frame in which it comes.
+            if (i % 2) {
+              take(step.from);
+              window.__frames(1, 1);
+              hud.cue(Math.cos(turn), Math.sin(turn), look);
+              take(step.to);
+              window.__frames(1, 1);
+            } else {
+              take(step.to);
+              window.__frames(1, 1);
+              hud.cue(Math.cos(turn), Math.sin(turn), look);
+              window.__frames(1, 1);
+            }
+            const tag = document.querySelector<HTMLElement>('.tag')!;
+            if (!tag.textContent!.includes(step.says) || tag.hidden === !!step.says) problems.add(`${where}: the words are "${tag.textContent}"`);
+            // Half way through a mark's life, with everything else grown to its size.
+            for (const a of document.getAnimations()) {
+              const of = (a.effect as KeyframeEffect).target!;
+              if (of.closest('.cues')) {
+                a.pause();
+                a.currentTime = 400;
+              } else if (a.effect!.getComputedTiming().endTime !== Infinity) a.finish();
+            }
+            const all = document.querySelectorAll<HTMLElement>('.cues i');
+            if (all.length !== 1) problems.add(`${where}: ${all.length} marks`);
+            const mark = all[0]!;
+            if (getComputedStyle(mark).opacity !== '1') problems.add(`${where} is faint`);
+            const box = mark.getBoundingClientRect();
+            const [cx, cy, half] = [box.left + box.width / 2, box.top + box.height / 2, mark.offsetWidth / 2];
+            const angle = Number.parseFloat(mark.style.getPropertyValue('--turn'));
+            const [px, py] = [cx + Math.cos(angle) * half * Math.SQRT2, cy + Math.sin(angle) * half * Math.SQRT2];
+            const r = { left: Math.min(cx - half, px), right: Math.max(cx + half, px), top: Math.min(cy - half, py), bottom: Math.max(cy + half, py) };
+            if (r.left < inset.left || r.top < inset.top || r.right > innerWidth - inset.right || r.bottom > innerHeight - inset.bottom) problems.add(`${where} leaves the safe area`);
+            if (r.left < innerWidth / 2 + 14 && r.right > innerWidth / 2 - 14 && r.top < innerHeight / 2 + 20 && r.bottom > innerHeight / 2 - 46) problems.add(`${where} covers the player`);
+            for (const el of document.querySelectorAll('.bar, .clock, .need, .tag, .btn, .btn b')) {
+              const b = el.getBoundingClientRect();
+              if (b.width && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom) problems.add(`${where} covers ${el.getAttribute('data-b') ?? el.className}`);
+            }
+            const [dx, dy] = [cx - innerWidth / 2, cy - innerHeight / 2];
+            aside = Math.max(aside, Math.abs(Math.atan2(dx * Math.sin(angle) - dy * Math.cos(angle), dx * Math.cos(angle) + dy * Math.sin(angle))));
+            if (Math.abs(dx) < innerWidth / 2 - 110 && Math.abs(dy) < innerHeight / 2 - 60) pushed++;
+            n++;
+          }
+        }
+      }
+      return { problems: [...problems], n, aside, pushed };
+    }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset, AT] as const);
+    console.log(`${found.n} marks, ${found.pushed} of them well inside the picture, farthest aside ${found.aside.toFixed(2)} radians`);
+    expect(found.problems).toEqual([]);
+    expect(found.n).toBe(2 * 11 * 3 * 48);
+    expect(found.pushed).toBeGreaterThan(0);
+    // It still points the right way when it goes round something.
+    expect(found.aside).toBeLessThan(1.31);
+  });
+}
+
+/** What is wrong with a layout: things that leave the safe area or their box, small or covered targets, small text, overlaps. */
+const faults = (page: Page, root: string, boxes: string, inset: { left: number; right: number; top: number; bottom: number }) =>
+  page.evaluate(([root, boxes, inset]) => {
+    const out: string[] = [];
+    // Buttons grow into their place in real time.
+    for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+    const top = document.querySelector(root)!;
+    const seen = (e: Element) => (e as HTMLElement).checkVisibility({ visibilityProperty: true }) && !e.closest('.readout, .toasts');
+    const list = top.querySelector('.scroll')?.getBoundingClientRect();
+    const away = (e: Element) => {
+      const r = e.closest('.row')?.getBoundingClientRect();
+      return Boolean(r && list && (r.top < list.top - 1 || r.bottom > list.bottom + 1));
+    };
+    const name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
+    const says = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+    const inside = (r: DOMRect, o: { left: number; right: number; top: number; bottom: number }) => r.left >= o.left - 0.6 && r.right <= o.right + 0.6 && r.top >= o.top - 0.6 && r.bottom <= o.bottom + 0.6;
+    const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    const safe = { left: inset.left, right: innerWidth - inset.right, top: inset.top, bottom: innerHeight - inset.bottom };
+    const parts = [...top.querySelectorAll(`button, ${boxes}`)].filter((e) => seen(e) && !away(e));
+    for (const e of parts) if (!inside(e.getBoundingClientRect(), safe)) out.push(`${name(e)} leaves the safe area: ${says(e.getBoundingClientRect())}`);
+    const buttons = parts.filter((e) => e.matches('button'));
+    buttons.forEach((b, i) => {
+      const r = b.getBoundingClientRect();
+      if (r.width < 48 || r.height < 48) out.push(`${name(b)} is ${r.width}x${r.height}`);
+      for (const [dx, dy] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23]] as const) {
+        if (!b.contains(document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy))) out.push(`${name(b)} is covered at ${dx},${dy}`);
+      }
+      for (const o of buttons.slice(i + 1)) if (over(r, o.getBoundingClientRect())) out.push(`${name(b)} overlaps ${name(o)}`);
+    });
+    const tag = document.querySelector<HTMLElement>('.tag')!;
+    if (seen(tag)) for (const b of document.querySelectorAll('.hud .btn, .vitals')) if (seen(b) && over(tag.getBoundingClientRect(), b.getBoundingClientRect())) out.push(`the tag "${name(tag)}" covers ${name(b)}`);
+    const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+    const texts: { text: string; r: DOMRect }[] = [];
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      const e = node.parentElement!;
+      const text = node.textContent!.trim();
+      if (!text || !seen(e) || away(e)) continue;
+      if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`"${text}" is under 16 px`);
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      const box = e.closest(`button, ${boxes}`)?.getBoundingClientRect();
+      if (box && !inside(r, box)) out.push(`"${text}" ${says(r)} leaves its box ${says(box)}`);
+      if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`"${text}" is cut off`);
+      for (const o of texts) if (over(o.r, r) && Math.min(o.r.bottom, r.bottom) - Math.max(o.r.top, r.top) > 4) out.push(`"${o.text}" overlaps "${text}"`);
+      texts.push({ text, r });
+    }
+    return out;
+  }, [root, boxes, inset] as const);
+
+for (const [width, height] of [[740, 360], [915, 412]] as const) {
+  for (const inset of [{ left: 0, right: 0, top: 0, bottom: 0 }, { left: 47, right: 47, top: 0, bottom: 21 }]) {
+    test(`placing, blueprints and storage fit ${width}x${height} with ${inset.left ? 'a notch and home bar' : 'no insets'}`, async ({ page }) => {
+      test.slow();
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+      await page.setViewportSize({ width, height });
+      await start(page);
+      for (const [lefty, wide] of [[false, false], [true, false], [false, true], [true, true]]) {
+        await page.evaluate(([lefty, wide]) => {
+          document.querySelector('.hud')!.classList.toggle('lefty', lefty);
+          document.body.style.cssText = wide ? 'letter-spacing: 0.06em; font-family: "DejaVu Sans"' : '';
+          window.__game.sim.state.structures = [];
+          window.__game.sim.base.refresh();
+        }, [lefty, wide] as const);
+        const how = `${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`;
+        await carry(page, ['wood', 30], ['stone', 30], ['leaves', 30], ['rope', 30], ['satchel', 1], ['spear', 1], ...Array.from({ length: 14 }, (): [ItemId, number] => ['fibre', 30]));
+
+        await button(page, 'bag').tap();
+        await page.locator('[data-tab=build]').tap();
+        const scroll = page.locator('.plans .scroll, .scroll').first();
+        for (let at = 0; at < 1200; at += 200) {
+          await scroll.evaluate((e, at) => void (e.scrollTop = at), at);
+          expect(await faults(page, '.menu', '.panel, .caption', inset), `${how}, blueprints at ${at}`).toEqual([]);
+        }
+        await page.locator('[data-plan=shelter]').tap();
+        await frames(page, 20);
+        for (const facing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+          await face(page, facing);
+          await expect(page.locator('.tag')).toContainText('30/10');
+          expect(await faults(page, '.hud', '.tag', inset), `${how}, placing towards ${facing}`).toEqual([]);
+        }
+        await button(page, 'cancel').tap();
+        await face(page, 0);
+
+        // Full to the last place, with the largest bag, and damaged.
+        await raise(page, 'storage', { hp: 5, box: Array.from({ length: 16 }, () => ({ item: 'wood', n: 30 })) });
+        await frames(page, 10);
+        await press(page, 'action');
+        await frames(page, 30);
+        await page.mouse.up();
+        await expect(page.locator('[data-side=bag] button')).toHaveCount(20);
+        expect(await faults(page, '.menu', '.hold', inset), `${how}, storage`).toEqual([]);
+        await page.locator('[data-side=bag] button').first().tap();
+        await expect(page.locator('[data-side=box] p')).toHaveText('The box is full');
+        expect(await faults(page, '.menu', '.hold', inset), `${how}, storage says that it is full`).toEqual([]);
+        await page.evaluate(() => void window.__game.sim.state.structures[0]!.box!.pop());
+        await page.locator('[data-side=bag] [data-item=satchel]').tap();
+        await expect(page.locator('[data-side=bag] p')).toHaveText('5 would fall out without it');
+        expect(await faults(page, '.menu', '.hold', inset), `${how}, storage keeps the satchel out`).toEqual([]);
+        await does(page, 'close').tap();
+        await frames(page, 20);
+
+        await button(page, 'bag').tap();
+        await page.locator('[data-tab=build]').tap();
+        await does(page, 'clear').tap();
+        await frames(page, 20);
+        await expect(page.locator('.tag')).toHaveText('Gives back4 and 15 stacks');
+        expect(await faults(page, '.hud', '.tag', inset), `${how}, taking down`).toEqual([]);
+        // The most different things that one piece can give back.
+        await page.evaluate(() => {
+          const { sim } = window.__game;
+          sim.state.structures = [];
+          sim.base.refresh();
+        });
+        await raise(page, 'dryingRack', { hung: [-1e6, 1e6] });
+        await expect(page.locator('.tag span')).toHaveCount(3);
+        expect(await faults(page, '.hud', '.tag', inset), `${how}, taking down a full rack`).toEqual([]);
+        await button(page, 'cancel').tap();
+        await frames(page, 20);
+      }
+    });
+  }
+}

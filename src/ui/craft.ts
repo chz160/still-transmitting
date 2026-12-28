@@ -8,12 +8,13 @@ import { make } from './hud.ts';
 import { icon, itemIcon } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
 import { firstChoice, inOrder, justCarry, STATIONS, whyNot, worthMaking } from './recipes.ts';
+import { Roll } from './roll.ts';
 
 /** Holding the button makes one at once, the next after the first wait, and then one after each of the shorter ones. In ms. */
 const HOLD = { first: 450, then: 170 };
 
 /** A small jump, to show that something happened here. */
-function nudge(el: Element, frames: Keyframe[], duration: number): void {
+export function nudge(el: Element, frames: Keyframe[], duration: number): void {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(frames, { duration, easing: 'ease-out' });
 }
 
@@ -22,9 +23,10 @@ export class CraftTab implements Tab {
   readonly id = 'craft';
   readonly label = 'Craft';
   readonly icon = 'craft';
-  readonly list = make(`<div class="roll"><div class="scroll"></div><div class="more">${icon('down')}</div><div class="track"><i></i></div></div>`);
+  private roll = new Roll();
+  readonly list = this.roll.root;
   readonly panel = make(`<div class="about"><div class="recipe"></div><div class="acts"><button class="go" data-do="make">${icon('craft')}Make</button></div></div>`);
-  private scroller = this.list.querySelector<HTMLElement>('.scroll')!;
+  private scroller = this.roll.scroller;
   private recipe = this.panel.querySelector<HTMLElement>('.recipe')!;
   private button = this.panel.querySelector<HTMLElement>('[data-do=make]')!;
   private rows = new Map<RecipeId, HTMLElement>();
@@ -36,7 +38,6 @@ export class CraftTab implements Tab {
 
   constructor(private shell: Shell) {
     for (const id of RECIPE_IDS) this.rows.set(id, make(`<button class="row" data-recipe="${id}"></button>`));
-    this.scroller.addEventListener('scroll', () => this.mark(), { passive: true });
     // Acts on the press and not on the release, and must not count again when the menu sees the release.
     this.button.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -69,7 +70,7 @@ export class CraftTab implements Tab {
   /** The panel tells about the chosen recipe, so it must be seen in the list too: whole, and not under the fade at the end. */
   private showChosen(): void {
     this.rows.get(this.chosen!)!.scrollIntoView({ block: 'nearest' });
-    this.mark();
+    this.roll.mark();
   }
 
   begin(): void {
@@ -207,13 +208,5 @@ export class CraftTab implements Tab {
     shell.sound('tap');
     this.update();
     if (b.dataset.recipe) this.showChosen();
-  }
-
-  /** Shows how far the list goes on. Phones hide their own scroll bars. */
-  private mark(): void {
-    const { scrollTop, clientHeight, scrollHeight } = this.scroller;
-    this.list.classList.toggle('below', scrollTop + clientHeight < scrollHeight - 8);
-    this.list.style.setProperty('--part', `${clientHeight / scrollHeight}`);
-    this.list.style.setProperty('--from', `${scrollTop / scrollHeight}`);
   }
 }

@@ -37,22 +37,26 @@ bot ───────────────┘                            
   a cache that structures fill. There may be any number of them: `LampMaps` (`render/lighting.ts`) draws them all into two small maps of the
   ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
 - **Sight** (`sees` in `systems/light.ts`): the one answer to whether the player sees somebody at a point: enough light, or near enough (`inSight`),
-  and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge and the marks all ask it, so none gives away
-  what another hides. Animals (#26) need nothing but a position. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
+  and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge, the marks and the outline that makes room
+  for a fight (`hardPressed`) all ask it, so none gives away what another hides. Animals (#26) need nothing but a position. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
   Only the picture softens the answer: `ActorView.show` bridges short gaps and fades, and `engine.shows(id)` says what it came to.
   Walls, gates and roofs take part through `sim.base.tall` and `sim.base.pinched`, which arrows ask too. `seesPlace` (`systems/structures.ts`) is
   the same question about a place where a tall piece may stand, which hides its own middle: any side of it will do.
+  What is only marked out or not finished hides nobody and gives no light. A piece that is being taken down does both until it is gone, and
+  the outline (`engine.outline`) is only a drawing: nothing asks it.
   Landmarks take part by the letters of their plan (`Area.solid`): `#` hides, `o` is looked over. `tests/unit/landmark-sight.test.ts` compares that with
   the blocks that are drawn, so run it after every change to a plan or a model.
 - **Cover from the camera** (`render/cover.ts`): the camera stands elsewhere than the player, so a tree, a slope or a wall can cover on the screen what the
   player has in plain view. `engine.covered` answers that for the marks. Whatever new thing is tall enough to cover a person has to be handed to it, as
   `PropsView.tall` and `StructuresView.tall` do, and its outline made while models are warmed up. Landmarks are too large and too open for an outline:
-  `LandmarksView.tall` hands over their blocks. Dead trees and reeds are left out, because one sees a body through them. `engine.buried` asks about the ground alone, for the
+  `LandmarksView.tall` hands over their blocks.
+  The lines of a piece that is only marked out are too low to count, and one that is begun counts as far up as it has come. Dead trees and reeds are left out, because one sees a body through them. `engine.buried` asks about the ground alone, for the
   health bar.
 - **Cues** (`data/cues.ts`): every sound has an entry in `SOUND_CUES`, either the look of its mark or what says the same on the screen. A sound
   without one does not compile. Those with `far` get a mark even in plain view when they are some way off. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). The one exception are those who wake a sleeper: `Game.start` marks them however far off they are, for 4 seconds. An event is taken for somebody
-  else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. `audio/signs.ts`
-  finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
+  else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. The marks make room for the bars, messages, buttons and the words at the outline (`TAKEN` in
+  `ui/marks.ts`). Whatever moves or changes one of these sets `marks.stale`, before `Hud.update` in the same frame. A button may not grow into its place, only the
+  picture on it: the marks measure it as soon as it is there. `audio/signs.ts` finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
@@ -60,8 +64,13 @@ bot ───────────────┘                            
 - **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
   near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
   and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
-- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things and `ui/craft.ts` for recipes. A tab gives a list and a panel, reads the
-  sim and only acts through `Shell.send`. The map (`ui/map.ts`) is the third. Blueprints are one more entry in `Menu.tabs`, with a word on its button as short as "Build". What the list says and its order are in `ui/recipes.ts`.
+- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things, `ui/craft.ts` for recipes, `ui/blueprints.ts` for what can be built and `ui/map.ts` for the map. A tab
+  gives a list and a panel, reads the sim and only acts through `Shell.send`. `ui/roll.ts` is the list that scrolls. What the recipes say and their order are in
+  `ui/recipes.ts`. The page of a storage box (`ui/box.ts`) is a page of its own that uses the same link to the game.
+- **Placing and taking down** (`ui/placing.ts`, numbers in `PLACING` in `data/structures.ts`) is a small machine without any DOM, so it is tested headless. `main.ts` asks
+  it before each tick what the thumb wants (`step` gives a command or nothing) and lets it aim after the tick, so a press does what the outline showed.
+  `hardPressed` decides when it makes room for a fight: for one that is coming, and for one that is near and seen. `ui/tag.ts` has the words that stand next to the outline: a new `PlaceProblem` needs a text there. The
+  outline is drawn by `render/ghost.ts` from `engine.outline`, over everything else and with its own light. None of this is in the save.
 - **Items without a source yet** are listed in `AWAITED` (`data/recipes.ts`) with the issue that brings one. A test fails if an item has neither or both.
   It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
@@ -69,7 +78,8 @@ bot ───────────────┘                            
 - **Structures** (`systems/structures.ts`, numbers in `data/structures.ts`) are plain records in `state.structures`; whatever runs in them is kept as ticks, so
   skipping time needs no extra work. `sim.base` answers what stands on a tile and fills `sim.lamps`, `sim.stations` and `sim.breakables`. It is rebuilt from the state: call
   `sim.base.refresh()` after changing `state.structures` by hand. `canPlace` only reads and says yes or why not, for screens, bot and command alike.
-  `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `stash`, `fetch`. The event `openBox` asks for the screen of a box.
+  `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `mend`, `stash`, `fetch`. The event `openBox` asks for the screen of a box.
+  How a piece looks in each stage and state is in `render/models/structures.ts`, which also gives the blueprints their pictures (`ui/pictures.ts`).
   For attackers: `breakable` lists the pieces, `hurtStructure` does damage.
 - **Sleep** (`systems/sleep.ts`, numbers in `data/sleep.ts`): the button at a finished shelter is the work `sleep`. When the player has lain down, `sleep` lets the
   whole night pass inside one tick, in steps of a second: structures, needs at 60%, and perhaps attackers. What runs by the clock needs nothing more.

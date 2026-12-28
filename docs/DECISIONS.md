@@ -178,7 +178,21 @@ Small choices made without asking. Newest last.
   a trail: every wall can be taken down from both sides, so no way is ever shut for good, and a rule against walling in a place would be hard to explain.
 - **Landmarks cannot be built on, but the floors inside them can.** The cabin is meant to be lived in.
 - **The name of a landmark is not shown once the player has run on** (12 m, which is out of the picture). It is on the map all the same.
-- **The tab for blueprints will say "Build".** A longer word does not fit on the rail beside the notch of a small phone, and a wider rail would shrink the bag.
+- **The tab for blueprints says "Build".** A longer word does not fit on the rail beside the notch of a small phone, and a wider rail would shrink the bag.
+- **Marking out ends after one piece, except for walls, stone walls and spike traps**, which are built in rows. For those the button may stay down while the player
+  walks, and lays one after the other.
+- **Placing makes room for a fight.** As soon as a Kept in a fight is within 8 m, or any that can be seen within 5 m, dodge, quick item and bag are back and the
+  outline is gone. The piece stays in hand and returns after 2.5 quiet seconds. A Kept that is not attacking and hidden, be it by the dark, a wall, a trunk or a landmark, is not given away by this.
+  It gets its mark at the edge of the screen like at any other time.
+- **Buttons that have just changed under a thumb wait half a second**, except Dodge, so that a tap for one never does the work of the other.
+- **Turning right after a wall is for the next one.** The words stay "Walk on for the next", because nothing has gone wrong.
+- **Taking down is a tool of its own**, behind a button in the Build tab, and never on the large button. Empty lines on the ground go at a tap, a piece with materials in it
+  after half a second, a finished one after a second. A thumb that stays down does not go on to the next piece.
+- **A damaged storage box opens before it is repaired.** Otherwise whoever carries wood could not get at their things. Its page has the button for the repair.
+- **The satchel does not go into a box while more is carried than fits without it.** The page says how many would fall out. Otherwise they would lie on the ground
+  behind the page. In the bag page it can still be dropped, which says the same afterwards.
+- **What cannot be placed is crossed out and striped**, with a broken frame, a cross on the button and the reason in words, so that it does not hang on the colour.
+- **The pictures of the blueprints are drawn from the models**, so they can never show something else than what will stand there.
 - **Coming back shows the pause page with the game behind it**, not the title. One tap goes on. A new game needs a second tap, because it takes the place of the old one.
 - **Whoever was never here can press Play at once.** Only if a game was played in this browser does the title wait for the database, which can take seconds.
 - **A page that is going away writes to localStorage as well.** IndexedDB answers later, and a phone may not wait for that. localStorage is small and holds up

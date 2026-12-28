@@ -16,7 +16,12 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
-- The game saves by itself, also what was done in the bag, and comes back paused where it was left, after the phone has closed the page too. What is known of the
+- Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
+  puts the materials in and repairs. The outline gives way to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
+  as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
+  keep them out, and walls stop feet, sight, blows and arrows.
+- Sleep: from dusk on, the button at a finished shelter lets the night pass, and a page tells the news of it.
+- The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
@@ -25,25 +30,21 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   covers on the screen has its mark. By day a Watcher at its post can be seen nearly all the time, also in the thick of the Pinewood.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
-yet (#14), and what needs hide or meat (until #26). The craft tab already works with the real pieces.
-
-**In the simulation, drawn and tested on both maps, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
-repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
-blows and arrows. Blows against them are heard and marked, also when nobody can be seen. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
-Sleeping in a shelter works with the button too, but there is no shelter to reach before #14. Nobody attacks sleepers until attention exists (#18), and a night
-that is slept through brings none of those who come by region and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
+**In the simulation and tested, but out of a player's reach:** what needs hide or meat (until #26). At night Breakers leave alone what stands in the light of a
+fire, until raids exist (#21). Nobody attacks sleepers until attention exists (#18), and a night that is slept through brings none of those who come by region
+and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
+Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
 On the island, seeds 1 to 20, when #16 was finished. The numbers are about the bot and say nothing about fun. The last three are means:
 
 | | lived | health lost to blows | Kept put down | nights slept |
 |---|---:|---:|---:|---:|
 | careful | 20 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 7 | 3.0 | 0 |
-| careless | 20 | 40 | 4.3 | 1.8 |
+| wakeful: careful, but never sleeps | 20 | 2 | 2.6 | 0 |
+| careless | 19 | 47 | 4.3 | 1.6 |
 
 - **Nothing threatens a careful bot in the first three days.** Watchers leave when it walks up to them, and whoever sleeps skips the night, because nobody
   attacks sleepers until #18. Look at this again with #18 and #21, and for the balance (#40).
@@ -55,7 +56,7 @@ On the island, seeds 1 to 20, when #16 was finished. The numbers are about the b
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Controls for building (#14).
+The playtest of milestone 2 (#45), then milestone 3 with attention, stages and raids (#18).
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -67,6 +68,12 @@ Controls for building (#14).
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
+- Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
+- Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?
+- A wall marked out by mistake has to be taken down through the bag. Does that happen, and is it a nuisance?
+- Does the game hang for a moment when the Build tab is opened for the first time? It draws the twelve pictures then.
+- The storage box: did you always know which side is the bag?
 - The island: can you tell at a glance which region you are in, do you find your way back, and is any walk too long or too empty?
 - The beacon's glow at the edge of the screen at night: does it help, or does it distract?
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
@@ -84,7 +91,7 @@ Controls for building (#14).
 - With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
   health. Is that a fair price, or should it fail more often?
 - After a phone call, or closing the browser and coming back: is everything as you left it?
-- Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance? (Needs #14.)
+- Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance?
 
 ## How to work here
 - One worktree and branch per issue. When approved branches overlap, merge them into one another in merge order, let CI and a different
