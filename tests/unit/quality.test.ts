@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../../src/sim/rng.ts';
+import { Pace } from '../../src/render/pace.ts';
 import { AutoQuality, LEVELS } from '../../src/render/quality.ts';
 
 interface Phone {
@@ -290,5 +291,106 @@ describe('a phone that can only do 30', () => {
     const run = new Run({ hz: 60, gpu: [42, 50, 60, 80] }).for(600);
     expect(run.level).toBe('lowest');
     expect(run.changes).toHaveLength(2);
+  });
+});
+
+/** A phone with the cap on: the browser calls at every refresh that finds it idle, and the quality hears only of the calls that got a picture. */
+class CappedRun {
+  readonly quality = new AutoQuality();
+  readonly pace = new Pace();
+  readonly changes: Change[] = [];
+  private n = 0;
+  private last = 0;
+  private gpuDone = 0;
+  private rng = Rng.seeded(5);
+  private recent: number[] = [];
+
+  constructor(public phone: Phone, capped = true) {
+    this.pace.capped = capped;
+  }
+
+  for(seconds: number): this {
+    const end = this.now + seconds * 1000;
+    while (this.now < end) {
+      const { hz, gpu, work, load } = this.phone;
+      const refresh = 1000 / hz;
+      const t = this.now;
+      this.n++;
+      if (!this.pace.draws(t + this.rng.range(-0.3, 0.3))) continue;
+      const k = (load?.(t / 1000) ?? 1) * this.rng.range(0.95, 1.05);
+      const js = (work?.[this.quality.level] ?? 4) * k;
+      this.gpuDone = Math.max(this.gpuDone, t + js) + gpu[this.quality.level]! * k;
+      // One finished picture may wait for the screen. With more, the browser holds the next call back.
+      this.n = Math.max(this.n, Math.ceil(Math.max(t + js, this.gpuDone - refresh) / refresh));
+      this.recent.push(t - this.last);
+      if (this.recent.length > 60) this.recent.shift();
+      if (this.quality.frame(t - this.last, js, this.pace.step)) this.changes.push({ at: t / 1000, level: this.quality.level });
+      this.last = t;
+    }
+    return this;
+  }
+
+  private get now(): number {
+    return (this.n * 1000) / this.phone.hz;
+  }
+
+  get level(): string {
+    return LEVELS[this.quality.level]!.name;
+  }
+
+  get fps(): number {
+    return 1000 / (this.recent.reduce((a, b) => a + b, 0) / this.recent.length);
+  }
+}
+
+describe('with the cap', () => {
+  for (const [hz, fps] of [[60, 60], [90, 45], [120, 60], [144, 48], [165, 55]] as const) {
+    it(`a phone with room to spare still reaches the highest level at ${hz} Hz, where the cap leads to ${fps} fps`, () => {
+      const run = new CappedRun({ hz, gpu: [2, 3, 4, 6] }).for(30);
+      expect(run.level).toBe('high');
+      run.for(1200);
+      expect(run.changes).toHaveLength(1);
+      expect(run.quality.aim).toBe(60);
+      expect(run.fps).toBeCloseTo(fps, 0);
+    });
+
+    it(`a slow phone still drops at ${hz} Hz`, () => {
+      const run = new CappedRun({ hz, gpu: [6, 11, 30, 45] }).for(8);
+      expect(run.level).toBe('low');
+      run.for(1800);
+      expect(run.quality.aim).toBe(60);
+      expect(run.fps).toBeCloseTo(fps, 0);
+      expect(run.changes.length).toBeLessThanOrEqual(9);
+    });
+
+    it(`heat still lowers the picture at ${hz} Hz, and cooling down brings it back`, () => {
+      const run = new CappedRun({ hz, gpu: [4, 6, 9, 13], load: (s) => (s > 300 && s < 600 ? 2.6 : 1) }).for(300);
+      expect(run.level).toBe('high');
+      run.for(30);
+      expect(run.quality.level).toBeLessThan(3);
+      run.for(700);
+      expect(run.level).toBe('high');
+    });
+  }
+
+  it('work that fills a whole refresh at 90 Hz is not late, because the cap leaves two for it', () => {
+    let heavy = 5;
+    const phone: Phone = { hz: 90, gpu: [2, 2, 2, 2], get work() { return [heavy, heavy, heavy, heavy]; } };
+    const run = new CappedRun(phone).for(3);
+    heavy = 14;
+    run.for(300);
+    expect(run.changes).toEqual([]);
+    expect(run.quality.aim).toBe(60);
+    expect(run.fps).toBeCloseTo(45, 0);
+  });
+
+  it('a phone that can only do 30 is still held there, and climbs back to more', () => {
+    for (const hz of [60, 90, 120]) {
+      const run = new CappedRun({ hz, gpu: [26, 27, 28, 29], load: (s) => (s < 100 ? 1 : 0.2) }).for(95);
+      expect(run.quality.aim, `${hz} Hz`).toBe(30);
+      run.for(400);
+      expect(run.quality.aim, `${hz} Hz`).toBe(60);
+      expect(run.level, `${hz} Hz`).toBe('high');
+    }
   });
 });
