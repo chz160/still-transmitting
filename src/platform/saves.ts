@@ -1,5 +1,8 @@
 import { isSaved, MOST, openSave, SAVE_VERSION, seal, type Saved } from '../sim/save.ts';
 import type { GameState } from '../sim/types.ts';
+import { NAME } from './place.ts';
+
+export { NAME };
 
 /** Keeps the game in the browser. What a save looks like is up to `sim/save.ts`. This is about getting it onto the phone and back in one piece. */
 
@@ -14,8 +17,6 @@ export interface Shelf {
   write(saved: Saved, choose: (there: unknown[]) => number | null): Promise<boolean>;
 }
 
-/** Of the database, and in front of every key in localStorage. */
-export const NAME = 'still-transmitting';
 const SLOTS = [0, 1];
 /** How long the browser may take to answer, in ms. Some never do. */
 const PATIENCE = 8000;
@@ -319,15 +320,6 @@ export class Saves {
     for (const shelf of [this.main, this.quick].filter((o) => !this.unread.has(o))) {
       const there = await shelf.read().catch(() => []);
       if (there.some((o) => isSaved(o) && !this.bad.get(shelf)?.has(o.n) && o.by !== this.by && (this.wrote ? o.n >= this.n : o.n > this.n))) this.tell('taken');
-    }
-  }
-
-  /** Whether a game was ever played here, as far as that can be told at once. Null if the browser does not say. */
-  played(): boolean | null {
-    try {
-      return localStorage.getItem(`${this.name}/open`) !== null;
-    } catch {
-      return null;
     }
   }
 

@@ -3,7 +3,7 @@ import { BEACON } from '../data/beacon.ts';
 import { heightAt, type Area, type Place } from '../sim/world/area.ts';
 import { toPlace } from '../sim/world/island.ts';
 import type { Bulk } from './cover.ts';
-import { isBuilt, LANDMARK_BLOCK, landmarkGeometry, landmarkModel, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
+import { LANDMARK_BLOCK, landmarkGeometry, landmarkModel, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
 import { castPart } from './voxel.ts';
 
 /** How brightly the beacon shines at a moment, 0 to 1. It swells and fades rather than switching. */
@@ -46,10 +46,9 @@ export class LandmarksView {
   readonly group = new Group();
   private shown = new Map<string, Mesh>();
   private area: Area | null = null;
-  private toWarm: Place[] = [];
   /** Not lit and not hidden by the night, or nobody could steer by them. */
-  private lampMat = new MeshBasicMaterial({ color: BEACON.color });
-  private haloMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false });
+  private lampMat = new MeshBasicMaterial({ name: 'beacon lamp', color: BEACON.color });
+  private haloMat = new MeshBasicMaterial({ name: 'beacon glow', vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false });
   private lamps = new Group();
   private halos: Mesh[] = [];
 
@@ -74,7 +73,6 @@ export class LandmarksView {
   update(area: Area, x: number, y: number, radius: number, camera: Camera, dark: number, seconds: number): void {
     if (area !== this.area) {
       this.area = area;
-      this.toWarm = [...area.places];
       for (const m of this.shown.values()) this.group.remove(m);
       this.shown.clear();
     }
@@ -91,9 +89,6 @@ export class LandmarksView {
       if (!mesh) this.shown.set(p.id, this.raise(p, floor));
       if (p.id === 'mast') this.light(p, floor, camera, dark, beaconAt(seconds));
     }
-    // A large one takes a few frames' worth of time to build, so that happens long before the player gets there, one a frame.
-    const next = this.toWarm.pop();
-    if (next && !isBuilt(next.id)) landmarkGeometry(next.id);
   }
 
   private raise(p: Place, floor: number): Mesh {

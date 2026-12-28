@@ -12,13 +12,14 @@ test('opens, plays and draws without errors', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Still Transmitting' })).toBeVisible();
   await expect(page.getByRole('meter', { name: 'Health' })).toBeHidden();
 
+  // CI may draw nothing for over 20 s while it prepares the shaders.
+  const slow = { timeout: 60_000 };
   await page.getByRole('button', { name: 'Play' }).tap();
-  await expect(page.getByRole('heading', { name: 'Still Transmitting' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Still Transmitting' })).toBeHidden(slow);
   await expect(page.getByRole('meter', { name: 'Health' })).toBeVisible();
   for (const name of ['Dodge', 'Bag', 'Turn camera', 'Pause']) await expect(page.getByRole('button', { name })).toBeVisible();
 
-  // The world is running and there is something on the canvas. CI may draw nothing for over 20 s while it prepares the shaders.
-  const slow = { timeout: 60_000 };
+  // The world is running and there is something on the canvas.
   const tick = () => page.evaluate(() => (window as any).__game.sim.state.tick as number); // eslint-disable-line @typescript-eslint/no-explicit-any
   const before = await tick();
   await expect.poll(tick, slow).toBeGreaterThan(before);

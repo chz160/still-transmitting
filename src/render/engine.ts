@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
-  Vector3, WebGLRenderer, type RenderTarget, type Texture,
+  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
+  Vector3, WebGLRenderer, type Object3D, type RenderTarget, type Texture,
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
@@ -24,7 +24,9 @@ import { GhostView, type GhostLook } from './ghost.ts';
 import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
+import { ModelQueue } from './models/queue.ts';
 import { dropGeometry } from './models/tools.ts';
+import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
 import { TracesView } from './traces.ts';
@@ -93,7 +95,11 @@ export class Engine {
   /** The screen does not show the present scene, size or quality yet. While the game is paused, it draws only when this is set. */
   stale = true;
   onLost: () => void = () => {};
+  /** There is a picture again. */
   onBack: () => void = () => {};
+  private returning = false;
+  /** The world is ready for the first picture, but its programs are not. */
+  private laid = false;
   /** A felled tree has just hit the ground in the picture, so its thud can come at the same moment. */
   onTreeDown: (x: number, y: number) => void = () => {};
   private samples = 0;
@@ -139,6 +145,8 @@ export class Engine {
   /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
   private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
+  readonly programs: Programs;
+  readonly models = new ModelQueue();
   private land = (x: number, y: number, z: number, dx: number, dz: number) => {
     for (let i = 1; i < 4; i++) this.particles.burst(x + dx * i, y + 0.2, z + dz * i, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
     this.nudge(dx * 0.4, dz * 0.4, 0.3);
@@ -157,6 +165,7 @@ export class Engine {
     cam.right = cam.top = 15;
     cam.near = 1;
     cam.far = 70;
+    this.programs = new Programs(this.scene, this.camera, this.sun, this.looks());
     try {
       this.renderer = this.open(canvas);
       this.readSamples();
@@ -165,7 +174,66 @@ export class Engine {
       console.error(e);
       this.lost = true;
     }
-    if (!this.lost) this.fit();
+    if (this.lost) return;
+    this.fit();
+    this.programs.restart(this.level.shadow > 0);
+  }
+
+  /**
+   * One of each thing that can be drawn, for building its graphics program ahead of time. What is in the scene from the start is in here by itself, hidden
+   * or not. Whatever is only added to the scene later needs an example here.
+   */
+  private looks(): Looks {
+    const all: Mesh[] = [];
+    const seen = new Set<Object3D>();
+    this.scene.traverse((o) => o instanceof Mesh && all.push(o));
+    this.scene.traverseVisible((o) => seen.add(o));
+    const b = block();
+    const first = [
+      ...all.filter((o) => seen.has(o)),
+      ...this.terrain.looks,
+      // Trees and all that is built, and what lies on the ground: a `Batch` with one material or the other.
+      new InstancedMesh(b, this.mat, 1), new InstancedMesh(b, this.plain, 1),
+      // Landmarks, loose things and falling trees, and what is in the player's hand.
+      new Mesh(b, this.mat), new Mesh(b, this.plain),
+    ];
+    // The Kept and the animals. One that lights up has a material of its own but the same program.
+    const later = [...all.filter((o) => !seen.has(o)), new SkinnedMesh(b, this.figures), new Mesh(arrowShape, arrowMaterial)];
+    return { first, later };
+  }
+
+  /** Whether nothing more has to be built to draw anything in the game. Play starts then. */
+  get ready(): boolean {
+    return !this.lost && this.programs.ready;
+  }
+
+  /** The browser is building programs by itself, so this is the time for other work. */
+  get waiting(): boolean {
+    return this.lost || this.programs.waiting;
+  }
+
+  /** Whether the models are made as well. */
+  get prepared(): boolean {
+    return this.ready && this.models.done;
+  }
+
+  /** Gets on with what will be needed later, for about so many ms, but by one step at least. With `hurry` somebody waits for all of it. */
+  prepare(ms: number, hurry = false): void {
+    if (this.lost) return;
+    if (hurry) this.programs.hurry();
+    const end = performance.now() + ms;
+    const { waiting } = this.programs;
+    // Models are made while the browser is busy with the programs.
+    do {
+      if (!this.programs.step(this.renderer) && !this.models.step()) return;
+      // The browser has them all now. To ask for the first one at once would be to wait for it.
+      if (waiting !== this.programs.waiting) return;
+    } while (performance.now() < end);
+  }
+
+  /** Builds all programs that are still missing, however long it takes. */
+  finish(): void {
+    if (!this.lost) this.programs.finish(this.renderer);
   }
 
   /** Throws if the browser refuses a context. */
@@ -192,7 +260,11 @@ export class Engine {
     this.canvas.style.visibility = '';
     this.readSamples();
     this.applyQuality();
-    this.onBack();
+    this.programs.restart(this.level.shadow > 0);
+    // Anything may be in this picture, not only what is behind the title.
+    this.programs.hurry();
+    this.returning = true;
+    this.laid = false;
   }
 
   /**
@@ -286,6 +358,7 @@ export class Engine {
       this.sun.shadow.map = null;
     }
     if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+    this.programs.settle(this.renderer);
     this.props.density = q.decor;
     this.particles.amount = q.particles;
     this.dirty = true;
@@ -470,6 +543,8 @@ export class Engine {
     const sim = this.sim;
     if (!sim || this.lost) return;
     if (this.unfit) this.fit();
+    // The world is laid out once, while the browser builds the programs for its first picture.
+    if (!this.programs.drawable && (this.laid || !this.programs.waiting)) return;
     this.time += dt;
     const p = sim.state.player;
     const a = sim.area;
@@ -499,6 +574,7 @@ export class Engine {
     this.camera.lookAt(fx, this.focus.y, fz);
     this.camera.updateMatrixWorld();
 
+    this.models.enter(a);
     const changed = this.terrain.update(a, p.x, p.y, q.view);
     if (changed || this.dirty || sim.state.tick > this.refillAt) {
       this.props.refill(sim, a, p.x, p.y, q.view);
@@ -531,7 +607,14 @@ export class Engine {
     this.light(at, dt);
 
     this.renderer.info.reset();
+    this.laid = !this.programs.drawable;
+    if (this.laid) return;
     this.renderer.render(this.scene, this.camera);
+    if (this.returning) {
+      this.returning = false;
+      this.onBack();
+    }
+    if (__PREVIEW__) this.programs.watch(this.renderer);
     // Ground arrives one piece a frame, so a paused game goes on drawing until it is all there.
     this.stale = this.terrain.waiting;
     const info = this.renderer.info;
@@ -763,4 +846,4 @@ const INK = new Color(0x1c2624);
 const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
 const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
-const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });
+const arrowMaterial = new MeshBasicMaterial({ name: 'arrow', color: 0xd9c9a0 });

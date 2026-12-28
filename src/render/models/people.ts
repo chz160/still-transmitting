@@ -193,3 +193,5 @@ const SAILOR: Outfit = { ...KEPT_OUTFIT.watcher, coat: 0xa8924a, coatTrim: 0x6f6
 
 /** Who this one used to be. Goes by its id, so that it looks the same after a reload. */
 export const outfitOf = (type: KeptType, id = 0): Outfit => (type === 'watcher' && id % 3 === 2 ? SAILOR : KEPT_OUTFIT[type]);
+/** All that `outfitOf` can say. */
+export const KEPT_OUTFITS: readonly Outfit[] = [...Object.values(KEPT_OUTFIT), SAILOR];

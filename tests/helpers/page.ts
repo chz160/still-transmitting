@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { Engine } from '../../src/render/engine.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { Hud } from '../../src/ui/hud.ts';
@@ -28,13 +28,20 @@ export interface GlTally {
 
 /**
  * Lets the test decide when frames happen, so that it is as fast as the machine allows and the same every time. Drawing in software can take
- * more than a second a frame on a busy CI machine. Must run before the game does.
+ * more than a second a frame on a busy CI machine. Must run before the game does. With `wait`, opening a page also waits for the game.
  */
-export async function holdFrames(page: Page): Promise<void> {
+export async function holdFrames(page: Page, wait = true): Promise<void> {
   await page.addInitScript(() => {
     let waiting: FrameRequestCallback[] = [];
     let now = 0;
-    window.requestAnimationFrame = (f) => waiting.push(f);
+    // The first one only waits for the title to be painted. The game is built after it.
+    const real = window.requestAnimationFrame.bind(window);
+    let first = true;
+    window.requestAnimationFrame = (f) => {
+      if (!first) return waiting.push(f);
+      first = false;
+      return real(f);
+    };
     Object.assign(window, {
       __frames: (n: number, ms = 33) => {
         for (let i = 0; i < n; i++) {
@@ -45,6 +52,45 @@ export async function holdFrames(page: Page): Promise<void> {
         }
       },
     });
+  });
+  if (wait) waitForGame(page);
+  // Every test in which something new is drawn checks that it was prepared, without having to know about that.
+  page.on('console', (m) => expect.soft(m.text()).not.toContain('A graphics program was built in the middle of play'));
+}
+
+/**
+ * Opening a page then waits until the game has been built and is ready to be played, as a player would. The title is on the screen well before that,
+ * which start.spec.ts is about.
+ */
+export function waitForGame(page: Page): void {
+  for (const how of ['goto', 'reload'] as const) {
+    const real = page[how].bind(page) as (...a: unknown[]) => ReturnType<Page['goto']>;
+    page[how] = async (...a: unknown[]) => {
+      const answer = await real(...a);
+      await gameThere(page);
+      return answer;
+    };
+  }
+}
+
+export async function gameThere(page: Page): Promise<void> {
+  // Not once a frame, because the test may hold those. A game that cannot be loaded will not come.
+  await page.waitForFunction(() => '__game' in window || window.early.failed, null, { polling: 50 });
+  await page.evaluate(() => (window as unknown as Partial<TestWindow>).__game?.engine.finish());
+}
+
+/** Until everything is built again after the browser gave the graphics context back, and there is a picture. For a page whose frames are held. */
+export async function pictureBack(page: Page): Promise<void> {
+  await page.waitForFunction(() => !(window as unknown as TestWindow).__game.engine.lost, null, { polling: 50 });
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow;
+    w.__game.engine.finish();
+    // A paused game draws it only once, so this has to be a real one.
+    const gl = w.__gl as GlTally | undefined;
+    const skip = gl?.skip ?? false;
+    if (gl) gl.skip = false;
+    w.__frames(1, 0);
+    if (gl) gl.skip = skip;
   });
 }
 

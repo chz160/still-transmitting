@@ -3,6 +3,7 @@ import { G, SEA, type Area } from '../sim/world/area.ts';
 import { hash2, noise2 } from '../sim/world/noise.ts';
 import { blockMaterial, patch } from './lighting.ts';
 import { GROUND, WATER } from './palette.ts';
+import { block } from './prepare.ts';
 import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } from './voxel.ts';
 
 export const CHUNK = 16;
@@ -210,7 +211,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
 
 /** Water uses the `glow` attribute as nearness to land and turns it into moving foam. */
 function waterMaterial(): MeshLambertMaterial {
-  const mat = patch(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }), 'none');
+  const mat = patch(new MeshLambertMaterial({ name: 'water', vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false }), 'none');
   const compile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
@@ -270,6 +271,11 @@ export class TerrainView {
     this.floor.matrixAutoUpdate = false;
     this.floor.renderOrder = GROUND_ORDER + 1;
     this.group.add(this.floor);
+  }
+
+  /** One of each that comes and goes with the ground, for getting ready. */
+  get looks(): Mesh[] {
+    return [this.mat, this.water].map((m) => new Mesh(block(), m));
   }
 
   /**

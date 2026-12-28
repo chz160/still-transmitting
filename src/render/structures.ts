@@ -4,7 +4,7 @@ import type { Sim } from '../sim/sim.ts';
 import { buildStage, burning, damageState, footprint, gateOpen, middleOf } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
-import { outlineOf, type Standing } from './cover.ts';
+import type { Standing } from './cover.ts';
 import type { Outlined } from './marker.ts';
 import { flameGeometry, structureGeometry, type Look } from './models/structures.ts';
 import { Batch, type View } from './props.ts';
@@ -33,6 +33,14 @@ const isWhole = (s: Structure) => s.done && damageState(s) === 0;
 /** Whether it burns does not change the model, only the flame on it. */
 const lookOf = (code: number): Look => ({ kind: STRUCTURE_IDS[Math.floor(code / 100)]!, stage: Math.floor((code % 100) / 20), damage: Math.floor((code % 20) / 4), open: (code & 2) !== 0 });
 
+/** Every way that a piece can look, with those first that are seen the most: whole, then damaged and open where it can be, then unfinished. */
+export const LOOKS: readonly Look[] = [
+  ...STRUCTURE_IDS.map((kind) => ({ kind, stage: 3, damage: 0, open: false })),
+  ...STRUCTURE_IDS.flatMap((kind) => [1, 2, 3].map((damage) => ({ kind, stage: 3, damage, open: false }))),
+  ...(['gate', 'storage'] as const).flatMap((kind) => [0, 1, 2, 3].map((damage) => ({ kind, stage: 3, damage, open: true }))),
+  ...STRUCTURE_IDS.flatMap((kind) => [2, 1, 0].map((stage) => ({ kind, stage, damage: 0, open: false }))),
+];
+
 interface Shown {
   piece: Structure;
   code: number;
@@ -55,7 +63,6 @@ export class StructuresView {
   readonly fires: { x: number; y: number; z: number; size: number }[] = [];
   private from = { x: 1e9, z: 1e9 };
   private stale = true;
-  private toWarm: Look[] = STRUCTURE_IDS.flatMap((kind) => [3, 2, 1, 0].map((stage) => ({ kind, stage, damage: 0, open: false })));
 
   constructor(private material: Material) {
     this.flames = new InstancedMesh(flameGeometry(), material, FLAMES);
@@ -75,9 +82,6 @@ export class StructuresView {
   }
 
   update(sim: Sim, view: View, time: number): void {
-    // Building a model takes a few milliseconds, so they are made ahead of time, one a frame.
-    const next = this.toWarm.pop();
-    if (next) outlineOf(structureGeometry(next), true);
     if (this.changed(sim, view)) this.fill(sim, view);
     this.fires.forEach((f, i) => {
       const wave = Math.sin(time * 11 + i * 1.7) * 0.1 + Math.sin(time * 27 + i) * 0.06;

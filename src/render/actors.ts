@@ -209,7 +209,12 @@ const FALL = 2.4;
 /** The part of the swing that is shown after the blow has come down, over so many seconds. */
 const BLOW = { quick: { time: 0.4, from: 0.3, to: 0.7 }, heavy: { time: 1.05, from: 0.02, to: 1 } };
 
-const keptGeometry = new Map<Outfit, BufferGeometry>();
+const keptGeometries = new Map<Outfit, BufferGeometry>();
+export function keptGeometry(outfit: Outfit): BufferGeometry {
+  let g = keptGeometries.get(outfit);
+  if (!g) keptGeometries.set(outfit, (g = personGeometry(outfit)));
+  return g;
+}
 
 export class KeptView extends ActorView {
   protected override readonly cut = 'figure';
@@ -219,9 +224,7 @@ export class KeptView extends ActorView {
 
   constructor(public readonly type: KeptType, material: Material, id = 0) {
     const outfit = outfitOf(type, id);
-    let g = keptGeometry.get(outfit);
-    if (!g) keptGeometry.set(outfit, (g = personGeometry(outfit)));
-    super(new Figure(g, material, outfit), material);
+    super(new Figure(keptGeometry(outfit), material, outfit), material);
     this.pose.kept = true;
     this.size = outfit.scale ?? 1;
   }

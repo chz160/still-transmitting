@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { compare, countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { compare, countGl, holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __loss: WEBGL_lose_context; __refuse: boolean; __covered(): boolean };
 
@@ -8,7 +8,11 @@ const lose = (page: Page) =>
     window.__loss ??= window.__game.engine.renderer.getContext().getExtension('WEBGL_lose_context')!;
     window.__loss.loseContext();
   });
-const restore = (page: Page) => page.evaluate(() => window.__loss.restoreContext());
+/** Returns once there is a picture. */
+const restore = async (page: Page) => {
+  await page.evaluate(() => window.__loss.restoreContext());
+  await pictureBack(page);
+};
 const lost = (page: Page) => page.evaluate(() => window.__game.engine.lost);
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
 
@@ -187,6 +191,7 @@ test('a context that never comes back is explained, and replaced as soon as the 
     window.__frames(6, 1000);
   });
   expect(await lost(page)).toBe(false);
+  await pictureBack(page);
   await expect(gonePage(page)).toHaveCount(0);
   await expect(page.locator('#view')).toHaveCount(1);
   expect(await page.evaluate(() => window.__game.mode)).toBe('paused');
@@ -282,6 +287,7 @@ test('a browser that refuses a picture from the start gets a plain explanation, 
 
   await page.evaluate(() => (window.__refuse = false));
   await again.tap();
+  await pictureBack(page);
   await expect(heading).toBeHidden();
   expect(await drawsIn(page, 1)).not.toContain(0);
   await page.getByRole('button', { name: 'Play' }).tap();

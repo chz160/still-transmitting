@@ -1,5 +1,5 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, gameThere, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import type { Saved } from '../../src/sim/save.ts';
@@ -337,10 +337,15 @@ test('a first visit that is cut off in the middle does no harm, and the next one
   site.faults.set('/assets/index-A.js', 'cut');
   await page.goto(site.url);
   expect(await version(page)).toBeUndefined();
+  await expect(page.locator('.title')).toContainText('The game could not be loaded.');
+  expect(await pageProblems(page)).toEqual([]);
   // It does, but the rest of what is to be stored does not.
   site.faults.clear();
   site.faults.set('/icon-512.png', 'cut');
-  await page.reload();
+  // Play opens the page again.
+  await button(page, 'Play').tap();
+  await expect(page.locator('.title .note')).toHaveCount(0);
+  await gameThere(page);
   await button(page, 'Play').tap();
   await expect.poll(() => site.asked).toContain('GET /icon-512.png');
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration()) === undefined)).toBe(true);

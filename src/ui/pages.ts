@@ -1,5 +1,3 @@
-import { icon } from './icons.ts';
-import { homeGuide } from './homeGuide.ts';
 import type { Need } from '../data/needs.ts';
 import type { Trouble } from '../platform/saves.ts';
 import type { Cause, SimEvent } from '../sim/types.ts';
@@ -7,20 +5,37 @@ import { make } from './hud.ts';
 import { onTap } from './input.ts';
 import { smoothSwitch } from './smooth.ts';
 
+/** What each button does, by its `data-act`. It gets the button that was tapped. */
+type Actions = Record<string, (b: HTMLElement) => void>;
+const answer = (actions: Actions) => (b: HTMLElement) => actions[b.dataset.act ?? '']?.(b);
+
 /** Full-screen pages. Only one is open at a time. */
 export class Pages {
-  readonly root = make('<div class="layer"></div>');
-  private current: HTMLElement | null = null;
+  private current: HTMLElement | null;
   /** The line of `news` on the open page, also while a note is in its place. */
   private line = '';
   name = '';
 
-  open(name: string, html: string, actions: Record<string, () => void> = {}): void {
+  /** `root` holds the title from the first moment on. */
+  constructor(readonly root: HTMLElement) {
+    this.current = root.firstElementChild as HTMLElement;
+  }
+
+  open(name: string, html: string, actions: Actions = {}): void {
     this.close();
     this.name = name;
     this.current = make(html);
-    onTap(this.current, (b) => actions[b.dataset.act ?? '']?.());
+    onTap(this.current, answer(actions));
     this.root.append(this.current);
+  }
+
+  /**
+   * The page that is there from the start becomes this one. Putting the same page in its place would lose the thumb that is on a button at that
+   * moment. Returns what answers its buttons.
+   */
+  adopt(name: string, actions: Actions): (b: HTMLElement) => void {
+    this.name = name;
+    return answer(actions);
   }
 
   /** Puts a note above the buttons of the open page, in place of the one that was there. Empty takes it away. */
@@ -45,6 +60,10 @@ export class Pages {
     this.root.append(page);
   }
 
+  get page(): HTMLElement | null {
+    return this.current;
+  }
+
   close(): void {
     this.current?.remove();
     this.current = null;
@@ -52,15 +71,6 @@ export class Pages {
     this.line = '';
   }
 }
-
-/** `wait` while it is not known yet whether there is a game to go on with. A note takes the place of the story, and of the guide: they do not fit together on a small phone. */
-export const titlePage = (wait = false, note = '') => `
-  <section class="page title">
-    <h1><span>Still</span><span>Transmitting</span></h1>
-    ${note ? `<p class="note">${note}</p>` : '<p>Her beacon never stopped. You followed it, and the sea took your boat.</p>'}
-    ${wait ? '<p class="late">Looking for your game…</p>' : '<div class="row"><button class="go" data-act="play">Play</button><button class="go quiet" data-act="load">Load a backup</button></div>'}
-    ${wait || note ? '' : homeGuide()}
-  </section>`;
 
 /** Said on the title page. */
 export const DAMAGED = 'Your last game was damaged and cannot be opened. You can start a new one.';
@@ -183,13 +193,3 @@ export function lostText(tries: number, before: boolean): [string, string] {
       : 'The browser has taken the graphics away. This is usually short. Your game is paused and waits for you.',
   ];
 }
-
-/** With `canTurn` the page offers to do it, for phones whose own rotation is switched off, and keeps the hint for when that fails. */
-export const turnPage = (canTurn: boolean) => `
-  <section class="page solid turn" hidden>
-    <div>${icon('phone')}</div>
-    <h2>Turn your phone</h2>
-    <p>Still Transmitting is played sideways.</p>
-    ${canTurn ? '<button class="go">Turn the screen for me</button>' : ''}
-    <p class="dim"${canTurn ? ' hidden' : ''}>Nothing happening? Switch off your phone’s rotation lock.</p>
-  </section>`;

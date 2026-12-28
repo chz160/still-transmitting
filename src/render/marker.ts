@@ -30,12 +30,12 @@ export interface Outlined {
 /** Shows in the world what the context button would act on: a line around a thing, corner brackets under a person or on water. */
 export class TargetMarker {
   readonly group = new Group();
-  private brackets = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ transparent: true, depthTest: false }), 16);
+  private brackets = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ name: 'target brackets', transparent: true, depthTest: false }), 16);
   /** Marks the pixels of the model itself, so that the line goes around it and never over it. */
   private inside = new Mesh<BufferGeometry, MeshBasicMaterial>(
     undefined,
     new MeshBasicMaterial({
-      transparent: true, colorWrite: false, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp,
+      name: 'target inside', transparent: true, colorWrite: false, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: AlwaysStencilFunc, stencilZPass: ReplaceStencilOp,
     }),
   );
   private line: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
@@ -63,7 +63,7 @@ export class TargetMarker {
    * player, leave the line whole: in a forest there is nearly always a branch over what lies at the player's feet.
    */
   private lineMaterial(): MeshBasicMaterial {
-    const mat = new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: NotEqualStencilFunc });
+    const mat = new MeshBasicMaterial({ name: 'target line', transparent: true, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: NotEqualStencilFunc });
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader

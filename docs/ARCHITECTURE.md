@@ -8,6 +8,7 @@ src/render    Three.js view. Reads the sim, never writes to it.
 src/ui        HTML/CSS HUD, menus, touch and keyboard input.
 src/audio     WebAudio synthesis driven by sim events.
 src/platform  full screen, storage, backup, page lifecycle.
+src/start.ts  the title, inside index.html, before anything else has arrived.
 src/main.ts   wires them together and runs the loop.
 worker        Cloudflare Worker: static files and /api/backup.
 ```
@@ -48,7 +49,7 @@ bot ───────────────┘                            
   the blocks that are drawn, so run it after every change to a plan or a model.
 - **Cover from the camera** (`render/cover.ts`): the camera stands elsewhere than the player, so a tree, a slope or a wall can cover on the screen what the
   player has in plain view. `engine.covered` answers that for the marks. Whatever new thing is tall enough to cover a person has to be handed to it, as
-  `PropsView.tall` and `StructuresView.tall` do, and its outline made while models are warmed up. Landmarks are too large and too open for an outline:
+  `PropsView.tall` and `StructuresView.tall` do, and its outline made in `ModelQueue`. Landmarks are too large and too open for an outline:
   `LandmarksView.tall` hands over their blocks.
   The lines of a piece that is only marked out are too low to count, and one that is begun counts as far up as it has come. Dead trees and reeds are left out, because one sees a body through them. `engine.buried` asks about the ground alone, for the
   health bar.
@@ -172,7 +173,7 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 
 - Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only. Equal tops are merged.
 - Water with no shore beside it is merged into large pieces too, because most of the island's map is sea.
-- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture, walls and sight agree. `LandmarksView` makes one a frame ahead of time.
+- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture, walls and sight agree. `ModelQueue` makes them ahead of time.
 - Each region tints the light a little (`render/air.ts`), blended while walking from one into the next.
 - Darkness hides everything beyond the player's light. The beacon must be seen from afar, so its lamps are drawn without the shared shader, and
   `ui/beacon.ts` puts its glow on the edge of the screen on the side where the mast stands.
@@ -198,6 +199,27 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - The paused game draws only while `Engine.stale` is set. Whatever changes how the paused picture looks must set it.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
   the browser refuses a picture from the start. Never keep a reference to either.
+
+## Getting ready
+
+Three things take long on a phone: building the game, building graphics programs, and making models. None of them may hold up the title or come in the middle of a fight.
+
+- **The title is in `index.html`.** The build writes `src/start.ts` with all its imports into the page (`vite.config.ts`), so it shows with the first paint. It makes the title and the page that asks
+  to turn the phone with the same functions as the game (`ui/title.ts`), and `Game` takes over these very elements (`Pages.adopt`) and leaves them where they are. Keep what it imports small.
+  A tap before the game is there is answered at once and remembered in `window.early`. If the game cannot be loaded, the title says so, and Play tries again.
+- `begin` in `main.ts` waits until the title has been painted, hands the browser the graphics programs, makes the map meanwhile, and then the `Game`.
+- **Graphics programs** (`render/prepare.ts`): `Programs` builds all of them, with the lights and shadows of the game, once with shadows and once without, a few in each frame, and again with every new
+  graphics context. `Engine.ready` says when all are there, and play begins only then: `Game.soon` wraps every button that starts the world, and lets it say "Starting…" until it can.
+- **Models** (`render/models/queue.ts`): `ModelQueue` makes one after the other, those of the Kept first. Several in a frame behind a page, one a frame in play. A view that needs one sooner makes it by itself.
+- **What to add for something new:**
+  - *A material:* give it a `name`. If its mesh is in the scene from the start, also when hidden, nothing more is needed. If it is added to the scene later, put an example in `Engine.looks`.
+  - *An old material on another kind of mesh* (`Mesh`, `InstancedMesh`, with colours for each copy or without, `SkinnedMesh`) needs another program, so it needs an example there too. So does a light, and
+    a mesh that casts a shadow and is none of the three kinds in `Programs.restart`.
+  - *A mesh whose model comes later* is prepared with one that has colours and `glow`, as all from `toGeometry` do.
+  - *A model:* the tables in `src/data` are in the queue already, as are all outfits in `KEPT_OUTFIT` and all `LOOKS` of a piece. A new cache of models, or a new way for a piece to look, goes into the queue.
+  - Forgetting it is noticed: in preview builds `Programs.watch` writes an error to the console, and every browser test that holds the frames fails on it. `tests/e2e/start.spec.ts` compares the materials in
+    the source with the prepared ones and plays through all that is in the tables, `tests/unit/queue.test.ts` does it for the models.
+- **In tests** `holdFrames` and `waitForGame` (`tests/helpers/page.ts`) make opening a page wait until the game is ready. `__game.play()` builds what is missing at once.
 
 ## Without a connection
 

@@ -14,6 +14,7 @@ import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { CAP } from '../render/pace.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
+import { make } from './make.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
 import { clearLabel, type Tag } from './tag.ts';
@@ -50,12 +51,6 @@ const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, stri
 };
 const needMeter = (n: Need) =>
   `<div class="need" data-need="${n}" data-level="0" role="meter" aria-label="${NEED_TEXT[n].meter}" aria-valuemin="0" aria-valuemax="${NEEDS.full}">${icon(n)}<span></span><div><i></i></div></div>`;
-
-const make = (html: string): HTMLElement => {
-  const t = document.createElement('template');
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild as HTMLElement;
-};
 
 /** Everything drawn over the game while playing. Reads the sim, never changes it. */
 export class Hud {

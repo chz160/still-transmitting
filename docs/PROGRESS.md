@@ -45,6 +45,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   the running game never changes. So **after a deploy the first start still shows the old version**, and the pause page says when the new one is ready.
   Browsers without full screen show the way to the home screen on the title page.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
+- The title is there with the first paint, before the game itself (#87). A tap on Play is answered at once, and the game starts as soon as everything is ready. All graphics programs are built before that,
+  and the models of the Kept, of damaged pieces and of the open gate too, so that nothing of this comes in the middle of a fight. "Getting ready" in `docs/ARCHITECTURE.md` says what to add for something new.
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84).
 
 **In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
@@ -95,6 +97,7 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- While the island's map is made at the start, a tap has to wait for its answer. On a computer slowed down four times this takes about a second. It is one piece of work and was not spread out for #87.
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - The sounds of attention are first versions. #20 goes over all sounds.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
@@ -103,6 +106,8 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Close the game completely and open it again: how soon is the title there, and if you tap Play at once, how long does it say "Starting…"? Does the title jump or change when the picture behind it appears?
+- The first time that a Kept comes, a wall is damaged or a gate opens: does the picture still halt for a moment?
 - The game now draws at most 60 pictures a second. Please play ten minutes with "Smoother picture, uses more battery" off and ten with it on: does the phone get less warm or lose less battery
   with it off, and do you see or feel a difference? What does the last but one line of the performance readout say in both cases ("cap 60, screen asks …")?
 - If a phone with a 90 Hz screen is at hand: it gets 45 pictures a second, because 60 would stutter there. Is that smooth enough, or should such a screen get all 90?

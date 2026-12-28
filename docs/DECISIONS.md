@@ -334,3 +334,9 @@ Small choices made without asking. Newest last.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
+- **The title is written into `index.html` by the build**, as a small script that makes it with the functions of the game, and not as markup beside them. Two versions of one page would drift apart, and whether the guide to the home
+  screen, "Looking for your game…" or the page for turning the phone is to be seen is only known on the phone. The game takes over the elements instead of making them anew, or a thumb that is on Play at that moment would press nothing.
+- **Play waits for all graphics programs, the ones for the other setting of shadows too** (#87). The quality drops when pictures are late already, so that is the worst moment to build fifteen more. Whoever taps early sees "Starting…"
+  on the button, and then the programs are built in one go before the picture behind the title. Models are not waited for: one a frame is little, and the Kept come first.
+- **After a lost picture the page that says so stays until everything is built again**, not only until the browser gives the context back. Before, the first picture took that long to come, and the screen was empty meanwhile.
+- **If the game itself cannot be loaded, the title says so and Play opens the page again.** Without this the new title would wait for ever, where there was only an empty page before.

@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the debug hook on window is untyped on purpose. */
 import { expect as strict, test, type CDPSession, type Page } from '@playwright/test';
+import { waitForGame } from '../helpers/page.ts';
+
+// The title is on the screen before the game is there, and these tests are about the game.
+test.beforeEach(({ page }) => waitForGame(page));
 
 // Shared CI machines draw in software and can take seconds over a frame.
 const expect = strict.configure({ timeout: 20_000 });

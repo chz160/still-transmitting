@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { waitForGame } from '../helpers/page.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<string, number>;
 
@@ -53,10 +54,18 @@ declare const window: Window & {
  * test looks at would use up its time.
  */
 async function start(page: Page): Promise<void> {
+  waitForGame(page);
   await page.addInitScript(() => {
     let next: FrameRequestCallback = () => {};
     let now = 0;
+    // The first one only waits for the title to be painted. The game is built after it.
+    const real = window.requestAnimationFrame.bind(window);
+    let first = true;
     window.requestAnimationFrame = (f) => {
+      if (first) {
+        first = false;
+        return real(f);
+      }
       next = f;
       return 1;
     };

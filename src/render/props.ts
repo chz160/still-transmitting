@@ -3,7 +3,7 @@ import { NODES, type Harvest, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
-import { outlineOf, type Standing } from './cover.ts';
+import type { Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
@@ -157,7 +157,6 @@ export class PropsView {
   private area: Area | null = null;
   private last: View = { x: 1e9, y: 0, z: 0, yaw: 0, halfW: 0, halfH: 0, leanX: 0, leanZ: 0 };
   private stale = true;
-  private toWarm = Object.keys(NODES).flatMap((k) => Array.from({ length: VARIANTS }, (_, v) => [k as NodeKind, v] as const));
 
   constructor(private material: Material) {}
 
@@ -362,9 +361,6 @@ export class PropsView {
 
   /** Moves shaken and falling trees. `landed` is called when a trunk hits the ground, with its foot and the way that it lies. */
   animate(dt: number, landed: (x: number, y: number, z: number, dx: number, dz: number) => void): void {
-    // Building a model takes a few milliseconds, so the ones not yet seen are made ahead of time, one a frame.
-    const next = this.toWarm.pop();
-    if (next) outlineOf(propGeometry(...next));
     for (const [tile, s] of this.shakes) {
       s.t += dt;
       const it = this.byTile.get(tile);
