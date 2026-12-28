@@ -237,6 +237,24 @@ describe('each layer on its own', () => {
     for (const s of sim.state.structures) expect(Math.hypot(s.x - m.camp!.x, s.y - m.camp!.y)).toBeLessThan(10);
   });
 
+  it('does not give up its bed because somebody kept it awake for a while', () => {
+    const sim = field(TIME.nightStarts + 5);
+    raise(sim, 'shelter', FIELD.x + 1, FIELD.y - 3);
+    const k = spawnKept(sim, 'watcher', FIELD.x + 9, FIELD.y);
+    const { x, y } = k;
+    const NEAR = 3 * BOT.fumbles * TICK_RATE;
+    let [near, slept] = [0, false];
+    letPlay(sim, [sleeping], 30, { done: () => {
+      // It stands there for longer than anything may take that goes wrong. Then it is gone, and the bot has walked a few steps after it.
+      if (++near < NEAR) Object.assign(k, { x, y, prevX: x, prevY: y, mode: 'watch', bold: 0 });
+      else sim.state.kept = [];
+      if (near === NEAR) standAt(sim, FIELD.x + 4.5, FIELD.y + 0.5);
+      return (slept ||= sim.events.some((e) => e.type === 'woke'));
+    } });
+    expect(near).toBeGreaterThan(NEAR);
+    expect(slept).toBe(true);
+  });
+
   it('goes home before dark, feeds the fire and sleeps until dawn', () => {
     const sim = field(TIME.duskStarts - 25);
     raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
@@ -595,6 +613,9 @@ describe('what counts as a broken game', () => {
       if (sim.state.tick === 0) {
         sim.state.player.pack = [{ item: 'berries', n: 5 }];
         sim.state.player.needs.hunger = 60;
+        // Nobody comes: whoever fights at the last moment has another reason than hunger to give.
+        sim.state.visits = null;
+        sim.state.kept = [];
       }
       Object.assign(input, idleInput());
     }],

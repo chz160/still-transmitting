@@ -10,7 +10,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { flee, windUp } from '../../src/sim/systems/keptBrain.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
-import { fits, offRing } from '../../src/sim/systems/keptMove.ts';
+import { fits, isCovered, offRing } from '../../src/sim/systems/keptMove.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import type { Input, Kept } from '../../src/sim/types.ts';
 import { bare, FIELD, standAt } from '../helpers/build.ts';
@@ -108,6 +108,42 @@ describe('a Watcher that has found somebody', () => {
     expect(offRing(p, right, VIEWS[1]!)).toBeGreaterThan(2);
     expect(offRing(p, right)).toBeGreaterThan(2);
     expect(KEPT_AI.watchSide).toBeLessThan(10);
+  });
+});
+
+describe('the controls over the picture', () => {
+  /** On an open field, a Watcher so far to the right and up in the picture, and a player who stares at it. */
+  const posted = (right: number, up: number, view: number) => {
+    const at = { x: right * Math.cos(view) - up * Math.sin(view), y: -right * Math.sin(view) - up * Math.cos(view) };
+    const { sim, k } = field('watcher', Math.hypot(right, up), Math.atan2(at.y, at.x), { bold: 0, until: 99 });
+    const p = sim.state.player;
+    const stare = () => {
+      p.facing = Math.atan2(k.y - p.y, k.x - p.x);
+      return { view };
+    };
+    return { sim, k, stare };
+  };
+  const spots = VIEWS.flatMap((view) => [-1, 1].map((side) => [view, side] as const));
+
+  it.each([['the stick or the action button', 8, -3], ['the bars or the pause button', 7, 5]])('do not hide one that watches for long: from under %s it steps out, also while it is stared at', (_name, right, up) => {
+    for (const [view, side] of spots) {
+      const { sim, k, stare } = posted(right * side, up, view);
+      const p = sim.state.player;
+      expect(isCovered(sim.area, p, k, view)).toBe(true);
+      expect(until(sim, 12, () => !isCovered(sim.area, p, k, view) && gap(k, { x: k.prevX, y: k.prevY }) < 0.001, stare), `${view}, ${side}`).toBeGreaterThan(0);
+      expect(k.mode).toBe('watch');
+      expect(offRing(p, k, view)).toBeLessThanOrEqual(KEPT_AI.watchSlack);
+    }
+  });
+
+  it('and one that is in plain view holds still while it is stared at, as ever', () => {
+    for (const [view, side] of spots) {
+      const { sim, k, stare } = posted(8.5 * side, 3, view);
+      const from = { x: k.x, y: k.y };
+      expect(isCovered(sim.area, sim.state.player, k, view)).toBe(false);
+      run(sim, 8, stare);
+      expect(gap(k, from), `${view}, ${side}`).toBeLessThan(0.1);
+    }
   });
 });
 

@@ -91,6 +91,26 @@ export const COMBAT = {
   arrowSpeed: 18,
 };
 
+/**
+ * Where the controls cover a figure that stands on the ground: farther to the side of the player than `side`, and between `low` and `high` up the
+ * picture from them, in metres on the ground. It is all of them for either hand, on every screen from 740x360 to 915x412, because the Kept know neither.
+ * The first two are the ends of the picture itself. A browser test holds this against the real controls.
+ */
+export const COVERED = [
+  { side: -1, low: 6.9, high: Infinity },
+  { side: -1, low: -Infinity, high: -7.3 },
+  // The bars, and the buttons that turn the picture and pause.
+  { side: 5, low: 4.2, high: Infinity },
+  // The stick, and the bag above the action button.
+  { side: 5.5, low: -6.6, high: 1.8 },
+  // The quick item.
+  { side: 4.9, low: -6.6, high: -0.3 },
+  // Dodge and action.
+  { side: 4.3, low: -Infinity, high: -4 },
+] as const;
+/** So much farther up the picture a step of the ground lifts whoever stands on it, in metres on the ground. */
+export const STEP_LIFTS = 0.64;
+
 export const KEPT_AI = {
   accel: 12,
 
@@ -119,9 +139,14 @@ export const KEPT_AI = {
   coverWorth: 4,
   hiddenCost: 3,
   walkCost: 0.25,
-  /** In that wide ring: what a metre farther from the player is worth, and what it costs to stand where the thumbs are, low and out at the side. */
+  /** In that wide ring: what a metre farther from the player is worth, and what it costs to stand where the controls would cover it (`COVERED`). */
   farWorth: 2,
-  thumbs: { side: 4.5, below: 1, cost: 5 },
+  /** How many places it looks at to the left and right there, above the stick and the buttons and below what is in the upper corners: so far up the picture. */
+  sideTries: 16,
+  sideBand: [1.8, 4.2] as const,
+  /** A player who is faster than this is on their way, and it keeps up instead of looking for the best place. */
+  walksOff: 1,
+  coveredCost: 14,
   /** Parts of its speed that it uses to move from lookout to lookout, and to keep up with a player who walks away. */
   creep: 0.4,
   keepUp: 0.9,

@@ -47,6 +47,8 @@ function bed(m: Mind, shelter: Readonly<Structure>): Act | null {
   const { view: v } = m;
   const t = v.target;
   if (t?.verb === 'sleep' && t.obstacle === 'enemyNear') {
+    // That is not the fault of the bed. If the time counted, it would give the bed up and stand beside it for the rest of the night.
+    m.errand = null;
     // The button says that somebody is near. They go if one walks up to them, so it looks where the last sound came from.
     const h = v.heard.filter((o) => o.what !== 'snort' && o.what !== 'grunt').at(-1);
     const move = h && m.style.chases && m.view.me.hp > m.style.healBelow ? m.legs.toward('sound', h, 1) : null;

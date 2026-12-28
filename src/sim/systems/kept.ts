@@ -2,6 +2,7 @@ import { RAID } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
 import { BREAKER, CALLER, COMBAT, DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
+import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
@@ -10,7 +11,7 @@ import { stepIslandVisits } from './islandVisits.ts';
 import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
 import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
-import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
+import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isCovered, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
 import { hurtPlayer } from './player.ts';
 import { inItsWay, inTheLight, preyFor } from './quarry.ts';
@@ -42,12 +43,15 @@ const MODES: Record<KeptMode, Mode> = {
     const p = sim.state.player;
     const view = viewFor(sim);
     const off = offRing(p, k, view);
-    // Well outside the ring it is out of the picture, so nobody is really staring at it there.
-    if (!s.watched || off > AI.watchSlack) {
+    const covered = (at: Point) => view !== null && isCovered(sim.area, p, at, view);
+    const under = covered(k);
+    // Well outside the ring it is out of the picture, or it is under the controls, so nobody is really staring at it there.
+    if (!s.watched || off > AI.watchSlack || under) {
       // One that was waiting to change its lookout must not wait when the player walks away.
       // Nor one that has lost sight of them: it is there to stare, and behind a trunk nobody would know that it does.
-      if (off > 0 || !s.see) k.plan = Math.min(k.plan, AI.replan);
-      let going = isLookout(p, k.route.at(-1), view);
+      if (off > 0 || !s.see || under) k.plan = Math.min(k.plan, AI.replan);
+      const end = k.route.at(-1);
+      let going = isLookout(p, end, view) && (k.plan > 0 || !covered(end!));
       if (!going && k.plan <= 0 && planLookout(sim, k)) {
         going = true;
         k.plan = off > 0 ? AI.replan * 2 : sim.rng.range(AI.shiftAfter[0], AI.shiftAfter[1]);
