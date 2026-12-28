@@ -317,4 +317,4 @@ Small choices made without asking. Newest last.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
   new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
 - **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
-- **The garbage of a search for a way has a limit of its own** (#86), 150 KB in the mean, three times what it is now. The longest tick is only printed: on a busy CI machine it says more about the machine.
+- **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
