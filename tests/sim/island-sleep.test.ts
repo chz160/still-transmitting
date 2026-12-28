@@ -15,6 +15,7 @@ import { dayNumber, dayTime, phase } from '../../src/sim/systems/time.ts';
 import { idleInput, type SimEvent, type Structure } from '../../src/sim/types.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
 import { clear, settle, standAt, tryRaise } from '../helpers/build.ts';
+import { busyMs } from '../helpers/busy.ts';
 import { run, until } from '../helpers/inputs.ts';
 
 type Region = (typeof SITES)[number]['region'];
@@ -230,16 +231,12 @@ describe('a night in a base on the island', () => {
       for (let seed = 1; seed <= 24; seed++) {
         const { sim, shelter } = base(region, { seed });
         for (const n of sim.area.nodes) sim.nodeChange('island', n.tile).back = sim.state.tick + 100;
-        const t = performance.now();
-        sleep(sim, shelter, 'raid');
-        const done = performance.now();
-        sim.step(idleInput());
-        nights.push(done - t);
-        after.push(performance.now() - done);
+        nights.push(busyMs(() => sleep(sim, shelter, 'raid')));
+        after.push(busyMs(() => sim.step(idleInput())));
       }
       for (const list of [nights, after]) list.sort((a, b) => a - b);
       console.log(`a night on the ${region}: ${nights[12]!.toFixed(1)} ms in the middle, ${nights.at(-1)!.toFixed(1)} ms at most; the tick after it ${after[12]!.toFixed(1)} and ${after.at(-1)!.toFixed(1)} ms`);
-      // On a computer. A phone is some four times slower, and the picture is black by then. Some of these are held up by other programs.
+      // On a computer. A phone is some four times slower, and the picture is black by then. Some of these pay for collecting garbage and for code that has yet to be compiled.
       expect(nights[6]).toBeLessThan(40);
     }
   });

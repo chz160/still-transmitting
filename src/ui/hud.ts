@@ -297,8 +297,8 @@ export class Hud {
   }
 
   onEvents(events: readonly SimEvent[]): void {
+    this.sayPicked(events);
     for (const e of events) {
-      if (e.type === 'pickup') this.toast(`+${e.n} ${ITEMS[e.item].name}`);
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
@@ -307,6 +307,15 @@ export class Hud {
     }
     const last = events.find((e) => e.type === 'refused');
     this.refused.now = last ? refusal(last.why, last.item) : '';
+  }
+
+  /** What has come into the bag in one moment. A box that is taken down gives back up to seventeen things, so with more than two only the one there is most of is named. */
+  private sayPicked(events: readonly SimEvent[]): void {
+    const got = new Map<ItemId, number>();
+    for (const e of events) if (e.type === 'pickup') got.set(e.item, (got.get(e.item) ?? 0) + e.n);
+    const said = [...got].sort((a, b) => b[1] - a[1]).map(([item, n]) => `+${n} ${ITEMS[item].name}`);
+    if (said.length > 2) this.toast(`${said[0]} and ${said.length - 1} other things`);
+    else for (const text of said) this.toast(text);
   }
 
   private refuse(cause: Obstacle, item?: ItemId): void {

@@ -43,6 +43,13 @@ body {
   position: absolute;
   inset: 0;
 }
+/*
+ * What hangs over the edge, as the glow before a raid does, must not give the page something to scroll: a browser moves the whole game up to show a field
+ * above the keyboard, also with `overflow: hidden`, and nothing would bring it back.
+ */
+#app {
+  contain: paint;
+}
 #view {
   width: 100%;
   height: 100%;
@@ -1741,8 +1748,8 @@ button.tile {
   outline: none;
   border-color: var(--signal);
 }
-/* Old small phones under the browser's bar. The fullest pause page has to fit. */
-@media (max-height: 300px) {
+/* Old small phones: low under the browser's bar, or so narrow that lines and buttons wrap. The fullest pause page has to fit. */
+@media (max-height: 330px), (max-height: 400px) and (max-width: 660px) {
   .page {
     gap: 6px;
     padding-top: calc(var(--st) + 8px);
@@ -1766,7 +1773,7 @@ button.tile {
     padding: 0 16px;
   }
   .page.backup {
-    gap: 5px;
+    gap: 4px;
     padding-left: calc(var(--sl) + 10px);
     padding-right: calc(var(--sr) + 10px);
   }
