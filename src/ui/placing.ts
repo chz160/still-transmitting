@@ -1,6 +1,7 @@
 import { BUILD, PLACING, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
+import { isAngryMode } from '../sim/systems/animals.ts';
 import { sees } from '../sim/systems/light.ts';
 import { canPlace, contents, footprint, gapTo, type PlaceProblem } from '../sim/systems/structures.ts';
 import type { Command, KeptMode, SimEvent, Structure, Turn } from '../sim/types.ts';
@@ -33,6 +34,8 @@ const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'flee', 'down',
 /** Whether the player needs both thumbs for a fight. What is hidden must not give itself away by this, unless it is already coming. */
 export function hardPressed(sim: Sim): boolean {
   const p = sim.state.player;
+  // A boar only once it is after the player: one that lives nearby must not keep them from building.
+  if (sim.state.animals.some((an) => an.area === p.area && isAngryMode(an) && Math.hypot(an.x - p.x, an.y - p.y) < PLACING.fight)) return true;
   return sim.state.kept.some((k) => {
     if (k.area !== p.area || k.mode === 'down') return false;
     const d = Math.hypot(k.x - p.x, k.y - p.y);

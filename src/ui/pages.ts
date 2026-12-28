@@ -128,6 +128,7 @@ export function wokePage({ by, need, night }: Extract<SimEvent, { type: 'woke' }
 /** What happened, and what would have helped. */
 const DEFEATS: Record<Cause, [string, string]> = {
   kept: ['They got you', 'When an arm goes up, dodge. Then hit back before it recovers.'],
+  boar: ['A boar ran you down', 'It scrapes the ground, then runs in a straight line. Dodge to the side, then hit it while it pants.'],
   thirst: ['You died of thirst', 'Nobody here lasts long without water. Once the drop is empty, your health runs out.'],
   hunger: ['You starved', 'Hunger takes your strength first, then your health. Eat before it gets that far.'],
   warmth: ['You froze', 'Nights are cold, and standing in water makes them deadly. Stay dry after dark, and stay near a fire.'],

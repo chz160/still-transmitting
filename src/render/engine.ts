@@ -2,6 +2,7 @@ import {
   BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
   Vector3, WebGLRenderer, type RenderTarget, type Texture,
 } from 'three';
+import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
 import { GUTTER, LIGHTS } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
@@ -13,6 +14,7 @@ import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
+import { AnimalView } from './animals.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
@@ -34,6 +36,8 @@ const DISTANCE = 60;
 /** From how far away, in metres, what others do can still be felt in the picture, and how near it is felt in full. */
 const JOLT = 8;
 const JOLT_FULL = 3;
+/** Animals farther from the player than this have no figure. They are well outside the picture there, in every direction. */
+const STAGE = 22;
 
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
@@ -104,6 +108,7 @@ export class Engine {
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
   private kept = new Map<number, KeptView>();
+  private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
   private actors = new Group();
@@ -229,8 +234,10 @@ export class Engine {
 
   setSim(sim: Sim): void {
     this.sim = sim;
-    for (const v of this.kept.values()) v.dispose();
-    this.kept.clear();
+    for (const list of [this.kept, this.animals]) {
+      for (const v of list.values()) v.dispose();
+      list.clear();
+    }
     for (const list of [this.drops, this.arrows]) {
       for (const m of list.values()) m.removeFromParent();
       list.clear();
@@ -341,6 +348,23 @@ export class Engine {
           this.nudge(e.dx, e.dy, 0.16 * (e.trap ? this.felt(e.x, e.y) : 1));
           break;
         }
+        case 'animalHit': {
+          const figure = this.animals.get(e.id);
+          if (figure) figure.pose.hurt = 0;
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + ANIMALS[e.kind].radius + 0.3, e.y, { n: e.dead ? 14 : 8, speed: 2.2, up: 2.2, dx: e.dx, dz: e.dy, spread: 0.6, size: 0.08, colors: e.kind === 'crab' ? [0xe0723f, 0xa83e24] : [0xa9855a, 0xd9b98c, 0x8c2430] });
+          this.nudge(e.dx, e.dy, 0.1);
+          break;
+        }
+        case 'animalBolt':
+        case 'animalWindup':
+        case 'animalCharge':
+          // Earth flies from under its feet. The scraping of a boar can be told from its walk by that alone.
+          if (this.shows(e.id)) this.dust(e.x, y(e.x, e.y), e.y, e.type === 'animalBolt' ? 5 : 12);
+          break;
+        case 'animalStop':
+          if (this.shows(e.id)) this.dust(e.x, y(e.x, e.y), e.y, e.at === 'wall' ? 22 : 10);
+          if (e.at === 'wall') this.nudge(0.6, 0.6, 0.22 * this.felt(e.x, e.y));
+          break;
         case 'keptStrike':
           // The heavy ones hit the ground whether they hit anyone or not.
           if (this.kept.get(e.id)?.type !== 'breaker') break;
@@ -371,9 +395,13 @@ export class Engine {
     }
   }
 
-  /** Whether a Kept is in the picture. Slightly slower than `sees` to say no, so that nothing about it flickers. */
+  private dust(x: number, y: number, z: number, n: number): void {
+    this.particles.burst(x, y + 0.1, z, { n, speed: 1.5, up: 1.6, gravity: 5, life: 0.6, size: 0.1, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+  }
+
+  /** Whether a Kept or an animal is in the picture. Slightly slower than `sees` to say no, so that nothing about it flickers. */
   shows(id: number): boolean {
-    return this.kept.get(id)?.shown ?? false;
+    return (this.kept.get(id) ?? this.animals.get(id))?.shown ?? false;
   }
 
   /**
@@ -432,6 +460,7 @@ export class Engine {
 
     this.player.sync(p, a, alpha, dt);
     this.syncKept(sim, alpha, dt);
+    this.syncAnimals(sim, alpha, dt);
     this.syncLoose(sim, alpha);
 
     const at = this.player.group.position;
@@ -570,11 +599,11 @@ export class Engine {
     uniforms.uLampPower.value.set(standing.length ? strength : 0, flicker);
   }
 
-  /** Opens the view onto the Kept that are raising an arm or were just hit, most open first. */
+  /** Opens the view onto the Kept that are raising an arm or were just hit, and boars likewise, most open first. */
   private uncover(): void {
     const slots = uniforms.uFoes.value;
     for (const s of slots) s.w = 0;
-    for (const v of this.kept.values()) {
+    for (const list of [this.kept, this.animals]) for (const v of list.values()) {
       let least = slots[0]!;
       for (const s of slots) if (s.w < least.w) least = s;
       // Trees that open where nobody is to be seen would give the place away.
@@ -599,6 +628,24 @@ export class Engine {
       v.sync(k, sim, sim.area, alpha, dt);
     }
     this.prune(this.kept, seen);
+  }
+
+  private syncAnimals(sim: Sim, alpha: number, dt: number): void {
+    const seen = this.seen;
+    const p = sim.state.player;
+    seen.clear();
+    for (const an of sim.state.animals) {
+      if (an.area !== p.area || Math.hypot(an.x - p.x, an.y - p.y) > STAGE) continue;
+      seen.add(an.id);
+      let v = this.animals.get(an.id);
+      if (!v) {
+        v = new AnimalView(an.kind, this.figures, an.id);
+        this.animals.set(an.id, v);
+        this.actors.add(v.group);
+      }
+      v.sync(an, sim, sim.area, alpha, dt);
+    }
+    this.prune(this.animals, seen);
   }
 
   private prune(list: Map<number, ActorView>, seen: Set<number>): void {
@@ -657,7 +704,7 @@ export class Engine {
     let around: Outlined | null = null;
     let { x, y } = t ?? { x: 0, y: 0 };
     if (t?.verb === 'attack') {
-      const v = this.kept.get(t.foe.id);
+      const v = this.kept.get(t.foe.id) ?? this.animals.get(t.foe.id);
       if (v) ({ x, z: y } = v.group.position);
     } else if (t?.verb === 'pickup') {
       const m = this.drops.get(t.drop.id);

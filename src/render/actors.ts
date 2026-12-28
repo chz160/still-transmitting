@@ -28,12 +28,12 @@ export function hitFlash(sinceHit: number): number {
 
 const WINDUP_COLOR = 0x8a3a14;
 
-/** One drawn person or animal: smooths position and turning, and chooses the pose. */
+/** One drawn person or animal, made of a mesh and its bones: smooths position and turning, and chooses the pose. */
 export class ActorView {
   readonly group = new Group();
-  readonly figure: Figure;
   readonly pose = restPose();
   /** Must match the material that the figure is made with, or it would change shape when it lights up. */
+  protected shadow = true;
   protected readonly cut: Cut = 'none';
   private lit: MeshLambertMaterial | null = null;
   private tool: Mesh | null = null;
@@ -52,9 +52,8 @@ export class ActorView {
   private glimpse = 0;
   private shape = 0;
 
-  constructor(outfit: Outfit, geometry: BufferGeometry, private material: Material) {
-    this.figure = new Figure(geometry, material, outfit);
-    this.group.add(this.figure.mesh);
+  constructor(readonly figure: Figure, private material: Material) {
+    this.group.add(figure.mesh);
   }
 
   /**
@@ -72,7 +71,7 @@ export class ActorView {
     // One that steps into the light out of its own shape takes on its colours rather than appearing twice.
     this.shape = this.there <= 0 && this.glimpse > 0 ? 1 : Math.max(0, this.shape - dt / SIGHT.fadeIn);
     this.figure.mesh.visible = this.presence > 0;
-    this.figure.mesh.castShadow = this.there > 0.5;
+    this.figure.mesh.castShadow = this.shadow && this.there > 0.5;
   }
 
   /** Whether anything of it is on the screen, be it only its shape. */
@@ -161,7 +160,7 @@ export class ActorView {
 
 export class PlayerView extends ActorView {
   constructor(material: Material) {
-    super(PLAYER_OUTFIT, personGeometry(PLAYER_OUTFIT), material);
+    super(new Figure(personGeometry(PLAYER_OUTFIT), material, PLAYER_OUTFIT), material);
   }
 
   sync(p: Player, a: Area, alpha: number, dt: number): void {
@@ -222,7 +221,7 @@ export class KeptView extends ActorView {
     const outfit = outfitOf(type, id);
     let g = keptGeometry.get(outfit);
     if (!g) keptGeometry.set(outfit, (g = personGeometry(outfit)));
-    super(outfit, g, material);
+    super(new Figure(g, material, outfit), material);
     this.pose.kept = true;
     this.size = outfit.scale ?? 1;
   }

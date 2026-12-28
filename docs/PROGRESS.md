@@ -13,11 +13,13 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
   They come by region and hour (`src/data/regions.ts`) until attention decides (#18). On the test island they come by the clock.
+- Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
+  back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
-  puts the materials in and repairs. The outline gives way to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
+  puts the materials in and repairs. The outline gives way to a boar that charges and to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
   as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
   keep them out, and walls stop feet, sight, blows and arrows.
 - Sleep: from dusk on, the button at a finished shelter lets the night pass, and a page tells the news of it.
@@ -33,7 +35,7 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   covers on the screen has its mark. By day a Watcher at its post can be seen nearly all the time, also in the thick of the Pinewood.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach:** what needs hide or meat (until #26). At night Breakers leave alone what stands in the light of a
+**In the simulation and tested, but not there yet for a player:** at night Breakers leave alone what stands in the light of a
 fire, until raids exist (#21). Nobody attacks sleepers until attention exists (#18), and a night that is slept through brings none of those who come by region
 and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -51,6 +53,12 @@ The automated player (#16).
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
+- The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
+  Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
+- The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
+- When deer or hares ran from something that was not you, did you take it as a warning? Are the marks with a paw clear: green for harmless, amber for take care?
+- Are Watchers in the Pinewood easy enough to notice by day?
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
 - Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
 - Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?
