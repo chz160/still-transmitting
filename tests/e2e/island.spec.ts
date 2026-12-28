@@ -7,9 +7,8 @@ import { TIME } from '../../src/data/light.ts';
 import type { PlaceId } from '../../src/data/places.ts';
 import type { Region } from '../../src/data/needs.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
-import { worstScene } from '../helpers/scene.ts';
 
-const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'buildChunkMs', number>;
+const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'buildChunkMs', number>;
 
 test.use(ON_ISLAND);
 
@@ -61,28 +60,6 @@ test('a new game starts on the island, and tests can ask for the small map', asy
   await page.goto('/?map=test');
   expect((await where()).area).toBe('test');
 });
-
-for (const region of REGION_IDS) {
-  test(`the heaviest view of ${REGIONS[region].name}, with a raid in it, stays inside the budgets`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await start(page);
-    // Somebody to copy the raid from
-    expect(await page.evaluate(() => {
-      const { sim } = window.__game;
-      sim.state.tick = 300 * 30;
-      sim.state.visits!.lull = 1e6;
-      window.__frames(2);
-      window.__game.pause();
-      return sim.state.kept.length;
-    })).toBeGreaterThan(0);
-    const s = await worstScene(page, { step: 5, region: REGION_IDS.indexOf(region) });
-    console.log(`${region}: ${s.views} views; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} and ${s.calls} draw calls with a raid`);
-    expect(s.views).toBeGreaterThan(300);
-    expect(s.triangles).toBeGreaterThan(s.best.triangles);
-    expect(s.triangles).toBeLessThanOrEqual(budgets.triangles);
-    expect(s.calls).toBeLessThanOrEqual(budgets.drawCalls);
-  });
-}
 
 test('running across the island never builds more than one piece of ground in a frame', async ({ page }) => {
   await start(page);

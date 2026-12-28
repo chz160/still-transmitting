@@ -17,7 +17,7 @@
 most triangles, and adds a raid of seven, a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
 screen in numbers (structures, animals) must be added to that scene.
 
-**The island** is looked over in the same way, region by region, from every fifth tile (`tests/e2e/island.spec.ts`). Measured with a raid in the heaviest view:
+**The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a raid in the heaviest view:
 
 | Region | Triangles | Draw calls |
 |---|---|---|
@@ -27,7 +27,7 @@ screen in numbers (structures, animals) must be added to that scene.
 | Pale Orchard | 122,000 | 117 |
 | Cinder Ridge | 107,000 | 113 |
 
-The same test runs once around the island at 30 frames a second: no frame builds more than one piece of ground. A search for a way looks at 4,000 tiles
+`tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed, of which the map page takes under 1 KB.
 
 **The two times** are the shortest of several tries on the test machine, and the limits leave a few times that, because CI is slow and busy. They catch
