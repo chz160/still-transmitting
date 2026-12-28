@@ -662,9 +662,10 @@ test.describe('layout', () => {
         await page.evaluate(() => ((window as any).__game.sim.state.tick = 480 * 30 * 187));
         await expect(page.locator('.clock b')).toHaveText('Day 188');
         const hud = ['.vitals', '.corner .btn', '.pad .btn', '.toast'];
-        for (const [lefty, wide] of [[false, false], [true, false], [false, true], [true, true]]) {
-          // Some phones have a wider font than this machine, and so has the machine that runs CI.
-          await page.evaluate((on) => (document.body.style.cssText = on ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : ''), wide);
+        // Some phones have a wider font than this machine, and so has the machine that runs CI. The widest is wider than any of them.
+        const fonts = { 'own font': '', 'wide font': 'font-family: "DejaVu Sans"', 'widest font': 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' };
+        for (const [font, lefty] of Object.keys(fonts).flatMap((f) => [[f, false], [f, true]] as [keyof typeof fonts, boolean][])) {
+          await page.evaluate((css) => (document.body.style.cssText = css), fonts[font]);
           await page.evaluate((on) => {
             const { hud } = (window as any).__game;
             hud.root.classList.toggle('lefty', on);
@@ -675,7 +676,7 @@ test.describe('layout', () => {
               a.currentTime = 500;
             }
           }, lefty);
-          const how = `${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`;
+          const how = `${lefty ? 'left' : 'right'}-handed, ${font}`;
           expect(await audit(page, [...hud, '.stick.hint'], inset), how).toEqual([]);
           // The needs take the most room when all of them are empty. The clock is stopped meanwhile, or the day would warm the player.
           await page.evaluate(() => {
@@ -687,7 +688,7 @@ test.describe('layout', () => {
           await expect(page.locator('.need[data-level="2"]')).toHaveCount(3);
           // Beside them, what the game itself says as they get low and then empty.
           for (const level of [1, 2]) {
-            const said = await page.evaluate((level) => {
+            const shown = await page.evaluate((level) => {
               const { hud } = (window as any).__game;
               document.querySelector('.toasts')!.replaceChildren();
               hud.onEvents(['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level })));
@@ -697,7 +698,8 @@ test.describe('layout', () => {
               }
               return document.querySelectorAll('.toast').length;
             }, level);
-            if (!wide) expect(said).toBe(3);
+            // None of them pushes another off the screen before it can be read.
+            if (font !== 'widest font') expect(shown, `${how}, messages of level ${level}`).toBe(3);
             expect(await audit(page, ['.bar', '.clock', '.need', ...hud.slice(1), '.stick.hint'], inset), `${how}, all needs empty, messages of level ${level}`).toEqual([]);
           }
           await page.evaluate(() => {

@@ -770,6 +770,49 @@ describe('the button among Kept, loose items and pieces', () => {
     finish(sim, k);
   });
 
+  /** Beside a storage box, in the middle of a dodge or a meal. `by` moves the player without breaking that off. */
+  function boxWhile(input: Partial<Input>): { sim: Sim; box: Structure; by: (dx: number) => void; opened: () => number } {
+    const sim = field();
+    const p = sim.state.player;
+    p.pack = [{ item: 'berries', n: 3 }];
+    p.needs.hunger = 30;
+    const box = raise(sim, 'storage', X, Y);
+    const by = (dx: number) => Object.assign(p, { x: X + dx, y: Y + 0.5, vx: 0, vy: 0 });
+    by(-0.6);
+    run(sim, 2 / 30, input);
+    by(-0.6);
+    expect(p.act !== null || p.dodge !== null).toBe(true);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'store', piece: box });
+    return { sim, box, by, opened: () => sim.events.filter((e) => e.type === 'openBox').length };
+  }
+
+  it.each([['a dodge', { dodge: true }], ['a meal', { quick: true }]] as const)('nor under one that went down for a storage box in the middle of %s', (_, input) => {
+    const { sim, by, opened } = boxWhile(input);
+    run(sim, 1 / 30, { action: true });
+    // The box is out of reach before the hands are free, and somebody lies there instead.
+    by(-6);
+    const k = lying(sim, 0.8, 0);
+    let n = 0;
+    run(sim, 4, () => {
+      if (sim.state.player.dodge) by(-6);
+      n += opened();
+      return { action: true };
+    });
+    expect([k.dead, n]).toEqual([false, 0]);
+    finish(sim, k);
+  });
+
+  it.each([['a dodge', { dodge: true }], ['a meal', { quick: true }]] as const)('but the box opens after such a press, once, if it is in reach when the hands are free', (_, input) => {
+    const { sim, by, opened } = boxWhile(input);
+    let n = 0;
+    run(sim, 4, () => {
+      by(-0.6);
+      n += opened();
+      return { action: true };
+    });
+    expect(n).toBe(1);
+  });
+
   it('but a press on it in the middle of a dodge or a meal is carried out afterwards', () => {
     for (const input of [{ dodge: true }, { quick: true }]) {
       const { sim, k } = lyingBeside('reeds');
