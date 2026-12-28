@@ -1,3 +1,4 @@
+import { ANIMALS } from '../data/animals.ts';
 import { KEPT } from '../data/enemies.ts';
 import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
@@ -14,7 +15,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 5;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,6 +30,17 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   // #23. The island, its map and its landmarks.
   2: (s) => {
     s.known = { region: null, seen: '', found: [] };
+  },
+  // #26. The animals. All of them are due at once, and so come one by one, out of the player's sight. There are none on the test map.
+  3: (s) => {
+    s.animals = [];
+    s.gone = [];
+    if (!s.visits || s.player.area !== 'island') return;
+    for (const [kind, n] of Object.entries({ crab: 14, hare: 8, deer: 6, boar: 4 })) for (let i = 0; i < n; i++) s.gone.push({ kind, back: s.tick });
+  },
+  // #26. How long a boar still leaves the player alone.
+  4: (s) => {
+    for (const an of s.animals) an.spares = 0;
   },
 };
 
@@ -71,9 +83,9 @@ export interface Saved {
 /** The checksum over everything else in a copy. */
 export const sumOf = ({ n, by, v, build, land, text }: Omit<Saved, 'sum'>) => checksum(JSON.stringify([n, by, v, build, land]) + text);
 
-/** Every area that something in the state is in. */
-function areasOf(s: GameState): AreaId[] {
-  return [...new Set<AreaId>([s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(Object.keys(s.nodes) as AreaId[])])].sort();
+/** Every area that something in the state is in. It may be a state from before there were animals. */
+function areasOf(s: Omit<GameState, 'animals'> & Partial<GameState>): AreaId[] {
+  return [...new Set<AreaId>([s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(s.animals ?? []).map((o) => o.area), ...(Object.keys(s.nodes) as AreaId[])])].sort();
 }
 
 const prints = new WeakMap<Area, string>();
@@ -137,6 +149,7 @@ function isKnown(s: GameState): boolean {
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
     s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
+    [...s.animals, ...s.gone].every((o) => Object.hasOwn(ANIMALS, o.kind)) &&
     s.known.found.every((id) => Object.hasOwn(PLACES, id)) &&
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
@@ -145,7 +158,7 @@ function isKnown(s: GameState): boolean {
 
 /**
  * Makes a state fit a map that has changed since. Nobody may end up inside a rock, and nothing that was built or put down may be lost. The Kept
- * of the area go: they come again by themselves.
+ * and the animals of the area go: they come again by themselves.
  */
 function fitToMap(s: GameState, id: AreaId): void {
   const a = getArea(id);
@@ -154,6 +167,9 @@ function fitToMap(s: GameState, id: AreaId): void {
   for (const tile of Object.keys(changes ?? {}).map(Number)) if (!((a.nodeAt[tile] ?? -1) >= 0)) delete changes![tile];
   s.kept = s.kept.filter((k) => k.area !== id);
   s.arrows = s.arrows.filter((o) => o.area !== id);
+  // Others are on their way already for those that lie there dead.
+  for (const { area, kind, mode } of s.animals) if (area === id && mode !== 'down') s.gone.push({ kind, back: s.tick });
+  s.animals = s.animals.filter((o) => o.area !== id);
   // On a map of another size the same squares lie elsewhere.
   if (id === 'island' && s.known.seen.length !== Math.ceil(mapWidth(a) ** 2 / 4)) s.known.seen = '';
   const sim = new Sim(s);

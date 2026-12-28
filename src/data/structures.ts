@@ -1,3 +1,4 @@
+import { ANIMALS } from './animals.ts';
 import type { ItemId } from './items.ts';
 import { TIME } from './light.ts';
 
@@ -85,8 +86,8 @@ export const BOX = 16;
 /** Each use wears a trap by its share of the health. A worn-out one stays where it is and can be repaired. `rearm` is in seconds. */
 export const SPIKES = { damage: 35, uses: 5, rearm: 1.2 };
 
-/** Seconds between two tries, and what a hare gives. */
-export const SNARE = { every: TIME.day / 2, chance: 0.4, item: 'rawMeat', n: 2 } as const;
+/** Seconds between two tries, and what is in it then: what a hare gives. */
+export const SNARE = { every: TIME.day / 2, chance: 0.4, ...ANIMALS.hare.drops[0]! };
 
 /** Seconds for one water. */
 export const COLLECTOR = { item: 'cleanWater', every: 60, inRain: 8, holds: 5 } as const;

@@ -163,7 +163,7 @@ Small choices made without asking. Newest last.
 - **What the player gets instead of a hidden Kept:** while it moves, a tread or leaves about every 3 seconds, and the plant that it goes through
   sways; while it stands, a murmur of static every 7. The 0.6 s silhouette is kept for the two moments that decide a night: a Kept that has made up its
   mind, and a call for others. It shows only where the dark or fog hides the Kept, never through a tree.
-- **Every directional sound makes its own mark**, so they cannot drift apart. Three looks: a small pale drop (somebody is there), a larger one (something
+- **Every directional sound makes its own mark**, so they cannot drift apart. Three looks for what is not an animal: a small pale drop (somebody is there), a larger one (something
   happened), a red one with an exclamation mark (a blow or a charge). At most 5 at once, two in the same place become one, and signs are at least 0.6 s apart.
 - **Marks make room for everything else.** They slide in along their direction until they cover no button, bar or message, and past the player's own
   figure if messages fill the top. They always point the right way. The name of a place counts too, and it keeps between the Dodge button and its place for the
@@ -224,6 +224,25 @@ Small choices made without asking. Newest last.
   the player looks.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
   the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
+- **Animals are hunted with what the game already has.** No new weapon or control: a quiet thumb, a bow, a snare, or cutting off the way. In 8 seeded hunts with a bow, somebody who creeps up and stops when the deer
+  looks up gets one within 40 s every time (`tests/sim/animals.test.ts`). A deer gives 2 hide, so three make a coat.
+- **A deer that was hit limps.** At full speed it would outrun the player for good, and an arrow that does not kill would be a wasted arrow.
+- **Animals are aimed at like enemies only when they are dangerous.** A boar that means to charge takes the context button like a Kept in reach. One that means no harm and that the player looks at
+  comes after what lies there to be picked up. One that only happens to be about comes after the trees, or nobody with a bow in hand could fell one with a deer in view.
+- **One dodge at a time.** A boar waits with its charge if a blow of the Kept lands at about the same moment. For a charge the Dodge button without a direction goes sideways, out of the line.
+  It is lit only once the boar has chosen its line, because a dodge before that would be followed.
+- **A boar that hit somebody gives them time to get away.** Its next charge comes only if they stay near.
+- **A ledge or a ring of workbenches is safe from a boar, and a boar does not wait below.** It looks for a way for 2 s, then runs off for a while. Whoever climbs down in front of it is charged at once,
+  so standing up there does not tame it. Somebody who runs at a boar is charged like somebody who walks: within 5 m the sound of feet does not drive it off.
+- **A perfect archer can kill a boar unhurt** with three arrows in under three seconds. That is what a bow is for. With a club it takes dodging: in 12 seeded fights somebody who dodges lost 7 health on average, somebody who does not 48.
+- **Animals run past each other's borders** but only settle in their own region.
+- **Two new marks, both with a paw:** a small green one for animals that do no harm, the least urgent of all, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
+  red one of every blow. At most one animal is heard feeding every 3 seconds, so they never fill the edge.
+- **Two marks that meet become one**, also when they make room for something. The more urgent one keeps its look and its direction.
+- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts.
+- **Traps do nothing to the animals that walk about.** Spikes are for the Kept, and a snare has a hare of its own, so that where one is built does not matter.
+- **A game from before the animals gets them one by one** in the first half minute, out of sight, like those that take the place of killed ones (version 4 of the save).
+- **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.
 - **A new version is used at the next start, also if that is a reload.** The usual way, to wait until every tab is closed, can take weeks on a phone. A page keeps the files of
   its own version for as long as it is open, so two tabs may have different versions.
 - **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone.

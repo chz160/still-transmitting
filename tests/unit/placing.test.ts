@@ -8,6 +8,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { dismantle } from '../../src/sim/systems/build.ts';
 import { canStand } from '../../src/sim/move.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { hurtAnimal, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { inSight } from '../../src/sim/systems/light.ts';
@@ -290,6 +291,19 @@ describe('when a Kept comes', () => {
     k.mode = 'charge';
     k.x = k.prevX = sim.state.player.x + PLACING.fight + 0.5;
     expect(hardPressed(sim)).toBe(false);
+  });
+
+  it('makes room for a boar that charges, so that Dodge is there, and not for one that only stares or for a deer', () => {
+    const play = field().take('gate');
+    const { sim, placing } = play;
+    const boar = Object.assign(spawnAnimal(sim, 'boar', sim.state.player.x + 7, sim.state.player.y), { until: 99 });
+    Object.assign(spawnAnimal(sim, 'deer', sim.state.player.x, sim.state.player.y + 3), { until: 99 });
+    play.run(1);
+    expect(placing.on).toBe(true);
+    hurtAnimal(sim, boar, 1, 0, 0);
+    for (let i = 0; i < 90 && boar.mode !== 'strike'; i++) play.tick();
+    expect(boar.mode).toBe('strike');
+    expect([placing.on, placing.waiting, placing.tool]).toEqual([false, true, 'gate']);
   });
 
   /** One that watches, from where it could be seen but for what stands in between, does not make room, and one that comes does. */

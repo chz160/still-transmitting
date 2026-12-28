@@ -198,7 +198,7 @@ describe('what the island gives', () => {
     const needs: Partial<Record<ItemId, number>> = { ...BLUEPRINTS };
     for (const r of Object.values(RECIPES)) for (const [item, n] of Object.entries(r.needs) as [ItemId, number][]) needs[item] = (needs[item] ?? 0) + n;
     needs.fibre = (needs.fibre ?? 0) + 4 * (needs.rope ?? 0);
-    // Animals (#26), things that are made, and water, which never runs out.
+    // What animals give, things that are made, and water, which never runs out.
     for (const item of ['rope', 'hide', 'rawMeat', 'cleanWater', 'dirtyWater'] as const) delete needs[item];
     expect(Object.keys(needs).sort()).toEqual(['feather', 'fibre', 'herbs', 'leaves', 'resin', 'scrap', 'stone', 'wood']);
     for (const [item, n] of Object.entries(needs) as [ItemId, number][]) expect(all[item] ?? 0, item).toBeGreaterThan(n * 4);
