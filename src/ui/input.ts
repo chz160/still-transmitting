@@ -141,8 +141,10 @@ export class Controls {
     if (isDown && !e.repeat && this.enabled) {
       if (e.code === 'KeyE') this.onRotate(1);
       if (e.code === 'KeyR') this.onRotate(-1);
-      if (e.code === 'Tab' || e.code === 'KeyI') this.onBag();
+      if (e.code === 'Tab') this.onBag();
     }
+    // Also closes it again.
+    if (isDown && !e.repeat && e.code === 'KeyI') this.onBag();
     if (isDown && !e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) this.onPause();
     if (e.code === 'Tab' && this.enabled) e.preventDefault();
     if (isDown) this.keys.add(e.code);

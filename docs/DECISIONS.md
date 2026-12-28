@@ -69,3 +69,10 @@ Small choices made without asking. Newest last.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
 - **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.
+- **Eating from the bag closes it.** Eating takes a moment of play in which one can be hit, so it cannot happen while the game is paused. For a second
+  helping there is the quick button. Everything else in the bag happens at once and leaves it open.
+- **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
+  unwinnable. The simulation would still allow it, for a satchel that is lost.
+- **The recipe list is sorted again only when Make is let go** and something else has become possible. The panel stays on the same recipe, so nothing
+  moves under the thumb. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
+- **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.

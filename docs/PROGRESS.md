@@ -3,7 +3,6 @@
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
 **Milestone:** 2 (Survive). Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
-**Do not deploy a preview from `main` until #11 is merged:** hunger and thirst work, but nothing can be eaten or drunk yet.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
 
@@ -11,13 +10,13 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - One test island with day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - A Watcher that stalks, feints and strikes behind a raised arm. The player has fists and a dodge.
 - Hunger, thirst and warmth, which weaken the player well before they kill.
+- The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach until #11 and #12:** weapons, the bow, torches, and mining (it needs a pick).
-Nothing on the island gives a tool, and the bag does not open yet.
+**In the simulation and tested, but out of a player's reach until #13 and #14:** everything that needs a fire, a workbench or a drying rack.
 
 ## What comes next
-Items and recipes (#11), the bag (#12), building (#13, #14), sleep and saves (#15), the automated player (#16).
+Building (#13, #14), sleep and saves (#15), the automated player (#16).
 The other Kept (#17) are being built early because they depend on nothing else.
 
 ## Known limits
@@ -28,6 +27,7 @@ The other Kept (#17) are being built early because they depend on nothing else.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`.
 
 ## To ask at the next playtest
+- The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
 - Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
   makes every offered blow land (#62). Is a first fight still dangerous enough?

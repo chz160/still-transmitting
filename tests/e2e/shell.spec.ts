@@ -533,8 +533,16 @@ test.describe('touch', () => {
     const before = await yaw();
     await press('rotate');
     expect(Math.abs((await yaw()) - before)).toBeCloseTo(Math.PI / 2);
+    expect((await nextInputs(page)).at(-1).move).toBeGreaterThan(0.5);
+    // The bag pauses the game, so walking on takes a fresh touch, as after the pause page.
     await press('bag');
-    await expect(page.locator('.toast')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Bag and crafting' })).toBeVisible();
+    const c = await box(page, '[data-do="close"]');
+    await f.tap(2, c.cx, c.cy);
+    for (const i of await nextInputs(page)) expect(i).toMatchObject({ move: 0 });
+    await f.up(1);
+    await f.down(1, 160, 280);
+    await f.move(1, 160, 250);
     expect((await nextInputs(page)).at(-1).move).toBeGreaterThan(0.5);
     await press('pause');
     await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
@@ -660,7 +668,7 @@ test.describe('layout', () => {
           await page.evaluate((on) => {
             const { hud } = (window as any).__game;
             hud.root.classList.toggle('lefty', on);
-            for (const t of ['+12 Driftwood', 'Your bag is full', 'The bag comes in the next build']) hud.toast(t);
+            for (const t of ['+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm']) hud.toast(t);
             // Hold the messages at the moment they have finished sliding in.
             for (const a of document.getAnimations()) {
               a.pause();

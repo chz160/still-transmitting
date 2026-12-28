@@ -1,0 +1,517 @@
+import { expect as strict, test, type Locator, type Page } from '@playwright/test';
+import type { ItemId } from '../../src/data/items.ts';
+import type { Player, Stack } from '../../src/sim/types.ts';
+import { holdFrames, type TestWindow } from '../helpers/page.ts';
+
+declare const window: Window & TestWindow & { __game: { sound: { log: string[] }; menu: { open(sim: object): void } } };
+
+const expect = strict.configure({ timeout: 20_000 });
+
+/** A quiet game in which time passes only through `__frames`. Nothing is drawn: these tests are about the page over it. */
+async function start(page: Page): Promise<void> {
+  await holdFrames(page);
+  // The window of a browser that is really in full screen cannot be resized. shell.spec.ts tests the real thing.
+  await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
+  await page.goto('/');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.engine.renderer.render = () => {};
+    g.play();
+    g.sim.state.kept.length = 0;
+    window.__frames(3);
+  });
+}
+
+type Carried = [ItemId, number, number?];
+const carry = (page: Page, pack: Carried[], player: Partial<Player> = {}) =>
+  page.evaluate(([pack, player]) => {
+    const p = window.__game.sim.state.player;
+    p.pack.splice(0, 99, ...pack.map(([item, n, wear]) => (wear === undefined ? { item, n } : { item, n, wear })));
+    Object.assign(p, player);
+    window.__frames(1);
+  }, [pack, player] as const);
+const frames = (page: Page, n: number) => page.evaluate((n) => window.__frames(n), n);
+const state = (page: Page) => page.evaluate(() => structuredClone(window.__game.sim.state));
+const player = async (page: Page) => (await state(page)).player;
+const heard = (page: Page) => page.evaluate(() => window.__game.sound.log.splice(0));
+const count = (pack: Stack[], item: ItemId) => pack.reduce((n, s) => n + (s.item === item ? s.n : 0), 0);
+
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Bag and crafting' });
+const tile = (page: Page, item: ItemId) => page.locator(`.tile[data-item=${item}]`);
+const row = (page: Page, recipe: string) => page.locator(`[data-recipe=${recipe}]`);
+const does = (page: Page, what: string) => page.locator(`.menu [data-do=${what}]`);
+const open = async (page: Page, tab: 'bag' | 'craft' = 'bag') => {
+  await page.locator('[data-b=bag]').tap();
+  await page.locator(`[data-tab=${tab}]`).tap();
+};
+const order = (page: Page) => page.locator('.row').evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.recipe));
+
+test('the bag pauses the game, and closing it goes on', async ({ page }) => {
+  await start(page);
+  await open(page);
+  await expect(menu(page)).toBeVisible();
+  await expect(page.locator('.hud')).toHaveCSS('visibility', 'hidden');
+  const { tick } = await state(page);
+  await frames(page, 30);
+  expect((await state(page)).tick).toBe(tick);
+  await does(page, 'close').tap();
+  await expect(menu(page)).toBeHidden();
+  await frames(page, 30);
+  expect((await state(page)).tick).toBeGreaterThan(tick + 20);
+  // The keyboard opens and closes it too.
+  await page.keyboard.press('KeyI');
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press('KeyI');
+  await expect(menu(page)).toBeHidden();
+});
+
+test('an empty bag says where to begin', async ({ page }) => {
+  await start(page);
+  await open(page);
+  await expect(page.locator('.tile')).toHaveCount(14);
+  await expect(page.locator('button.tile')).toHaveCount(0);
+  await expect(page.locator('.caption')).toHaveText('0 of 14 places used');
+  await expect(page.locator('.panel')).toContainText('Your bag is empty');
+});
+
+test('food: a tap shows what it would do, the next one eats it, and play goes on', async ({ page }) => {
+  await start(page);
+  await carry(page, [['wood', 30], ['cookedMeat', 3]], { needs: { hunger: 40, thirst: 90, warmth: 80 } });
+  await open(page);
+  await tile(page, 'cookedMeat').tap();
+  await expect(tile(page, 'cookedMeat')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('img', { name: 'Food from 40 to 78' })).toBeVisible();
+  await page.getByRole('button', { name: 'Eat', exact: true }).tap();
+  await expect(menu(page)).toBeHidden();
+  await frames(page, 5);
+  expect((await player(page)).act).toMatchObject({ kind: 'use', item: 'cookedMeat' });
+  await frames(page, 40);
+  const p = await player(page);
+  expect(count(p.pack, 'cookedMeat')).toBe(2);
+  expect(p.needs.hunger).toBeGreaterThan(75);
+});
+
+test('weapons are taken in hand and put away', async ({ page }) => {
+  await start(page);
+  await carry(page, [['spear', 1], ['club', 1]]);
+  await open(page);
+  await tile(page, 'spear').tap();
+  await expect(page.locator('.facts')).toContainText('22 damage');
+  await page.getByRole('button', { name: 'Take in hand' }).tap();
+  expect((await player(page)).weapon).toBe('spear');
+  await expect(tile(page, 'spear')).toHaveAttribute('aria-label', 'Spear, in your hand');
+  await expect(tile(page, 'club')).toHaveAttribute('aria-label', 'Driftwood club');
+  await expect(page.locator('.caption')).toHaveText('Spear in hand');
+  await page.getByRole('button', { name: 'Put away' }).tap();
+  expect((await player(page)).weapon).toBeNull();
+});
+
+test('the quick item that the player sets takes the place of the automatic choice', async ({ page }) => {
+  await start(page);
+  await carry(page, [['berries', 5], ['bandage', 2]], { hp: 60, needs: { hunger: 40, thirst: 90, warmth: 80 } });
+  const quick = page.locator('[data-b=quick]');
+  await expect(quick).toHaveAttribute('data-item', 'berries');
+  await open(page);
+  await tile(page, 'bandage').tap();
+  await does(page, 'quick').tap();
+  await expect(does(page, 'quick')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile(page, 'bandage')).toHaveAttribute('aria-label', /on the quick button/);
+  await does(page, 'close').tap();
+  await frames(page, 2);
+  await expect(quick).toHaveAttribute('data-item', 'bandage');
+  await quick.tap();
+  await frames(page, 60);
+  const p = await player(page);
+  expect(count(p.pack, 'bandage')).toBe(1);
+  expect(p.hp).toBeGreaterThan(88);
+  // Tapped again it is left to the game.
+  await open(page);
+  await does(page, 'quick').tap();
+  await does(page, 'close').tap();
+  await frames(page, 2);
+  await expect(quick).toHaveAttribute('data-item', 'berries');
+});
+
+test('dropping puts down the very stack that was chosen, and never key gear', async ({ page }) => {
+  await start(page);
+  await carry(page, [['torch', 1, 40], ['wood', 30], ['wood', 7], ['machete', 1], ['torch', 1]], { weapon: 'torch' });
+  await open(page);
+  await expect(page.locator('.tile').first()).toHaveAttribute('aria-label', 'Torch, in your hand, 0:40 left');
+  await page.locator('.tile').first().tap();
+  await does(page, 'drop').tap();
+  await page.getByRole('button', { name: 'Wood, 30' }).tap();
+  await expect(does(page, 'drop')).toHaveText('Drop 30');
+  await does(page, 'drop').tap();
+  await expect(page.locator('.caption')).toHaveText('Dropped 30 wood');
+  const s = await state(page);
+  expect(s.drops.map(({ item, n, wear }) => [item, n, wear])).toEqual([['torch', 1, expect.closeTo(40, 0)], ['wood', 30, undefined]]);
+  expect(s.player.pack).toEqual([{ item: 'wood', n: 7 }, { item: 'machete', n: 1 }, { item: 'torch', n: 1 }]);
+  await tile(page, 'machete').tap();
+  await expect(does(page, 'equip')).toBeVisible();
+  await expect(does(page, 'drop')).toHaveCount(0);
+});
+
+test('recipes: what can be made comes first, and each shows its materials and its station', async ({ page }) => {
+  await start(page);
+  await carry(page, [['fibre', 9], ['wood', 4], ['stone', 6], ['rope', 1], ['dirtyWater', 2]]);
+  await open(page, 'craft');
+  await expect(page.locator('.caption')).toHaveText('Ready to make: 1');
+  expect((await order(page)).slice(0, 3)).toEqual(['rope', 'cleanWater', 'stoneAxe']);
+  await expect(page.locator('.row.ready')).toHaveCount(1);
+  await expect(row(page, 'stoneAxe').locator('.needs-row span')).toHaveText(['4/4', '6/6', '1/2']);
+  await expect(row(page, 'stoneAxe').locator('.needs-row .short')).toHaveText('1/2');
+  await expect(row(page, 'cleanWater').locator('.place')).toHaveText('Fire');
+  await expect(row(page, 'cleanWater').locator('.place')).toHaveClass(/short/);
+  // Beside a burning fire it can be made.
+  await does(page, 'close').tap();
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { area, x, y } = sim.state.player;
+    sim.lamps.push({ kind: 'campfire', area, x: x + 1, y });
+  });
+  await open(page, 'craft');
+  await expect(row(page, 'cleanWater')).toHaveClass(/ready/);
+  await expect(row(page, 'cleanWater').locator('.place')).toHaveClass(/enough/);
+});
+
+test('making something answers at once: a sound, the new number, and the thing stands out in the bag', async ({ page }) => {
+  await start(page);
+  await carry(page, [['fibre', 9], ['wood', 4], ['stone', 6]]);
+  await open(page, 'craft');
+  const { tick } = await state(page);
+  await heard(page);
+  await expect(page.locator('.recipe')).toContainText('You have 0');
+  for (const n of [1, 2]) {
+    await does(page, 'make').tap();
+    await expect(page.locator('.recipe')).toContainText(`You have ${n}`);
+    await expect(page.locator('.caption')).toHaveText(`Made rope. Now ${n}`);
+  }
+  expect((await heard(page)).filter((s) => s === 'pickup')).toHaveLength(2);
+  // Two ropes were what the axe lacked, so now it leads the list. The panel keeps to the rope, whose button is under the thumb.
+  expect((await order(page))[0]).toBe('stoneAxe');
+  await expect(page.locator('.recipe h2')).toHaveText('Rope');
+  await row(page, 'stoneAxe').tap();
+  await does(page, 'make').tap();
+  await page.getByRole('button', { name: 'Take in hand' }).tap();
+  await expect(page.locator('.recipe')).toContainText('In your hand');
+  const s = await state(page);
+  expect(s.tick).toBe(tick);
+  expect(s.player.weapon).toBe('stoneAxe');
+  expect(s.player.pack).toEqual([{ item: 'fibre', n: 1 }, { item: 'stoneAxe', n: 1 }]);
+  await page.locator('[data-tab=bag]').tap();
+  await expect(tile(page, 'stoneAxe')).toHaveClass(/fresh/);
+  await expect(tile(page, 'fibre')).not.toHaveClass(/fresh/);
+});
+
+/** A finger on the button until told otherwise. */
+async function press(page: Page, button: Locator): Promise<() => Promise<void>> {
+  const b = (await button.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+  return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).then(() => {});
+}
+const ropes = async (page: Page) => count((await player(page)).pack, 'rope');
+
+test('holding the button makes more until it is let go or something runs out, but only ever one tool', async ({ page }) => {
+  await start(page);
+  await carry(page, [['fibre', 30], ['fibre', 30], ['fibre', 30], ['fibre', 30]]);
+  await open(page, 'craft');
+  const letGo = await press(page, does(page, 'make'));
+  await expect.poll(() => ropes(page)).toBeGreaterThanOrEqual(4);
+  await letGo();
+  const made = await ropes(page);
+  expect(made).toBeLessThan(30);
+  await page.waitForTimeout(700);
+  expect(await ropes(page)).toBe(made);
+  await carry(page, [['fibre', 13]]);
+  const stop = await press(page, does(page, 'make'));
+  await expect(page.locator('.why')).toHaveText('Missing: 3 fibre');
+  await stop();
+  expect(await ropes(page)).toBe(3);
+  // The success before it is no longer the news.
+  await expect(page.locator('.caption')).toHaveText('Nothing ready yet');
+
+  await carry(page, [['wood', 30]]);
+  await row(page, 'club').tap();
+  const end = await press(page, does(page, 'make'));
+  await page.waitForTimeout(1200);
+  await end();
+  expect(count((await player(page)).pack, 'club')).toBe(1);
+});
+
+test('when it cannot be made it says why: materials, station, full bag', async ({ page }) => {
+  await start(page);
+  await carry(page, [['hide', 4], ['rope', 2], ['wood', 3]]);
+  await open(page, 'craft');
+  const before = (await player(page)).pack;
+  for (const [recipe, why] of [['club', 'Missing: 2 wood'], ['satchel', 'Stand next to a workbench.']] as const) {
+    await row(page, recipe).tap();
+    await expect(page.locator('.why')).toHaveCount(0);
+    await heard(page);
+    await does(page, 'make').tap();
+    await expect(page.locator('.why')).toHaveText(why);
+    expect(await heard(page)).toEqual(['tap']);
+  }
+  expect((await player(page)).pack).toEqual(before);
+  await does(page, 'close').tap();
+  await carry(page, [...Array.from({ length: 13 }, (): Carried => ['spear', 1]), ['wood', 30]]);
+  await open(page, 'craft');
+  await expect(page.locator('.caption')).toHaveText('Nothing ready yet. Bag full');
+  await row(page, 'club').tap();
+  await does(page, 'make').tap();
+  await expect(page.locator('.why')).toHaveText('Your bag is full. Drop something first.');
+  expect(count((await player(page)).pack, 'wood')).toBe(30);
+});
+
+test('the recipes scroll up and down only, show that they go on, and a scroll chooses nothing', async ({ page }) => {
+  await start(page);
+  await open(page, 'craft');
+  const roll = page.locator('.roll');
+  const at = () => page.locator('.roll .scroll').evaluate((e) => ({ top: e.scrollTop, left: e.scrollLeft, end: e.scrollHeight - e.clientHeight, wide: e.scrollWidth - e.clientWidth }));
+  await expect(roll).toHaveClass(/below/);
+  await expect(page.locator('.more')).toHaveCSS('opacity', '1');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  await touch('touchStart', { x: 300, y: 330 });
+  // Mostly up, and a little to the side as a thumb goes.
+  for (let i = 1; i <= 10; i++) await touch('touchMove', { x: 300 - i * 4, y: 330 - i * 20 });
+  await touch('touchEnd');
+  await expect.poll(async () => (await at()).top).toBeGreaterThan(80);
+  expect(await at()).toMatchObject({ left: 0, wide: 0 });
+  await expect(page.locator('.row[aria-pressed=true]')).toHaveAttribute('data-recipe', 'rope');
+  await page.locator('.roll .scroll').evaluate((e) => (e.scrollTop = 1e5));
+  await expect(roll).not.toHaveClass(/below/);
+});
+
+test.describe('interruptions while the bag is open', () => {
+  const holding = async (page: Page) => {
+    await start(page);
+    await carry(page, [['fibre', 30], ['fibre', 30], ['fibre', 30], ['fibre', 30]]);
+    await open(page, 'craft');
+    const { tick } = await state(page);
+    const letGo = await press(page, does(page, 'make'));
+    await expect.poll(() => ropes(page)).toBeGreaterThanOrEqual(2);
+    return { tick, letGo };
+  };
+  /** Nothing more is made, the world stands still, and the bag is there again. */
+  const still = async (page: Page, { tick, letGo }: Awaited<ReturnType<typeof holding>>, back: () => Promise<unknown>) => {
+    const made = await ropes(page);
+    await page.waitForTimeout(700);
+    expect(await ropes(page), 'made while interrupted').toBe(made);
+    await letGo();
+    await back();
+    await expect(does(page, 'make')).toBeVisible();
+    await frames(page, 10);
+    expect((await state(page)).tick).toBe(tick);
+    await does(page, 'close').tap();
+    await frames(page, 10);
+    expect((await state(page)).tick).toBeGreaterThan(tick);
+  };
+
+  test('turning the phone', async ({ page }) => {
+    const held = await holding(page);
+    await page.setViewportSize({ width: 412, height: 915 });
+    await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
+    await page.keyboard.press('KeyI');
+    await still(page, held, () => page.setViewportSize({ width: 915, height: 412 }));
+  });
+
+  test('a call', async ({ page }) => {
+    const held = await holding(page);
+    const hide = (on: boolean) =>
+      page.evaluate((h) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, on);
+    await hide(true);
+    await still(page, held, () => hide(false));
+  });
+
+  test('a lost picture', async ({ page }) => {
+    const held = await holding(page);
+    await page.evaluate(() => {
+      const loss = window.__game.engine.renderer.getContext().getExtension('WEBGL_lose_context')!;
+      Object.assign(window, { __loss: loss });
+      loss.loseContext();
+    });
+    await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeVisible();
+    await page.keyboard.press('KeyI');
+    await still(page, held, async () => {
+      await page.evaluate(() => (window as unknown as { __loss: { restoreContext(): void } }).__loss.restoreContext());
+      await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
+    });
+  });
+
+  test('the back gesture closes the bag, and where it leaves full screen first the game waits', async ({ page }) => {
+    // What a phone does with the gesture cannot be done from here, so the browser's side of it is played.
+    await page.addInitScript(() => {
+      const open = new Set<object>();
+      Object.assign(window, {
+        __watchers: open,
+        CloseWatcher: class {
+          onclose: (() => void) | null = null;
+          constructor() {
+            open.add(this);
+          }
+          destroy() {
+            open.delete(this);
+          }
+        },
+      });
+    });
+    await start(page);
+    const watchers = () => page.evaluate(() => (window as unknown as { __watchers: Set<object> }).__watchers.size);
+    expect(await watchers()).toBe(0);
+    await open(page);
+    expect(await watchers()).toBe(1);
+    await page.evaluate(() => [...(window as unknown as { __watchers: Set<{ onclose(): void }> }).__watchers][0]!.onclose());
+    await expect(menu(page)).toBeHidden();
+    expect(await watchers()).toBe(0);
+    const { tick } = await state(page);
+    await frames(page, 10);
+    expect((await state(page)).tick).toBeGreaterThan(tick);
+
+    await open(page);
+    const stopped = (await state(page)).tick;
+    await page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+    await expect(menu(page)).toBeHidden();
+    expect(await watchers()).toBe(0);
+    await frames(page, 10);
+    expect((await state(page)).tick).toBe(stopped);
+    await page.getByRole('button', { name: 'Resume' }).tap();
+    await frames(page, 10);
+    expect((await state(page)).tick).toBeGreaterThan(stopped);
+  });
+});
+
+/** What is wrong with the page as it stands: size, place, covered buttons, small, clipped or overlapping text. */
+const faults = (page: Page, inset: { left: number; right: number; top: number; bottom: number }) =>
+  page.evaluate((inset) => {
+    const out: string[] = [];
+    const root = document.querySelector('.menu')!;
+    const list = root.querySelector('.roll .scroll')?.getBoundingClientRect();
+    // Rows that are scrolled away, or partly, are not on the page.
+    const away = (e: Element) => {
+      const r = e.closest('.row')?.getBoundingClientRect();
+      return Boolean(r && list && (r.top < list.top - 1 || r.bottom > list.bottom + 1));
+    };
+    const name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
+    const says = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+    const inside = (r: DOMRect, o: { left: number; right: number; top: number; bottom: number }) => r.left >= o.left - 0.6 && r.right <= o.right + 0.6 && r.top >= o.top - 0.6 && r.bottom <= o.bottom + 0.6;
+    const safe = { left: inset.left, right: innerWidth - inset.right, top: inset.top, bottom: innerHeight - inset.bottom };
+    for (const e of root.querySelectorAll('button, .panel, .caption, .tile, .roll')) {
+      const r = e.getBoundingClientRect();
+      if (!away(e) && !inside(r, safe)) out.push(`${name(e)} leaves the safe area: ${says(r)}`);
+    }
+    const buttons = [...root.querySelectorAll('button')].filter((b) => !away(b));
+    for (const b of buttons) {
+      const r = b.getBoundingClientRect();
+      if (r.width < 48 || r.height < 48) out.push(`${name(b)} is ${r.width}x${r.height}`);
+      for (const [dx, dy] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23]] as const) {
+        if (!b.contains(document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy))) out.push(`${name(b)} is covered at ${dx},${dy}`);
+      }
+    }
+    const line = root.querySelector('.caption')!;
+    if (line.scrollWidth > line.clientWidth) out.push(`"${line.textContent}" is cut off`);
+    const texts: { text: string; r: DOMRect }[] = [];
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      const e = node.parentElement!;
+      const text = node.textContent!.trim();
+      if (!text || away(e)) continue;
+      if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`"${text}" is under 16 px`);
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      const box = e.closest('button, .panel, .caption')!.getBoundingClientRect();
+      if (!inside(r, box)) out.push(`"${text}" ${says(r)} leaves its box ${says(box)}`);
+      texts.push({ text, r });
+    }
+    // The last line of text or of a list must end above the buttons below it, not only avoid other text.
+    const acts = root.querySelector('.acts')?.getBoundingClientRect();
+    if (acts) for (const e of root.querySelectorAll('.about > :not(.acts), .recipe > *')) if (e.getBoundingClientRect().bottom > acts.top) out.push(`"${e.textContent!.trim()}" runs into the buttons`);
+    texts.forEach((a, i) => {
+      for (const b of texts.slice(i + 1)) {
+        if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`"${a.text}" overlaps "${b.text}"`);
+      }
+    });
+    return out;
+  }, inset);
+
+const EVERYTHING: ItemId[] = [
+  'wood', 'stone', 'fibre', 'leaves', 'resin', 'hide', 'feather', 'scrap', 'rope', 'berries', 'rawMeat', 'cookedMeat', 'driedMeat', 'dirtyWater', 'cleanWater', 'herbTea', 'stew', 'herbs', 'ration',
+  'bandage', 'poultice', 'arrow', 'decoy', 'hideCoat', 'paddedVest', 'waterskin', 'modulator', 'club', 'stoneAxe', 'stonePick', 'spear', 'bow', 'torch', 'machete', 'steelPick', 'lantern', 'filterMask',
+];
+
+for (const [width, height] of [[740, 360], [915, 412]] as const) {
+  for (const inset of [{ left: 0, right: 0, top: 0, bottom: 0 }, { left: 47, right: 47, top: 0, bottom: 21 }]) {
+    test(`everything in the bag fits ${width}x${height} with ${inset.left ? 'a notch and home bar' : 'no insets'}`, async ({ page }) => {
+      test.slow();
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+      await page.setViewportSize({ width, height });
+      await start(page);
+      for (const [lefty, wide] of [[false, false], [true, false], [false, true]]) {
+        await page.evaluate(([lefty, wide]) => {
+          document.querySelector('.hud')!.classList.toggle('lefty', lefty);
+          // Some phones have a wider font than this machine.
+          document.body.style.cssText = wide ? 'letter-spacing: 0.06em; font-family: "DejaVu Sans"' : '';
+        }, [lefty, wide] as const);
+        const how = `${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`;
+        await carry(page, [], { needs: { hunger: 100, thirst: 100, warmth: 100 }, hp: 100, weapon: null, quick: null });
+        await open(page);
+        expect(await faults(page, inset), `${how}, empty`).toEqual([]);
+        const panel = (await page.locator('.panel').boundingBox())!;
+        expect(panel.x < width / 2, how).toBe(lefty);
+        await does(page, 'close').tap();
+        // Twenty places with the satchel. In two turns every item has been in there, and has been chosen.
+        for (const [part, needs] of [[EVERYTHING.slice(0, 19), { hunger: 41, thirst: 32, warmth: 73 }], [EVERYTHING.slice(18), { hunger: 100, thirst: 100, warmth: 100 }]] as const) {
+          await carry(page, [...part.map((item): Carried => (item === 'torch' ? [item, 1, 100] : [item, ['wood', 'arrow', 'fibre'].includes(item) ? 30 : 1])), ['satchel', 1]], { weapon: part.includes('bow') ? 'bow' : null, hp: 64, needs });
+          await open(page);
+          for (const item of part) {
+            await tile(page, item).tap();
+            expect(await faults(page, inset), `${how}, ${item}`).toEqual([]);
+          }
+          // And what is said about them. The hands and the quick button take only what they can.
+          for (const item of wide ? part : []) {
+            for (const what of ['equip', 'quick', 'drop']) {
+              if (!(await tile(page, item).count())) await page.evaluate((item) => (window.__game.sim.state.player.pack.push({ item, n: 1 }), window.__game.menu.open(window.__game.sim)), item);
+              if ((await tile(page, item).getAttribute('aria-pressed')) === 'false') await tile(page, item).tap();
+              if (!(await does(page, what).count())) continue;
+              await does(page, what).tap();
+              expect(await faults(page, inset), `${how}, ${what} ${item}`).toEqual([]);
+            }
+          }
+          await does(page, 'close').tap();
+        }
+        // Every recipe, with large numbers, after a press that failed.
+        await carry(page, [['wood', 30], ['wood', 30], ['stone', 30], ['stone', 30], ['rope', 1], ['hide', 2]], { weapon: null });
+        await open(page, 'craft');
+        const all = await order(page);
+        expect(all).toHaveLength(20);
+        for (const recipe of all) {
+          await row(page, recipe!).tap();
+          expect(await faults(page, inset), `${how}, ${recipe}`).toEqual([]);
+          if (await does(page, 'make').evaluate((b) => b.classList.contains('off'))) {
+            await does(page, 'make').tap();
+            expect(await faults(page, inset), `${how}, ${recipe} refused`).toEqual([]);
+          }
+        }
+        // The longest names, just made: the button to take a weapon in hand has to fit as well.
+        await does(page, 'close').tap();
+        await carry(page, [['wood', 30], ['stone', 30], ['rope', 30]], { weapon: null });
+        await open(page, 'craft');
+        for (const recipe of ['club', 'stoneAxe']) {
+          await row(page, recipe).tap();
+          await does(page, 'make').tap();
+          await expect(does(page, 'equip')).toBeVisible();
+          expect(await faults(page, inset), `${how}, ${recipe} made`).toEqual([]);
+        }
+        await page.locator('[data-tab=bag]').tap();
+        await does(page, 'close').tap();
+      }
+    });
+  }
+}
