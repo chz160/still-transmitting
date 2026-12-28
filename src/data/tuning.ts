@@ -156,8 +156,103 @@ export const KEPT_AI = {
   replan: 0.4,
   /** Seconds of getting nowhere before it drops its route, or, with the player close, turns and fights. */
   stuckFor: 0.6,
+  /** The same when a ledge or trunk is between it and the next point of its route. */
+  offItsWay: 0.2,
   searchLimit: 1500,
   /** A way round to another part of the ring is short, or not worth it. */
   ringSearch: 150,
   waterCost: 4,
+};
+
+/** Kept that fight together. */
+export const PACK = {
+  /**
+   * Least time between two blows, from landing to landing. A dodge can be repeated after 0.7 s, so each blow can be dodged by itself.
+   */
+  blowGap: 0.9,
+  /** Each one more on the ring makes all of them wait this much longer, as a part of the wait. */
+  waitMore: 0.2,
+  /** Angle between two places on the ring, and how far each one paces to either side of its own, in radians. */
+  apart: 1,
+  sway: 0.35,
+  /** Seconds between two looks at which side to go round. */
+  thinkAgain: 0.5,
+  /** Two that watch stand at least this far from each other. */
+  watchApart: 3,
+
+  /* Nerve and the downed */
+  /** The nerve goes when this part of the group is down, or the leader. */
+  nerve: 0.5,
+  /** Chance to be only downed at zero health, if an ally is this near. */
+  downChance: 0.6,
+  allyRange: 12,
+  /** Seconds that a downed one lasts without help. */
+  downTime: 10,
+  /** Nobody goes to a downed one while the player stands this close to it. */
+  guarded: 2.4,
+  grabAt: 0.95,
+  dragSpeed: 1.9,
+  /** Length of an arm and a body: how far behind the downed one is pulled. */
+  haul: 1.15,
+  /** It is safe at this distance from the player, or at the shorter one when out of view. */
+  dragTo: 13,
+  dragToHidden: 9,
+
+  /* Light */
+  /** How far outside a fire's light they pace, nearest and farthest. */
+  edge: [0.4, 2] as const,
+  /** Seconds before they lose interest in someone at a fire. */
+  edgeTime: 25,
+  /** A light in the player's hand moves with them. They stand at the edge of it if that is not out of the picture, and wait longer. */
+  torchRing: 6.8,
+  torchWait: 1.5,
+  /** Extra cost of a step through a fire's light when looking for a way. */
+  lightCost: 6,
+
+  /** How far to its right one goes that bumps into another, in radians. */
+  slip: 0.5,
+  /** Never more than this many in one area. */
+  most: 7,
+};
+
+export const CALLER = {
+  /** Its own ring, outside the fight but in the picture. */
+  near: 6.8,
+  far: 8.6,
+  /** It backs off when the player is this close, and hits out when they are closer still. */
+  backOff: 5.5,
+  pressed: 2,
+  /** Seconds before its first call, between calls, and after one that was broken off. */
+  first: 3.5,
+  again: 14,
+  brokenOff: 7,
+  /** Seconds that a call takes. A hit stops it. */
+  time: 1.6,
+  /** How far it is heard, and how far away the one that it brings in starts. */
+  range: 30,
+};
+
+export const HOLLOW = {
+  /** Seconds for which it goes on toward the last sound. */
+  forget: 5,
+  /** After this long without a sound it is startled again by the next one, and stops for a moment. */
+  settled: 2.5,
+  startle: 0.4,
+  /** It hits at the place that it heard from this part of its reach. */
+  strikeAt: 0.75,
+  /** Seconds between two aimless moves, how far they go, and at what part of its speed. */
+  wanderAfter: [3, 6] as const,
+  wander: 4,
+  shuffle: 0.25,
+  /** One that comes to the test island heads for a place this far from the player: near enough to be met, too far to be any threat to the silent. */
+  comesTo: [6.5, 8.5] as const,
+};
+
+export const BREAKER = {
+  /** How far away it notices a structure. */
+  notices: 16,
+  /** Seconds that it goes after whoever hit it or stood in its way. */
+  grudge: 6,
+  /** It also turns on a player who stands this close. */
+  inTheWay: 2.6,
 };

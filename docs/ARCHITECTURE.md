@@ -45,6 +45,14 @@ bot ───────────────┘                            
   It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
+- **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
+  `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
+  `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
+- **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
+  worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
+  Hollows ask `hearFrom`; attention (#18) can read the same list.
+- **Structures as targets** (`systems/quarry.ts`): whatever is put in `sim.breakables` each tick, a Breaker that is in a fight walks up to and
+  hits, however far away the player is. One that only watches leaves it alone.
 - **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
   that two things about as near do not take turns.
