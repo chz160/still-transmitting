@@ -1,0 +1,349 @@
+import { expect as strict, test, type Page } from '@playwright/test';
+import { ITEMS, type ItemId } from '../../src/data/items.ts';
+import type { Loot, Structure } from '../../src/sim/types.ts';
+import { holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+
+/** The pages of the bag and of a storage box on the smallest phones: an old one is 568 by 260 with the browser's bars showing. */
+
+declare const window: Window & TestWindow & { __game: { react(events: object[]): void }; __look(what: string, spaced: boolean, inset: Inset): string[] };
+
+const expect = strict.configure({ timeout: 20_000 });
+
+// With everything on the map.
+test.use(ON_ISLAND);
+
+interface Inset {
+  left: number;
+  right: number;
+  bottom: number;
+}
+const INSETS: Inset[] = [{ left: 0, right: 0, bottom: 0 }, { left: 47, right: 47, bottom: 21 }];
+const BOX = 900;
+
+/** The whole island is known, and a full, damaged box stands beside the player. Time passes only through `__frames`, and nothing is drawn. */
+async function start(page: Page, width: number, height: number, inset: Inset): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, ...inset } });
+  await page.setViewportSize({ width, height });
+  await holdFrames(page);
+  await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
+  await page.goto('/');
+  await page.evaluate((id) => {
+    const g = window.__game;
+    g.engine.renderer.render = () => {};
+    g.play();
+    const { sim } = g;
+    const { state } = sim;
+    Object.assign(state, { kept: [], animals: [], visits: null });
+    const wide = Math.ceil(sim.area.w / 4);
+    Object.assign(state.known, { seen: 'f'.repeat((wide * wide) / 4), found: sim.area.places.map((p) => p.id) });
+    const { x, y } = state.player;
+    const box: Structure = { id, kind: 'storage', area: sim.area.id, x: Math.floor(x) + 1, y: Math.floor(y), rot: 0, put: { wood: 8 }, done: true, solid: true, hp: 5, box: Array.from({ length: 16 }, () => ({ item: 'wood', n: 30 })) };
+    state.structures.push(box);
+    sim.base.refresh();
+    window.__frames(2);
+  }, BOX);
+}
+
+const carry = (page: Page, items: ItemId[]) =>
+  page.evaluate(([items, stacks]) => {
+    const p = window.__game.sim.state.player;
+    p.pack.splice(0, 99, ...items.map((item, i) => ({ item, n: stacks[i]!, ...(item === 'torch' && { wear: 100 }) })));
+    Object.assign(p, { hp: 64, weapon: items.includes('bow') ? 'bow' : null, needs: { hunger: 41, thirst: 32, warmth: 73 } });
+    window.__frames(1);
+  }, [items, items.map((i) => ITEMS[i].stack)] as const);
+const openBag = (page: Page) => page.locator('[data-b=bag]').tap();
+const openBox = (page: Page, taken?: Loot) => page.evaluate(([id, taken]) => window.__game.react([{ type: 'openBox', id, taken }]), [BOX, taken] as const);
+const tab = (page: Page, id: string) => page.locator(`[data-tab=${id}]`);
+const does = (page: Page, what: string) => page.locator(`.menu [data-do=${what}]`);
+
+/**
+ * Puts `__look` on the page. It finds what is wrong with the menu that is open: something cannot be reached, is under 48 px, or its words are small, cut
+ * off or on top of others. What is in a list is scrolled to first, all else has to be on the screen as it is.
+ */
+const looking = (page: Page) =>
+  page.evaluate(() => {
+    window.__look = (what, spaced, inset) => {
+      const out: string[] = [];
+      const root = document.querySelector<HTMLElement>('.menu')!;
+      // What shakes its head or jumps is looked at when it stands still again.
+      for (const a of root.getAnimations({ subtree: true })) a.finish();
+      const safe = new DOMRect(inset.left, 0, innerWidth - inset.left - inset.right, innerHeight - inset.bottom);
+      const name = (e: Element) => e.getAttribute('aria-label') ?? (e.textContent!.trim().slice(0, 40) || e.className);
+      const says = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+      const wide = (r: DOMRect, o: DOMRect) => r.left >= o.left - 0.6 && r.right <= o.right + 0.6;
+      const inside = (r: DOMRect, o: DOMRect) => wide(r, o) && r.top >= o.top - 0.6 && r.bottom <= o.bottom + 0.6;
+      const over = (a: DOMRect, b: DOMRect, by: number) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > by;
+      const shown = [...root.querySelectorAll<HTMLElement>('*')].filter((e) => e.checkVisibility());
+
+      const lists = shown.filter((e) => e.matches('.scroll'));
+      for (const list of lists) {
+        const { overflowY, touchAction } = getComputedStyle(list);
+        if (list.scrollHeight > list.clientHeight + 1 && (overflowY !== 'auto' || touchAction !== 'pan-y')) out.push(`${name(list)} does not scroll by touch`);
+        if (list.scrollWidth > list.clientWidth) out.push(`${name(list)} scrolls sideways`);
+      }
+
+      for (const e of shown.filter((e) => e.matches('button, .tile, .panel, .hold, .caption, .roll, .map'))) {
+        const list = e.closest<HTMLElement>('.scroll');
+        if (list) e.scrollIntoView({ block: 'nearest' });
+        const r = e.getBoundingClientRect();
+        if (!inside(r, safe)) out.push(`${name(e)} leaves the screen: ${says(r)}`);
+        if (list && !inside(r, list.getBoundingClientRect())) out.push(`${name(e)} cannot be scrolled into view: ${says(r)}`);
+        if (e.matches('button, .tile') && (r.width < 47.95 || r.height < 47.95)) out.push(`${name(e)} is ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+        // Two marks on the map may lie under one thumb, and a second tap goes on to the other.
+        if (!e.matches('button:not(.pin)')) continue;
+        for (const [dx, dy] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23]] as const) {
+          if (!e.contains(document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy))) out.push(`${name(e)} is covered at ${dx},${dy}`);
+        }
+      }
+      for (const list of lists) list.scrollTop = 0;
+
+      const texts: { text: string; r: DOMRect; list: Element | null }[] = [];
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        const node = walk.currentNode;
+        const e = node.parentElement!;
+        const text = node.textContent!.trim();
+        if (!text || !e.checkVisibility()) continue;
+        if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`"${text}" is under 16 px`);
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect();
+        const list = e.closest('.scroll');
+        const box = e.closest('button, .panel, .hold, .caption, .map')!;
+        // The widest font of all has no room for 29 letters beside the panel, so there the line above a list may end in dots.
+        const dots = box.matches('.caption') && spaced;
+        if (!dots) {
+          // What a list has is as high as it needs, and the list has been looked at above.
+          const fits = list && !box.matches('button') ? wide : inside;
+          if (!fits(r, box.getBoundingClientRect())) out.push(`"${text}" ${says(r)} leaves its box ${says(box.getBoundingClientRect())}`);
+          // The arrow at the N reaches over its circle on purpose.
+          if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.matches('.north')) out.push(`"${text}" is cut off`);
+          if (e.matches('.hold p') && e.scrollHeight > e.clientHeight + 1) out.push(`"${text}" has too many lines`);
+        }
+        for (const o of texts) if (o.list === list && over(o.r, r, 4)) out.push(`"${o.text}" overlaps "${text}"`);
+        texts.push({ text, r, list });
+      }
+      for (const n of root.querySelectorAll('.map .name')) {
+        for (const o of root.querySelectorAll('.map :is(.pin, .north, .me)')) {
+          const r = o.getBoundingClientRect();
+          // Of a mark only the middle is to be seen. The rest is for the thumb.
+          const rim = o.matches('.pin') ? 15 : 4;
+          if (over(n.getBoundingClientRect(), new DOMRect(r.x + rim, r.y + rim, r.width - 2 * rim, r.height - 2 * rim), 0)) out.push(`the name ${n.textContent} is on ${name(o)}`);
+        }
+      }
+      return out.map((o) => `${what}: ${o}`);
+    };
+  });
+
+const PACKS: ItemId[][] = [
+  ['wood', 'stone', 'fibre', 'leaves', 'resin', 'hide', 'feather', 'scrap', 'rope', 'berries', 'rawMeat', 'cookedMeat', 'driedMeat', 'dirtyWater', 'cleanWater', 'herbTea', 'stew', 'herbs', 'ration', 'satchel'],
+  ['bandage', 'poultice', 'arrow', 'decoy', 'hideCoat', 'paddedVest', 'waterskin', 'modulator', 'club', 'stoneAxe', 'stonePick', 'spear', 'bow', 'torch', 'machete', 'steelPick', 'lantern', 'filterMask', 'rope', 'satchel'],
+];
+
+for (const [width, height] of [[568, 260], [568, 320], [667, 331], [740, 360]] as const) {
+  for (const inset of INSETS) {
+    test(`everything in the bag and the box can be reached, hit and read on ${width}x${height} with ${inset.left ? 'a notch and home bar' : 'no insets'}`, async ({ page }, info) => {
+      test.slow();
+      await start(page, width, height, inset);
+      await looking(page);
+      for (const [lefty, spaced] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+        await page.evaluate(([lefty, spaced]) => {
+          window.__game.hud.root.classList.toggle('lefty', lefty);
+          // Some phones have a wider font than this machine, and this is wider than any of them.
+          document.body.style.cssText = spaced ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
+        }, [lefty, spaced] as const);
+        const how = `${lefty ? 'left' : 'right'}${spaced ? '-spaced' : ''}`;
+        const shot = (what: string) => page.screenshot({ path: info.outputPath(`${how}-${what}.png`) });
+        /** Looks at the page as it is, and after a press on each of `buttons`. Presses like a keyboard does, which takes no time. */
+        const look = (what: string, buttons = '') =>
+          page.evaluate(([what, buttons, spaced, inset]) => {
+            const out = window.__look(what, spaced, inset);
+            for (let i = 0; buttons && i < document.querySelectorAll(buttons).length; i++) {
+              const b = document.querySelectorAll<HTMLElement>(buttons)[i]!;
+              b.click();
+              out.push(...window.__look(`${what}, ${b.getAttribute('aria-label')}`, spaced, inset));
+              // With the reason why not, or with what has been made.
+              const make = document.querySelector<HTMLElement>('.menu [data-do=make]');
+              if (!make?.checkVisibility() || !b.isConnected) continue;
+              make.click();
+              out.push(...window.__look(`${what}, made ${b.getAttribute('aria-label')}`, spaced, inset));
+            }
+            return out;
+          }, [what, buttons, spaced, inset] as const);
+
+        await carry(page, []);
+        await openBag(page);
+        await tab(page, 'bag').tap();
+        await expect(page.locator('.rail button')).toHaveText(['Bag', 'Craft', 'Build', 'Map', 'Close']);
+        expect.soft(await look('empty'), how).toEqual([]);
+        for (const [i, pack] of PACKS.entries()) {
+          await does(page, 'close').tap();
+          await carry(page, pack);
+          await openBag(page);
+          await expect(page.locator('.tile')).toHaveCount(20);
+          await shot(`bag-${i}`);
+          expect.soft(await look('bag', 'button.tile'), how).toEqual([]);
+        }
+        await does(page, 'close').tap();
+        await carry(page, ['wood', 'wood', 'stone', 'stone', 'fibre', 'rope', 'hide']);
+        await openBag(page);
+        await tab(page, 'craft').tap();
+        await shot('craft');
+        await expect(page.locator('[data-recipe]')).toHaveCount(20);
+        expect.soft(await look('craft', '[data-recipe]'), how).toEqual([]);
+        await tab(page, 'build').tap();
+        await shot('build');
+        await expect(page.locator('[data-plan]')).toHaveCount(12);
+        await expect(does(page, 'clear')).toBeVisible();
+        expect.soft(await look('build'), how).toEqual([]);
+        await tab(page, 'map').tap();
+        await shot('map');
+        expect(await page.locator('.pin').count()).toBeGreaterThan(12);
+        expect.soft(await look('map', '.pin'), how).toEqual([]);
+        await tab(page, 'bag').tap();
+        await does(page, 'close').tap();
+
+        await carry(page, PACKS[0]!);
+        await openBox(page);
+        await expect(page.locator('.hold button.tile')).toHaveCount(36);
+        await expect(does(page, 'mend')).toBeVisible();
+        await shot('box');
+        // The box is full, so nothing leaves the bag, and the satchel would leave too much behind.
+        expect.soft(await look('box', '[data-side=bag] button.tile'), how).toEqual([]);
+        await page.evaluate(() => void window.__game.sim.state.structures[0]!.box!.pop());
+        await page.locator('[data-side=bag] [data-item=satchel]').evaluate((b) => (b as HTMLElement).click());
+        await expect(page.locator('[data-side=bag] p')).toHaveText('5 would fall out without it');
+        expect.soft(await look('box keeps the satchel out'), how).toEqual([]);
+        await does(page, 'close').tap();
+        // The longest that is ever said about a box. A phone of 740 px has one line for it and loses the end, as before.
+        if (width < 740 && !spaced) {
+          await openBox(page, { item: 'cookedMeat', n: 5 });
+          await expect(page.locator('[data-side=box] p')).toHaveText('Someone was here. 5 cooked meat gone');
+          expect.soft(await look('box after a theft'), how).toEqual([]);
+          await does(page, 'close').tap();
+        }
+        await page.evaluate(() => {
+          window.__game.sim.state.structures[0]!.box!.push({ item: 'wood', n: 30 });
+          window.__frames(1);
+        });
+      }
+    });
+  }
+}
+
+test('the tabs move to the top only on the smallest phones, and from 740x360 on nothing but the recipes and blueprints scrolls', async ({ page }) => {
+  await start(page, 740, 360, INSETS[1]!);
+  await carry(page, PACKS[1]!);
+  await openBag(page);
+  for (const [width, height, top] of [[568, 260, true], [568, 320, true], [640, 300, true], [667, 331, false], [740, 360, false], [844, 390, false], [915, 412, false]] as const) {
+    await page.setViewportSize({ width, height });
+    const seen = await page.evaluate(() => {
+      const [first, last] = ['[data-tab=bag]', '.close'].map((s) => document.querySelector(`.rail ${s}`)!.getBoundingClientRect());
+      const long = new Set<string>();
+      for (const b of document.querySelectorAll<HTMLElement>('button.tile')) {
+        b.click();
+        for (const e of document.querySelectorAll<HTMLElement>('.menu .scroll')) if (e.scrollHeight > e.clientHeight + 1) long.add(e.parentElement!.className);
+      }
+      return { top: first!.top === last!.top, side: first!.left === last!.left, long: [...long] };
+    });
+    expect([width, height, seen.top, seen.side]).toEqual([width, height, top, !top]);
+    if (width >= 740) expect([width, seen.long]).toEqual([width, []]);
+  }
+});
+
+/** One finger. */
+async function finger(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  const middle = async (what: string) => {
+    const b = (await page.locator(what).boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  return {
+    down: async (what: string) => void (await touch('touchStart', await middle(what))),
+    up: async () => void (await touch('touchEnd')),
+    /** Up the screen from the middle of something, as a thumb goes. */
+    async drag(what: string, by: number) {
+      const { x, y } = await middle(what);
+      await touch('touchStart', { x, y });
+      for (let i = 1; i <= 10; i++) await touch('touchMove', { x: x - i, y: y - (by * i) / 10 });
+      await touch('touchEnd');
+    },
+  };
+}
+
+test('on the smallest phone a finger scrolls the places without choosing one, and what is tapped is described beside them', async ({ page }) => {
+  await start(page, 568, 260, INSETS[1]!);
+  await carry(page, PACKS[0]!);
+  await openBag(page);
+  const f = await finger(page);
+  const list = page.locator('.places .scroll');
+  const top = () => list.evaluate((e) => e.scrollTop);
+  // It says that there is more.
+  await expect(page.locator('.places .track')).toBeVisible();
+  await f.drag('.tile[data-item=rawMeat]', 100);
+  await expect.poll(top).toBeGreaterThan(30);
+  await expect(page.locator('.tile[aria-pressed=true]')).toHaveCount(0);
+  await page.locator('.tile[data-item=satchel]').tap();
+  await expect(page.locator('.panel h2')).toHaveText('Satchel');
+  // The list stays where it is.
+  expect(await top()).toBeGreaterThan(30);
+  await expect(page.locator('.panel h2')).toBeInViewport({ ratio: 1 });
+  await expect(does(page, 'drop')).toBeInViewport({ ratio: 1 });
+  // So do the words about food, which are longer than there is room for.
+  const about = page.locator('.about > .scroll');
+  await page.locator('.tile[data-item=stew]').tap();
+  const more = await about.evaluate((e) => e.scrollHeight - e.clientHeight);
+  expect(more).toBeGreaterThan(10);
+  await f.drag('.about > .scroll', 60);
+  await expect.poll(() => about.evaluate((e) => e.scrollTop)).toBeGreaterThan(5);
+  await expect(does(page, 'use')).toBeInViewport({ ratio: 1 });
+  // Without the satchel all places fit, and there is no track.
+  await page.locator('.tile[data-item=satchel]').tap();
+  await does(page, 'drop').tap();
+  await expect(page.locator('.tile')).toHaveCount(14);
+  await expect(page.locator('.places .track')).toBeHidden();
+  await does(page, 'close').tap();
+  await expect(page.locator('.menu')).toHaveCount(0);
+});
+
+test('on the smallest phone holding the button still makes more, and the reason why it ends is on the screen', async ({ page }) => {
+  await start(page, 568, 260, INSETS[1]!);
+  await carry(page, ['fibre', 'fibre']);
+  await openBag(page);
+  await tab(page, 'craft').tap();
+  const f = await finger(page);
+  const ropes = () => page.evaluate(() => window.__game.sim.state.player.pack.reduce((n, s) => n + (s.item === 'rope' ? s.n : 0), 0));
+  await f.down('[data-do=make]');
+  await expect.poll(ropes).toBeGreaterThanOrEqual(3);
+  await f.up();
+  const made = await ropes();
+  await page.waitForTimeout(700);
+  expect(await ropes()).toBe(made);
+  // The reason stands above what was scrolled to.
+  await page.locator('[data-recipe=stoneAxe]').evaluate((b) => (b as HTMLElement).click());
+  await page.locator('.recipe').evaluate((e) => (e.scrollTop = 1e4));
+  await does(page, 'make').tap();
+  await expect(page.locator('.why')).toBeInViewport({ ratio: 0.99 });
+});
+
+test('on the smallest phone a stack can be put into a box from the end of the bag, and is shown where it went', async ({ page }) => {
+  await start(page, 568, 260, INSETS[1]!);
+  await page.evaluate(() => void window.__game.sim.state.structures[0]!.box!.splice(12));
+  await carry(page, PACKS[1]!.slice(0, 14));
+  await openBox(page);
+  const f = await finger(page);
+  const y = () => page.locator('[data-side=bag] [data-item=poultice]').evaluate((e) => e.getBoundingClientRect().top);
+  const at = await y();
+  await f.drag('[data-side=bag] [data-item=hideCoat]', 200);
+  await expect.poll(y).toBeLessThan(at - 40);
+  expect(await page.evaluate(() => window.__game.sim.state.structures[0]!.box!.length)).toBe(12);
+  const said = page.locator('[data-side=bag] .tiles');
+  const before = (await said.boundingBox())!.y;
+  await page.locator('[data-side=bag] [data-item=torch]').tap();
+  await expect(page.locator('[data-side=box] p')).toHaveText('Put in torch');
+  await expect(page.locator('[data-side=box] .fresh')).toBeInViewport({ ratio: 0.99 });
+  // Nothing has moved away from under the finger.
+  expect((await said.boundingBox())!.y).toBeCloseTo(before, 0);
+});

@@ -357,3 +357,9 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+- **On the smallest phones (up to 315 px high or 620 px wide) the tabs of the bag stand in a row at the top (#96).** Five buttons of 48 px do not fit below each other in 260 px, and beside a notch a rail leaves room for three places in a row. With
+  the row, five fit, and all 14 places can be seen at once even at 568x260. Everywhere else the rail stays where it was. A storage box has one or two buttons, so it keeps its rail.
+- **Places never get smaller than 48 px.** First fewer of them stand beside each other, and then they scroll. A thin bar beside them says so.
+- **In a panel that is too low the buttons stay and the words scroll.** What a thing does comes before what it is.
+- **A name on the map that could only stand on a mark is left out.** It happens on the smallest phones, where the panel still says in which region each mark is.
+- **A side of a storage box that is under 270 px wide always has two lines to say something**, also while one is empty. Otherwise a longer message would push the places away from under the thumb.

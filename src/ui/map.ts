@@ -154,6 +154,11 @@ export class MapTab implements Tab {
         }
       }
       const { x, y } = best;
+      // On the smallest phones there may be no room left. Neither the name nor what it covers could be read, and the panel says where each mark is.
+      if (best.cost >= COVERS) {
+        el.remove();
+        continue;
+      }
       el.style.transform = `translate(${(x - half).toFixed(1)}px, ${(y - LINE).toFixed(1)}px)`;
       // A name is several marks wide to the next name.
       for (let dx = -half; dx <= half; dx += MARK) taken.push({ x: x + dx, y });
@@ -225,12 +230,14 @@ export class MapTab implements Tab {
 
   private tell(): void {
     const { found, region, seen } = this.known;
+    let says: string;
     if (this.chosen) {
       const { name, about, region: where } = PLACES[this.chosen];
-      this.panel.innerHTML = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}</p>`;
+      says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}</p>`;
     } else {
-      this.panel.innerHTML = !seen ? '<h2>No map</h2>' : `<h2>${region ? REGIONS[region].name : 'The island'}</h2><p>You are here.</p><p>${found.length ? 'Tap a mark to see what you found there.' : 'Places that you find are marked here.'}</p>`;
+      says = !seen ? '<h2>No map</h2>' : `<h2>${region ? REGIONS[region].name : 'The island'}</h2><p>You are here.</p><p>${found.length ? 'Tap a mark to see what you found there.' : 'Places that you find are marked here.'}</p>`;
     }
+    this.panel.innerHTML = `<div class="scroll">${says}</div>`;
     if (found.length) this.panel.append(make('<div class="acts"><div class="pair"><button class="go quiet" data-step="-1" aria-label="Place before">Back</button><button class="go quiet" data-step="1" aria-label="Next place">Next</button></div></div>'));
   }
 

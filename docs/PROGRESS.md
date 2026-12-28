@@ -26,6 +26,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
+- The bag, its other pages and the storage box can also be used on old small phones, down to 568x260 (#96): nothing to tap is under 48 px, and what does not fit scrolls.
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
   puts the materials in and repairs. The outline gives way to a boar that charges and to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
   as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
@@ -103,6 +104,7 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- On phones up to 780 px wide (850 with a notch) the longest news of a theft ("Someone was here. 5 cooked meat gone") loses its last word on the page of the box. Smaller ones have two lines for it.
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - The sounds of attention are first versions. #20 goes over all sounds.
 - Playing without a connection and installing have only been tried in Chromium on a computer.

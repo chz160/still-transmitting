@@ -888,13 +888,40 @@ svg {
   container-type: size;
 }
 .tiles {
-  /* As large as fits both ways, but no larger than a thumb needs. */
-  --tile: min(92px, calc((100cqw - 24px) / 5), calc((100cqh - (var(--rows) - 1) * 6px) / var(--rows)));
+  --gap: 6px;
+  --most: 92px;
+  --across: 5;
+  --rows: var(--rows-5);
+  /* As large as fits both ways, but no larger than a thumb needs, and no smaller: then the list scrolls. */
+  --tile: max(48px, min(var(--most), calc((100cqw - (var(--across) - 1) * var(--gap)) / var(--across)), calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows))));
   display: grid;
-  grid-template-columns: repeat(5, var(--tile));
+  grid-template-columns: repeat(var(--across), var(--tile));
   grid-auto-rows: var(--tile);
-  gap: 6px;
+  gap: var(--gap);
   justify-content: center;
+}
+.tiles.few {
+  --across: 4;
+  --rows: var(--rows-4);
+}
+/* Fewer beside each other where they would get too small. */
+@container (width < 264px) {
+  .tiles {
+    --gap: 4px;
+  }
+}
+@container (width < 256px) {
+  .tiles {
+    --across: 4;
+    --rows: var(--rows-4);
+  }
+}
+@container (width < 204px) {
+  .tiles,
+  .tiles.few {
+    --across: 3;
+    --rows: var(--rows-3);
+  }
 }
 .tile {
   position: relative;
@@ -960,10 +987,34 @@ button.tile {
   background: var(--panel-solid);
 }
 .about {
-  height: 100%;
+  --spare: 9px;
+  height: calc(100% + var(--spare));
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* Most of the room under the buttons goes before any words have to scroll. */
+.about::after {
+  content: '';
+  flex: 0 9999 var(--spare);
+  margin-top: -8px;
+}
+/* What is said gives way to the buttons below it, up to the edge of the panel. */
+.about > .scroll {
+  min-height: 0;
+  margin: -10px -12px 0;
+  padding: 10px 12px 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* A light edge says that it goes on. The first one moves along with the words and lies over the second at their end. */
+  background: linear-gradient(var(--panel-solid) 0 0) bottom / 100% 12px no-repeat local, linear-gradient(transparent, #ffffff38) bottom / 100% 12px no-repeat;
+}
+.about > .scroll > * {
+  flex: none;
 }
 .menu h2,
 .menu p {
@@ -1143,7 +1194,8 @@ button.tile {
 .needs-row {
   width: 100%;
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
 }
 .row span:is(.short, .enough) {
   display: flex;
@@ -1176,10 +1228,6 @@ button.tile {
 }
 .line svg {
   height: 22px;
-}
-.recipe {
-  display: grid;
-  gap: 8px;
 }
 .menu .why {
   color: #ffc9bf;
@@ -1224,6 +1272,27 @@ button.tile {
   height: 24px;
   margin: auto;
 }
+/* The places of a bag or a box. They hardly ever scroll, and only then is there a track, beside them. */
+.places {
+  /* So that the margin of the list stays in here. */
+  display: flow-root;
+}
+.places .scroll {
+  /* Room for what stands out over the edge of a tile. */
+  --rim: 6px;
+  display: block;
+  height: calc(100% + 2 * var(--rim));
+  margin: calc(-1 * var(--rim));
+  padding: var(--rim);
+}
+.places .more,
+.places:not(.long) .track {
+  display: none;
+}
+.places .track {
+  right: -7px;
+  width: 4px;
+}
 
 /* Blueprints: as wide as a thumb needs, two beside each other where there is room */
 .plans .scroll {
@@ -1260,10 +1329,6 @@ button.tile {
 .plan .size {
   color: var(--dim);
 }
-.plan .needs-row {
-  flex-wrap: wrap;
-  gap: 0 12px;
-}
 .menu .plan p {
   width: 100%;
   line-height: 19px;
@@ -1289,6 +1354,7 @@ button.tile {
   grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr);
 }
 .hold {
+  container: hold / inline-size;
   min-height: 0;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -1343,9 +1409,14 @@ button.tile {
   margin-top: 4px;
 }
 .hold .tiles {
-  --tile: min(84px, calc((100cqw - (var(--across) - 1) * 4px) / var(--across)), calc((100cqh - (var(--rows) - 1) * 4px) / var(--rows)));
-  grid-template-columns: repeat(var(--across), var(--tile));
-  gap: 4px;
+  --most: 84px;
+  --gap: 4px;
+}
+.hold .places .scroll {
+  --rim: 4px;
+}
+.hold .track {
+  right: -5px;
 }
 .hold.box button.tile {
   background: #4d3a26;
@@ -1452,6 +1523,128 @@ button.tile {
   border-top: 0;
   border-bottom: 9px solid var(--ink);
   transform-origin: 6px 24px;
+}
+
+/*
+ * Small phones. Lower than this, four tabs and Close do not fit below each other, and narrower, five places do not fit beside them. So they
+ * stand in a row at the top, and the rest is drawn closer together.
+ */
+@media (max-height: 315px), (max-width: 620px) {
+  .menu {
+    gap: 6px 8px;
+    padding-top: max(6px, var(--st));
+  }
+  .menu:not(.chest) {
+    grid-template-columns: minmax(256px, 1fr) minmax(180px, 240px);
+    grid-template-rows: 48px minmax(0, 1fr);
+  }
+  .menu:not(.chest) .rail {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 6px;
+  }
+  .menu:not(.chest) .rail button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    gap: 0;
+    border-radius: 12px;
+  }
+  .menu:not(.chest) .rail svg {
+    width: 24px;
+    height: 24px;
+  }
+  .menu:not(.chest) .rail .close {
+    margin: 0 0 0 8px;
+  }
+  .side {
+    gap: 4px;
+  }
+  .caption {
+    line-height: 20px;
+  }
+  .panel {
+    padding: 8px 10px;
+  }
+  .about {
+    --spare: 4px;
+    gap: 6px;
+  }
+  .about::after {
+    margin-top: -6px;
+  }
+  .about > .scroll {
+    margin: -8px -10px 0;
+    padding: 8px 10px 0;
+    gap: 4px;
+  }
+  /* What follows says it as well. */
+  .about h2:has(+ .gauge) {
+    display: none;
+  }
+  /* The picture is in the list, and the numbers matter more than the words. */
+  .head {
+    display: block;
+  }
+  .head .pic {
+    display: none;
+  }
+  .head > div:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 10px;
+  }
+  .head + p:not(.why) {
+    order: 1;
+  }
+  .acts,
+  .pair {
+    gap: 6px;
+  }
+  .menu .go,
+  .menu .go.quiet {
+    min-height: 48px;
+    font-size: 17px;
+  }
+  .roll .scroll {
+    scroll-padding-bottom: 28px;
+  }
+  .more {
+    height: 28px;
+    padding-top: 6px;
+  }
+  .more svg {
+    width: 20px;
+    height: 20px;
+  }
+  .row.plan {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .plan img {
+    width: 48px;
+    height: 48px;
+  }
+}
+/* The two sides of a box. Where they are narrow there are always two lines to say something, so that no tile moves away from under a finger when there is more to say. */
+@container hold (width < 270px) {
+  .hold header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .hold header i {
+    display: none;
+  }
+  .menu .hold h2 {
+    white-space: normal;
+  }
+  .menu .hold p {
+    height: 40px;
+    white-space: normal;
+  }
+  .hold .body {
+    margin: 2px 0 -2px;
+  }
 }
 
 /* Full-screen pages */

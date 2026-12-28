@@ -25,7 +25,7 @@ export class CraftTab implements Tab {
   readonly icon = 'craft';
   private roll = new Roll();
   readonly list = this.roll.root;
-  readonly panel = make(`<div class="about"><div class="recipe"></div><div class="acts"><button class="go" data-do="make">${icon('craft')}Make</button></div></div>`);
+  readonly panel = make(`<div class="about"><div class="recipe scroll"></div><div class="acts"><button class="go" data-do="make">${icon('craft')}Make</button></div></div>`);
   private scroller = this.roll.scroller;
   private recipe = this.panel.querySelector<HTMLElement>('.recipe')!;
   private button = this.panel.querySelector<HTMLElement>('[data-do=make]')!;
@@ -134,6 +134,7 @@ export class CraftTab implements Tab {
       shell.unsay();
       this.update();
       const why = this.recipe.querySelector('.why')!;
+      why.scrollIntoView({ block: 'nearest' });
       nudge(why, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
       shell.sound('tap', 0.55);
       vibrate(25);
@@ -207,6 +208,9 @@ export class CraftTab implements Tab {
     this.refused = false;
     shell.sound('tap');
     this.update();
-    if (b.dataset.recipe) this.showChosen();
+    if (b.dataset.recipe) {
+      this.recipe.scrollTop = 0;
+      this.showChosen();
+    }
   }
 }
