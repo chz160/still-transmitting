@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { ON_ISLAND } from '../helpers/page.ts';
+
+// The game as players get it
+test.use(ON_ISLAND);
 
 test('opens, plays and draws without errors', async ({ page }) => {
   const errors: string[] = [];

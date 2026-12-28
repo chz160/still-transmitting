@@ -51,6 +51,51 @@ export function tryRaise(sim: Sim, kind: StructureKind, x: number, y: number, ro
   }
 }
 
+/** Takes what grows within `r` metres of a point off the map, as somebody would who wants to build there. */
+export function clear(sim: Sim, x: number, y: number, r: number): void {
+  for (const n of sim.area.nodes) if (Math.hypot(n.x - x, n.y - y) < r) sim.nodeChange(sim.area.id, n.tile).back = 1e9;
+}
+
+/** The tiles of a site for a base: those on its shelf, and which of them are the edge of it. */
+export function shelf(s: { x: number; y: number; r: number }): { x: number; y: number; edge: boolean }[] {
+  const on = (x: number, y: number) => Math.hypot(x - s.x, y - s.y) <= s.r;
+  const out: { x: number; y: number; edge: boolean }[] = [];
+  for (let y = Math.floor(s.y - s.r); y <= s.y + s.r; y++) {
+    for (let x = Math.floor(s.x - s.r); x <= s.x + s.r; x++) if (on(x, y)) out.push({ x, y, edge: !(on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1)) });
+  }
+  return out;
+}
+
+const HOME: StructureKind[] = ['shelter', 'campfire', 'workbench', 'storage', 'storage', 'dryingRack', 'collector', 'collector', 'standingTorch'];
+
+/** A base on a site of the island as somebody would build it: walls along the whole edge, a gate at each ramp, and inside all that one lives by. */
+export function settle(sim: Sim, site: { x: number; y: number; r: number; ways: readonly (readonly [number, number])[] }): { walls: Structure[]; gates: Structure[]; home: Structure[] } {
+  clear(sim, site.x + 0.5, site.y + 0.5, site.r + 1);
+  const tiles = shelf(site);
+  const edge = tiles.filter((t) => t.edge);
+  const gates = site.ways.map(([wx, wy]) => {
+    // Where the middle of the ramp meets the edge
+    const l = Math.hypot(wx - site.x, wy - site.y);
+    const at = { x: site.x + ((wx - site.x) / l) * site.r, y: site.y + ((wy - site.y) / l) * site.r };
+    const [t] = edge.sort((p, q) => Math.hypot(p.x - at.x, p.y - at.y) - Math.hypot(q.x - at.x, q.y - at.y));
+    return raise(sim, 'gate', t!.x, t!.y);
+  });
+  const walls = edge.filter((t) => !gates.some((g) => g.x === t.x && g.y === t.y)).map((t) => raise(sim, 'wall', t.x, t.y));
+  const home: Structure[] = [];
+  // Along the walls, two steps from the gates and with room to walk between.
+  const inner = tiles.filter((t) => !t.edge && gates.every((g) => Math.hypot(g.x - t.x, g.y - t.y) > 2.5)).sort((p, q) => Math.hypot(q.x - site.x, q.y - site.y) - Math.hypot(p.x - site.x, p.y - site.y));
+  for (const kind of HOME) {
+    for (const t of inner) {
+      if (home.some((o) => Math.hypot(o.x - t.x, o.y - t.y) < 2)) continue;
+      const s = tryRaise(sim, kind, t.x, t.y);
+      if (!s) continue;
+      home.push(s);
+      break;
+    }
+  }
+  return { walls, gates, home };
+}
+
 /** A camp of about sixty pieces around a point: a ring of walls with gates and traps, and everything else inside. Leaves out what finds no room. */
 export function camp(sim: Sim, cx: number, cy: number): Structure[] {
   const out: Structure[] = [];

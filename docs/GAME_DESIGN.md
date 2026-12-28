@@ -162,6 +162,11 @@ and can be repaired for materials in proportion. A piece can be taken down for 5
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.
 
+**Where:** on dry ground within 3.5 m, and all of a piece on one level. Trails, planks over water and the floors inside landmarks will do. Not in water,
+on a landmark, or where something grows or lies: that has to be gathered first, and stays away for as long as the piece stands. Nothing may be built
+within 4 m of a cave mouth or a landing point, so whoever comes out there always has room. Any other way may be walled up, but never for good: all that is
+built can be taken down by hand, by whoever stands beside it, on either side. Each of the four sites on the island takes a closed base with two gates and a full camp inside.
+
 | Blueprint | Size | Cost | Health | Effect |
 |---|---|---|---|---|
 | Campfire | 1 | 4 wood, 3 stone | 40 | Light, warmth, cooking, boiling. Burns fuel, 90 s per wood, up to 5 |
@@ -234,10 +239,10 @@ crates, not the map.
 
 | Region | Where | Character | Gives |
 |---|---|---|---|
-| Wreck Coast | south | Shingle, driftwood, the broken flotilla. Safest | wood, scrap, crabs, crates |
+| Wreck Coast | south | Shingle, driftwood, the broken flotilla. Safest | wood, scrap, crabs, crates, wreckage |
 | Pinewood | centre and west | Dense tall pines, dark even by day | wood, resin, deer, hares, herbs |
 | Drowned Fen | east | Pools, reeds, dead trees, frequent fog | fibre, herbs, dirty water, boars |
-| Pale Orchard | north-west | Expedition camp, bleached fruit trees, choir growth | berries, scrap, more Kept |
+| Pale Orchard | north-west | Expedition camp, bleached fruit trees, choir growth | berries, scrap, wreckage, more Kept |
 | Cinder Ridge | north | Dark rock terraces, cold wind, the beacon mast | stone, little food |
 
 **Caves**
@@ -255,7 +260,11 @@ within 5 m or hurt).
 **Weather:** clear 60%, rain 25%, fog 15%, lasting 90–240 s. The Fen has twice the fog. Rain puts out torches held in the open
 after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m.
 
-**Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day.
+**Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day,
+wreckage 3 days, boulders 6 days, crates 8 days.
+
+**Wreckage** lies around the wrecks, the camp and other places where things were left behind. It gives 1 scrap and half the time 1 wood, by hand, so nothing
+that needs scrap has to wait for a crate.
 
 ## 11. The Warden
 

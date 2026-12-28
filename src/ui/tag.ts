@@ -13,6 +13,7 @@ import { hardPressed, type Placing } from './placing.ts';
 /** Why nothing can be placed there. A few words: they stand over the world, next to the outline. */
 const PROBLEMS: Record<PlaceProblem, string> = {
   offMap: 'Edge of the world', far: 'Too far away', water: 'Not on water', rock: 'Solid rock', uneven: 'Not level', overgrown: 'Something grows here', taken: 'Something is here', player: 'You stand here',
+  landmark: 'Not on a landmark', keepFree: 'Keep this way free',
 };
 
 /** A few words that stand in the world next to what they are about. */

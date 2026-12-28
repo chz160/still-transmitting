@@ -8,6 +8,7 @@ import { BuildTab } from './blueprints.ts';
 import { make } from './hud.ts';
 import { icon, type IconName } from './icons.ts';
 import { onTap } from './input.ts';
+import { MapTab } from './map.ts';
 import type { Tool } from './placing.ts';
 
 /** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
@@ -20,6 +21,8 @@ export interface GameLink {
   /** Closes the menu and puts a tool in the player's hands. */
   place(tool: Tool): void;
   sound(name: SoundName, rate?: number): void;
+  /** Where the camera stands around the player, so that the map can be turned the same way. */
+  yaw(): number;
 }
 
 /** What a tab gets from the menu around it. */
@@ -35,6 +38,7 @@ export interface Shell {
   close(): void;
   place(tool: Tool): void;
   sound(name: SoundName, rate?: number): void;
+  yaw(): number;
 }
 
 /** One side of the menu: a list to choose from, and a panel under the other thumb with what can be done. */
@@ -67,7 +71,7 @@ export class Menu implements Shell {
     </section>`);
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
-  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new BuildTab(this)];
+  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new BuildTab(this), new MapTab(this)];
   private tab = this.tabs[0]!;
   private buttons: HTMLElement[];
   private line = this.root.querySelector<HTMLElement>('.caption')!;
@@ -157,5 +161,9 @@ export class Menu implements Shell {
 
   sound(name: SoundName, rate?: number): void {
     this.game.sound(name, rate);
+  }
+
+  yaw(): number {
+    return this.game.yaw();
   }
 }

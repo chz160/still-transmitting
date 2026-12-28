@@ -141,7 +141,7 @@ describe('the outline', () => {
     play.tap();
     expect([play.sent, placing.refused, placing.tool]).toEqual([[], true, 'campfire']);
     // Every problem that the sim can name has words.
-    for (const problem of ['offMap', 'far', 'water', 'rock', 'uneven', 'overgrown', 'taken', 'player'] as const) {
+    for (const problem of ['offMap', 'far', 'water', 'rock', 'uneven', 'overgrown', 'taken', 'player', 'landmark', 'keepFree'] as const) {
       placing.spot!.problem = problem;
       expect(tagFor(sim, placing, null)!.html, problem).toMatch(/<\/svg>[A-Z][a-z ]+$/);
     }

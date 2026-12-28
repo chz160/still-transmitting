@@ -7,9 +7,12 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 **Production:** not deployed. That is #43, at the end.
 
 ## What works
-- One test island with day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
+- The island of the game (#23): five regions, 16 landmarks, four barred cave mouths, five landing points, and a map page in the bag that fills in
+  as one walks. The small test island is only for tests now (`?map=test` in preview builds).
+  Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
+- Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
-  On the test island they come by the clock (`VISITS` in `src/data/enemies.ts`) until attention decides (#18).
+  They come by region and hour (`src/data/regions.ts`) until attention decides (#18). On the test island they come by the clock.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
@@ -36,6 +39,8 @@ Sleep and saves (#15), the automated player (#16).
 - Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
 - Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?
 - The storage box: did you always know which side is the bag?
+- The island: can you tell at a glance which region you are in, do you find your way back, and is any walk too long or too empty?
+- The beacon's glow at the edge of the screen at night: does it help, or does it distract?
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
 - The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?

@@ -214,9 +214,9 @@ test('a Kept that comes close gives the dodge button back at once, and the outli
   await start(page);
   await choose(page, 'gate');
   await visit(page, 4, 'charge');
-  await frames(page, 1);
+  // Read at once, because messages go by the real clock.
+  expect(await page.evaluate(() => (window.__frames(1), document.querySelector('.toasts')!.textContent))).toContain('Placing waits');
   expect(await small(page)).toEqual(['bag', 'dodge']);
-  await expect(page.locator('.toasts')).toContainText('Placing waits');
   await expect(page.locator('.tag')).toBeHidden();
   expect(await page.evaluate(() => window.__game.engine.outline)).toBeNull();
   // A thumb that was on its way to Place.

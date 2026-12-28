@@ -1,0 +1,248 @@
+import { MAP_CELL, PLACES, type PlaceId } from '../data/places.ts';
+import { type REGION_IDS, REGIONS } from '../data/regions.ts';
+import { screenToWorld, worldToScreen } from '../render/direction.ts';
+import { GROUND, WATER } from '../render/palette.ts';
+import { isSeen, mapWidth } from '../sim/systems/places.ts';
+import { G, regionAt, SEA, type Area } from '../sim/world/area.ts';
+import { make } from './hud.ts';
+import type { Shell, Tab } from './menu.ts';
+
+/** Room around what is known, for half a mark, in CSS px. */
+const RIM = 26;
+/** The least that the map shows in every direction, in metres. The first few steps would fill it otherwise. */
+const LEAST = 36;
+/** Half the height of a name, and of the mark that it must not cover, in CSS px. */
+const LINE = 9;
+const MARK = 13;
+/** How far a name moves aside for a mark, in CSS px: so many for each mark that it would cover. Farther away it would name another region. */
+const ASIDE = 40;
+const [STEP_X, STEP_Y] = [18, 9];
+/** A region gets its name on the map once so many of its squares are known. With one or two, the name would be larger than the place. */
+const NAMED_FROM = 6;
+
+const rgb = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const;
+
+/** Where the island has been explored, and what was found there. Turned like the picture in the game, so that up here is up there. */
+export class MapTab implements Tab {
+  readonly id = 'map';
+  readonly label = 'Map';
+  readonly icon = 'map';
+  readonly list = make('<div class="map"></div>');
+  readonly panel = make('<div class="about"></div>');
+  private canvas = document.createElement('canvas');
+  private chosen: PlaceId | null = null;
+  /** What the canvas shows. */
+  private painted = '';
+  /** CSS px to a metre, the middle of the list, and what lies there on the map in metres. */
+  private view = { scale: 1, x: 0, y: 0, yaw: 0, midX: 0, midY: 0 };
+
+  constructor(private shell: Shell) {
+    this.list.append(this.canvas);
+    // The page is laid out anew when the phone's bars come and go.
+    new ResizeObserver(() => this.list.isConnected && this.draw()).observe(this.list);
+  }
+
+  caption(): string {
+    return this.known.seen ? 'Up is the way you look' : 'There is no map of this place';
+  }
+
+  private get known() {
+    return this.shell.sim.state.known;
+  }
+
+  open(): void {
+    this.update();
+  }
+
+  release(): void {}
+
+  /** Starts at where the player is, not at a mark from last time. */
+  begin(): void {
+    this.chosen = null;
+  }
+
+  update(): void {
+    this.draw();
+    this.tell();
+  }
+
+  /** Fits what is known into the page. The size of the land is not to be seen from this, nor on which side the rest of it lies. */
+  private fit(a: Area, w: number, h: number): void {
+    const yaw = this.shell.yaw();
+    const wide = mapWidth(a);
+    let [left, right, down, up] = [Infinity, -Infinity, Infinity, -Infinity];
+    const { seen } = this.known;
+    for (let cell = 0; seen && cell < wide * wide; cell++) {
+      const [x, y] = [((cell % wide) + 0.5) * MAP_CELL, (Math.floor(cell / wide) + 0.5) * MAP_CELL];
+      // The open sea may lie beyond the edge.
+      if (!isSeen(seen, cell) || (a.height[Math.floor(y) * a.w + Math.floor(x)] ?? 0) < SEA - 1) continue;
+      const at = worldToScreen(x, y, yaw);
+      [left, right, down, up] = [Math.min(left, at.right), Math.max(right, at.right), Math.min(down, at.up), Math.max(up, at.up)];
+    }
+    if (left > right) left = right = down = up = 0;
+    const mid = screenToWorld((left + right) / 2, (down + up) / 2, yaw);
+    const scale = Math.min((w / 2 - RIM) / Math.max(LEAST, (right - left) / 2), (h / 2 - RIM) / Math.max(LEAST, (up - down) / 2));
+    this.view = { scale, x: w / 2, y: h / 2, yaw, midX: mid.x, midY: mid.y };
+  }
+
+  /** From metres on the map to CSS px in the list. */
+  private spot(x: number, y: number): { x: number; y: number } {
+    const { right, up } = worldToScreen(x - this.view.midX, y - this.view.midY, this.view.yaw);
+    return { x: this.view.x + right * this.view.scale, y: this.view.y - up * this.view.scale };
+  }
+
+  private draw(): void {
+    const { sim } = this.shell;
+    const a = sim.area;
+    const [w, h] = [this.list.clientWidth, this.list.clientHeight];
+    if (!w || !h) return;
+    this.fit(a, w, h);
+    this.paint(a, w, h);
+
+    const { seen, found } = this.known;
+    const p = sim.state.player;
+    const put = (html: string, at: { x: number; y: number }) => {
+      const el = make(html);
+      el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+      return el;
+    };
+    const marks: HTMLElement[] = [];
+    const taken = [this.spot(p.x, p.y)];
+    if (seen) {
+      for (const place of a.places) {
+        if (!found.includes(place.id)) continue;
+        const { name, cave } = PLACES[place.id];
+        marks.push(put(`<button class="pin${cave ? ' cave' : ''}" data-place="${place.id}" aria-label="${name}" aria-pressed="${place.id === this.chosen}"></button>`, this.spot(place.x, place.y)));
+        taken.push(this.spot(place.x, place.y));
+      }
+      const { right, up } = worldToScreen(Math.cos(p.facing), Math.sin(p.facing), this.view.yaw);
+      const turn = Math.atan2(right, up);
+      marks.push(put(`<span class="me" role="img" aria-label="You are here"><svg viewBox="0 0 24 24" style="rotate:${turn.toFixed(2)}rad"><path d="M12 2 20 21 12 16.500 4 21z" fill="#fff" stroke="#0c1518" stroke-width="2.500" stroke-linejoin="round"/></svg></span>`, this.spot(p.x, p.y)));
+      const n = worldToScreen(0, -1, this.view.yaw);
+      taken.push({ x: w - 32, y: 32 });
+      marks.push(put(`<span class="north" role="img" aria-label="North"><i style="transform:rotate(${Math.atan2(n.right, n.up).toFixed(3)}rad)"></i>N</span>`, { x: w - 32, y: 32 }));
+    }
+    this.list.replaceChildren(this.canvas, ...marks);
+    if (seen) this.write(a, seen, taken, w, h);
+  }
+
+  /** The names of the regions, each as near to its middle as it can be read without covering a mark. */
+  private write(a: Area, seen: string, taken: { x: number; y: number }[], w: number, h: number): void {
+    for (const [region, at] of this.names(a, seen)) {
+      const el = make(`<span class="name">${REGIONS[region].name}</span>`);
+      this.canvas.after(el);
+      const half = el.offsetWidth / 2;
+      const s = this.spot(at.x, at.y);
+      let best = { x: s.x, y: s.y, cost: Infinity };
+      for (let i = -3; i <= 3; i++) {
+        for (let j = -5; j <= 5; j++) {
+          const x = Math.min(w - half - 4, Math.max(half + 4, s.x + i * STEP_X));
+          const y = Math.min(h - LINE - 4, Math.max(LINE + 4, s.y + j * STEP_Y));
+          const covers = taken.filter((t) => Math.abs(t.x - x) < half + MARK && Math.abs(t.y - y) < LINE + MARK).length;
+          const cost = covers * ASIDE + Math.hypot(x - s.x, y - s.y);
+          if (cost < best.cost) best = { x, y, cost };
+        }
+      }
+      const { x, y } = best;
+      el.style.transform = `translate(${(x - half).toFixed(1)}px, ${(y - LINE).toFixed(1)}px)`;
+      // A name is several marks wide to the next name.
+      for (let dx = -half; dx <= half; dx += MARK) taken.push({ x: x + dx, y });
+    }
+  }
+
+  /** The middle of what is known of each region. */
+  private names(a: Area, seen: string) {
+    const sums = new Map<(typeof REGION_IDS)[number], { x: number; y: number; n: number }>();
+    const wide = mapWidth(a);
+    for (let cell = 0; cell < wide * wide; cell++) {
+      if (!isSeen(seen, cell)) continue;
+      const [x, y] = [((cell % wide) + 0.5) * MAP_CELL, (Math.floor(cell / wide) + 0.5) * MAP_CELL];
+      if ((a.height[Math.floor(y) * a.w + Math.floor(x)] ?? 0) < SEA - 1) continue;
+      const region = regionAt(a, x, y);
+      const s = sums.get(region) ?? { x: 0, y: 0, n: 0 };
+      sums.set(region, { x: s.x + x, y: s.y + y, n: s.n + 1 });
+    }
+    return [...sums].filter(([, s]) => s.n >= NAMED_FROM).map(([region, s]) => [region, { x: s.x / s.n, y: s.y / s.n }] as const);
+  }
+
+  /** One look at the ground for each pixel. Squares that nobody has seen stay as they are, whatever is there. */
+  private paint(a: Area, w: number, h: number): void {
+    const { seen, found } = this.known;
+    const sharp = Math.min(2, window.devicePixelRatio || 1);
+    // The ground is a lot of work, and tapping a mark does not change it.
+    const now = [seen, found.length, w, h, sharp, this.view.yaw, a.id].join();
+    if (now === this.painted) return;
+    this.painted = now;
+    const [cw, ch] = [Math.round(w * sharp), Math.round(h * sharp)];
+    this.canvas.width = cw;
+    this.canvas.height = ch;
+    if (!seen) return;
+    const ctx = this.canvas.getContext('2d')!;
+    const img = ctx.createImageData(cw, ch);
+    const wide = mapWidth(a);
+    const known = (cx: number, cy: number) => (cx >= 0 && cy >= 0 && cx < wide && cy < wide && isSeen(seen, cy * wide + cx) ? 1 : 0);
+    const solid = new Set<number>();
+    for (const p of a.places) {
+      if (!found.includes(p.id)) continue;
+      for (let y = Math.floor(p.y - p.half.y); y < p.y + p.half.y; y++) for (let x = Math.floor(p.x - p.half.x); x < p.x + p.half.x; x++) if (a.solid[y * a.w + x]) solid.add(y * a.w + x);
+    }
+    for (let j = 0; j < ch; j++) {
+      for (let i = 0; i < cw; i++) {
+        const d = screenToWorld((i / sharp - this.view.x) / this.view.scale, (this.view.y - j / sharp) / this.view.scale, this.view.yaw);
+        const [x, y] = [this.view.midX + d.x, this.view.midY + d.y];
+        const [cx, cy] = [Math.floor(x / MAP_CELL), Math.floor(y / MAP_CELL)];
+        if (!known(cx, cy)) continue;
+        // Corners of the known part are rounded off.
+        const [fx, fy] = [x / MAP_CELL - 0.5, y / MAP_CELL - 0.5];
+        const [ox, oy] = [Math.floor(fx), Math.floor(fy)];
+        const [tx, ty] = [fx - ox, fy - oy];
+        const near = (known(ox, oy) * (1 - tx) + known(ox + 1, oy) * tx) * (1 - ty) + (known(ox, oy + 1) * (1 - tx) + known(ox + 1, oy + 1) * tx) * ty;
+        if (near < 0.45) continue;
+        const at = Math.floor(y) * a.w + Math.floor(x);
+        const g = a.ground[at]!;
+        const height = a.height[at]!;
+        let c: readonly number[] = g === G.deep ? rgb(WATER.deep) : g === G.shallow ? rgb(WATER.shallow) : rgb(GROUND[g]!.top[0]);
+        // Lighter the higher it is, with a dark line under every ledge.
+        let light = g <= G.shallow ? 1 : 0.86 + (height - SEA) * 0.02;
+        if (a.height[at - a.w - 1]! > height + 1 || a.height[at - a.w]! > height + 1 || a.height[at - 1]! > height + 1) light *= 0.62;
+        if (solid.has(at)) [c, light] = [[52, 42, 38], 1];
+        const k = (j * cw + i) * 4;
+        for (let b = 0; b < 3; b++) img.data[k + b] = c[b]! * light;
+        img.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  private tell(): void {
+    const { found, region, seen } = this.known;
+    if (this.chosen) {
+      const { name, about, region: where } = PLACES[this.chosen];
+      this.panel.innerHTML = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}</p>`;
+    } else {
+      this.panel.innerHTML = !seen ? '<h2>No map</h2>' : `<h2>${region ? REGIONS[region].name : 'The island'}</h2><p>You are here.</p><p>${found.length ? 'Tap a mark to see what you found there.' : 'Places that you find are marked here.'}</p>`;
+    }
+    if (found.length) this.panel.append(make('<div class="acts"><div class="pair"><button class="go quiet" data-step="-1" aria-label="Place before">Back</button><button class="go quiet" data-step="1" aria-label="Next place">Next</button></div></div>'));
+  }
+
+  press(b: HTMLElement): void {
+    const { found } = this.known;
+    if (b.dataset.place) {
+      const id = b.dataset.place as PlaceId;
+      this.chosen = id === this.chosen ? this.beside(id) : id;
+    } else if (b.dataset.step) {
+      const at = this.chosen ? found.indexOf(this.chosen) : b.dataset.step === '1' ? -1 : 0;
+      this.chosen = found[(at + Number(b.dataset.step) + found.length) % found.length]!;
+    } else return;
+    this.shell.sound('tap');
+    this.update();
+  }
+
+  /** On a small phone two marks can lie under one thumb. Another tap goes on to the other one, or puts the page back as it was. */
+  private beside(id: PlaceId): PlaceId | null {
+    const all = this.shell.sim.area.places.filter((p) => this.known.found.includes(p.id));
+    const from = all.find((p) => p.id === id)!;
+    const far = (p: { x: number; y: number }) => Math.hypot(p.x - from.x, p.y - from.y) * this.view.scale;
+    return all.filter((p) => p.id !== id && far(p) < 40).sort((p, q) => far(p) - far(q))[0]?.id ?? null;
+  }
+}

@@ -43,7 +43,7 @@ bot ───────────────┘                            
 - **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
   near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
   and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
-- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things, `ui/craft.ts` for recipes and `ui/blueprints.ts` for what can be built. A tab
+- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things, `ui/craft.ts` for recipes, `ui/blueprints.ts` for what can be built and `ui/map.ts` for the map. A tab
   gives a list and a panel, reads the sim and only acts through `Shell.send`. `ui/roll.ts` is the list that scrolls. What the recipes say and their order are in
   `ui/recipes.ts`. The page of a storage box (`ui/box.ts`) is a page of its own that uses the same link to the game.
 - **Placing and taking down** (`ui/placing.ts`, numbers in `PLACING` in `data/structures.ts`) is a small machine without any DOM, so it is tested headless. `main.ts` asks
@@ -63,6 +63,7 @@ bot ───────────────┘                            
 - **Who is walking matters**: `blockedTile`, `canStand` and `Paths` take `'player'` or `'kept'` (the default), because of gates. `Paths` numbers the patches of ground
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is
   what is built, and not the ground, that keeps someone out. Whatever opens or shuts a tile must call `sim.paths.changed`; structures and nodes do.
+  All 208×208 tiles are then numbered anew at the next question, in about a millisecond (`BUDGETS.md`).
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
@@ -80,12 +81,31 @@ bot ───────────────┘                            
 ## Areas
 
 The island and each cave are separate `Area` grids (`src/sim/world/`). Entities have an `area`. Caves are written as text maps.
+
+- **The island** is drawn by hand in `data/island.ts`: a picture in letters (one for 4×4 tiles), then hills, ponds, a stream, trails, clearings, sites for a base
+  and groups of things to find. `data/places.ts` holds the landmarks with their plans. `sim/world/island.ts` turns both into an `Area`, always the same one:
+  its noise has a fixed seed and only roughens edges and scatters plants. Look at the result with `npx tsx scripts/draw-island.ts map.png`.
+- `Area.region` names the region of each tile, `Area.solid` what landmarks stand on, and `Area.places` where they are. What must be true of the map
+  (everything can be reached, what each region gives, ways into the sites) is in `tests/sim/island.test.ts`. Run it after every change to the drawing.
+- **Regions** (`data/regions.ts`): names, what each is good for, and until #18 who comes there (`systems/islandVisits.ts`).
+- **What the player has seen** is `state.known` (`systems/places.ts`): a bit for each 4×4 m square, the landmarks found, and the region last announced.
+- **`Area.doors`** are the cave mouths and landing points, around which `canPlace` keeps the ground free (`BUILD.keepFree`). A new way in or out belongs in there.
+- **Cave mouths** are a target of the context button (`enter`) that always has an `obstacle`, the barrier. #24 and #25 take it away for whoever may go
+  in and fill in `case 'enter'` in `systems/player.ts`.
+- **The test island** stays for tests. `newGame` takes the area. In preview builds `?map=test`, or `map` = `test` in local storage, opens the game on it;
+  Playwright sets that for every test, and `test.use(ON_ISLAND)` gives a file the game as players get it.
+
 Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
 In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
 ## Rendering
 
 - Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only. Equal tops are merged.
+- Water with no shore beside it is merged into large pieces too, because most of the island's map is sea.
+- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture and walls agree. `LandmarksView` makes one a frame ahead of time.
+- Each region tints the light a little (`render/air.ts`), blended while walking from one into the next.
+- Darkness hides everything beyond the player's light. The beacon must be seen from afar, so its lamps are drawn without the shared shader, and
+  `ui/beacon.ts` puts its glow on the edge of the screen on the side where the mast stands.
 - Props (trees, rocks, plants, structures) are `InstancedMesh` per model. `PropsView.cull` keeps only what the camera sees, plus things
   just outside that throw a shadow into view. It runs again when the view has moved by 0.7 m or turned.
 - One index buffer holds up to three parts of a model (`rangesOf`): what the camera can see, faces it never can (the camera's angle is
