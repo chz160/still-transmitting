@@ -83,15 +83,18 @@ function standing(sim: Sim, within = 0.25): { longest: number; where: string; lo
   return found;
 }
 
-/** Sends one after a player who stands still. Returns the seconds until it raises its arm, or -1, and the longest that it stood when it wanted to move. */
-function hunt(sim: Sim, k: Kept): { arrives: number; stood: number; where: string } {
+/** Sends one after a player who stands still. Returns the seconds until it raises its arm, or -1, the longest that it stood when it wanted to move, and the farthest that it got from where it began. */
+function hunt(sim: Sim, k: Kept): { arrives: number; stood: number; where: string; far: number } {
   const still = standing(sim);
+  const start = { x: k.x, y: k.y };
+  let far = 0;
   const arrives = until(sim, 90, (s) => {
     s.state.player.hp = 100;
     still.look();
-    return k.mode === 'strike';
+    far = Math.max(far, gap(k, start));
+    return k.mode === 'strike' || k.mode === 'sweep';
   });
-  return { arrives, stood: still.longest, where: still.where };
+  return { arrives, stood: still.longest, where: still.where, far };
 }
 
 describe('getting to the player', () => {
@@ -154,10 +157,11 @@ describe('getting to the player', () => {
       const k = spawnKept(sim, 'watcher', start.x, start.y);
       Object.assign(k, { mode: 'circle', until: 0, bold: 99 });
       expect(explore(sim, k, p).reaches).toBe(false);
-      const { arrives, stood, where } = hunt(sim, k);
+      const { arrives, stood, where, far } = hunt(sim, k);
       expect(arrives).toBe(-1);
       expect(stood, `seed ${seed}: ${where}`).toBeLessThanOrEqual(2);
-      expect(gap(k, start), `seed ${seed}`).toBeGreaterThan(3);
+      // It goes up and down there all the time. Where it happens to be at the end says nothing.
+      expect(far, `seed ${seed}`).toBeGreaterThan(8);
     }
   });
 

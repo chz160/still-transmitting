@@ -32,7 +32,7 @@ import { run } from '../helpers/inputs.ts';
 
 /** All the small sounds that the game makes. */
 const EARS = () => [new Signs(), new AnimalSigns()];
-const FRAME = Object.keys(idleInput()).sort();
+const FRAME = [...Object.keys(idleInput()), 'view'].sort();
 
 /** Lets some of the layers play, in this order. */
 function letPlay(sim: Sim, layers: readonly Layer[], seconds: number, { style = 'careful' as StyleId, done = (() => false) as () => boolean, mind = new Mind({ seed: 1, style }) } = {}): { m: Mind; inputs: Input[] } {
@@ -64,7 +64,7 @@ describe('the bot has the same means as a person', () => {
         const before = hashState(sim.state);
         const input = bot.think(sim);
         if (hashState(sim.state) !== before) expect.fail(`${bot.doing.why} changed the state at tick ${sim.state.tick}`);
-        // Nothing but what a stick, three buttons and the pages of the bag can send.
+        // Nothing but what a stick, three buttons and the pages of the bag can send, and how the picture is turned.
         expect(Object.keys(input).sort()).toEqual(FRAME);
         expect(Math.hypot(input.move.x, input.move.y)).toBeLessThanOrEqual(1 + 1e-9);
         expect(JSON.parse(JSON.stringify(input))).toEqual(input);

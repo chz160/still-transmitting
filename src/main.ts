@@ -786,7 +786,7 @@ class Game {
           break;
         case 'keptWindup': {
           const type = this.sim.state.kept.find((k) => k.id === e.id)?.type;
-          at(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);
+          at(e.sweep ? 'sweep' : type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);
           break;
         }
         case 'keptCharge':

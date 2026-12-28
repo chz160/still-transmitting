@@ -10,12 +10,13 @@ import { stepIslandVisits } from './islandVisits.ts';
 import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
 import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
-import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange } from './keptMove.ts';
+import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
 import { hurtPlayer } from './player.ts';
 import { inItsWay, inTheLight, preyFor } from './quarry.ts';
 import { hurtStructure, pieceById } from './structures.ts';
 import { dropLoot } from './theft.ts';
+import { darkness } from './time.ts';
 
 export { spawnKept };
 
@@ -31,7 +32,7 @@ const MODES: Record<KeptMode, Mode> = {
     k.chased = Math.max(0, k.chased - AI.calm * DT);
     if (s.d < AI.retreatAt) return enter(k, 'retreat');
     if (s.d < AI.watchMax + 4 && !k.bold) announce(sim, k);
-    if (s.d < AI.watchMax + 4) k.bold += DT * (s.watched ? AI.boldWatched : 1);
+    if (s.d < AI.watchMax + 4) k.bold += DT * (s.watched ? AI.boldWatched : 1) * boldness(sim);
     if (k.bold > k.until) {
       sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
       rally(sim, k);
@@ -39,13 +40,14 @@ const MODES: Record<KeptMode, Mode> = {
     }
     if (keepsToTheDark(sim, k, s, AI.creep)) return;
     const p = sim.state.player;
-    const off = offRing(p, k);
+    const view = viewFor(sim);
+    const off = offRing(p, k, view);
     // Well outside the ring it is out of the picture, so nobody is really staring at it there.
     if (!s.watched || off > AI.watchSlack) {
       // One that was waiting to change its lookout must not wait when the player walks away.
       // Nor one that has lost sight of them: it is there to stare, and behind a trunk nobody would know that it does.
       if (off > 0 || !s.see) k.plan = Math.min(k.plan, AI.replan);
-      let going = isLookout(p, k.route.at(-1));
+      let going = isLookout(p, k.route.at(-1), view);
       if (!going && k.plan <= 0 && planLookout(sim, k)) {
         going = true;
         k.plan = off > 0 ? AI.replan * 2 : sim.rng.range(AI.shiftAfter[0], AI.shiftAfter[1]);
@@ -164,6 +166,28 @@ const MODES: Record<KeptMode, Mode> = {
     k.next = quick ? 'evade' : 'circle';
   },
 
+  /**
+   * Draws back low, and strides along with the player until it swings all round. It goes by their feet: somebody who rolls is gone from in front of
+   * it, and from then on (`until`) it stays where it is, and only hits what is still before it. So a roll is right in whatever direction.
+   */
+  sweep(sim, k, s) {
+    const { sweep } = s.def;
+    if (!sweep) return circle(sim, k, AI.waitShort);
+    const p = sim.state.player;
+    if (p.dodge) k.until = 1;
+    if (!k.until) k.facing = turnToward(k.facing, s.toPlayer, 10 * DT);
+    if (!k.until && s.d > sweep.apart) go(sim, k, s.toPlayer, sweep.stride);
+    else still(k);
+    if (k.t < sweep.windup) return;
+    const now = sense(sim, k);
+    const lands = now.d < sweep.reach + PLAYER.radius && (!k.until || Math.abs(angleDiff(now.toPlayer, k.facing)) < AI.strikeArc / 2);
+    const hit = lands && canHit(sim, getArea(k.area), k, p) && hurtPlayer(sim, s.def.damage, now.dx / now.d, now.dy / now.d);
+    sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit, sweep: true });
+    k.vx = k.vy = 0;
+    enter(k, 'recover', sweep.recover);
+    k.next = 'circle';
+  },
+
   /** Open to a counter. Backs off after landing a blow. */
   recover(sim, k, s) {
     still(k);
@@ -216,6 +240,12 @@ const MODES: Record<KeptMode, Mode> = {
   },
 };
 
+/** How fast one that watches makes up its mind. By day it takes its time, for as long as they do no more than watch; toward night that wears off. */
+function boldness(sim: Sim): number {
+  const byDay = AI.boldByDay[sim.state.attention.stage];
+  return byDay + (1 - byDay) * darkness(sim);
+}
+
 /** Gets out of reach after an exchange. The heavy ones do not hop. */
 function breakAway(sim: Sim, k: Kept): void {
   if (KEPT[k.type].steady) rejoin(sim, k);
@@ -267,7 +297,7 @@ export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: numb
   }
   const def = KEPT[k.type];
   // Hitting it after it has struck is the reward for reading the attack. Hitting a raised arm only grazes, and does not stop it.
-  const committed = k.mode === 'strike';
+  const committed = k.mode === 'strike' || k.mode === 'sweep';
   const open = k.mode === 'recover';
   const dealt = damage * (by === 'trap' ? 1 : open ? COMBAT.openBonus : committed ? COMBAT.graze : 1);
   k.hp -= dealt;

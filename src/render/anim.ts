@@ -8,9 +8,13 @@ export interface Pose {
   time: number;
   /** 0 to 1 through a swing, or -1. */
   swing: number;
-  swingKind: 'slash' | 'slam' | 'chop' | 'thrust' | 'shoot' | 'reach' | 'eat';
+  swingKind: 'slash' | 'slam' | 'sweep' | 'chop' | 'thrust' | 'shoot' | 'reach' | 'eat';
   /** 0 to 1 raise before a strike, for enemies; -1 when not winding up. */
   windup: number;
+  /** That raise is for a blow all round: low and to one side, instead of over the head. */
+  low: boolean;
+  /** 0 to 1: drags a leg and holds its side. */
+  limp: number;
   /** 0 to 1 through a dodge, or -1. */
   dodge: number;
   /** Seconds since last hit. */
@@ -35,11 +39,14 @@ export interface Pose {
 }
 
 export const restPose = (): Pose => ({
-  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, busy: 'none', heavy: false, wrist: 0,
+  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, busy: 'none', heavy: false, wrist: 0,
 });
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** How far the body winds up to the side for a sweep, in radians. */
+const SWEEP = { back: 1.25 };
 
 /** Sets every bone from scratch, so poses never drift. Limbs swing around x; negative is forward. */
 export function applyPose(f: Figure, p: Pose): void {
@@ -73,6 +80,19 @@ export function applyPose(f: Figure, p: Pose): void {
       armR!.rotation.z = 0.08 + b * 0.02;
     }
   }
+  if (p.limp > 0) {
+    // One leg stays stiff. The body sinks onto it and heaves itself up again with every step, which reads from far off and from any side.
+    const step = Math.sin(p.stride) * go;
+    legL!.rotation.x = lerp(legL!.rotation.x, -0.12 + step * 0.15, p.limp);
+    legL!.rotation.z = -0.16 * p.limp;
+    legR!.rotation.x = lerp(legR!.rotation.x, -step * 0.7 - 0.1, p.limp);
+    root!.rotation.z = (0.1 + step * 0.17) * p.limp;
+    root!.position.y -= (0.07 + Math.max(0, step) * 0.12) * p.limp;
+    body!.rotation.x += (0.12 + Math.max(0, step) * 0.16) * p.limp;
+    // One hand on its side, the other hangs.
+    armL!.rotation.set(lerp(armL!.rotation.x, 0.35, p.limp), 0, lerp(-0.06, 0.6, p.limp));
+    armR!.rotation.x = lerp(armR!.rotation.x, -0.35 - step * 0.2, p.limp);
+  }
   if (p.holding) armR!.rotation.x = armR!.rotation.x * 0.45 - 0.45;
 
   switch (p.busy) {
@@ -98,7 +118,16 @@ export function applyPose(f: Figure, p: Pose): void {
     default:
   }
 
-  if (p.windup >= 0) {
+  if (p.windup >= 0 && p.low) {
+    // Bent low and wound up to one side with both arms out behind it, while the legs go on walking. Nothing else in the game stands like that.
+    const t = ease(Math.min(1, p.windup * 2));
+    const shake = p.windup > 0.55 ? Math.sin(p.time * 60) * 0.04 : 0;
+    body!.rotation.set(lerp(body!.rotation.x, 0.42, t), SWEEP.back * t, 0);
+    head!.rotation.set(lerp(head!.rotation.x, -0.45, t), -SWEEP.back * 0.8 * t, 0);
+    armR!.rotation.set(lerp(armR!.rotation.x, -1.3, t), 0, 1.0 * t + shake);
+    armL!.rotation.set(lerp(armL!.rotation.x, -1.3, t), 0, 0.75 * t + shake);
+    root!.position.y -= 0.16 * t;
+  } else if (p.windup >= 0) {
     // Rises fast and hangs, so it reads as a threat from the first frame.
     const t = ease(Math.min(1, p.windup * (p.heavy ? 1.5 : 1.8)));
     const shake = p.windup > 0.55 ? Math.sin(p.time * 60) * 0.04 : 0;
@@ -130,6 +159,17 @@ export function applyPose(f: Figure, p: Pose): void {
         armL!.rotation.set(lerp(-2.4, -0.6, k) * back, 0, 0.3 * back);
         body!.rotation.x = lerp(body!.rotation.x, lerp(-0.4, 0.85, k), back);
         legL!.rotation.x -= 0.5 * k * back;
+        break;
+      }
+      case 'sweep': {
+        // Once all the way round with both arms out, then it stands bent over them until it has its balance back.
+        const k = ease(Math.min(1, t / 0.34));
+        const back = t > 0.75 ? 1 - ease((t - 0.75) / 0.25) : 1;
+        root!.rotation.y = lerp(0, -Math.PI * 2, k);
+        body!.rotation.set(lerp(body!.rotation.x, lerp(0.35, 0.8, k), back), lerp(SWEEP.back, -0.7, k) * back, 0);
+        armR!.rotation.set(lerp(-1.45, -0.9, k) * back, 0, lerp(1.0, -0.2, k) * back);
+        armL!.rotation.set(lerp(-1.45, -0.7, k) * back, 0, lerp(0.75, 0.3, k) * back);
+        root!.position.y -= 0.14 * back;
         break;
       }
       case 'chop': {

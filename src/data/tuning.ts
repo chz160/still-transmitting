@@ -1,3 +1,5 @@
+import type { Stage } from './attention.ts';
+
 /** Numbers a designer would tune. Times are seconds, distances metres (1 tile = 1 m). */
 
 export const TICK_RATE = 30;
@@ -100,6 +102,12 @@ export const KEPT_AI = {
    * stands from the player along either diagonal: straight north, east, south or west it has more room than between them.
    */
   watchAcross: 6.6,
+  /**
+   * By day, and if it is known how the picture is turned, it goes much farther out to the left and right of it: so far to the side, and so far in all.
+   * On a screen of 740x360, the narrowest phone, the picture ends 10.8 m to the side, and it runs up to 0.8 m ahead of a player who walks.
+   */
+  watchSide: 9.6,
+  watchFar: 10.4,
   /** While stared at it holds still even if it is this far outside that ring, or every shuffle of the player would move it. */
   watchSlack: 0.3,
   retreatAt: 6,
@@ -111,6 +119,9 @@ export const KEPT_AI = {
   coverWorth: 4,
   hiddenCost: 3,
   walkCost: 0.25,
+  /** In that wide ring: what a metre farther from the player is worth, and what it costs to stand where the thumbs are, low and out at the side. */
+  farWorth: 2,
+  thumbs: { side: 4.5, below: 1, cost: 5 },
   /** Parts of its speed that it uses to move from lookout to lookout, and to keep up with a player who walks away. */
   creep: 0.4,
   keepUp: 0.9,
@@ -128,6 +139,11 @@ export const KEPT_AI = {
   /** Seconds of watching before it attacks. They pass more slowly while it is stared at. */
   boldAfter: [14, 26] as const,
   boldWatched: 0.75,
+  /**
+   * How fast they pass in full daylight, by how interested the Kept are. Only while they do no more than watch do they take their time: watching
+   * longer must not keep a player safe from those who have come for more. In the dark it is always 1.
+   */
+  boldByDay: { watch: 0.5, scout: 1, probe: 1, raid: 1 } satisfies Record<Stage, number>,
 
   /* Fighting */
   circleMin: 4,
@@ -156,6 +172,8 @@ export const KEPT_AI = {
   /* Leaving */
   woundedBelow: 0.3,
   fleeSpeed: 1.05,
+  /** Part of its speed that is left to one that is wounded, whatever it does. Below the player's walk, so that also somebody out of breath gains on it. */
+  limp: 0.65,
   goneAt: 19,
   goneAfter: 8,
   bodyStays: 10,

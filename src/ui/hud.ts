@@ -4,7 +4,7 @@ import { NEEDS, type Need } from '../data/needs.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
-import { incoming } from '../sim/systems/foes.ts';
+import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
@@ -233,6 +233,8 @@ export class Hud {
     // A lit button is larger.
     if (lit !== this.dodge.classList.contains('now')) this.marks.stale = true;
     this.dodge.classList.toggle('now', lit);
+    // Nothing else helps against this one.
+    this.dodge.classList.toggle('must', lit && mustDodge(sim));
     this.dodge.classList.toggle('off', !ready);
     this.main.classList.toggle('now', target?.verb === 'attack' && target.foe.mode === 'recover');
   }
