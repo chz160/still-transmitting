@@ -1,0 +1,151 @@
+import type { StructureKind } from './structures.ts';
+import type { ItemId } from './items.ts';
+
+/** How the automated player plays. Nothing here changes the game. Times are seconds, distances metres, health and needs in points. */
+
+/**
+ * What a phone held sideways shows of the ground around the player: half its width and half its depth, on the Pixel 9 Pro's screen. The camera
+ * stays as it is when a game begins. A test compares this with the camera of the game.
+ */
+export const SCREEN = { across: 11.6, deep: 8.5, yaw: Math.PI / 4 };
+
+/** How much the bot takes care. The differences between two styles are what balance is measured by; neither is a model of a real player. */
+export interface Style {
+  /** From seeing a raised arm to the thumb on Dodge. Each time it is a little shorter or longer. */
+  react: number;
+  /** Part of the raised arms that it does not notice. */
+  slips: number;
+  /** Eats and drinks when a need is below this. */
+  eatBelow: number;
+  drinkBelow: number;
+  /** Takes medicine below this much health, and drinks water that makes ill only above it. */
+  healBelow: number;
+  /** Gives up a fight below this much health. */
+  leaveBelow: number;
+  /** Walks up to Watchers until they go. */
+  chases: boolean;
+  /** Makes a wide berth around boars that mean no harm. */
+  shunsBoars: boolean;
+  /** Boils water before drinking it, if there is a fire to be had. */
+  boils: boolean;
+  /** Starts for home so many seconds before dusk, the walk not counted. Null for one that lies down only when it gets dark, wherever that is. */
+  homeEarly: number | null;
+  /** Goes to bed at all. One that does not stays up beside its fire, to see what the night brings. */
+  sleeps: boolean;
+  /** How much food and drink it wants to carry. */
+  food: number;
+  water: number;
+  bandages: number;
+  /** Seconds that it stands around and looks before it goes for the next thing. */
+  dawdle: number;
+}
+
+export type StyleId = 'careful' | 'careless' | 'wakeful';
+const CAREFUL: Style = {
+  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, dawdle: 0.4,
+};
+export const STYLES: Record<StyleId, Style> = {
+  careful: CAREFUL,
+  /** Just as careful, but awake all night. Those who sleep skip the night, so only this one says what a night is like. */
+  wakeful: { ...CAREFUL, sleeps: false },
+  /** Notices half of the blows, eats when the game warns, drinks from the pond, ignores whoever stares, runs into boars, and lets the night come. */
+  careless: {
+    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, dawdle: 1.2,
+  },
+};
+
+/** What it carries at most of each thing that lies by the way. What is not here it leaves, unless it needs it for something. */
+export const CARRY: Partial<Record<ItemId, number>> = {
+  wood: 30, stone: 24, fibre: 20, leaves: 14, resin: 6, rope: 4, herbs: 4, berries: 10, ration: 4, cleanWater: 8, bandage: 4, rawMeat: 4, cookedMeat: 6, driedMeat: 6, scrap: 4, feather: 6, dirtyWater: 6,
+};
+
+/** What goes first when the bag is full. */
+export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
+
+export const BOT = {
+  /** Seconds between two looks around. */
+  look: 1 / 6,
+  /** Seconds for which it keeps what a goal had need of. */
+  needed: 20,
+  /** Seconds for which it remembers a sound. */
+  hears: 1.5,
+  /** Tilt of the stick on a walk. */
+  walk: 0.8,
+  /** Runs when it has farther to go than this, with this much stamina at least, down to the second number. */
+  runFrom: 12,
+  runWith: [60, 25] as const,
+
+  /* Getting stuck */
+  /** If it covers less than `moves` in this many seconds while it wants to walk, it is stuck. */
+  stuckAfter: 1,
+  moves: 0.35,
+  /** Then it goes sideways for this long, and gives a goal up after so many times. */
+  shake: 0.45,
+  tries: 5,
+  /** Seconds for which a place is left alone that it could not get to or do anything at. */
+  avoid: 90,
+  /** Seconds beside a thing before that. */
+  fumbles: 4,
+  /** And for the whole errand. */
+  errand: 120,
+
+  /* Fighting */
+  /** An arm that goes up farther away than this is not meant for it. */
+  arm: 3.6,
+  /** It turns to those who fight from this near. */
+  fightWithin: 10,
+  /** Walks up to one that only looks on, for so long, and then leaves it alone for so long. */
+  chase: 12,
+  chaseWithin: 13,
+  ignore: 20,
+  /** Goes on with its work after so many seconds in which nobody hit anybody. */
+  bored: 25,
+  /** How far it runs from a fight. */
+  away: [14, 26] as const,
+
+  /* Boars */
+  /** It stays this far away from one, and backs off if one comes nearer than the second number. A boar attacks from 5 m. */
+  berth: 7.5,
+  tooNear: 6.2,
+  /** Seconds for which it remembers where one was. */
+  minds: 60,
+  /** It does not settle this near to one. They stay within 9 m or so of where they live. */
+  neighbours: 22,
+  /** From hearing one scrape the ground to when it has chosen its line. Whoever jumps before that is followed. */
+  chooses: 0.4,
+  /** It goes this far to hit one that has to get its breath back, and otherwise waits for the next charge. */
+  counter: 6,
+
+  /* Camp */
+  /** Level ground of this radius, the best first. */
+  level: [3.6, 2.9, 2.3] as const,
+  /** Water is no farther than this. */
+  toWater: 32,
+  /** The ring of walls, counted in tiles from the middle to the wall. */
+  ring: 6,
+  /** Sees to a piece that needs it if it comes this near to it. */
+  onTheWay: 14,
+  /** Mends what has less than this part of its health, and then all of it. */
+  mendBelow: 0.6,
+  /** Wood that it brings to the fire before the night, and how long before dusk it sees to that. */
+  nightWood: 4,
+  evening: 80,
+
+  /** Looks for things as far away as this on foot, in tiles. Farther off, somewhere new is worth more. */
+  farthest: 70,
+  /** When there is nothing left to do it walks at least this many tiles for a change. */
+  stroll: 10,
+};
+
+/** What it builds, in this order, and how far from the middle of the camp each piece may stand. */
+export const CAMP: readonly { kind: StructureKind; from: number; to: number }[] = [
+  { kind: 'campfire', from: 0, to: 2 },
+  { kind: 'shelter', from: 1.5, to: 4.5 },
+  { kind: 'collector', from: 1.5, to: 5 },
+  { kind: 'workbench', from: 1.5, to: 5 },
+  { kind: 'storage', from: 1.5, to: 5 },
+  { kind: 'dryingRack', from: 1.5, to: 5 },
+  { kind: 'standingTorch', from: 1.5, to: 5 },
+  { kind: 'snare', from: 2, to: 9 },
+  { kind: 'spikeTrap', from: 2, to: 9 },
+];

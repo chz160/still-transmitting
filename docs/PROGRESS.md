@@ -2,11 +2,14 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 2 (Survive). Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
+**Milestone:** 3 (Attention) has begun. Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
+Milestone 2 (Survive) is built, and its playtest (#45) comes next.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
 
 ## What works
+Milestone 2 is complete: one can live on the island, day and night. The automated player (#16) was its last part.
+
 - The island of the game (#23): five regions, 16 landmarks, four barred cave mouths, five landing points, and a map page in the bag that fills in
   as one walks. The small test island is only for tests now (`?map=test` in preview builds).
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
@@ -42,8 +45,35 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 **In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
 during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
+## The automated player
+`npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
+them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
+Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
+On the island, seeds 1 to 20, when #16 was finished, with the animals of #26. The numbers are about the bot and say nothing about fun. All but the first are means:
+
+| | lived | health lost to blows | hits by boars | Kept put down | nights slept |
+|---|---:|---:|---:|---:|---:|
+| careful | 20 | 0 | 0 | 0.1 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 5 | 0 | 2.0 | 0 |
+| careless | 20 | 55 | 0.9 | 4.2 | 1.6 |
+
+On the test map, where the Kept come by day as well, all 20 careful bots lived and 18 did everything: two did not get to sleep.
+
+- **The Kept do not threaten a careful bot in the first three days.** Watchers leave when it walks up to them, and whoever sleeps skips the night, because nobody
+  attacks sleepers until #18. Look at this again with #18 and #21, and for the balance (#40).
+- **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen, and in none of these games did one charge it.
+  The careless one is charged 1.4 times in three days. When the bot is charged, it jumps aside and hits back. In ten days (seeds 31 to 40) all careful and wakeful bots
+  lived and 6 of 10 careless ones: two died by boars and two by the Kept.
+- It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
+- It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
+  added.
+- By the second evening tools and supplies take 11 of the 14 places in its bag, which leaves little room for the parts of a bow. In that trial one of two bots
+  never got one together in four days, because it did not think of leaving things in the box.
+- What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
+  it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
+
 ## What comes next
-The automated player (#16).
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: attention (#18) is being built, and raids (#21) build on it.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -64,6 +94,8 @@ The automated player (#16).
 - The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?
 - Nobody has listened to these yet: birds, a twig, radio clicks, two notes, knocks and the hum. Can the hum be heard on the phone's speaker?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
+- With a bow in hand, a deer that you face takes the large button from the water, also at a pool. So does one within range that you do not face, because water comes last of all.
+  Did you ever shoot when you meant to fill up, or was the shot what you wanted?
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
   Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
 - The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?

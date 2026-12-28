@@ -1,0 +1,66 @@
+import { spawnSync } from 'node:child_process';
+import { expect, it } from 'vitest';
+
+const bot = (...args: string[]) => botWith([], ...args);
+const botWith = (preload: string[], ...args: string[]) => {
+  const r = spawnSync(process.execPath, ['--import', 'tsx', ...preload, 'scripts/bot.ts', ...args], { encoding: 'utf8', timeout: 100_000 });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+};
+
+it('prints a table with a row for each seed, and exits without an error if all is well', () => {
+  const { code, out, err } = bot('--seeds', '3', '--from', '30', '--days', '1', '--jobs', '2');
+  expect(err).toBe('');
+  expect(code).toBe(0);
+  expect(out).toMatch(/\| seed \| days \|/);
+  for (const seed of [30, 31, 32]) expect(out).toMatch(new RegExp(`^\\| +${seed} \\|`, 'm'));
+  expect(out).toContain('3 of 3 did everything and lived');
+});
+
+it('exits with an error if too few did it, and says so', () => {
+  // More than there are, so that no bot is good enough.
+  const { code, out, err } = bot('--seeds', '1', '--days', '1', '--need', '2');
+  expect(code).toBe(1);
+  expect(out).toMatch(/\| seed \| days \|/);
+  expect(err).toContain('only 1 of 1 did everything and lived; 2 are needed');
+});
+
+it('exits with an error if the only game was not good enough, however it was asked for', () => {
+  const fasting = ['--import', './tests/helpers/fastingBot.ts'];
+  const all = botWith(fasting, '--seeds', '1', '--from', '17', '--days', '1');
+  const one = botWith(fasting, '--seed', '17', '--days', '1');
+  for (const r of [all, one]) {
+    expect(r.out).toContain('0 of 1 did everything and lived');
+    expect(r.out).toMatch(/food drink \|$/m);
+    expect(r.err).toContain('only 0 of 1 did everything and lived; 1 are needed');
+    expect(r.code).toBe(1);
+  }
+  expect(botWith(fasting, '--seed', '17', '--days', '1', '--need', '0').code).toBe(0);
+});
+
+it('counts a process that dies or never ends as a broken game, and plays the rest', () => {
+  const bad = ['--import', './tests/helpers/badBot.mjs'];
+  // One process, so that somebody has to take over from the one that died. Nothing else could make this run fail.
+  const died = botWith(bad, '--seeds', '4', '--from', '1', '--days', '1', '--jobs', '1', '--need', '0', '--patience', '20');
+  expect(died.err).toContain('seed 2: its process died (7)');
+  expect(died.err).toContain('seed 3: did not end within 20 s');
+  expect(died.code).toBe(1);
+  for (const [seed, end] of [[1, 'alive'], [2, 'BROKEN'], [3, 'BROKEN'], [4, 'alive']]) expect(died.out).toMatch(new RegExp(`^\\| +${seed} \\| +[\\d.]+ \\| +${end} \\|`, 'm'));
+});
+
+it('tells what one of them does', () => {
+  const one = bot('--seed', '4', '--days', '1');
+  expect(one.code).toBe(0);
+  expect(one.out).toMatch(/^day 1 .* goals: /m);
+});
+
+it.each([
+  [['--style', 'perfect'], 'no style perfect'], [['--map', 'moon'], 'no map moon'], [['--seeds', 'many'], '--seeds has to be a whole number from 1 on, not many'],
+  [['--seed', '-1'], "'--seed'"], [['--seed=-1'], '--seed has to be a whole number from 0 on, not -1'], [['--sed', '4'], "'--sed'"],
+])('refuses %j, says why and shows how it is done', (args, says) => {
+  const { code, out, err } = bot(...args);
+  expect(code).toBe(2);
+  expect(out).toBe('');
+  expect(err).toContain(says);
+  expect(err).toContain('npm run bot -- [options]');
+  expect(err).not.toMatch(/^ +at /m);
+});
