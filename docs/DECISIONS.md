@@ -102,7 +102,8 @@ Small choices made without asking. Newest last.
   A tap on anything else ends the hold: what is held was meant for the recipe that was chosen when it began.
 - **The order of the recipes:** what can be made, then what lacks least. A second tool of the same kind comes last among what can be made, and arrows come
   right behind the bow for as long as there is none (`goesWith` in `data/recipes.ts`): they can be made, but are not counted or marked as ready.
-- **The bag opens with nothing chosen.** One tap then always chooses. Craft keeps its recipe, because a tap there never lets go of one.
+- **The bag opens with nothing chosen.** One tap then always chooses. Craft keeps its recipe, because a tap there never lets go of one, but opened
+  again it starts at the top if that recipe can no longer be made or would only be a second tool of its kind.
 - **A new weapon stays in the bag until it is taken in hand**, so nothing that the player chose is swapped without asking. The attack button shows what the blow
   will come from, fists too, and is red all over, because an axe for a Kept looks much like one for a tree. An axe or a pick says that carrying it is enough.
 - **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.

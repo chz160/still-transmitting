@@ -7,7 +7,7 @@ import { heading } from './bag.ts';
 import { make } from './hud.ts';
 import { icon, itemIcon } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
-import { inOrder, justCarry, STATIONS, whyNot, worthMaking } from './recipes.ts';
+import { firstChoice, inOrder, justCarry, STATIONS, whyNot, worthMaking } from './recipes.ts';
 
 /** Holding the button makes one at once, the next after the first wait, and then one after each of the shorter ones. In ms. */
 const HOLD = { first: 450, then: 170 };
@@ -72,8 +72,9 @@ export class CraftTab implements Tab {
     this.mark();
   }
 
-  reset(): void {
-    this.chosen = null;
+  begin(): void {
+    // What can no longer be made is hardly what the player comes for, and would hide what is at the top of the list.
+    if (this.chosen && !firstChoice(recipeState(this.shell.sim, this.chosen))) this.chosen = null;
   }
 
   private sort(keep?: RecipeId): void {

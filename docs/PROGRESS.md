@@ -40,6 +40,7 @@ Controls for building (#14), sleep and saves (#15), the automated player (#16).
 - The beacon's glow at the edge of the screen at night: does it help, or does it distract?
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
+- The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
 - Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that

@@ -22,6 +22,9 @@ function lack(r: RecipeState): number {
   return 1 + missing / need + (r.near ? 0 : 0.01);
 }
 
+/** Among those at the top of the list: it can be made, there is a use for it, and it is not a second one of its kind. */
+export const firstChoice = (r: RecipeState): boolean => worthMaking(r) && lack(r) === 0;
+
 /**
  * What can be made first, then what lacks least. What goes with something that is not there yet comes after that: no arrows before the bow. Where
  * all is equal, the order of the design, which starts with what a new player needs. `keep` stays with what can be made, although it no longer can.

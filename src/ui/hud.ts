@@ -32,10 +32,13 @@ const REFUSALS: Record<Obstacle, string> = {
 };
 const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
-/** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
+/**
+ * Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. In a wide font about
+ * 28 letters fit on a line of a small phone. All three can come at once, and `MESSAGE_ROOM` lets only one of them take two lines.
+ */
 const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {
   thirst: { meter: 'Water', word: 'Thirsty', said: ['Thirsty: stamina returns slowly', 'Thirst is hurting you'] },
-  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold: you are slower. A torch or fire helps', 'The cold is hurting you'] },
+  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold and slow: light a torch', 'The cold is hurting you'] },
   hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
 const needMeter = (n: Need) =>

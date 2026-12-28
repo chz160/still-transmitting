@@ -100,7 +100,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
     if (p.striking && rank > RANK.noted) return;
-    if (p.pressed && isDeliberate(target) && (target.verb === 'store' || p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
+    if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
     const score = first * 100 + dist + off * TARGET.facing - (kept ? TARGET.keep : 0);

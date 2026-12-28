@@ -323,11 +323,51 @@ test('the list opens where the chosen recipe is', async ({ page }) => {
   const first = (await order(page))[0]!;
   const last = (await order(page)).at(-1)!;
   expect(await seen(first)).toBe(true);
+  // A look into the bag for what is missing changes nothing.
   await row(page, last).tap();
-  await does(page, 'close').tap();
-  await open(page, 'craft');
+  await page.locator('[data-tab=bag]').tap();
+  await page.locator('[data-tab=craft]').tap();
   await expect(row(page, last)).toHaveAttribute('aria-pressed', 'true');
   expect(await seen(last)).toBe(true);
+  // Something far down among many that can be made is still chosen the next time.
+  await does(page, 'close').tap();
+  await carry(page, [['wood', 30], ['stone', 30], ['fibre', 30], ['leaves', 30], ['rope', 9], ['hide', 9], ['resin', 9], ['feather', 9]]);
+  await open(page, 'craft');
+  const ready = await page.locator('.row.ready').evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.recipe!));
+  expect(ready.length).toBeGreaterThan(6);
+  await row(page, ready.at(-1)!).tap();
+  await does(page, 'close').tap();
+  await open(page, 'craft');
+  await expect(row(page, ready.at(-1)!)).toHaveAttribute('aria-pressed', 'true');
+  expect(await seen(ready.at(-1)!)).toBe(true);
+});
+
+test('opened again, the list begins with what is useful now and not with what can no longer be made', async ({ page }) => {
+  await start(page);
+  const chosen = page.locator('.row[aria-pressed=true]');
+  const top = async (recipe: string) => {
+    await expect(chosen).toHaveAttribute('data-recipe', recipe);
+    expect([(await order(page))[0], await inView(page, recipe)]).toEqual([recipe, true]);
+  };
+  // The axe takes the last of the materials.
+  await carry(page, [['wood', 4], ['stone', 6], ['rope', 1]]);
+  await open(page, 'craft');
+  await row(page, 'stoneAxe').tap();
+  await does(page, 'make').tap();
+  await expect(chosen).toHaveAttribute('data-recipe', 'stoneAxe');
+  await does(page, 'close').tap();
+  await carry(page, [['stoneAxe', 1], ['fibre', 30], ['wood', 30], ['leaves', 30]]);
+  await open(page, 'craft');
+  await top('rope');
+  await does(page, 'close').tap();
+  // Enough for a second axe, which hardly anybody wants.
+  await carry(page, [['wood', 30], ['stone', 30], ['fibre', 30], ['rope', 9]]);
+  await open(page, 'craft');
+  await row(page, 'stoneAxe').tap();
+  await does(page, 'make').tap();
+  await does(page, 'close').tap();
+  await open(page, 'craft');
+  await top('rope');
 });
 
 test('a recipe that is tapped while half under the end of the list comes into view whole', async ({ page }) => {

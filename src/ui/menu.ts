@@ -52,8 +52,8 @@ export interface Tab {
   press(button: HTMLElement): void;
   /** Lets go of a held button: the phone was turned, a call came, or the menu closes. */
   release(): void;
-  /** Another game has begun. */
-  reset(): void;
+  /** The page has been opened, whichever tab comes into view. Not called when the player turns from one tab to another. */
+  begin(): void;
 }
 
 /** The page behind the bag button. The game is paused while it is open. */
@@ -86,8 +86,8 @@ export class Menu implements Shell {
 
   /** Call once `root` is in the page. It comes back on the side where it was left. */
   open(sim: Sim): void {
-    if (sim !== this.sim) for (const t of this.tabs) t.reset();
     this.sim = sim;
+    for (const t of this.tabs) t.begin();
     this.show(this.tab);
   }
 
