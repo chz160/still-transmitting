@@ -143,6 +143,9 @@ A hit is noise whoever is hit, a Kept, the player or an animal. Killing an anima
 
 A change of stage takes effect at the next dusk or dawn, so there is always warning.
 
+**The radio in the pack** picks something up in every stage but the first, over whatever music the hour has, and it is drawn as a small trace at the lower edge of the screen while it plays: three ticks and a late one (scout), a high note
+and a low one that answers (probe), a throb that swells (raid). It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
+
 **The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
 that stand close together. The Kept go for it while the player is within 40 m of it. Before there is a base, or far from it, scouts go round the
 player instead, and nobody probes: they only watch.
@@ -178,6 +181,14 @@ as long as they sleep. If a need wakes them before the raid is due, it still com
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
 - Cave rooms are black until entered, then stay dim.
+
+### Sound
+
+- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
+- **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
+- **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
+- **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
+- **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
 
 ## 7. Death and legacy
 

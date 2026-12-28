@@ -54,6 +54,8 @@ describe('birds and the hum', () => {
     };
     const hums = heard('raid').filter((o) => o.sound === 'hum');
     expect(hums.length).toBeGreaterThanOrEqual(8);
+    // It is there from the first on, and grows.
+    expect(hums[0]!.gain).toBeGreaterThanOrEqual(OMENS.humGain[0]);
     expect(hums.at(-1)!.gain).toBeGreaterThan(hums[0]!.gain + 0.2);
     expect(heard('raid').some((o) => o.sound === 'chirp')).toBe(false);
     expect(heard('probe').some((o) => o.sound === 'hum')).toBe(false);

@@ -21,6 +21,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
   open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
   A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against seven.
+- Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
+  plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. The pause page has three volumes.
+  **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
+  Sounds for rain, fog and caves are there, but not heard in the game until #27 and #24.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
@@ -46,7 +50,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   the running game never changes. So **after a deploy the first start still shows the old version**, and the pause page says when the new one is ready.
   Browsers without full screen show the way to the home screen on the title page.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
-- At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84).
+- At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84, done and merged).
+  The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
 **In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
 during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
@@ -95,7 +100,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18). Raids (#21) build on it.
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids (#21) build on both.
+The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -103,7 +109,8 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
 - Birds are heard and marked, but only a few specks are seen when they fly up.
-- The sounds of attention are first versions. #20 goes over all sounds.
+- Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
+- Sound after a phone call, a locked screen or headphones that are pulled out has only been tried with a stand-in for the browser's audio, not on a phone.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
 - The backup's pages have only been tried in Chromium with a keyboard that was thought of, not a real one.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
@@ -118,18 +125,20 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - If a phone with a 90 Hz screen is at hand: it gets 45 pictures a second, because 60 would stutter there. Is that smooth enough, or should such a screen get all 90?
   The same goes for 72 and 75 Hz, which get 36 and 37.5, fewer than a 60 Hz screen.
 - Did you notice that the Kept got more interested, and could you say why? What told you first?
-- Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where?
+- Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where? Could you hear the hum on the phone's own speaker, from its first swell on, and is it unpleasant for a whole evening?
 - The raid itself: was it tense or unfair? Did you fight, run or hide, and was the base worth repairing afterwards?
 - Did you see footprints, flags or an open box without looking for them? Did you mind what was taken?
 - The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?
-- Nobody has listened to these yet: birds, a twig, radio clicks, two notes, knocks and the hum. Can the hum be heard on the phone's speaker?
+- **Sound, which nobody has listened to yet.** Play ten minutes with the phone's own speaker, and then with headphones:
+  1. Is anything unpleasant, too loud or too quiet, or tiring after a while? Say which: steps, tools, blows, music, sea and wind.
+  2. With your eyes off the screen, could you tell what a sound was and from which side it came: one of the Kept behind you, an animal, a blow that is coming? What did you mix up?
+  3. Did you notice that the music changed as the Kept got more interested, and that a small trace is drawn at the lower edge with it? Does the trace help, or does it give away too much?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
   back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?
   And while wading in the Fen, where there is no bank to step back from: could you still shoot when you wanted to? The button is for water more often there than it was.
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
   Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
-- The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
 - When deer or hares ran from something that was not you, did you take it as a warning? Are the marks with a paw clear: green for harmless, amber for take care?
 - Are Watchers in the Pinewood easy enough to notice by day?
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
@@ -144,8 +153,6 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
 - The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
-- Nobody has listened to the new sounds yet: the warning of a low need, a torch going out, and the three of hidden Kept: a tread, leaves that are
-  brushed, and a murmur of static. Can they be told apart on the phone's speaker, and can one hear which side they come from?
 - The marks at the edge of the screen: is it clear without an explanation what the pale drop, the larger one and the red one with the exclamation
   mark mean? Are there too many, and do they ever get in the way of the thumbs?
 - Kept that hide behind trees or in the dark: is that tense, or does it feel unfair? Did one ever hit you without a warning that you noticed?

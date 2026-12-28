@@ -49,7 +49,8 @@ export const MOST_MARKS = 5;
 /**
  * How each sound is shown, so that the game can be played on mute. `mark`: it comes from a place, and gets this mark at the edge of the
  * screen when its source cannot be seen. With `far`, also when it can but is some way off, because it matters. That does not go for what the player does. `told`: it has no direction,
- * and this is what says the same. A sound that is missing here does not compile.
+ * and this is what says the same. With `like`, the player has to notice it no less than what has that mark: it is as urgent, and everything else steps back for it. A sound that is
+ * missing here does not compile.
  */
 export const SOUND_CUES = {
   step: { mark: 'call' },
@@ -87,7 +88,8 @@ export const SOUND_CUES = {
   tones: { mark: 'call', far: true },
   knock: { mark: 'call', far: true },
   surge: { mark: 'threat', far: true },
-  hum: { told: 'a glow at the edge of the picture on the side that they will come from' },
+  hum: { told: 'a glow at the edge of the picture on the side that they will come from', like: 'sign' },
+  ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },
   grunt: { mark: 'alarm' },
@@ -95,11 +97,11 @@ export const SOUND_CUES = {
   snort: { mark: 'threat', far: true },
   gallop: { mark: 'threat' },
   eat: { told: 'the item leaves the hand and its meter fills' },
-  warn: { told: 'a message and a label on the need' },
+  warn: { told: 'a message and a label on the need', like: 'sign' },
   fizzle: { told: 'a message, and it gets darker' },
   tap: { told: 'the button changes' },
   defeat: { told: 'the fall and a page' },
-} as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string }>;
+} as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string; like?: MarkLook }>;
 export type SoundName = keyof typeof SOUND_CUES;
 
 export const HEARING = {

@@ -1,4 +1,5 @@
 import { BEACON } from '../data/beacon.ts';
+import { BEDS } from '../data/sounds.ts';
 import { beaconAt } from '../render/landmarks.ts';
 import { make } from './hud.ts';
 
@@ -10,9 +11,10 @@ export class BeaconGlow {
 
   /** `at` is the way to the mast on the screen, or null where there is none. `dark` is 0 by day and 1 at night. */
   update(at: { right: number; up: number; dist: number } | null, dark: number, seconds: number): void {
-    // By day nothing shows. Close by, the lamps themselves are in the picture.
+    // By day it only shows where it can be heard, so that nobody hears what others do not see. Close by, the lamps themselves are in the picture.
     const far = at ? Math.min(1, Math.max(0, (at.dist - BEACON.inView) / 6)) * Math.max(0, 1 - at.dist / BEACON.reach) : 0;
-    const bright = (at ? beaconAt(seconds) : 0) * dark * far;
+    const heard = at ? Math.min(1, Math.max(0, (BEDS.mast.within! - at.dist) / 3)) * BEACON.byDay : 0;
+    const bright = (at ? beaconAt(seconds) : 0) * Math.max(dark, heard) * far;
     const opacity = (bright * 0.75).toFixed(2);
     if (opacity !== this.shown) this.spot.style.opacity = this.shown = opacity;
     if (!bright) return;
