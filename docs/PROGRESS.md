@@ -46,6 +46,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   the running game never changes. So **after a deploy the first start still shows the old version**, and the pause page says when the new one is ready.
   Browsers without full screen show the way to the home screen on the title page.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
+- At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84).
 
 **In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
 during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
@@ -108,9 +109,13 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
-- Watchers now stay away for longer by day, and stand farther out to the left and right. Is that creepier, or did you stop minding them? Did you still see them?
+- Watchers now stay away for longer by day, and stand farther out, mostly to the right in the picture, where no control covers them. Is that creepier, or did you stop minding them? Did you still see them? Were they too often in the same corner?
 - The Breaker has a blow that glows yellow, and that stepping aside does not avoid. Did you find out that you have to dodge, what told you, and how often were you hit before that? Was there time to get to the button?
 - A Kept that is badly hurt limps now. Did you see it, did you go after one, and was it too easy or too hard to catch?
+- The game now draws at most 60 pictures a second. Please play ten minutes with "Smoother picture, uses more battery" off and ten with it on: does the phone get less warm or lose less battery
+  with it off, and do you see or feel a difference? What does the last but one line of the performance readout say in both cases ("cap 60, screen asks …")?
+- If a phone with a 90 Hz screen is at hand: it gets 45 pictures a second, because 60 would stutter there. Is that smooth enough, or should such a screen get all 90?
+  The same goes for 72 and 75 Hz, which get 36 and 37.5, fewer than a 60 Hz screen.
 - Did you notice that the Kept got more interested, and could you say why? What told you first?
 - Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where?
 - The raid itself: was it tense or unfair? Did you fight, run or hide, and was the base worth repairing afterwards?

@@ -56,6 +56,20 @@ the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls an
 **The two times** are the shortest of several tries on the test machine, and the limits leave a few times that, because CI is slow and busy. They catch
 something that got much slower. They say nothing about a phone.
 
+**How often a pixel is worked out.** Whatever is drawn first and covered later was work for nothing, so the ground is drawn last of all solid things (#85). In the heaviest view of each region, from all four
+sides, at dusk, by day and at night, at the highest quality, without antialiasing:
+
+| Region | Before | After | Fewer | With a raid, before | After | Fewer |
+|---|---|---|---|---|---|---|
+| Wreck Coast | 1.31 to 1.56 | 1.08 to 1.19 | 17 to 23% | 1.74 to 1.88 | 1.35 to 1.40 | 21 to 26% |
+| Pinewood | 1.87 to 2.02 | 1.30 to 1.37 | 31 to 33% | 2.17 to 2.32 | 1.51 to 1.64 | 29 to 33% |
+| Drowned Fen | 1.38 to 1.53 | 1.14 to 1.19 | 17 to 23% | 1.67 to 1.93 | 1.32 to 1.45 | 21 to 25% |
+| Pale Orchard | 1.54 to 1.73 | 1.15 to 1.28 | 25 to 26% | 1.89 to 2.12 | 1.36 to 1.55 | 26 to 28% |
+| Cinder Ridge | 1.42 to 1.68 | 1.14 to 1.24 | 20 to 26% | 1.74 to 2.03 | 1.33 to 1.48 | 22 to 27% |
+
+At 200 places all over the island it is 1.48 before and 1.27 after in the mean, 14% fewer. Draw calls and triangles stay the same. These are counts for a chip that checks every pixel before it works on it. A real one works on
+a few more, and what this saves on a phone in time or heat has not been measured. `tests/e2e/draw-order.spec.ts` counts one view of the wood and one raid.
+
 **Texture memory** counts everything with pixels: the canvas with every antialiasing sample of colour and depth plus the resolved picture, both
 textures of the shadow map, and data textures (the two lamp maps are 0.15 MB together). The test counts at the WebGL calls and checks that the on-screen readout agrees. It uses the
 Pixel 9 Pro's screen (915×412 CSS px). The canvas grows with the screen, so a tablet needs more. The browser's own copies for display are not
@@ -82,5 +96,23 @@ saver holds the phone at 30, it aims for a steady 30 at the best level that keep
 The screen hides spare time: a 3 ms frame and a 16 ms frame both arrive after 16.7 ms. So a climb also needs main-thread work below 9 ms. Time
 on the graphics chip cannot be read reliably in a browser, which is why a climb is a trial that one late second ends.
 
-The readout (pause menu, preview builds only) shows frames per second, average and longest frame time, main-thread work, draw calls, triangles,
-texture memory, and the quality level.
+It judges only the pictures that were drawn. Where the cap of 60 puts them farther apart than 16.7 ms (22.2 ms at 90 Hz), "late" and "in time" are counted from there, so the cap never
+passes for a slow phone.
+
+## The cap of 60
+
+| Screen | A picture at | Pictures a second |
+|---|---|---:|
+| 60 Hz | every refresh | 60 |
+| 72 Hz, 75 Hz | every 2nd | 36, 37.5 |
+| 90 Hz | every 2nd | 45 |
+| 120 Hz | every 2nd | 60 |
+| 144 Hz | every 3rd | 48 |
+
+So a screen of 67 to 80 Hz gets 34 to 40 pictures a second, fewer than one of 60 Hz. That is the price of even steps under a cap of 60.
+
+A refresh without a picture runs no tick, no drawing and no change to the page. `tests/e2e/pace.spec.ts` counts that and logs the time: 5 to 16 µs against 1 to 2 ms for one with a
+picture, without the drawing itself, in Chromium on a computer. What the cap does for the heat and the battery of a phone has not been measured.
+
+The readout (pause menu, preview builds only) shows pictures drawn per second, average and longest frame time, main-thread work, draw calls, triangles,
+texture memory, the quality level, whether the cap is on, and how often the screen asked for a picture.
