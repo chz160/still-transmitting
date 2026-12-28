@@ -1,3 +1,4 @@
+import type { Errand, Stage, TraceKind } from '../data/attention.ts';
 import type { AnimalKind } from '../data/animals.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
@@ -65,6 +66,12 @@ export interface Stack {
   wear?: number;
 }
 
+/** What a thief carries. Only things that do not wear out are ever taken. */
+export interface Loot {
+  item: ItemId;
+  n: number;
+}
+
 /** Quarter turns. */
 export type Turn = 0 | 1 | 2 | 3;
 
@@ -102,6 +109,8 @@ export interface Structure {
   caught?: true;
   /** Spike trap: when it is ready again. */
   ready?: number;
+  /** Storage box: what the Kept have taken out of it, until the player opens it. */
+  taken?: Loot;
 }
 
 export type PlayerAct =
@@ -178,7 +187,9 @@ export type KeptMode =
   | 'drag' // pulling it away
   | 'listen' // a Hollow standing in the dark
   | 'hunt' // a Hollow on its way to what it heard
-  | 'wreck'; // a Breaker on its way to a structure
+  | 'wreck' // a Breaker on its way to a structure
+  | 'scout' // going round the base
+  | 'probe'; // on its way to knock on a wall, or at a box
 
 export interface Kept extends Body {
   type: KeptType;
@@ -222,6 +233,8 @@ export interface Kept extends Body {
   callIn: number;
   /** Seconds that it goes on after whoever hit it, before it turns to structures again. */
   grudge: number;
+  /** What it carries off. It drops that when it goes down. */
+  loot?: Loot;
 }
 
 /** The three that a Kept has too mean the same: an arm or a head is up, it is open to a counter, it is out of the fight. */
@@ -287,6 +300,39 @@ export interface KeptGroup {
   broken: boolean;
   /** On a raid nothing makes them hesitate. */
   raid: boolean;
+  /** What they do before they turn to the player: around this place, whose outermost piece is `r` from the middle, until this tick, with so many flags or blows left. */
+  errand?: { do: Errand; x: number; y: number; r: number; until: number; left: number };
+}
+
+/** How interested the Kept are. Never shown to the player, who has to read it from the signs. */
+export interface Attention {
+  /** 0 to 100. */
+  value: number;
+  /** What the Kept do about it. It follows the value at dusk and at dawn only. */
+  stage: Stage;
+  /** The dusk or dawn at which that was last decided, counted from the beginning. */
+  turned: number;
+  /** Where the last loud noise came from. */
+  loud: { area: AreaId; x: number; y: number } | null;
+  /**
+   * The raid of this night, or null. They come at a tick, from a direction, and are this group once they are there. One that is `over` stays until dawn.
+   * `since` is the tick from which on its signs grow.
+   */
+  raid: { since: number; at: number; from: number; group: number; over: boolean } | null;
+  /** Somebody has got to the base or come for the sleeper since the last turn. Whoever really came leaves their own signs, and nobody else's are added. */
+  came: boolean;
+}
+
+/** Something that the Kept have left on the ground. */
+export interface Trace {
+  kind: TraceKind;
+  area: AreaId;
+  x: number;
+  y: number;
+  /** Radians, like `Body.facing`. */
+  facing: number;
+  /** The tick at which it is gone. */
+  until: number;
 }
 
 export interface Drop {
@@ -365,8 +411,10 @@ export interface GameState {
   /** Tick at which the last blow lands that a Kept or a boar has begun. The next one has to leave room for a dodge. */
   blowAt: number;
   noises: Noise[];
-  /** Until attention (#18): seconds without a Watcher on the test island, and without anybody on the real one. Null where nobody comes by themselves. */
+  /** Seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
   visits: { lull: number } | null;
+  attention: Attention;
+  traces: Trace[];
   known: Known;
   drops: Drop[];
   arrows: Arrow[];
@@ -389,9 +437,10 @@ export type SimEvent =
   | { type: 'placed'; id: number; kind: StructureKind; x: number; y: number }
   /** The button did its work at a structure. `done` means that this finished it. */
   | { type: 'worked'; verb: WorkVerb; id: number; kind: StructureKind; x: number; y: number; done: boolean }
-  /** The screen of a storage box should open. */
-  | { type: 'openBox'; id: number }
-  | { type: 'pieceHit'; id: number; kind: StructureKind; x: number; y: number; dx: number; dy: number; damage: number }
+  /** The screen of a storage box should open. `taken` is what somebody has carried off since the last time. */
+  | { type: 'openBox'; id: number; taken?: Loot }
+  /** `knock` is a blow of those who only try the walls. */
+  | { type: 'pieceHit'; id: number; kind: StructureKind; x: number; y: number; dx: number; dy: number; damage: number; knock?: true }
   /** Taken down by the player, or broken. */
   | { type: 'pieceGone'; id: number; kind: StructureKind; x: number; y: number; broken: boolean }
   /** A spike trap went off under someone. */
@@ -410,6 +459,15 @@ export type SimEvent =
   | { type: 'keptDrag'; id: number; x: number; y: number }
   /** A whole group loses its nerve at once. */
   | { type: 'keptBreak'; x: number; y: number }
+  /** One that watches has come near enough to be seen. A twig goes. */
+  | { type: 'keptNear'; id: number; x: number; y: number }
+  /** They talk among themselves: clicks while they look round, two notes before they try the walls. */
+  | { type: 'keptSignal'; id: number; x: number; y: number; about: Errand }
+  /** A survey flag has been put up. */
+  | { type: 'flagged'; x: number; y: number }
+  | { type: 'stolen'; id: number; x: number; y: number }
+  /** A raid has come. */
+  | { type: 'raid'; x: number; y: number }
   | { type: 'animalHit'; id: number; kind: AnimalKind; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean }
   /** It has looked up. */
   | { type: 'animalAlert'; id: number; kind: AnimalKind; x: number; y: number; why: Fright }

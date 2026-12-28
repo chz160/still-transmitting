@@ -129,7 +129,37 @@ Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one ra
 | Probe | 50–74 | At night, hit a wall and run; test gates | Knocking on walls, two-tone calls, damaged walls, missing items |
 | Raid | 75–100 | 3–7 come after dark, Breakers on walls | Low carrier hum builds from dusk, all birds stop, glow in the trees |
 
-Going up a stage takes effect at the next dusk or dawn, so there is always warning.
+A hit is noise whoever is hit, a Kept, the player or an animal. Killing an animal adds nothing more.
+
+A change of stage takes effect at the next dusk or dawn, so there is always warning.
+
+**The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
+that stand close together. The Kept go for it while the player is within 40 m of it. Before there is a base, or far from it, scouts go round the
+player instead, and nobody probes: they only watch.
+
+**Who comes.** By day, after a lull that depends on the region: in the watch stage whoever belongs to that region, from then on a pair of scouts. By
+night, at two set times: in the watch stage only one Watcher; a pair of scouts and then a Caller with a Watcher; or two groups that probe. From the scout stage
+on, nobody comes between dusk and the first of these. When scouts have seen enough (50 s), or are found, they turn to the player like any others.
+
+**A probe** is at most three blows for each group, 16 damage each, against pieces that stand in the dark. It never breaks anything. Whatever stands in the light of a fire is left alone.
+They run when they have knocked, or when the player comes within 5 m.
+
+**Missing items.** Those who probe take something out of a storage box if they can walk up to it in the dark: not behind closed walls, and not in the light of a
+fire. They take a third of the largest stack of materials or food, at most 8, and only from a stack of 6 or more. They never take tools, weapons, medicine or anything that
+the story needs, and never the last of anything. The box then stands open with its lid thrown down beside it, and says what is gone when it is opened. It is
+not robbed again before that. A thief who is beaten drops what they took.
+
+**What stays behind:** footprints for 6 minutes (40 at most), survey flags for two days (5) and lids for two days (3). A night that the player sleeps
+through or spends more than 30 m away leaves the signs of its stage too: tracks and flags, and in the stages probe and raid up to two blows' damage and what is
+missing from a box. The same walls and fires help as against those who are seen. If somebody has really come that night, to the base or for the sleeper, there is nothing beyond what they did.
+
+**Animals fall silent too.** Those at their food make no sound while a Kept is within 17 m of the player, and for 9 s after. On the night of a raid no animal makes a sound from dusk to
+dawn, except a boar that may hurt the player. They stay where they are and run from raiders who come near. Raiders and boars do each other no harm.
+
+**A raid** begins 12 to 32 s after dark. From dusk on it hums and glows on the side that they will come from, louder and brighter until they are there. Three come at 75, one more for every 9 points
+above that and for every three days after the third, seven at most, and there is always a Breaker. They do not fear light, and go for the base also if the player runs. It is over when
+their nerve breaks or it gets light. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
+as long as they sleep. If a need wakes them before the raid is due, it still comes.
 
 ## 6. Fear and sight
 

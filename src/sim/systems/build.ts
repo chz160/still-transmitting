@@ -7,6 +7,7 @@ import type { Obstacle, Stack, Structure, Turn, WorkVerb } from '../types.ts';
 import { spill } from './drops.ts';
 import { armed, burning, canPlace, contents, dryOn, gapTo, middleOf, pieceById, removePiece, settlePiece, waterIn } from './structures.ts';
 import { sleep, sleepProblem } from './sleep.ts';
+import { closeBox } from './theft.ts';
 import { phase, untilDawn } from './time.ts';
 
 /** What the player does with structures: by the button (`jobAt`, `work`) and by commands. */
@@ -148,9 +149,11 @@ export function work(sim: Sim, id: number, verb: WorkVerb): void {
       receive(sim, { item: item!, n }, p);
       break;
     }
-    case 'store':
-      sim.emit({ type: 'openBox', id });
+    case 'store': {
+      const taken = closeBox(sim, s);
+      sim.emit({ type: 'openBox', id, ...(taken && { taken }) });
       break;
+    }
     case 'sleep':
       return sleep(sim, s);
   }

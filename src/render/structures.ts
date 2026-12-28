@@ -26,7 +26,7 @@ const FLAMES = 48;
 
 /** A look as one number, so that comparing what is shown with the state leaves nothing to clean up. */
 const codeOf = (sim: Sim, s: Structure): number =>
-  STRUCTURE_IDS.indexOf(s.kind) * 100 + buildStage(s) * 20 + damageState(s) * 4 + (s.kind === 'gate' && s.done && gateOpen(sim, s) ? 2 : 0) + (burning(sim, s) ? 1 : 0);
+  STRUCTURE_IDS.indexOf(s.kind) * 100 + buildStage(s) * 20 + damageState(s) * 4 + ((s.kind === 'gate' && s.done && gateOpen(sim, s)) || s.taken ? 2 : 0) + (burning(sim, s) ? 1 : 0);
 
 const isWhole = (s: Structure) => s.done && damageState(s) === 0;
 

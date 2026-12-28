@@ -1,9 +1,9 @@
+import type { Stage } from './attention.ts';
 import type { KeptType } from './enemies.ts';
 
-/** Sleeping, GAME_DESIGN section 2. */
+export type { Stage };
 
-/** How interested the Kept are, GAME_DESIGN section 5. */
-export type Stage = 'watch' | 'scout' | 'probe' | 'raid';
+/** Sleeping, GAME_DESIGN section 2. */
 
 export const SLEEP = {
   /** Nobody lies down with one of them this near, in metres. */

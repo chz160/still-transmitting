@@ -10,13 +10,13 @@ import { gapTo, middleOf } from './structures.ts';
 /** What a Breaker goes for: `sim.breakables`, which is every finished piece that stands in the way. It walks over traps and snares like anyone else. */
 
 /** How near its middle comes to the edge of a piece that it hits. */
-export const wreckRange = (k: Kept) => KEPT[k.type].reach * 0.8;
+export const wreckRange = (k: Pick<Kept, 'type'>) => KEPT[k.type].reach * 0.8;
 
 /** Whether it stands in light that it would rather keep out of. */
 export const inTheLight = (sim: Sim, k: Kept) => fearsLight(sim, k) && fireAt(sim, k) !== null;
 
 /** One that may be hit now. Whatever stands in the light of a fire is safe at night, like whoever sits there, unless this is a raid. */
-const isPrey = (sim: Sim, k: Kept, s: Structure) => s.area === k.area && !k.spared?.some((o) => o.id === s.id && o.until > sim.state.tick) && !(fearsLight(sim, k) && fireAt(sim, middleOf(s)));
+export const isPrey = (sim: Sim, k: Kept, s: Structure) => s.area === k.area && !k.spared?.some((o) => o.id === s.id && o.until > sim.state.tick) && !(fearsLight(sim, k) && fireAt(sim, middleOf(s)));
 
 /** The nearest piece that it notices and could get to. */
 export function preyFor(sim: Sim, k: Kept): Structure | null {

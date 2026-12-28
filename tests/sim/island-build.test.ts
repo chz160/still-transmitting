@@ -16,6 +16,7 @@ import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { canPlace, gapTo, middleOf, type PlaceProblem } from '../../src/sim/systems/structures.ts';
 import { idleInput, type Structure } from '../../src/sim/types.ts';
 import { G, heightAt } from '../../src/sim/world/area.ts';
+import { atStage } from '../helpers/attention.ts';
 import { clear, settle, shelf, standAt, tryRaise } from '../helpers/build.ts';
 import { walk } from '../helpers/walk.ts';
 
@@ -222,8 +223,9 @@ describe('who comes to a base', () => {
 
   it.each(SITES.map((s) => [s.region, s] as const))('at night they keep out of the light of the fire in the %s', (_, site) => {
     const sim = island(3, false);
-    // From the second night on they come in twos. The fire is fed.
-    sim.state.tick = (TIME.day + 394 - TIME.start) * TICK_RATE;
+    // Three come to try the walls. The fire is fed.
+    sim.state.tick = (TIME.day + 349 - TIME.start) * TICK_RATE;
+    atStage(sim, 'probe');
     shutIn(sim, site);
     const fires = sim.state.structures.filter((s) => s.burns !== undefined);
     expect(fires).toHaveLength(2);

@@ -83,7 +83,7 @@ bot ───────────────┘                            
   For attackers: `breakable` lists the pieces, `hurtStructure` does damage.
 - **Sleep** (`systems/sleep.ts`, numbers in `data/sleep.ts`): the button at a finished shelter is the work `sleep`. When the player has lain down, `sleep` lets the
   whole night pass inside one tick, in steps of a second: structures, needs at 60%, and perhaps attackers. What runs by the clock needs nothing more.
-  What runs per tick has to be added there. `stageNow` is the only place that asks how interested the Kept are; attention (#18) replaces its one line.
+  What runs per tick has to be added there. `stageNow` is the only place there that asks how interested the Kept are.
   The event `woke` carries the news of the night. `main.ts` then stops the world, shows them and saves.
 - **Who is walking matters**: `blockedTile`, `canStand` and `Paths` take `'player'` or `'kept'` (the default), because of gates. `Paths` numbers the patches of ground
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is
@@ -99,7 +99,23 @@ bot ───────────────┘                            
   map; tests put animals there with `spawnAnimal`. `audio/animalSigns.ts` finds the sounds of those that feed. The figures are in `render/models/animals.ts`, their poses in `render/animals.ts`.
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
-  Hollows ask `hearFrom`; attention (#18) can read the same list.
+  Hollows ask `hearFrom`; attention takes the place of the last loud one from the same list.
+- **Attention** (`systems/attention.ts`, every number in `data/attention.ts`): `state.attention` has the hidden value and the stage. `stepAttention` comes after the
+  noises: `gainOf` says what an event adds, `fade` what time does, and `turnStage` decides the stage at dusk and dawn (`turnOf` counts these). Behaviour asks for
+  `stage` and never for `value`. A new way to raise it is a case in `gainOf`, one to lower it (the decoy of #28, `ATTENTION.decoy`) a term in `fade`. The value may only be shown in the
+  performance readout of preview builds.
+  - `sim.home` (`systems/home.ts`) is the base, worked out from the structures whenever they change. Ask through `homeNear` or `homeHere`.
+  - `systems/islandVisits.ts` brings who the stage sends. `giveErrand` (`systems/keptErrands.ts`) sends a group round the base (`scout`) or to its walls (`probe`):
+    `group.errand` says where, until when, and how many flags or blows are left. Afterwards they are ordinary Kept.
+  - `systems/raid.ts`: `state.attention.raid` exists from dusk to dawn on the night of a raid. `group` is 0 until they are there, `over` is true once they have had enough. Only `turnStage`
+    takes it away, or there could be two in one night. `since` is where the glow and the hum begin to grow: whoever moves a raid does it with `putOff`, so that they
+    never fall back. `attention.came` says that somebody has got to the base or come for the sleeper since the last turn: then `unseen.ts` adds nothing. Finer
+    rules for what they attack (#21) belong in `preyFor`, not here.
+  - `systems/traces.ts`: what lies on the ground is `state.traces`, always through `leaveTrace`, which keeps to the limits. `systems/unseen.ts` leaves the signs of a night that nobody
+    saw. What those could get at is asked with `canGetAt`, as for those who are seen. `systems/theft.ts` has what goes missing. A new kind of trace needs its numbers in `TRACES` and a model in `render/models/traces.ts`.
+  - Birds and the hum are only sound and picture (`audio/omens.ts`, `ui/gathering.ts`) and not in the save. Both ask `gathering` and `hushed`. The
+    sounds of animals at their food (`audio/animalSigns.ts`) ask `hushed` too. Their alarms and small feet are events of the sim and ask `raidNight`, because by day they are what warns of a Kept.
+    A boar that may hurt the player is never silent. On the night of a raid no animal strolls (`MODES.feed`), but it runs from whoever comes near.
 - **Structures as targets** (`systems/quarry.ts`): `sim.breakables` has every finished piece that stands in the way. A Breaker that is in a fight picks the nearest
   one that it could get to (`preyFor`), stays with it (`k.prey`) and hits it through `hurtStructure`, however far away the player is. One that only watches
   leaves it alone. Distances go to the nearest edge (`gapTo`), because a piece can be two tiles wide. Raids (#21) can choose differently in `preyFor`.
@@ -117,7 +133,7 @@ The island and each cave are separate `Area` grids (`src/sim/world/`). Entities 
   its noise has a fixed seed and only roughens edges and scatters plants. Look at the result with `npx tsx scripts/draw-island.ts map.png`.
 - `Area.region` names the region of each tile, `Area.solid` what landmarks stand on, and `Area.places` where they are. What must be true of the map
   (everything can be reached, what each region gives, ways into the sites) is in `tests/sim/island.test.ts`. Run it after every change to the drawing.
-- **Regions** (`data/regions.ts`): names, what each is good for, and until #18 who comes there (`systems/islandVisits.ts`).
+- **Regions** (`data/regions.ts`): names, what each is good for, who watches there, and how often somebody comes (`systems/islandVisits.ts`).
 - **What the player has seen** is `state.known` (`systems/places.ts`): a bit for each 4×4 m square, the landmarks found, and the region last announced.
 - **`Area.doors`** are the cave mouths and landing points, around which `canPlace` keeps the ground free (`BUILD.keepFree`). A new way in or out belongs in there.
 - **Cave mouths** are a target of the context button (`enter`) that always has an `obstacle`, the barrier. #24 and #25 take it away for whoever may go

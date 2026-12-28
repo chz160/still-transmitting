@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ANIMAL_KINDS, ARRIVAL, LIVES } from '../../src/data/animals.ts';
+import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
@@ -13,6 +14,8 @@ import { changes, fieldsOf, misfits, readShape, type Shape } from '../helpers/sh
 
 const DIR = 'tests/fixtures/saves';
 const json = <T>(file: string) => JSON.parse(readFileSync(`${DIR}/${file}`, 'utf8')) as T;
+/** What versions 3 to 5 have in common with this one, as far as these tests ask. */
+type OldGame = GameState;
 const VERSIONS = Array.from({ length: SAVE_VERSION }, (_, i) => i + 1);
 /** The stored games by name. From version 3 on there is one on each map. */
 const GAMES = VERSIONS.flatMap((v) => (v < 3 ? [`v${v}`] : MAPS.map((map) => (map === 'test' ? `v${v}` : `v${v}.${map}`))));
@@ -42,7 +45,7 @@ describe('the shape of the state', () => {
   it('is watched closely enough to notice a field that comes, goes or changes, but not a new item', () => {
     const edited = (change: (text: string) => string) => changes(now, JSON.parse(change(JSON.stringify(now))) as Shape);
     expect(edited((t) => t)).toEqual([]);
-    expect(edited((t) => t.replace('"blowAt":"number"', '"blowAt":"number","attention":"number"'))).toEqual(['state.attention was undefined, is "number"']);
+    expect(edited((t) => t.replace('"blowAt":"number"', '"blowAt":"number","fame":"number"'))).toEqual(['state.fame was undefined, is "number"']);
     expect(edited((t) => t.replace('"blowAt":"number",', ''))).toHaveLength(1);
     expect(edited((t) => t.replace('"wear?":"number"', '"wear":"number"'))).not.toEqual([]);
     expect(edited((t) => t.replace('"grudge":"number"', '"grudge":"string"'))).toHaveLength(1);
@@ -77,6 +80,7 @@ describe('older versions', () => {
     expect(state.structures).toEqual(old.structures);
     expect(state.nodes).toEqual(old.nodes);
     expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
+    expect([state.attention, state.traces]).toEqual(v < 6 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);
@@ -97,6 +101,54 @@ describe('older versions', () => {
       for (const an of come) expect(Math.hypot(an.x - sim.state.player.x, an.y - sim.state.player.y)).toBeGreaterThan(ARRIVAL.player - 1);
     }
     for (const kind of ANIMAL_KINDS) expect(sim.state.animals.filter((an) => an.kind === kind), kind).toHaveLength(LIVES[kind].n);
+  });
+
+  it.each(['v5', 'v5.island'])('%s, from before attention, goes on at every hour of its day, also in the middle of a night, lying down, and with raiders about', (game) => {
+    const old = json<OldGame>(`${game}.json`);
+    const { nightStarts, day, duskStarts, start } = TIME;
+    for (const n of [1, 4]) {
+      for (const at of [1, 150, duskStarts - 0.05, duskStarts + 10, nightStarts + 5, 420, day - 0.05]) {
+        for (const doing of ['stands', 'lies down'] as const) {
+          const past = structuredClone(old);
+          const then = Math.round(((n - 1) * day + at - start) * 30);
+          if (then < 0) continue;
+          const shift = then - past.tick;
+          past.tick = then;
+          for (const s of past.structures) for (const key of ['burns', 'since', 'next', 'ready'] as const) if (s[key] !== undefined) s[key] = Math.max(0, s[key] + shift);
+          const bed = past.structures.find((s) => s.kind === 'shelter')!;
+          Object.assign(past.player, { act: doing === 'lies down' ? { kind: 'work', verb: 'sleep', piece: bed.id, t: 1.1, dur: 1.2, done: false } : null, aim: null, pressed: null, dodge: null, wants: null });
+          if (doing === 'lies down') {
+            // In front of the shelter, with nobody near who would keep them awake.
+            Object.assign(past.player, { x: bed.x + 0.5, y: bed.y + 2.5, prevX: bed.x + 0.5, prevY: bed.y + 2.5 });
+            past.kept = [];
+            past.animals = [];
+          }
+          const where = `${game}, day ${n}, ${at} s, ${doing}`;
+          const { raid } = Object.values(past.groups)[0]!;
+          expect(raid, 'the stored game has raiders in it').toBe(true);
+          const state = opened(seal(past, 1, 'a', BUILD));
+          expect(state.attention, where).toEqual({ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false });
+          const sim = new Sim(state);
+          const { x, y } = state.player;
+          let woke = 0;
+          // Past the next dusk and dawn.
+          for (let i = 0; i < 18 * 30; i++) {
+            Object.assign(sim.state.player, { x, y, hp: 100, needs: { hunger: 100, thirst: 100, warmth: 100 } });
+            // What nothing happens in is skipped, but every turn is played.
+            if (i % 60 === 0 && i) sim.state.tick += 100 * 30;
+            sim.step(idleInput());
+            woke += sim.events.filter((e) => e.type === 'woke').length;
+            expect(sim.events.filter((e) => e.type === 'raid'), where).toEqual([]);
+          }
+          if (doing === 'lies down' && at > duskStarts && at < day - 2) expect(woke, where).toBe(1);
+          expect(sim.state.attention, where).toMatchObject({ stage: 'watch', raid: null });
+          // Nobody was there in a night of which the old game knew nothing.
+          expect(sim.state.traces, where).toEqual([]);
+          for (const s of sim.state.structures) expect(s.taken, where).toBeUndefined();
+          expect(misfits(json<Shape>(`v${SAVE_VERSION}.shape.json`), cloneState(sim.state)), where).toEqual([]);
+        }
+      }
+    }
   });
 
   it('are not guessed at if there is no way from them', () => {
@@ -134,6 +186,22 @@ describe('a stored copy', () => {
     const strange = (build: string) => forge(saved, (s) => (s.player.pack[0]!.item = 'telescope' as never), build);
     expect(openSave(strange('2027-01-01 10:00'), BUILD)).toEqual({ problem: 'newer' });
     expect(openSave(strange(BUILD), BUILD)).toEqual({ problem: 'damaged' });
+  });
+
+  it('is asked about every item in it, wherever that is: in the bag, on the ground, in a box, gone from a box or in the hands of a thief', () => {
+    const places: Record<string, (s: GameState) => { item: string } | undefined> = {
+      bag: (s) => s.player.pack[1],
+      ground: (s) => s.drops[0],
+      box: (s) => s.structures.find((o) => o.box)?.box![0],
+      taken: (s) => s.structures.find((o) => o.taken)?.taken,
+      thief: (s) => s.kept.find((o) => o.loot)?.loot,
+    };
+    for (const [where, find] of Object.entries(places)) {
+      const put = (item: string) => forge(saved, (s) => (find(s)!.item = item), '2027-01-01 10:00');
+      expect(openSave(put('stone'), BUILD), where).toHaveProperty('state');
+      // `toString` is something that every object has.
+      for (const item of ['telescope', 'toString']) expect(openSave(put(item), BUILD), where).toEqual({ problem: 'newer' });
+    }
   });
 
   it('that the game could not go on from is refused before it is played', () => {

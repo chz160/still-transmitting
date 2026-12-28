@@ -291,6 +291,11 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   animalCharge: { type: 'animalCharge', id: 950 },
   animalStop: { type: 'animalStop', id: 950, at: 'wall' },
   keptBreak: { type: 'keptBreak' },
+  keptNear: { type: 'keptNear', id: 900 },
+  keptSignal: { type: 'keptSignal', id: 900, about: 'scout' },
+  flagged: { type: 'flagged' },
+  stolen: { type: 'stolen', id: 5 },
+  raid: { type: 'raid' },
   playerHurt: { type: 'playerHurt', dx: 1, dy: 0, damage: 1 },
   dodge: { type: 'dodge' },
   dodged: { type: 'dodged' },
@@ -853,7 +858,7 @@ test('no dust, sparks or splinters fly where something happens that cannot be se
   })), [MIDNIGHT, Object.values(EVENTS).filter((e) => 'id' in e && !OWN_EVENTS.has(e.type))] as const);
   const [hidden, lit] = seen;
   for (const e of hidden!) expect(e.bits, e.type).toBe(0);
-  expect(lit!.filter((e) => e.bits).map((e) => e.type)).toEqual(['pieceHit', 'pieceGone', 'sprung', 'keptHit', 'keptStrike', 'keptCall', 'keptDrag']);
+  expect(lit!.filter((e) => e.bits).map((e) => e.type)).toEqual(['pieceHit', 'pieceGone', 'sprung', 'keptHit', 'keptStrike', 'keptCall', 'keptDrag', 'stolen']);
 });
 
 test('a mark keeps pointing at the same place when the camera turns', async ({ page }) => {
@@ -943,7 +948,7 @@ for (const lefty of [false, true]) {
       }
       return { problems, least, n };
     }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset] as const);
-    expect(found.n).toBe(7 * 5 * 48);
+    expect(found.n).toBe(7 * Object.keys(MARKS).length * 48);
     expect(found.problems).toEqual([]);
     console.log(`nearest mark ${found.least.toFixed(0)} px from the middle`);
   });

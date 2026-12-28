@@ -1,3 +1,4 @@
+import { RAID } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
 import { BREAKER, CALLER, COMBAT, DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
@@ -7,12 +8,14 @@ import { getArea } from '../world/world.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
 import { stepIslandVisits } from './islandVisits.ts';
 import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
-import { ally, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
+import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
+import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange } from './keptMove.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
 import { hurtPlayer } from './player.ts';
 import { inItsWay, inTheLight, preyFor } from './quarry.ts';
 import { hurtStructure, pieceById } from './structures.ts';
+import { dropLoot } from './theft.ts';
 
 export { spawnKept };
 
@@ -21,11 +24,13 @@ export { spawnKept };
  */
 const MODES: Record<KeptMode, Mode> = {
   ...ROLE_MODES,
+  ...ERRAND_MODES,
 
   /** Stands off and stares. Frozen while looked at; ignoring it makes it bolder. */
   watch(sim, k, s) {
     k.chased = Math.max(0, k.chased - AI.calm * DT);
     if (s.d < AI.retreatAt) return enter(k, 'retreat');
+    if (s.d < AI.watchMax + 4 && !k.bold) announce(sim, k);
     if (s.d < AI.watchMax + 4) k.bold += DT * (s.watched ? AI.boldWatched : 1);
     if (k.bold > k.until) {
       sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
@@ -71,7 +76,8 @@ const MODES: Record<KeptMode, Mode> = {
   /** In a fight, going round the player and waiting for an opening. */
   circle(sim, k, s) {
     if (s.def.calls) return enter(k, 'lead');
-    const gone = s.d > AI.sightRange + 4;
+    // Raiders are not so easily shaken off.
+    const gone = s.d > (groupOf(sim, k)?.raid ? RAID.follows : AI.sightRange + 4);
     if (gone) k.grudge = 0;
     // First of all, because the player may be far from what it came for.
     if (s.def.wrecks && k.grudge <= 0 && !inItsWay(sim, k, s) && !inTheLight(sim, k) && preyFor(sim, k)) return enter(k, 'wreck');
@@ -141,7 +147,8 @@ const MODES: Record<KeptMode, Mode> = {
     } else still(k);
     if (k.t < s.def.windup) return;
     if (prey) {
-      hurtStructure(sim, prey, s.def.damage, Math.cos(k.facing), Math.sin(k.facing));
+      if (isProbing(sim, k)) knock(sim, k, prey);
+      else hurtStructure(sim, prey, s.def.damage, Math.cos(k.facing), Math.sin(k.facing));
       sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit: true });
       return enter(k, 'recover', s.def.recover);
     }
@@ -163,7 +170,7 @@ const MODES: Record<KeptMode, Mode> = {
     if (k.t < k.until) return;
     if (s.wounded) flee(sim, k);
     // Goes on with the same piece.
-    else if (k.prey) enter(k, 'wreck');
+    else if (k.prey) enter(k, isProbing(sim, k) ? 'probe' : 'wreck');
     else if (k.next === 'evade') breakAway(sim, k);
     else rejoin(sim, k);
   },
@@ -236,11 +243,12 @@ export function stepKept(sim: Sim): void {
   });
   stepVisits(sim);
   stepIslandVisits(sim);
-  if (sim.state.tick % 30 === 0) for (const id of Object.keys(groups)) if (!kept.some((k) => k.group === Number(id))) delete groups[Number(id)];
+  // Asked for anew: the visits may have put another list there, with somebody in it who has just come.
+  if (sim.state.tick % 30 === 0) for (const id of Object.keys(groups)) if (!sim.state.kept.some((k) => k.group === Number(id))) delete groups[Number(id)];
 }
 
 /** Modes in which it means to get somewhere. */
-const PUSHES: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck']);
+const PUSHES: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck', 'scout', 'probe']);
 
 function leave(sim: Sim, k: Kept): void {
   sim.state.kept.splice(sim.state.kept.indexOf(k), 1);
@@ -274,6 +282,7 @@ export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: numb
     k.hp = 0;
     k.dead = !(sim.state.kept.some((o) => ally(k, o)) && sim.rng.chance(PACK.downChance));
     enter(k, 'down');
+    dropLoot(sim, k);
     if (!k.dead) sim.emit({ type: 'keptDown', id: k.id, x: k.x, y: k.y });
     lose(sim, k);
   } else if (!committed) {

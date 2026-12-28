@@ -6,6 +6,7 @@ import { Sim } from './sim.ts';
 import type { AreaId, GameState } from './types.ts';
 import { getArea } from './world/world.ts';
 import { populate } from './systems/animals.ts';
+import { turnOf } from './systems/attention.ts';
 import { spawnKept } from './systems/kept.ts';
 
 export interface NewGameOptions {
@@ -37,6 +38,8 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     blowAt: 0,
     noises: [],
     visits: peaceful ? null : { lull: 0 },
+    attention: { value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false },
+    traces: [],
     known: { region: null, seen: '', found: [] },
     drops: [],
     arrows: [],
@@ -45,6 +48,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     woken: 0,
   };
   const sim = new Sim(state);
+  state.attention.turned = turnOf(sim);
   if (state.visits && area === 'island') populate(sim);
   if (state.visits && area === 'test') spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
   return sim;

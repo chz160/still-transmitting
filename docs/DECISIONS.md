@@ -60,7 +60,7 @@ Small choices made without asking. Newest last.
 - **Who comes to the test island goes by the clock** (`VISITS` in `data/enemies.ts`): only the one Watcher for the first 160 seconds of a new
   game, then a Caller, a Breaker with a Watcher, a Hollow, and all three together, until morning. After ten seconds without any Watcher another one
   comes, whatever became of the last. The Hollow feels its way to a place about 7 m from the player and has heard nothing: whoever keeps still is
-  safe from it. Attention replaces this (#18).
+  safe from it. Attention is counted there too, but nobody asks for it.
 - **The mark at the edge of the screen also points at a Kept that is in the picture but in the dark**, because it is heard and cannot be seen.
 - **A dry night without fire makes the player cold but does not kill; a night in water does.** Warmth settles at 80 by day and at 15 at night. A torch
   (+15) is just enough to stay out of the weak zone, and rain, water or the ridge take a night down to 0.
@@ -120,8 +120,8 @@ Small choices made without asking. Newest last.
 - **The map page zooms to what is known** instead of showing an empty frame as large as the island: that would give away its size, and the first few steps
   would be a dot. It is turned like the camera, so that up on the map is up on the screen, with an N for north.
 - **Two marks under one thumb:** a second tap on the map goes on to the mark beside it. Back and Next go through all of them.
-- **Until attention (#18), who comes on the island goes by region and hour** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
-  45 to 80 quiet seconds, two in the Pale Orchard after 25, and larger parties by night from the second day on. Whoever is left 45 m behind is forgotten.
+- **On the island each region keeps its own lull and its own watchers** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
+  45 to 80 quiet seconds, two in the Pale Orchard after 25. What they come for goes by attention. Whoever is left 45 m behind is forgotten.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
 - **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
@@ -141,7 +141,7 @@ Small choices made without asking. Newest last.
 - **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
   trap also does not count as the player's doing: it does not turn a Breaker on them or tell a Hollow where they are.
 - **Building can be heard.** Hammering carries 8 m, a trap 10, a blow against a wall 14 and one that breaks 20 (`data/noise.ts`). Hollows go there, and attention
-  (#18) can use it.
+  counts the place of the last loud noise.
 - **A campfire starts with one piece of wood burning.** A standing torch burns until first light, and is only offered wood at dusk and at night.
 - **Taking a finished piece down gives half of each material, rounded down, at any health.** An unfinished one gives back everything. What is in it always comes out whole, also
   when it is broken: stacks in a box, wood that has not burned yet, water, meat.
@@ -224,6 +224,29 @@ Small choices made without asking. Newest last.
   the player looks.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
   the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
+- **The base is where the shelter is**, with whatever stands within 14 m of it; without a shelter, three pieces close together. A fire on the way is no base. A second camp does not
+  count, because only one place can be scouted, and the one where the player sleeps is the one they care about.
+- **Missing items are a third of one stack, never a tool, and only from a box that somebody can walk up to in the dark.** So there is always something to be done about it: a wall, a gate
+  or a fire. The box stands open with its lid beside it, and says once what is gone. Otherwise the player could not tell a theft from their own bad memory.
+- **A probe never breaks a piece**, however often it comes. Only raids do.
+- **A visible sign for everything, and no number.** Birds have a small round mark of their own, because a drop that points somewhere would ask the player to look for danger in a tree. The hum
+  has a glow at the edge of the screen, where the raid will come from. Red stays with the beacon, green goes with what grows on the Kept.
+- **Footprints and flags glow a little.** They have to be found from an isometric camera on a phone at night. Flags stand square to the ground, so that none is seen from its edge.
+- **From the scout stage on, nobody comes between dusk and the first visit of the night.** An evening that is too quiet is a warning, and otherwise a pair from the afternoon and a party of
+  the night could be there together, which is as many as a raid.
+- **A raid follows a player who runs up to 32 m, and Breakers turn to the base.** Running saves the player and costs the base.
+- **The luck of a night covers its raid for the time that was slept.** Who sleeps through a raid night has the 70% (35% behind walls) of section 2. If a need wakes them, whoever that luck sends
+  is still on the way, and otherwise the raid comes when it was due, unless that has passed. So lying down for a moment does not call it off.
+- **A raid that has been beaten stays beaten until dawn**, whatever wakes the player, and nobody is at the walls or the box behind their back afterwards. The signs of a night that was not seen
+  (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
+- **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
+- **By night fires draw attention, but standing torches do not**, as the table in GAME_DESIGN says "fire". A torch in the hand does not count either.
+- **Hunting counts as fight noise and no more.** The table has 0.3 for a hit, and a blow at a boar is as loud as one at a Kept. The 9 points are for killing a Kept. An arrow into a deer therefore costs 0.3.
+- **An alarm of the animals stays by day and is missing on the night of a raid.** Running deer are how a player learns that a Kept is near, so a Kept nearby does not silence them. In a raid everybody
+  knows, and the silence is the sign. The snort, scrape and charge of a boar are never silenced, because everything that hurts has to be heard and marked.
+- **Somebody has come only once they are near the base.** Scouts that vanish because the player lies down in the seconds after they appear leave the signs of an unseen night, like those that had not come yet.
+- **The glow of a raid never goes back.** If sleep moves the raid, the glow goes on from where it was and grows more slowly.
+- **Version 6 of the save** has attention, traces, and what a thief took. An older game starts at 0, in the watch stage, whatever day it is.
 - **The bot has to live and to do it all**: a tool, a fire and a shelter, food, drink and a night's sleep. Hiding in a corner for three days would not count. 18 of 20 seeds
   is enough for a careful bot, and the part that is needed is rounded up, so a single game has to succeed. For the other two styles a run fails
   only if the game breaks, because they are there to be compared with. The one that is made to stay awake does not have to sleep.
@@ -253,10 +276,11 @@ Small choices made without asking. Newest last.
   so standing up there does not tame it. Somebody who runs at a boar is charged like somebody who walks: within 5 m the sound of feet does not drive it off.
 - **A perfect archer can kill a boar unhurt** with three arrows in under three seconds. That is what a bow is for. With a club it takes dodging: in 12 seeded fights somebody who dodges lost 7 health on average, somebody who does not 48.
 - **Animals run past each other's borders** but only settle in their own region.
-- **Two new marks, both with a paw:** a small green one for animals that do no harm, the least urgent of all, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
+- **Two new marks, both with a paw:** a small green one for animals that do no harm, less urgent than all but the ring of a bird, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
   red one of every blow. At most one animal is heard feeding every 3 seconds, so they never fill the edge.
 - **Two marks that meet become one**, also when they make room for something. The more urgent one keeps its look and its direction.
-- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts.
+- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts. If a noise or a
+  Kept has made it look up, it grunts once more when it notices the player.
 - **Traps do nothing to the animals that walk about.** Spikes are for the Kept, and a snare has a hare of its own, so that where one is built does not matter.
 - **A game from before the animals gets them one by one** in the first half minute, out of sight, like those that take the place of killed ones (version 4 of the save).
 - **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.

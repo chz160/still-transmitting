@@ -6,6 +6,7 @@ import { TIME } from '../../src/data/light.ts';
 import { MAP_CELL, MAP_SIGHT, PLACE_IDS } from '../../src/data/places.ts';
 import { LEFT_BEHIND, NIGHT_CROWD, QUIET_START, REGIONS } from '../../src/data/regions.ts';
 import { KEPT_AI, PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
+import type { Stage } from '../../src/data/attention.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
@@ -15,6 +16,7 @@ import { isSeen, mapWidth } from '../../src/sim/systems/places.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { regionAt, type Area } from '../../src/sim/world/area.ts';
+import { atStage } from '../helpers/attention.ts';
 import { settle } from '../helpers/build.ts';
 import { Forager } from '../helpers/forage.ts';
 import { run } from '../helpers/inputs.ts';
@@ -192,10 +194,11 @@ describe('who comes', () => {
     expect(sim.state.kept).toEqual([]);
   });
 
-  it('nights bring more of them from day to day, but never a crowd', () => {
-    const night = (day: number, beaten = false) => {
+  it('nights bring more of them the more they are interested, but never a crowd', () => {
+    const night = (stage: Stage, beaten = false) => {
       const sim = island(2, false);
-      later(sim, day, TIME.nightStarts);
+      later(sim, 4, TIME.nightStarts);
+      atStage(sim, stage);
       put(sim, at('pinewood').x, at('pinewood').y);
       const types = new Set<string>();
       let most = 0;
@@ -203,15 +206,17 @@ describe('who comes', () => {
         for (const k of sim.state.kept) types.add(k.type);
         most = Math.max(most, sim.state.kept.length);
         // As if the earlier ones had been beaten. While three are about, the last do not come.
-        if (beaten && dayTime(sim) > 428 && dayTime(sim) < 429) sim.state.kept = [];
+        if (beaten && dayTime(sim) > 418 && dayTime(sim) < 419) sim.state.kept = [];
       });
       return { types: [...types].sort(), most };
     };
-    expect(night(1).types).toEqual(['watcher']);
-    const third = night(3, true);
-    expect(third.types).toEqual(['breaker', 'caller', 'watcher']);
-    expect(third.most).toBeLessThanOrEqual(NIGHT_CROWD + 2);
-    expect(night(3).types).not.toContain('breaker');
+    expect(night('watch')).toEqual({ types: ['watcher'], most: 1 });
+    const scouted = night('scout', true);
+    expect(scouted.types).toEqual(['caller', 'watcher']);
+    expect(scouted.most).toBeGreaterThan(1);
+    const probed = night('probe');
+    expect(probed.types).toEqual(['caller', 'watcher']);
+    for (const n of [scouted, probed]) expect(n.most).toBeLessThanOrEqual(NIGHT_CROWD + 2);
   });
 
   it('they are gone in the morning', () => {

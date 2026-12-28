@@ -27,6 +27,7 @@ import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
+import { TracesView } from './traces.ts';
 import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y } from './terrain.ts';
 
@@ -105,6 +106,7 @@ export class Engine {
   private props = new PropsView(this.mat);
   readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
+  readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
   private kept = new Map<number, KeptView>();
@@ -141,7 +143,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -374,6 +376,12 @@ export class Engine {
         case 'keptCall':
           if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 12, speed: 1.4, up: 1.2, gravity: 0.6, life: e.seconds, size: 0.08, drag: 0.8, colors: [0xffb04a, 0xffe0a0] });
           break;
+        case 'flagged':
+          if (seesPlace(this.sim!, e)) this.particles.burst(e.x, y(e.x, e.y) + 0.2, e.y, { n: 6, speed: 0.8, up: 1.4, gravity: 5, life: 0.5, size: 0.08, colors: [0xff5a2c, 0xa79c7e] });
+          break;
+        case 'stolen':
+          if (seesPlace(this.sim!, e)) this.chips(e.x, y(e.x, e.y) + 0.7, e.y, CHIPS, 14);
+          break;
         case 'keptDrag':
           if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 6, speed: 0.8, up: 0.8, gravity: 3, life: 0.6, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
           break;
@@ -425,6 +433,11 @@ export class Engine {
     const sim = this.sim!;
     const k = sim.state.kept.find((o) => o.id === id);
     if (k && this.bearing(k.x, k.y).dist < GLIMPSE.within && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
+  }
+
+  /** Birds leave a tree. Two or three are enough to be seen as birds. */
+  birds(x: number, y: number): void {
+    this.particles.burst(x, groundY(this.sim!.area, x, y) + 2.6, y, { n: 7, speed: 2.4, up: 3.4, gravity: -1.5, life: 1.6, size: 0.17, drag: 0.4, colors: [0x23292b, 0x3a4446, 0xd9dccf] });
   }
 
   /** Moves the leaves of a plant that somebody goes through. For those who asked for less motion it bends once and comes back. */
@@ -506,6 +519,7 @@ export class Engine {
     this.props.cull(this.view);
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
+    this.traces.update(sim, this.view);
     this.particles.update(dt);
     this.placeMarker(target, dt);
     const o = this.outline;

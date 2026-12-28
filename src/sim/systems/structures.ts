@@ -10,6 +10,7 @@ import type { Sim } from '../sim.ts';
 import type { AreaId, Kept, Stack, Structure, Turn } from '../types.ts';
 import { G, heightAt, type Area, type MapNode } from '../world/area.ts';
 import { spill } from './drops.ts';
+import { homeFrom } from './home.ts';
 import { hurtKept } from './kept.ts';
 import { sees } from './light.ts';
 import { raining } from './needs.ts';
@@ -97,6 +98,7 @@ export class StructureMap {
     sim.lamps = [];
     sim.stations = [];
     sim.breakables = [];
+    sim.home = homeFrom(sim.state.structures);
     this.due = Infinity;
     for (const s of sim.state.structures) {
       const a = sim.areaOf(s.area);
@@ -274,11 +276,11 @@ export function removePiece(sim: Sim, s: Structure, broken: boolean): void {
   sim.emit({ type: 'pieceGone', id: s.id, kind: s.kind, ...middleOf(s), broken });
 }
 
-/** Damage from any source. `dx`, `dy` is the way that the blow goes. A ghost cannot be hurt. Returns true if that broke it. */
-export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy = 0): boolean {
+/** Damage from any source. `dx`, `dy` is the way that the blow goes, and `knock` says that it is only to try the walls. A ghost cannot be hurt. Returns true if that broke it. */
+export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy = 0, knock = false): boolean {
   if (!s.done || s.hp <= 0) return false;
   s.hp -= damage;
-  sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage });
+  sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
   if (s.hp > 0) return false;
   s.hp = 0;
   const at = middleOf(s);

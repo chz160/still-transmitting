@@ -15,7 +15,11 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
-  They come by region and hour (`src/data/regions.ts`) until attention decides (#18). On the test island they come by the clock.
+  On the test island they come by the clock, on the real one by attention.
+- Attention (#18): noise, fires at night and blood make the Kept more interested, quiet and distance less. At dusk and dawn that decides whether they watch, scout the base, probe its
+  walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
+  open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
+  A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against seven.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
@@ -42,29 +46,38 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Browsers without full screen show the way to the home screen on the title page.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but not there yet for a player:** at night Breakers leave alone what stands in the light of a
-fire, until raids exist (#21). Nobody attacks sleepers until attention exists (#18), and a night that is slept through brings none of those who come by region
-and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
+**In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
+during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, seeds 1 to 20, when #16 was finished, with the animals of #26. The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18) and the animals (#26). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
 | careful | 20 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 5 | 0 | 2.0 | 0 |
-| careless | 20 | 55 | 0.9 | 4.2 | 1.6 |
+| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0.3 | 0 |
+| careless | 20 | 38 | 0.8 | 2.6 | 2.6 |
+
+And ten days on seeds 31 to 40:
+
+| | lived | health lost to blows | hits by boars | Kept put down | nights slept |
+|---|---:|---:|---:|---:|---:|
+| careful | 10 | 3 | 0 | 1.0 | 9.5 |
+| wakeful | 10 | 6 | 0 | 1.8 | 0 |
+| careless | 9, one died by a boar | 134 | 3.0 | 9.1 | 8.5 |
 
 On the test map, where the Kept come by day as well, all 20 careful bots lived and 18 did everything: two did not get to sleep.
 
-- **The Kept do not threaten a careful bot in the first three days.** Watchers leave when it walks up to them, and whoever sleeps skips the night, because nobody
-  attacks sleepers until #18. Look at this again with #18 and #21, and for the balance (#40).
+- **The bot hardly ever gets the Kept interested, so it meets no raid.** In six careful games of ten days attention at dusk was mostly 0 and never above 22, so every night was in the
+  watch stage. In the twenty games of three days, 2 of 60 nights were in the scout stage.
+  A day without work takes 28 points off, and the bot fells few trees once it has built everything. Whether people are as quiet, and see too little of scouts, probes and raids, is for the playtest and the balance (#40).
+- **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
+  All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen, and in none of these games did one charge it.
-  The careless one is charged 1.4 times in three days. When the bot is charged, it jumps aside and hits back. In ten days (seeds 31 to 40) all careful and wakeful bots
-  lived and 6 of 10 careless ones: two died by boars and two by the Kept.
+  The careless one is charged 1.2 times in three days. When the bot is charged, it jumps aside and hits back.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
@@ -74,20 +87,27 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: attention (#18) is being built, and raids (#21) build on it.
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18). Raids (#21) build on it.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- Birds are heard and marked, but only a few specks are seen when they fly up.
+- The sounds of attention are first versions. #20 goes over all sounds.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
 - The backup's pages have only been tried in Chromium with a keyboard that was thought of, not a real one.
-- When #18 brings attention, look at the marks after waking to an attack in a real game. Until then only tests bring attackers.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Did you notice that the Kept got more interested, and could you say why? What told you first?
+- Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where?
+- The raid itself: was it tense or unfair? Did you fight, run or hide, and was the base worth repairing afterwards?
+- Did you see footprints, flags or an open box without looking for them? Did you mind what was taken?
+- The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?
+- Nobody has listened to these yet: birds, a twig, radio clicks, two notes, knocks and the hum. Can the hum be heard on the phone's speaker?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
   back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?

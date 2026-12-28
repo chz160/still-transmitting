@@ -8,7 +8,7 @@
 | Draw calls per frame | 180 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
-| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, and a raid on a base among animals on both maps |
+| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base among animals on both maps, and real raids at night on the island |
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
@@ -19,23 +19,23 @@ most triangles, and adds a base of sixty pieces, a raid of seven, all animals of
 screen in numbers (structures, creatures) must be added to that scene.
 
 **The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces,
-a raid and the animals in the heaviest view:
+more footprints, flags and lids than there usually are, a raid and the animals in the heaviest view:
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 146,000 | 162 |
-| Pinewood | 178,000 | 147 |
-| Drowned Fen | 131,000 | 152 |
-| Pale Orchard | 153,000 | 155 |
-| Cinder Ridge | 138,000 | 151 |
+| Wreck Coast | 153,000 | 168 |
+| Pinewood | 185,000 | 153 |
+| Drowned Fen | 138,000 | 158 |
+| Pale Orchard | 161,000 | 161 |
+| Cinder Ridge | 145,000 | 157 |
 
-The heaviest scene on the test map has 166 draw calls. Crabs and hares cast no shadow, because each shadow is one more draw call.
+The heaviest scene on the test map has 172 draw calls, which leaves 8. Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed,
-of which the map page takes under 1 KB, and 197 KB with 200 loose items, 60 pieces, a raid and all animals as well. Writing it out takes 1.2 ms in the middle on this kind of
-computer. The first save after the page is opened also takes the fingerprint of the map: 4 to 11 ms there, once, at the tap that starts the game.
+of which the map page takes under 1 KB, and 206 KB with 200 loose items, 60 pieces, a raid that knocks and steals, every footprint, flag and lid there can be, and all animals as well.
+Writing it out takes 1.2 to 1.4 ms in the middle on this kind of computer. The first save after the page is opened also takes the fingerprint of the map: 4 to 11 ms there, once, at the tap that starts the game.
 A night slept on the island is one tick of 15 to 40 ms there, with a raid and everything grown back at once, and the picture is black by then.
 
 **Sight and cover.** In the thickest part of the Pinewood it takes 0.08 ms a tick on the test machine to find out who of a raid can be seen, no more than in the wood of the
@@ -49,6 +49,9 @@ With 14 animals as well as a raid it takes 0.22 ms a tick to find out who can be
 **A wall that stands or breaks** changes which patches of ground hang together, and all 43,000 tiles are numbered anew in the next tick that asks. That takes
 0.7 to 1 ms on the test machine (2.3 ms before it was made for a map of this size; the very first time, about 1 ms, is spent while loading). In a raid on a base of 64 pieces in the
 Pinewood the longest tick took 1.7 ms with the walls shut, 2.2 ms broken open, and 3.1 ms with a wall coming and going three times a second (`tests/sim/budget.test.ts`).
+
+**A real raid at night**, seven Kept against a base with six fires, 14 animals around it and somebody who fights or runs, takes 0.07 to 0.09 ms a tick in the mean on the test machine and 0.5 to 0.9 ms at
+the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls and 101,000 triangles from the player's place, with all 14 animals in the picture (`tests/e2e/attention.spec.ts`).
 
 **The two times** are the shortest of several tries on the test machine, and the limits leave a few times that, because CI is slow and busy. They catch
 something that got much slower. They say nothing about a phone.

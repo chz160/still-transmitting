@@ -1,5 +1,6 @@
 import './ui/style.css';
 import { Vector3 } from 'three';
+import { Omens } from './audio/omens.ts';
 import { AnimalSigns } from './audio/animalSigns.ts';
 import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
@@ -16,17 +17,19 @@ import { HEAD_ROOM } from './render/animals.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
+import { gathering } from './sim/systems/attention.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { Sim } from './sim/sim.ts';
-import type { AreaId, GameState, SimEvent, WorkVerb } from './sim/types.ts';
+import type { AreaId, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
+import { GatheringGlow } from './ui/gathering.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
@@ -83,6 +86,7 @@ class Game {
   readonly hud = new Hud();
   private banner = new Banner();
   private glow = new BeaconGlow();
+  private gathering = new GatheringGlow();
   readonly pages = new Pages();
   readonly turn = make(turnPage(canTurnScreen()));
   private turnHint = this.turn.querySelector<HTMLElement>('.dim')!;
@@ -107,6 +111,7 @@ class Game {
   private forgetBack = () => {};
   readonly sound = new Sound();
   private signs = new Signs();
+  private omens = new Omens();
   private animalSigns = new AnimalSigns();
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
@@ -151,7 +156,7 @@ class Game {
   constructor(app: HTMLElement) {
     const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
     // Behind everything that can be read or pressed.
-    this.hud.root.prepend(this.glow.root);
+    this.hud.root.prepend(this.glow.root, this.gathering.root);
     this.hud.root.append(this.banner.root);
     app.append(canvas, this.night, this.hud.root, this.pages.root, this.dark, this.turn);
     blockGestures(app);
@@ -406,8 +411,8 @@ class Game {
     this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim));
   }
 
-  private openBox(id: number): void {
-    this.openMenu('box', this.box.root, () => this.box.open(this.sim, id));
+  private openBox(id: number, taken?: Loot): void {
+    this.openMenu('box', this.box.root, () => this.box.open(this.sim, id, taken));
   }
 
   /** The bag or a box is open, and a tap on it can lead back to the game. */
@@ -452,7 +457,7 @@ class Game {
       stats: () => {
         this.statsOn = !this.statsOn;
         this.engine.readMemory();
-        this.hud.showStats(this.statsOn ? this.engine.stats : null);
+        this.hud.showStats(this.statsOn ? this.engine.stats : null, this.debugLine());
       },
     });
     this.pages.note(note || this.pauseNote());
@@ -555,6 +560,7 @@ class Game {
         this.react(this.sim.events);
         const sign = this.signs.step(this.sim, this.brush);
         if (sign) this.playAt(sign.sound, sign.x, sign.y);
+        this.hearOmens();
         const beast = this.animalSigns.step(this.sim);
         if (beast) this.playAt(beast.sound, beast.x, beast.y, 0.8, beast.rate);
       }
@@ -575,6 +581,7 @@ class Game {
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt);
       this.showBeacon();
+      this.showGathering();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
@@ -634,6 +641,21 @@ class Game {
     this.glow.update(mast ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
   }
 
+  /** The glow in the trees before a raid. It stands on the side that they will come from. */
+  private showGathering(): void {
+    const g = gathering(this.sim);
+    const p = this.sim.state.player;
+    this.gathering.update(g && this.engine.bearing(p.x + Math.cos(g.from), p.y + Math.sin(g.from)), g?.near ?? 0, this.sim.seconds);
+  }
+
+  /** Birds that sing or fly up, and the hum. */
+  private hearOmens(): void {
+    const o = this.omens.step(this.sim);
+    if (!o) return;
+    this.playAt(o.sound, o.x, o.y, o.gain);
+    if (o.sound === 'flutter') this.engine.birds(o.x, o.y);
+  }
+
   /** Keeps the health bar of the last Kept or animal that was hit above its head for a while. */
   private showFoe(dt: number): void {
     this.foe.left -= dt;
@@ -664,7 +686,13 @@ class Game {
     this.times.length = this.workSum = 0;
     if (!this.statsOn) return;
     this.engine.readMemory();
-    this.hud.showStats(s);
+    this.hud.showStats(s, this.debugLine());
+  }
+
+  /** Only for preview builds: the player must never read the number anywhere. */
+  private debugLine(): string {
+    const { value, stage, raid } = this.sim.state.attention;
+    return __PREVIEW__ ? `${stage} ${value.toFixed(1)}${raid ? ` raid ${raid.over ? 'over' : raid.group ? 'here' : 'coming'}` : ''}` : '';
   }
 
   /**
@@ -727,10 +755,10 @@ class Game {
           vibrate(12);
           break;
         case 'openBox':
-          this.openBox(e.id);
+          this.openBox(e.id, e.taken);
           break;
         case 'pieceHit':
-          at('thud', e.x, e.y);
+          at(e.knock ? 'knock' : 'thud', e.x, e.y);
           break;
         case 'pieceGone':
           at('crack', e.x, e.y);
@@ -767,6 +795,26 @@ class Game {
         case 'keptHear':
           at('prick', e.x, e.y);
           break;
+        case 'keptNear':
+          at('snap', e.x, e.y);
+          break;
+        case 'keptSignal':
+          at(e.about === 'probe' ? 'tones' : 'click', e.x, e.y, 1.6);
+          break;
+        case 'flagged':
+          at('rustle', e.x, e.y, 0.8, 0.7);
+          break;
+        case 'stolen':
+          at('open', e.x, e.y, 1.3, 0.8);
+          break;
+        // Not through `playAt`: they may still be farther off than anything is heard, and the player must know where to look.
+        case 'raid': {
+          const b = this.engine.bearing(e.x, e.y);
+          this.hud.cue(b.right, b.up, 'threat', NIGHT_CUE);
+          this.sound.play('surge', { pan: b.right / (b.dist || 1) });
+          vibrate([40, 60, 40]);
+          break;
+        }
         case 'keptCall':
           at('radio', e.x, e.y);
           break;

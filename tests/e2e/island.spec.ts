@@ -33,6 +33,8 @@ async function visit(page: Page, x: number, y: number, o: { time?: number; turn?
     Object.assign(p, { x, y, prevX: x, prevY: y, hp: 100 });
     Object.assign(p.needs, { thirst: 100, hunger: 100, warmth: 100 });
     sim.state.kept = [];
+    // A crab at the entrance would take the button, and where they are is different in every game.
+    sim.state.animals = [];
     sim.state.visits = null;
     if (torch) {
       p.pack.push({ item: 'torch', n: 1, wear: 300 });

@@ -163,6 +163,51 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.noise('bandpass', 1300, 1900, 5, 0.45, 0.26, 0, 0.25);
     v.noise('bandpass', 1700, 1100, 5, 0.5, 0.18, 0.6, 0.15);
   },
+  /** A dry twig underfoot. */
+  snap: (v) => {
+    v.noise('bandpass', 3400, 1500, 3, 0.03, 0.55);
+    v.noise('bandpass', 2300, 900, 3, 0.05, 0.4, 0.045);
+  },
+  /** A small bird: three quick rising notes. */
+  chirp: (v) => {
+    for (const [i, at] of [0, 0.13, 0.24].entries()) v.tone('sine', 2500 + i * 260, 3300 + i * 200, 0.07, 0.07, at, 0.015);
+  },
+  /** Several of them leave at once. */
+  flutter: (v) => {
+    for (let i = 0; i < 9; i++) v.noise('bandpass', 1500 + i * 90, 900, 1.2, 0.035, 0.3 - i * 0.025, i * 0.055, 0.012);
+  },
+  /** Somebody presses the key of a radio twice, and somebody answers. */
+  click: (v) => {
+    for (const at of [0, 0.09, 0.42]) {
+      v.noise('bandpass', 3000, 2400, 8, 0.02, 0.5, at);
+      v.noise('bandpass', 1800, 1600, 4, 0.07, 0.1, at + 0.01);
+    }
+  },
+  /** Two notes, high and low, once: a question and its answer. */
+  tones: (v) => {
+    v.tone('square', 660, 657, 0.26, 0.08, 0, 0.02);
+    v.tone('square', 495, 492, 0.34, 0.08, 0.34, 0.02);
+    v.noise('bandpass', 1700, 1500, 6, 0.7, 0.1, 0, 0.05);
+  },
+  /** Knuckles or a tool on planks, twice. */
+  knock: (v) => {
+    for (const at of [0, 0.17]) {
+      v.tone('triangle', 240, 130, 0.09, 0.6, at);
+      v.noise('lowpass', 1200, 300, 0.9, 0.06, 0.4, at);
+    }
+  },
+  /** The carrier, felt more than heard: two low tones a little apart, so that they beat. The second octave is for the speaker of a phone. */
+  hum: (v) => {
+    v.tone('sine', 82, 80, 2.6, 0.35, 0, 1.1);
+    v.tone('triangle', 165, 162, 2.4, 0.2, 0, 1.2);
+    v.tone('triangle', 169, 167, 2.4, 0.16, 0, 1.2);
+  },
+  /** It swells and breaks off. They are here. */
+  surge: (v) => {
+    v.tone('sawtooth', 82, 170, 1, 0.22, 0, 0.5);
+    v.tone('square', 165, 340, 0.8, 0.07, 0.1, 0.5);
+    v.noise('bandpass', 700, 2600, 3, 0.7, 0.3, 0.2, 0.5);
+  },
   /** An animal at its food: a few soft nibbles. */
   forage: (v) => {
     for (const at of [0, 0.13, 0.3, 0.41]) v.noise('bandpass', 1500, 2300, 1.6, 0.06, 0.24, at, 0.012);

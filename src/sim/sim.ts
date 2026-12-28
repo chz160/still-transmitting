@@ -12,6 +12,8 @@ import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
+import { stepAttention } from './systems/attention.ts';
+import type { Home } from './systems/home.ts';
 import { stepNoise } from './systems/noise.ts';
 import { stepPlaces } from './systems/places.ts';
 import { stepNeeds } from './systems/needs.ts';
@@ -34,6 +36,8 @@ export class Sim {
   stations: StationAt[] = [];
   /** How far one sees by day, in metres. Weather shortens it. Worked out from the state, like the lamps, so not saved. */
   clearFor = DAY_SIGHT;
+  /** Where the player lives, or null. Rebuilt in the same way. */
+  home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */
   readonly base = new StructureMap(this);
 
@@ -73,6 +77,7 @@ export class Sim {
     stepArrows(this);
     stepDrops(this);
     stepNoise(this);
+    stepAttention(this);
     stepPlaces(this);
   }
 
