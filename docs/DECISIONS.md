@@ -378,7 +378,7 @@ Small choices made without asking. Newest last.
 
 ## Where CI runs
 
-- **On Noah's own machine, in Docker** (`ci/runner`), because the runs at GitHub cost more than the free allowance of a private repository (#99, #102). The repository variable `CI_RUNNER` moves all jobs there and back, so no change to the code is needed when that machine is off.
-- **A runner keeps its registration** instead of being made anew for each job. A new one for each job would need a key to the repository on that machine, which can do much more than a registration.
-  The price: a job could read the registration, or leave something behind for the next one. That is acceptable only while the repository is private and nobody but Noah and the agents pushes to it.
-- **Two cores and two Vitest workers for each runner**, as at GitHub, so that the time limits of the tests mean the same.
+- **On Noah's PC, in Docker,** because the runs at GitHub cost more than the free allowance of a private repository (#99, #102). The runners were set up there and are not part of this repository. The repository variable `CI_RUNNER` with the value
+  `self-hosted` sends all jobs to them. Without it they run at GitHub, so no change to the code is needed when the PC is off.
+- **Only while the repository is private.** A runner does whatever the code of a pull request says, with administrator rights inside its container, and can reach the home network.
+- **A setup for a Linux machine** with fewer rights was written and reviewed, but is not used. It is in the history of pull request 103 (`ci/runner` at b15a5f2).

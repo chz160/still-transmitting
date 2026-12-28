@@ -59,7 +59,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      # The libraries of the browser need sudo. The runners of ci/runner have none, but have the libraries.
+      # The libraries of the browser need sudo. A runner without it must have them already.
       - run: npx playwright install $(sudo -n true 2>/dev/null && echo --with-deps) chromium
       - run: npm run build:preview
       - run: npm run budgets
