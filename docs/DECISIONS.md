@@ -230,7 +230,10 @@ Small choices made without asking. Newest last.
 - **The backup renews itself once it is on**, after sleep and on a pause, at most every five minutes. A usual copy has about 3 KB. Whoever has to think of it has no backup on the day
   that they need one.
 - **A copy is never replaced by another game without asking.** After a lost or damaged save the player first starts a new game, and that must not put an end to the copy. Each game has a
-  seed of its own, and that tells them apart. The same goes for a copy that has come from another phone in the meantime: this phone then stops and says so on the page.
+  seed of its own, and that tells them apart. The same goes for a copy that has come from another phone in the meantime: this phone then stops.
+  Either way the pause page says so until the player decides. A run usually ends in a defeat and a new game, so staying quiet would leave most players without a backup.
+- **If one phone deletes the copy and another one still has the code**, that one makes the copy again at its next turn. Its player has turned the backup on and still wants it.
+- **On the pages that ask before something is gone for good, the button for it sleeps for half a second**, because a double tap on "Forget code" ended on "Delete copy too".
 - **Loading puts the present game aside** instead of only saving over it: the two copies on the phone are written in turn, so after two minutes it would have been gone. There is room for one.
 - **"Load a backup" is on the title page as well.** On a new phone nobody would look for it in the pause menu of a game they have not started.
 - **A copy that was not renewed for half a year is deleted**, and the page says so. Each backup clears away a few old ones, so there is no schedule to run.

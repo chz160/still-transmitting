@@ -306,7 +306,7 @@ class Game {
     if (trouble === this.said || trouble === 'taken') return;
     if (this.mode === 'playing') {
       if (trouble) this.hud.toast(NOT_SAVED[trouble][0]);
-    } else if (this.pages.name === 'pause') this.pages.note(trouble ? NOT_SAVED[trouble][1] : '');
+    } else if (this.pages.name === 'pause') this.pages.note(this.pauseNote());
     // The news of the night leaves no room for all of it.
     else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
     else return;
@@ -413,7 +413,6 @@ class Game {
   }
 
   private openPause(note = '', day = ''): void {
-    const { trouble } = this.saves;
     const again = () => this.openPause(note, day);
     this.halt();
     this.shutBag();
@@ -427,8 +426,14 @@ class Game {
         this.hud.showStats(this.statsOn ? this.engine.stats : null);
       },
     });
-    this.pages.note(note || (trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : ''));
-    this.said = trouble;
+    this.pages.note(note || this.pauseNote());
+    this.said = this.saves.trouble;
+  }
+
+  /** What is wrong with keeping the game, the worse first. There is room for one. */
+  private pauseNote(): string {
+    const { trouble } = this.saves;
+    return trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : this.backupPages.note(this.sim.state);
   }
 
   resume(): void {

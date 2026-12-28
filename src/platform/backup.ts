@@ -94,10 +94,20 @@ export class Backup {
   /** As it leaves the phone. The counter and the name of the page belong to the copies that are kept here, and nobody else needs them. */
   private wrap = (state: GameState) => seal(state, 0, '', this.build);
 
-  /** Makes a code and the first copy. There is no backup before that has worked. */
+  /** What keeps the copy from being renewed until the player decides: it is of another game, or another phone goes on with it. */
+  stalled(state: GameState): 'game' | 'phone' | null {
+    const { link } = this;
+    if (!link) return null;
+    return link.seed !== state.seed ? 'game' : link.failed === 'other' ? 'phone' : null;
+  }
+
+  /** Makes a code and the first copy. There is no backup before that has worked. If there is one by then, its code stays. */
   start(state: GameState): Promise<Failure | null> {
     const saved = this.wrap(state);
     return this.queue(async () => {
+      // The player may have been shown that code already, so nothing may take its place. It came from another tap or another tab.
+      const { link } = this;
+      if (link) return link.seed === state.seed ? null : 'other';
       this.fresh ??= { code: makeCode(), sum: '', sent: [], seed: 0, at: null, tried: 0, failed: null };
       const failed = await this.put(this.fresh, saved, state.seed, true);
       if (failed) return failed;

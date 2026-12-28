@@ -65,6 +65,28 @@ describe('backing up', () => {
     expect(await tickThere(phone())).toBe(10);
   });
 
+  it('makes one code, however often and fast it is asked to', async () => {
+    const b = phone();
+    expect(await Promise.all([b.start(at(10)), b.start(at(11))])).toEqual([null, null]);
+    const { code } = b.link!;
+    expect(await b.start(at(12))).toBeNull();
+    // Another tab has done it in the meantime.
+    expect(await phone().start(at(13))).toBeNull();
+    // The code that is there belongs to another game.
+    expect(await b.start(at(5, 2))).toBe('other');
+    expect(b.link).toMatchObject({ code, seed: 1 });
+    expect(server.rows()).toHaveLength(1);
+    expect(await tickThere(b)).toBe(10);
+  });
+
+  it('makes the copy again if another phone has deleted it', async () => {
+    const b = phone();
+    await b.start(at(10));
+    server.db.prepare('DELETE FROM backups').run();
+    expect(await b.now(at(20))).toBeNull();
+    expect(await tickThere(b)).toBe(20);
+  });
+
   it('sends the code in a header only, and nothing that tells one page or phone from another', async () => {
     const b = phone();
     await b.start(at(10));

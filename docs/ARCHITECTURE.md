@@ -217,7 +217,11 @@ UI puts parts of the state into HTML. Text that a player can type, such as a nam
 **In D1**: hash of the code, packed save, its checksum, and the day. Nothing else. Each `PUT` clears up to 20 copies that were not renewed for 183 days.
 
 **By itself** a copy is renewed after sleep and on a pause (`Game.copyAway`), five minutes apart at least, and only while the copy is of the same game (`seed`) and by this
-phone. Nothing waits for it, and a failure is only told on the page for the backup. The service worker (#38) must let `/api/` through untouched.
+phone (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing waits for a copy, and a request that
+fails is only told on the page for the backup. The service worker (#38) must let `/api/` through untouched.
+
+**One code only:** `start()` never makes a second code while there is one, because the first may be written down already. A request cannot be called off: whoever leaves the
+page meanwhile finds "One moment…" on the first page of the backup and is told there how it went (`BackupPages.change`).
 
 **Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed.
 

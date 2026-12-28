@@ -25,6 +25,7 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
 - Backup, if the player wants it: "Backup" on the pause page makes a recovery code and keeps a second copy on the internet, which renews itself after sleep and on a pause.
+  After a defeat and a new game the pause page says that the copy is still of the old one.
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the game is as before.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the

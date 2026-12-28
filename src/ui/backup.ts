@@ -16,6 +16,9 @@ export interface BackupHost {
   load(state: GameState): void;
 }
 
+/** How long, in ms, the buttons that cannot be undone sleep on a new page. The second half of a double tap would else hit the one that is now under the finger. */
+const SETTLE = 500;
+
 const SAFE = 'Your game is safe on this phone.';
 const FAILED: Record<Failure, string> = {
   away: 'The backup cannot be reached right now. Try again later.',
@@ -61,12 +64,19 @@ function news(link: Link, follows: boolean): string {
   return link.failed ? `${last} The last try failed. ${FAILED[link.failed]}` : `${last} It is renewed after sleep and when you pause.`;
 }
 
+const STALLED = {
+  game: 'Your backup is of another game, not of this one. Open Backup to change that.',
+  phone: 'Another phone renews your backup now, and this one does not. Open Backup to change that.',
+};
+
 /** The pages for the backup. Each action opens the next page or says on the open one what went wrong. */
 export class BackupPages {
   /** Counts the pages, so that an answer that comes late does nothing on a later one. */
   private turn = 0;
   /** Leads to where the player came from. */
   private leave = () => {};
+  /** A request is on its way that changes what the first page has to show. */
+  private changing = false;
 
   constructor(private host: BackupHost) {}
 
@@ -75,10 +85,24 @@ export class BackupPages {
     return this.host.pages.name.startsWith('backup');
   }
 
+  /** For the pause page: that this game has no backup although the player has turned it on. Nobody would look for that on a page of its own. */
+  note(game: GameState): string {
+    const why = this.host.backup.stalled(game);
+    return why ? STALLED[why] : '';
+  }
+
   private show(name: string, html: string, actions: Record<string, () => void>): HTMLElement {
     this.turn++;
     this.host.pages.open(`backup ${name}`, html, actions);
     return this.host.pages.root.querySelector<HTMLElement>('.backup')!;
+  }
+
+  /** Like `show`, for a page that asks first. The buttons in `grave` wake up a moment later. */
+  private ask(name: string, html: string, actions: Record<string, () => void>, grave: string[]): void {
+    const root = this.show(name, html, actions);
+    const buttons = grave.map((act) => root.querySelector<HTMLButtonElement>(`[data-act=${act}]`)!);
+    for (const b of buttons) b.disabled = true;
+    setTimeout(() => buttons.forEach((b) => (b.disabled = false)), SETTLE);
   }
 
   private say(text: string): void {
@@ -86,17 +110,45 @@ export class BackupPages {
     if (p) p.textContent = text;
   }
 
-  /** Waits for an answer on the open page, with only the way back left to press. Gives nothing if the player has gone on in the meantime. */
+  /** Leaves only the buttons that need no answer. Returns how to undo that. */
+  private hold(): () => void {
+    const { root } = this.host.pages;
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.backup button:not([data-act=back], [data-act=copy])')];
+    for (const b of buttons) b.disabled = true;
+    // What is on its way cannot be called off, so this must not say "Cancel".
+    const back = root.querySelector('.backup [data-act=back]')!;
+    const { textContent } = back;
+    back.textContent = 'Back';
+    this.say('One moment…');
+    return () => {
+      for (const b of buttons) b.disabled = false;
+      back.textContent = textContent;
+      this.say('');
+    };
+  }
+
+  /** Waits for an answer on the open page. Gives nothing if the player has gone on in the meantime. */
   private async wait<T>(work: Promise<T>): Promise<T | undefined> {
     const { turn } = this;
-    const buttons = [...this.host.pages.root.querySelectorAll<HTMLButtonElement>('.backup button:not([data-act=back])')];
-    for (const b of buttons) b.disabled = true;
-    this.say('One moment…');
+    const release = this.hold();
     const done = await work;
     if (turn !== this.turn || !this.isOpen) return undefined;
-    for (const b of buttons) b.disabled = false;
-    this.say('');
+    release();
     return done;
+  }
+
+  /** The same for what changes the backup. Whoever has gone back to the first page waits there, and is told there. */
+  private async change(work: Promise<Failure | null>, tell: (failed: Failure | null) => void): Promise<void> {
+    this.changing = true;
+    const sure = work.catch((): Failure => 'away');
+    const here = (await this.wait(sure)) !== undefined;
+    const failed = await sure;
+    this.changing = false;
+    if (!here) {
+      if (!/^backup (on|off)$/.test(this.host.pages.name)) return;
+      this.main();
+    }
+    tell(failed);
   }
 
   open(leave: () => void): void {
@@ -111,6 +163,11 @@ export class BackupPages {
   }
 
   private main(said = ''): void {
+    this.first(said);
+    if (this.changing) this.hold();
+  }
+
+  private first(said: string): void {
     const { backup, here } = this.host;
     const back = () => this.leave();
     const { link } = backup;
@@ -122,13 +179,14 @@ export class BackupPages {
         page(
           'Backup',
           able
-            ? `<p>Keeps a second copy of your game on the internet, in case your phone loses it. There is no account. You get a code instead.</p>
+            ? `<p>Keeps a second copy of your game on the internet, in case your phone loses it. It is renewed after sleep and when you pause. There is no account. You get a code instead.</p>
                <p class="dim">Whoever has the code can load your game. A lost code cannot be recovered. A copy that is not renewed for half a year is deleted.</p>`
             : `<p>This browser is too old to make a backup. ${SAFE}</p>`,
           (able && game ? button('start', 'Turn on', false) : '') + (able ? button('load', 'Load a game') : '') + button('back', 'Back'),
         ),
         {
-          start: () => void this.wait(backup.start(game!)).then((f) => f !== undefined && (f ? this.say(notCopied(f)) : this.main('Your game has a copy now. Write the code down.'))),
+          // With "other" there is a code already, and its page says the rest.
+          start: () => void this.change(backup.start(game!), (f) => (f && f !== 'other' ? this.say(notCopied(f)) : this.main(f ? '' : 'Your game has a copy now. Write the code down.'))),
           load: () => this.typing(),
           back,
         },
@@ -158,8 +216,7 @@ export class BackupPages {
   }
 
   private now(game: GameState, replace = false): void {
-    void this.wait(this.host.backup.now(game, replace)).then((f) => {
-      if (f === undefined) return;
+    void this.change(this.host.backup.now(game, replace), (f) => {
       if (f === 'other') this.askReplace(game, true);
       else this.main(f ? notCopied(f) : 'Your game has been copied.');
     });
@@ -167,16 +224,16 @@ export class BackupPages {
 
   private askReplace(game: GameState, sameGame: boolean): void {
     const which = sameGame ? 'The copy comes from another phone, and may be further on than this game.' : 'The copy is of another game than this one.';
-    this.show('replace', page('Replace the copy?', `<p>${which} If you replace it, it is gone for good.</p>`, button('back', 'Keep the copy', false) + button('over', 'Replace it')), {
+    this.ask('replace', page('Replace the copy?', `<p>${which} If you replace it, it is gone for good.</p>`, button('back', 'Keep the copy', false) + button('over', 'Replace it')), {
       back: () => this.main(),
       over: () => this.now(game, true),
-    });
+    }, ['over']);
   }
 
   private askForget(): void {
     const { backup } = this.host;
-    const forget = (copy: boolean) => void this.wait(backup.forget(copy)).then((f) => f !== undefined && (f ? this.say(FAILED[f]) : this.main(copy ? 'The copy is deleted.' : 'The code is forgotten.')));
-    this.show(
+    const forget = (copy: boolean) => void this.change(backup.forget(copy), (f) => (f ? this.say(FAILED[f]) : this.main(copy ? 'The copy is deleted.' : 'The code is forgotten.')));
+    this.ask(
       'forget',
       page(
         'Forget the code?',
@@ -185,6 +242,7 @@ export class BackupPages {
         button('back', 'Cancel', false) + button('forget', 'Forget code') + button('delete', 'Delete copy too'),
       ),
       { back: () => this.main(), forget: () => forget(false), delete: () => forget(true) },
+      ['forget', 'delete'],
     );
   }
 
@@ -212,6 +270,23 @@ export class BackupPages {
     root.querySelector('form')!.addEventListener('submit', (e) => {
       e.preventDefault();
       this.get(field.value);
+    });
+    // This phone's own code is in it. Another one takes its place, and is not mixed with it: marked when the field is first touched, and once more by the
+    // click, which sets the cursor in some browsers. After that, a tap sets the cursor as usual.
+    let fresh = false;
+    field.addEventListener('focus', () => {
+      fresh = true;
+      field.select();
+    });
+    field.addEventListener('click', () => {
+      if (fresh) field.select();
+      fresh = false;
+    });
+    field.addEventListener('paste', (e) => {
+      const text = e.clipboardData?.getData('text') ?? '';
+      if ('problem' in readCode(text)) return;
+      e.preventDefault();
+      field.value = text.trim();
     });
     field.value = backup.link ? showCode(backup.link.code) : '';
     this.say('Small letters are fine, and so are missing dashes.');
@@ -242,7 +317,7 @@ export class BackupPages {
     ].filter(Boolean);
     const other = from && link && link.code !== from.code ? 'This phone then goes on with the code you typed. Write the old one down first if you still want it.' : '';
     let anyway = false;
-    this.show(
+    this.ask(
       'sure',
       page('Load this game?', `<p>${texts.join(' ')}</p>${other && `<p class="dim">${other}</p>`}`, button('back', 'Cancel', !game) + button('over', 'Load it', !!game)),
       {
@@ -256,6 +331,7 @@ export class BackupPages {
           this.host.load(state);
         },
       },
+      ['over'],
     );
   }
 
