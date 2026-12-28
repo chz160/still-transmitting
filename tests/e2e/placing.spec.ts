@@ -552,7 +552,7 @@ for (const lefty of [false, true]) {
     }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset, AT] as const);
     console.log(`${found.n} marks, ${found.pushed} of them well inside the picture, farthest aside ${found.aside.toFixed(2)} radians`);
     expect(found.problems).toEqual([]);
-    expect(found.n).toBe(2 * 11 * 3 * 48);
+    expect(found.n).toBe(2 * 11 * Object.keys(MARKS).length * 48);
     expect(found.pushed).toBeGreaterThan(0);
     // It still points the right way when it goes round something.
     expect(found.aside).toBeLessThan(1.31);
