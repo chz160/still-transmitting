@@ -182,6 +182,8 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
   const p = sim.state.player;
   if (!t) return null;
   if (t.obstacle) {
+    // This was the press. What it could not do then is not done later by a thumb that has only stayed down.
+    p.pressed ??= { verb: 'refused', id: 0 };
     if (t.verb === 'pickup') t.drop.left = true;
     sim.emit({ type: 'refused', why: t.obstacle, ...('item' in t && t.item && { item: t.item }) });
     return null;

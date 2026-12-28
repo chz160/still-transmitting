@@ -210,6 +210,43 @@ describe('building', () => {
     expect(pickTarget(sim)?.verb).toBe('pickup');
   });
 
+  it('finishes what the player faces before it puts wood into a new fire', () => {
+    const sim = field();
+    const fire = raise(sim, 'campfire', X - 1, Y + 1);
+    const wall = mark(sim, 'wall', X, Y);
+    carry(sim, { wood: 20 });
+    // The fire has less than a whole piece of wood left, so it could do with more.
+    run(sim, 1);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'build', piece: wall });
+    press(sim, 1.6);
+    expect([wall.done, have(sim, 'wood')]).toEqual([true, 16]);
+    // Turned to the fire, it gets the wood. So does one next to a tree, or nobody could keep it going there.
+    sim.state.player.facing = Math.PI / 2;
+    run(sim, 1 / 30);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'feed', piece: fire });
+    mark(sim, 'wall', X, Y - 1);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'feed', piece: fire });
+  });
+
+  it('does not throw wood into the fire under a thumb that was told that wood is missing', () => {
+    for (const kind of ['wall', 'campfire'] as const) {
+      const sim = field();
+      const s = kind === 'wall' ? mark(sim, 'wall', X, Y) : raise(sim, 'campfire', X, Y);
+      const fire = kind === 'wall' ? raise(sim, 'campfire', X - 1, Y + 1) : s;
+      fire.burns = sim.state.tick;
+      sim.base.refresh();
+      run(sim, 0.5, { action: true });
+      dismantle(sim, kind === 'wall' ? s.id : -1);
+      carry(sim, { wood: 3 });
+      run(sim, 2, { action: true });
+      expect([have(sim, 'wood'), burning(sim, fire)], kind).toEqual([3, false]);
+      // A new press does.
+      run(sim, 1 / 30);
+      tap(sim);
+      expect([have(sim, 'wood'), burning(sim, fire)], kind).toEqual([2, true]);
+    }
+  });
+
   it('does not reach through a wall', () => {
     const sim = field();
     raise(sim, 'wall', X, Y);

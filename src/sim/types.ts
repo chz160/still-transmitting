@@ -135,7 +135,7 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down. It does not go over to feeding a fire or opening a box by itself. */
+  /** What the button was first used for since it went down, or `refused`. It does not go over to feeding a fire or opening a box by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;

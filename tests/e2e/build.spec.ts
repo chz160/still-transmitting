@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { ItemId } from '../../src/data/items.ts';
-import type { Command, Structure } from '../../src/sim/types.ts';
+import type { Command, SimEvent, Structure } from '../../src/sim/types.ts';
 import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & {
-  __game: { sound: { log: string[] }; controls: { send(c: Command): void } };
+  __game: { sound: { log: string[] }; controls: { send(c: Command): void }; react(events: readonly SimEvent[]): void };
   /** Draws nothing, for tests that do not look. */
   blind(on: boolean): void;
 };
@@ -128,4 +128,76 @@ test('a gate swings open for the player and shut behind them', async ({ page }) 
   expect(open).not.toBe(shut);
   await stand(AT.x + 2.5);
   expect(await look()).toBe(shut);
+});
+
+test('what is heard from pieces far away is marked at the edge of the screen', async ({ page }) => {
+  await start(page);
+  /** Lets the game react to something at a piece, and tells what was heard, where the mark is from the middle of the screen, and how far the picture jumped. */
+  const after = (x: number, events: ('sprung' | 'pieceHit' | 'pieceGone' | 'takenDown')[], night = false) => page.evaluate(({ x, y, events, night }) => {
+    const g = window.__game;
+    const { bump } = g.engine as unknown as { bump: { x: number; y: number } };
+    const cues = document.querySelector('.cues')!;
+    cues.replaceChildren();
+    bump.x = bump.y = 0;
+    g.sound.log.length = 0;
+    g.sim.state.tick = (night ? 420 : 100) * 30;
+    const at = { id: 5, x: g.sim.state.player.x + x, y: y + 0.5 };
+    const list = events.map((type): SimEvent => {
+      if (type === 'sprung') return { type, ...at };
+      if (type === 'pieceHit') return { type, ...at, kind: 'wall', dx: 1, dy: 0, damage: 22 };
+      return { type: 'pieceGone', ...at, kind: 'wall', broken: type === 'pieceGone' };
+    });
+    g.engine.onEvents(list);
+    g.react(list);
+    const marks = [...cues.children].map((el) => {
+      const box = el.getBoundingClientRect();
+      return { right: box.x + box.width / 2 - innerWidth / 2, down: box.y + box.height / 2 - innerHeight / 2 };
+    });
+    return { heard: [...g.sound.log], marks, jump: Math.hypot(bump.x, bump.y) };
+  }, { x, y: AT.y, events, night });
+
+  for (const type of ['sprung', 'pieceHit', 'pieceGone'] as const) {
+    const [east, west] = [await after(12, [type]), await after(-12, [type])];
+    expect(east.heard, type).toEqual([type === 'pieceHit' ? 'thud' : 'crack']);
+    expect([east.marks.length, west.marks.length], type).toEqual([1, 1]);
+    expect(Math.hypot(east.marks[0]!.right, east.marks[0]!.down), type).toBeGreaterThan(150);
+    expect(east.marks[0]!.right * west.marks[0]!.right + east.marks[0]!.down * west.marks[0]!.down, type).toBeLessThan(0);
+    // In plain view it needs no mark, but in the dark it does. What cannot be heard has none either.
+    expect((await after(4.7, [type])).marks, type).toEqual([]);
+    expect((await after(4.7, [type], true)).marks, type).toHaveLength(1);
+    expect((await after(30, [type])).marks, type).toEqual([]);
+  }
+  // The player's own work.
+  expect((await after(2, ['takenDown'])).marks).toEqual([]);
+  // One blow, one mark.
+  expect((await after(12, ['pieceHit', 'pieceGone'])).marks).toHaveLength(1);
+  // Only a blow nearby shakes the picture.
+  expect((await after(2, ['pieceHit'])).jump).toBeGreaterThan(0.03);
+  expect((await after(12, ['pieceHit'])).jump).toBe(0);
+});
+
+test('a trap goes off under a Kept that has never been in the picture', async ({ page }) => {
+  await start(page);
+  await place(page, 'spikeTrap');
+  const seen = await page.evaluate(({ x, y }) => {
+    const g = window.__game;
+    const s = g.sim.state.structures[0]!;
+    Object.assign(s, { done: true, hp: 60, x: x + 11 });
+    g.sim.base.refresh();
+    const at = { x: s.x + 0.5, y: y + 0.5 };
+    g.sim.state.kept.push({
+      id: 77, area: g.sim.area.id, ...at, prevX: at.x, prevY: at.y, facing: 0, vx: 0, vy: 0, type: 'watcher', hp: 60, mode: 'watch', t: 0, until: 99, next: 'circle',
+      spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0,
+    });
+    g.sound.log.length = 0;
+    // One slow frame with several ticks in it: the trap goes off before the Kept is drawn.
+    window.__frames(1, 100);
+    // Read at once, because marks go by the real time.
+    const marks = document.querySelectorAll('.cues i').length;
+    window.__frames(2);
+    return { hp: g.sim.state.kept[0]!.hp, heard: g.sound.log.filter((n) => n === 'crack' || n === 'hit'), marks };
+  }, AT);
+  expect(seen.hp).toBeLessThan(60);
+  expect(seen.heard).toEqual(['crack', 'hit']);
+  expect(seen.marks).toBeGreaterThan(0);
 });

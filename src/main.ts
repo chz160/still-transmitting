@@ -29,6 +29,11 @@ const FOE_TIME = 4;
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open' };
 
+/** Sounds carry this far, in metres. What is nearer than `IN_VIEW` is well inside the picture and needs no mark at the edge. Marks stay for `CUE_TIME` ms. */
+const EARSHOT = 24;
+const IN_VIEW = 5;
+const CUE_TIME = 900;
+
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
 class Game {
@@ -264,12 +269,24 @@ class Game {
   /** Plays a sound as heard from a place on the map. */
   private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1): void {
     const b = this.engine.bearing(x, y);
-    this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / 24) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
+    this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / EARSHOT) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
   }
 
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     const at = this.playAt.bind(this);
+    const marked = new Set<number>();
+    /**
+     * A sound that the player did not make. Whoever plays on mute sees where it came from, unless it is in plain view. One mark is enough for
+     * a blow that also breaks something.
+     */
+    const alarm = (name: SoundName, e: { id: number; x: number; y: number }) => {
+      at(name, e.x, e.y);
+      const b = this.engine.bearing(e.x, e.y);
+      if (marked.has(e.id) || b.dist >= EARSHOT || (b.dist <= IN_VIEW && inSight(this.sim, e.x, e.y))) return;
+      marked.add(e.id);
+      this.hud.cue(b.right, b.up, CUE_TIME);
+    };
     for (const e of events) {
       switch (e.type) {
         case 'step':
@@ -302,11 +319,14 @@ class Game {
           at('rustle', e.x, e.y, 0.6);
           break;
         case 'pieceHit':
-          at('thud', e.x, e.y);
+          alarm('thud', e);
           break;
         case 'pieceGone':
+          if (e.broken) alarm('crack', e);
+          else at('crack', e.x, e.y);
+          break;
         case 'sprung':
-          at('crack', e.x, e.y);
+          alarm('crack', e);
           break;
         case 'crafted':
           this.sound.play('pickup');
@@ -324,7 +344,7 @@ class Game {
         case 'keptWindup': {
           at(e.type === 'keptWindup' ? 'windup' : 'call', e.x, e.y);
           const b = this.engine.bearing(e.x, e.y);
-          if (b.dist > 5) this.hud.cue(b.right, b.up, 900);
+          if (b.dist > IN_VIEW) this.hud.cue(b.right, b.up, CUE_TIME);
           break;
         }
         case 'keptStrike':

@@ -25,6 +25,8 @@ import { TerrainView, WATER_Y } from './terrain.ts';
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
 const DISTANCE = 60;
+/** From how far away, in metres, a blow against something built can still be felt in the picture. */
+const JOLT = 8;
 
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
@@ -308,16 +310,19 @@ export class Engine {
           break;
         case 'pieceHit':
           this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, CHIPS, 9);
-          this.nudge(e.dx, e.dy, 0.1);
+          this.nudge(e.dx, e.dy, 0.1 * Math.max(0, 1 - this.bearing(e.x, e.y).dist / JOLT));
           break;
         case 'sprung':
           this.chips(e.x, y(e.x, e.y) + 0.3, e.y, CHIPS, 10);
           break;
-        case 'keptHit':
-          this.kept.get(e.id)!.pose.hurt = 0;
+        case 'keptHit': {
+          // A trap can hit one in the same frame in which it arrives, before it has a figure.
+          const figure = this.kept.get(e.id);
+          if (figure) figure.pose.hurt = 0;
           this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: [0x7df0c8, 0xb9c8b4, 0x55665a] });
           this.nudge(e.dx, e.dy, 0.16);
           break;
+        }
         case 'playerHurt':
           this.player.pose.hurt = 0;
           this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: 8, speed: 2.4, up: 2, dx: e.dx, dz: e.dy, spread: 0.5, colors: [0xb8323f, 0x8c2430] });

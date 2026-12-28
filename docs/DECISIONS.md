@@ -74,7 +74,10 @@ Small choices made without asking. Newest last.
 - **Spike traps and snares never block.** They only work when something steps on them. All other finished pieces do, as GAME_DESIGN says.
 - **A gate stands open while the player touches it.** Sight, blows and arrows then go through it, but no Kept does.
 - **Feeding a fire, hanging up meat and opening a box need a press of their own.** A thumb held down for chopping or building would otherwise throw the wood into
-  the nearest fire. Holding on after such a press adds more. A campfire that has more than one piece of wood left is offered after harvesting.
+  the nearest fire. Holding on after such a press adds more. A press that was refused for lack of wood counts as spent too. A campfire that burns low ranks
+  with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
+- **Traps and blows against buildings are marked at the edge of the screen** like the calls of the Kept, as far as they can be heard: beyond 5 m, or nearer if it is too
+  dark to see there. A blow shakes the picture only within 8 m.
 - **A campfire starts with one piece of wood burning.** A standing torch burns until first light, and is only offered wood at dusk and at night.
 - **Taking a finished piece down gives half of each material, rounded down, at any health.** An unfinished one gives back everything. What is in it always comes out whole, also
   when it is broken: stacks in a box, wood that has not burned yet, water, meat.
