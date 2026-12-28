@@ -172,27 +172,38 @@ function note(t: Target | null): boolean {
   return true;
 }
 
-/** A hand is free for a loose item even in the middle of something else: the last stroke at a tree, a dodge or a meal. No press on it is lost. */
+/**
+ * Keeps what the thumb went down for, for as long as it stays down. A press on nothing, or on what cannot be done, is a press all the same: what
+ * needs one of its own is not done later by a thumb that has only stayed there.
+ */
+function heed(p: Player, t: Target | null): void {
+  p.pressed ??= t ? { verb: t.obstacle ? 'refused' : t.verb, id: t.obstacle ? 0 : aimAt(t)!.id } : { verb: 'nothing', id: 0 };
+}
+
+/**
+ * A press in the middle of something else: the last stroke at a tree, a dodge or a meal. A hand is free for a loose item even then, so no press on
+ * one is lost. Whatever else the button shows is what the thumb went down for, or it could go on to finish off a Kept that it never meant.
+ */
 function grab(sim: Sim, t: Target | null): void {
+  const p = sim.state.player;
+  // A box opens once the hands are free. Until then the press is not spent.
+  if (!p.pressed && t?.verb !== 'store') {
+    heed(p, t);
+    p.striking = t?.verb === 'attack' && t.foe.mode !== 'down';
+  }
   if (t?.verb === 'pickup' && !t.obstacle && !note(t)) collect(sim, t.drop);
 }
 
 /** Returns whom a blow is meant for, if this starts one that has to come close. */
 function startAct(sim: Sim, t: Target | null): Kept | null {
   const p = sim.state.player;
-  if (!t) {
-    // A press all the same. A thumb that then stays down does not finish off whoever it comes to.
-    p.pressed ??= { verb: 'nothing', id: 0 };
-    return null;
-  }
+  heed(p, t);
+  if (!t) return null;
   if (t.obstacle) {
-    // This was the press. What it could not do then is not done later by a thumb that has only stayed down.
-    p.pressed ??= { verb: 'refused', id: 0 };
     if (t.verb === 'pickup') t.drop.left = true;
     sim.emit({ type: 'refused', why: t.obstacle, ...('item' in t && t.item && { item: t.item }) });
     return null;
   }
-  p.pressed ??= { verb: t.verb, id: aimAt(t)!.id };
   if (note(t)) return null;
   if (t.verb !== 'attack' && t.verb !== 'pickup') mentionFull(sim);
   const slow = (p.stamina <= 0 ? STAMINA.tiredSwing : 1) * swingTime(p);

@@ -109,7 +109,7 @@ Small choices made without asking. Newest last.
 - **A gate stands open while the player touches it.** Sight, blows and arrows then go through it, but no Kept does.
 - **Feeding a fire, hanging up meat, opening a box and finishing off a Kept need a press of their own.** A thumb held down for chopping or building would otherwise throw
   the wood into the nearest fire. Holding on after such a press adds more. A press on nothing, or one that was refused for lack of wood, counts as spent too, so
-  walking up with the thumb down does nothing. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
+  walking up with the thumb down does nothing. A press in the middle of a stroke, a dodge or a meal is for what the button shows at that moment. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
 - **Traps and blows against buildings are marked at the edge of the screen** like the calls of the Kept, as far as they can be heard: beyond 5 m, or nearer if it is too
   dark to see there. What others do, blows and traps alike, shakes the picture and the phone only within 8 m. What the player hits is always felt.
 - **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
