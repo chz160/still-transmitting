@@ -337,10 +337,11 @@ class Game {
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
     if (this.mode === 'playing') {
-      this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
-      this.showTag(target);
       if (this.banner.update(this.sim, dt)) this.hud.marks.stale = true;
+      this.showTag(target);
+      // Last, because the marks make room for all of the above.
+      this.hud.update(this.sim, target, dt);
       this.showBeacon();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
@@ -376,7 +377,7 @@ class Game {
     // Half of the piece reaches this far down the screen, in metres of height.
     const at = below ? this.engine.onScreen(tag.x, tag.y, -tag.half * 1.15 - 0.2) : this.engine.onScreen(tag.x, tag.y, high + tag.half * 0.8);
     // Nor the head of a player who stands next to something low.
-    if (!below) at.y = Math.min(at.y, this.engine.onScreen(p.x, p.y, 2.1).y);
+    if (!below) at.y = Math.min(at.y, this.engine.onScreen(p.x, p.y, 2.35).y);
     // The name of a place stands under the player for a moment.
     else if (!this.banner.root.hidden) at.y = Math.min(at.y, this.banner.root.getBoundingClientRect().top - 36);
     this.hud.showTag(tag, at, below);

@@ -17,7 +17,8 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
-  puts the materials in and repairs. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
+  puts the materials in and repairs. The outline gives way to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
+  as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
   keep them out, and walls stop feet, sight, blows and arrows.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the

@@ -182,8 +182,10 @@ Small choices made without asking. Newest last.
 - **Marking out ends after one piece, except for walls, stone walls and spike traps**, which are built in rows. For those the button may stay down while the player
   walks, and lays one after the other.
 - **Placing makes room for a fight.** As soon as a Kept in a fight is within 8 m, or any that can be seen within 5 m, dodge, quick item and bag are back and the
-  outline is gone. The piece stays in hand and returns after 2.5 quiet seconds. A Kept that is hidden in the dark and not attacking is not given away by this.
+  outline is gone. The piece stays in hand and returns after 2.5 quiet seconds. A Kept that is not attacking and hidden, be it by the dark, a wall, a trunk or a landmark, is not given away by this.
+  It gets its mark at the edge of the screen like at any other time.
 - **Buttons that have just changed under a thumb wait half a second**, except Dodge, so that a tap for one never does the work of the other.
+- **Turning right after a wall is for the next one.** The words stay "Walk on for the next", because nothing has gone wrong.
 - **Taking down is a tool of its own**, behind a button in the Build tab, and never on the large button. Empty lines on the ground go at a tap, a piece with materials in it
   after half a second, a finished one after a second. A thumb that stays down does not go on to the next piece.
 - **A damaged storage box opens before it is repaired.** Otherwise whoever carries wood could not get at their things. Its page has the button for the repair.

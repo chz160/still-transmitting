@@ -104,7 +104,7 @@ export class Hud {
   private placer = this.button('place');
   private tag = this.q('.tag');
   private vitals = this.q('.vitals');
-  private tagged = { html: '', width: 0, height: 0 };
+  private tagged = { html: '', width: 0, height: 0, x: 0, y: 0 };
   private waited = false;
   private bars = [this.q('.health i'), this.q('.stamina i')];
   private shown = [1, 1];
@@ -200,6 +200,7 @@ export class Hud {
     const now = `${item} ${n} ${busy}`;
     if (now === this.offered) return;
     this.offered = now;
+    this.marks.stale = true;
     this.quick.hidden = !item;
     if (!item) return;
     this.quick.classList.toggle('off', busy !== null);
@@ -250,6 +251,7 @@ export class Hud {
     const mode = !on ? '' : clear ? 'clear' : 'plan';
     if (this.pad.dataset.placing !== mode) {
       this.pad.dataset.placing = mode;
+      this.marks.stale = true;
       if (on) this.placer.innerHTML = `${icon(clear ? 'clear' : 'place')}<u>${icon('close')}</u>`;
     }
     // The outline goes away without having been cancelled, which has to be said.
@@ -266,12 +268,14 @@ export class Hud {
 
   /** Shows a few words next to something in the world. `at` is in CSS px, and they stand above it, or below. */
   showTag(tag: Tag | null, at = { x: 0, y: 0 }, below = false): void {
+    if (this.tag.hidden === !!tag) this.marks.stale = true;
     this.tag.hidden = !tag;
     if (!tag) return;
     this.tag.className = `tag ${tag.look}`;
     if (this.tagged.html !== tag.html) {
       this.tag.innerHTML = tag.html;
-      this.tagged = { html: tag.html, width: this.tag.offsetWidth, height: this.tag.offsetHeight };
+      Object.assign(this.tagged, { html: tag.html, width: this.tag.offsetWidth, height: this.tag.offsetHeight });
+      this.marks.stale = true;
     }
     // Not under the thumb, on whichever side that is.
     const pad = this.pad.getBoundingClientRect();
@@ -280,6 +284,10 @@ export class Hud {
     // Nor on the bars, which matter more.
     const bars = this.vitals.getBoundingClientRect();
     if ((below ? at.y : at.y - this.tagged.height) < bars.bottom + 4) x = Math.max(x, bars.right + half);
+    if (Math.hypot(x - this.tagged.x, at.y - this.tagged.y) > 1) {
+      Object.assign(this.tagged, { x, y: at.y });
+      this.marks.stale = true;
+    }
     this.tag.style.transform = `translate(${x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
   }
 

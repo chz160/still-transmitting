@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { KeptType } from '../../src/data/enemies.ts';
 import type { ItemId } from '../../src/data/items.ts';
+import { PLACES } from '../../src/data/places.ts';
 import { PLACING, STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
+import { LANDINGS, SITES } from '../../src/data/island.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { dismantle } from '../../src/sim/systems/build.ts';
+import { canStand } from '../../src/sim/move.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
-import { canPlace, footprint } from '../../src/sim/systems/structures.ts';
+import { inSight } from '../../src/sim/systems/light.ts';
+import { canPlace, footprint, type PlaceProblem } from '../../src/sim/systems/structures.ts';
 import { idleInput, type Command, type Input, type KeptMode, type Turn } from '../../src/sim/types.ts';
+import { G, heightAt } from '../../src/sim/world/area.ts';
 import { openNeeds } from '../../src/ui/blueprints.ts';
 import { hardPressed, Placing, type Tool } from '../../src/ui/placing.ts';
 import { clearLabel, tagFor } from '../../src/ui/tag.ts';
-import { bare, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
+import { bare, clear, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
 
 const { x: X, y: Y } = FIELD;
 const NIGHT = 400 * 30;
@@ -175,6 +181,24 @@ describe('placing', () => {
     }
   });
 
+  it('can be turned for the next one, which is no mistake either', () => {
+    const play = field().take('wall');
+    const { placing, sim } = play;
+    play.tap();
+    const { rot } = placing;
+    placing.turn(sim);
+    expect(placing.spot).toMatchObject({ problem: 'taken', fresh: true, rot: (rot + 1) % 4 });
+    expect(tagFor(sim, placing, null)).toMatchObject({ look: '' });
+    expect(tagFor(sim, placing, null)!.html).toContain('Walk on');
+    // Coming back to it later is one.
+    play.run(0.6, false, { move: { x: 0, y: 1 } });
+    play.run(0.6, false, { move: { x: 0, y: -1 } });
+    sim.state.player.facing = 0;
+    placing.aim(sim);
+    expect(placing.spot).toMatchObject({ x: X, y: Y, problem: 'taken', fresh: false });
+    expect(tagFor(sim, placing, null)).toMatchObject({ look: 'bad' });
+  });
+
   it('lays a whole row while the button is held and the player walks', () => {
     const play = field().take('wall');
     // Walks backwards along the row: the outline goes ahead, so it is laid before the player gets there.
@@ -266,6 +290,69 @@ describe('when a Kept comes', () => {
     k.mode = 'charge';
     k.x = k.prevX = sim.state.player.x + PLACING.fight + 0.5;
     expect(hardPressed(sim)).toBe(false);
+  });
+
+  /** One that watches, from where it could be seen but for what stands in between, does not make room, and one that comes does. */
+  const hides = (sim: Sim, k: { x: number; y: number; mode: KeptMode }, what: string) => {
+    k.mode = 'watch';
+    expect(inSight(sim, k.x, k.y), `${what}: by day`).toBe(true);
+    expect(hardPressed(sim), `${what}: watching`).toBe(false);
+    k.mode = 'charge';
+    expect(hardPressed(sim), `${what}: coming`).toBe(true);
+    k.mode = 'watch';
+  };
+
+  it('does not give away one behind a wall, but one behind pieces that are only marked out is in plain view', () => {
+    const { sim } = field();
+    const k = kept(sim, 4, 'watch');
+    const walls = [-1, 0, 1].map((i) => mark(sim, 'wall', X + 1, Y + i));
+    expect(hardPressed(sim), 'marked out').toBe(true);
+    for (const w of walls) fill(sim, w, 3);
+    expect(hardPressed(sim), 'nearly done').toBe(true);
+    for (const w of walls) fill(sim, w);
+    hides(sim, k, 'wall');
+    for (const w of walls) dismantle(sim, w.id);
+    expect(sim.state.structures).toEqual([]);
+    expect(hardPressed(sim), 'taken down').toBe(true);
+  });
+
+  it('goes on placing beside a wall with one behind it, without a word', () => {
+    const play = field();
+    for (const i of [-1, 0, 1]) raise(play.sim, 'wall', X + 1, Y + i);
+    play.take('campfire');
+    // Held where it is, whatever it would like to do.
+    const k = kept(play.sim, 4, 'watch');
+    const { x, y } = k;
+    for (let i = 0; i < 60; i++) {
+      Object.assign(k, { x, y, mode: 'watch' });
+      play.tick();
+    }
+    expect([play.placing.on, play.placing.spot?.problem]).toEqual([true, null]);
+    play.tap();
+    expect(play.kinds).toEqual(['wall', 'wall', 'wall', 'campfire']);
+  });
+
+  it('does not give away one behind a trunk or a landmark', () => {
+    for (const area of ['test', 'island'] as const) {
+      const sim = newGame({ seed: 1, area, peaceful: true });
+      sim.state.kept = [];
+      const k = kept(sim, 2, 'watch');
+      const a = sim.area;
+      const what = area === 'test' ? a.nodes.filter((n) => n.kind === 'pine') : a.places.flatMap((p) => PLACES[p.id].plan.flatMap((row, j) => [...row].flatMap((c, i) => (c === '#' ? [{ x: p.x - p.half.x + i + 0.5, y: p.y - p.half.y + j + 0.5 }] : []))));
+      let n = 0;
+      for (const { x, y } of what) {
+        const level = heightAt(a, Math.floor(x), Math.floor(y));
+        /** The first place beside it, on that side, where somebody can stand. */
+        const beside = (way: number) => [1.1, 2.1, 3.1].map((d) => ({ x: x + way * d, y })).find((p) => canStand(sim, a, p.x, p.y, 0.3, level) && heightAt(a, Math.floor(p.x), Math.floor(y)) === level);
+        const [from, to] = [beside(-1), beside(1)];
+        if (!from || !to || to.x - from.x >= PLACING.near) continue;
+        n++;
+        standAt(sim, from.x, from.y);
+        Object.assign(k, { x: to.x, y: to.y });
+        hides(sim, k, `${area} ${x}, ${y}`);
+      }
+      expect(n, area).toBeGreaterThan(5);
+    }
   });
 
   it('does not give away a Hollow in the dark that has heard nothing', () => {
@@ -433,4 +520,74 @@ it('the outline and the command agree on where there is room, all over the map',
   }
   expect(yes).toBeGreaterThan(20);
   expect(no).toBeGreaterThan(20);
+});
+
+describe('on the island', () => {
+  /** Puts the player on each of these places in turn, looks four ways with every piece in hand, and presses. Counts what was said. */
+  const round = (sim: Sim, places: readonly { x: number; y: number }[]) => {
+    const placing = new Placing();
+    const said = new Map<PlaceProblem | 'fine', number>();
+    const done = new Set<StructureKind>();
+    for (const { x, y } of places) {
+      if (!sim.paths.open(sim.area, x, y)) continue;
+      for (const kind of STRUCTURE_IDS) for (let i = 0; i < 4; i++) {
+        standAt(sim, x + 0.5, y + 0.5, (i * Math.PI) / 2);
+        placing.start(sim, kind);
+        const s = placing.spot!;
+        const where = `${kind} at ${s.x}, ${s.y}`;
+        const { look, html } = tagFor(sim, placing, null)!;
+        expect([look, html.includes(STRUCTURES[kind].name)], where).toEqual(s.problem ? ['bad', false] : ['', true]);
+        said.set(s.problem ?? 'fine', (said.get(s.problem ?? 'fine') ?? 0) + 1);
+        sim.step({ ...idleInput(), commands: [{ type: 'place', kind, x: s.x, y: s.y, rot: s.rot }] });
+        expect(sim.state.structures.length, where).toBe(s.problem ? 0 : 1);
+        if (!s.problem) done.add(kind);
+        sim.state.structures = [];
+        sim.base.refresh();
+      }
+    }
+    return { said, done };
+  };
+  const start = () => {
+    const sim = newGame({ seed: 1, area: 'island', peaceful: true });
+    sim.state.kept = [];
+    return sim;
+  };
+  const all = [...STRUCTURE_IDS].sort();
+
+  it('the outline tells the truth beside every landmark and at every way in', () => {
+    const sim = start();
+    const around = sim.area.places.flatMap((p) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => ({ x: Math.round(p.x + i * (p.half.x + 1)), y: Math.round(p.y + j * (p.half.y + 1)) }))));
+    const { said, done } = round(sim, [...around, ...Object.values(LANDINGS)]);
+    expect([...done].sort()).toEqual(all);
+    for (const why of ['landmark', 'keepFree', 'uneven', 'overgrown', 'fine'] as const) expect(said.get(why) ?? 0, why).toBeGreaterThan(20);
+  });
+
+  it('and at the shore and on ledges', () => {
+    const sim = start();
+    const a = sim.area;
+    const edges: Record<'water' | 'uneven', { x: number; y: number }[]> = { water: [], uneven: [] };
+    for (let y = 3; y < a.h - 3; y += 2) for (let x = 3; x < a.w - 3; x += 2) {
+      const [here, there] = [y * a.w + x, y * a.w + x + 1];
+      if (!sim.paths.open(a, x, y)) continue;
+      if (a.ground[here] !== G.shallow && a.ground[there] === G.shallow) edges.water.push({ x, y });
+      else if (a.height[there]! - a.height[here]! >= 2) edges.uneven.push({ x, y });
+    }
+    for (const why of ['water', 'uneven'] as const) {
+      expect(edges[why].length, why).toBeGreaterThan(60);
+      const { said, done } = round(sim, edges[why].filter((_, i) => i % Math.floor(edges[why].length / 60) === 0));
+      expect([...done].sort(), why).toEqual(all);
+      // One look in four goes straight at the edge. Along a ledge only the pieces that are two tiles wide lie on both sides of it.
+      expect(said.get(why)!, why).toBeGreaterThan(why === 'water' ? 60 * STRUCTURE_IDS.length * 0.2 : 60);
+    }
+  });
+
+  it.each(SITES.map((s) => [s.region, s] as const))('every piece finds room on the site in the %s', (_, site) => {
+    const sim = start();
+    clear(sim, site.x + 0.5, site.y + 0.5, site.r + 1);
+    const { said, done } = round(sim, [-2, 0, 2].flatMap((i) => [-2, 0, 2].map((j) => ({ x: site.x + i, y: site.y + j }))));
+    expect([...done].sort()).toEqual(all);
+    // The cabin stands on the site in the Pinewood.
+    expect([...said.keys()].filter((why) => why !== 'fine' && why !== 'landmark')).toEqual([]);
+    expect(said.get('fine')).toBeGreaterThan(9 * STRUCTURE_IDS.length * 4 * 0.5);
+  });
 });

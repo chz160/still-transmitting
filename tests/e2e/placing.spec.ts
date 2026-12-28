@@ -1,4 +1,5 @@
 import { expect as strict, test, type Page } from '@playwright/test';
+import { MARKS } from '../../src/data/cues.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import { STRUCTURE_IDS, type StructureKind } from '../../src/data/structures.ts';
 import type { Kept, Structure } from '../../src/sim/types.ts';
@@ -6,7 +7,7 @@ import type { Placing } from '../../src/ui/placing.ts';
 import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & {
-  __game: { sound: { log: string[] }; placing: Placing; outline(): void };
+  __game: { sound: { log: string[] }; placing: Placing; outline(): void; react(e: object[]): void };
   blind(on: boolean): void;
   shaken: unknown[];
 };
@@ -269,7 +270,7 @@ test('a call, the pause page or a turned phone puts nothing down and keeps the p
   await goOn();
   await page.evaluate(() => {
     window.__game.sim.state.player.hp = 1;
-    (window.__game as unknown as { react(e: object[]): void }).react([{ type: 'defeat' }]);
+    window.__game.react([{ type: 'defeat' }]);
   });
   expect(await page.evaluate(() => window.__game.placing.tool)).toBeNull();
 });
@@ -300,11 +301,25 @@ test('taking down: through the bag, and only while the button is held', async ({
   await frames(page, 3);
   expect(await built(page)).toHaveLength(1);
   await expect(page.locator('.tag')).toHaveText('Hold the button');
+  await heard(page);
+  await page.evaluate(() => (window.shaken = []));
   await press(page, 'place');
   await frames(page, 40);
   await page.mouse.up();
   expect(await built(page)).toEqual([]);
   expect(await page.evaluate(() => window.__game.sim.state.player.pack)).toEqual([{ item: 'wood', n: 2 }]);
+  // Heard and felt, and it needs no mark, because the player does it.
+  const marks = () => page.locator('.cues i').count();
+  expect([await heard(page), await page.evaluate(() => window.shaken), await marks()]).toEqual([['crack', 'pickup'], [20], 0]);
+  await expect(page.locator('.toast').last()).toHaveText('+2 Wood');
+  // One that a Kept breaks is not the player's work: in the dark it is heard and marked, and the phone keeps still.
+  await page.evaluate(() => {
+    window.shaken = [];
+    window.__game.sim.state.tick = 400 * 30;
+    const { x, y } = window.__game.sim.state.player;
+    window.__game.react([{ type: 'pieceGone', id: 700, kind: 'wall', x: x + 7, y, broken: true }]);
+  });
+  expect([await heard(page), await page.evaluate(() => window.shaken), await marks()]).toEqual([['crack'], [], 1]);
 });
 
 test('storage: one tap moves a stack, each side says what happened and when it is full', async ({ page }) => {
@@ -321,7 +336,7 @@ test('storage: one tap moves a stack, each side says what happened and when it i
   const box = async () => (await built(page))[0]!.box!.map((s) => [s.item, s.n]);
   await expect(side('bag').locator('h2')).toHaveText('Your bag');
   await expect(side('box').locator('header b')).toHaveText('2/16');
-  await heard(page);
+  expect(await heard(page)).toContain('open');
   await side('bag').locator('[data-item=stone]').tap();
   expect([await pack(), await box()]).toEqual([[['wood', 20], ['spear', 1]], [['wood', 25], ['leaves', 3], ['stone', 14]]]);
   await expect(side('box').locator('p')).toHaveText('Put in 14 stone');
@@ -342,9 +357,12 @@ test('storage: one tap moves a stack, each side says what happened and when it i
   await side('bag').locator('[data-item=wood]').tap();
   await expect(side('box').locator('p')).toHaveText('Full. Only 5 wood fitted');
   await expect(side('box').locator('header b')).toHaveText('Full');
+  await heard(page);
+  await page.evaluate(() => (window.shaken = []));
   await side('bag').locator('[data-item=wood]').tap();
   await expect(side('box').locator('p')).toHaveText('The box is full');
   expect((await pack())[0]).toEqual(['wood', 15]);
+  expect([await heard(page), await page.evaluate(() => window.shaken)]).toEqual([['tap'], [25]]);
   await page.evaluate(() => {
     const p = window.__game.sim.state.player.pack;
     while (p.length < 14) p.push({ item: 'stone', n: 30 });
@@ -403,6 +421,143 @@ test('storage: a damaged box opens for a player who carries wood, and is repaire
   await expect(does(page, 'mend')).toBeHidden();
   await expect(page.locator('[data-side=bag] [data-item=wood]')).toContainText('3');
 });
+
+test('a Kept behind a wall does not end placing, and is marked all the same', async ({ page }) => {
+  await start(page);
+  await page.evaluate(({ x, y }) => {
+    const { sim } = window.__game;
+    sim.state.structures = [-2, -1, 0, 1, 2].map((i) => ({ id: 800 + i, area: sim.area.id, kind: 'stoneWall', x: x + 1, y: y + i, rot: 0, put: {}, done: true, solid: true, hp: 1e6 }));
+    sim.base.refresh();
+  }, AT);
+  await choose(page, 'campfire');
+  await visit(page, 4, 'watch');
+  const seen = await page.evaluate(() => {
+    const g = window.__game;
+    const k = g.sim.state.kept[0]!;
+    const { x, y } = k;
+    let marks = 0;
+    let gone = 0;
+    // Held where it is. It stands still, so it is heard to murmur.
+    for (let i = 0; i < 90; i++) {
+      Object.assign(k, { x, y, prevX: x, prevY: y, mode: 'watch' });
+      window.__frames(1);
+      if (document.querySelector('.cues i')) marks++;
+      if (!g.placing.on) gone++;
+    }
+    return { marks, gone, shown: g.engine.shows(77), log: g.sound.log.splice(0), said: document.querySelector('.toasts')!.textContent };
+  });
+  expect(seen).toMatchObject({ gone: 0, shown: false, said: '' });
+  expect(seen.marks).toBeGreaterThan(0);
+  expect(seen.log).toContain('murmur');
+  await expect(page.locator('.tag')).toContainText('Campfire');
+  // The wall goes, and with it the outline.
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    sim.state.structures = [];
+    sim.base.refresh();
+    window.__frames(2);
+  });
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+});
+
+for (const lefty of [false, true]) {
+  test(`marks cover neither the buttons for placing nor the words at the outline, ${lefty ? 'left' : 'right'}-handed`, async ({ page }) => {
+    test.slow();
+    const inset = { left: 47, right: 47, top: 0, bottom: 21 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+    await page.setViewportSize({ width: 740, height: 360 });
+    await start(page);
+    await carry(page, ['berries', 9], ['wood', 30], ['rope', 30], ['leaves', 30]);
+    const found = await page.evaluate(([lefty, looks, inset, at]) => {
+      const { hud, sim, placing } = window.__game;
+      const p = sim.state.player;
+      hud.root.classList.toggle('lefty', lefty);
+      // Marks go by the real clock, and this takes longer than one lives on a slow machine.
+      const now = performance.now();
+      performance.now = () => now;
+      const clear = () => (hud.marks as unknown as { live: { el: HTMLElement }[] }).live.splice(0).forEach((m) => m.el.remove());
+      const rack = { id: 700, area: sim.area.id, kind: 'dryingRack' as const, ...at, rot: 1 as const, put: { wood: 6, rope: 2 }, done: true, solid: true, hp: 100, hung: [-1e6, 1e6] };
+      const lines = { id: 701, area: sim.area.id, kind: 'shelter' as const, ...at, rot: 1 as const, put: {}, done: false, solid: false, hp: 0 };
+      /** What the player has in hand before and after, what stands there, and the words that belong to the state after. */
+      const steps = [
+        { from: null, to: 'shelter', there: [], says: 'Shelter' },
+        { from: null, to: 'wall', there: [rack], says: 'Something is here' },
+        { from: null, to: 'clear', there: [rack], says: 'Gives back' },
+        { from: 'shelter', to: null, there: [], says: '' },
+        { from: 'wall', to: null, there: [lines], says: 'Shelter' },
+      ] as const;
+      const problems = new Set<string>();
+      let n = 0;
+      let aside = 0;
+      let pushed = 0;
+      for (const wide of [false, true]) {
+        document.body.style.cssText = wide ? 'letter-spacing: 0.06em; font-family: "DejaVu Sans"' : '';
+        for (const step of steps) for (const facing of step.there.length ? [0] : [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+          sim.state.structures = step.there.map((s) => structuredClone(s) as Structure);
+          sim.base.refresh();
+          p.facing = facing;
+          const take = (tool: typeof step.from | typeof step.to) => (tool ? placing.start(sim, tool) : placing.stop());
+          for (const look of looks) for (let i = 0; i < 48; i++) {
+            const turn = (i / 48) * Math.PI * 2;
+            const where = `${wide ? 'wide, ' : ''}${step.from} to ${step.to}, facing ${facing.toFixed(1)}: ${look} at ${Math.round((turn * 180) / Math.PI)} degrees`;
+            clear();
+            document.querySelector('.toasts')!.replaceChildren();
+            // Half of the marks are there first and have to make room for what comes, in the very frame in which it comes.
+            if (i % 2) {
+              take(step.from);
+              window.__frames(1, 1);
+              hud.cue(Math.cos(turn), Math.sin(turn), look);
+              take(step.to);
+              window.__frames(1, 1);
+            } else {
+              take(step.to);
+              window.__frames(1, 1);
+              hud.cue(Math.cos(turn), Math.sin(turn), look);
+              window.__frames(1, 1);
+            }
+            const tag = document.querySelector<HTMLElement>('.tag')!;
+            if (!tag.textContent!.includes(step.says) || tag.hidden === !!step.says) problems.add(`${where}: the words are "${tag.textContent}"`);
+            // Half way through a mark's life, with everything else grown to its size.
+            for (const a of document.getAnimations()) {
+              const of = (a.effect as KeyframeEffect).target!;
+              if (of.closest('.cues')) {
+                a.pause();
+                a.currentTime = 400;
+              } else if (a.effect!.getComputedTiming().endTime !== Infinity) a.finish();
+            }
+            const all = document.querySelectorAll<HTMLElement>('.cues i');
+            if (all.length !== 1) problems.add(`${where}: ${all.length} marks`);
+            const mark = all[0]!;
+            if (getComputedStyle(mark).opacity !== '1') problems.add(`${where} is faint`);
+            const box = mark.getBoundingClientRect();
+            const [cx, cy, half] = [box.left + box.width / 2, box.top + box.height / 2, mark.offsetWidth / 2];
+            const angle = Number.parseFloat(mark.style.getPropertyValue('--turn'));
+            const [px, py] = [cx + Math.cos(angle) * half * Math.SQRT2, cy + Math.sin(angle) * half * Math.SQRT2];
+            const r = { left: Math.min(cx - half, px), right: Math.max(cx + half, px), top: Math.min(cy - half, py), bottom: Math.max(cy + half, py) };
+            if (r.left < inset.left || r.top < inset.top || r.right > innerWidth - inset.right || r.bottom > innerHeight - inset.bottom) problems.add(`${where} leaves the safe area`);
+            if (r.left < innerWidth / 2 + 14 && r.right > innerWidth / 2 - 14 && r.top < innerHeight / 2 + 20 && r.bottom > innerHeight / 2 - 46) problems.add(`${where} covers the player`);
+            for (const el of document.querySelectorAll('.bar, .clock, .need, .tag, .btn, .btn b')) {
+              const b = el.getBoundingClientRect();
+              if (b.width && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom) problems.add(`${where} covers ${el.getAttribute('data-b') ?? el.className}`);
+            }
+            const [dx, dy] = [cx - innerWidth / 2, cy - innerHeight / 2];
+            aside = Math.max(aside, Math.abs(Math.atan2(dx * Math.sin(angle) - dy * Math.cos(angle), dx * Math.cos(angle) + dy * Math.sin(angle))));
+            if (Math.abs(dx) < innerWidth / 2 - 110 && Math.abs(dy) < innerHeight / 2 - 60) pushed++;
+            n++;
+          }
+        }
+      }
+      return { problems: [...problems], n, aside, pushed };
+    }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset, AT] as const);
+    console.log(`${found.n} marks, ${found.pushed} of them well inside the picture, farthest aside ${found.aside.toFixed(2)} radians`);
+    expect(found.problems).toEqual([]);
+    expect(found.n).toBe(2 * 11 * 3 * 48);
+    expect(found.pushed).toBeGreaterThan(0);
+    // It still points the right way when it goes round something.
+    expect(found.aside).toBeLessThan(1.31);
+  });
+}
 
 /** What is wrong with a layout: things that leave the safe area or their box, small or covered targets, small text, overlaps. */
 const faults = (page: Page, root: string, boxes: string, inset: { left: number; right: number; top: number; bottom: number }) =>

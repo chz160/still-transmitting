@@ -101,7 +101,6 @@ export class Placing {
   turn(sim: Sim): void {
     if (!this.on || this.tool === 'clear') return;
     this.rot = ((this.rot + 1) % 4) as Turn;
-    this.laid = null;
     this.aim(sim);
   }
 

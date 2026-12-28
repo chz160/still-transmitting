@@ -242,6 +242,9 @@ svg {
 /* They are not mistaken for the ones that they replace. */
 .pad :is(.place, .turn-piece, .cancel) {
   border-radius: 20px;
+}
+/* Only the picture: marks at the edge make room for the button as large as it is going to be. */
+.pad :is(.place, .turn-piece, .cancel) > svg {
   animation: pop 0.16s ease-out;
 }
 .btn.place {
@@ -1487,7 +1490,7 @@ button.tile {
 }
 @media (prefers-reduced-motion: reduce) {
   .turn div,
-  .btn.main svg {
+  .pad .btn > svg {
     animation-duration: 0s;
     animation-iteration-count: 1;
   }
