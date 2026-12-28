@@ -317,6 +317,24 @@ Small choices made without asking. Newest last.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
   new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
 - **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
+- **The stage of attention is heard in the music, and drawn as a small trace while it is.** The prompt wants the stage read from sound without a meter, and everything that is heard to be seen as well. So each stage has a figure on the radio and the trace is that
+  figure, for as long as it plays, without a word or a number. It does tell the stage to whoever has learnt the three. Whether that gives away too much is a question for the playtest; without `ui/wire.ts` it is gone from the screen.
+- **The surroundings have no living things in them.** A cricket that sang on beside one of the Kept would lie, and one that fell silent would be a sign that nobody can see. Birds and animals are cues with marks instead.
+- **The beacon's glow shows by day as well, but only as near as its hum is heard** (24 m), so that nobody hears what others do not see.
+- **Sounds are made ahead of time, right after the first tap**, about a second of work for the browser's own audio thread on a computer, and 12 MB. Playing one is then the same work whatever it is made of. The start of the game does not wait for them.
+  Getting each batch of four ready holds up the page for 5 to 9 ms there, and for up to 28 ms with the processor slowed down four times.
+- **How loud a sound is was measured, not listened to.** The measure is loudness as broadcasters use it, with everything below 500 Hz taken away as a phone's speaker does. Two cues count as different if turning one into the other changes at least 30% of what is heard, and
+  the same cue a twentieth faster or slower, as in play, must be clearly nearer to itself than to any other.
+- **Music and surroundings fall by 16 dB for a cue**, most of it within two hundredths of a second, and come back over about a second. Every cue, from 14 m or the farthest from which it is played, still stands 6 dB above them in some part of what a phone gives, also in the rain beside
+  the sea and a fire. That is the mean of two moments: a note that begins just then can leave a little less than 5. They have to go down that fast for the shortest cues: with twice the time a knock was left with 2.5. With the effects turned off nothing steps back.
+- **While a raid is on its way the hum is the sound of the stage.** The radio's figure for a raid lies at the same pitches and drowned it, so it waits until they are there. The hum has no mark, but counts as a sign (`like` in `SOUND_CUES`), so everything else steps back for it, which
+  makes the whole evening quieter. It begins at half of its loudness, no longer at a quarter, and has more above 500 Hz. Muted, the glow in the trees says the same.
+  With the effects turned off there is no hum to wait for, so the figure and its trace are there from dusk on.
+- **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
+- **What the player does in the bag, at a box or on the page with the volumes makes nothing step back**, just like work outside. Otherwise each step of Effects would take the music away that it is compared with.
+- **The sound rests in the calls of the screen that get no picture** (#84). A sound then comes with the next picture, at most 14 ms later at 144 Hz, together with what is seen.
+- **The pause page has two rows: what one goes to, and settings under it.** The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
+- **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
 - **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
 - **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
   At 120 Hz every second one makes exactly 60. At 90 Hz there is no even way to 60: two of three would come 11 and 22 ms apart in turn, which the eye sees as stutter. So it is every
@@ -331,7 +349,7 @@ Small choices made without asking. Newest last.
 - **With the cap the thumb is answered later by the skipped refreshes at most**: 8 ms at 120 Hz, 11 at 90, 14 at 144, nothing at 60. Running the simulation in between would avoid that, but
   then a skipped refresh would no longer be a rest.
 - **"Smoother picture, uses more battery"** switches the cap off, for this phone and every game on it. It is there on every phone, also on a 60 Hz screen, where it changes nothing: which screen it is can
-  change while one plays. It stands on the pause page until there is a page for settings of this kind.
+  change while one plays. It stands on the pause page, because the page with the volumes is full on the smallest phone.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
@@ -366,3 +384,10 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+
+## Addresses
+
+- **The game has one address, `stilltransmitting.com`.** `www.stilltransmitting.com`, `still-transmitting.com` and `www.still-transmitting.com` lead there, because every address has saves of its own and a player who used two would seem to lose a game.
+- **A Worker of its own does it**, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). Redirect rules of Cloudflare would do the same, but the project's token may not make them.
+  It is apart from the game so that the game can be deployed without touching it.
+- **It also answers `/sw.js`**, with a service worker that clears itself away. Without it, whoever had opened the game at the address with the hyphen would see that old copy for good.

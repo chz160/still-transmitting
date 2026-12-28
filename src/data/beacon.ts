@@ -7,4 +7,6 @@ export const BEACON = {
   /** From how far its glow still shows at the edge of the screen, in metres, and from how near its lamps are in the picture themselves. */
   reach: 190,
   inView: 9,
+  /** How much of the glow is seen in daylight, where the beacon can be heard. */
+  byDay: 0.6,
 };

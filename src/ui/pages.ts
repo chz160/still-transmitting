@@ -7,7 +7,6 @@ import { smoothSwitch } from './smooth.ts';
 
 /** What each button does, by its `data-act`. It gets the button that was tapped. */
 type Actions = Record<string, (b: HTMLElement) => void>;
-const answer = (actions: Actions) => (b: HTMLElement) => actions[b.dataset.act ?? '']?.(b);
 
 /** Full-screen pages. Only one is open at a time. */
 export class Pages {
@@ -15,17 +14,26 @@ export class Pages {
   /** The line of `news` on the open page, also while a note is in its place. */
   private line = '';
   name = '';
+  /** Any button of a page that was opened here. */
+  onPress = () => {};
 
   /** `root` holds the title from the first moment on. */
   constructor(readonly root: HTMLElement) {
     this.current = root.firstElementChild as HTMLElement;
   }
 
+  private answer(actions: Actions): (b: HTMLElement) => void {
+    return (b) => {
+      this.onPress();
+      actions[b.dataset.act ?? '']?.(b);
+    };
+  }
+
   open(name: string, html: string, actions: Actions = {}): void {
     this.close();
     this.name = name;
     this.current = make(html);
-    onTap(this.current, answer(actions));
+    onTap(this.current, this.answer(actions));
     this.root.append(this.current);
   }
 
@@ -35,7 +43,7 @@ export class Pages {
    */
   adopt(name: string, actions: Actions): (b: HTMLElement) => void {
     this.name = name;
-    return answer(actions);
+    return this.answer(actions);
   }
 
   /** Puts a note above the buttons of the open page, in place of the one that was there. Empty takes it away. */
@@ -91,10 +99,10 @@ const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
 
 /** Also what a player sees who comes back. `day` is then where they were. */
 export const pausePage = (day = '', smooth = false) => `
-  <section class="page veil">
+  <section class="page veil paused">
     <h2>Paused</h2>
     ${day && `<p>${day}</p>`}
-    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button></div>
+    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button><button class="go quiet" data-act="sound">Sound</button></div>
     <div class="row">${smoothSwitch(smooth)}${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}</div>
   </section>`;
 

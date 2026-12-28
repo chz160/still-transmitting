@@ -6,7 +6,7 @@ src/sim       the game. Pure TypeScript, headless, deterministic. Imports only d
 src/bot       automated player. Reads the sim, returns Input frames like a person's.
 src/render    Three.js view. Reads the sim, never writes to it.
 src/ui        HTML/CSS HUD, menus, touch and keyboard input.
-src/audio     WebAudio synthesis driven by sim events.
+src/audio     WebAudio synthesis driven by sim events, and the music.
 src/platform  full screen, storage, backup, page lifecycle.
 src/start.ts  the title, inside index.html, before anything else has arrived.
 src/main.ts   wires them together and runs the loop.
@@ -59,6 +59,23 @@ bot ───────────────┘                            
   else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. The marks make room for the bars, messages, buttons and the words at the outline (`TAKEN` in
   `ui/marks.ts`). Whatever moves or changes one of these sets `marks.stale`, before `Hud.update` in the same frame. A button may not grow into its place, only the
   picture on it: the marks measure it as soon as it is there. `audio/signs.ts` finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
+- **Sound** (`src/audio`, numbers in `data/sounds.ts`, `data/music.ts` and `data/levels.ts`). A sound is a recipe of tones and noise (`recipes.ts`). After the first tap the `Bank` (`clips.ts`) renders
+  all of them into memory, a few at a time and off the main thread, and the `Mixer` only plays pieces of that: 3 or 4 nodes for each sound, gone when it is over. What is not ready yet is built on the spot.
+  - `Sound` (`sound.ts`) decides whether there is any sound at all: not before a tap, not while the page is hidden, not on a page that was left open. Whatever is played meanwhile is dropped. `log` has the names in any case.
+  - `Game.playAt` is for everything with a place. `partsOf` (`parts.ts`) says what exactly is heard for an event, for instance `with/steel` and `on/rock`; the name in the log and the mark stay those of the plain sound.
+    A new kind of ground, node, piece, animal or item does not compile, or fails `tests/unit/scape.test.ts`, without its part in `data/sounds.ts`.
+  - The mixer has three volumes, a limit on voices (the least urgent goes first, by `URGENCY`), a limiter, and the ducking: music and surroundings step back for every cue of others (`DUCK`). What has no mark but matters as much says so with `like` in `SOUND_CUES`: the hum before a raid, the warning of a need.
+  - Sound is stepped in `Game.listen`, only in a call that gets a picture, with the time since the last one. So a skipped call costs nothing, and music, surroundings and traces run equally fast with the cap and without. Something that comes
+    again and again must count from when it was due, not from the picture that noticed (`Score`), or it falls behind when there are fewer pictures. A new part of the sound with parts of its own has to be named in the test of `pace.spec.ts` that watches every method.
+  - `own: true` is for what the player does: nothing steps back for it. `playAt` gets it from `OWN_EVENTS`, everything that the bag or a box plays has it, and a plain `sound.play` for a deed of the player must say it itself.
+  - `Scape` reads the game with every picture and says what is around the player: the beds (`BEDS`: sea, wind, fire, beacon, rain, fog, cave), the mood and the stage. `Score` turns mood and stage into notes and figures. Neither knows about WebAudio, so both run in unit tests. While `Scape.hums` the figure waits, unless the effects are off.
+    `tests/e2e/heard.spec.ts` plays the game and looks at what reaches the browser's audio, so a part that is no longer joined to the rest fails there.
+    A bed must come from something that is seen, and nothing in one may be alive.
+  - `LOUD` in `data/levels.ts` is how loud a sound is meant to be on a phone's speaker, `LEVELS` the factor that gets it there. After a change to a recipe `tests/e2e/listen.spec.ts` says which factor is right.
+  - **To hear it without playing** (preview builds): `__game.scape.weather = 'rain'` or `'fog'`, `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
+  - **For #27 (weather):** set `game.scape.weather` from the state before `Game.listen`. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. An area other than `island` and `test` counts as under ground, with its own music, bed and echo; put
+    `cave` and `growth` on its floor for the steps. **For #21 (raids):** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
+- **Volumes** (`platform/volumes.ts`, page in `ui/volumes.ts`) belong to the phone, not to the game: they are not in the save.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
