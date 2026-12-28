@@ -239,7 +239,7 @@ Small choices made without asking. Newest last.
 - **Animals are aimed at like enemies only when they are dangerous.** A boar that means to charge takes the context button like a Kept in reach. One that means no harm and that the player looks at
   comes after what lies there to be picked up. One that only happens to be about comes last, after water, or nobody with a bow in hand could fell a tree or drink with a deer in view.
 - **What is at hand goes before an animal farther away** (#80). With water, a plant, a box, a fire or a full snare in reach and in front, the button is for that, also if a deer stands
-  behind it: a mistaken shot costs an arrow and the deer, and the hunter only has to step back or turn. The animal has the button if the player looks more than 20 degrees straighter at it, so
+  behind it: a mistaken shot costs an arrow and the deer, and the hunter only has to step back, or turn if the deer is not straight behind it. The animal has the button if the player looks more than 20 degrees straighter at it, so
   it can be shot along the bank and slantwise over a pool. It also has it if it is the nearer one, if it runs off wounded, and until a shot that has begun is over. What is on the
   button keeps it for another 7 degrees, so neither a trembling thumb nor a walking deer makes it flicker. A box or a fire without anything to do there does not count.
 - **Facing the water means facing the bank beside you**, not any water in the picture, or nobody could shoot along the shore. Whoever stands in the water faces what lies ahead, water or bank. The hands go

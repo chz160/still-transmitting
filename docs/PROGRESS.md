@@ -89,8 +89,9 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: 
 
 ## To ask at the next playtest
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
-- With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you turn to the deer or step
-  back from the bank. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?
+- With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
+  back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?
+  And while wading in the Fen, where there is no bank to step back from: could you still shoot when you wanted to? The button is for water more often there than it was.
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
   Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
 - The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
@@ -134,6 +135,7 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: 
   agent check the exact result, then merge the pull requests in that order with merge commits.
 - Browser tests must pass at about one frame a second: hold and step frames (`tests/helpers/page.ts`) rather than wait for real time.
 - The built site is embedded in the Worker (`scripts/embed-site.mjs`), because uploading static assets failed from the build environment.
+- For about a minute after a deploy, Cloudflare still answers some requests with the version before. Wait for that before any check of the live address.
 - After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`,
   and `BASE_URL=… npm run check:backup` for the backup. It ends by using up the requests of a minute, so wait that long before trying the backup by hand.
 - `tests/e2e/offline.spec.ts` always tests the build in `dist` on a server of its own, also when `BASE_URL` is set.
