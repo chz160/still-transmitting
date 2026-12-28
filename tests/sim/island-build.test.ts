@@ -80,41 +80,38 @@ describe('where something may be built', () => {
     }
   });
 
-  it('whoever comes out where someone has walled the place in can take the walls down by hand', () => {
-    const shutIn: string[] = [];
-    for (const d of doors) {
-      const sim = island();
-      clear(sim, d.x, d.y, 9);
-      const out: Structure[] = [];
-      for (let y = Math.floor(d.y) - 7; y <= d.y + 7; y++) {
-        for (let x = Math.floor(d.x) - 7; x <= d.x + 7; x++) {
-          const s = Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) < 7 ? tryRaise(sim, 'stoneWall', x, y) : null;
-          if (s) out.push(s);
-        }
+  // One test for each place, because each takes seconds and all of them together came near the limit on a busy machine.
+  it.each(doors.map((d) => [d.name, d] as const))('whoever comes out where someone has walled the place in can take the walls down by hand: %s', (_, d) => {
+    const sim = island();
+    clear(sim, d.x, d.y, 9);
+    const out: Structure[] = [];
+    for (let y = Math.floor(d.y) - 7; y <= d.y + 7; y++) {
+      for (let x = Math.floor(d.x) - 7; x <= d.x + 7; x++) {
+        const s = Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) < 7 ? tryRaise(sim, 'stoneWall', x, y) : null;
+        if (s) out.push(s);
       }
-      // In front of a cave, not in its rock
-      const from = mouths.some((m) => m.name === d.name) ? { x: d.x, y: d.y + 1 } : d;
-      const p = sim.state.player;
-      const shut = walk(sim, from, PLAYER.radius, 'player');
-      expect(shut.size, `room at ${d.name}`).toBeGreaterThan(12);
-      if (shut.size < 150) shutIn.push(d.name);
-      const size = () => walk(sim, from, PLAYER.radius, 'player').size;
-      // Takes away whatever is within reach until there is a way.
-      for (let i = 0; i < 6 && size() < 10_000; i++) {
-        const { tiles } = walk(sim, from, PLAYER.radius, 'player');
-        for (const s of [...sim.state.structures]) {
-          for (let t = 0; t < tiles.length; t++) {
-            if (!tiles[t] || gapTo(s, { x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 }) > 2) continue;
-            Object.assign(p, { x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 });
-            expect(dismantle(sim, s.id)).toBe(true);
-            break;
-          }
-        }
-      }
-      expect(size(), `out of ${d.name}`).toBeGreaterThan(10_000);
     }
+    // In front of a cave, not in its rock
+    const from = mouths.some((m) => m.name === d.name) ? { x: d.x, y: d.y + 1 } : d;
+    const p = sim.state.player;
+    const shut = walk(sim, from, PLAYER.radius, 'player');
+    expect(shut.size, `room at ${d.name}`).toBeGreaterThan(12);
     // Nothing can be built in the sea, so a landing point can also be left by wading round the walls.
-    expect(shutIn).toEqual(expect.arrayContaining(mouths.map((m) => m.name)));
+    if (mouths.some((m) => m.name === d.name)) expect(shut.size, `shut in at ${d.name}`).toBeLessThan(150);
+    const size = () => walk(sim, from, PLAYER.radius, 'player').size;
+    // Takes away whatever is within reach until there is a way.
+    for (let i = 0; i < 6 && size() < 10_000; i++) {
+      const { tiles } = walk(sim, from, PLAYER.radius, 'player');
+      for (const s of [...sim.state.structures]) {
+        for (let t = 0; t < tiles.length; t++) {
+          if (!tiles[t] || gapTo(s, { x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 }) > 2) continue;
+          Object.assign(p, { x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 });
+          expect(dismantle(sim, s.id)).toBe(true);
+          break;
+        }
+      }
+    }
+    expect(size(), `out of ${d.name}`).toBeGreaterThan(10_000);
   });
 });
 
