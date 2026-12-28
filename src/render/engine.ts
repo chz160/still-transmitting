@@ -47,7 +47,11 @@ export interface EngineSettings {
 }
 
 export interface FrameStats {
+  /** Pictures drawn per second. */
   fps: number;
+  /** How often per second the screen asked for one. */
+  asked: number;
+  capped: boolean;
   /** Time spent on simulation, scene updates and draw calls, in ms. */
   work: number;
   /** Average time between frames, in ms. */
@@ -82,7 +86,7 @@ export class Engine {
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   readonly quality = new AutoQuality();
   readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
-  readonly stats: FrameStats = { fps: 0, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
+  readonly stats: FrameStats = { fps: 0, asked: 0, capped: true, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
   readonly env = blankEnvironment();
   /** The browser has taken the graphics context away or never gave one. Nothing is drawn until it comes back or `renew` gets a new one. */
   lost = false;

@@ -96,5 +96,23 @@ saver holds the phone at 30, it aims for a steady 30 at the best level that keep
 The screen hides spare time: a 3 ms frame and a 16 ms frame both arrive after 16.7 ms. So a climb also needs main-thread work below 9 ms. Time
 on the graphics chip cannot be read reliably in a browser, which is why a climb is a trial that one late second ends.
 
-The readout (pause menu, preview builds only) shows frames per second, average and longest frame time, main-thread work, draw calls, triangles,
-texture memory, and the quality level.
+It judges only the pictures that were drawn. Where the cap of 60 puts them farther apart than 16.7 ms (22.2 ms at 90 Hz), "late" and "in time" are counted from there, so the cap never
+passes for a slow phone.
+
+## The cap of 60
+
+| Screen | A picture at | Pictures a second |
+|---|---|---:|
+| 60 Hz | every refresh | 60 |
+| 72 Hz, 75 Hz | every 2nd | 36, 37.5 |
+| 90 Hz | every 2nd | 45 |
+| 120 Hz | every 2nd | 60 |
+| 144 Hz | every 3rd | 48 |
+
+So a screen of 67 to 80 Hz gets 34 to 40 pictures a second, fewer than one of 60 Hz. That is the price of even steps under a cap of 60.
+
+A refresh without a picture runs no tick, no drawing and no change to the page. `tests/e2e/pace.spec.ts` counts that and logs the time: 5 to 16 µs against 1 to 2 ms for one with a
+picture, without the drawing itself, in Chromium on a computer. What the cap does for the heat and the battery of a phone has not been measured.
+
+The readout (pause menu, preview builds only) shows pictures drawn per second, average and longest frame time, main-thread work, draw calls, triangles,
+texture memory, the quality level, whether the cap is on, and how often the screen asked for a picture.

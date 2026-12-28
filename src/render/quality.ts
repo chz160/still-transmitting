@@ -70,6 +70,9 @@ class Backoff {
   }
 }
 
+/** Time for a picture at 60 fps. */
+const FRAME = 1000 / 60;
+
 const perLevel = () => LEVELS.map(() => new Backoff());
 
 /**
@@ -88,6 +91,8 @@ export class AutoQuality {
   private time = 0;
   private capped = 0;
   private work = 0;
+  /** Sum of the time by which the cap has pictures come later than at 60 fps. */
+  private wait = 0;
   private stalled = false;
   private late = 0;
   private good = 0;
@@ -110,11 +115,18 @@ export class AutoQuality {
   /** Forget recent frames and ignore the next few. Call after anything that makes frames untypical. */
   settle(): void {
     this.skipUntil = this.clock + RULES.settle;
-    this.frames = this.time = this.capped = this.work = 0;
+    this.clear();
   }
 
-  /** Feed one frame: time since the last, and time spent producing it, both in ms. Returns true if the level changed. */
-  frame(ms: number, work: number): boolean {
+  private clear(): void {
+    this.frames = this.time = this.capped = this.work = this.wait = 0;
+  }
+
+  /**
+   * Feed one frame that was drawn: time since the last such, and time spent producing it, both in ms. `step` is the time between two pictures that a
+   * cap leads to, or 0: on a 90 Hz screen that is 22 ms, which is no fault of the phone. Returns true if the level changed.
+   */
+  frame(ms: number, work: number, step = 0): boolean {
     // One long gap says nothing about the scene. Several in a row do.
     const long = ms > RULES.stall;
     const skip = long && !this.stalled;
@@ -126,31 +138,35 @@ export class AutoQuality {
     this.time += ms;
     this.capped += Math.min(ms, this.goal.cap);
     this.work += work;
+    this.wait += Math.max(0, step - FRAME);
     if (this.time < RULES.window || this.frames < RULES.minFrames) return false;
     const mean = this.capped / this.frames;
     const meanWork = this.work / this.frames;
-    this.frames = this.time = this.capped = this.work = 0;
+    const wait = this.wait / this.frames;
+    this.clear();
     const before = this.level;
-    this.judge(mean, meanWork);
+    this.judge(mean, meanWork, wait);
     if (this.level === before) return false;
     this.settle();
     return true;
   }
 
-  private judge(mean: number, work: number): void {
+  private judge(mean: number, work: number, wait: number): void {
     const g = this.goal;
+    // The goal of 30 is far enough below any cap to stay as it is.
+    const more = g === SMOOTH ? wait : 0;
     if (this.triedAt !== null && this.clock - this.triedAt > RULES.trial) {
       this.triedAt = null;
       this.failed[g.fps][this.level]!.clear();
       if (g === SMOOTH) this.smoothAgain.clear();
     }
-    if (mean > g.late) {
+    if (mean > g.late + more) {
       this.good = 0;
       if (++this.late >= (this.triedAt === null ? RULES.lateWindows : 1)) this.drop();
       return;
     }
     this.late = 0;
-    if (g === STEADY && mean < SMOOTH.met) {
+    if (g === STEADY && mean < SMOOTH.met + wait) {
       this.aimFor(SMOOTH);
       return;
     }
@@ -162,7 +178,7 @@ export class AutoQuality {
       return;
     }
     // The screen hides spare time: a frame that took 3 ms and one that took 16 both arrive after 16.7. Main-thread work shows part of it.
-    const room = mean < g.met && work < g.work && !(g === STEADY && mean < RULES.held);
+    const room = mean < g.met + more && work < g.work && !(g === STEADY && mean < RULES.held);
     this.good = room ? this.good + 1 : 0;
     const up = this.level + 1;
     if (this.good >= RULES.goodWindows && up < LEVELS.length && this.failed[g.fps][up]!.ready(this.clock)) this.try(up);

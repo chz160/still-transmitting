@@ -191,6 +191,9 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   `SteadySun` moves the drawn sun on only while the player walks.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
+- **At most 60 pictures a second** (`render/pace.ts`): `Game.frame` asks `Pace.draws` first, and a call of the screen that gets no picture returns there. So everything else in the
+  loop sees only the time between two pictures, and nothing may be put in front of that line. `Pace` measures the rate of the screen from the times that the browser gives, and `Pace.step` tells
+  `AutoQuality` how far apart the cap puts the pictures. `platform/smooth.ts` keeps the player's choice, and `ui/smooth.ts` is its switch, one button that can stand in any row.
 - A new window size or quality level takes effect with the next picture (`Engine.fit`), because resizing a canvas wipes it.
 - The paused game draws only while `Engine.stale` is set. Whatever changes how the paused picture looks must set it.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
