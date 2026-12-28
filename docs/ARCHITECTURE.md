@@ -178,6 +178,9 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   `ui/beacon.ts` puts its glow on the edge of the screen on the side where the mast stands.
 - Props (trees, rocks, plants, structures) are `InstancedMesh` per model. `PropsView.cull` keeps only what the camera sees, plus things
   just outside that throw a shadow into view. It runs again when the view has moved by 0.7 m or turned.
+- **The ground is drawn after everything else that is solid** (`GROUND_ORDER` in `terrain.ts`), so it is worked out only where it shows. three.js sorts solid things by `renderOrder`, then by
+  material, and only then by distance. So leave `renderOrder` alone on anything solid, and let it write its depth, or the ground is painted over it. Lift what lies flat on the ground a little, as `traces.ts` does.
+  See-through things come after all solid ones and have an order among themselves: water 1, halo 2, the mark around a target 3 to 5, the outline of a piece 6 to 9. `tests/e2e/draw-order.spec.ts` checks all this.
 - One index buffer holds up to three parts of a model (`rangesOf`): what the camera can see, faces it never can (the camera's angle is
   fixed; shown only when a tree falls), and a coarse stand-in for the shadow map.
 - Characters are voxel parts merged into one rigid skinned mesh each: one draw call per character.
@@ -188,6 +191,9 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   `SteadySun` moves the drawn sun on only while the player walks.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
+- **At most 60 pictures a second** (`render/pace.ts`): `Game.frame` asks `Pace.draws` first, and a call of the screen that gets no picture returns there. So everything else in the
+  loop sees only the time between two pictures, and nothing may be put in front of that line. `Pace` measures the rate of the screen from the times that the browser gives, and `Pace.step` tells
+  `AutoQuality` how far apart the cap puts the pictures. `platform/smooth.ts` keeps the player's choice, and `ui/smooth.ts` is its switch, one button that can stand in any row.
 - A new window size or quality level takes effect with the next picture (`Engine.fit`), because resizing a canvas wipes it.
 - The paused game draws only while `Engine.stale` is set. Whatever changes how the paused picture looks must set it.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if

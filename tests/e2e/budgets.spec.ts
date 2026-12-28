@@ -372,7 +372,7 @@ test('the readout shows the numbers a playtester should report', async ({ page }
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Performance readout' }).click();
   await page.getByRole('button', { name: 'Resume' }).click();
-  await expect(readout).toHaveText(/^[1-9]\d* fps {2}[\d.]+ ms {2}worst \d+ {2}work [\d.]+\n[1-9]\d* calls {2}[1-9]\d*k tris {2}[1-9]\d* MB\nauto (lowest|low|medium|high)(, aims for 30)?\n(watch|scout|probe|raid) [\d.]+$/, { timeout: 60_000 });
+  await expect(readout).toHaveText(/^[1-9]\d* fps {2}[\d.]+ ms {2}worst \d+ {2}work [\d.]+\n[1-9]\d* calls {2}[1-9]\d*k tris {2}[1-9]\d* MB\nauto (lowest|low|medium|high)(, aims for 30)?\ncap 60, screen asks [1-9]\d*\n(watch|scout|probe|raid) [\d.]+$/, { timeout: 60_000 });
   const box = (await readout.boundingBox())!;
   for (const other of ['.vitals', '.corner', '.pad']) {
     const o = (await page.locator(other).boundingBox())!;
