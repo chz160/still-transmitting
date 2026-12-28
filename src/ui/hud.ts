@@ -12,6 +12,7 @@ import type { Sim } from '../sim/sim.ts';
 import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
+import { CAP } from '../render/pace.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
@@ -349,6 +350,7 @@ export class Hud {
       `${s.fps.toFixed(0)} fps  ${s.frame.toFixed(1)} ms  worst ${s.worst.toFixed(0)}  work ${s.work.toFixed(1)}`,
       `${s.calls} calls  ${(s.triangles / 1000).toFixed(0)}k tris  ${(s.textureBytes / 2 ** 20).toFixed(0)} MB`,
       s.quality,
+      `cap ${s.capped ? CAP : 'off'}, screen asks ${s.asked.toFixed(0)}`,
       ...(more ? [more] : []),
     ].join('\n');
   }
