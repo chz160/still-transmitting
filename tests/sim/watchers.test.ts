@@ -85,6 +85,28 @@ describe('a Watcher that has found somebody', () => {
     expect(mean(night.map((o) => o.seconds))).toBeLessThan(24);
   });
 
+  it('goes round somebody who stays where they are, and does not run into its own shyness on the way', () => {
+    let backed = 0;
+    for (let seed = 0; seed < 240; seed++) {
+      const sim = newGame({ seed });
+      const p = sim.state.player;
+      const k = sim.state.kept[0]!;
+      const r = Rng.seeded(seed);
+      do Object.assign(p, { x: Math.floor(r.range(8, 48)) + 0.5, y: Math.floor(r.range(8, 48)) + 0.5 });
+      while (!fits(sim, sim.area, p, PLAYER.radius) || gap(k, p) < KEPT_AI.watchMin || !sim.paths.find(sim.area, k, p));
+      let was = k.mode;
+      until(sim, 120, () => {
+        if (sim.state.tick % 90 === 0) p.facing = r.range(-Math.PI, Math.PI);
+        if (k.mode === 'retreat' && was !== 'retreat') backed++;
+        was = k.mode;
+        return was === 'circle' || was === 'flee';
+      }, () => ({ view: VIEWS[seed % 4]! }));
+      expect(k.mode, `seed ${seed}`).toBe('circle');
+    }
+    console.log(`backed off ${backed} times from 240 who did not move`);
+    expect(backed).toBeLessThan(5);
+  });
+
   it('takes no more time than before once the Kept have come for more than a look', () => {
     const waits = (stage: 'watch' | 'scout' | 'probe') => mean(Array.from({ length: 12 }, (_, seed) => {
       const sim = newGame({ seed, peaceful: true });

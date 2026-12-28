@@ -30,6 +30,10 @@ const GAMES = 48;
 for (const { width, height, least } of PHONES) test(`a Watcher that is watching is in the picture and clear of the controls most of the time at ${width}x${height}, whichever way the camera is turned and whichever hand plays`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await holdFrames(page);
+  // The same first game every time, so that what is measured is the code and not the luck.
+  await page.addInitScript(() => {
+    crypto.getRandomValues = (a) => new Uint8Array(a!.buffer).fill(7) && a;
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Play' }).tap();
   const seen = await page.evaluate(([turns, games, controls]) => {

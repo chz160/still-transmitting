@@ -137,6 +137,8 @@ export const KEPT_AI = {
   /** While stared at it holds still even if it is this far outside that ring, or every shuffle of the player would move it. */
   watchSlack: 0.3,
   retreatAt: 6,
+  /** On its way round the player it cuts no corner that leads nearer than this much more. */
+  passBy: 0.3,
   /**
    * Choosing a lookout: how near a tree gives it an edge to stand at, and what that is worth; what it costs for each side that it would be
    * hidden from; and what a metre of walking costs.

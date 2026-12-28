@@ -41,6 +41,15 @@ function litBetween(sim: Sim, k: Kept, to: Point): boolean {
   });
 }
 
+/** Whether one that only watches would come so near to the player on a straight line that it had to back off again. */
+function tooNear(sim: Sim, k: Kept, to: Point): boolean {
+  if (k.mode !== 'watch') return false;
+  const p = sim.state.player;
+  const [dx, dy] = [to.x - k.x, to.y - k.y];
+  const along = Math.max(0, Math.min(1, ((p.x - k.x) * dx + (p.y - k.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(k.x + dx * along - p.x, k.y + dy * along - p.y) < AI.retreatAt + AI.passBy;
+}
+
 /** How far the light in the player's hand reaches, if it makes this one hesitate. 0 if not. */
 export function heldLight(sim: Sim, k: Kept): number {
   const own = ownLight(sim.state.player);
@@ -208,7 +217,7 @@ export function follow(sim: Sim, k: Kept, speed: number): boolean {
   for (;;) {
     const [here, next] = k.route;
     if (!here) return false;
-    if (next && !feels && canWalk(sim, a, k, next) && !litBetween(sim, k, next)) k.route.shift();
+    if (next && !feels && canWalk(sim, a, k, next) && !litBetween(sim, k, next) && !tooNear(sim, k, next)) k.route.shift();
     else if (Math.hypot(here.x - k.x, here.y - k.y) < ON_THE_SPOT) {
       // The last few centimetres too: a Breaker is so wide that it catches on the ledges of a gap if it is that far off the middle.
       moveBody(sim, a, k, here.x - k.x, here.y - k.y, KEPT[k.type].radius);
@@ -485,7 +494,10 @@ export function planLookout(sim: Sim, k: Kept): boolean {
   const dry = dryCost(sim, a, k);
   const cost = (tx: number, ty: number) => dry(tx, ty) + (Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < AI.retreatAt + 0.5 ? 12 : 0);
   const out = wayOut(sim, a, k);
-  setOut(sim, k, (best && sim.paths.find(a, out.at(-1)!, best, { limit: 500, cost })) ?? [], out);
+  const route = (best && sim.paths.find(a, out.at(-1)!, best, { limit: 500, cost })) ?? [];
+  // If there is no other way it stays, or it would turn back half way, again and again, until it had enough of it.
+  const past = route.some((at) => Math.hypot(at.x - p.x, at.y - p.y) < AI.retreatAt);
+  setOut(sim, k, past ? [] : route, out);
   return k.route.length > 0;
 }
 
