@@ -69,25 +69,27 @@ function within(k: Kept, at: Point): number {
 
 /**
  * Which way a dodge without a direction goes: straight away from a raised arm, out of the line of a charge, or else backwards. If a ledge, a trunk or
- * water would stop it short there, or another arm is up on that side, it turns aside, and no farther than it has to.
+ * water would stop it short there, or another arm is up on that side, it turns aside, and no farther than it has to. An arm goes before a charge that
+ * comes at the same time, and one that could not reach the player anywhere counts for nothing.
  */
 export function dodgeWay(sim: Sim): number {
   const p = sim.state.player;
   const back = (incoming(sim) ?? p.facing) + Math.PI;
   const arms = sim.state.kept.filter((k) => k.area === p.area && (k.mode === 'strike' || k.mode === 'sweep') && !k.prey);
-  const charge = arms.length ? undefined : sim.state.animals.find((an) => an.area === p.area && offLine(an, sim) !== null);
+  const charge = sim.state.animals.find((an) => an.area === p.area && offLine(an, sim) !== null);
   let best = back;
-  let least = { hit: Infinity, short: Infinity };
+  // What matters most comes first.
+  let least = [Infinity, Infinity, Infinity];
   for (let i = 0; i < DODGE.turns * 2; i++) {
     // Straight, then a little to the one side and to the other, then more.
     const ang = back + (((i % 2 ? 1 : -1) * Math.ceil(i / 2)) / DODGE.turns) * Math.PI;
     const at = landing(sim, ang);
-    const hit = charge ? inLine(charge, at) : Math.max(0, ...arms.map((k) => within(k, at)));
-    const short = Math.max(0, DODGE.room - Math.hypot(at.x - p.x, at.y - p.y));
-    if (hit > least.hit || (hit === least.hit && short >= least.short)) continue;
+    const cost = [Math.max(0, ...arms.map((k) => within(k, at))), charge ? inLine(charge, at) : 0, Math.max(0, DODGE.room - Math.hypot(at.x - p.x, at.y - p.y))];
+    const differs = cost.findIndex((c, j) => c !== least[j]);
+    if (differs < 0 || cost[differs]! > least[differs]!) continue;
     best = ang;
-    least = { hit, short };
-    if (!hit && !short) break;
+    least = cost;
+    if (!cost.some(Boolean)) break;
   }
   return best;
 }

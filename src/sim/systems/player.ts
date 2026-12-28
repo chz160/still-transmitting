@@ -60,10 +60,14 @@ export function stepPlayer(sim: Sim, input: Input): void {
   if (p.act?.kind !== 'attack' || p.act.done || weaponStats(p.act.weapon).ranged) p.aim = aimAt(pickTarget(sim));
 }
 
-/** Takes stamina for anything but a dodge. While a blow is on its way that only a dodge avoids, the last breath is kept for that. */
+/** What nothing but a dodge may take: the last breath, while a blow is on its way that only a dodge avoids. */
+const held = (sim: Sim, p: Player): number => (sim.state.kept.some((k) => k.mode === 'sweep' && k.area === p.area) ? STAMINA.breath : 0);
+/** Whoever has no more than that is as tired as with nothing at all, or they could run and swing for free until the blow lands. */
+const isSpent = (sim: Sim, p: Player): boolean => p.stamina <= held(sim, p);
+
+/** Takes stamina for anything but a dodge. */
 function spend(sim: Sim, p: Player, stamina: number): void {
-  const least = sim.state.kept.some((k) => k.mode === 'sweep' && k.area === p.area) ? Math.min(p.stamina, STAMINA.breath) : 0;
-  p.stamina = Math.max(least, p.stamina - stamina);
+  p.stamina = Math.min(p.stamina, Math.max(held(sim, p), p.stamina - stamina));
   p.rest = 0;
 }
 
@@ -108,7 +112,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
     if (tilt < PLAYER.quietTilt) {
       speed = PLAYER.quietSpeed;
       noise = PLAYER.noise.quiet;
-    } else if (tilt >= PLAYER.runTilt && p.stamina > 0) {
+    } else if (tilt >= PLAYER.runTilt && !isSpent(sim, p)) {
       speed = PLAYER.runSpeed;
       noise = PLAYER.noise.run;
       spend(sim, p, STAMINA.run * DT);
@@ -197,7 +201,7 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
   }
   if (note(t)) return null;
   if (t.verb !== 'attack' && t.verb !== 'pickup') mentionFull(sim);
-  const slow = (p.stamina <= 0 ? STAMINA.tiredSwing : 1) * swingTime(p);
+  const slow = (isSpent(sim, p) ? STAMINA.tiredSwing : 1) * swingTime(p);
   p.facing = Math.atan2(t.y - p.y, t.x - p.x);
   switch (t.verb) {
     case 'attack': {

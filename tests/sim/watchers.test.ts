@@ -415,6 +415,32 @@ describe('the breath for a dodge', () => {
     }
   });
 
+  it('is no gift either: whoever is down to it swings and walks as slowly as with nothing at all', () => {
+    /** What somebody does with so much stamina while an arm goes up. */
+    const tries = (mode: 'sweep' | 'strike', stamina: number) => {
+      const { sim, k } = field('breaker', 1.5, 0, { mode, until: 0 });
+      const p = sim.state.player;
+      Object.assign(p, { stamina, rest: 0 });
+      run(sim, 1 / 30, { action: true });
+      const { dur } = p.act!;
+      Object.assign(p, { act: null, stamina, rest: 0 });
+      // Off to the side, for as long as the arm is up.
+      k.t = 0;
+      run(sim, 0.3, { move: { x: 0, y: 1 } });
+      expect(k.mode).toBe(mode);
+      return { dur, pace: Math.hypot(p.vx, p.vy), noise: p.noise, left: p.stamina };
+    };
+    const empty = tries('strike', 0);
+    const fresh = tries('strike', 50);
+    expect(empty.dur / fresh.dur).toBeCloseTo(STAMINA.tiredSwing, 5);
+    expect([empty.noise, fresh.noise]).toEqual([PLAYER.noise.walk, PLAYER.noise.run]);
+    expect(tries('sweep', STAMINA.breath)).toEqual({ ...empty, left: STAMINA.breath });
+    expect(tries('sweep', STAMINA.breath / 2)).toEqual({ ...empty, left: STAMINA.breath / 2 });
+    // With a little more it is as ever, and at any other time the last breath is as good as the rest.
+    expect(tries('sweep', 50)).toEqual(fresh);
+    expect(tries('strike', STAMINA.breath)).toMatchObject({ dur: fresh.dur, noise: PLAYER.noise.run });
+  });
+
   it('is not given: the dodge takes all that is left, and without a sweep the last breath can be spent', () => {
     const { sim, k } = field('breaker', 1.5, 0, { mode: 'sweep', until: 0 });
     const p = sim.state.player;

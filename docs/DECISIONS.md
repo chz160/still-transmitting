@@ -379,5 +379,8 @@ Small choices made without asking. Newest last.
   has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
   whoever steers does not want to be corrected.
 - **While a sweep is on its way, the last breath is kept for the dodge (#94).** Blows, tools and running take stamina down to 1 then and not to 0, because a dodge needs 1. The dodge takes that one too, and at any other time the last breath can be spent.
+  Whoever is down to it runs no more and swings as slowly as at 0, or the breath that is kept would be free running and hitting for up to a second.
 - **A Watcher is 2.3 m tall for `COVERED` (#94)**, with its hood. It was taken for 1.8 m, so it could stand with its head behind the pause button. The browser test measures the figure itself.
-- **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground".
+- **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
+- **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
+  are heard in the same moment.
