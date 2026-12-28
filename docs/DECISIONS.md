@@ -69,3 +69,15 @@ Small choices made without asking. Newest last.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
 - **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.
+- **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
+  whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it.
+- **Spike traps and snares never block.** They only work when something steps on them. All other finished pieces do, as GAME_DESIGN says.
+- **A gate stands open while the player touches it.** Sight, blows and arrows then go through it, but no Kept does.
+- **Feeding a fire, hanging up meat and opening a box need a press of their own.** A thumb held down for chopping or building would otherwise throw the wood into
+  the nearest fire. Holding on after such a press adds more. A campfire that has more than one piece of wood left is offered after harvesting.
+- **A campfire starts with one piece of wood burning.** A standing torch burns until first light, and is only offered wood at dusk and at night.
+- **Taking a finished piece down gives half of each material, rounded down, at any health.** An unfinished one gives back everything. What is in it always comes out whole, also
+  when it is broken: stacks in a box, wood that has not burned yet, water, meat.
+- **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
+- **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. The Kept can still break it.
+- **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.

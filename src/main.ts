@@ -10,7 +10,7 @@ import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { pickTarget } from './sim/systems/context.ts';
 import { inSight } from './sim/systems/light.ts';
-import type { SimEvent } from './sim/types.ts';
+import type { SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
@@ -25,6 +25,9 @@ const TURN_TIME = 1500;
 /** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
 const FALL_TIME = 1.4;
 const FOE_TIME = 4;
+
+/** What work at a structure sounds like. */
+const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open' };
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
@@ -290,6 +293,20 @@ class Game {
         }
         case 'fill':
           at('splash', e.x, e.y, 0.7, 0.8);
+          break;
+        case 'worked':
+          at(WORK_SOUNDS[e.verb], e.x, e.y, e.done ? 1 : 0.6, e.done ? 0.8 : 1.2);
+          vibrate(e.done ? 25 : 8);
+          break;
+        case 'placed':
+          at('rustle', e.x, e.y, 0.6);
+          break;
+        case 'pieceHit':
+          at('thud', e.x, e.y);
+          break;
+        case 'pieceGone':
+        case 'sprung':
+          at('crack', e.x, e.y);
           break;
         case 'crafted':
           this.sound.play('pickup');

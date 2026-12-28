@@ -9,6 +9,7 @@ import { stepKept } from './systems/kept.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
+import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
 import type { StationAt } from './systems/crafting.ts';
@@ -25,14 +26,21 @@ export class Sim {
   lamps: Lamp[] = [];
   /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
   stations: StationAt[] = [];
+  /** What is built where. Fills the two lists above. Call `refresh` after any change to `state.structures`. */
+  readonly base = new StructureMap(this);
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
+    this.base.refresh();
   }
 
   /** The area the player is in. Only this one is simulated. */
   get area(): Area {
     return getArea(this.state.player.area);
+  }
+
+  areaOf(id: AreaId): Area {
+    return getArea(id);
   }
 
   step(input: Input): void {
@@ -47,6 +55,7 @@ export class Sim {
     if (s.tick % 30 === 0) this.regrow();
     runCommands(this, input);
     stepPlayer(this, input);
+    stepStructures(this);
     stepLight(this);
     stepNeeds(this);
     stepKept(this);
@@ -70,7 +79,7 @@ export class Sim {
     return this.state.nodes[area.id]?.[tile]?.back === undefined ? area.nodes[i]! : null;
   }
 
-  /** Brings back what is due, but never on top of someone: a boulder returning around the player could trap them. */
+  /** Brings back what is due, but never on top of someone or something built: a boulder returning around the player could trap them. */
   private regrow(): void {
     const { tick, player, kept, nodes } = this.state;
     for (const [id, map] of Object.entries(nodes) as [AreaId, Record<number, NodeChange>][]) {
@@ -81,13 +90,16 @@ export class Sim {
         if (c.back === undefined || tick < c.back) continue;
         const n = area.nodes[area.nodeAt[tile]!];
         if (n && bodies.some((b) => Math.hypot(b.x - n.x, b.y - n.y) < NODES[n.kind].radius + 1)) continue;
+        if (n && inTheWayOf(this, id, n)) continue;
         delete map[tile];
+        this.paths.changed(id);
       }
     }
   }
 
   nodeChange(area: AreaId, tile: number): NodeChange {
     const map = (this.state.nodes[area] ??= {});
+    if (!map[tile]) this.paths.changed(area);
     return (map[tile] ??= {});
   }
 

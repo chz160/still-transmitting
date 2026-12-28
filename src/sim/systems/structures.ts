@@ -1,0 +1,314 @@
+import { KEPT } from '../../data/enemies.ts';
+import type { ItemId } from '../../data/items.ts';
+import { NODES } from '../../data/nodes.ts';
+import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURES, type StructureKind } from '../../data/structures.ts';
+import { PLAYER, TICK_RATE } from '../../data/tuning.ts';
+import { canStand, type Walker } from '../move.ts';
+import type { Point } from '../path.ts';
+import type { Sim } from '../sim.ts';
+import type { AreaId, Kept, Stack, Structure, Turn } from '../types.ts';
+import { G, heightAt, type Area, type MapNode } from '../world/area.ts';
+import { spill } from './drops.ts';
+import { hurtKept } from './kept.ts';
+import { raining } from './needs.ts';
+
+/** The ground that a piece covers, in tiles. */
+export function footprint(kind: StructureKind, x: number, y: number, rot: Turn): { x0: number; y0: number; x1: number; y1: number } {
+  const [w, d] = STRUCTURES[kind].size;
+  const [along, across] = rot % 2 ? [d, w] : [w, d];
+  return { x0: x, y0: y, x1: x + along, y1: y + across };
+}
+const coveredBy = (s: Structure) => footprint(s.kind, s.x, s.y, s.rot);
+
+export function middleOf(s: Structure): Point {
+  const { x0, y0, x1, y1 } = coveredBy(s);
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+}
+
+/** The point of a piece that is nearest to a place. */
+export function nearestPoint(s: Structure, to: Point): Point {
+  const { x0, y0, x1, y1 } = coveredBy(s);
+  return { x: Math.max(x0, Math.min(x1, to.x)), y: Math.max(y0, Math.min(y1, to.y)) };
+}
+
+/** Metres from a place to the edge of a piece. 0 inside. */
+export function gapTo(s: Structure, from: Point): number {
+  const at = nearestPoint(s, from);
+  return Math.hypot(at.x - from.x, at.y - from.y);
+}
+
+function tilesOf(a: Area, r: { x0: number; y0: number; x1: number; y1: number }): number[] {
+  const out: number[] = [];
+  for (let y = r.y0; y < r.y1; y++) for (let x = r.x0; x < r.x1; x++) out.push(y * a.w + x);
+  return out;
+}
+
+/** Whether a gate stands open now: for the player only, and only while they are in it or right beside it. */
+export const gateOpen = (sim: Sim, s: Structure): boolean => s.area === sim.state.player.area && gapTo(s, sim.state.player) < PLAYER.radius + BUILD.ajar;
+
+/** Whether a campfire or standing torch burns. */
+export const burning = (sim: Sim, s: Structure): boolean => s.done && s.burns !== undefined && s.burns > sim.state.tick;
+
+interface Tiles {
+  /** Every piece by the tiles that it covers, ghosts too. */
+  at: Map<number, Structure>;
+  /** The same for those that stand. This is what paths and movement look at, thousands of times a tick. */
+  solid: Uint8Array;
+}
+
+/** Bits of `Tiles.solid`. */
+const KEPT_BIT = 1;
+const PLAYER_BIT = 2;
+const TALL_BIT = 4;
+
+/** Knows what is built where. Rebuilt from the state whenever that changes, so it is not saved. */
+export class StructureMap {
+  private areas = new Map<AreaId, Tiles>();
+  private last: { id: AreaId; tiles: Tiles } | null = null;
+  /** The next tick at which a fire goes out. */
+  due = Infinity;
+
+  constructor(private sim: Sim) {}
+
+  private tiles(a: Area): Tiles | null {
+    if (this.last?.id === a.id) return this.last.tiles;
+    const tiles = this.areas.get(a.id);
+    if (!tiles) return null;
+    this.last = { id: a.id, tiles };
+    return tiles;
+  }
+
+  refresh(): void {
+    const { sim } = this;
+    // A first piece in an area makes its map. After that it is only wiped.
+    for (const [id, t] of this.areas) {
+      sim.paths.changed(id);
+      for (const tile of t.at.keys()) t.solid[tile] = 0;
+      t.at.clear();
+    }
+    sim.lamps = [];
+    sim.stations = [];
+    this.due = Infinity;
+    for (const s of sim.state.structures) {
+      const a = sim.areaOf(s.area);
+      let t = this.areas.get(s.area);
+      if (!t) {
+        this.areas.set(s.area, (t = { at: new Map(), solid: new Uint8Array(a.w * a.h) }));
+        sim.paths.changed(s.area);
+      }
+      const { blocks, tall } = STRUCTURES[s.kind];
+      const bits = !s.solid || blocks === 'none' ? 0 : KEPT_BIT | (blocks === 'all' ? PLAYER_BIT : 0) | (tall ? TALL_BIT : 0);
+      for (const tile of tilesOf(a, coveredBy(s))) {
+        t.at.set(tile, s);
+        t.solid[tile] = bits;
+      }
+      if (!s.done) continue;
+      const at = { id: s.id, area: s.area, ...middleOf(s) };
+      if (s.kind === 'workbench' || s.kind === 'dryingRack') sim.stations.push({ kind: s.kind, ...at });
+      if ((s.kind !== 'campfire' && s.kind !== 'standingTorch') || !burning(sim, s)) continue;
+      sim.lamps.push({ kind: s.kind, area: s.area, x: at.x, y: at.y });
+      this.due = Math.min(this.due, s.burns!);
+    }
+  }
+
+  /** What is built or marked out on a tile. */
+  at(a: Area, tile: number): Structure | null {
+    return this.tiles(a)?.at.get(tile) ?? null;
+  }
+
+  blocks(a: Area, tile: number, who: Walker): boolean {
+    return ((this.tiles(a)?.solid[tile] ?? 0) & (who === 'player' ? PLAYER_BIT : KEPT_BIT)) !== 0;
+  }
+
+  /** Whether something stands there that hides what is behind it and stops blows and arrows. */
+  tall(a: Area, tile: number): boolean {
+    const t = this.tiles(a);
+    if (!t || !(t.solid[tile]! & TALL_BIT)) return false;
+    const s = t.at.get(tile)!;
+    return s.kind !== 'gate' || !gateOpen(this.sim, s);
+  }
+}
+
+export const pieceById = (sim: Sim, id: number): Structure | null => sim.state.structures.find((s) => s.id === id) ?? null;
+
+/** Everything here that can be attacked: finished pieces, whether they block or not. `middleOf`, `gapTo` and `STRUCTURES` tell the rest. */
+export const breakable = (sim: Sim, area: AreaId = sim.state.player.area): Structure[] => sim.state.structures.filter((s) => s.done && s.area === area);
+
+/** A finished shelter this near to the player, or null. Sleeping starts here (#15). */
+export const shelterNear = (sim: Sim, within: number = BUILD.reach): Structure | null =>
+  sim.state.structures.find((s) => s.kind === 'shelter' && s.done && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
+
+/** Why something cannot be put down. */
+export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player';
+
+/**
+ * Whether a ghost may be put down with its north-west corner on this tile: null for yes, or what is wrong. Only reads the state, so the screens,
+ * the automated player and the command all get the same answer. A Kept in the way does not matter, because a ghost stops nobody.
+ */
+export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, rot: Turn): PlaceProblem | null {
+  const a = sim.area;
+  const p = sim.state.player;
+  const r = footprint(kind, x, y, rot);
+  // The outermost tiles are the edge of the world.
+  if (r.x0 < 1 || r.y0 < 1 || r.x1 > a.w - 1 || r.y1 > a.h - 1) return 'offMap';
+  const near = { x: Math.max(r.x0, Math.min(r.x1, p.x)), y: Math.max(r.y0, Math.min(r.y1, p.y)) };
+  if (Math.hypot(near.x - p.x, near.y - p.y) > BUILD.placeReach) return 'far';
+  const tiles = tilesOf(a, r);
+  const some = (is: (tile: number) => boolean) => tiles.some(is);
+  if (some((t) => a.ground[t] === G.deep || a.ground[t] === G.shallow)) return 'water';
+  if (some((t) => a.ground[t] === G.wall)) return 'rock';
+  if (some((t) => a.height[t] !== a.height[tiles[0]!])) return 'uneven';
+  if (some((t) => sim.base.at(a, t) !== null)) return 'taken';
+  if (some((t) => sim.nodeOn(a, t) !== null)) return 'overgrown';
+  if (some((t) => t === Math.floor(p.y) * a.w + Math.floor(p.x))) return 'player';
+  return null;
+}
+
+/** Whether something built keeps a plant from coming back: anything on the same spot, and for a tree also what stands near. */
+export function inTheWayOf(sim: Sim, area: AreaId, n: MapNode): boolean {
+  const tree = NODES[n.kind].harvest === 'chop';
+  return sim.state.structures.some((s) => s.area === area && (gapTo(s, { x: Math.floor(n.x) + 0.5, y: Math.floor(n.y) + 0.5 }) === 0 || (tree && s.done && gapTo(s, n) < BUILD.clearing)));
+}
+
+/** How far it has come: 0 only marked out, 1 begun, 2 at least half done, 3 finished. */
+export function buildStage(s: Structure): 0 | 1 | 2 | 3 {
+  if (s.done) return 3;
+  const sum = (of: Partial<Record<ItemId, number>>) => Object.values(of).reduce((a, b) => a + b, 0);
+  const n = sum(s.put);
+  return n === 0 ? 0 : n * 2 < sum(STRUCTURES[s.kind].cost) ? 1 : 2;
+}
+
+/** How badly a finished piece is hurt: 0 not at all, then three states. */
+export function damageState(s: Structure): 0 | 1 | 2 | 3 {
+  const part = s.done ? s.hp / STRUCTURES[s.kind].hp : 1;
+  return part >= 1 ? 0 : part > 2 / 3 ? 1 : part > 1 / 3 ? 2 : 3;
+}
+
+const seconds = (n: number) => Math.round(n * TICK_RATE);
+
+/** Pieces of wood that are still whole in a fire, the one that burns now not counted. */
+const woodLeft = (sim: Sim, s: Structure) => Math.floor(Math.max(0, (s.burns ?? 0) - sim.state.tick) / seconds(FIRE.burns));
+
+/** Whole waters in a collector. A little slack, because it fills in tiny steps. */
+export const waterIn = (s: Structure): number => Math.floor((s.water ?? 0) + 1e-6);
+
+/** How many pieces of meat on a rack are dry. */
+export const dryOn = (sim: Sim, s: Structure): number => (s.hung ?? []).filter((t) => t <= sim.state.tick).length;
+
+/** What comes out of a piece when it is taken down or broken. Never less than what was put in and not used up. */
+export function contents(sim: Sim, s: Structure): Stack[] {
+  const dry = dryOn(sim, s);
+  const out: Stack[] = [
+    ...(s.box ?? []),
+    { item: RACK.to, n: dry },
+    { item: RACK.from, n: (s.hung?.length ?? 0) - dry },
+    { item: COLLECTOR.item, n: waterIn(s) },
+    { item: SNARE.item, n: s.caught ? SNARE.n : 0 },
+    { item: FIRE.fuel, n: s.kind === 'campfire' ? woodLeft(sim, s) : 0 },
+  ];
+  return out.filter((o) => o.n > 0);
+}
+
+/** Takes a piece off the map. What was in it is up to the caller. */
+export function removePiece(sim: Sim, s: Structure, broken: boolean): void {
+  sim.state.structures.splice(sim.state.structures.indexOf(s), 1);
+  sim.base.refresh();
+  sim.emit({ type: 'pieceGone', id: s.id, kind: s.kind, ...middleOf(s), broken });
+}
+
+/** Damage from any source. `dx`, `dy` is the way that the blow goes. A ghost cannot be hurt. Returns true if that broke it. */
+export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy = 0): boolean {
+  if (!s.done || s.hp <= 0) return false;
+  s.hp -= damage;
+  sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage });
+  if (s.hp > 0) return false;
+  s.hp = 0;
+  const at = middleOf(s);
+  const inside = contents(sim, s);
+  removePiece(sim, s, true);
+  for (const { item, n, wear } of inside) spill(sim, s.area, at.x, at.y, item, n, undefined, wear);
+  return true;
+}
+
+/** Whether nobody that it would stop is inside it. Uses the same square as `canStand`, or a body at the edge could not move any more. */
+function empty(sim: Sim, s: Structure): boolean {
+  const { x0, y0, x1, y1 } = coveredBy(s);
+  const outside = (b: Point, r: number) => b.x + r < x0 - 0.01 || b.x - r > x1 + 0.01 || b.y + r < y0 - 0.01 || b.y - r > y1 + 0.01;
+  const { player: p, kept } = sim.state;
+  return (p.area !== s.area || STRUCTURES[s.kind].blocks !== 'all' || outside(p, PLAYER.radius)) && kept.every((k) => k.area !== s.area || outside(k, KEPT[k.type].radius));
+}
+
+/** Makes a finished piece stand in the way, as soon as nobody is inside it. Whoever is there is neither pushed nor shut in: they walk out first. */
+export function settlePiece(sim: Sim, s: Structure): void {
+  if (s.solid || !s.done || STRUCTURES[s.kind].blocks === 'none' || !empty(sim, s)) return;
+  s.solid = true;
+  sim.base.refresh();
+  const a = sim.areaOf(s.area);
+  const tiles = new Set(tilesOf(a, coveredBy(s)));
+  const inside = (at: Point) => tiles.has(Math.floor(at.y) * a.w + Math.floor(at.x));
+  // Nobody goes on walking toward a way that is shut now.
+  for (const k of sim.state.kept) {
+    if (k.area !== s.area || !k.route.some(inside)) continue;
+    k.route = [];
+    k.plan = 0;
+  }
+  if (STRUCTURES[s.kind].blocks === 'all') for (const d of sim.state.drops) if (d.area === s.area && inside(d)) Object.assign(d, beside(sim, a, s));
+}
+
+/** The free place around a piece that is nearest to the player, for what would otherwise lie under it. */
+function beside(sim: Sim, a: Area, s: Structure): Point {
+  const p = sim.state.player;
+  const { x0, y0, x1, y1 } = coveredBy(s);
+  const h = heightAt(a, x0, y0);
+  let best = { x: p.x, y: p.y };
+  let least = Infinity;
+  for (let y = y0 - 1; y <= y1; y++) {
+    for (let x = x0 - 1; x <= x1; x++) {
+      const at = { x: x + 0.5, y: y + 0.5 };
+      const d = Math.hypot(at.x - p.x, at.y - p.y);
+      if (d >= least || !canStand(sim, a, at.x, at.y, 0.15, h)) continue;
+      least = d;
+      best = at;
+    }
+  }
+  return best;
+}
+
+/** Whether a trap would still hurt someone. Its last bit of health is what is left to repair. */
+export const armed = (s: Structure): boolean => s.hp > 1;
+
+function spring(sim: Sim, s: Structure, k: Kept): void {
+  const at = middleOf(s);
+  const v = Math.hypot(k.vx, k.vy);
+  // Back the way it came, or off the spikes if it stood still.
+  const out = v > 0.2 ? { x: -k.vx / v, y: -k.vy / v } : { x: k.x - at.x, y: k.y - at.y };
+  const d = Math.hypot(out.x, out.y) || 1;
+  s.hp = Math.max(1, s.hp - STRUCTURES[s.kind].hp / SPIKES.uses);
+  s.ready = sim.state.tick + seconds(SPIKES.rearm);
+  sim.emit({ type: 'sprung', id: s.id, ...at });
+  hurtKept(sim, k, SPIKES.damage, out.x / d, out.y / d);
+}
+
+/** Everything that structures do by themselves. Works from the clock alone, so it comes to the same after time was skipped. */
+export function stepStructures(sim: Sim): void {
+  const { tick, structures, player, kept } = sim.state;
+  for (const s of structures) {
+    if (!s.done) continue;
+    const here = s.area === player.area;
+    if (here && !s.solid) settlePiece(sim, s);
+    if (s.kind === 'collector') {
+      const passed = (tick - s.since!) / TICK_RATE;
+      s.water = Math.min(COLLECTOR.holds, s.water! + passed / (raining(sim) ? COLLECTOR.inRain : COLLECTOR.every));
+      s.since = tick;
+    } else if (s.kind === 'snare') {
+      while (!s.caught && tick >= s.next!) {
+        if (sim.rng.chance(SNARE.chance)) s.caught = true;
+        else s.next! += seconds(SNARE.every);
+      }
+    } else if (s.kind === 'spikeTrap' && here && armed(s) && tick >= (s.ready ?? 0)) {
+      const k = kept.find((o) => o.area === s.area && o.mode !== 'down' && gapTo(s, o) === 0);
+      if (k) spring(sim, s, k);
+    }
+  }
+  if (tick >= sim.base.due) sim.base.refresh();
+}

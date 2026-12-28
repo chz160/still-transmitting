@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { ITEM_IDS } from '../../src/data/items.ts';
+import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { hurtStructure } from '../../src/sim/systems/structures.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
+import { bare, camp } from '../helpers/build.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes', number>;
@@ -77,12 +80,53 @@ it('keeps simulation time per tick inside the budget in a full raid', () => {
   expect(searches).toBeGreaterThan(RUNS * 1000);
 });
 
+it.each(['shut', 'broken open'])('keeps simulation time per tick inside the budget in a raid on a base of sixty pieces that is %s', (how) => {
+  let fighting = 0;
+  let pieces = 0;
+  let inside = 0;
+  measure(`raid on a base, ${how}`, () => {
+    const sim = bare(newGame({ seed: 3, peaceful: true }));
+    const s = sim.state;
+    const p = s.player;
+    const base = camp(sim, 23, 14);
+    pieces = base.length;
+    // Shut, no search for the player ever arrives, which is the dearest kind. Open, everyone comes in through one gap, at the foot of a ramp.
+    if (how !== 'shut') for (const b of base) if (b.y === 20 && (b.x === 27 || b.x === 28)) hurtStructure(sim, b, 999);
+    const next = scriptedInputs(3);
+    let n = 0;
+    const each = () => {
+      p.hp = 100;
+      if (s.kept.some((k) => k.mode === 'charge' || k.mode === 'strike')) fighting++;
+      s.kept = s.kept.filter((k) => k.mode !== 'down' && !(k.mode === 'flee' && k.t > 2));
+      for (; s.kept.length < RAID.length; n++) spawnKept(sim, RAID[n % RAID.length]!, 14.5 + (n % 5) * 4, 24.5 + (n % 3)).mode = 'circle';
+      inside += s.kept.filter((k) => Math.abs(k.x - 23.5) < 6 && Math.abs(k.y - 14.5) < 6).length;
+      // In the middle of the base, then outside, so that everyone has to find the way anew.
+      if (s.tick % 150 === 0) Object.assign(p, s.tick % 600 ? { x: 22.5, y: 12.5 } : { x: 23.5, y: 26.5 });
+    };
+    return { sim, next, each };
+  });
+  console.log(`base of ${pieces}: attacks under way in ${((100 * fighting) / (RUNS * TICKS)).toFixed(0)}% of ticks`);
+  console.log(`${(inside / RUNS / TICKS).toFixed(2)} of them inside on average`);
+  expect(pieces).toBeGreaterThanOrEqual(60);
+  if (how === 'shut') expect(inside).toBe(0);
+  else expect(inside).toBeGreaterThan(RUNS * TICKS);
+});
+
 it('keeps the save inside the budget when everything on the map has changed', () => {
   const sim = newGame({ seed: 4 });
   for (const n of sim.area.nodes) Object.assign(sim.nodeChange('test', n.tile), { hp: 12.345678, back: 1e6 });
   for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789);
   for (let i = 0; i < 200; i++) spill(sim, 'test', 28, 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
   for (const item of ITEM_IDS) sim.state.player.pack.push({ item, n: 1, wear: 123.456789 });
+  // Sixty pieces, and every box full of things that wear.
+  for (let i = 0; i < 60; i++) {
+    const kind = STRUCTURE_IDS[i % STRUCTURE_IDS.length]!;
+    sim.state.structures.push({
+      id: sim.id(), kind, area: 'test', x: 12 + (i % 12) * 2, y: 14 + Math.floor(i / 12) * 3, rot: 1, put: { ...STRUCTURES[kind].cost }, done: true, hp: 33.333333333, solid: true,
+      burns: 123456, box: Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 })), hung: [123456, 123456, 123456], water: 3.123456789, since: 123456, next: 123456, ready: 123456,
+    });
+  }
+  sim.base.refresh();
   for (let i = 0; i < 30; i++) sim.step(idleInput());
   const bytes = new TextEncoder().encode(JSON.stringify(sim.state)).length;
   console.log(`save: ${(bytes / 1024).toFixed(0)} KB with ${sim.area.nodes.length} nodes changed`);

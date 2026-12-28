@@ -3,6 +3,7 @@ import { RECIPES } from '../../data/recipes.ts';
 import { has, move, overflow, remove } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Command, Input } from '../types.ts';
+import { dismantle, isKind, place, transfer } from './build.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
 
@@ -35,6 +36,18 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'craft':
       if (Object.hasOwn(RECIPES, c.recipe)) craft(sim, c.recipe);
+      break;
+    case 'place':
+      if (isKind(c.kind)) place(sim, c.kind, c.x, c.y, c.rot);
+      break;
+    case 'dismantle':
+      dismantle(sim, c.id);
+      break;
+    case 'stash':
+      transfer(sim, c.id, c.from, c.n, 'in');
+      break;
+    case 'fetch':
+      transfer(sim, c.id, c.from, c.n, 'out');
       break;
   }
 }

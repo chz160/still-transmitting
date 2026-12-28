@@ -17,13 +17,14 @@ const REPEAT = 1500;
 /** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
 const MESSAGE_ROOM = 118;
 
-const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water' };
+const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box' };
 
 const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
-const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water' };
+const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full' };
+const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
 /** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
 const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {
@@ -110,7 +111,7 @@ export class Hud {
     const p = sim.state.player;
     const verb = target?.verb ?? 'none';
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
-    const dim = target?.obstacle ? REFUSALS[target.obstacle].toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
     if (verb + dim !== this.face) {
       this.face = verb + dim;
       this.main.dataset.verb = verb;
@@ -216,17 +217,19 @@ export class Hud {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
-      if (e.type === 'refused') this.refuse(e.why);
+      if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'playerHurt') this.hurtLevel = 1;
     }
-    this.refused.now = events.find((e) => e.type === 'refused')?.why ?? '';
+    const last = events.find((e) => e.type === 'refused');
+    this.refused.now = last ? refusal(last.why, last.item) : '';
   }
 
-  private refuse(why: Obstacle): void {
+  private refuse(cause: Obstacle, item?: ItemId): void {
+    const why = refusal(cause, item);
     const now = performance.now();
     if (why === this.refused.now || (why === this.refused.why && now - this.refused.at < REPEAT)) return;
     this.refused = { now: why, why, at: now };
-    this.toast(REFUSALS[why]);
+    this.toast(why);
   }
 
   toast(text: string): void {

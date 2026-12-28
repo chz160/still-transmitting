@@ -19,6 +19,7 @@ import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
+import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y } from './terrain.ts';
 
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
@@ -89,6 +90,7 @@ export class Engine {
   private plain = blockMaterial('none');
   private figures = blockMaterial('figure');
   private props = new PropsView(this.mat);
+  readonly structures = new StructuresView(this.mat);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
   private kept = new Map<number, KeptView>();
@@ -119,7 +121,7 @@ export class Engine {
   };
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.scene.add(this.terrain.group, this.props.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group);
+    this.scene.add(this.terrain.group, this.props.group, this.structures.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group);
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.03;
@@ -218,6 +220,7 @@ export class Engine {
       list.clear();
     }
     this.terrain.clear();
+    this.structures.reset();
     this.own.radius = 0;
     this.steady.reset();
     this.dirty = this.stale = true;
@@ -291,6 +294,25 @@ export class Engine {
           if (NODES[e.kind].harvest !== 'chop') this.nudge(e.dx, e.dy, e.kind === 'boulder' ? 0.14 : 0.05);
           this.dirty = true;
           break;
+        case 'worked':
+          this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
+          if (e.done) this.nudge(0, 0.5, 0.12);
+          break;
+        // The grass under it goes, and comes back.
+        case 'placed':
+          this.dirty = true;
+          break;
+        case 'pieceGone':
+          this.dirty = true;
+          this.chips(e.x, y(e.x, e.y) + 0.6, e.y, CHIPS, e.broken ? 30 : 12);
+          break;
+        case 'pieceHit':
+          this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, CHIPS, 9);
+          this.nudge(e.dx, e.dy, 0.1);
+          break;
+        case 'sprung':
+          this.chips(e.x, y(e.x, e.y) + 0.3, e.y, CHIPS, 10);
+          break;
         case 'keptHit':
           this.kept.get(e.id)!.pose.hurt = 0;
           this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: [0x7df0c8, 0xb9c8b4, 0x55665a] });
@@ -312,6 +334,10 @@ export class Engine {
         default:
       }
     }
+  }
+
+  private chips(x: number, y: number, z: number, colors: number[], n: number): void {
+    this.particles.burst(x, y, z, { n, speed: 1.8, up: 2.6, size: 0.08, colors });
   }
 
   private nudge(dx: number, dy: number, by: number): void {
@@ -373,6 +399,7 @@ export class Engine {
     this.view.leanZ = -Math.cos(this.env.sunTurn) * lean;
     this.props.cull(this.view);
     this.props.animate(dt, this.land);
+    this.structures.update(sim, this.view, this.time);
     this.particles.update(dt);
     this.placeMarker(target, dt);
     this.light(at, dt);
@@ -555,7 +582,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill') around = this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill') around = 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 
@@ -568,5 +595,7 @@ export class Engine {
 }
 
 const tint = new Color();
+const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
+const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
 const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });

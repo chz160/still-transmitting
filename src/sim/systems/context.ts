@@ -1,14 +1,17 @@
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
+import { BUILD } from '../../data/structures.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
 import { count, fits, has } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Aim, Drop, Kept, Obstacle, Player } from '../types.ts';
+import type { Aim, Drop, Kept, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
 import { G, heightAt, type Area } from '../world/area.ts';
+import { jobAt } from './build.ts';
 import { canHit } from './keptMove.ts';
 import { inSight } from './light.ts';
+import { middleOf, nearestPoint } from './structures.ts';
 
 interface Common {
   x: number;
@@ -19,22 +22,26 @@ interface Common {
   noted?: true;
 }
 export type Target = Common &
-  ({ verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill' });
+  ({ verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill' } | { verb: WorkVerb; piece: Structure; item?: ItemId });
 
 /**
  * Lower goes first (GAME_DESIGN section 4). `job` is work already begun: only a threat interrupts it. Story and building have their place
  * here before they exist. `landing` is a loose item that cannot be taken for another moment: it holds the button, or a thumb that stays down
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
  * press is for the next one. Water comes after everything that can be used up, because it never is: before the reeds beside it, a held thumb
- * would never get to them. Things that cannot be done come last.
+ * would never get to them. Things that cannot be done come last. `tend` is what can
+ * wait, such as more wood for a fire that burns well.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, open: 6, build: 7, harvest: 8, water: 9, obstacle: 10 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, open: 6, build: 7, harvest: 8, tend: 9, water: 10, obstacle: 11 };
+
+/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire. */
+const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store']);
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
 
-/** Everything that the button can be for. A new kind of target (structure, fire, door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, looseItems, nodes, water];
+/** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
+const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, looseItems, pieces, nodes, water];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -64,6 +71,7 @@ export function aimAt(t: Target | null): Aim | null {
   if (!t) return null;
   if (t.verb === 'attack') return { on: 'kept', id: t.foe.id };
   if (t.verb === 'fill') return { on: 'water', id: 0 };
+  if ('piece' in t) return { on: 'piece', id: t.piece.id };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
 }
 
@@ -83,6 +91,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
     if (p.striking && rank > RANK.noted) return;
+    if (p.pressed && DELIBERATE.has(target.verb) && (target.verb === 'store' || p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
     const score = first * 100 + dist + off * TARGET.facing - (kept ? TARGET.keep : 0);
@@ -138,7 +147,7 @@ function looseItems(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
-    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim.area, p, drop)) continue;
+    if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, drop)) continue;
     const full = noRoom(p, drop);
     offer(drop.wanted ? RANK.noted : drop.delay > 0 ? RANK.landing : RANK.pickup, d, d - PICKUP.buttonRadius, {
       verb: 'pickup', x: drop.x, y: drop.y, drop, ...(full ? { obstacle: 'bagFull' } : drop.wanted && { noted: true }),
@@ -162,12 +171,29 @@ function nodes(sim: Sim, offer: Offer): void {
       if (!n) continue;
       const def = NODES[n.kind];
       const d = Math.hypot(n.x - p.x, n.y - p.y) - def.radius;
-      if (d > HARVEST.reach + TARGET.linger || !inArmsWay(a, p, n)) continue;
+      if (d > HARVEST.reach + TARGET.linger || !inArmsWay(sim, a, p, n)) continue;
       const bare = def.harvest === 'mine' && !bestTool(p, 'mine').power;
       offer(def.harvest === 'open' ? RANK.open : RANK.harvest, d, d - HARVEST.reach, {
         verb: def.harvest, x: n.x, y: n.y, node: n.tile, kind: n.kind, ...(bare && { obstacle: 'noPick' }),
       });
     }
+  }
+}
+
+/** Whatever can be done at things that are built, or still have to be. */
+function pieces(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  for (const s of sim.state.structures) {
+    if (s.area !== p.area) continue;
+    const at = nearestPoint(s, p);
+    const d = Math.hypot(at.x - p.x, at.y - p.y);
+    if (d > BUILD.reach + TARGET.linger || !inArmsWay(sim, sim.area, p, at, s)) continue;
+    const job = jobAt(sim, s);
+    if (!job) continue;
+    const { verb, item, obstacle, idle } = job;
+    offer(idle ? RANK.tend : verb === 'build' || verb === 'repair' ? RANK.build : RANK.open, d, d - BUILD.reach, {
+      verb, ...middleOf(s), piece: s, ...(item && { item }), ...(obstacle && { obstacle }),
+    });
   }
 }
 
@@ -184,7 +210,7 @@ function water(sim: Sim, offer: Offer): void {
       const d = Math.hypot(x - p.x, y - p.y);
       // A little way in from the bank, which is where the hands go.
       const at = { x: Math.max(tx + 0.3, Math.min(tx + 0.7, x)), y: Math.max(ty + 0.3, Math.min(ty + 0.7, y)), d };
-      if ((!best || d < best.d) && inArmsWay(a, p, at)) best = at;
+      if ((!best || d < best.d) && inArmsWay(sim, a, p, at)) best = at;
     }
   }
   if (!best) return;
@@ -208,23 +234,29 @@ function along(a: Area, from: Point, to: Point, ok: (x: number, y: number, rise:
 
 const wallAt = (a: Area, x: number, y: number) => a.ground[Math.floor(y) * a.w + Math.floor(x)] === G.wall;
 
-/** Whether the player could put a hand on it: up to a waist-high ledge, but not a taller one, and not through a wall. */
-function inArmsWay(a: Area, from: Point, to: Point): boolean {
+/** Whether a wall or something else that was built tall stands at a point. */
+function hidden(sim: Sim, a: Area, x: number, y: number, own?: Structure): boolean {
+  const tile = Math.floor(y) * a.w + Math.floor(x);
+  return sim.base.tall(a, tile) && sim.base.at(a, tile) !== own;
+}
+
+/** Whether the player could put a hand on it: up to a waist-high ledge, but not a taller one, and not through a wall. `own` is the piece that it is about. */
+function inArmsWay(sim: Sim, a: Area, from: Point, to: Point, own?: Structure): boolean {
   const start = heightAt(a, Math.floor(from.x), Math.floor(from.y));
   let h = start;
-  return along(a, from, to, (x, y, rise) => Math.abs((h += rise) - start) <= HARVEST.rise && !wallAt(a, x, y));
+  return along(a, from, to, (x, y, rise) => Math.abs((h += rise) - start) <= HARVEST.rise && !wallAt(a, x, y) && !hidden(sim, a, x, y, own));
 }
 
 /** Whether something that lies there could be picked up from where the player stands. */
 export function atHand(sim: Sim, x: number, y: number): boolean {
   const p = sim.state.player;
-  return Math.hypot(x - p.x, y - p.y) < PICKUP.buttonRadius && inArmsWay(sim.area, p, { x, y });
+  return Math.hypot(x - p.x, y - p.y) < PICKUP.buttonRadius && inArmsWay(sim, sim.area, p, { x, y });
 }
 
 /** Whether an arrow would get there. The rules are those of `stepArrows`: it clears a small rise, any drop, and nothing solid. */
 function canShoot(sim: Sim, a: Area, from: Point, to: Point): boolean {
   return along(a, from, to, (x, y, rise) => {
     const n = sim.nodeOn(a, Math.floor(y) * a.w + Math.floor(x));
-    return rise <= 2 && !wallAt(a, x, y) && !(n && Math.hypot(n.x - x, n.y - y) < NODES[n.kind].radius);
+    return rise <= 2 && !wallAt(a, x, y) && !hidden(sim, a, x, y) && !(n && Math.hypot(n.x - x, n.y - y) < NODES[n.kind].radius);
   });
 }

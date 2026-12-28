@@ -45,6 +45,13 @@ bot ───────────────┘                            
   It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
+- **Structures** (`systems/structures.ts`, numbers in `data/structures.ts`) are plain records in `state.structures`; whatever runs in them is kept as ticks, so
+  skipping time needs no extra work. `sim.base` answers what stands on a tile and fills `sim.lamps` and `sim.stations`. It is rebuilt from the state: call
+  `sim.base.refresh()` after changing `state.structures` by hand. `canPlace` only reads and says yes or why not, for screens, bot and command alike.
+  `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `stash`, `fetch`. The event `openBox` asks for the screen of a box.
+  For attackers: `breakable` lists the pieces, `hurtStructure` does damage. For sleep: `shelterNear`.
+- **Who is walking matters**: `blockedTile`, `canStand` and `Paths` take `'player'` or `'kept'` (the default), because of gates. `Paths` numbers the patches of ground
+  that hang together, so a search for someone behind closed walls ends at once. Whatever opens or shuts a tile must call `sim.paths.changed`; structures and nodes do.
 - **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
   that two things about as near do not take turns.

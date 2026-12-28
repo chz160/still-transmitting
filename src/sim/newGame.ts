@@ -27,12 +27,13 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
       id: 1, area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, facing: -Math.PI / 2, vx: 0, vy: 0,
       name: 'Survivor', hp: PLAYER.maxHealth, stamina: PLAYER.maxStamina, rest: 9,
       needs: { thirst: NEEDS.full, warmth: WARMTH.day, hunger: NEEDS.full }, warned: { thirst: 0, warmth: 0, hunger: 0 },
-      act: null, aim: null, striking: false, dodge: null, dodgeCd: 0, grace: 0,
+      act: null, aim: null, striking: false, pressed: null, dodge: null, dodgeCd: 0, grace: 0,
       sinceHurt: 99, noise: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null,
     },
     kept: [],
     drops: [],
     arrows: [],
+    structures: [],
     nodes: {},
   };
   const sim = new Sim(state);
