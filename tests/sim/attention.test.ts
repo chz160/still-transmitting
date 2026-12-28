@@ -759,7 +759,7 @@ describe('a raid', () => {
     const { sim, events } = raid({
       each: (s) => {
         const all = s.state.kept.filter((k) => s.state.groups[k.group]?.raid && k.mode !== 'down');
-        if (beaten < 0 && all.length && s.state.attention.raid?.group && all.some((k) => k.mode === 'charge' || k.mode === 'wreck' || k.mode === 'strike')) {
+        if (beaten < 0 && all.length && s.state.attention.raid?.group && all.some((k) => ['charge', 'wreck', 'strike', 'sweep'].includes(k.mode))) {
           for (const k of all.slice(0, Math.ceil(all.length * 0.6))) hurtKept(s, k, 999, 1, 0);
           beaten = dayTime(s);
           broke = s.events.some((e) => e.type === 'keptBreak');

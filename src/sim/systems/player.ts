@@ -56,7 +56,8 @@ export function stepPlayer(sim: Sim, input: Input): void {
     walk(sim, p, input);
     if (foe) stepIn(sim, p, foe, from);
   }
-  p.aim = aimAt(pickTarget(sim));
+  // A blow that has yet to land stays with the foe that it was begun for. An arrow goes wherever the bow points in the end.
+  if (p.act?.kind !== 'attack' || p.act.done || weaponStats(p.act.weapon).ranged) p.aim = aimAt(pickTarget(sim));
 }
 
 export function spend(p: Player, stamina: number): void {
@@ -205,6 +206,7 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.act = { kind: 'attack', t: 0, dur: w.swing * slow, done: false, weapon };
       // A blow at one that is down is no fight. It may go on until it lands.
       p.striking = t.foe.mode !== 'down';
+      p.aim = aimAt(t);
       spend(p, STAMINA.attack);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       return w.ranged ? null : t.foe;
@@ -247,13 +249,18 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
   return null;
 }
 
+/** Whether the blow that is on its way was begun for this one as it is now. Whoever stood then and has gone down since is not to be finished off by it. */
+const isMeant = (p: Player, foe: Foe): boolean =>
+  p.aim?.on === (isAnimal(foe) ? 'animal' : 'kept') && p.aim.id === foe.id && (foe.mode !== 'down' || foe.t > (p.act?.t ?? 0));
+
 /** Keeps a swing pointed at whoever it was meant for, and leads a moving target with the bow. Returns whom it has to come close to. */
 function trackFoe(sim: Sim, p: Player, ranged: boolean): Foe | null {
-  const t = pickTarget(sim);
-  if (t?.verb !== 'attack') return null;
-  const lead = ranged ? Math.hypot(t.x - p.x, t.y - p.y) / COMBAT.arrowSpeed : 0;
-  p.facing = Math.atan2(t.y + t.foe.vy * lead - p.y, t.x + t.foe.vx * lead - p.x);
-  return ranged ? null : t.foe;
+  const t = ranged ? pickTarget(sim) : null;
+  const foe = ranged ? t?.verb === 'attack' && t.foe : [...sim.state.kept, ...sim.state.animals].find((o) => o.area === p.area && isMeant(p, o));
+  if (!foe) return null;
+  const lead = ranged ? Math.hypot(foe.x - p.x, foe.y - p.y) / COMBAT.arrowSpeed : 0;
+  p.facing = Math.atan2(foe.y + foe.vy * lead - p.y, foe.x + foe.vx * lead - p.x);
+  return ranged ? null : foe;
 }
 
 /** Returns whom a blow that has yet to land is meant for, if it has to come close. */
@@ -288,7 +295,7 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
   }
   for (const k of [...sim.state.kept, ...sim.state.animals]) {
     // One that is down is only hit by a blow that is meant for it.
-    if (k.area !== p.area || (k.mode === 'down' && !(p.aim?.on === 'kept' && p.aim.id === k.id))) continue;
+    if (k.area !== p.area || (k.mode === 'down' && (isAnimal(k) || k.dead || !isMeant(p, k)))) continue;
     const dx = k.x - p.x;
     const dy = k.y - p.y;
     const d = Math.hypot(dx, dy);

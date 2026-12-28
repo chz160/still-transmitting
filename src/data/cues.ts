@@ -69,6 +69,7 @@ export const SOUND_CUES = {
   shoot: { mark: 'call' },
   windup: { mark: 'threat', far: true },
   heave: { mark: 'threat', far: true },
+  sweep: { mark: 'threat', far: true },
   gasp: { mark: 'threat', far: true },
   charge: { mark: 'threat' },
   slam: { mark: 'threat' },

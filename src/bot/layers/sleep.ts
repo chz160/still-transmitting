@@ -29,7 +29,8 @@ export const sleeping: Layer = {
     // Once it has turned back it does not think better of it because the way got shorter.
     m.homeBound = v.day;
     const at = middle(shelter);
-    const go = goNear(m, 'home', at, 3.5, 'goes home for the night', late);
+    // On its way round to the bed it may have to step back out of that. Without the wider circle it would turn round there again and again.
+    const go = goNear(m, 'home', at, m.errand?.key === `bed ${shelter.id}` ? 8 : 3.5, 'goes home for the night', late);
     if (go === false) return null;
     if (go) return go;
     const fire = m.memory.pieces().find((s) => s.kind === 'campfire' && s.done && Math.hypot(middle(s).x - at.x, middle(s).y - at.y) < 6);
@@ -47,6 +48,8 @@ function bed(m: Mind, shelter: Readonly<Structure>): Act | null {
   const { view: v } = m;
   const t = v.target;
   if (t?.verb === 'sleep' && t.obstacle === 'enemyNear') {
+    // That is not the fault of the bed. If the time counted, it would give the bed up and stand beside it for the rest of the night.
+    m.errand = null;
     // The button says that somebody is near. They go if one walks up to them, so it looks where the last sound came from.
     const h = v.heard.filter((o) => o.what !== 'snort' && o.what !== 'grunt').at(-1);
     const move = h && m.style.chases && m.view.me.hp > m.style.healBelow ? m.legs.toward('sound', h, 1) : null;

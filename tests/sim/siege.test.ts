@@ -236,7 +236,7 @@ describe('a Breaker that cannot have what it wants', () => {
     expect(held).toBeGreaterThan(BREAKER.patience - 1);
     standAt(sim, X - 12.5, Y + 0.5);
     Object.assign(k, { mode: 'circle', t: 0, until: 1 });
-    expect(until(sim, 15, () => k.mode === 'strike')).toBeGreaterThan(0);
+    expect(until(sim, 15, () => k.mode === 'strike' || k.mode === 'sweep')).toBeGreaterThan(0);
     expect(k.prey).toBe(0);
     // The player stays near enough for the fight to go on, but out of its way.
     run(sim, 2, () => ((sim.state.player.hp = 100), {}));

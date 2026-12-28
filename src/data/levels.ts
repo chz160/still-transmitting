@@ -10,7 +10,7 @@ export type Levelled = SoundName | Part | `play/${Instrument}` | `figure/${Figur
  * `LEVELS` to what the test in `tests/e2e/listen.spec.ts` says.
  */
 export const LOUD: Record<Levelled, number> = {
-  windup: -18, heave: -18, gasp: -18, charge: -19, slam: -18, surge: -18, snort: -18, gallop: -20.5, call: -20, prick: -20, radio: -20, lost: -20, crack: -20,
+  windup: -18, heave: -18, sweep: -18, gasp: -18, charge: -19, slam: -18, surge: -18, snort: -18, gallop: -20.5, call: -20, prick: -20, radio: -20, lost: -20, crack: -20,
   thud: -19.5, tones: -20, knock: -21.2, hit: -22, hurt: -20, alarm: -20, grunt: -20, scrape: -21, brush: -21, tread: -21, murmur: -21, snap: -22, flutter: -21,
   click: -21, forage: -28, patter: -28, chirp: -28, chop: -25.5, mine: -24, shoot: -26, splash: -28, swing: -28, dodge: -28, eat: -28, rustle: -28, open: -28,
   step: -32, pickup: -32, warn: -22, fizzle: -22, hum: -21, ping: -30, tap: -36, defeat: -19, 'step/sand': -32, 'step/shingle': -32, 'step/grass': -32,
@@ -26,7 +26,7 @@ export const LOUD: Record<Levelled, number> = {
 
 /** What it takes to get there. */
 export const LEVELS: Record<Levelled, number> = {
-  windup: 1.26, heave: 1.57, gasp: 2.23, charge: 0.832, slam: 1.29, surge: 1.61, snort: 2.2, gallop: 1.47, call: 2.12, prick: 1.31, radio: 2.65, lost: 1.3,
+  windup: 1.26, heave: 1.57, sweep: 1.28, gasp: 2.23, charge: 0.832, slam: 1.29, surge: 1.61, snort: 2.2, gallop: 1.47, call: 2.12, prick: 1.31, radio: 2.65, lost: 1.3,
   crack: 2.45, thud: 1.53, tones: 0.875, knock: 1.28, hit: 1.32, hurt: 1.58, alarm: 2.16, grunt: 1.7, scrape: 0.93, brush: 1.5, tread: 1.5, murmur: 2.49, snap: 1.71,
   flutter: 2.66, click: 3.53, forage: 1.85, patter: 0.921, chirp: 1.75, chop: 1.42, mine: 1.1, shoot: 1.13, splash: 1.26, swing: 1.82, dodge: 1.53, eat: 3.12,
   rustle: 1.09, open: 2.14, step: 2.54, pickup: 1.21, warn: 1.41, fizzle: 0.647, hum: 0.627, ping: 0.453, tap: 1.47, defeat: 0.87, 'step/sand': 1.28,

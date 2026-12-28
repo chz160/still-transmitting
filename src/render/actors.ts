@@ -5,6 +5,7 @@ import type { ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
+import { isWounded } from '../sim/systems/keptBrain.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
@@ -26,7 +27,9 @@ export function hitFlash(sinceHit: number): number {
   return sinceHit < 0.16 ? 1 - sinceHit / 0.16 : 0;
 }
 
+/** A raised arm glows red. A blow that has to be dodged glows in the colour of the Dodge button when it is lit. */
 const WINDUP_COLOR = 0x8a3a14;
+const SWEEP_COLOR = 0x9a7c26;
 
 /** One drawn person or animal, made of a mesh and its bones: smooths position and turning, and chooses the pose. */
 export class ActorView {
@@ -94,7 +97,7 @@ export class ActorView {
    * Brightens the figure just after a hit, or steadily while it winds up for one (0 to 1), and draws it as far as it is there. Each figure
    * needs its own material for this, made when it first needs one; the shader is shared.
    */
-  protected light(hitColor: number, windup = 0): void {
+  protected light(hitColor: number, windup = 0, windupColor = WINDUP_COLOR): void {
     const flash = hitFlash(this.pose.hurt);
     const { presence } = this;
     if (flash <= 0 && windup <= 0 && presence >= 1 && this.shape <= 0) {
@@ -103,7 +106,7 @@ export class ActorView {
     }
     this.lit ??= blockMaterial(this.cut);
     presenceOf(this.lit).set(presence, this.shape);
-    this.lit.emissive.setHex(flash > 0 ? hitColor : WINDUP_COLOR).multiplyScalar(flash > 0 ? flash : Math.max(0, Math.min(1, windup * 1.6)));
+    this.lit.emissive.setHex(flash > 0 ? hitColor : windupColor).multiplyScalar(flash > 0 ? flash : Math.max(0, Math.min(1, windup * 1.6)));
     this.figure.mesh.material = this.lit;
   }
 
@@ -201,13 +204,16 @@ export class PlayerView extends ActorView {
 }
 
 /** How far each of them bends, by what it is doing. */
-const CROUCH: Partial<Record<KeptMode, number>> = { circle: 0.75, charge: 0.5, recover: 0.9, hunt: 0.9, call: 0, wreck: 0.4 };
+const CROUCH: Partial<Record<KeptMode, number>> = { circle: 0.75, charge: 0.5, sweep: 0.5, recover: 0.9, hunt: 0.9, call: 0, wreck: 0.4 };
 
 /** How much of its fall a figure covers in a second. */
 const FALL = 2.4;
 
 /** The part of the swing that is shown after the blow has come down, over so many seconds. */
-const BLOW = { quick: { time: 0.4, from: 0.3, to: 0.7 }, heavy: { time: 1.05, from: 0.02, to: 1 } };
+const BLOW = { quick: { time: 0.4, from: 0.3, to: 0.7 }, heavy: { time: 1.05, from: 0.02, to: 1 }, sweep: { time: 1.2, from: 0.02, to: 1 } };
+
+/** Seconds until one that was hurt badly limps, and until it no longer does. */
+const LIMP = 0.4;
 
 const keptGeometry = new Map<Outfit, BufferGeometry>();
 
@@ -216,6 +222,8 @@ export class KeptView extends ActorView {
   /** How far the view is opened onto this one, in figure sizes. Grows while it winds up, because that is the player's cue to dodge, and after a hit. */
   open = 0;
   private readonly size: number;
+  /** Its last blow was one all round. What it did before does not show from how it stands afterwards. */
+  private swept = false;
 
   constructor(public readonly type: KeptType, material: Material, id = 0) {
     const outfit = outfitOf(type, id);
@@ -234,14 +242,18 @@ export class KeptView extends ActorView {
     const def = KEPT[k.type];
     const p = sim.state.player;
     o.heavy = this.type === 'breaker';
-    o.windup = k.mode === 'strike' ? k.t / def.windup : -1;
+    const raised = k.mode === 'strike' || k.mode === 'sweep';
+    if (raised) this.swept = k.mode === 'sweep';
+    o.windup = raised ? k.t / (this.swept && def.sweep ? def.sweep : def).windup : -1;
+    o.low = this.swept;
+    o.limp = Math.max(0, Math.min(1, o.limp + (isWounded(k) && k.mode !== 'down' ? dt : -dt) / LIMP));
     // A little less for one that was hit than for one that strikes, who comes first if there are too many.
-    const wide = this.size * (k.mode === 'strike' ? 1 : k.mode !== 'down' && o.hurt < SIGHT.struck ? 0.9 : 0);
+    const wide = this.size * (raised ? 1 : k.mode !== 'down' && o.hurt < SIGHT.struck ? 0.9 : 0);
     // Quick to open, slower to close, so that the trees do not flicker between two blows.
     this.open = this.open < wide ? Math.min(wide, this.open + this.size * dt * 10) : Math.max(wide, this.open - this.size * dt * 2.5);
-    const blow = o.heavy ? BLOW.heavy : BLOW.quick;
+    const blow = this.swept ? BLOW.sweep : o.heavy ? BLOW.heavy : BLOW.quick;
     o.swing = k.mode === 'recover' && k.t < blow.time ? blow.from + (k.t / blow.time) * (blow.to - blow.from) : -1;
-    o.swingKind = o.heavy ? 'slam' : 'slash';
+    o.swingKind = this.swept ? 'sweep' : o.heavy ? 'slam' : 'slash';
     // It only ever goes down. The clock tells how far it had come before this view was made; later on it stands still for one that is
     // dragged, and starts again for one that dies.
     o.down = k.mode === 'down' ? Math.min(1, Math.max(o.down + dt * FALL, k.t * FALL)) : 0;
@@ -252,6 +264,6 @@ export class KeptView extends ActorView {
     // The blind do not look at anyone.
     o.look = def.blind || k.mode === 'flee' || k.mode === 'down' || k.mode === 'drag' ? 0 : Math.max(-1.1, Math.min(1.1, turn));
     this.act();
-    this.light(0xa9b8ad, o.windup);
+    this.light(0xa9b8ad, o.windup, this.swept ? SWEEP_COLOR : WINDUP_COLOR);
   }
 }

@@ -83,6 +83,13 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     // It catches three times on the way up.
     for (const at of [0.16, 0.36, 0.56]) v.noise('bandpass', 3300, 3000, 3, 0.07, 0.8, at, 0.003);
   },
+  /** The same tool dragged round low over the ground: two scrapes that rise and come faster. Nothing else that threatens says it twice. */
+  sweep: (v) => {
+    v.noise('bandpass', 700, 1300, 3, 0.2, 0.6, 0, 0.07);
+    v.tone('square', 520, 700, 0.2, 0.12, 0, 0.07);
+    v.noise('bandpass', 1100, 3000, 3, 0.26, 0.5, 0.42, 0.18);
+    v.tone('square', 700, 1500, 0.26, 0.16, 0.42, 0.18);
+  },
   slam: (v) => {
     v.tone('sine', 120, 34, 0.32, 0.35);
     v.noise('bandpass', 1100, 500, 0.6, 0.1, 0.8);
