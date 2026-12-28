@@ -65,6 +65,41 @@ test('a raised arm lights the dodge button, and an opening lights the attack but
   await expect(attack).toHaveClass(/now/);
 });
 
+test('a blow that only a dodge avoids lights the dodge button in a way of its own, for either hand, and hides no other button', async ({ page }) => {
+  await duel(page);
+  const dodge = page.getByRole('button', { name: 'Dodge' });
+  const attack = page.locator('[data-b=action]');
+  await pose(page, 'strike', 0.3, 1.8);
+  await expect(dodge).toHaveClass(/now/);
+  await expect(dodge).not.toHaveClass(/must/);
+  for (const lefty of [false, true]) {
+    await page.evaluate((on) => {
+      const g = (window as any).__game;
+      g.hud.root.classList.toggle('lefty', on);
+      g.foe0.type = 'breaker';
+    }, lefty);
+    await pose(page, 'sweep', 0.4, 1.8);
+    await expect(dodge).toHaveClass(/now/);
+    await expect(dodge).toHaveClass(/must/);
+    const at = (await dodge.boundingBox())!;
+    expect(at.x + at.width / 2 < 457, `on the left: ${lefty}`).toBe(lefty);
+    expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(48);
+    // The ring around it takes no presses from its neighbours, not even where it is widest.
+    const other = (await attack.boundingBox())!;
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('data-b'), [lefty ? other.x + other.width - 4 : other.x + 4, other.y + other.height / 2]);
+    expect(hit).toBe('action');
+    const ring = await dodge.evaluate((el) => {
+      const { content, pointerEvents, borderTopWidth } = getComputedStyle(el, '::after');
+      return { content, pointerEvents, wide: parseFloat(borderTopWidth) };
+    });
+    expect(ring).toEqual({ content: '""', pointerEvents: 'none', wide: 4 });
+    // Nobody is told to do what would not work.
+    await page.evaluate(() => Object.assign((window as any).__game.sim.state.player, { dodgeCd: 0.5 }));
+    await expect(dodge).not.toHaveClass(/must/);
+    await page.evaluate(() => Object.assign((window as any).__game.sim.state.player, { dodgeCd: 0 }));
+  }
+});
+
 test('the dodge button does not ask for a dodge that would be ignored', async ({ page }) => {
   await duel(page);
   const dodge = page.getByRole('button', { name: 'Dodge' });

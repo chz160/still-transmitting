@@ -41,6 +41,11 @@ export interface Input {
   dodge: boolean;
   quick: boolean;
   commands: Command[];
+  /**
+   * Where the camera stands around the player, in radians, as in `render/direction.ts`. Left out if the picture is not as wide as that of a phone held sideways.
+   * Only for those who watch: they want to be seen.
+   */
+  view?: number;
 }
 
 export const idleInput = (): Input => ({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
@@ -176,6 +181,7 @@ export type KeptMode =
   | 'circle' // in a fight, waiting for an opening
   | 'charge' // running in; may be a feint
   | 'strike' // wind-up and hit
+  | 'sweep' // the same for a blow all round, which only a dodge avoids
   | 'recover' // open to a counter
   | 'evade' // hopping back out of reach
   | 'stagger' // was just hit
@@ -447,8 +453,9 @@ export type SimEvent =
   | { type: 'sprung'; id: number; x: number; y: number }
   | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean; trap?: true }
   | { type: 'keptSpot'; id: number; x: number; y: number }
-  | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number }
-  | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean }
+  /** `sweep`: this one has to be dodged. */
+  | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number; sweep?: true }
+  | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean; sweep?: true }
   | { type: 'keptFlee'; id: number; x: number; y: number }
   /** Running in. Real or not: nothing here says which. */
   | { type: 'keptCharge'; id: number; x: number; y: number }

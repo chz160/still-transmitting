@@ -317,6 +317,7 @@ Small choices made without asking. Newest last.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
   new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
 - **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
+- **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
 - **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
   At 120 Hz every second one makes exactly 60. At 90 Hz there is no even way to 60: two of three would come 11 and 22 ms apart in turn, which the eye sees as stutter. So it is every
   second one, 45 a second, and at 144 Hz every third, 48. The least comes out just above 60: 36 at 72 Hz, 37.5 at 75. Drawing all 90 would be smoother, but it is half as much again as the cap allows. Whoever wants that has the switch.
@@ -342,3 +343,17 @@ Small choices made without asking. Newest last.
 - **A thumb that was told why something cannot be done shoots only at an animal that the player looks at**, until it is lifted. Not only while the thing is still in front of them: wood may
   come to hand meanwhile, and a fire needs a press of its own even then.
 - **The tighter layout of the small pages also goes by width**: up to 660 px wide the lines and buttons of the backup pages wrap, and at 640x360 they no longer fitted.
+- **Watchers take twice as long by day, but only in the watch stage (#67).** Before, it took 21 s until the first one came in, by day and by night. Now it is 40 s by day. From the scout stage on, and in the dark, it is as it
+  was, so that watching longer does not keep a player safe from Kept that have come for more. Somebody who takes no notice at all gets into as many fights in a day as before.
+- **How the picture is turned is part of `Input` (`view`).** The picture of a phone reaches 10 m to the sides, but only 7 m up and down. A Watcher that does not know how it is turned can only use what is in the picture from all four sides, and that was
+  used up. It is left out on a screen less than twice as wide as high, where they keep to the old ring. It changes nothing but where they stand to stare, and is not saved.
+- **Watchers keep clear of the controls (`COVERED` in `src/data/tuning.ts`).** The sides of the picture are also where the thumbs, bars and buttons are, and one that stands behind the bag button is not seen. The list covers both hands and every screen from 740x360 to
+  915x412, so that the sim need not know the layout. That leaves some free places unused on a large phone, and it means that they mostly stand to the right in the picture or above and below the player: at the left, the bars, the clock and
+  the needs leave no gap above the stick. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
+  because nobody sees it there.
+- **The blow that has to be dodged belongs to the Breaker.** The Watcher is everybody's first enemy, and its blow stays the one that a step aside avoids. The Breaker is slow, comes later, and comes with every raid. It follows the player's feet, which is the reason
+  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two. One that a ledge or trunk stops short can still be hit.
+- **It glows in the colour of the lit Dodge button**, and a ring closes in on the button. That is how a new player finds out, together with the pose. There is no page that explains it.
+- **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
+  whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
+- **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.

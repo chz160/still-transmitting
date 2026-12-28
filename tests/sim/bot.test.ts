@@ -32,7 +32,7 @@ import { run } from '../helpers/inputs.ts';
 
 /** All the small sounds that the game makes. */
 const EARS = () => [new Signs(), new AnimalSigns()];
-const FRAME = Object.keys(idleInput()).sort();
+const FRAME = [...Object.keys(idleInput()), 'view'].sort();
 
 /** Lets some of the layers play, in this order. */
 function letPlay(sim: Sim, layers: readonly Layer[], seconds: number, { style = 'careful' as StyleId, done = (() => false) as () => boolean, mind = new Mind({ seed: 1, style }) } = {}): { m: Mind; inputs: Input[] } {
@@ -64,7 +64,7 @@ describe('the bot has the same means as a person', () => {
         const before = hashState(sim.state);
         const input = bot.think(sim);
         if (hashState(sim.state) !== before) expect.fail(`${bot.doing.why} changed the state at tick ${sim.state.tick}`);
-        // Nothing but what a stick, three buttons and the pages of the bag can send.
+        // Nothing but what a stick, three buttons and the pages of the bag can send, and how the picture is turned.
         expect(Object.keys(input).sort()).toEqual(FRAME);
         expect(Math.hypot(input.move.x, input.move.y)).toBeLessThanOrEqual(1 + 1e-9);
         expect(JSON.parse(JSON.stringify(input))).toEqual(input);
@@ -235,6 +235,34 @@ describe('each layer on its own', () => {
     const { m } = letPlay(sim, [goals], 200, { done: () => up('campfire') && up('shelter') });
     expect([up('campfire'), up('shelter')]).toEqual([true, true]);
     for (const s of sim.state.structures) expect(Math.hypot(s.x - m.camp!.x, s.y - m.camp!.y)).toBeLessThan(10);
+  });
+
+  it('goes round what stands between it and its bed, although that leads away from home for a few steps', () => {
+    const sim = field(TIME.nightStarts + 5);
+    raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
+    for (let x = -2; x <= 3; x++) raise(sim, 'wall', FIELD.x + x, FIELD.y - 1);
+    standAt(sim, FIELD.x + 0.5, FIELD.y + 0.6);
+    let slept = false;
+    letPlay(sim, [sleeping], 30, { done: () => (slept ||= sim.events.some((e) => e.type === 'woke')) });
+    expect(slept).toBe(true);
+  });
+
+  it('does not give up its bed because somebody kept it awake for a while', () => {
+    const sim = field(TIME.nightStarts + 5);
+    raise(sim, 'shelter', FIELD.x + 1, FIELD.y - 3);
+    const k = spawnKept(sim, 'watcher', FIELD.x + 9, FIELD.y);
+    const { x, y } = k;
+    const NEAR = 3 * BOT.fumbles * TICK_RATE;
+    let [near, slept] = [0, false];
+    letPlay(sim, [sleeping], 30, { done: () => {
+      // It stands there for longer than anything may take that goes wrong. Then it is gone, and the bot has walked a few steps after it.
+      if (++near < NEAR) Object.assign(k, { x, y, prevX: x, prevY: y, mode: 'watch', bold: 0 });
+      else sim.state.kept = [];
+      if (near === NEAR) standAt(sim, FIELD.x + 4.5, FIELD.y + 0.5);
+      return (slept ||= sim.events.some((e) => e.type === 'woke'));
+    } });
+    expect(near).toBeGreaterThan(NEAR);
+    expect(slept).toBe(true);
   });
 
   it('goes home before dark, feeds the fire and sleeps until dawn', () => {
@@ -422,6 +450,8 @@ describe('animals', () => {
   it('lives where the boars are without being charged, unless it is careless', () => {
     const day = (seed: number, style: StyleId) => play({ seed, days: 1, style, ears: EARS(), each: (sim) => {
       if (sim.state.tick > 0) return;
+      // This is about boars. In one night of eight a Watcher keeps the careful bot from its bed, and has done so for as long as there were both.
+      sim.state.visits = null;
       // It lands near one of the four, and not on the coast.
       const boar = sim.state.animals.filter((an) => an.kind === 'boar')[seed % 4]!;
       const at = sim.paths.find(sim.area, boar, sim.area.spawn, { limit: 60000 })![14]!;
@@ -599,6 +629,9 @@ describe('what counts as a broken game', () => {
       if (sim.state.tick === 0) {
         sim.state.player.pack = [{ item: 'berries', n: 5 }];
         sim.state.player.needs.hunger = 60;
+        // Nobody comes: whoever fights at the last moment has another reason than hunger to give.
+        sim.state.visits = null;
+        sim.state.kept = [];
       }
       Object.assign(input, idleInput());
     }],

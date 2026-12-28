@@ -22,7 +22,8 @@ bot ───────────────┘                            
 ```
 
 - **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
-  the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act.
+  the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act. `view` says how the picture is turned, if it is as wide as
+  a phone's: a Kept that watches by day wants to stand in it, and clear of the controls (`COVERED` in `src/data/tuning.ts`). Nothing else in the sim knows of the camera, and a game without it works the same.
 - **While the bag is open** the game is paused, and its commands go through `applyNow` (`systems/commands.ts`): they take effect at once, no tick passes, and
   the result is the same as if they had come with the next tick. A test compares the two.
 - **Fixed step:** 30 ticks a second. The client accumulates real time, runs whole ticks, and interpolates `prevX/prevY` to
@@ -89,6 +90,7 @@ bot ───────────────┘                            
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is
   what is built, and not the ground, that keeps someone out. Whatever opens or shuts a tile must call `sim.paths.changed`; structures and nodes do.
   All 208×208 tiles are then numbered anew at the next question, in about a millisecond (`BUDGETS.md`).
+  A search calls `cost` and `accept` for up to thousands of tiles: work out beforehand what is the same for all of them, but keep nothing for the next search, because fires change within a tick.
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.

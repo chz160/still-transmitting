@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Session, type HeapProfiler } from 'node:inspector/promises';
 import { expect, it } from 'vitest';
 import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
@@ -6,6 +7,8 @@ import { ANIMAL_KINDS, LIVES, type AnimalKind } from '../../src/data/animals.ts'
 import { TRACES, type TraceKind } from '../../src/data/attention.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { REGION_IDS } from '../../src/data/regions.ts';
+import { SITES } from '../../src/data/island.ts';
+import { TIME } from '../../src/data/light.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -13,9 +16,12 @@ import { cloneState, seal } from '../../src/sim/save.ts';
 import { populate, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { fearsLight, fireAt, fits } from '../../src/sim/systems/keptMove.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
 import { mapWidth } from '../../src/sim/systems/places.ts';
+import { isNight } from '../../src/sim/systems/time.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, camp, clear } from '../helpers/build.ts';
@@ -24,7 +30,7 @@ import { fighter } from '../helpers/fighter.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 
-const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes' | 'saveMs', number>;
+const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'searchGarbageBytes' | 'saveBytes' | 'saveMs', number>;
 
 /** GAME_DESIGN section 5: a raid is at most seven, with Breakers. */
 const RAID: KeptType[] = ['breaker', 'breaker', 'caller', 'watcher', 'watcher', 'watcher', 'watcher'];
@@ -272,6 +278,75 @@ it.each([[0, 'fights'], [1, 'fights'], [1, 'runs'], [3, 'runs']] as const)('keep
   expect(most).toBe(7);
   expect(lit).toBeGreaterThanOrEqual(5);
   expect(blows).toBeGreaterThan(RUNS * 3);
+});
+
+/** The bytes that all searches together leave behind while something runs, also those that were cleaned up at once. Counted from samples, so give it much to count. */
+async function garbageOfSearches(run: () => void): Promise<number> {
+  const session = new Session();
+  session.connect();
+  await session.post('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  run();
+  const { profile } = await session.post('HeapProfiler.stopSampling');
+  session.disconnect();
+  const sum = (n: HeapProfiler.SamplingHeapProfileNode, inside: boolean): number => {
+    const here = inside || (n.callFrame.functionName === 'find' && n.callFrame.url.includes('sim/path.ts'));
+    return n.children.reduce((all, c) => all + sum(c, here), here ? n.selfSize : 0);
+  };
+  return sum(profile.head, false);
+}
+
+/** Those who come at night without a raid go round the light of a fire, so every search has to ask where it falls. Four come by themselves, and a Caller can make them seven. */
+it.each([4, 7])('keeps simulation time per tick and the garbage of a search inside the budget at night, with %i Kept who shun the fires', async (size) => {
+  const site = SITES[1]!;
+  const night = evening('probe', { site: 1, fires: 1, from: TIME.nightStarts + 5 });
+  // Only those who are put there.
+  night.state.visits = null;
+  expect(night.lamps.length).toBeGreaterThanOrEqual(2);
+  // In the dark, all around the walls.
+  const spots = Array.from({ length: 400 }, (_, i) => ({ x: Math.floor(site.x + Math.cos(i * 2.4) * (site.r + 4 + (i % 5))) + 0.5, y: Math.floor(site.y + Math.sin(i * 2.4) * (site.r + 4 + (i % 5))) + 0.5 }))
+    .filter((s) => fits(night, night.area, s, 0.5) && night.paths.canLeave(night.area, Math.floor(s.x), Math.floor(s.y)) && !fireAt(night, s));
+  const [here] = spots;
+  const away = (s: { x: number; y: number }) => Math.hypot(s.x - here!.x, s.y - here!.y);
+  // The player is now on one side of the base and now on the other, so the fires are always in the way of somebody.
+  const ends = [here!, spots.reduce((a, b) => (away(b) > away(a) ? b : a))];
+  let searches = 0;
+  const play = () => {
+    const sim = new Sim(cloneState(night.state));
+    const s = sim.state;
+    const find = sim.paths.find.bind(sim.paths);
+    sim.paths.find = (...a) => (searches++, find(...a));
+    let n = 0;
+    const each = () => {
+      s.player.hp = 100;
+      Object.assign(s.player, { needs: { hunger: 100, thirst: 100, warmth: 100 } });
+      s.kept = s.kept.filter((k) => k.mode !== 'down' && !(k.mode === 'flee' && k.t > 2));
+      if (s.kept.length < size) {
+        for (; s.kept.length < size; n++) {
+          const at = spots[(n * 7) % spots.length]!;
+          spawnKept(sim, n % 7 === 2 ? 'caller' : 'watcher', at.x, at.y).mode = 'circle';
+        }
+        bind(sim, s.kept);
+      }
+      if (s.tick % 120 === 0) Object.assign(s.player, ends[(s.tick / 120) % 2]);
+    };
+    return { sim, next: scriptedInputs(3), each };
+  };
+  measure(`night with ${size} Kept and ${night.lamps.length} fires`, play);
+  expect(searches).toBeGreaterThan(RUNS * size * 100);
+
+  searches = 0;
+  const { sim, next, each } = play();
+  const bytes = (await garbageOfSearches(() => {
+    for (let i = 0; i < TICKS; i++) {
+      each();
+      sim.step(next());
+    }
+  })) / searches;
+  console.log(`night with ${size} Kept: ${searches} path searches, ${(bytes / 1024).toFixed(0)} KB of garbage each`);
+  // To the end this was the night that it is about.
+  expect(isNight(sim) && sim.lamps.length === night.lamps.length && sim.state.kept.every((k) => fearsLight(sim, k))).toBe(true);
+  expect(bytes).toBeGreaterThan(0);
+  expect(bytes).toBeLessThan(budgets.searchGarbageBytes);
 });
 
 /** Everything on the map has been changed, and on the island everything seen and found. */
