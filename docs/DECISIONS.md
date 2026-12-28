@@ -82,7 +82,7 @@ Small choices made without asking. Newest last.
 - **The map has no gap that the player fits through and a Kept does not.** `shutCracks` moves two trunks or rocks up to a few centimetres together.
   Behind such a pair at 39, 19 a player was out of reach for good.
 - **Version 1 of the save was never stored by a player.** It is the state as it was before #15, kept as a fixture so that the way from an old version to a new one
-  is tried on a real case from the start. Players begin with version 2.
+  is tried on a real case from the start.
 - **Fresh water is taken into the bag, not drunk at the edge**, so that it can be boiled later and drinking works like all other food. The sea gives nothing.
   The test island has a pond for it, which is marked as fresh on the map (`Area.fresh`).
 - **Crafting takes no time.** It happens in the bag, which pauses the game (#12), so a wait would only be a wait. If the bag has no room, nothing is used up.
@@ -165,7 +165,8 @@ Small choices made without asking. Newest last.
   shelter, or a scratch would have to be mended first.
 - **A torch in the hand does not burn while its owner sleeps**, and does not warm them either.
 - **A shelter counts as walled in** if someone could walk from the open to it without what has been built, and cannot with it. Only its four sides count: a shelter in
-  a corner of the walls touches the ground outside with its corner, and still nobody gets to it.
+  a corner of the walls touches the ground outside with its corner, and still nobody gets to it. For the same reason a side does not count where the ground is more
+  than one step higher or lower. So a cliff is as good as a wall, and a base needs walls only where there is a way up.
 - **Time that a save may take: 5 ms** in the middle of 30 tries on the CI machine, for a base of 60 and a raid of 7 (`saveMs`). It took 0.4 ms when it was set. The rest
   is room for slow machines.
 - **A game that the browser cannot open right now is not given up.** There is a page of its own with "Try again". A new game, or going on from an older copy, needs a

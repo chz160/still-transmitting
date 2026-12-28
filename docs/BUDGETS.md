@@ -33,7 +33,8 @@ and a raid in the heaviest view:
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed,
 of which the map page takes under 1 KB, and 170 KB with 200 loose items, 60 pieces and a raid as well. Writing it out takes 1.2 ms in the middle on this kind of
-computer. A night slept on the island is one tick of 15 to 40 ms there, with a raid and everything grown back at once, and the picture is black by then.
+computer. The first save after the page is opened also takes the fingerprint of the map: 4 to 11 ms there, once, at the tap that starts the game.
+A night slept on the island is one tick of 15 to 40 ms there, with a raid and everything grown back at once, and the picture is black by then.
 
 **A wall that stands or breaks** changes which patches of ground hang together, and all 43,000 tiles are numbered anew in the next tick that asks. That takes
 0.7 to 1 ms on the test machine (2.3 ms before it was made for a map of this size; the very first time, about 1 ms, is spent while loading). In a raid on a base of 64 pieces in the

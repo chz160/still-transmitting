@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SITES } from '../../src/data/island.ts';
+import { LANDINGS, SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
 import { REGIONS } from '../../src/data/regions.ts';
 import { NIGHT_ATTACK, SLEEP, type Stage } from '../../src/data/sleep.ts';
@@ -10,9 +10,11 @@ import { Sim } from '../../src/sim/sim.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { stationNear } from '../../src/sim/systems/crafting.ts';
 import { enclosed, sleep } from '../../src/sim/systems/sleep.ts';
+import { removePiece } from '../../src/sim/systems/structures.ts';
 import { dayNumber, dayTime, phase } from '../../src/sim/systems/time.ts';
 import { idleInput, type SimEvent, type Structure } from '../../src/sim/types.ts';
-import { settle, standAt, tryRaise } from '../helpers/build.ts';
+import { heightAt } from '../../src/sim/world/area.ts';
+import { clear, settle, standAt, tryRaise } from '../helpers/build.ts';
 import { run, until } from '../helpers/inputs.ts';
 
 type Region = (typeof SITES)[number]['region'];
@@ -35,6 +37,29 @@ function base(region: Region, { seed = 1, at = TIME.duskStarts + 2, warm = true,
 const wokeIn = (events: readonly SimEvent[]) => events.find((e) => e.type === 'woke')!;
 const REGIONS_WITH_SITE = SITES.map((s) => s.region);
 
+/**
+ * Every tile that a Kept can walk to from where the player lands. Looks at the ground step by step and not at the numbered patches that the game
+ * itself goes by, so that the two can be compared.
+ */
+function walkedTo(sim: Sim): Set<number> {
+  const a = sim.area;
+  const todo = [LANDINGS.coast.y * a.w + LANDINGS.coast.x];
+  const been = new Set(todo);
+  for (const t of todo) {
+    const [x, y] = [t % a.w, Math.floor(t / a.w)];
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) {
+      const n = ny * a.w + nx;
+      if (nx < 0 || ny < 0 || nx >= a.w || ny >= a.h || been.has(n) || Math.abs(a.height[n]! - a.height[t]!) > 1 || !sim.paths.open(a, nx, ny)) continue;
+      been.add(n);
+      todo.push(n);
+    }
+  }
+  return been;
+}
+
+/** The four sides of a 2×2 shelter, without the corners. */
+const sidesOf = (x: number, y: number) => [[x, y - 1], [x + 1, y - 1], [x, y + 2], [x + 1, y + 2], [x - 1, y], [x - 1, y + 1], [x + 2, y], [x + 2, y + 1]] as const;
+
 /** The first night from this seed on in which somebody comes. */
 function attacked(region: Region, stage: Stage, from = 1) {
   for (let seed = from; ; seed++) {
@@ -52,6 +77,84 @@ describe('a night in a base on the island', () => {
       sim.state.structures.splice(sim.state.structures.indexOf(gates[0]!), 1);
       sim.base.refresh();
       expect(enclosed(sim, shelter), `${region}, with a gap`).toBe(false);
+    }
+  });
+
+  it('counts as walled in wherever the shelter stands on the shelf, with walls only where the cliff leaves a way up, and as open where one can walk to it', () => {
+    for (const site of SITES) {
+      const sim = newGame({ seed: 1, area: 'island', peaceful: true });
+      const { home, walls, gates } = settle(sim, site);
+      const a = sim.area;
+      const middle = site.y * a.w + site.x;
+      for (const s of home) removePiece(sim, s, false);
+      let left = 0;
+      for (const { x, y } of walls) {
+        removePiece(sim, sim.base.at(a, y * a.w + x)!, false);
+        if (!walkedTo(sim).has(middle)) continue;
+        tryRaise(sim, 'wall', x, y);
+        left++;
+      }
+      expect(left, `${site.region}: the cliffs should do most of it`).toBeLessThan(walls.length / 2);
+      // Shelters on the shelf, beside the cliff and at its foot. Then the same with a gate broken.
+      for (const broken of [false, true]) {
+        if (broken) removePiece(sim, gates[0]!, true);
+        const out = walkedTo(sim);
+        expect(out.has(middle), site.region).toBe(broken);
+        const says = { closed: 0, open: 0, beside: 0 };
+        const wrong: string[] = [];
+        for (let y = site.y - 10; y <= site.y + 10; y++) {
+          for (let x = site.x - 10; x <= site.x + 10; x++) {
+            const s = tryRaise(sim, 'shelter', x, y);
+            if (!s) continue;
+            const h = heightAt(a, x, y);
+            const sides = sidesOf(x, y);
+            const near = sides.filter(([tx, ty]) => Math.abs(heightAt(a, tx, ty) - h) <= 1);
+            const open = near.some(([tx, ty]) => out.has(ty * a.w + tx));
+            const closed = enclosed(sim, s);
+            if (closed === open) wrong.push(`${x},${y}`);
+            says[closed ? 'closed' : 'open']++;
+            if (closed && sides.some(([tx, ty]) => out.has(ty * a.w + tx))) says.beside++;
+            removePiece(sim, s, false);
+          }
+        }
+        expect(wrong, `${site.region}${broken ? ', with a gap' : ''}`).toEqual([]);
+        expect(says.open, site.region).toBeGreaterThan(0);
+        // Beside the cliff, with ground below that anyone can walk on
+        if (!broken) expect(says.beside, site.region).toBeGreaterThan(10);
+      }
+    }
+  });
+
+  it('counts as walled in at the foot of a cliff, with walls on the other sides', () => {
+    for (const site of SITES) {
+      const sim = newGame({ seed: 1, area: 'island', peaceful: true });
+      const a = sim.area;
+      clear(sim, site.x, site.y, site.r + 6);
+      const out = walkedTo(sim);
+      let tried = 0;
+      for (let y = site.y - 11; y <= site.y + 11; y++) {
+        for (let x = site.x - 11; x <= site.x + 11; x++) {
+          const above = (at: readonly [number, number]) => heightAt(a, ...at) - heightAt(a, x, y) > 1 && out.has(at[1] * a.w + at[0]);
+          const sides = sidesOf(x, y);
+          if (!sides.some(above)) continue;
+          const shelter = tryRaise(sim, 'shelter', x, y);
+          if (!shelter) continue;
+          const ring = sides.filter((at) => Math.abs(heightAt(a, ...at) - heightAt(a, x, y)) <= 1).map((at) => tryRaise(sim, 'wall', ...at));
+          // Water and rock on a side make it a case of its own.
+          if (ring.length && ring.every(Boolean)) {
+            expect(enclosed(sim, shelter), `${site.region} ${x},${y}`).toBe(true);
+            const gap = ring.pop()!;
+            removePiece(sim, gap, true);
+            // Now and then the gap leads only to a nook that the shelter itself closes.
+            const open = walkedTo(sim).has(gap.y * a.w + gap.x);
+            expect(enclosed(sim, shelter), `${site.region} ${x},${y}, with a gap`).toBe(!open);
+            if (open) tried++;
+          }
+          for (const s of ring) if (s) removePiece(sim, s, false);
+          removePiece(sim, shelter, false);
+        }
+      }
+      expect(tried, site.region).toBeGreaterThan(5);
     }
   });
 
@@ -82,8 +185,10 @@ describe('a night in a base on the island', () => {
       expect(wokeIn(sim.events).by, region).toBe('dawn');
       expect(dayNumber(sim)).toBe(4);
       expect(sim.state.kept).toEqual([]);
-      run(sim, REGIONS[region].kept.lull - 2);
-      expect(sim.state.kept, region).toEqual([]);
+      // Looks all the time: whoever does come may be gone again after a while.
+      let came = 0;
+      until(sim, REGIONS[region].kept.lull - 2, (s) => (came = Math.max(came, s.state.kept.length), false));
+      expect(came, region).toBe(0);
       // After that the day is like any other.
       run(sim, 4);
       expect(sim.state.kept.length, region).toBe(REGIONS[region].kept.group.length);
