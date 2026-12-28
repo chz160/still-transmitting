@@ -90,11 +90,14 @@ passes for a slow phone.
 | Screen | A picture at | Pictures a second |
 |---|---|---:|
 | 60 Hz | every refresh | 60 |
+| 72 Hz, 75 Hz | every 2nd | 36, 37.5 |
 | 90 Hz | every 2nd | 45 |
 | 120 Hz | every 2nd | 60 |
 | 144 Hz | every 3rd | 48 |
 
-A refresh without a picture runs no tick, no drawing and no change to the page. `tests/e2e/pace.spec.ts` counts that and logs the time: 5 to 9 µs against 1 to 2 ms for one with a
+So a screen of 67 to 80 Hz gets 34 to 40 pictures a second, fewer than one of 60 Hz. That is the price of even steps under a cap of 60.
+
+A refresh without a picture runs no tick, no drawing and no change to the page. `tests/e2e/pace.spec.ts` counts that and logs the time: 5 to 16 µs against 1 to 2 ms for one with a
 picture, without the drawing itself, in Chromium on a computer. What the cap does for the heat and the battery of a phone has not been measured.
 
 The readout (pause menu, preview builds only) shows pictures drawn per second, average and longest frame time, main-thread work, draw calls, triangles,

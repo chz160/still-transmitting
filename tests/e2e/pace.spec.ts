@@ -8,7 +8,7 @@ declare const window: Window & TestWindow;
 const FAST = 1000 / 120;
 const KEY = 'still-transmitting/smooth';
 
-const toggle = (page: Page) => page.getByRole('switch', { name: 'Smoother picture, more battery' });
+const toggle = (page: Page) => page.getByRole('switch', { name: 'Smoother picture, uses more battery' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const frames = (page: Page, n: number, ms = FAST) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
 
@@ -209,6 +209,43 @@ test('a call without a picture does next to nothing', async ({ page }) => {
   expect(cost.skippedMs).toBeLessThan(cost.drawnMs * 0.05);
 });
 
+test('in a call without a picture nothing of the game is asked to do anything', async ({ page }) => {
+  await open(page);
+  await button(page, 'Play').tap();
+  await frames(page, 60);
+  const seen = await page.evaluate((ms) => {
+    const game = window.__game as unknown as Record<string, object>;
+    const called = new Set<string>();
+    // Every method of the game and of each of its parts. The pace itself is what has to be asked.
+    const parts: [string, object][] = [['game', game], ...Object.entries(game).filter(([k, o]) => k !== 'pace' && typeof o === 'object' && o !== null && !(o instanceof Node))];
+    let watched = 0;
+    for (const [name, part] of parts) {
+      for (let of = Object.getPrototypeOf(part) as object; of && ![Object, Array, Map, Set].some((c) => c.prototype === of); of = Object.getPrototypeOf(of) as object) {
+        for (const [key, { value }] of Object.entries(Object.getOwnPropertyDescriptors(of))) {
+          if (key === 'constructor' || typeof value !== 'function' || Object.hasOwn(part, key)) continue;
+          watched++;
+          Object.defineProperty(part, key, { configurable: true, writable: true, value: (...a: unknown[]) => (called.add(`${name}.${key}`), (value as (...a: unknown[]) => unknown).apply(part, a)) });
+        }
+      }
+    }
+    const out = { watched, drawn: 0, skipped: 0, inDrawn: [] as string[], inSkipped: [] as string[] };
+    const all = { drawn: new Set<string>(), skipped: new Set<string>() };
+    for (let i = 0; i < 60; i++) {
+      called.clear();
+      window.__frames(1, ms);
+      const kind = called.has('engine.render') ? 'drawn' : 'skipped';
+      out[kind]++;
+      for (const c of called) all[kind].add(c);
+    }
+    out.inDrawn = [...all.drawn];
+    out.inSkipped = [...all.skipped];
+    return out;
+  }, FAST);
+  expect(seen).toMatchObject({ drawn: 30, skipped: 30, inSkipped: [] });
+  // The watch works.
+  expect(seen.inDrawn).toEqual(expect.arrayContaining(['engine.render', 'hud.update', 'sim.step', 'game.measure']));
+});
+
 test('the readout tells the pictures that were drawn from what the screen asked for, and whether the cap is on', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();
@@ -235,6 +272,19 @@ test('the quality climbs at 90 Hz as it does elsewhere, although the cap leaves 
   expect(await pictures(page, 90, 1000 / 90)).toBe(45);
   await frames(page, 1100, 1000 / 90);
   expect(await page.evaluate(() => [window.__game.engine.level.name, window.__game.engine.quality.aim])).toEqual(['high', 60]);
+});
+
+test('the quality stays where it is when the screen goes from 144 to 72 Hz', async ({ page }) => {
+  await page.addInitScript(() => (performance.now = () => 0));
+  await open(page);
+  await button(page, 'Play').tap();
+  const state = () => page.evaluate(() => [window.__game.engine.level.name, window.__game.engine.quality.aim]);
+  await frames(page, 1400, 1000 / 144);
+  expect(await state()).toEqual(['high', 60]);
+  // Seven seconds: a slow phone would be down at the lowest by then.
+  await frames(page, 500, 1000 / 72);
+  expect(await state()).toEqual(['high', 60]);
+  expect(await pictures(page, 72, 1000 / 72)).toBe(36);
 });
 
 for (const [width, height] of [[740, 360], [667, 375], [568, 260]] as const) {

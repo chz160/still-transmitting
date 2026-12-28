@@ -17,6 +17,11 @@ const RULES = {
   over: 0.1,
   /** How near to a whole number of refreshes a slower rate must be to be taken for slow pictures. */
   whole: 0.1,
+  /** Calls per second, over those looked at, from which a screen is surely faster than the cap. One of 60 Hz can seem to reach 64, if the first of them was very late. */
+  proof: 66,
+  /** How many calls that came after an idle one are looked at, and by how much the middle one must be longer than the known refresh. */
+  idle: 5,
+  slower: 1.4,
   /** How near to the known rate a new measurement must be to be the same, and how fast it then draws the known one along. */
   same: 0.15,
   follow: 0.1,
@@ -57,6 +62,9 @@ export class Pace {
   private recent = new Float64Array(RULES.recent);
   private sorted = new Float64Array(RULES.recent);
   private count = 0;
+  /** The latest times from a call without a picture to the next. */
+  private idle: number[] = [];
+  private skipped = false;
   private last = -Infinity;
   private drawn = -Infinity;
   private refresh = 0;
@@ -68,8 +76,9 @@ export class Pace {
     this.last = now;
     const since = now - this.drawn;
     // Half a refresh early is on time: the calls are never exact. A clock that has gone back must not stop the picture.
-    if (this.capped && this.every > 1 && since >= 0 && since < (this.every - 0.5) * this.refresh) return false;
+    if (this.capped && this.every > 1 && since >= 0 && since < (this.every - 0.5) * this.refresh) return !(this.skipped = true);
     this.drawn = now;
+    this.skipped = false;
     return true;
   }
 
@@ -81,16 +90,34 @@ export class Pace {
   private learn(ms: number): void {
     if (!(ms > RULES.blink && ms < RULES.gap)) return;
     this.recent[this.count++ % RULES.recent] = ms;
+    // Nothing was done in a call without a picture, so the next one had nothing to wait for but the screen. If it is long in coming, the screen is slower.
+    if (this.skipped) {
+      this.idle.push(ms);
+      if (this.idle.length > RULES.idle) this.idle.shift();
+      const middle = this.idle.length < RULES.idle ? 0 : [...this.idle].sort((a, b) => a - b)[RULES.idle >> 1]!;
+      if (middle > this.refresh * RULES.slower) return this.know(meanNear(this.idle, middle));
+    }
     // Until the rate is known, everything is drawn.
     if (this.count < RULES.recent) return;
     this.sorted.set(this.recent);
     const found = refreshOf(this.sorted.sort());
-    // Pictures that take longer than a refresh make the calls come at every second or third one. That is no slower screen, or the quality would be
-    // blamed for the cap. If the screen really has changed to such a rate, the pictures fall on the same moments either way.
+    // Some browsers give the time at which the call really ran. On a 60 Hz screen one that had to wait for the picture before it is then late, and the next
+    // seems early: 20 ms and 13 in turn. The 13 alone would pass for a faster screen, but no screen asks more often than it refreshes.
+    if (found < this.refresh || !this.refresh) {
+      const all = this.recent.reduce((sum, ms) => sum + ms, 0);
+      if (everyOf(found) > 1 && (RULES.recent * 1000) / all < RULES.proof) return;
+    }
     const times = found / this.refresh;
-    if (times > 1.5 && Math.abs(times - Math.round(times)) < RULES.whole) return;
-    // A little more or less is jitter. A real change is taken at once.
-    this.refresh = Math.abs(times - 1) < RULES.same ? this.refresh + (found - this.refresh) * RULES.follow : found;
-    this.every = everyOf(this.refresh);
+    // A little more or less is jitter.
+    if (Math.abs(times - 1) < RULES.same) this.know(this.refresh + (found - this.refresh) * RULES.follow, false);
+    // Pictures that take longer than a refresh make the calls come at every second or third one. That is no slower screen, or the quality would be
+    // blamed for the cap. If it is one after all, some calls get no picture and tell so, or all of them get one, as they should.
+    else if (!(times > 1.5 && Math.abs(times - Math.round(times)) < RULES.whole)) this.know(found);
+  }
+
+  private know(refresh: number, changed = true): void {
+    this.refresh = refresh;
+    this.every = everyOf(refresh);
+    if (changed) this.idle.length = 0;
   }
 }

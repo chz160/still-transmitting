@@ -79,19 +79,24 @@ describe('the cap of 60', () => {
 });
 
 describe('a screen that changes its rate while one plays', () => {
-  const rates = [60, 90, 120, 144];
+  // From 144 to 72 and from 180 to 90 the calls come at every second of the refreshes that were known, just as they do behind slow pictures.
+  const rates = [60, 72, 90, 120, 144, 180];
   for (const a of rates) {
     for (const b of rates.filter((r) => r !== a)) {
-      it(`${a} to ${b} Hz: even again within a third of a second, and no picture is long in coming`, () => {
+      it(`${a} to ${b} Hz: even again within a third of a second, the step is known, and no picture is long in coming`, () => {
         for (let seed = 1; seed <= 10; seed++) {
           const before = calls(a, 3, { jitter: 0.7, seed });
           const after = calls(b, 3, { jitter: 0.7, seed: seed + 50, from: (Math.round(a * 3) * 1000) / a });
           const times = [...before, ...after];
-          const got = drawn(times);
+          const pace = new Pace();
+          const got = drawn(times, pace);
           const settled = before.length + Math.ceil(b * 0.34);
           expect(new Set(steps(got.slice(settled)))).toEqual(new Set([everyOf(1000 / b)]));
+          // The quality takes whatever is longer than this for a slow phone.
+          if (everyOf(1000 / b) > 1) expect(Math.abs(pace.step - (everyOf(1000 / b) * 1000) / b)).toBeLessThan(0.8);
+          else expect(pace.step).toBeLessThan(17.5);
           const at = times.filter((_, i) => got[i]);
-          expect(Math.max(...at.slice(1).map((t, i) => t - at[i]!))).toBeLessThan(37);
+          expect(Math.max(...at.slice(1).map((t, i) => t - at[i]!))).toBeLessThan(43);
         }
       });
     }
@@ -121,6 +126,47 @@ describe('slow pictures and gaps', () => {
     const once = play(120, 10, (t) => (t > 5000 && t < 5017 ? 30 : 3)).gaps.slice(FIRST);
     expect(once.filter((g) => g > 17).map(Math.round)).toEqual([33]);
     expect(once.filter((g) => g < 16)).toEqual([]);
+  });
+
+  /** Like `play`, in a browser that gives the time at which the call really ran: at the refresh, or as soon as the picture before it is done. Every other picture has a tick in it, which costs `tick`. */
+  function late(hz: number, seconds: number, tick: () => number, pace = new Pace(), from = 0) {
+    const ms = 1000 / hz;
+    let skipped = 0;
+    let free = 0;
+    let since = 0;
+    let last = from;
+    for (let n = 1; n * ms < seconds * 1000; n = Math.max(n + 1, Math.floor((free - from) / ms))) {
+      const t = Math.max(from + n * ms, free);
+      if (!pace.draws(t)) {
+        skipped++;
+        continue;
+      }
+      since += t - last;
+      last = t;
+      free = t + (since > 33 ? tick() : 4);
+      if (since > 33) since %= 33.3;
+    }
+    return skipped;
+  }
+
+  it('a call that comes late and the early one after it are not taken for a faster screen', () => {
+    // 20 ms and 13 in turn on a 60 Hz screen. By the short ones it would have 75.
+    for (let cost = 8; cost <= 40; cost++) {
+      for (const noise of [0, 0.05, 0.2]) {
+        const r = Rng.seeded(cost);
+        expect(late(60, 60, () => cost * r.range(1 - noise, 1 + noise)), `${cost} ms, ${noise}`).toBe(0);
+      }
+    }
+    // Without any pattern.
+    for (let seed = 1; seed <= 20; seed++) expect(drawn(calls(60, 60, { jitter: 5, seed })).every(Boolean), `${seed}`).toBe(true);
+  });
+
+  it('nor do they hold back the pictures for long on a screen that has become slower', () => {
+    const pace = new Pace();
+    drawn(calls(120, 3), pace);
+    const r = Rng.seeded(2);
+    expect(late(60, 60, () => 21 * r.range(0.95, 1.05), pace, 3000)).toBeLessThan(12);
+    expect(pace.step).toBe(0);
   });
 
   it('a phone that is slower than its 60 Hz screen loses nothing to the cap', () => {

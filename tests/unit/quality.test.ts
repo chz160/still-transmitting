@@ -330,6 +330,13 @@ class CappedRun {
     return this;
   }
 
+  /** The screen goes on at another rate. */
+  screen(hz: number): this {
+    this.n = Math.ceil((this.n * hz) / this.phone.hz);
+    this.phone = { ...this.phone, hz };
+    return this;
+  }
+
   private get now(): number {
     return (this.n * 1000) / this.phone.hz;
   }
@@ -370,6 +377,15 @@ describe('with the cap', () => {
       expect(run.quality.level).toBeLessThan(3);
       run.for(700);
       expect(run.level).toBe('high');
+    });
+  }
+
+  for (const [a, b, fps] of [[144, 72, 36], [180, 90, 45], [165, 82.5, 41], [240, 80, 40], [240, 120, 60], [120, 60, 60], [120, 80, 40], [90, 60, 60], [60, 120, 60]] as const) {
+    it(`a screen that goes from ${a} to ${b} Hz is not taken for a slow phone`, () => {
+      const run = new CappedRun({ hz: a, gpu: [2, 3, 4, 6] }).for(30).screen(b).for(300);
+      expect(run.changes).toHaveLength(1);
+      expect([run.level, run.quality.aim]).toEqual(['high', 60]);
+      expect(Math.abs(run.fps - fps)).toBeLessThan(1);
     });
   }
 
