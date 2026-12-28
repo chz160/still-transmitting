@@ -44,7 +44,8 @@ export class Score {
   private play(i: number, p: Part, share: number, dt: number, to: Players): void {
     if ((this.next[i]! -= dt) > 0) return;
     const { random } = this;
-    this.next[i] = p.every[0] + random() * (p.every[1] - p.every[0]);
+    // Counted from when it was due, or the music would be slower the fewer pictures there are.
+    this.next[i]! += p.every[0] + random() * (p.every[1] - p.every[0]);
     let k = Math.floor(random() * p.notes.length);
     if (k === this.was[i] && p.notes.length > 1) k = (k + 1) % p.notes.length;
     this.was[i] = k;

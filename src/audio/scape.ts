@@ -36,7 +36,7 @@ export class Scape {
   private since: number = FOLLOW.every;
   private flash = -1;
 
-  /** Whether the beacon has just lit up near the player. */
+  /** `dt` is the time since the last call. Whether the beacon has just lit up near the player. */
   step(sim: Sim, yaw: number, dt: number): boolean {
     this.t += dt;
     this.since += dt;

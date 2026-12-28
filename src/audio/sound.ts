@@ -111,7 +111,7 @@ export class Sound {
     this.mixer?.setUnder(under);
   }
 
-  /** Once a frame, on every page. `quiet` is how much is left of music and surroundings. */
+  /** With every picture, on every page. `dt` is the time since the last one. `quiet` is how much is left of music and surroundings. */
   step(levels: Levels, quiet: number, dt: number): void {
     this.quiet = quiet;
     if (!this.ctx || !this.awake) return;

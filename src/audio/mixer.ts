@@ -214,7 +214,7 @@ export class Mixer {
     this.stepped.ambience.gain.setTargetAtTime(this.quiet * (this.ducked ? DUCK.ambience : 1), now, soft);
   }
 
-  /** Once a frame, with what is around the player now. */
+  /** With every picture, with what is around the player now. */
   step(levels: Levels, dt: number): void {
     if (this.ducked && this.ctx.currentTime > this.duckedUntil) {
       this.ducked = false;
