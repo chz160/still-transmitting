@@ -1,13 +1,16 @@
 import './ui/style.css';
 import { Vector3 } from 'three';
+import { AnimalSigns } from './audio/animalSigns.ts';
 import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
+import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
+import { HEAD_ROOM } from './render/animals.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
@@ -52,6 +55,9 @@ function startMap(): AreaId {
 const MAP = startMap();
 const firstGame = () => newGame({ seed: randomWord(), area: MAP });
 
+/** The voices of animals, as a pitch. */
+const PITCH: Record<AnimalKind, number> = { crab: 1.8, hare: 1.4, deer: 1, boar: 0.6 };
+
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
 
@@ -95,6 +101,7 @@ class Game {
   private forgetBack = () => {};
   readonly sound = new Sound();
   private signs = new Signs();
+  private animalSigns = new AnimalSigns();
   private clock = new FixedClock();
   /** Games on the small map are kept apart, or a look at it would put an end to the one on the island. */
   readonly saves = new Saves(__BUILD__, MAP === 'island' ? NAME : `${NAME}/${MAP}`);
@@ -494,6 +501,8 @@ class Game {
         this.react(this.sim.events);
         const sign = this.signs.step(this.sim, this.brush);
         if (sign) this.playAt(sign.sound, sign.x, sign.y);
+        const beast = this.animalSigns.step(this.sim);
+        if (beast) this.playAt(beast.sound, beast.x, beast.y, 0.8, beast.rate);
       }
     }
     // The bag and a box change the game as well, and some stay in them for long.
@@ -505,8 +514,9 @@ class Game {
     if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
     this.sayTrouble();
     if (this.mode === 'playing') {
-      this.showFoe(dt);
+      // Before the marks, which make room for it in the same frame.
       if (this.banner.update(this.sim, dt)) this.hud.marks.stale = true;
+      this.showFoe(dt);
       this.showTag(target);
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt);
@@ -570,10 +580,10 @@ class Game {
     this.glow.update(mast ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
   }
 
-  /** Keeps the health bar of the last Kept that was hit above its head for a while. */
+  /** Keeps the health bar of the last Kept or animal that was hit above its head for a while. */
   private showFoe(dt: number): void {
     this.foe.left -= dt;
-    const k = this.foe.left > 0 && this.falling === null ? this.sim.state.kept.find((o) => o.id === this.foe.id) : undefined;
+    const k = this.foe.left > 0 && this.falling === null ? [...this.sim.state.kept, ...this.sim.state.animals].find((o) => o.id === this.foe.id) : undefined;
     // Empties over a fallen one, then goes.
     // An arrow can reach a Kept that has gone back into the dark: the bar must not follow it there. It goes when the figure does.
     if (!k || (k.mode === 'down' && k.t > 0.6) || !this.engine.shows(k.id)) return this.hud.showFoe(null, 0);
@@ -582,8 +592,8 @@ class Game {
     const y = k.prevY + (k.y - k.prevY) * a;
     // Nor over bare rock: the blow behind a cliff has got its mark.
     if (this.engine.buried(x, y)) return this.hud.showFoe(null, 0);
-    head.set(x, groundY(this.sim.area, x, y) + 2.15, y).project(this.engine.camera);
-    this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / KEPT[k.type].hp);
+    head.set(x, groundY(this.sim.area, x, y) + ('kind' in k ? HEAD_ROOM[k.kind] : 2.15), y).project(this.engine.camera);
+    this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / ('kind' in k ? ANIMALS[k.kind].hp : KEPT[k.type].hp));
   }
 
   private measure(ms: number, work: number): void {
@@ -715,6 +725,27 @@ class Game {
         case 'keptStrike':
           if (this.sim.state.kept.find((k) => k.id === e.id)?.type === 'breaker') at('slam', e.x, e.y);
           else at('swing', e.x, e.y, 1.2, 0.7);
+          break;
+        case 'animalHit':
+          at('hit', e.x, e.y, 1, e.dead ? 0.8 : 1.2);
+          this.foe = { id: e.id, left: SIGHT.struck };
+          vibrate(20);
+          break;
+        // Only a boar says so. The others fall silent.
+        case 'animalAlert':
+          if (ANIMALS[e.kind].fights) at('grunt', e.x, e.y, 1, 0.85);
+          break;
+        case 'animalBolt':
+          at(e.why === 'kept' ? 'alarm' : 'patter', e.x, e.y, 1, PITCH[e.kind]);
+          break;
+        case 'animalWindup':
+          at('snort', e.x, e.y);
+          break;
+        case 'animalCharge':
+          at('gallop', e.x, e.y);
+          break;
+        case 'animalStop':
+          if (e.at === 'wall') at('thud', e.x, e.y);
           break;
         case 'playerHurt':
           at('hurt', e.x, e.y);

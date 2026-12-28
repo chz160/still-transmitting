@@ -4,7 +4,8 @@ import { TIME } from '../../data/light.ts';
 import { KEPT_AI, TICK_RATE } from '../../data/tuning.ts';
 import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
-import type { Kept, Night, Structure } from '../types.ts';
+import type { Animal, Kept, Night, Structure } from '../types.ts';
+import { isAngryMode, passNight } from './animals.ts';
 import { arriveTogether } from './keptArrive.ts';
 import { circle } from './keptBrain.ts';
 import { passNeeds, staminaCap } from './needs.ts';
@@ -15,8 +16,8 @@ import { dayNumber, phase, untilDawn } from './time.ts';
 export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
   if (!['dusk', 'night'].includes(phase(sim))) return 'tooEarly';
   const p = sim.state.player;
-  const near = (k: Kept) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
-  return sim.state.kept.some(near) ? 'enemyNear' : null;
+  const near = (k: Kept | Animal) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
+  return sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an)) ? 'enemyNear' : null;
 }
 
 /** How interested the Kept are now. Attention (#18) replaces this one line. Until then nobody is attacked in their sleep. */
@@ -65,6 +66,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   s.kept = s.kept.filter((k) => k.area !== p.area);
   for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
   s.arrows = s.arrows.filter((a) => a.area !== p.area);
+  passNight(sim);
   Object.assign(p, { vx: 0, vy: 0, noise: 0, wants: null });
 
   const enough = p.hp - Math.min(SLEEP.pain, p.hp / 2);

@@ -1,8 +1,10 @@
+import { ANIMALS } from '../../data/animals.ts';
 import { KEPT } from '../../data/enemies.ts';
 import { NODES } from '../../data/nodes.ts';
 import { DT } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import { heightAt, solidGround } from '../world/area.ts';
+import { hurtAnimal } from './animals.ts';
 import { spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
 
@@ -30,6 +32,12 @@ export function stepArrows(sim: Sim): void {
       for (const k of sim.state.kept) {
         if (k.area !== a.id || k.mode === 'down' || Math.hypot(k.x - nx, k.y - ny) > KEPT[k.type].radius + 0.25) continue;
         hurtKept(sim, k, arrow.damage, arrow.vx / v, arrow.vy / v);
+        land(sim, nx, ny);
+        return false;
+      }
+      for (const an of sim.state.animals) {
+        if (an.area !== a.id || an.mode === 'down' || Math.hypot(an.x - nx, an.y - ny) > ANIMALS[an.kind].radius + 0.25) continue;
+        hurtAnimal(sim, an, arrow.damage, arrow.vx / v, arrow.vy / v);
         land(sim, nx, ny);
         return false;
       }

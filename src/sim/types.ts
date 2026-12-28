@@ -1,3 +1,4 @@
+import type { AnimalKind } from '../data/animals.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
@@ -113,7 +114,7 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'drop' | 'node' | 'water' | 'piece' | 'place';
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place';
   /** An id, the tile for a node, or the place in the list of the area's places. Water is all one, so it is always 0. */
   id: number;
 }
@@ -122,7 +123,7 @@ export interface Aim {
 export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | Barrier;
 
 /** What brought the player down. */
-export type Cause = 'kept' | Need;
+export type Cause = 'kept' | 'boar' | Need;
 
 export interface Player extends Body {
   name: string;
@@ -223,6 +224,49 @@ export interface Kept extends Body {
   grudge: number;
 }
 
+/** The three that a Kept has too mean the same: an arm or a head is up, it is open to a counter, it is out of the fight. */
+export type AnimalMode =
+  | 'feed' // eats, and strolls from time to time
+  | 'alert' // stands still and stares at what it noticed
+  | 'flee'
+  | 'stagger' // was just hit
+  | 'hunt' // an angry one trotting after the player
+  | 'strike' // scraping the ground before it charges
+  | 'charge' // running, in a straight line
+  | 'recover' // panting
+  | 'down'; // dead
+
+/** What an animal is afraid of. */
+export type Fright = 'player' | 'noise' | 'kept';
+
+export interface Animal extends Body {
+  kind: AnimalKind;
+  hp: number;
+  mode: AnimalMode;
+  /** Seconds in this mode, and a goal for them where the mode has one. */
+  t: number;
+  until: number;
+  /** Where it lives. */
+  home: { x: number; y: number };
+  /** Where that is what it stares at or runs from. */
+  from: { x: number; y: number } | null;
+  fright: Fright;
+  /** The way that it walks or runs, in radians, or null while it stands. */
+  way: number | null;
+  /** Seconds before it looks for another one. */
+  steer: number;
+  /** Seconds that something has kept it from moving. */
+  stuck: number;
+  /** Seconds that it has stared at the player, or gone after them without an open way to them. */
+  nerve: number;
+  /** Seconds that it goes on after the player. */
+  angry: number;
+  /** Seconds that it still leaves the player alone after giving up on them, unless they hurt it or come to where it can charge. */
+  spares: number;
+  /** A charge can hit only once, dodged or not. */
+  struck: boolean;
+}
+
 /** Something that could be heard in the last tick. */
 export interface Noise {
   kind: NoiseKind;
@@ -314,7 +358,11 @@ export interface GameState {
   player: Player;
   kept: Kept[];
   groups: Record<number, KeptGroup>;
-  /** Tick at which the last blow lands that a Kept has raised its arm for. The next one has to leave room for a dodge. */
+  /** Those on the whole island. Only the ones near the player move. */
+  animals: Animal[];
+  /** Those that were killed, and the tick at which others may take their place. */
+  gone: { kind: AnimalKind; back: number }[];
+  /** Tick at which the last blow lands that a Kept or a boar has begun. The next one has to leave room for a dodge. */
   blowAt: number;
   noises: Noise[];
   /** Until attention (#18): seconds without a Watcher on the test island, and without anybody on the real one. Null where nobody comes by themselves. */
@@ -362,6 +410,15 @@ export type SimEvent =
   | { type: 'keptDrag'; id: number; x: number; y: number }
   /** A whole group loses its nerve at once. */
   | { type: 'keptBreak'; x: number; y: number }
+  | { type: 'animalHit'; id: number; kind: AnimalKind; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean }
+  /** It has looked up. */
+  | { type: 'animalAlert'; id: number; kind: AnimalKind; x: number; y: number; why: Fright }
+  /** It runs. One for a whole herd. */
+  | { type: 'animalBolt'; id: number; kind: AnimalKind; x: number; y: number; why: Fright }
+  | { type: 'animalWindup'; id: number; x: number; y: number; seconds: number }
+  | { type: 'animalCharge'; id: number; x: number; y: number }
+  /** The end of a charge: at the player, at something solid, or after a run that hit nothing. */
+  | { type: 'animalStop'; id: number; x: number; y: number; at: 'player' | 'wall' | null }
   | { type: 'playerHurt'; x: number; y: number; dx: number; dy: number; damage: number }
   | { type: 'dodge'; x: number; y: number }
   | { type: 'dodged'; x: number; y: number }

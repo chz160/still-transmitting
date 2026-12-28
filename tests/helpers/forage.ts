@@ -1,7 +1,8 @@
+import { ANIMALS } from '../../src/data/animals.ts';
 import { AWAITED, RECIPES, type RecipeId } from '../../src/data/recipes.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import { NODES } from '../../src/data/nodes.ts';
-import { count } from '../../src/sim/pack.ts';
+import { count, packSize } from '../../src/sim/pack.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import type { Point } from '../../src/sim/path.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -9,6 +10,10 @@ import { pickTarget, type Target } from '../../src/sim/systems/context.ts';
 import { recipeState } from '../../src/sim/systems/crafting.ts';
 import { G } from '../../src/sim/world/area.ts';
 import { idleInput, type Command, type Input } from '../../src/sim/types.ts';
+import { Hunter } from './hunter.ts';
+
+/** More of one thing than any recipe takes. */
+const MANY = 20;
 
 /**
  * Someone who only sends `Input`, like a person. Without `eyes` they know where everything is. With them they see that many metres, wander
@@ -78,6 +83,33 @@ export class Forager {
     throw new Error('nowhere to go');
   }
 
+  /** Makes a bow and arrows if need be, and goes after deer until there are n of what they give. */
+  private hunt(item: ItemId, n: number): void {
+    const { state } = this.sim;
+    const p = state.player;
+    if (!this.have('bow')) this.make('bow');
+    const hunter = new Hunter(this.sim, 'deer');
+    for (let tries = 0; this.have(item) < n; tries++) {
+      if (tries > 20) throw new Error(`no luck in getting ${item}`);
+      while (this.have('arrow') < 5) this.make('arrows');
+      this.send({ type: 'equip', item: 'bow' });
+      hunter.hunt(60);
+      // With a bow in hand the button goes to every deer in view that they look at, also while they want to fill a bottle.
+      this.send({ type: 'equip', item: null });
+      // It lies there for a moment before it can be picked up.
+      for (let i = 0; i < 45; i++) this.step({});
+      for (const d of state.drops.filter((o) => o.item === item)) this.go(d, () => !state.drops.includes(d) || Math.hypot(d.x - p.x, d.y - p.y) < 0.3);
+      for (let i = 0; i < 30; i++) this.step({ action: pickTarget(this.sim)?.verb === 'pickup' });
+    }
+  }
+
+  /** Throws out what they have far too much of when the bag is nearly full, as a person would. Bushes give more leaves than anybody needs. */
+  private tidy(): void {
+    const { pack } = this.sim.state.player;
+    if (pack.length < packSize(this.sim.state.player) - 2) return;
+    for (const item of new Set(pack.map((s) => s.item))) if (this.have(item) > MANY) this.send({ type: 'drop', item, count: this.have(item) - MANY });
+  }
+
   /** Goes on gathering until there are n. */
   gather(item: ItemId, n: number): void {
     const { sim } = this;
@@ -87,7 +119,9 @@ export class Forager {
         sim.state.player.pack.push({ item, n });
         return;
       }
+      if (ANIMALS.deer.drops.some((d) => d.item === item)) return this.hunt(item, n);
       if (this.eyes < Infinity) for (let i = 0; i < 45; i++) this.step({});
+      this.tidy();
       const place = this.places(item).find((o) => this.go(o.at, o.is));
       if (!place && this.eyes < Infinity) {
         this.wander();

@@ -1,10 +1,11 @@
 import { KEPT } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
-import type { AreaId, PlayerAct } from '../../src/sim/types.ts';
+import type { Animal, AreaId, PlayerAct } from '../../src/sim/types.ts';
 import { camp, mark, standAt } from './build.ts';
 import { scriptedInputs } from './inputs.ts';
 
@@ -57,6 +58,14 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(other, { mode: 'fetch', ward: lying.id, hp: KEPT.watcher.hp - 11 });
   Object.assign(blind, { mode: 'hunt', heard: { x: X - 2.5, y: Y + 6.5 }, quiet: 1, until: 1 });
   s.groups[breaker.group]!.down = 1;
+
+  // On the island these are there besides those that live on it.
+  const [feeding, running, boar, dead] = (['crab', 'deer', 'boar', 'hare'] as const).map((kind, i) => spawnAnimal(sim, kind, X - west + 1.5 + i * 3, Y + 13)) as [Animal, Animal, Animal, Animal];
+  Object.assign(feeding, { way: 0.5, until: 3, stuck: 0.1, spares: 12.5 });
+  Object.assign(running, { mode: 'flee', fright: 'kept', from: { x: X - west, y: Y + 11.5 }, way: 1.25, steer: 0.2, t: 0.5, hp: 20 });
+  Object.assign(boar, { mode: 'charge', angry: 8.5, t: 0.2, nerve: 0.4 });
+  Object.assign(dead, { mode: 'down', hp: 0, t: 1 });
+  s.gone = [{ kind: 'hare', back: s.tick + 30_000 }];
 
   s.drops = [];
   spill(sim, area, p.x + 2, p.y, 'wood', 3);

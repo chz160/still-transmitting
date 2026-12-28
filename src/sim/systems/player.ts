@@ -9,12 +9,14 @@ import { angleDiff, moveBody, turnToward } from '../move.ts';
 import { has, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Input, Kept, Player } from '../types.ts';
+import type { Cause, Input, Player } from '../types.ts';
 import { G, groundAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
+import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
 import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
 import { collect, spill } from './drops.ts';
+import { incoming, isAnimal, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
@@ -41,7 +43,7 @@ export function stepPlayer(sim: Sim, input: Input): void {
     stepDodge(sim, p);
   } else {
     const job = jobOf(p);
-    let foe: Kept | null = null;
+    let foe: Foe | null = null;
     // Lying down is given up by walking off. A thumb that was still on its way up when the button was pressed does not count.
     if (p.act?.kind === 'work' && p.act.verb === 'sleep' && p.act.t > SLEEP.settle && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
     if (p.act) foe = stepAct(sim, p);
@@ -71,8 +73,8 @@ function startDodge(sim: Sim, input: Input): void {
   const p = sim.state.player;
   if (!canDodge(p)) return;
   const len = Math.hypot(input.move.x, input.move.y);
-  // With no direction held, hop straight away from a raised arm, or else backwards.
-  const back = threatAngle(sim) ?? p.facing;
+  // With no direction held, hop straight away from a raised arm, out of the way of a charge, or else backwards.
+  const back = incoming(sim) ?? p.facing;
   const dx = len > 0.2 ? input.move.x / len : -Math.cos(back);
   const dy = len > 0.2 ? input.move.y / len : -Math.sin(back);
   p.act = null;
@@ -80,20 +82,6 @@ function startDodge(sim: Sim, input: Input): void {
   p.dodgeCd = DODGE.cooldown;
   spend(p, STAMINA.dodge);
   sim.emit({ type: 'dodge', x: p.x, y: p.y });
-}
-
-/** Direction of the nearest Kept that is about to strike the player, if one is close. */
-function threatAngle(sim: Sim): number | null {
-  const p = sim.state.player;
-  let near: number = DODGE.threatRange;
-  let ang: number | null = null;
-  for (const k of sim.state.kept) {
-    const d = Math.hypot(k.x - p.x, k.y - p.y);
-    if (k.area !== p.area || k.mode !== 'strike' || k.prey || d >= near) continue;
-    near = d;
-    ang = Math.atan2(k.y - p.y, k.x - p.x);
-  }
-  return ang;
 }
 
 function stepDodge(sim: Sim, p: Player): void {
@@ -149,7 +137,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
  * While a blow is on its way, carries the player to where it lands: a short step in, and then not out of its reach again or behind a trunk or
  * ledge, whatever the stick says. That is a fifth of a second. If the enemy moves, it can still miss.
  */
-function stepIn(sim: Sim, p: Player, foe: Kept, from: Point): void {
+function stepIn(sim: Sim, p: Player, foe: Foe, from: Point): void {
   // Not after one that is hopping back: that would only carry the player into its answer.
   if (p.act?.kind !== 'attack' || foe.mode === 'evade') return;
   const w = weaponStats(p.act.weapon);
@@ -197,7 +185,7 @@ function grab(sim: Sim, t: Target | null): void {
 }
 
 /** Returns whom a blow is meant for, if this starts one that has to come close. */
-function startAct(sim: Sim, t: Target | null): Kept | null {
+function startAct(sim: Sim, t: Target | null): Foe | null {
   const p = sim.state.player;
   heed(p, t);
   if (!t) return null;
@@ -260,7 +248,7 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
 }
 
 /** Keeps a swing pointed at whoever it was meant for, and leads a moving target with the bow. Returns whom it has to come close to. */
-function trackFoe(sim: Sim, p: Player, ranged: boolean): Kept | null {
+function trackFoe(sim: Sim, p: Player, ranged: boolean): Foe | null {
   const t = pickTarget(sim);
   if (t?.verb !== 'attack') return null;
   const lead = ranged ? Math.hypot(t.x - p.x, t.y - p.y) / COMBAT.arrowSpeed : 0;
@@ -269,7 +257,7 @@ function trackFoe(sim: Sim, p: Player, ranged: boolean): Kept | null {
 }
 
 /** Returns whom a blow that has yet to land is meant for, if it has to come close. */
-function stepAct(sim: Sim, p: Player): Kept | null {
+function stepAct(sim: Sim, p: Player): Foe | null {
   const act = p.act!;
   act.t += DT;
   const foe = act.kind === 'attack' && !act.done ? trackFoe(sim, p, weaponStats(act.weapon).ranged === true) : null;
@@ -298,7 +286,7 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
     sim.emit({ type: 'shoot', x, y });
     return;
   }
-  for (const k of [...sim.state.kept]) {
+  for (const k of [...sim.state.kept, ...sim.state.animals]) {
     // One that is down is only hit by a blow that is meant for it.
     if (k.area !== p.area || (k.mode === 'down' && !(p.aim?.on === 'kept' && p.aim.id === k.id))) continue;
     const dx = k.x - p.x;
@@ -307,7 +295,8 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
     if (d > w.reach + COMBAT.touch || Math.abs(angleDiff(Math.atan2(dy, dx), p.facing)) > COMBAT.arc / 2 || !canHit(sim, getArea(p.area), p, k)) continue;
     // Afterwards the thumb has to come up again before it does anything else.
     if (k.mode === 'down') p.striking = true;
-    hurtKept(sim, k, w.damage, dx / (d || 1), dy / (d || 1));
+    if (isAnimal(k)) hurtAnimal(sim, k, w.damage, dx / (d || 1), dy / (d || 1));
+    else hurtKept(sim, k, w.damage, dx / (d || 1), dy / (d || 1));
   }
 }
 
@@ -412,7 +401,7 @@ function draw(sim: Sim, p: Player): void {
 }
 
 /** Damage from any source. Returns true if it landed. */
-export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number): boolean {
+export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number, by: Cause = 'kept'): boolean {
   const p = sim.state.player;
   if (p.defeated) return false;
   if (p.dodge && p.dodge.t < DODGE.invulnerable) {
@@ -428,6 +417,6 @@ export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number): bo
   p.act = null;
   moveBody(sim, getArea(p.area), p, dx * COMBAT.playerKnock, dy * COMBAT.playerKnock, PLAYER.radius);
   sim.emit({ type: 'playerHurt', x: p.x, y: p.y, dx, dy, damage: dealt });
-  if (p.hp <= 0) defeat(sim, 'kept');
+  if (p.hp <= 0) defeat(sim, by);
   return true;
 }
