@@ -446,6 +446,8 @@ describe('animals', () => {
   it('lives where the boars are without being charged, unless it is careless', () => {
     const day = (seed: number, style: StyleId) => play({ seed, days: 1, style, ears: EARS(), each: (sim) => {
       if (sim.state.tick > 0) return;
+      // This is about boars. In one night of eight a Watcher keeps the careful bot from its bed, and has done so for as long as there were both.
+      sim.state.visits = null;
       // It lands near one of the four, and not on the coast.
       const boar = sim.state.animals.filter((an) => an.kind === 'boar')[seed % 4]!;
       const at = sim.paths.find(sim.area, boar, sim.area.spawn, { limit: 60000 })![14]!;
