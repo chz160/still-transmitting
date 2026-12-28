@@ -58,16 +58,16 @@ On the island, three days on seeds 1 to 20, with attention (#18) and the animals
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
 | careful | 20 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0.5 | 0 |
-| careless | 20 | 41 | 0.9 | 2.7 | 2.6 |
+| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0.3 | 0 |
+| careless | 20 | 38 | 0.8 | 2.6 | 2.6 |
 
 And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
-| careful | 10 | 8 | 0 | 1.3 | 9.9 |
-| wakeful | 10 | 5 | 0.1 | 1.4 | 0 |
-| careless | 9, one died by a boar | 152 | 2.8 | 10.9 | 7.9 |
+| careful | 10 | 3 | 0 | 1.0 | 9.5 |
+| wakeful | 10 | 6 | 0 | 1.8 | 0 |
+| careless | 9, one died by a boar | 134 | 3.0 | 9.1 | 8.5 |
 
 On the test map, where the Kept come by day as well, all 20 careful bots lived and 18 did everything: two did not get to sleep.
 
@@ -77,7 +77,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
   All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen, and in none of these games did one charge it.
-  The careless one is charged 1.7 times in three days. When the bot is charged, it jumps aside and hits back.
+  The careless one is charged 1.2 times in three days. When the bot is charged, it jumps aside and hits back.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
