@@ -7,6 +7,7 @@ import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
+import { Backup } from './platform/backup.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
@@ -23,6 +24,7 @@ import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { Sim } from './sim/sim.ts';
 import type { AreaId, GameState, SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
+import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
@@ -55,6 +57,8 @@ function startMap(): AreaId {
   return asked === 'test' ? 'test' : 'island';
 }
 const MAP = startMap();
+/** Games on the small map are kept apart, or a look at it would put an end to the one on the island. */
+const PLACE = MAP === 'island' ? NAME : `${NAME}/${MAP}`;
 const firstGame = () => newGame({ seed: randomWord(), area: MAP });
 
 /** The voices of animals, as a pitch. */
@@ -105,8 +109,20 @@ class Game {
   private signs = new Signs();
   private animalSigns = new AnimalSigns();
   private clock = new FixedClock();
-  /** Games on the small map are kept apart, or a look at it would put an end to the one on the island. */
-  readonly saves = new Saves(__BUILD__, MAP === 'island' ? NAME : `${NAME}/${MAP}`);
+  readonly saves = new Saves(__BUILD__, PLACE);
+  readonly backup = new Backup(__BUILD__, PLACE);
+  private backupPages = new BackupPages({
+    pages: this.pages,
+    backup: this.backup,
+    here: () => (this.mode === 'title' || this.sim.state.player.defeated ? null : this.sim.state),
+    dayOf: (state) => dayOf(new Sim(state)),
+    load: (state) => {
+      this.offer(state);
+      this.begin();
+    },
+    unsaved: () => this.saves.trouble !== null,
+    reload: () => void reloadNewest(),
+  });
   /** Goes over the picture while the player sleeps. */
   private night = make('<div class="layer night"></div>');
   private shade = 0;
@@ -220,7 +236,11 @@ class Game {
   private showTitle(wait = false, note = ''): void {
     this.mode = 'title';
     this.hud.root.hidden = true;
-    this.pages.open('title', titlePage(wait, note), { play: () => this.play(), closeGuide: () => closeHomeGuide(this.pages.root) });
+    this.pages.open('title', titlePage(wait, note), {
+      play: () => this.play(),
+      load: () => this.backupPages.openLoad(() => this.showTitle(false, note)),
+      closeGuide: () => closeHomeGuide(this.pages.root),
+    });
   }
 
   /** Looks for a game to go on with, and offers it. */
@@ -233,6 +253,7 @@ class Game {
     if (state) return this.offer(state, found.older);
     // They have not waited for this.
     if (this.begun) return this.autosave();
+    if (this.backupPages.isOpen) return;
     const note = found.problem || found.older ? DAMAGED : this.saves.trouble === 'blocked' ? NOT_SAVED.blocked[1] : '';
     if (note || this.pages.name !== 'title' || !this.pages.root.querySelector('button')) this.showTitle(false, note);
   }
@@ -308,7 +329,7 @@ class Game {
     if (trouble === this.said || trouble === 'taken') return;
     if (this.mode === 'playing') {
       if (trouble) this.hud.toast(NOT_SAVED[trouble][0]);
-    } else if (this.pages.name === 'pause') this.pages.note(trouble ? NOT_SAVED[trouble][1] : '');
+    } else if (this.pages.name === 'pause') this.pages.note(this.pauseNote());
     // The news of the night leaves no room for all of it.
     else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
     else return;
@@ -341,12 +362,7 @@ class Game {
     this.controls.enabled = !this.sim.state.player.defeated;
     this.clock.reset();
     this.engine.quality.settle();
-    if (!this.begun) {
-      this.begun = true;
-      if (this.saves.trouble !== 'newer') this.saves.claim();
-      this.autosave();
-      void askToStay();
-    }
+    if (!this.begun) this.begin();
     // Whoever has just been woken by them must know where to look, also after closing the game at that moment. Not through `playAt`: they may still be
     // farther off than anything is heard.
     const foes = besiegers(this.sim).map((k) => this.engine.bearing(k.x, k.y));
@@ -354,12 +370,27 @@ class Game {
     if (foes[0]) this.sound.play('call', { pan: foes[0].right / foes[0].dist });
   }
 
+  /** From here on the game that is open is the one that this page keeps. */
+  private begin(): void {
+    this.begun = true;
+    if (this.saves.trouble !== 'newer') this.saves.claim();
+    this.autosave();
+    void askToStay();
+  }
+
   /** `last` if the page may be gone at any moment. */
   pause(last = false): void {
     // Whatever stops the game also ends a press in the bag that is held down.
     this.menu.release();
-    if (this.mode === 'playing') this.openPause();
+    const played = this.mode === 'playing';
+    if (played) this.openPause();
     this.autosave(last);
+    if (played) this.copyAway();
+  }
+
+  /** Renews the backup, if there is one. Only while the world stands still, so that not even a frame waits for it. */
+  private copyAway(): void {
+    if (!this.stepping && !this.sim.state.player.defeated) this.backup.auto(this.sim.state);
   }
 
   private halt(): void {
@@ -411,12 +442,12 @@ class Game {
   }
 
   private openPause(note = '', day = ''): void {
-    const { trouble } = this.saves;
     const again = () => this.openPause(note, day);
     this.halt();
     this.shutBag();
     this.pages.open('pause', pausePage(day), {
       resume: () => this.resume(),
+      backup: () => this.backupPages.open(again),
       new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: () => this.restart() }),
       stats: () => {
         this.statsOn = !this.statsOn;
@@ -424,9 +455,15 @@ class Game {
         this.hud.showStats(this.statsOn ? this.engine.stats : null);
       },
     });
-    this.pages.note(note || (trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : ''));
+    this.pages.note(note || this.pauseNote());
     if (this.renewed) this.pages.news(NEW_VERSION);
-    this.said = trouble;
+    this.said = this.saves.trouble;
+  }
+
+  /** What is wrong with keeping the game, the worse first. There is room for one. */
+  private pauseNote(): string {
+    const { trouble } = this.saves;
+    return trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : this.backupPages.note(this.sim.state);
   }
 
   resume(): void {
@@ -787,6 +824,7 @@ class Game {
         case 'woke':
           this.wake(e);
           this.autosave();
+          this.copyAway();
           break;
         case 'defeat':
           // At once, so that closing the game does not undo it.

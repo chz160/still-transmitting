@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
 
@@ -949,8 +949,8 @@ test.describe('the game on the island', () => {
   });
 });
 
-// The first is the smallest that is played on, with a notch and a home bar. The second is lower, but has room at the sides: an old iPhone with the browser's bar.
-for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0]] as const) {
+// The first is the smallest that is played on, with a notch and a home bar. The others are lower, but have room at the sides: old iPhones with the browser's bar.
+for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0], [568, 260, 0, 0]] as const) {
   test(`every page fits ${width}x${height}, with buttons that can be hit and text that can be read`, async ({ page }, info) => {
     // The browser under test cannot resize a page that is in full screen.
     await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
@@ -1019,22 +1019,7 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0
         // Some phones have a wider font than this machine, and so has the machine that runs CI.
         await page.evaluate((on) => (document.body.style.cssText = on ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : ''), wide);
         await page.screenshot({ path: info.outputPath(`${name}${wide ? '-wide' : ''}.png`) });
-        const problems = await page.evaluate(([side, bottom]) => {
-          const out: string[] = [];
-          const inner = [...document.querySelectorAll<HTMLElement>('.page')].filter((p) => p.checkVisibility()).flatMap((p) => [...p.querySelectorAll<HTMLElement>('h1, h2, p, button')]);
-          if (inner.length < 2) out.push('nothing there');
-          const rects = inner.map((e) => ({ e, r: e.getBoundingClientRect() }));
-          for (const { e, r } of rects) {
-            const what = e.textContent!.trim().slice(0, 30);
-            if (r.left < side || r.right > innerWidth - side || r.top < 0 || r.bottom > innerHeight - bottom) out.push(`${what} leaves the screen: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
-            if (e.matches('button') && (r.width < 48 || r.height < 48)) out.push(`${what} is small`);
-            if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`${what} is hard to read`);
-          }
-          rects.forEach((a, i) => {
-            for (const b of rects.slice(i + 1)) if (a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom) out.push(`${a.e.textContent!.trim()} overlaps ${b.e.textContent!.trim()}`);
-          });
-          return out;
-        }, [side, bottom] as const);
+        const problems = await pageProblems(page, side, bottom);
         expect.soft(problems, `${name}${wide ? ', wide font' : ''}`).toEqual([]);
       }
     }

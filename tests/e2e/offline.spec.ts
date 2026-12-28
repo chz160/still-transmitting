@@ -1,8 +1,12 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import type { Backup } from '../../src/platform/backup.ts';
+import { pack, unpack } from '../../src/platform/backupBody.ts';
+import type { Saved } from '../../src/sim/save.ts';
+import { backupServer, newerCopy } from '../helpers/backupServer.ts';
 import { Site } from '../helpers/site.ts';
 
-declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __game: { showNewer(): void; saves: { trouble: string | null }; sound: { ctx: AudioContext } } };
+declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __game: { backup: Backup; showNewer(): void; saves: { trouble: string | null }; sound: { ctx: AudioContext } } };
 
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
@@ -410,6 +414,171 @@ test('the worker keeps out of /api/ and of everything that is not part of the ga
   await context.setOffline(true);
   expect(await ask('/api/health')).toBe('failed');
   expect(await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)))).flat())).not.toContain('/api/health');
+});
+
+test.describe('the backup', () => {
+  const said = (page: Page) => page.locator('.page').getByRole('status');
+  const pause = (page: Page) => page.evaluate(() => window.__game.pause());
+  const api = (site: Site) => site.asked.filter((a) => a.includes('/api/'));
+  const kept = async (site: Site) => JSON.parse((await unpack(site.backup!.rows()[0]!.data as Uint8Array<ArrayBuffer>))!) as Saved;
+  /** Puts the last try this long into the past. */
+  const wait = (page: Page, ms: number) =>
+    page.evaluate((ms) => {
+      const key = 'still-transmitting/backup';
+      const link = JSON.parse(localStorage.getItem(key)!) as { tried: number };
+      localStorage.setItem(key, JSON.stringify({ ...link, tried: Date.now() - ms }));
+    }, ms);
+  const AWAY = 'The backup cannot be reached right now. Try again later.';
+
+  /** A quiet game that is paused, on a phone that has the whole game stored. */
+  async function start(page: Page, site: Site): Promise<string[]> {
+    const errors = await prepare(page);
+    site.backup = backupServer();
+    await visit(page, site);
+    await button(page, 'Play').tap();
+    await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+    await frames(page, 5);
+    await pause(page);
+    return errors;
+  }
+  async function turnOn(page: Page): Promise<string> {
+    await button(page, 'Backup').tap();
+    await button(page, 'Turn on').tap();
+    await expect(said(page)).toHaveText('Your game has a copy now. Write the code down.');
+    return (await page.locator('.code').textContent())!;
+  }
+
+  test('asks the server for nothing before the player turns it on, and then goes past the worker, which stores none of it', async ({ page, context, site }) => {
+    const errors = await start(page, site);
+    // Everything that makes a copy once it is on, and all of its pages.
+    await button(page, 'Resume').tap();
+    await page.evaluate(() => (window.__game as unknown as { react(e: unknown[]): void }).react([{ type: 'woke', by: 'dawn', night: { fires: 0, meat: 0, hares: 0, water: 0 } }]));
+    await button(page, 'Get up').tap();
+    await hide(page, true);
+    await hide(page, false);
+    await button(page, 'Backup').tap();
+    await button(page, 'Load a game').tap();
+    await button(page, 'Back').tap();
+    await page.reload();
+    await button(page, 'Continue').tap();
+    await pause(page);
+    expect(api(site)).toEqual([]);
+
+    const byWorker: boolean[] = [];
+    page.on('response', (r) => r.url().includes('/api/') && byWorker.push(r.fromServiceWorker()));
+    const code = await turnOn(page);
+    // The same twice, or an answer that somebody has kept would not show.
+    for (let i = 0; i < 2; i++) {
+      await button(page, 'Load a game').tap();
+      await button(page, 'Load').tap();
+      await button(page, 'Cancel').tap();
+      await button(page, 'Back').tap();
+    }
+    expect(api(site)).toEqual(['PUT', 'GET', 'GET'].map((m) => `${m} /api/backup`));
+    expect(byWorker).toEqual([false, false, false]);
+
+    // The copy exists, but nobody on this phone may answer for the server.
+    await cutOff(context, site);
+    await button(page, 'Load a game').tap();
+    await button(page, 'Load').tap();
+    await expect(said(page)).toHaveText(AWAY);
+    await button(page, 'Back').tap();
+    await button(page, 'Back up now').tap();
+    await expect(said(page)).toHaveText(`${AWAY} Your game is safe on this phone.`);
+    await button(page, 'Forget code').tap();
+    await button(page, 'Delete copy too').tap();
+    await expect(said(page)).toHaveText(AWAY);
+    expect(api(site)).toHaveLength(3);
+    expect(site.backup!.rows()).toHaveLength(1);
+
+    const stored = await page.evaluate(async () => {
+      const out: string[] = [];
+      for (const name of await caches.keys())
+        for (const q of await (await caches.open(name)).keys()) out.push(q.url, ...[...q.headers].flat());
+      return out;
+    });
+    expect(stored.length).toBeGreaterThan(5);
+    expect(stored.filter((s) => s.includes('/api/') || s.includes(code.replaceAll('-', '')))).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('waits while there is no connection, and renews itself on a pause soon after there is one again', async ({ page, context, site }) => {
+    const errors = await start(page, site);
+    await turnOn(page);
+    const first = (await kept(site)).sum;
+    await button(page, 'Back').tap();
+    await cutOff(context, site);
+    await wait(page, 301_000);
+    await button(page, 'Resume').tap();
+    await walk(page);
+    await pause(page);
+    await expect.poll(() => page.evaluate(() => window.__game.backup.link!.failed)).toBe('away');
+    // Not a word on the pause page: nothing is lost.
+    await expect(page.locator('.note')).toHaveCount(0);
+    await button(page, 'Backup').tap();
+    await expect(said(page)).toContainText(`The last try failed. ${AWAY}`);
+
+    // Closed, and opened again from what is on the phone.
+    await page.reload();
+    await button(page, 'Continue').tap();
+    await walk(page);
+    await cutOff(context, site, false);
+    // No try at every pause.
+    await pause(page);
+    await button(page, 'Resume').tap();
+    await frames(page, 5);
+    expect(api(site)).toHaveLength(1);
+    expect((await kept(site)).sum).toBe(first);
+    // A minute after the one that failed.
+    await wait(page, 61_000);
+    await pause(page);
+    await expect.poll(async () => (await kept(site)).text).toBe(await state(page));
+    await button(page, 'Backup').tap();
+    await expect(said(page)).toHaveText('Last copy: just now. It is renewed after sleep and when you pause.');
+    expect(api(site)).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+
+  test('a copy from a newer version offers the way to that version, which a plain reload is not', async ({ page, site }) => {
+    const errors = await start(page, site);
+    const code = await turnOn(page);
+    const good = site.backup!.rows()[0]!.data;
+    const put = (data: Uint8Array) => site.backup!.db.prepare('UPDATE backups SET data = ?').run(data);
+    put(await pack(newerCopy()));
+    const there = await state(page);
+    const load = async () => {
+      await button(page, 'Load a game').tap();
+      await button(page, 'Load').tap();
+    };
+    await load();
+    await expect(said(page)).toContainText('from a newer version of the game. It is safe. Reload');
+    // Back leads to the code as it was typed.
+    await button(page, 'Back').tap();
+    await expect(page.getByLabel('Type your recovery code')).toHaveValue(code);
+
+    // Whoever plays on without saving is told what a reload costs.
+    await page.evaluate(() => (window.__game.saves.trouble = 'blocked'));
+    await button(page, 'Load').tap();
+    await expect(page.getByText('Your present game is not being saved. If you reload, it is gone.')).toBeVisible();
+    await button(page, 'Back').tap();
+    await page.evaluate(() => (window.__game.saves.trouble = null));
+    await button(page, 'Load').tap();
+    await expect(page.getByText('Your present game is not being saved.')).toHaveCount(0);
+
+    site.publish('B');
+    await button(page, 'Reload').tap();
+    await expect.poll(() => version(page).catch(() => '')).toBe('B');
+    await expect(button(page, 'Continue')).toBeVisible();
+    expect(await state(page)).toBe(there);
+    // This one can read it.
+    put(good);
+    await button(page, 'Backup').tap();
+    await load();
+    await button(page, 'Load it').tap();
+    await expect(button(page, 'Continue')).toBeVisible();
+    expect(await state(page)).toBe(there);
+    expect(errors).toEqual([]);
+  });
 });
 
 test('the browser finds nothing that would keep the game from being installed', async ({ page, site }) => {
