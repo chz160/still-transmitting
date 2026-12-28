@@ -1,4 +1,5 @@
 import { expect as base, test, type Page } from '@playwright/test';
+import type { ItemId } from '../../src/data/items.ts';
 import type { NodeKind } from '../../src/data/nodes.ts';
 import type { Kept } from '../../src/sim/types.ts';
 import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
@@ -141,6 +142,23 @@ test('the button changes its picture and name with the target', async ({ page })
     s.kept.push(foe);
   });
   expect(await show('foe')).toMatchObject({ verb: 'attack', label: 'Attack' });
+  // The picture is what the blow will come from, so it changes with what is held. A new weapon in the bag alone changes nothing.
+  const hits = new Set<string>();
+  for (const [weapon, item] of [[null, 'club'], ['club'], ['stoneAxe'], ['stonePick'], ['spear'], ['bow', 'arrow'], ['torch'], ['machete'], ['steelPick']] as [ItemId | null, ItemId?][]) {
+    await page.evaluate(([weapon, item]) => {
+      const p = window.__game.sim.state.player;
+      p.weapon = weapon;
+      p.pack = [weapon, item].flatMap((i) => (i ? [{ item: i, n: 1 }] : []));
+    }, [weapon, item] as const);
+    hits.add((await show(weapon ?? 'fists')).drawing);
+    await expect(button(page)).toHaveAttribute('data-weapon', weapon ?? 'fist');
+  }
+  expect(hits.size).toBe(9);
+  await page.evaluate(() => Object.assign(window.__game.sim.state.player, { weapon: 'bow', pack: [{ item: 'bow', n: 1 }] }));
+  expect((await show('bow without arrows')).drawing).toBe(seen.fists!.drawing);
+  // The axe strikes at someone or at a tree, and the two must not look alike.
+  expect(seen.stoneAxe!.drawing).not.toBe(seen.pine!.drawing);
+  await page.evaluate(() => Object.assign(window.__game.sim.state.player, { weapon: null, pack: [] }));
   await page.evaluate(() => (window.__game.sim.state.kept.length = window.__game.sim.state.drops.length = 0));
   expect(await show('pine again')).toEqual(seen.pine);
   await page.evaluate(() => (window.__game.sim.state.nodes.test = Object.fromEntries(window.__game.sim.area.nodes.map((n) => [n.tile, { back: 1e9 }]))));

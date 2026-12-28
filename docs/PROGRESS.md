@@ -9,19 +9,21 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 ## What works
 - One test island with day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
-  On the test island they come by the clock (`VISITS` in `src/data/enemies.ts`) until attention decides (#18). The player has fists and a dodge.
+  On the test island they come by the clock (`VISITS` in `src/data/enemies.ts`) until attention decides (#18).
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
+- The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
+  player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach until the bag opens (#12):** making things, and so weapons, the bow, torches and
-mining (it needs a pick).
+**In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
+yet (#14), and what needs hide or meat (until #26). The craft tab already works with the real pieces.
 
 **In the simulation, drawn and tested, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
 blows and arrows. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
 
 ## What comes next
-The bag (#12), controls for building (#14), sleep and saves (#15), the automated player (#16).
+Controls for building (#14), sleep and saves (#15), the automated player (#16).
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -31,6 +33,10 @@ The bag (#12), controls for building (#14), sleep and saves (#15), the automated
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`.
 
 ## To ask at the next playtest
+- The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
+- Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
+- The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?
+- The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
 - Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
   makes every offered blow land (#62). A player who stands still and does that while cold loses every time. Is a first fight still dangerous

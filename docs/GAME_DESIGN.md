@@ -68,8 +68,10 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s.
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
-- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → use/open → needs
-  materials (build, repair, feed a fire that burns low) → harvest → water → nothing. Then nearest, weighted toward facing. Holding repeats.
+- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → finish a Kept
+  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → nothing. Then nearest, weighted
+  toward facing. Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
+  a thumb that went down for anything else goes on with harmless things and stops short of these.
 - **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes last
   because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
   gives 40 and costs nothing.
@@ -195,7 +197,8 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 | Lantern | Tidewell cave | 0 | Light 8.5 m, no fuel, used in the off hand |
 | Filter mask | Sump cave | 0 | **Key gear.** Safe in spores; worn |
 
-Fists do 6. The right tool is chosen automatically for harvesting and barriers.
+Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. Weapons are taken in hand by the player. The attack button shows
+what the blow will come from; a bow without arrows is fists.
 
 **Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,
 *(workbench)* poultice, hide coat, padded vest, satchel, *(fire)* cooked meat, clean water, herb tea, stew, *(drying rack)* dried meat.

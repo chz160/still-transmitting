@@ -1,0 +1,153 @@
+import type { SoundName } from '../audio/sound.ts';
+import type { ItemId } from '../data/items.ts';
+import type { Sim } from '../sim/sim.ts';
+import type { Command } from '../sim/types.ts';
+import { ItemsTab } from './bag.ts';
+import { CraftTab } from './craft.ts';
+import { make } from './hud.ts';
+import { icon, type IconName } from './icons.ts';
+import { onTap } from './input.ts';
+
+/** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
+const SAID = 3000;
+
+/** What the menu needs from the game. It reads the sim, and only `send` changes it. */
+export interface GameLink {
+  send(commands: Command[]): void;
+  close(): void;
+  sound(name: SoundName, rate?: number): void;
+}
+
+/** What a tab gets from the menu around it. */
+export interface Shell {
+  readonly sim: Sim;
+  /** What has been made since the menu was opened, so that it stands out in the bag. */
+  readonly fresh: Set<ItemId>;
+  send(...commands: Command[]): void;
+  /** Tells the player what just happened. The line is short: about 27 letters fit on a small phone with a wide font. */
+  say(text: string): void;
+  /** Takes back what was last said, because it is no longer the news. */
+  unsay(): void;
+  close(): void;
+  sound(name: SoundName, rate?: number): void;
+}
+
+/** One side of the menu: a list to choose from, and a panel under the other thumb with what can be done. */
+export interface Tab {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly list: HTMLElement;
+  readonly panel: HTMLElement;
+  /** The line above the list. */
+  caption(): string;
+  /** Comes into view. Called with `list` and `panel` in the page. */
+  open(): void;
+  /** Something may have changed. */
+  update(): void;
+  press(button: HTMLElement): void;
+  /** Lets go of a held button: the phone was turned, a call came, or the menu closes. */
+  release(): void;
+  /** The page has been opened, whichever tab comes into view. Not called when the player turns from one tab to another. */
+  begin(): void;
+}
+
+/** The page behind the bag button. The game is paused while it is open. */
+export class Menu implements Shell {
+  readonly root = make(`
+    <section class="menu" role="dialog" aria-label="Bag and crafting">
+      <nav class="rail"><button data-do="close" class="close">${icon('close')}<span>Close</span></button></nav>
+      <div class="side"><p class="caption" aria-live="polite"></p><div class="body"></div></div>
+      <aside class="panel"></aside>
+    </section>`);
+  readonly fresh = new Set<ItemId>();
+  sim!: Sim;
+  /** Blueprints (#14) are one more entry. The rail has room for it on the smallest phone. */
+  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this)];
+  private tab = this.tabs[0]!;
+  private buttons: HTMLElement[];
+  private line = this.root.querySelector<HTMLElement>('.caption')!;
+  private saying = 0;
+
+  constructor(private game: GameLink) {
+    this.buttons = this.tabs.map((t) => make(`<button data-tab="${t.id}">${icon(t.icon)}<span>${t.label}</span></button>`));
+    this.root.querySelector('.rail')!.prepend(...this.buttons);
+    onTap(this.root, (b) => {
+      const to = this.tabs.find((t) => t.id === b.dataset.tab);
+      if (to) this.turnTo(to);
+      else if (b.dataset.do === 'close') this.close();
+      else this.tab.press(b);
+    });
+  }
+
+  /** Call once `root` is in the page. It comes back on the side where it was left. */
+  open(sim: Sim): void {
+    this.sim = sim;
+    for (const t of this.tabs) t.begin();
+    this.show(this.tab);
+  }
+
+  private turnTo(tab: Tab): void {
+    if (tab === this.tab) return this.tab.release();
+    this.sound('tap');
+    this.show(tab);
+  }
+
+  private show(tab: Tab): void {
+    this.tab.release();
+    this.tab = tab;
+    this.tabs.forEach((t, i) => this.buttons[i]!.setAttribute('aria-pressed', `${t === tab}`));
+    this.root.querySelector('.body')!.replaceChildren(tab.list);
+    this.root.querySelector('.panel')!.replaceChildren(tab.panel);
+    this.quiet();
+    tab.open();
+    this.caption();
+  }
+
+  private caption(): void {
+    if (!this.saying) this.line.textContent = this.tab.caption();
+  }
+
+  private quiet(): void {
+    clearTimeout(this.saying);
+    this.saying = 0;
+    this.line.classList.remove('said');
+  }
+
+  release(): void {
+    this.tab.release();
+  }
+
+  /** The page is gone. */
+  closed(): void {
+    this.release();
+    this.quiet();
+    this.fresh.clear();
+  }
+
+  send(...commands: Command[]): void {
+    this.game.send(commands);
+    this.tab.update();
+    this.caption();
+  }
+
+  say(text: string): void {
+    this.quiet();
+    this.line.textContent = text;
+    this.line.classList.add('said');
+    this.saying = window.setTimeout(() => this.unsay(), SAID);
+  }
+
+  unsay(): void {
+    this.quiet();
+    this.caption();
+  }
+
+  close(): void {
+    this.game.close();
+  }
+
+  sound(name: SoundName, rate?: number): void {
+    this.game.sound(name, rate);
+  }
+}

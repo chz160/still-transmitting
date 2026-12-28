@@ -53,6 +53,8 @@ Small choices made without asking. Newest last.
 - **A Breaker gives up on a piece** after 30 seconds, more than 26 m away from it, or when there is no way to it, and leaves it alone for 20 seconds. It notices pieces
   within 16 m, but the way round to one may lead farther off than that. If its piece is gone before the blow lands, the arm comes down without a blow.
 - **The Kept also come to a player who has shut themselves in**, and stop outside the walls. Otherwise four walls would end every visit.
+- **Taking water, eating, crafting and dropping make no noise that the Kept notice.** The design lists none, and a player beside a pond or in the
+  bag should not be punished for it.
 - **A Hollow goes to the place where the sound was**, not to the player, and swings there. It starts at the first sound after a silence, which gives a
   moment to freeze.
 - **Who comes to the test island goes by the clock** (`VISITS` in `data/enemies.ts`): only the one Watcher for the first 160 seconds of a new
@@ -91,6 +93,20 @@ Small choices made without asking. Newest last.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
 - **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.
+- **Eating from the bag closes it.** Eating takes a moment of play in which one can be hit, so it cannot happen while the game is paused. For a second
+  helping there is the quick button. Everything else in the bag happens at once and leaves it open.
+- **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
+  unwinnable. The simulation would still allow it, for a satchel that is lost. Afterwards nothing is chosen, so that a double tap costs one stack.
+- **The recipe list is sorted again only when Make is let go** and something else has become possible. The panel stays on the same recipe, so nothing
+  moves under the thumb, and in the list it stays next to what can be made and in view. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
+  A tap on anything else ends the hold: what is held was meant for the recipe that was chosen when it began.
+- **The order of the recipes:** what can be made, then what lacks least. A second tool of the same kind comes last among what can be made, and arrows come
+  right behind the bow for as long as there is none (`goesWith` in `data/recipes.ts`): they can be made, but are not counted or marked as ready.
+- **The bag opens with nothing chosen.** One tap then always chooses. Craft keeps its recipe, because a tap there never lets go of one, but opened
+  again it starts at the top if that recipe can no longer be made or would only be a second tool of its kind.
+- **A new weapon stays in the bag until it is taken in hand**, so nothing that the player chose is swapped without asking. The attack button shows what the blow
+  will come from, fists too, and is red all over, because an axe for a Kept looks much like one for a tree. An axe or a pick says that carrying it is enough.
+- **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
   whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
@@ -99,7 +115,7 @@ Small choices made without asking. Newest last.
 - **A gate stands open while the player touches it.** Sight, blows and arrows then go through it, but no Kept does.
 - **Feeding a fire, hanging up meat, opening a box and finishing off a Kept need a press of their own.** A thumb held down for chopping or building would otherwise throw
   the wood into the nearest fire. Holding on after such a press adds more. A press on nothing, or one that was refused for lack of wood, counts as spent too, so
-  walking up with the thumb down does nothing. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
+  walking up with the thumb down does nothing. A press in the middle of a stroke, a dodge or a meal is for what the button shows at that moment. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
 - **Traps and blows against buildings are marked at the edge of the screen** like the calls of the Kept, as far as they can be heard: beyond 5 m, or nearer if it is too
   dark to see there. What others do, blows and traps alike, shakes the picture and the phone only within 8 m. What the player hits is always felt.
 - **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A

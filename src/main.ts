@@ -3,17 +3,19 @@ import { Vector3 } from 'three';
 import { Sound, type SoundName } from './audio/sound.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
-import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen, vibrate } from './platform/screen.ts';
+import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
+import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
 import { inSight } from './sim/systems/light.ts';
 import type { SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
+import { Menu } from './ui/menu.ts';
 import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
@@ -47,6 +49,17 @@ class Game {
   /** Lies over whatever page is open while there is no picture, so that page is still there afterwards. */
   readonly dark = make(lostPage());
   readonly controls: Controls;
+  readonly menu = new Menu({
+    send: (commands) => {
+      this.react(applyNow(this.sim, commands));
+      // The hand and the ground may look different now.
+      this.engine.stale = true;
+    },
+    close: () => this.resume(),
+    sound: (name, rate) => this.sound.play(name, { rate }),
+  });
+  /** Stops waiting for the phone's back gesture. */
+  private forgetBack = () => {};
   readonly sound = new Sound();
   private clock = new FixedClock();
   private last = 0;
@@ -91,14 +104,18 @@ class Game {
     this.controls.bind(this.hud.button('quick'), 'quick');
     this.controls.onRotate = (by) => this.engine.rotate(by);
     this.controls.onPause = () => (this.mode === 'paused' ? this.resume() : this.pause());
-    this.controls.onBag = () => this.hud.toast('The bag comes in the next build');
+    this.controls.onBag = () => (this.pages.name === 'bag' ? this.resume() : this.openBag());
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
     onTap(this.hud.button('bag'), () => this.controls.onBag());
     onTap(this.turn, () => void this.turnScreen());
-    onLeaveFullscreen(() => this.pause());
+    onLeaveFullscreen(() => {
+      // The back gesture ends up here: it closes the bag, but only a tap can go back to full screen and to the game. A call or a turned phone keeps the bag.
+      if (this.pages.name === 'bag' && !document.hidden && !isPortrait()) this.openPause();
+      else this.pause();
+    });
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
-    document.addEventListener('touchend', () => this.mode === 'playing' && this.sound.unlock());
+    document.addEventListener('touchend', () => (this.mode === 'playing' || this.pages.name === 'bag') && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
@@ -127,6 +144,7 @@ class Game {
   private start(): void {
     void enterFullscreen();
     this.sound.unlock();
+    this.shutBag();
     this.pages.close();
     this.mode = 'playing';
     this.controls.enabled = !this.sim.state.player.defeated;
@@ -135,12 +153,40 @@ class Game {
   }
 
   pause(): void {
-    if (this.mode !== 'playing') return;
+    // Whatever stops the game also ends a press in the bag that is held down.
+    this.menu.release();
+    if (this.mode === 'playing') this.openPause();
+  }
+
+  private stop(): void {
     this.mode = 'paused';
     this.controls.enabled = false;
     this.controls.release();
     // Once more, without the marker on what the player could act on.
     this.engine.stale = true;
+  }
+
+  openBag(): void {
+    if (this.mode !== 'playing' || this.falling !== null) return;
+    this.stop();
+    this.pages.show('bag', this.menu.root);
+    this.menu.open(this.sim);
+    this.forgetBack = onBack(() => {
+      this.resume();
+      // Not while another page lies over the bag.
+      return this.pages.name !== 'bag';
+    });
+  }
+
+  private shutBag(): void {
+    this.forgetBack();
+    this.forgetBack = () => {};
+    this.menu.closed();
+  }
+
+  private openPause(): void {
+    this.stop();
+    this.shutBag();
     this.pages.open('pause', pausePage(), {
       resume: () => this.resume(),
       stats: () => {

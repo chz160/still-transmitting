@@ -23,6 +23,8 @@ bot ───────────────┘                            
 
 - **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
   the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act.
+- **While the bag is open** the game is paused, and its commands go through `applyNow` (`systems/commands.ts`): they take effect at once, no tick passes, and
+  the result is the same as if they had come with the next tick. A test compares the two.
 - **Fixed step:** 30 ticks a second. The client accumulates real time, runs whole ticks, and interpolates `prevX/prevY` to
   `x/y` when drawing. At most 5 ticks run in a frame, then time is dropped.
 - **`Sim`** owns `state` (plain JSON, exactly what is saved), `world` (static map, never saved), and `rt` (caches rebuilt after a
@@ -41,6 +43,8 @@ bot ───────────────┘                            
 - **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
   near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
   and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
+- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things and `ui/craft.ts` for recipes. A tab gives a list and a panel, reads the
+  sim and only acts through `Shell.send`. Blueprints are one more entry in `Menu.tabs`. What the list says and its order are in `ui/recipes.ts`.
 - **Items without a source yet** are listed in `AWAITED` (`data/recipes.ts`) with the issue that brings one. A test fails if an item has neither or both.
   It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
