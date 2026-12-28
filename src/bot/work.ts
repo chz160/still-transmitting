@@ -1,0 +1,252 @@
+import { BOT, CARRY, JUNK } from '../data/bot.ts';
+import { ITEMS, WATER, type ItemId } from '../data/items.ts';
+import { NODES } from '../data/nodes.ts';
+import { RECIPES, RECIPE_IDS, type RecipeId, type Station } from '../data/recipes.ts';
+import { HARVEST, PLAYER, TICK_RATE } from '../data/tuning.ts';
+import type { Point } from '../sim/path.ts';
+import { bestTool, type Target } from '../sim/systems/context.ts';
+import { fits } from '../sim/pack.ts';
+import type { Structure } from '../sim/types.ts';
+import { FAR, type Flood, type KnownNode } from './memory.ts';
+import type { Act, Mind } from './mind.ts';
+import { middle, standBeside } from './places.ts';
+
+/** How the bot gets things done: walking up to something, gathering, making. Each function says what to do in this tick, or null when there is nothing left to do or no way to do it. */
+
+type Is = (t: Target) => boolean;
+
+/** Whether it would pick this up on the way. What it needs right now may take the last place in the bag, anything else must leave one free. */
+export function wants(m: Mind, item: ItemId): boolean {
+  if (!fits(m.view.me, item)) return false;
+  const needs = m.needs(item);
+  return m.have(item) < (CARRY[item] ?? (needs ? ITEMS[item].stack : ITEMS[item].kind === 'resource' ? 0 : 1)) && (needs || m.freeStacks > 1 || m.have(item) % ITEMS[item].stack > 0);
+}
+
+/** Something useful within reach that is done in a moment. */
+function byTheWay(m: Mind, t: Target | null): boolean {
+  if (!t || t.obstacle || t.noted) return false;
+  if (t.verb === 'pickup') return !t.drop.shed && wants(m, t.drop.item);
+  return (t.verb === 'gather' || t.verb === 'open') && NODES[t.kind].drops.some((d) => wants(m, d.item));
+}
+
+/** The place in the bag of the stack that it misses least, or null. First what is more than it can use, however good it is, then what is easy to find again. */
+export function spare(m: Mind): number | null {
+  const { pack, weapon } = m.view.me;
+  const smallest = (id: ItemId) => pack.reduce((best, s, i) => (s.item === id && (best < 0 || s.n < pack[best]!.n) ? i : best), -1);
+  const extra = pack.find(({ item }) => CARRY[item] && m.have(item) - pack[smallest(item)]!.n >= CARRY[item])?.item;
+  const junk = JUNK.filter((id) => id !== weapon && m.have(id) > 0);
+  // If it has a use for all of it, then what it has not thought of for the longest time.
+  const item = extra ?? junk.find((id) => !m.needs(id)) ?? junk.filter((id) => m.sinceNeeded(id) > 1).sort((a, b) => m.sinceNeeded(b) - m.sinceNeeded(a))[0];
+  return item ? smallest(item) : null;
+}
+
+/** Throws that away. */
+export function makeRoom(m: Mind): Act | null {
+  const from = spare(m);
+  if (from === null) return null;
+  const { item, n } = m.view.me.pack[from]!;
+  return { why: `drops ${item}`, commands: [{ type: 'drop', item, count: n }] };
+}
+
+/** Walks up to something and holds the button on it. After too long, or if nothing comes of it, the place is left alone for a while. */
+export function workAt(m: Mind, key: string, at: Point, is: Is, why: string, near = 1): Act | null {
+  const { view: v, memory } = m;
+  if (memory.avoided(key)) return null;
+  if (m.errand?.key !== key) m.errand = { key, since: v.tick, there: null, at };
+  const { errand } = m;
+  const t = v.target;
+  if (t && !t.obstacle && !t.noted && is(t)) {
+    errand.there = null;
+    return m.press(t, why);
+  }
+  if (byTheWay(m, t)) return m.press(t!, `${t!.verb} by the way`);
+  if (Math.hypot(at.x - v.me.x, at.y - v.me.y) < 2.4) {
+    errand.there ??= v.tick;
+    // Something that lies there, or water that waits, has the button before the work has. The quickest way past it is to take it.
+    if (t && !t.obstacle && ((t.verb === 'pickup' && !t.drop.shed) || t.verb === 'take')) return t.noted ? { why: 'waits for what is falling' } : m.press(t, `${t.verb}: it is in the way`);
+    if (t?.obstacle === 'bagFull' && is(t)) {
+      const act = makeRoom(m);
+      if (act) return act;
+    }
+  }
+  const late = v.tick - errand.since > BOT.errand * TICK_RATE || (errand.there !== null && v.tick - errand.there > BOT.fumbles * TICK_RATE);
+  // What it threw away itself, or a box, is also offered before a plant. It goes around to the other side of that.
+  const block = errand.there !== null && t && !t.obstacle && ((t.verb === 'pickup' && t.drop.shed) || ('piece' in t && key.startsWith('node'))) ? t : null;
+  const d = block ? Math.hypot(at.x - block.x, at.y - block.y) || 1 : 1;
+  const move = late ? null : block ? m.legs.toward(`${key}, around`, { x: at.x + (at.x - block.x) / d, y: at.y + (at.y - block.y) / d }, 0) : m.legs.toward(key, at, near);
+  if (move) return { why, move };
+  m.say(`gives up: ${why} (${key})`);
+  memory.avoid(key);
+  m.errand = null;
+  return null;
+}
+
+/** Goes to within `within` metres of a place. Null when it is there; `false` if there is no way. */
+export function goNear(m: Mind, key: string, at: Point, within: number, why: string, hurry = false): Act | null | false {
+  const { me: p } = m.view;
+  if (Math.hypot(at.x - p.x, at.y - p.y) <= within) return null;
+  if (m.memory.avoided(key)) return false;
+  const move = m.legs.toward(key, at, within > 2 ? Math.floor(within / 1.5) : 1, { hurry });
+  if (move) return { why, move };
+  m.memory.avoid(key, 30);
+  return false;
+}
+
+/** Seconds that a harvest takes with what is in the bag, or Infinity. */
+function labour(m: Mind, n: KnownNode): number {
+  const { harvest, hp } = NODES[n.kind];
+  if (harvest === 'gather') return HARVEST.gatherTime;
+  if (harvest === 'open') return HARVEST.openTime;
+  const { power } = bestTool(m.view.me, harvest);
+  return power ? Math.ceil(hp / power) * HARVEST.swing + HARVEST.woodDelay : Infinity;
+}
+
+/** What each thing that is wanted is worth, and how much of it can be used. */
+export type Wish = Partial<Record<ItemId, { worth: number; most: number }>>;
+
+/** The known thing that gives most for the time that it takes. */
+function bestSource(m: Mind, wish: Wish, flood: Flood): KnownNode | null {
+  let best: KnownNode | null = null;
+  let most = 0;
+  for (const n of m.memory.standing()) {
+    let gain = 0;
+    for (const d of NODES[n.kind].drops) {
+      const w = wish[d.item];
+      if (w) gain += Math.min(w.most, ((d.min + d.max) / 2) * (d.chance ?? 1)) * w.worth;
+    }
+    if (!gain || m.memory.avoided(`node ${n.tile}`)) continue;
+    const steps = m.memory.stepsTo(flood, n.x, n.y);
+    if (steps === FAR) continue;
+    const rate = gain / (steps / PLAYER.walkSpeed + labour(m, n) + 0.8);
+    if (rate > most) [best, most] = [n, rate];
+  }
+  return best;
+}
+
+/** Fetches things that lie or grow somewhere. Null if it knows of no place. */
+export function gather(m: Mind, wish: Wish, why: string): Act | null {
+  const { view: v, memory } = m;
+  const names = Object.keys(wish).join(' ');
+  // Several goals may look for different things in the same tick. What has not been found is not looked for again at once: the search is a long one.
+  if (memory.avoided(`find ${names}`)) return null;
+  if (m.seek?.names !== names || v.tick >= m.seek.until || !stands(m, m.seek.node)) {
+    const node = bestSource(m, wish, memory.flood(v.me));
+    if (!node) {
+      memory.avoid(`find ${names}`, 2);
+      return null;
+    }
+    m.seek = { names, node, until: v.tick + 12 * TICK_RATE };
+    m.pause = v.tick + Math.round(m.style.dawdle * m.rng.range(0.5, 1.5) * TICK_RATE);
+  }
+  const { node } = m.seek;
+  if (v.tick < m.pause) return byTheWay(m, v.target) ? m.press(v.target!, 'by the way') : { why: `${why}: looks around` };
+  const act = workAt(m, `node ${node.tile}`, node, (t) => 'node' in t && NODES[t.kind].drops.some((d) => wish[d.item]), `${why}: ${node.kind}`);
+  if (!act) m.seek = null;
+  return act;
+}
+const stands = (m: Mind, n: KnownNode) => m.memory.nodes.get(n.tile)?.gone === undefined || [...m.memory.standing()].includes(m.memory.nodes.get(n.tile)!);
+
+/** Draws water until there are n. */
+function drawWater(m: Mind, why: string): Act | null {
+  const { memory, view: v } = m;
+  if (m.well === null || memory.avoided(`water ${m.well}`)) {
+    const flood = memory.flood(v.me);
+    let least = FAR;
+    m.well = null;
+    for (const tile of memory.fresh) {
+      if (memory.avoided(`water ${tile}`)) continue;
+      const d = memory.stepsTo(flood, tile % memory.area.w, Math.floor(tile / memory.area.w));
+      if (d < least) [m.well, least] = [tile, d];
+    }
+  }
+  if (m.well === null) return null;
+  const at = { x: (m.well % memory.area.w) + 0.5, y: Math.floor(m.well / memory.area.w) + 0.5 };
+  return workAt(m, `water ${m.well}`, at, (t) => t.verb === 'fill', why);
+}
+
+/** Things that wait in the boxes of the camp. */
+function fromBox(m: Mind, item: ItemId, n: number): Act | null {
+  const box = m.memory.pieces().find((s) => s.box?.some((o) => o.item === item) && !m.memory.avoided(`box ${s.id}`));
+  if (!box || !fits(m.view.me, item)) return null;
+  const at = middle(box);
+  if (Math.hypot(at.x - m.view.me.x, at.y - m.view.me.y) > 40) return null;
+  const go = goNear(m, `box ${box.id}`, at, 2.8, `goes to the box for ${item}`);
+  if (go === false) return null;
+  return go ?? { why: `takes ${item} from the box`, commands: [{ type: 'fetch', id: box.id, from: box.box!.findIndex((o) => o.item === item), n }] };
+}
+
+const makerOf = (item: ItemId): RecipeId | null => RECIPE_IDS.find((r) => RECIPES[r].makes === item) ?? null;
+
+/** Remembers that it has a use for something, and for all that goes into it if there is not enough of it yet. */
+function keep(m: Mind, item: ItemId, n: number): void {
+  m.need(item);
+  const id = m.have(item) < n ? makerOf(item) : null;
+  if (id) for (const { item: part, need } of m.recipe(id).needs) keep(m, part, need);
+}
+
+/** Sees to it that there are n of something in the bag, with everything that goes into it. Null when they are, or when it does not know how. Then `m.lacks` says what it could not find. */
+export function obtain(m: Mind, item: ItemId, n: number, why: string): Act | null {
+  const have = m.have(item);
+  if (have >= n) return null;
+  keep(m, item, n);
+  const box = fromBox(m, item, n - have);
+  if (box) return box;
+  if (item === WATER.item) return drawWater(m, `${why}: water`) ?? lacking(m, item);
+  const id = makerOf(item);
+  if (!id) return gather(m, { [item]: { worth: 1, most: n - have } }, why) ?? lacking(m, item);
+  const recipe = m.recipe(id);
+  const times = Math.ceil((n - have) / recipe.recipe.n);
+  for (const { item: part, need } of recipe.needs) {
+    // All that is short of, but no more than the bag takes in one go.
+    const act = obtain(m, part, Math.min(need * times, ITEMS[part].stack), `${why}, ${item}`);
+    if (act) return act;
+    if (m.have(part) < need) return null;
+  }
+  if (recipe.station && !recipe.near) return toStation(m, recipe.station, `${why}, ${item}`);
+  if (recipe.ready) return { why: `makes ${item}`, commands: [{ type: 'craft', recipe: id }] };
+  return null;
+}
+
+/** Notes what it cannot find, so that the search for new places can begin. */
+function lacking(m: Mind, item: ItemId): null {
+  m.lacks = item;
+  return null;
+}
+
+/** Goes where a recipe can be made, and lights the fire there if it is out. */
+export function toStation(m: Mind, kind: Station, why: string): Act | null {
+  const piece = m.piece(kind === 'fire' ? 'campfire' : kind);
+  if (!piece) return null;
+  if (kind === 'fire' && m.burns(piece) < 5) return feed(m, piece, why);
+  const go = goNear(m, `station ${piece.id}`, middle(piece), 2.3, `${why}: goes to the ${kind}`);
+  return go || null;
+}
+
+/**
+ * The same as `workAt` for something that was built. It stands on the side where no other piece is in reach of the hand, because the button may
+ * offer that one instead, and changes sides if it does.
+ */
+export function workOn(m: Mind, what: string, s: Readonly<Structure>, is: Is, why: string): Act | null {
+  const { me: p, tick } = m.view;
+  const key = `${what} ${s.id}`;
+  if (m.side?.key !== key) m.side = { key, at: standBeside(m, s, []), since: null, tried: [] };
+  const { side } = m;
+  if (!side.at) return workAt(m, key, middle(s), (t) => 'piece' in t && t.piece.id === s.id && is(t), why);
+  const there = Math.hypot(side.at.x - p.x, side.at.y - p.y) < 0.35;
+  if (there) side.since ??= tick;
+  if (side.since !== null && tick - side.since > TICK_RATE && !p.act) {
+    side.tried.push(side.at);
+    side.at = standBeside(m, s, side.tried);
+    side.since = null;
+  }
+  const mine = (t: Target) => 'piece' in t && t.piece.id === s.id && is(t);
+  const t = m.view.target;
+  if (t && mine(t)) side.since = null;
+  // On the spot it waits for what the button offers.
+  else if (there && side.at && t?.verb !== 'pickup') return { why };
+  return workAt(m, key, side.at ?? middle(s), mine, why, 0);
+}
+
+export function feed(m: Mind, fire: Readonly<Structure>, why: string): Act | null {
+  return obtain(m, 'wood', 1, `${why}: fuel`) ?? workOn(m, 'feed', fire, (t) => t.verb === 'feed', `${why}: feeds the fire`);
+}

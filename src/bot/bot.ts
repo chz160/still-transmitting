@@ -1,0 +1,40 @@
+import type { Sim } from '../sim/sim.ts';
+import type { Input } from '../sim/types.ts';
+import { loot, tidy } from './layers/bag.ts';
+import { exploring } from './layers/explore.ts';
+import { Fight } from './layers/fight.ts';
+import { goals } from './layers/goals.ts';
+import { needs } from './layers/needs.ts';
+import { sleeping } from './layers/sleep.ts';
+import { Mind, type BotOptions, type Layer } from './mind.ts';
+
+/**
+ * The automated player. `think` is asked once for every tick and gives back an `Input`, which is all that it can do. It knows what the picture, the
+ * sounds and the pages of the bag would tell a person, and what it remembers of that (`view.ts`, `memory.ts`).
+ *
+ * The layers are asked in this order, and the first that has something to do gets the thumbs.
+ */
+export class Bot {
+  readonly mind: Mind;
+  readonly layers: readonly Layer[] = [new Fight(), needs, tidy, sleeping, loot, goals, exploring];
+  /** The layer that had the thumbs in the last tick, and what for. */
+  doing = { layer: '', why: '' };
+
+  constructor(options: BotOptions) {
+    this.mind = new Mind(options);
+  }
+
+  think(sim: Sim): Input {
+    const m = this.mind;
+    m.perceive(sim);
+    if (m.view.me.defeated) return m.toInput(null);
+    for (const layer of this.layers) {
+      const act = layer.think(m);
+      if (!act) continue;
+      this.doing = { layer: layer.name, why: act.why };
+      m.say(`${layer.name}: ${act.why}`);
+      return m.toInput(act);
+    }
+    return m.toInput(null);
+  }
+}

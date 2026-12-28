@@ -113,6 +113,22 @@ The island and each cave are separate `Area` grids (`src/sim/world/`). Entities 
 Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
 In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
+## The bot
+
+`src/bot` plays the game as a person would: `bot.think(sim)` is asked once for every tick and gives back an `Input`. Nothing else it does reaches the game, and tests
+check that it changes nothing by thinking. `npm run bot` plays many seeds at once, and `npm run bot -- --seed 7` tells what one of them does and why.
+
+- **What it may know.** Only `view.ts` (this moment) and `memory.ts` (what it has seen) ask the sim what is there, and they go by the functions of the screen: `sees`,
+  `inSight`, `pickTarget`, and what fits in the picture of a phone. Everything else asks `Mind`. A Kept that nobody can see does not change what the bot does. The
+  small sounds of hidden ones are made in `src/audio/signs.ts`, which the bot may not import, so whoever makes a bot hands it over as `ears`.
+- **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: fight, needs, bag, sleep, loot, goals, explore. Each works on its own,
+  and has a test that lets it play alone.
+- **Goals** (`layers/goals.ts`) are a list, the most important first: tools, camp, supplies, walls. A new one is an entry with a `step` that says what to do now, or null if
+  it is reached or has to wait. `obtain` gets any item with all that goes into it, `workAt` and `workOn` walk up to something and hold the button, `goNear` walks.
+- **Styles and numbers** are in `data/bot.ts`: careful, careless, and wakeful, who is careful but never sleeps.
+- **`check.ts` holds what must always be true**: proper numbers, a bag that is not too full, nobody inside a wall or a tree, and a game that goes on the same after it was saved and
+  opened. `play.ts` also ends a game when an error is thrown, or when the bot walks for a minute and gets nowhere. An issue that adds state adds its rule here.
+
 ## Rendering
 
 - Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only. Equal tops are merged.

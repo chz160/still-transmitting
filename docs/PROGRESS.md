@@ -34,8 +34,28 @@ blows and arrows. Blows against them are heard and marked, also when nobody can 
 Sleeping in a shelter works with the button too, but there is no shelter to reach before #14. Nobody attacks sleepers until attention exists (#18), and a night
 that is slept through brings none of those who come by region and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
+## The automated player
+`npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
+them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
+On the island, seeds 1 to 20, when #16 was finished. The numbers are about the bot and say nothing about fun. The last three are means:
+
+| | lived | health lost to blows | Kept put down | nights slept |
+|---|---:|---:|---:|---:|
+| careful | 20 | 0 | 0.1 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 7 | 3.0 | 0 |
+| careless | 20 | 40 | 4.3 | 1.8 |
+
+- **Nothing threatens a careful bot in the first three days.** Watchers leave when it walks up to them, and whoever sleeps skips the night, because nobody
+  attacks sleepers until #18. Look at this again with #18 and #21, and for the balance (#40).
+- It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
+  added. What needs hide has to wait for #26.
+- By the second evening tools and supplies take 11 of the 14 places in its bag, which leaves little room for the parts of a bow. In that trial one of two bots
+  never got one together in four days, because it did not think of leaving things in the box.
+- What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
+  it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
+
 ## What comes next
-Controls for building (#14), the automated player (#16).
+Controls for building (#14).
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.

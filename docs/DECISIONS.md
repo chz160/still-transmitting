@@ -210,3 +210,9 @@ Small choices made without asking. Newest last.
   the player looks.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
   the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
+- **The bot has to live and to do it all**: a tool, a fire and a shelter, food, drink and a night's sleep. Hiding in a corner for three days would not count. 18 of 20 seeds
+  is enough for a careful bot. For the other two styles a run fails only if the game breaks, because they are there to be compared with.
+- **The bot finds a place for its camp by itself**, near water on level ground, and does not look up the four sites that the island was built with.
+- **The bot is told where the camera's picture ends, but not that the player can turn it.** It never turns it, and takes the Pixel 9 Pro's screen for its own.
+- **A Kept that lies on the ground may be dragged close past a trunk.** For the check that nobody is inside a tree it counts as flat, as it does when it is dragged.
+- **The bot's numbers say nothing about people.** It never tires and forgets nothing, and it is not surprised. What counts is the difference between two styles or two versions.

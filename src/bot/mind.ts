@@ -1,0 +1,172 @@
+import { BOT, STYLES, type Style, type StyleId } from '../data/bot.ts';
+import type { ItemId } from '../data/items.ts';
+import { TICK_RATE } from '../data/tuning.ts';
+import type { StructureKind } from '../data/structures.ts';
+import { count, packSize } from '../sim/pack.ts';
+import { lineClear, type Point } from '../sim/path.ts';
+import { Rng } from '../sim/rng.ts';
+import type { Sim } from '../sim/sim.ts';
+import type { Target } from '../sim/systems/context.ts';
+import { recipeState, type RecipeState } from '../sim/systems/crafting.ts';
+import { quickItem } from '../sim/systems/player.ts';
+import { canPlace, type PlaceProblem } from '../sim/systems/structures.ts';
+import type { Command, Input, Structure, Turn } from '../sim/types.ts';
+import type { RecipeId } from '../data/recipes.ts';
+import { Legs, straight } from './legs.ts';
+import { Memory, type KnownNode } from './memory.ts';
+import { Senses, type Ears, type View } from './view.ts';
+
+/** What the thumbs do in one tick, and what for. */
+export interface Act {
+  why: string;
+  move?: Point;
+  action?: boolean;
+  dodge?: boolean;
+  quick?: boolean;
+  commands?: Command[];
+}
+
+/** One thing that keeps the bot busy: being hungry, a fight, the next piece of the camp. It says what to do now, or null to leave it to those after it. */
+export interface Layer {
+  name: string;
+  think(m: Mind): Act | null;
+}
+
+export interface BotOptions {
+  seed: number;
+  style?: StyleId | Style;
+  ears?: Ears | null;
+  /** Told about every decision, for debugging. */
+  log?: (line: string) => void;
+}
+
+/** Something that it is on its way to. */
+export interface Errand {
+  key: string;
+  since: number;
+  /** When it came close to it. */
+  there: number | null;
+  at: Point;
+}
+
+/** What all layers share: the present moment, the memory, the legs, and the questions about the game that the screens ask too. */
+export class Mind {
+  readonly style: Style;
+  readonly rng: Rng;
+  readonly legs: Legs;
+  view!: View;
+  memory!: Memory;
+  errand: Errand | null = null;
+  /** The middle of its camp, once it has chosen a place. */
+  camp: Point | null = null;
+  /** Things of which it is laying in more than it needs right now. */
+  readonly filling = new Set<ItemId>();
+  /** Where it means to go to see something new. */
+  outing: Point | null = null;
+  /** The source that it has picked for what it needs, and until when it sticks to it. */
+  seek: { names: string; node: KnownNode; until: number } | null = null;
+  /** The tile where it draws water. */
+  well: number | null = null;
+  /** Looks around until then. */
+  pause = 0;
+  /** Something that it needs and has not seen anywhere. */
+  lacks: ItemId | null = null;
+  /** The day on which it last went home for the night. */
+  homeBound = -1;
+  /** It has gone to the fire because of the cold, and stays there until it is warm. */
+  warming = false;
+  /** When it may search again for something new to see, and for a place for its camp. */
+  nowhere = 0;
+  siteAgain = 0;
+  /** The loose thing that it is going for. */
+  fetching: { id: number; since: number } | null = null;
+  /** When it last needed each thing for a goal. Without a memory of that, two goals would throw out each other's things in turn. */
+  private needed = new Map<ItemId, number>();
+  /** Where it means to stand to work on a piece. */
+  side: { key: string; at: Point | null; since: number | null; tried: Point[] } | null = null;
+  /** Whether the thumb was on the button in the last tick. */
+  held = false;
+  private sim!: Sim;
+  private senses: Senses;
+  private said = '';
+
+  constructor(private options: BotOptions) {
+    const { style = 'careful', seed, ears = null } = options;
+    this.style = typeof style === 'string' ? STYLES[style] : style;
+    // Not the seed of the game itself, or the two would draw the same numbers.
+    this.rng = Rng.seeded(Math.imul(seed + 1, 0x5bd1e995));
+    this.senses = new Senses(ears);
+    this.legs = new Legs(this);
+  }
+
+  /** Takes in the present moment. */
+  perceive(sim: Sim): void {
+    this.sim = sim;
+    if (this.memory?.area !== sim.area) this.memory = new Memory(sim, sim.area);
+    this.memory.attach(sim);
+    this.view = this.senses.look(sim);
+    this.memory.look();
+  }
+
+  say(line: string): void {
+    if (line === this.said || !this.options.log) return;
+    this.said = line;
+    const { day, time, me: p } = this.view;
+    this.options.log(`day ${day} ${String(Math.floor(time)).padStart(3)} s  ${p.x.toFixed(0)},${p.y.toFixed(0)}  hp ${p.hp.toFixed(0)}  ${line}`);
+  }
+
+  have(item: ItemId): number {
+    return count(this.view.me.pack, item);
+  }
+  need(item: ItemId): void {
+    this.needed.set(item, this.view.tick);
+  }
+  /** Seconds since it needed something, or Infinity. */
+  sinceNeeded(item: ItemId): number {
+    return (this.view.tick - (this.needed.get(item) ?? -Infinity)) / TICK_RATE;
+  }
+  needs(item: ItemId): boolean {
+    return this.sinceNeeded(item) < BOT.needed;
+  }
+  get freeStacks(): number {
+    return packSize(this.view.me) - this.view.me.pack.length;
+  }
+
+  /* What the bag, the blueprints and the button say. */
+  recipe(id: RecipeId): RecipeState {
+    return recipeState(this.sim, id);
+  }
+  mayPlace(kind: StructureKind, x: number, y: number, rot: Turn = 0): PlaceProblem | null {
+    return canPlace(this.sim, kind, x, y, rot);
+  }
+  get quickItem(): ItemId | null {
+    return quickItem(this.view.me);
+  }
+  piece(kind: StructureKind, done = true): Readonly<Structure> | null {
+    return this.memory.pieces().find((s) => s.kind === kind && s.done === done) ?? null;
+  }
+  burns(s: Readonly<Structure>): number {
+    return Math.max(0, ((s.burns ?? 0) - this.view.tick) / TICK_RATE);
+  }
+
+  straight(from: Point, to: Point): boolean {
+    return straight(this, from, to);
+  }
+  lineClear(from: Point, to: Point): boolean {
+    return lineClear(this.sim, this.memory.area, from, to, 'walk');
+  }
+
+  /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
+  press(t: Target, why: string): Act {
+    const own = t.verb === 'feed' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep';
+    const { act } = this.view.me;
+    // What takes a press of its own happens by itself after that.
+    if (own && act?.kind === 'work') return { why };
+    return { why, action: !(own && this.held) };
+  }
+
+  toInput(act: Act | null): Input {
+    this.held = act?.action ?? false;
+    return { move: act?.move ?? { x: 0, y: 0 }, action: act?.action ?? false, dodge: act?.dodge ?? false, quick: act?.quick ?? false, commands: act?.commands ?? [] };
+  }
+}

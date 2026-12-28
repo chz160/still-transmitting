@@ -1,0 +1,42 @@
+import { BOT } from '../../data/bot.ts';
+import { TICK_RATE } from '../../data/tuning.ts';
+import type { Layer } from '../mind.ts';
+import { middle } from '../places.ts';
+import { goNear, makeRoom, spare, wants } from '../work.ts';
+
+/** Keeps room in the bag, and picks up what lies around. */
+
+export const tidy: Layer = {
+  name: 'bag',
+  think(m) {
+    if (m.freeStacks > 0) return null;
+    const from = spare(m);
+    if (from === null) return null;
+    const { me } = m.view;
+    const box = m.memory.pieces().find((s) => s.kind === 'storage' && s.done && s.box!.length < 14 && Math.hypot(middle(s).x - me.x, middle(s).y - me.y) < 10);
+    if (box) {
+      const go = goNear(m, `box ${box.id}`, middle(box), 2.8, 'takes things to the box');
+      if (go !== false) return go ?? { why: `puts ${me.pack[from]!.item} into the box`, commands: [{ type: 'stash', id: box.id, from }] };
+    }
+    return makeRoom(m);
+  },
+};
+
+export const loot: Layer = {
+  name: 'loot',
+  think(m) {
+    const { view: v, memory } = m;
+    const t = v.target;
+    if (t?.verb === 'pickup' && !t.obstacle && !t.noted && !t.drop.shed && wants(m, t.drop.item)) return m.press(t, `picks up ${t.drop.item}`);
+    const p = v.me;
+    const near = v.drops
+      .filter((d) => !d.shed && !d.wanted && wants(m, d.item) && !memory.avoided(`drop ${d.id}`) && Math.hypot(d.x - p.x, d.y - p.y) < 7)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (!near) return null;
+    if (m.fetching?.id !== near.id) m.fetching = { id: near.id, since: v.tick };
+    const move = v.tick - m.fetching.since > 2 * BOT.fumbles * TICK_RATE ? null : m.legs.toward(`drop ${near.id}`, near, 0);
+    if (move) return { why: `goes for ${near.item}`, move };
+    memory.avoid(`drop ${near.id}`);
+    return null;
+  },
+};

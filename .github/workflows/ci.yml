@@ -29,6 +29,20 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run test:sim
+  # The automated player lives through three days on twenty seeds. The run fails if the game breaks or fewer than 18 of them do it. The second run
+  # plays differently, only to look for a broken game. Both tables are on the page of the run.
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run bot -- --seeds 20 | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm run bot -- --seeds 5 --from 21 --style all --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
   # Software drawing is slow, so the browser tests are split over several machines. Together they run every test.
   browser:
     runs-on: ubuntu-latest
