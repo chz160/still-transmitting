@@ -102,10 +102,11 @@ bot ───────────────┘                            
   - `sim.home` (`systems/home.ts`) is the base, worked out from the structures whenever they change. Ask through `homeNear` or `homeHere`.
   - `systems/islandVisits.ts` brings who the stage sends. `giveErrand` (`systems/keptErrands.ts`) sends a group round the base (`scout`) or to its walls (`probe`):
     `group.errand` says where, until when, and how many flags or blows are left. Afterwards they are ordinary Kept.
-  - `systems/raid.ts`: `state.attention.raid` exists from dusk to dawn on the night of a raid. `group` is 0 until they are there, `over` is true once they have had enough. Finer
+  - `systems/raid.ts`: `state.attention.raid` exists from dusk to dawn on the night of a raid. `group` is 0 until they are there, `over` is true once they have had enough. Only `turnStage`
+    takes it away, or there could be two in one night. `attention.came` says that somebody has come for the base or the sleeper since the last turn: then `unseen.ts` adds nothing. Finer
     rules for what they attack (#21) belong in `preyFor`, not here.
   - `systems/traces.ts`: what lies on the ground is `state.traces`, always through `leaveTrace`, which keeps to the limits. `systems/unseen.ts` leaves the signs of a night that nobody
-    saw. `systems/theft.ts` has what goes missing. A new kind of trace needs its numbers in `TRACES` and a model in `render/models/traces.ts`.
+    saw. What those could get at is asked with `canGetAt`, as for those who are seen. `systems/theft.ts` has what goes missing. A new kind of trace needs its numbers in `TRACES` and a model in `render/models/traces.ts`.
   - Birds and the hum are only sound and picture (`audio/omens.ts`, `ui/gathering.ts`) and not in the save. Both ask `gathering` and `hushed`. **Animals (#26) should ask
     `hushed` before they make a sound**, and `Omens.step` is the place for one that falls silent.
 - **Structures as targets** (`systems/quarry.ts`): `sim.breakables` has every finished piece that stands in the way. A Breaker that is in a fight picks the nearest

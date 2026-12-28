@@ -76,7 +76,7 @@ describe('older versions', () => {
     expect(state.structures).toEqual(old.structures);
     expect(state.nodes).toEqual(old.nodes);
     expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
-    expect([state.attention, state.traces]).toEqual(v < 4 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null }, []] : [old.attention, old.traces]);
+    expect([state.attention, state.traces]).toEqual(v < 4 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);

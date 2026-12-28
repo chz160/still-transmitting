@@ -15,6 +15,7 @@
    }
   ],
   "attention": {
+   "came": "boolean",
    "loud": {
     "or": [
      "null",

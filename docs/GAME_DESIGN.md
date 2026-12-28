@@ -144,11 +144,13 @@ the story needs, and never the last of anything. The box then stands open with i
 not robbed again before that. A thief who is beaten drops what they took.
 
 **What stays behind:** footprints for 6 minutes (40 at most), survey flags for two days (5) and lids for two days (3). A night that the player sleeps
-through or spends more than 30 m away leaves the signs of its stage too: tracks and flags, and after a probe up to two blows' damage as well.
+through or spends more than 30 m away leaves the signs of its stage too: tracks and flags, and in the stages probe and raid up to two blows' damage and what is
+missing from a box. The same walls and fires help as against those who are seen. If somebody has really come that night, to the base or for the sleeper, there is nothing beyond what they did.
 
 **A raid** begins 12 to 32 s after dark. From dusk on it hums and glows on the side that they will come from, louder and brighter until they are there. Three come at 75, one more for every 9 points
 above that and for every three days after the third, seven at most, and there is always a Breaker. They do not fear light, and go for the base also if the player runs. It is over when
-their nerve breaks or it gets light. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2.
+their nerve breaks or it gets light. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
+as long as they sleep. If a need wakes them before the raid is due, it still comes.
 
 ## 6. Fear and sight
 

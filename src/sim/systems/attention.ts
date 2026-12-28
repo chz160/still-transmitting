@@ -85,10 +85,12 @@ export function turnStage(sim: Sim, slept = false): void {
   const dawn = turn % 2 === 0;
   // Those who are left of a raid go home with the light. If it never came, it costs them nothing, and they may come another night.
   if (a.raid?.group) endRaid(sim);
-  // A night that was skipped by more than a turn has nobody who could have left anything.
-  if (dawn && sim.state.visits && turn === a.turned + 1 && (slept || !homeNear(sim, TRAIL.unseen))) nightVisit(sim, a.stage);
+  // A night that was skipped by more than a turn has nobody who could have left anything. After one in which somebody did come, what they did is all
+  // that there is: whoever has beaten a raid is not robbed behind their back as well.
+  if (dawn && sim.state.visits && !a.came && turn === a.turned + 1 && (slept || !homeNear(sim, TRAIL.unseen))) nightVisit(sim, a.stage);
   a.turned = turn;
   a.raid = null;
+  a.came = false;
   a.stage = stageFor(sim);
   if (!dawn && a.stage === 'raid' && sim.state.visits) a.raid = planRaid(sim);
 }

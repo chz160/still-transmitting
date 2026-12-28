@@ -51,6 +51,7 @@ export function comeFor(sim: Sim, all: Kept[]): void {
   const [first] = all;
   for (const k of all) circle(sim, k, AI.waitFirst);
   attention.raid = { at: tick, from: 0, ...attention.raid, group: first!.group, over: false };
+  attention.came = true;
   sim.emit({ type: 'raid', x: first!.x, y: first!.y });
 }
 

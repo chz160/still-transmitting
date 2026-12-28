@@ -33,7 +33,7 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   },
   // #18. Attention and what the Kept leave behind. The first step decides the stage.
   3: (s) => {
-    s.attention = { value: 0, stage: 'watch', turned: 0, loud: null, raid: null };
+    s.attention = { value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false };
     s.traces = [];
   },
 };

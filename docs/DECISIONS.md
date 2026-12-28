@@ -235,7 +235,10 @@ Small choices made without asking. Newest last.
 - **From the scout stage on, nobody comes between dusk and the first visit of the night.** An evening that is too quiet is a warning, and otherwise a pair from the afternoon and a party of
   the night could be there together, which is as many as a raid.
 - **A raid follows a player who runs up to 32 m, and Breakers turn to the base.** Running saves the player and costs the base.
-- **The luck of a night covers its raid.** Who sleeps through a raid night has the 70% (35% behind walls) of section 2 and is not raided as well when a need wakes them.
+- **The luck of a night covers its raid for the time that was slept.** Who sleeps through a raid night has the 70% (35% behind walls) of section 2. If a need wakes them, whoever that luck sends
+  is still on the way, and otherwise the raid comes when it was due, unless that has passed. So lying down for a moment does not call it off.
+- **A raid that has been beaten stays beaten until dawn**, whatever wakes the player, and nobody is at the walls or the box behind their back afterwards. The signs of a night that was not seen
+  (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
 - **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
 - **By night fires draw attention, but standing torches do not**, as the table in GAME_DESIGN says "fire". A torch in the hand does not count either.
 - **Version 4 of the save** has attention, traces, and what a thief took. An older game starts at 0, in the watch stage, whatever day it is.

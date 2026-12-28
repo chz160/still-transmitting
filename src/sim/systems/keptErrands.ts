@@ -4,7 +4,7 @@ import { angleDiff, turnToward } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode, Structure } from '../types.ts';
-import { G, groundAt } from '../world/area.ts';
+import { G, groundAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { homeNear } from './attention.ts';
 import { enter, flee, watchAgain, windUp, type Mode } from './keptBrain.ts';
@@ -28,6 +28,7 @@ export function giveErrand(sim: Sim, all: readonly Kept[], what: Errand): void {
   const [time, left] = what === 'scout' ? [SCOUT.time, SCOUT.flags] : [PROBE.time, PROBE.knocks];
   const { x, y, r } = home ?? { x: p.x, y: p.y, r: 0 };
   g.errand = { do: what, x, y, r, until: sim.state.tick + time * TICK_RATE, left };
+  if (home) sim.state.attention.came = true;
   const spin = sim.rng.sign();
   for (const k of all) {
     enter(k, what);
@@ -76,6 +77,17 @@ function planStop(sim: Sim, k: Kept, e: { x: number; y: number; r: number }): bo
   return false;
 }
 
+type Knocker = Pick<Kept, 'type' | 'group'>;
+
+/**
+ * For a search: the spot in a tile from which a hand gets to a piece, or null. Not through a wall, nor past the corner where two of them meet. The very
+ * spot matters: a piece that is dark itself may have its only free side in the light.
+ */
+export const spotAt = (sim: Sim, a: Area, k: Knocker, s: Structure) => (x: number, y: number): Point | null => reachFrom(sim, a, k, middleOf(s), wreckRange(k), x, y, s);
+
+/** Whether one who stands at a place can walk to such a spot. Also asked for those whom nobody saw, so that the same walls help against both. */
+export const canGetAt = (sim: Sim, a: Area, k: Point & Knocker, s: Structure): boolean => sim.paths.mayReach(a, k, middleOf(s), { accept: spotAt(sim, a, k, s) });
+
 /** The piece that one of them tries: a box that somebody else is not at already, or else a gate or a wall. */
 function pickPiece(sim: Sim, k: Kept): Structure | null {
   const { kept } = sim.state;
@@ -89,9 +101,8 @@ function pickPiece(sim: Sim, k: Kept): Structure | null {
     if (d < PROBE.notices) all.push({ s, d: d - (s.kind === 'storage' ? PROBE.notices : s.kind === 'gate' ? PROBE.gate : 0) });
   }
   all.sort((p, q) => p.d - q.d);
-  // Looks for the very spot to stand on. One that is dark itself may have its only free side in the light, and then every search for a way fails.
   const a = getArea(k.area);
-  return all.find(({ s }) => sim.paths.mayReach(a, k, middleOf(s), { accept: (x, y) => reachFrom(sim, a, k, middleOf(s), wreckRange(k), x, y, s) }))?.s ?? null;
+  return all.find(({ s }) => canGetAt(sim, a, k, s))?.s ?? null;
 }
 
 /** Whether the blow that is about to land is only a knock. */

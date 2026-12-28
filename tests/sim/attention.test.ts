@@ -12,9 +12,11 @@ import { cloneState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { gathering, homeNear, hushed, stepAttention, stir, turnOf } from '../../src/sim/systems/attention.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
+import { canGetAt } from '../../src/sim/systems/keptErrands.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { raidParty } from '../../src/sim/systems/raid.ts';
 import { sleep, stageNow } from '../../src/sim/systems/sleep.ts';
+import { tilesAround } from '../../src/sim/systems/structures.ts';
 import { closeBox, rob } from '../../src/sim/systems/theft.ts';
 import { dayNumber, dayTime } from '../../src/sim/systems/time.ts';
 import { leaveTrace } from '../../src/sim/systems/traces.ts';
@@ -24,6 +26,7 @@ import { atStage } from '../helpers/attention.ts';
 import { raise, settle, shelf, standAt } from '../helpers/build.ts';
 import { fighter } from '../helpers/fighter.ts';
 import { live, LOUD, QUIET } from '../helpers/lives.ts';
+import { evening, untilThen } from '../helpers/night.ts';
 
 /** What GAME_DESIGN section 5 says. The table is written out here once more, so that nobody changes a number in the data by accident. */
 
@@ -416,6 +419,31 @@ describe('what goes missing', () => {
     for (const o of home) if (o.box && o !== box) expect(o.box).toEqual([{ item: 'wood', n: 20 }]);
   });
 
+  it('is nothing from behind closed walls in a night asleep either, but still from a box outside them', () => {
+    const wood = () => [{ item: 'wood' as const, n: 30 }];
+    const robbed: string[] = [];
+    for (const site of SITES) {
+      for (const seed of [1, 2, 3]) {
+        const { sim, home } = based(4, TIME.nightStarts + 1, { site, seed });
+        dark(sim);
+        const inside = home.filter((s) => s.kind === 'storage');
+        for (const s of inside) s.box = wood();
+        for (const s of [...inside, home.find((o) => o.kind === 'shelter')!]) expect(sim.paths.closedIn(sim.area, tilesAround(sim, s))).toBe(true);
+        const out = seed === 3 ? boxOutside(sim, home, wood()) : null;
+        atStage(sim, 'probe');
+        sleep(sim, home.find((s) => s.kind === 'shelter')!, 'watch');
+        for (const s of inside) expect([s.box, s.taken], `${site.region} ${seed}`).toEqual([wood(), undefined]);
+        if (out?.taken) robbed.push(site.region);
+        // They have been at the walls, and at nothing that stands behind them.
+        const hit = sim.state.structures.filter((s) => s.hp < STRUCTURES[s.kind].hp);
+        expect(hit.length, `${site.region} ${seed}`).toBe(1);
+        expect(canGetAt(sim, sim.area, { ...sim.area.spawn, type: 'watcher', group: 0 }, hit[0]!)).toBe(true);
+      }
+    }
+    // In the pinewood the only room for a box is too far from the shelter to be part of the base.
+    expect(robbed).toEqual(['coast', 'fen', 'ridge']);
+  });
+
   it('is never a tool, a medicine, something for the story, or the last of anything', () => {
     const sim = based(4, 100).sim;
     const s = sim.state.structures.find((o) => o.kind === 'storage')!;
@@ -494,11 +522,12 @@ describe('what they leave behind', () => {
   });
 
   it('after a night that the player did not see, there are only its signs: none from those who watch, tracks and flags, then a damaged wall', () => {
-    const after = (stage: Stage, slept: boolean) => {
+    const after = (stage: Stage, slept: boolean, lit = false) => {
       const { sim, home } = based(4, TIME.nightStarts + 1, { seed: 3 });
       const n = sim.state.structures.length;
       const damaged = () => sim.state.structures.filter((s) => s.hp < STRUCTURES[s.kind].hp).length;
       atStage(sim, stage);
+      if (!lit) dark(sim);
       if (slept) sleep(sim, home.find((s) => s.kind === 'shelter')!, 'watch');
       else {
         // Somewhere else on the island, too far away to see or hear any of it.
@@ -516,6 +545,30 @@ describe('what they leave behind', () => {
       expect(after('watch', slept)).toEqual({ prints: false, flags: false, damaged: 0 });
       expect(after('scout', slept)).toEqual({ prints: true, flags: true, damaged: 0 });
       expect(after('probe', slept)).toEqual({ prints: true, flags: true, damaged: 1 });
+      // Here every wall that one can get to from outside stands in the light of the campfire or of the torch.
+      expect(after('probe', slept, true)).toEqual({ prints: true, flags: true, damaged: 0 });
+    }
+  });
+
+  it('is nothing more than what those have done who really came, if the player goes to sleep afterwards or is far off at dawn', () => {
+    const hurt = (sim: Sim) => sim.state.structures.reduce((n, s) => n + STRUCTURES[s.kind].hp - s.hp, 0);
+    for (const then of ['sleep', 'away'] as const) {
+      const { sim, home } = based(4, TIME.duskStarts - 1);
+      dark(sim);
+      atStage(sim, 'probe');
+      wait(sim, 466 - TIME.duskStarts);
+      sim.state.kept = [];
+      const before = hurt(sim);
+      expect(before).toBeGreaterThan(0);
+      if (then === 'sleep') sleep(sim, home.find((s) => s.kind === 'shelter')!);
+      else {
+        const h = sim.home!;
+        const far = [...LAND(sim)].find((o) => Math.hypot(o.x - h.x, o.y - h.y) > 45)!;
+        standAt(sim, far.x, far.y);
+        wait(sim, TIME.day - 465);
+      }
+      expect(dayNumber(sim)).toBe(5);
+      expect(hurt(sim), then).toBe(before);
     }
   });
 
@@ -652,6 +705,83 @@ describe('a raid', () => {
     expect(count(events, 'raid')).toBe(1);
     expect(later).toBe(0);
     expect(sim.state.attention.value).toBeLessThan(ATTENTION.afterRaid + 1);
+  });
+
+  /** A raid that came and was beaten to the last of them before it did any harm, and the shelter. */
+  const beaten = (seed: number) => {
+    const sim = evening('raid', { value: 90, seed, site: 0 });
+    const box = sim.state.structures.find((s) => s.kind === 'storage')!;
+    box.box = [{ item: 'wood', n: 30 }];
+    untilThen(sim, (s) => !!s.state.attention.raid?.group);
+    for (const k of [...sim.state.kept]) hurtKept(sim, k, 999, 1, 0);
+    untilThen(sim, (s) => !!s.state.attention.raid?.over && !s.state.kept.length);
+    return { sim, box, bed: sim.state.structures.find((s) => s.kind === 'shelter')! };
+  };
+  /** Lies down hungry and is soon woken by it, then eats. */
+  const wokenByHunger = (sim: Sim, bed: Structure) => {
+    const p = sim.state.player;
+    p.needs.hunger = 0;
+    p.hp = 60;
+    sim.events.length = 0;
+    sleep(sim, bed);
+    const woke = sim.events.find((e) => e.type === 'woke');
+    p.needs.hunger = 60;
+    p.hp = 90;
+    return woke?.type === 'woke' ? woke.by : null;
+  };
+
+  it('that has been beaten is the last of the night, also for somebody whom a need wakes and who lies down again', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { sim, bed } = beaten(seed);
+      expect(wokenByHunger(sim, bed)).toBe('need');
+      expect(stageNow(sim)).toBe('watch');
+      sim.events.length = 0;
+      sleep(sim, bed);
+      expect(count(sim.events, 'raid')).toBe(0);
+      expect(sim.events.find((e) => e.type === 'woke')).toMatchObject({ by: 'dawn' });
+    }
+  });
+
+  it('that has been beaten leaves the base alone until morning, whether the player sleeps or walks off', () => {
+    for (const then of ['sleep', 'away'] as const) {
+      for (const seed of [1, 2, 3]) {
+        const { sim, box, bed } = beaten(seed);
+        const { x, y } = sim.home!;
+        const signs = () => [sim.state.structures.reduce((n, s) => n + STRUCTURES[s.kind].hp - s.hp, 0), box.taken, sim.state.traces.filter((t) => t.kind === 'flag').length];
+        const before = signs();
+        if (then === 'sleep') sleep(sim, bed);
+        else {
+          const far = [...LAND(sim)].find((o) => Math.hypot(o.x - x, o.y - y) > 45)!;
+          standAt(sim, far.x, far.y);
+          untilThen(sim, (s) => dayNumber(s) === 5);
+        }
+        expect(dayNumber(sim)).toBe(5);
+        expect(signs(), `${then} ${seed}`).toEqual(before);
+      }
+    }
+  });
+
+  it('still comes, once, for somebody whom a need wakes before it was due, and is not called off by lying down', () => {
+    let later = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = evening('raid', { value: 90, seed, site: 0, from: TIME.duskStarts - 1 });
+      untilThen(sim, (s) => s.state.attention.raid !== null);
+      const bed = sim.state.structures.find((s) => s.kind === 'shelter')!;
+      const { at } = sim.state.attention.raid!;
+      const by = wokenByHunger(sim, bed);
+      if (by !== 'need') continue;
+      let raids = 0;
+      const early = sim.state.tick < at;
+      untilThen(sim, (s) => {
+        if (s.events.some((e) => e.type === 'raid')) raids++;
+        return dayNumber(s) === 5;
+      });
+      expect(raids).toBeLessThanOrEqual(1);
+      if (!early) continue;
+      later++;
+      expect(raids, `seed ${seed}`).toBe(1);
+    }
+    expect(later).toBeGreaterThan(3);
   });
 
   it('can be survived by somebody who is prepared, and by somebody who runs', () => {

@@ -5,8 +5,7 @@ import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Structure } from '../types.ts';
 import { homeHere } from './attention.ts';
-import { outside } from './keptErrands.ts';
-import { wreckRange } from './quarry.ts';
+import { canGetAt, outside, spotAt } from './keptErrands.ts';
 import { gapTo, hurtStructure, middleOf } from './structures.ts';
 import { rob } from './theft.ts';
 import { flagWay, leaveTrace } from './traces.ts';
@@ -23,9 +22,13 @@ function wasLit(sim: Sim, at: Point): boolean {
   });
 }
 
-/** Footprints from one place to another, as far as they go. Returns how many there is room for: none in water. */
-function track(sim: Sim, from: Point, to: Point, most: number): number {
-  const route = sim.paths.find(sim.area, from, to, { near: 1, limit: 3000 }) ?? [];
+/** One of those who were there and whom nobody saw. */
+const NOBODY = { type: 'watcher', group: 0 } as const;
+
+/** Footprints from one place to another, or to where a hand gets to a piece, as far as they go. Returns how many there is room for: none in water. */
+function track(sim: Sim, from: Point, to: Point | Structure, most: number): number {
+  const a = sim.area;
+  const route = sim.paths.find(a, from, 'kind' in to ? middleOf(to) : to, { limit: 3000, ...('kind' in to ? { accept: spotAt(sim, a, NOBODY, to) } : { near: 1 }) }) ?? [];
   let last = from;
   let n = 0;
   for (const at of route) {
@@ -59,13 +62,12 @@ export function nightVisit(sim: Sim, stage: Stage): void {
   }
   if (stage === 'scout') return;
   const a = sim.area;
-  const far = wreckRange({ type: 'watcher' });
-  const canReach = (s: Structure) => sim.paths.mayReach(a, here, middleOf(s), { accept: (x, y) => gapTo(s, { x: x + 0.5, y: y + 0.5 }) < far });
+  const canReach = (s: Structure) => canGetAt(sim, a, { ...here, ...NOBODY }, s);
   const near = sim.breakables.filter((s) => KNOCKS.has(s.kind) && s.area === a.id && Math.hypot(s.x - home.x, s.y - home.y) <= home.r + 1 && !wasLit(sim, middleOf(s))).sort((p, q) => gapTo(p, here) - gapTo(q, here));
   const box = near.find((s) => s.kind === 'storage' && canReach(s) && rob(sim, s));
-  if (box) track(sim, here, middleOf(box), TRAIL.prints);
+  if (box) track(sim, here, box, TRAIL.prints);
   const wall = near.find((s) => s.kind !== 'storage' && s.hp > PROBE.damage * PROBE.unseen * 2 && canReach(s));
   if (!wall) return;
-  if (!box) track(sim, here, middleOf(wall), TRAIL.prints);
+  if (!box) track(sim, here, wall, TRAIL.prints);
   hurtStructure(sim, wall, PROBE.damage * PROBE.unseen, 0, 0, true);
 }

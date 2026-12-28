@@ -270,8 +270,10 @@ export interface Attention {
   turned: number;
   /** Where the last loud noise came from. */
   loud: { area: AreaId; x: number; y: number } | null;
-  /** The raid of this night, or null. They come at a tick, from a direction, and are this group once they are there. */
+  /** The raid of this night, or null. They come at a tick, from a direction, and are this group once they are there. One that is `over` stays until dawn. */
   raid: { at: number; from: number; group: number; over: boolean } | null;
+  /** Somebody has come to the base or for the sleeper since the last turn. Whoever really came leaves their own signs, and nobody else's are added. */
+  came: boolean;
 }
 
 /** Something that the Kept have left on the ground. */

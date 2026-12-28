@@ -95,9 +95,17 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     else for (const k of all) circle(sim, k, KEPT_AI.waitFirst);
     foe = all[0];
   }
-  if (foe) s.woken = dayNumber(sim);
-  // The luck of the night has spoken: whoever is up again before morning is not raided as well.
-  else s.attention.raid = null;
+  if (foe) {
+    s.woken = dayNumber(sim);
+    s.attention.came = true;
+  }
+  // A need has woken somebody whom a raid was meant for. The luck of the night has only decided about the time that was slept: if it sends them, they
+  // are still on their way, and if not, they come when they would have come anyway, unless that has passed. One that has been fought is over until dawn.
+  const { raid } = s.attention;
+  if (raid && !raid.group && !raid.over) {
+    if (attacked) raid.at = attack;
+    else if (s.tick >= raid.at) raid.over = true;
+  }
   if (s.tick >= dawn) {
     stir(sim, -ATTENTION.sleep);
     turnStage(sim, true);

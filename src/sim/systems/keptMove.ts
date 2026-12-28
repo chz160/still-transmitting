@@ -28,7 +28,7 @@ export function fireAt(sim: Sim, at: Point, more = 0): Lamp | null {
 }
 
 /** The blind do not know that there is a light, and on a raid nobody cares. */
-export const fearsLight = (sim: Sim, k: Kept) => !KEPT[k.type].blind && !sim.state.groups[k.group]?.raid;
+export const fearsLight = (sim: Sim, k: Pick<Kept, 'type' | 'group'>) => !KEPT[k.type].blind && !sim.state.groups[k.group]?.raid;
 
 /** Whether a straight line leads through the light of a fire that it would rather go round. From inside a light, or into one, any line will do. */
 function litBetween(sim: Sim, k: Kept, to: Point): boolean {
@@ -294,7 +294,7 @@ const NUDGES = [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
  * Where in a tile it could stand to get its hands on the target, or null. The target may be in a nook between trees or on a ledge that a
  * route cannot enter, but that an arm can: nobody is safe there. Of a structure, `piece`, it has to reach the side that it stands before.
  */
-export function reachFrom(sim: Sim, a: Area, k: Kept, to: Point, far: number, tx: number, ty: number, piece: Structure | null): Point | null {
+export function reachFrom(sim: Sim, a: Area, k: Pick<Kept, 'type' | 'group'>, to: Point, far: number, tx: number, ty: number, piece: Structure | null): Point | null {
   const middle = { x: tx + 0.5, y: ty + 0.5 };
   if ((piece ? gapTo(piece, middle) : Math.hypot(middle.x - to.x, middle.y - to.y)) > far + 0.5) return null;
   const { radius } = KEPT[k.type];

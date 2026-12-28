@@ -35,7 +35,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     blowAt: 0,
     noises: [],
     visits: peaceful ? null : { lull: 0 },
-    attention: { value: 0, stage: 'watch', turned: 0, loud: null, raid: null },
+    attention: { value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false },
     traces: [],
     known: { region: null, seen: '', found: [] },
     drops: [],
