@@ -178,4 +178,5 @@ Small choices made without asking. Newest last.
 - **"Not saved" stays in the corner while it is true.** The message before it lasts two seconds, and could be missed for a whole evening.
 - **After a night nobody is at the door at once.** The time until the next visit by day starts over on waking, and what was due to grow back has grown back before
   the player looks.
-- **A name on the map never covers a mark if there is room beside it.** It may stand up to 72 px beside or 54 px above or below the middle of its region.
+- **A name on the map never covers a mark if there is room beside it.** It may stand farther from
+  the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.

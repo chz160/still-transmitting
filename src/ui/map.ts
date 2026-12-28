@@ -13,12 +13,13 @@ const RIM = 26;
 const LEAST = 36;
 /** Half the height of a name, and of the mark that it must not cover, in CSS px. */
 const LINE = 9;
-const MARK = 13;
-/** A name is tried at every so many CSS px around the middle of its region, up to so many steps away. Farther off it would name another region. */
-const [STEP_X, STEP_Y] = [9, 9];
-const [STEPS_X, STEPS_Y] = [8, 6];
-/** More than the way to any of those: a name covers a mark only if there is no room beside it at all. */
-const ASIDE = 100;
+const MARK = 11;
+/** A name is tried at every so many CSS px around the middle of its region, up to so many steps away. */
+const STEP = 6;
+const [STEPS_X, STEPS_Y] = [20, 15];
+/** What is worse than being far from there, in CSS px: a middle that lies on another region, and a covered mark, which is the worst. */
+const ELSEWHERE = 200;
+const COVERS = 1000;
 /** A region gets its name on the map once so many of its squares are known. With one or two, the name would be larger than the place. */
 const NAMED_FROM = 6;
 
@@ -93,6 +94,12 @@ export class MapTab implements Tab {
     return { x: this.view.x + right * this.view.scale, y: this.view.y - up * this.view.scale };
   }
 
+  /** And back. */
+  private place(x: number, y: number): { x: number; y: number } {
+    const d = screenToWorld((x - this.view.x) / this.view.scale, (this.view.y - y) / this.view.scale, this.view.yaw);
+    return { x: this.view.midX + d.x, y: this.view.midY + d.y };
+  }
+
   private draw(): void {
     const { sim } = this.shell;
     const a = sim.area;
@@ -138,10 +145,11 @@ export class MapTab implements Tab {
       let best = { x: s.x, y: s.y, cost: Infinity };
       for (let i = -STEPS_X; i <= STEPS_X; i++) {
         for (let j = -STEPS_Y; j <= STEPS_Y; j++) {
-          const x = Math.min(w - half - 4, Math.max(half + 4, s.x + i * STEP_X));
-          const y = Math.min(h - LINE - 4, Math.max(LINE + 4, s.y + j * STEP_Y));
+          const x = Math.min(w - half - 4, Math.max(half + 4, s.x + i * STEP));
+          const y = Math.min(h - LINE - 4, Math.max(LINE + 4, s.y + j * STEP));
           const covers = taken.filter((t) => Math.abs(t.x - x) < half + MARK && Math.abs(t.y - y) < LINE + MARK).length;
-          const cost = covers * ASIDE + Math.hypot(x - s.x, y - s.y);
+          const on = this.place(x, y);
+          const cost = covers * COVERS + (regionAt(a, on.x, on.y) === region ? 0 : ELSEWHERE) + Math.hypot(x - s.x, y - s.y);
           if (cost < best.cost) best = { x, y, cost };
         }
       }
@@ -190,8 +198,7 @@ export class MapTab implements Tab {
     }
     for (let j = 0; j < ch; j++) {
       for (let i = 0; i < cw; i++) {
-        const d = screenToWorld((i / sharp - this.view.x) / this.view.scale, (this.view.y - j / sharp) / this.view.scale, this.view.yaw);
-        const [x, y] = [this.view.midX + d.x, this.view.midY + d.y];
+        const { x, y } = this.place(i / sharp, j / sharp);
         const [cx, cy] = [Math.floor(x / MAP_CELL), Math.floor(y / MAP_CELL)];
         if (!known(cx, cy)) continue;
         // Corners of the known part are rounded off.

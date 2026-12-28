@@ -430,15 +430,17 @@ test.describe('the map page', () => {
       await start(page);
       await visit(page, ...land('coast'));
       const wrong: string[] = [];
-      for (let turn = 0; turn < 4; turn++) {
+      // Some phones have a wider font than this machine, and so has the machine that runs CI.
+      for (const wide of [false, true]) for (let turn = 0; turn < 4; turn++) {
         await visit(page, ...land('coast'), { turn });
+        await page.evaluate((on) => (document.body.style.fontFamily = on ? '"DejaVu Sans"' : ''), wide);
         await page.evaluate(() => {
           const { area, state } = window.__game.sim;
           Object.assign(state.known, { seen: 'f'.repeat(state.known.seen.length), found: area.places.map((p) => p.id) });
         });
         await open(page);
         await expect(page.locator('.map .name')).toHaveCount(REGION_IDS.length);
-        wrong.push(...(await page.evaluate(([turn, regions]) => {
+        wrong.push(...(await page.evaluate(([turn, wide, regions]) => {
           const box = (e: Element, grow = 0) => {
             const { left, right, top, bottom } = e.getBoundingClientRect();
             return { left: left - grow, right: right + grow, top: top - grow, bottom: bottom + grow };
@@ -460,8 +462,8 @@ test.describe('the map page', () => {
             if (region !== a.what) out.push(`turn ${turn}: ${a.what} is written on ${region}`);
             if (a.r.left < map.left || a.r.right > map.right || a.r.top < map.top || a.r.bottom > map.bottom) out.push(`turn ${turn}: ${a.what} is cut off`);
           });
-          return out;
-        }, [turn, REGION_IDS.map((r) => REGIONS[r].name)] as const)));
+          return out.map((o) => `${wide ? 'wide font, ' : ''}${o}`);
+        }, [turn, wide, REGION_IDS.map((r) => REGIONS[r].name)] as const)));
         await shut(page);
       }
       expect(wrong).toEqual([]);
