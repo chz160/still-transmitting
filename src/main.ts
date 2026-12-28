@@ -1,6 +1,8 @@
 import './ui/style.css';
 import { Vector3 } from 'three';
-import { Sound, type SoundName } from './audio/sound.ts';
+import { Signs, type Brushed } from './audio/signs.ts';
+import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
+import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
@@ -11,8 +13,8 @@ import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
-import { inSight } from './sim/systems/light.ts';
 import { besiegers } from './sim/systems/sleep.ts';
+import { seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { Sim } from './sim/sim.ts';
 import type { AreaId, GameState, SimEvent, WorkVerb } from './sim/types.ts';
@@ -30,9 +32,8 @@ const RETRY_PICTURE = 5000;
 /** How long after the tap a phone that did not refuse gets to turn the screen, in ms, before the page says how to do it by hand. */
 const TURN_TIME = 1500;
 
-/** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
+/** Seconds that the fall is shown before the defeat page. */
 const FALL_TIME = 1.4;
-const FOE_TIME = 4;
 
 /** The game takes place on the island. In preview builds a test can ask for the small map that it was written for: `?map=test`, or the same in storage. */
 function startMap(): AreaId {
@@ -50,11 +51,6 @@ const firstGame = () => newGame({ seed: randomWord(), area: MAP });
 
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
-
-/** Sounds carry this far, in metres. What is nearer than `IN_VIEW` can be seen for what it is, unless it is dark there. Marks at the edge stay for `CUE_TIME` ms. */
-const EARSHOT = 24;
-const IN_VIEW = 5;
-const CUE_TIME = 900;
 
 /** Seconds between two saves, in play or with the bag open. */
 const SAVE_EVERY = 60;
@@ -91,6 +87,7 @@ class Game {
   /** Stops waiting for the phone's back gesture. */
   private forgetBack = () => {};
   readonly sound = new Sound();
+  private signs = new Signs();
   private clock = new FixedClock();
   /** Games on the small map are kept apart, or a look at it would put an end to the one on the island. */
   readonly saves = new Saves(__BUILD__, MAP === 'island' ? NAME : `${NAME}/${MAP}`);
@@ -133,7 +130,7 @@ class Game {
       this.showDark();
     };
     this.engine.onTreeDown = (x, y) => {
-      this.playAt('thud', x, y);
+      this.playAt('thud', x, y, 1, 1, true);
       vibrate(35);
     };
     this.engine.onBack = () => {
@@ -148,7 +145,10 @@ class Game {
     this.controls.bind(this.hud.button('action'), 'action');
     this.controls.bind(this.hud.button('dodge'), 'dodge');
     this.controls.bind(this.hud.button('quick'), 'quick');
-    this.controls.onRotate = (by) => this.engine.rotate(by);
+    this.controls.onRotate = (by) => {
+      this.engine.rotate(by);
+      this.hud.marks.turn(by);
+    };
     this.controls.onPause = () => (this.mode === 'paused' ? this.resume() : this.pause());
     this.controls.onBag = () => (this.pages.name === 'bag' ? this.resume() : this.openBag());
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
@@ -304,9 +304,10 @@ class Game {
       this.autosave();
       void askToStay();
     }
-    // Whoever has just been woken by them must know where to look, also after closing the game at that moment.
+    // Whoever has just been woken by them must know where to look, also after closing the game at that moment. Not through `playAt`: they may still be
+    // farther off than anything is heard.
     const foes = besiegers(this.sim).map((k) => this.engine.bearing(k.x, k.y));
-    for (const b of foes) this.hud.cue(b.right, b.up, NIGHT_CUE);
+    for (const b of foes) this.hud.cue(b.right, b.up, 'threat', NIGHT_CUE);
     if (foes[0]) this.sound.play('call', { pan: foes[0].right / foes[0].dist });
   }
 
@@ -447,6 +448,8 @@ class Game {
         this.hud.onEvents(this.sim.events);
         this.banner.onEvents(this.sim.events);
         this.react(this.sim.events);
+        const sign = this.signs.step(this.sim, this.brush);
+        if (sign) this.playAt(sign.sound, sign.x, sign.y);
       }
     }
     // The bag changes the game as well, and some stay in it for long.
@@ -458,7 +461,7 @@ class Game {
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
-      this.banner.update(this.sim, dt);
+      if (this.banner.update(this.sim, dt)) this.hud.marks.stale = true;
       this.showBeacon();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
@@ -494,11 +497,13 @@ class Game {
     this.foe.left -= dt;
     const k = this.foe.left > 0 && this.falling === null ? this.sim.state.kept.find((o) => o.id === this.foe.id) : undefined;
     // Empties over a fallen one, then goes.
-    // An arrow can reach a Kept that has gone back into the dark: the bar must not follow it there.
-    if (!k || (k.mode === 'down' && k.t > 0.6) || !inSight(this.sim, k.x, k.y)) return this.hud.showFoe(null, 0);
+    // An arrow can reach a Kept that has gone back into the dark: the bar must not follow it there. It goes when the figure does.
+    if (!k || (k.mode === 'down' && k.t > 0.6) || !this.engine.shows(k.id)) return this.hud.showFoe(null, 0);
     const a = this.clock.alpha;
     const x = k.prevX + (k.x - k.prevX) * a;
     const y = k.prevY + (k.y - k.prevY) * a;
+    // Nor over bare rock: the blow behind a cliff has got its mark.
+    if (this.engine.buried(x, y)) return this.hud.showFoe(null, 0);
     head.set(x, groundY(this.sim.area, x, y) + 2.15, y).project(this.engine.camera);
     this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / KEPT[k.type].hp);
   }
@@ -520,42 +525,34 @@ class Game {
     this.hud.showStats(s);
   }
 
-  /** Plays a sound as heard from a place on the map. */
-  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1): void {
-    const b = this.engine.bearing(x, y);
-    this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / EARSHOT) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
-  }
-
   /**
-   * Plays a sound that the player should act on. Whoever plays on mute sees where it came from: it is marked at the edge of the screen if it comes
-   * from far off, from outside the picture or out of the dark. `near` leaves out the first of these, for things that happen all the time in a
-   * fight. Returns whether there is a mark.
+   * Plays a sound as heard from a place on the map. What the player would hear and cannot see gets a mark at the edge of the screen, so that
+   * the game can be played on mute. Every sound that has a direction comes through here: `SOUND_CUES` says what its mark looks like. `own` is
+   * for what the player does.
    */
-  private announce(name: SoundName, { x, y }: { x: number; y: number }, near = false): boolean {
-    this.playAt(name, x, y);
+  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1, own = false): void {
     const b = this.engine.bearing(x, y);
-    if (b.dist >= EARSHOT || ((near || b.dist <= IN_VIEW) && !this.unseen(x, y))) return false;
-    this.hud.cue(b.right, b.up, CUE_TIME);
-    return true;
+    const loud = gain * Math.max(0, 1 - b.dist / HEARING.earshot) ** 1.5;
+    if (loud < AUDIBLE) return;
+    this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
+    const cue = SOUND_CUES[name];
+    if ('mark' in cue && (('far' in cue && !own && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
   }
 
-  /** Whether what is there is outside the picture or in the dark. */
-  private unseen(x: number, y: number): boolean {
-    if (!inSight(this.sim, x, y)) return true;
+  /** Whether what happens there is outside the picture or, if that is asked, out of the player's sight or behind something in the picture. */
+  private unseen(x: number, y: number, hidden: boolean): boolean {
+    if (hidden && (!seesPlace(this.sim, { x, y }) || this.engine.covered(x, y))) return true;
     head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
     return Math.max(Math.abs(head.x), Math.abs(head.y)) > 0.96;
   }
 
+  private brush = (b: Brushed) => this.engine.brush(b.tile, b.tree, b.dx, b.dy);
+
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
-    const at = this.playAt.bind(this);
-    /** One mark is enough for a blow that also breaks something. */
-    const marked = new Set<number>();
-    const alarm = (name: SoundName, e: { id: number; x: number; y: number }) => {
-      if (marked.has(e.id)) at(name, e.x, e.y);
-      else if (this.announce(name, e)) marked.add(e.id);
-    };
     for (const e of events) {
+      const own = OWN_EVENTS.has(e.type) || (e.type === 'pieceGone' && !e.broken);
+      const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own);
       switch (e.type) {
         case 'step':
           at(e.ground === G.shallow ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25, e.ground === G.rock || e.ground === G.shingle ? 1.5 : 1);
@@ -587,14 +584,13 @@ class Game {
           at('rustle', e.x, e.y, 0.6);
           break;
         case 'pieceHit':
-          alarm('thud', e);
+          at('thud', e.x, e.y);
           break;
         case 'pieceGone':
-          if (e.broken) alarm('crack', e);
-          else at('crack', e.x, e.y);
+          at('crack', e.x, e.y);
           break;
         case 'sprung':
-          alarm('crack', e);
+          at('crack', e.x, e.y);
           break;
         case 'crafted':
           this.sound.play('pickup');
@@ -606,32 +602,32 @@ class Game {
           at('hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
           // A trap does this without the player, and perhaps far away in the dark.
           if (e.trap && !this.engine.felt(e.x, e.y)) break;
-          this.foe = { id: e.id, left: FOE_TIME };
+          this.foe = { id: e.id, left: SIGHT.struck };
           vibrate(20);
           break;
         case 'keptSpot':
         case 'keptFlee':
-          this.announce('call', e);
+          at('call', e.x, e.y);
           break;
         case 'keptWindup': {
           const type = this.sim.state.kept.find((k) => k.id === e.id)?.type;
-          this.announce(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e);
+          at(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);
           break;
         }
         case 'keptCharge':
-          this.announce('charge', e, true);
+          at('charge', e.x, e.y);
           break;
         case 'keptHear':
-          this.announce('prick', e);
+          at('prick', e.x, e.y);
           break;
         case 'keptCall':
-          this.announce('radio', e);
+          at('radio', e.x, e.y);
           break;
         case 'keptBreak':
-          this.announce('lost', e);
+          at('lost', e.x, e.y);
           break;
         case 'keptDrag':
-          this.announce('scrape', e, true);
+          at('scrape', e.x, e.y);
           break;
         case 'keptStrike':
           if (this.sim.state.kept.find((k) => k.id === e.id)?.type === 'breaker') at('slam', e.x, e.y);

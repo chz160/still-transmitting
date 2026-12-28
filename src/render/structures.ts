@@ -1,9 +1,10 @@
 import { BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material } from 'three';
 import { STRUCTURE_IDS } from '../data/structures.ts';
 import type { Sim } from '../sim/sim.ts';
-import { buildStage, burning, damageState, gateOpen, middleOf } from '../sim/systems/structures.ts';
+import { buildStage, burning, damageState, footprint, gateOpen, middleOf } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
+import { outlineOf, type Standing } from './cover.ts';
 import type { Outlined } from './marker.ts';
 import { flameGeometry, structureGeometry, type Look } from './models/structures.ts';
 import { Batch, type View } from './props.ts';
@@ -33,6 +34,7 @@ const isWhole = (s: Structure) => s.done && damageState(s) === 0;
 const lookOf = (code: number): Look => ({ kind: STRUCTURE_IDS[Math.floor(code / 100)]!, stage: Math.floor((code % 100) / 20), damage: Math.floor((code % 20) / 4), open: (code & 2) !== 0 });
 
 interface Shown {
+  piece: Structure;
   code: number;
   geometry: BufferGeometry;
   matrix: Matrix4;
@@ -75,7 +77,7 @@ export class StructuresView {
   update(sim: Sim, view: View, time: number): void {
     // Building a model takes a few milliseconds, so they are made ahead of time, one a frame.
     const next = this.toWarm.pop();
-    if (next) structureGeometry(next);
+    if (next) outlineOf(structureGeometry(next), true);
     if (this.changed(sim, view)) this.fill(sim, view);
     this.fires.forEach((f, i) => {
       const wave = Math.sin(time * 11 + i * 1.7) * 0.1 + Math.sin(time * 27 + i) * 0.06;
@@ -117,7 +119,7 @@ export class StructuresView {
       const y = heightAt(sim.area, s.x, s.y) / 2;
       const matrix = new Matrix4().compose(pos.set(x, y, z), q.setFromAxisAngle(UP, (-s.rot * Math.PI) / 2), scl.setScalar(1));
       near.push({ s, code, matrix });
-      this.shown.set(s.id, { code, geometry: structureGeometry(lookOf(code)), matrix });
+      this.shown.set(s.id, { piece: s, code, geometry: structureGeometry(lookOf(code)), matrix });
       if (code & 1 && this.fires.length < FLAMES) this.fires.push(s.kind === 'standingTorch' ? { x, y: y + 1.6, z, size: 0.7 } : { x, y: y + 0.2, z, size: 1.05 });
     }
     for (const { s, code, matrix } of near) if (isWhole(s)) this.batch(code).add(matrix.elements);
@@ -154,6 +156,18 @@ export class StructuresView {
         return { geometry: structureGeometry(lookOf(code)), x, y: heightAt(sim.area, s.x, s.y) / 2, z, quarters: s.rot };
       }),
     );
+  }
+
+  /** Every piece around a point that is tall enough to cover somebody, except one that stands there itself. */
+  *tall(x: number, y: number, within: number): Generator<Standing> {
+    for (const { piece: s, geometry: model, matrix } of this.shown.values()) {
+      const { x0, y0, x1, y1 } = footprint(s.kind, s.x, s.y, s.rot);
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) continue;
+      if (!model.boundingBox) model.computeBoundingBox();
+      const h = model.boundingBox!.max.y;
+      const { x: atX, y: floor, z: atZ } = pos.setFromMatrixPosition(matrix);
+      if (h > 0.5 && Math.hypot(atX - x, atZ - y) < within) yield { x: atX, y: floor, z: atZ, h, size: 1, model, rot: s.rot };
+    }
   }
 
   /** The model of a piece as it is drawn right now. */

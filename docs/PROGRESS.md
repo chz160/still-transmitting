@@ -19,6 +19,10 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - The game saves by itself, also what was done in the bag, and comes back paused where it was left, after the phone has closed the page too. What is known of the
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
+- Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
+  a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
+  dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
+  covers on the screen has its mark. By day a Watcher at its post can be seen nearly all the time, also in the thick of the Pinewood.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
 **In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
@@ -26,7 +30,7 @@ yet (#14), and what needs hide or meat (until #26). The craft tab already works 
 
 **In the simulation, drawn and tested on both maps, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
-blows and arrows. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
+blows and arrows. Blows against them are heard and marked, also when nobody can be seen. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
 Sleeping in a shelter works with the button too, but there is no shelter to reach before #14. Nobody attacks sleepers until attention exists (#18), and a night
 that is slept through brings none of those who come by region and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -38,8 +42,9 @@ Controls for building (#14), the automated player (#16).
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
-- When #18 brings attention, check the marks after waking: they must not lie under a button. #19 brings marks that keep clear of the controls.
-- Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`.
+- When #18 brings attention, look at the marks after waking to an attack in a real game. Until then only tests bring attackers.
+- Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
+  a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
 - The island: can you tell at a glance which region you are in, do you find your way back, and is any walk too long or too empty?
@@ -48,7 +53,11 @@ Controls for building (#14), the automated player (#16).
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
 - The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
-- Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
+- Nobody has listened to the new sounds yet: the warning of a low need, a torch going out, and the three of hidden Kept: a tread, leaves that are
+  brushed, and a murmur of static. Can they be told apart on the phone's speaker, and can one hear which side they come from?
+- The marks at the edge of the screen: is it clear without an explanation what the pale drop, the larger one and the red one with the exclamation
+  mark mean? Are there too many, and do they ever get in the way of the thumbs?
+- Kept that hide behind trees or in the dark: is that tense, or does it feel unfair? Did one ever hit you without a warning that you noticed?
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
   makes every offered blow land (#62). A player who stands still and does that while cold loses every time. Is a first fight still dangerous
   enough, and is being cold too hard on it?

@@ -2,6 +2,7 @@ import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambert
 import { LIGHT_RANGE, LIGHTS } from '../data/light.ts';
 import { KEPT_AI } from '../data/tuning.ts';
 import type { Lamp } from '../sim/systems/light.ts';
+import { ELEVATION } from './direction.ts';
 
 /** The lamp maps: texels along a side, and metres to a texel. */
 const MAP = 96;
@@ -10,6 +11,9 @@ const TEXEL = 0.4;
 const ROOM = (MAP * TEXEL) / 2 - LIGHT_RANGE - TEXEL;
 /** As many as may attack at once. */
 const MAX_FOES = KEPT_AI.maxAttackers;
+
+const SIN = Math.sin(ELEVATION);
+const COS = Math.cos(ELEVATION);
 
 const lampMap = () => {
   const t = new DataTexture(new Uint16Array(MAP * MAP * 4), MAP, MAP, RGBAFormat, HalfFloatType);
@@ -42,7 +46,9 @@ export const uniforms = {
   uLampPower: { value: new Vector2() },
   /** Player's position in camera space; w is the feet height in the world. */
   uCut: { value: new Vector4(0, 0, -1e6, 0) },
-  /** Kept about to strike: where their feet are in the world, and the size of the opening around them (0 for none). */
+  /** Colour of a figure of which only the dark shape shows. */
+  uShape: { value: new Color(0, 0, 0) },
+  /** Kept about to strike or just hit: where their feet are in the world, and the size of the opening around them (0 for none). */
   uFoes: { value: Array.from({ length: MAX_FOES }, () => new Vector4(0, 0, 0, 0)) },
 };
 
@@ -112,18 +118,19 @@ export class LampMaps {
 }
 
 const tint = new Color();
-/** The same soft edge as `smoothstep(1.0, 0.6, d)` in the shader. */
-const softEdge = (d: number) => {
-  const t = Math.min(1, (1 - d) / 0.4);
+const smoothstep = (from: number, to: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
+/** The same soft edge as `smoothstep(1.0, 0.6, d)` in the shader. */
+const softEdge = (d: number) => smoothstep(1, 0.6, d);
 
 /** People stay a little brighter than the shade that they stand in, so that they can be picked out under the trees. */
 const LIFT = 'outgoingLight += diffuseColor.rgb * 0.14;';
 
 /**
  * What happens to a thing between the camera and the player.
- * `scene` opens a hole around the player, and around a Kept that is about to strike.
+ * `scene` opens a hole around the player, and around a Kept that is about to strike or was hit.
  * `ground` opens only for the player, because only around the player does the terrain have earth inside to show.
  * `figure` thins out where it covers the player. Most of it always stays, because an enemy must not vanish.
  * `none` leaves it alone.
@@ -139,6 +146,9 @@ const KEEP: Record<Exclude<Cut, 'none'>, string> = {
   figure: 'mix(0.7, 1.0, smoothstep(0.35, 0.75, length(off * vec2(1.0, 0.55))))',
 };
 
+/** The dark shape of a figure. A trace of light and shade is left, so that head and shoulders stand out. */
+const SHAPE = 'outgoingLight = mix(outgoingLight, uShape * (0.55 + 0.45 * max(0.0, vWorldNormal.y) + 0.8 * dot(diffuseColor.rgb, vec3(0.33))), uPresence.y);';
+
 /** `from` is the fragment's offset from the middle of a person, turned to face the camera; `up` its height above their feet. */
 const STAYS = (cut: Exclude<Cut, 'none'>) => `
         float stays(vec3 from, float up, float size) {
@@ -148,11 +158,29 @@ const STAYS = (cut: Exclude<Cut, 'none'>) => `
           return ${KEEP[cut]};
         }`;
 
+/** The same rule for a point in the world, for asking what the picture shows without drawing it. The camera looks from the direction (s, c). */
+export function cutOpen(cut: 'scene' | 'ground', x: number, y: number, z: number, s: number, c: number): boolean {
+  const open = (feet: { x: number; y: number; z: number }, size: number) => {
+    const [dx, up, dz] = [x - feet.x, y - feet.y, z - feet.z];
+    const flat = dx * s + dz * c;
+    const toward = flat * COS + (up - 0.85) * SIN;
+    if (size <= 0 || toward <= 0.05 || up <= 0.55) return false;
+    const wide = size * (0.6 + 0.4 * smoothstep(0.05, 1, toward));
+    const high = ((up - 0.85) * COS - flat * SIN) / wide;
+    // Halfway through its soft edge.
+    return Math.hypot((dx * c - dz * s) / wide, high * (high > 0 ? 0.45 : 1.5)) < (1.05 + 1.6) / 2;
+  };
+  return open(uniforms.uPlayer.value, 1) || (cut === 'scene' && uniforms.uFoes.value.some((f) => open(f, f.w)));
+}
+
 const FOES = `for (int i = 0; i < ${MAX_FOES}; i++) {
             if (uFoes[i].w <= 0.0) continue;
             vec3 from = vWorld - uFoes[i].xyz;
             keep = min(keep, stays(mat3(viewMatrix) * (from - vec3(0.0, 0.85, 0.0)), from.y, uFoes[i].w));
           }`;
+
+/** For one figure, in a material of its own: x how much of it is there, y how far it is only a dark shape. */
+export const presenceOf = (mat: Material): Vector2 => ((mat.userData.uPresence ??= { value: new Vector2(1, 0) }) as { value: Vector2 }).value;
 
 /**
  * Adds the game's own lighting to a Lambert material: small coloured light pools, a sight limit around the player, glowing voxels, and a
@@ -161,6 +189,8 @@ const FOES = `for (int i = 0; i < ${MAX_FOES}; i++) {
 export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    presenceOf(mat);
+    if (cut === 'figure') shader.uniforms.uPresence = mat.userData.uPresence as { value: Vector2 };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;\nvarying vec3 vWorld;\nvarying vec3 vWorldNormal;')
       .replace(
@@ -193,6 +223,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         uniform vec2 uLampPower;
         uniform vec4 uCut;
         uniform vec4 uFoes[${MAX_FOES}];
+        ${cut === 'figure' ? 'uniform vec2 uPresence;\n        uniform vec3 uShape;' : ''}
         varying float vGlow;
         varying vec3 vWorld;
         varying vec3 vWorldNormal;
@@ -211,7 +242,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           : `#include <clipping_planes_fragment>
         {
           float keep = stays(-vViewPosition - uCut.xyz, vWorld.y - uCut.w, 1.0);
-          ${cut === 'scene' ? FOES : ''}
+          ${cut === 'scene' ? FOES : cut === 'figure' ? 'keep *= uPresence.x;' : ''}
           if (keep < 0.999 && keep <= grain(gl_FragCoord.xy)) discard;
         }`,
       )
@@ -245,6 +276,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);
           float far = distance(vWorld.xz, uPlayer.xz);
           outgoingLight = mix(outgoingLight, uFog, smoothstep(uSight * 0.55, uSight, far) * dark * uVeil);
+          ${cut === 'figure' ? SHAPE : ''}
         }
         #include <opaque_fragment>`,
       )

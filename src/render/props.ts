@@ -3,6 +3,7 @@ import { NODES, type Harvest, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
+import { outlineOf, type Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
@@ -75,6 +76,9 @@ const TUFTS: Partial<Record<number, number>> = {
   [G.grass]: 0x7f9f52, [G.forest]: 0x55773f, [G.pale]: 0xe0ddc6, [G.mud]: 0x7a7a48, [G.dune]: 0xd6cb84, [G.sedge]: 0x9c9a4e, [G.growth]: 0x9fe6c8,
 };
 
+/** Stalks and bare branches hide nobody who stands behind them. */
+const BARE: ReadonlySet<NodeKind> = new Set(['deadTree', 'reeds']);
+
 /** What stays on the ground afterwards. Everything else is carried off whole. */
 const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry };
 
@@ -118,6 +122,15 @@ const REACH = 0.7;
 const SIN = Math.sin(ELEVATION);
 const COS = Math.cos(ELEVATION);
 
+/** How a plant moves: how far it leans in radians, for how long, and how often it goes to and fro. Half a beat is one bow. */
+export interface Sway {
+  lean: number;
+  time: number;
+  beats: number;
+}
+/** Under a blow or a hand. */
+const JOLT: Sway = { lean: 0.09, time: 0.35, beats: 2.1 };
+
 interface Falling {
   mesh: Mesh;
   t: number;
@@ -138,7 +151,7 @@ export class PropsView {
   private chunks = new Map<number, Item[]>();
   private items: Item[] = [];
   private byTile = new Map<number, Item>();
-  private shakes = new Map<number, { t: number; dx: number; dy: number }>();
+  private shakes = new Map<number, { t: number; dx: number; dy: number; how: Sway }>();
   private falling: Falling[] = [];
   private byChunk = new Map<number, MapNode[]>();
   private area: Area | null = null;
@@ -303,6 +316,13 @@ export class PropsView {
     }
   }
 
+  /** Everything around a point that is tall enough to cover somebody. */
+  *tall(x: number, y: number, within: number): Generator<Standing> {
+    for (const it of this.items) {
+      if (it.node && it.h > 0.5 && !(it.standing && BARE.has(it.node.kind)) && Math.hypot(it.x - x, it.z - y) < within) yield { x: it.x, y: it.y, z: it.z, h: it.h, size: Math.hypot(it.m[0]!, it.m[2]!), model: it.batch.mesh.geometry };
+    }
+  }
+
   /** The model that stands on a tile, as it is drawn right now. */
   modelOf(tile: number): Outlined | null {
     const it = this.byTile.get(tile);
@@ -310,7 +330,13 @@ export class PropsView {
   }
 
   shake(tile: number, dx: number, dy: number): void {
-    this.shakes.set(tile, { t: 0, dx, dy });
+    this.shakes.set(tile, { t: 0, dx, dy, how: JOLT });
+  }
+
+  /** Somebody goes through its leaves. */
+  brush(tile: number, dx: number, dy: number, how: Sway): void {
+    // It goes on from where it is, or a second one passing would make it jump.
+    if (!this.shakes.has(tile)) this.shakes.set(tile, { t: 0, dx, dy, how });
   }
 
   fell(tile: number, dx: number, dy: number): void {
@@ -338,13 +364,14 @@ export class PropsView {
   animate(dt: number, landed: (x: number, y: number, z: number, dx: number, dz: number) => void): void {
     // Building a model takes a few milliseconds, so the ones not yet seen are made ahead of time, one a frame.
     const next = this.toWarm.pop();
-    if (next) propGeometry(...next);
+    if (next) outlineOf(propGeometry(...next));
     for (const [tile, s] of this.shakes) {
       s.t += dt;
       const it = this.byTile.get(tile);
-      const done = s.t > 0.35;
+      const { lean: most, time, beats } = s.how;
+      const done = s.t > time;
       if (it?.node && it.standing) {
-        const lean = done ? 0 : Math.sin(s.t * 38) * 0.09 * (1 - s.t / 0.35);
+        const lean = done ? 0 : Math.sin((s.t / time) * beats * 2 * Math.PI) * most * (1 - s.t / time);
         this.matrix(it.node, it.y, lean, s.dx, s.dy).toArray(it.m);
         if (it.i >= 0) it.batch.write(it.i, it.m);
       }

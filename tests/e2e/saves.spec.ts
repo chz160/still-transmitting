@@ -329,6 +329,25 @@ for (const [width, height, inset] of [[740, 360, 0], [740, 360, 47], [915, 412, 
           return out;
         }, inset);
         expect(wrong, `${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
+        // The marks go out of its way, those that are there before it as well.
+        const under = await page.evaluate(() => {
+          const { hud } = window.__game;
+          const found: string[] = [];
+          for (let i = 0; i < 96; i++) {
+            const turn = (i / 48) * Math.PI * 2;
+            hud.showUnsaved(i < 48);
+            hud.cue(Math.cos(turn), Math.sin(turn), 'threat');
+            hud.showUnsaved(true);
+            hud.marks.update();
+            const mark = document.querySelector<HTMLElement>('.cues i:last-child')!;
+            const layer = mark.parentElement!.getBoundingClientRect();
+            const [x, y, r] = [layer.left + Number.parseFloat(mark.style.left), layer.top + Number.parseFloat(mark.style.top), mark.offsetWidth / 2];
+            const b = document.querySelector('.unsaved')!.getBoundingClientRect();
+            if (x + r > b.left && x - r < b.right && y + r > b.top && y - r < b.bottom) found.push(`${(i % 48) * 7.5} degrees`);
+          }
+          return found;
+        });
+        expect(under, `marks, ${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
       }
     }
   });
@@ -610,6 +629,18 @@ test('waking to an attack: it is said, and a mark at the edge points at them, al
   await expect(page.locator('.cues i')).toHaveCount(0);
   await button(page, 'Get up').tap();
   await expect(page.locator('.cues i')).toHaveCount(1);
+  // It stays until they may charge, also if one of them is heard from there in the meantime.
+  const marks = await page.evaluate(() => {
+    const { hud } = window.__game;
+    const all = () => [...document.querySelectorAll<HTMLElement>('.cues i')].map((el) => ({ look: el.dataset.look, ms: Number.parseFloat(el.style.getPropertyValue('--ms')) }));
+    const first = all();
+    hud.cue(1, 0, 'threat', first[0]!.ms);
+    hud.cue(1, 0, 'threat');
+    return { first, then: all().at(-1)! };
+  });
+  expect(marks.first).toEqual([{ look: 'threat', ms: 4000 }]);
+  expect(marks.then.look).toBe('threat');
+  expect(marks.then.ms).toBeGreaterThan(3000);
   await hide(page);
   await page.reload();
   await button(page, 'Continue').tap();

@@ -20,6 +20,7 @@ export interface PlaceDef {
   /**
    * What stands there, a letter for each tile: `#` is too high to see over, `o` can be seen over but not walked over, `=` is a floor of planks,
    * `*` is where one goes in, `.` is left as it is. Its model in `render/models/landmarks.ts` fills exactly the first two.
+   * Whatever is drawn higher than a person's eyes needs a `#`, unless it is as thin as a post, or a Kept would be shown through it.
    */
   plan: readonly string[];
   cave?: Barrier;
@@ -39,7 +40,7 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
   },
   yacht: {
     name: 'Second Wind', about: 'A small yacht from the flotilla, thrown up on her side.', region: 'coast', x: 158, y: 158,
-    plan: ['.oo.', 'oooo', 'oooo', 'oooo', '.oo.', '.oo.'],
+    plan: ['.oo.', 'oooo', '#ooo', '#ooo', '.oo.', '.oo.'],
   },
   lifeboats: {
     name: 'The lifeboats', about: 'Three boats, pulled up in a row. Nobody is with them.', region: 'coast', x: 72, y: 172,
@@ -47,7 +48,7 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
   },
   cabin: {
     name: 'The cabin', about: 'Four log walls and no roof. A salvage crew wintered here.', region: 'pinewood', x: 106, y: 128,
-    plan: ['ooooooo', 'o=====o', 'o=====o', 'o=====o', 'o=====o', 'oo===oo'],
+    plan: ['ooo#ooo', 'o=====o', 'o=====o', 'o=====o', 'o=====o', 'oo===oo'],
   },
   tower: {
     name: 'Survey tower', about: 'The expedition measured the island from the top.', region: 'pinewood', x: 84, y: 94,
@@ -55,11 +56,11 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
   },
   giant: {
     name: 'The fallen giant', about: 'It was the tallest pine here. It fell long ago.', region: 'pinewood', x: 60, y: 122,
-    plan: ['oo..........', 'ooooooooooo.', 'ooooooooooo.', 'oo..........'],
+    plan: ['##..........', '##ooooooooo.', '##ooooooooo.', '##..........'],
   },
   seaplane: {
     name: 'The seaplane', about: 'It came down in the fen. Both doors stand open.', region: 'fen', x: 146, y: 114,
-    plan: ['....oo....', '....oo....', '....oo....', '.oooooooo.', '....oo....', '....oo....', '....oo....', '...oooo...'],
+    plan: ['....oo....', '....oo....', '....oo....', '.oooooooo.', '....oo....', '....oo....', '....oo....', '...o##o...'],
   },
   gauge: {
     name: 'Gauge house', about: 'A hut on stilts. Somebody measured the water here.', region: 'fen', x: 164, y: 124,
@@ -68,21 +69,21 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
   camp: {
     name: 'Vale’s camp', about: 'Tents for six. The beds are made.', region: 'orchard', x: 60, y: 56,
     plan: [
-      'ooo....ooo..',
-      'ooo....ooo..',
-      'ooo....ooo..',
+      'o#o....o#o..',
+      'o#o....o#o..',
+      'o#o....o#o..',
       '............',
       '....oo.....o',
       '....oo.....o',
       '............',
-      'ooo.........',
-      'ooo......oo.',
-      'ooo......oo.',
+      'o#o.........',
+      'o#o......oo.',
+      'o#o......oo.',
     ],
   },
   glasshouse: {
     name: 'The glasshouse', about: 'Panes in an iron frame, and something pale growing behind them.', region: 'orchard', x: 50, y: 38,
-    plan: ['oooooooo', 'oooooooo', 'oooooooo', 'oooooooo'],
+    plan: ['oooooooo', '########', '####o###', 'oooooooo'],
   },
   mast: {
     name: 'The beacon', about: 'Her beacon. It has not stopped in eleven years.', region: 'ridge', x: 132, y: 36,
