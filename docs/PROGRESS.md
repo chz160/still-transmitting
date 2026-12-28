@@ -15,6 +15,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
+  By day Watchers take their time and use the width of the picture; the Breaker has a sweep that only a dodge avoids; those that are badly hurt limp and can be caught (#67).
   On the test island they come by the clock, on the real one by attention.
 - Attention (#18): noise, fires at night and blood make the Kept more interested, quiet and distance less. At dusk and dawn that decides whether they watch, scout the base, probe its
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
@@ -58,16 +59,21 @@ On the island, three days on seeds 1 to 20, with attention (#18) and the animals
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
 | careful | 20 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0.3 | 0 |
-| careless | 20 | 38 | 0.8 | 2.6 | 2.6 |
+| wakeful: careful, but never sleeps | 20 | 0 | 0 | 0.1 | 0 |
+| careless | 20 | 19 | 0.3 | 1.8 | 2.5 |
+
+The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 27 health to blows on average, against 29 before #67.
 
 And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
-| careful | 10 | 3 | 0 | 1.0 | 9.5 |
-| wakeful | 10 | 6 | 0 | 1.8 | 0 |
-| careless | 9, one died by a boar | 134 | 3.0 | 9.1 | 8.5 |
+| careful | 9, one game stopped, see below | 1 | 0 | 0.5 | 8.8 |
+| wakeful | 10 | 4 | 0 | 1.1 | 0 |
+| careless | 9, one stood still, see below | 135 | 2.9 | 8.8 | 6.6 |
+
+In seed 34 of the careful bot, day 3, a wall was finished on top of a crab that lay there beaten, and the check for bodies inside walls stopped the game. In seed 36 of the
+careless one the bot went to and fro before its shelter for a minute, between "goes home" and "goes to bed", and turned round almost every tick. A Watcher stood 9 m away and only stared. Neither is fixed.
 
 On the test map, where the Kept come by day as well, all 20 careful bots lived and 18 did everything: two did not get to sleep.
 
@@ -77,7 +83,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
   All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen, and in none of these games did one charge it.
-  The careless one is charged 1.2 times in three days. When the bot is charged, it jumps aside and hits back.
+  The careless one is charged about once in three days. When the bot is charged, it jumps aside and hits back.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
@@ -102,6 +108,9 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Watchers now stay away for longer by day, and stand farther out to the left and right. Is that creepier, or did you stop minding them? Did you still see them?
+- The Breaker has a blow that glows yellow, and that stepping aside does not avoid. Did you find out that you have to dodge, what told you, and how often were you hit before that? Was there time to get to the button?
+- A Kept that is badly hurt limps now. Did you see it, did you go after one, and was it too easy or too hard to catch?
 - Did you notice that the Kept got more interested, and could you say why? What told you first?
 - Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where?
 - The raid itself: was it tense or unfair? Did you fight, run or hide, and was the base worth repairing afterwards?
