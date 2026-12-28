@@ -4,20 +4,24 @@ import { Sound, type SoundName } from './audio/sound.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
-import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen, vibrate } from './platform/screen.ts';
+import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
+import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
 import { inSight } from './sim/systems/light.ts';
 import { besiegers } from './sim/systems/sleep.ts';
-import { dayNumber, phase } from './sim/systems/time.ts';
+import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { Sim } from './sim/sim.ts';
-import type { GameState, SimEvent, WorkVerb } from './sim/types.ts';
+import type { AreaId, GameState, SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
+import { Banner } from './ui/banner.ts';
+import { BeaconGlow } from './ui/beacon.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
+import { Menu } from './ui/menu.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
@@ -29,6 +33,19 @@ const TURN_TIME = 1500;
 /** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
 const FALL_TIME = 1.4;
 const FOE_TIME = 4;
+
+/** The game takes place on the island. In preview builds a test can ask for the small map that it was written for: `?map=test`, or the same in storage. */
+function startMap(): AreaId {
+  if (!__PREVIEW__) return 'island';
+  let asked = new URLSearchParams(location.search).get('map');
+  try {
+    asked ??= localStorage.getItem('map');
+  } catch {
+    // Storage is switched off in this browser.
+  }
+  return asked === 'test' ? 'test' : 'island';
+}
+const firstGame = () => newGame({ seed: randomWord(), area: startMap() });
 
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
@@ -48,16 +65,30 @@ const NIGHT_CUE = 4000;
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
 class Game {
-  sim = newGame({ seed: randomWord() });
+  sim = firstGame();
   mode: Mode = 'title';
   readonly engine: Engine;
   readonly hud = new Hud();
+  private banner = new Banner();
+  private glow = new BeaconGlow();
   readonly pages = new Pages();
   readonly turn = make(turnPage(canTurnScreen()));
   private turnHint = this.turn.querySelector<HTMLElement>('.dim')!;
   /** Lies over whatever page is open while there is no picture, so that page is still there afterwards. */
   readonly dark = make(lostPage());
   readonly controls: Controls;
+  readonly menu = new Menu({
+    send: (commands) => {
+      this.react(applyNow(this.sim, commands));
+      // The hand and the ground may look different now.
+      this.engine.stale = true;
+    },
+    close: () => this.resume(),
+    sound: (name, rate) => this.sound.play(name, { rate }),
+    yaw: () => this.engine.cameraYaw,
+  });
+  /** Stops waiting for the phone's back gesture. */
+  private forgetBack = () => {};
   readonly sound = new Sound();
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__);
@@ -86,6 +117,9 @@ class Game {
 
   constructor(app: HTMLElement) {
     const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
+    // Behind everything that can be read or pressed.
+    this.hud.root.prepend(this.glow.root);
+    this.hud.root.append(this.banner.root);
     app.append(canvas, this.night, this.hud.root, this.pages.root, this.dark, this.turn);
     blockGestures(app);
     this.engine = new Engine(canvas);
@@ -114,14 +148,18 @@ class Game {
     this.controls.bind(this.hud.button('quick'), 'quick');
     this.controls.onRotate = (by) => this.engine.rotate(by);
     this.controls.onPause = () => (this.mode === 'paused' ? this.resume() : this.pause());
-    this.controls.onBag = () => this.hud.toast('The bag comes in the next build');
+    this.controls.onBag = () => (this.pages.name === 'bag' ? this.resume() : this.openBag());
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
     onTap(this.hud.button('bag'), () => this.controls.onBag());
     onTap(this.turn, () => void this.turnScreen());
-    onLeaveFullscreen(() => this.pause());
+    onLeaveFullscreen(() => {
+      // The back gesture ends up here: it closes the bag, but only a tap can go back to full screen and to the game. A call or a turned phone keeps the bag.
+      if (this.pages.name === 'bag' && !document.hidden && !isPortrait()) this.openPause();
+      else this.pause();
+    });
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
-    document.addEventListener('touchend', () => this.mode === 'playing' && this.sound.unlock());
+    document.addEventListener('touchend', () => (this.mode === 'playing' || this.pages.name === 'bag') && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
@@ -130,8 +168,7 @@ class Game {
         return this.lookForOthers();
       }
       // Phones close a hidden page without another word, so this may be the last chance.
-      if (this.mode === 'playing') this.pause(true);
-      else this.autosave(true);
+      this.pause(true);
       this.sound.suspend();
     });
     window.addEventListener('pagehide', () => this.autosave(true));
@@ -171,9 +208,6 @@ class Game {
   private offer(state: GameState, older?: Found['older']): void {
     this.show(new Sim(state));
     this.begun = false;
-    this.mode = 'paused';
-    this.controls.enabled = false;
-    this.controls.release();
     this.hud.root.hidden = false;
     this.hud.update(this.sim, null, 0);
     this.openPause(older ? OLDER : '', dayOf(this.sim));
@@ -181,7 +215,7 @@ class Game {
 
   /** The latest game cannot be read now. Nothing takes its place before the player has agreed to that. */
   private showSilent(older?: GameState): void {
-    this.stop();
+    this.leave();
     this.pages.open('silent', silentPage(older && dayOf(new Sim(older)).toLowerCase()), {
       retry: () => {
         this.showTitle(true);
@@ -193,13 +227,14 @@ class Game {
   }
 
   private showNewer(): void {
-    this.stop();
+    this.leave();
     this.pages.open('newer', newerPage(), { reload: () => location.reload(), unsaved: () => this.play() });
   }
 
   /** Leaves the game. What is open then decides how it goes on. */
-  private stop(): void {
+  private leave(): void {
     this.begun = false;
+    this.shutBag();
     this.mode = 'title';
     this.hud.root.hidden = true;
     this.controls.enabled = false;
@@ -218,7 +253,7 @@ class Game {
 
   private onTrouble(t: Trouble): void {
     if (t !== 'taken' || !this.begun) return;
-    this.stop();
+    this.leave();
     this.sound.suspend();
     this.pages.open('taken', takenPage(), { here: () => this.look() });
   }
@@ -254,6 +289,7 @@ class Game {
   private start(): void {
     void enterFullscreen();
     this.sound.unlock();
+    this.shutBag();
     this.pages.close();
     this.mode = 'playing';
     this.controls.enabled = !this.sim.state.player.defeated;
@@ -271,20 +307,48 @@ class Game {
     if (foes[0]) this.sound.play('call', { pan: foes[0].right / foes[0].dist });
   }
 
+  /** `last` if the page may be gone at any moment. */
   pause(last = false): void {
-    if (this.mode !== 'playing') return;
+    // Whatever stops the game also ends a press in the bag that is held down.
+    this.menu.release();
+    if (this.mode === 'playing') this.openPause();
+    this.autosave(last);
+  }
+
+  private halt(): void {
     this.mode = 'paused';
     this.controls.enabled = false;
     this.controls.release();
     // Once more, without the marker on what the player could act on.
     this.engine.stale = true;
-    this.openPause();
-    this.autosave(last);
+  }
+
+  openBag(): void {
+    if (this.mode !== 'playing' || this.falling !== null) return;
+    this.halt();
+    this.pages.show('bag', this.menu.root);
+    this.menu.open(this.sim);
+    this.forgetBack = onBack(() => {
+      this.resume();
+      // Not while another page lies over the bag.
+      return this.pages.name !== 'bag';
+    });
+    this.autosave();
+  }
+
+  private shutBag(): void {
+    this.forgetBack();
+    this.forgetBack = () => {};
+    this.menu.closed();
+    // What was made, used or put down in it happened while the world stood still, so no other save has it.
+    if (this.pages.name === 'bag') this.autosave();
   }
 
   private openPause(note = '', day = ''): void {
     const { trouble } = this.saves;
     const again = () => this.openPause(note, day);
+    this.halt();
+    this.shutBag();
     this.pages.open('pause', pausePage(day), {
       resume: () => this.resume(),
       new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: () => this.restart() }),
@@ -319,7 +383,7 @@ class Game {
 
   private restart(): void {
     if (this.engine.lost) return;
-    this.show(newGame({ seed: randomWord() }));
+    this.show(firstGame());
     this.begun = false;
     this.play();
   }
@@ -327,6 +391,7 @@ class Game {
   private show(sim: Sim): void {
     this.sim = sim;
     this.engine.setSim(sim);
+    this.banner.clear();
     this.falling = null;
     this.foe.left = this.shade = this.unsaved = 0;
     this.stepping = false;
@@ -334,11 +399,8 @@ class Game {
 
   /** The night is over, one way or another. The world waits until the player has read what happened. */
   private wake(e: Extract<SimEvent, { type: 'woke' }>): void {
-    this.mode = 'paused';
+    this.halt();
     this.shade = 1;
-    this.controls.enabled = false;
-    this.controls.release();
-    this.engine.stale = true;
     this.pages.open('woke', wokePage(e, dayNumber(this.sim)), { up: () => this.resume() });
     // Also if it has been said before: another day is not being kept.
     this.said = null;
@@ -380,6 +442,7 @@ class Game {
         this.stepping = false;
         this.engine.onEvents(this.sim.events);
         this.hud.onEvents(this.sim.events);
+        this.banner.onEvents(this.sim.events);
         this.react(this.sim.events);
       }
       if ((this.unsaved += Math.min(ms, 1000) / 1000) >= SAVE_EVERY) this.autosave();
@@ -391,6 +454,8 @@ class Game {
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
+      this.banner.update(this.sim, dt);
+      this.showBeacon();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
@@ -412,6 +477,12 @@ class Game {
     this.mode = 'defeat';
     this.hud.root.hidden = true;
     this.pages.open('defeat', defeatPage(this.sim.state.player.cause ?? 'kept'), { again: () => this.restart() });
+  }
+
+  /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. */
+  private showBeacon(): void {
+    const mast = this.sim.area.places.find((p) => p.id === 'mast');
+    this.glow.update(mast ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
   }
 
   /** Keeps the health bar of the last Kept that was hit above its head for a while. */

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { KEPT, type KeptType } from '../../src/data/enemies.ts';
 import { LIGHTS, TIME } from '../../src/data/light.ts';
 import { NOISE } from '../../src/data/noise.ts';
+import type { NodeKind } from '../../src/data/nodes.ts';
 import { FIRE, SPIKES, STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
 import { BREAKER, PACK, PLAYER } from '../../src/data/tuning.ts';
 import { angleDiff, canStand } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { count } from '../../src/sim/pack.ts';
 import { lineClear } from '../../src/sim/path.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
@@ -20,6 +22,7 @@ import type { Input, Kept, KeptMode, Structure } from '../../src/sim/types.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
 import { bare, camp, FIELD, mark, raise, standAt, tryRaise } from '../helpers/build.ts';
 import { run, scriptedInputs, until } from '../helpers/inputs.ts';
+import { beside } from '../helpers/place.ts';
 
 /** The Kept and what is built, together. */
 
@@ -688,6 +691,137 @@ describe('the button among Kept, loose items and pieces', () => {
       sim.base.refresh();
       // A press of its own does.
       expect(until(sim, 2, () => k.dead, () => ({ action: true })), name).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  /** Beside something on the map, with nothing else near, and somebody lying within reach. */
+  function lyingBeside(kind: NodeKind): { sim: Sim; k: Kept } {
+    const sim = newGame({ seed: 1, peaceful: true });
+    const tile = beside(sim, kind);
+    for (const n of sim.area.nodes) if (n.tile !== tile) sim.nodeChange('test', n.tile).back = 1e9;
+    // Nearly on the same spot, so that no step in the ground comes between them.
+    return { sim, k: lying(sim, 0.2, 0.2) };
+  }
+  const finish = (sim: Sim, k: Kept) => {
+    // Offered as soon as the thumb comes up, so nothing but the press kept the player from it.
+    run(sim, 1 / 30);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'attack', foe: k });
+    expect(until(sim, 2, () => k.dead, () => ({ action: true }))).toBeGreaterThanOrEqual(0);
+  };
+
+  it.each(['reeds', 'crate', 'driftwood'] as const)('nor under one that went down for %s, though it goes on to gather what falls out', (kind) => {
+    const { sim, k } = lyingBeside(kind);
+    // It goes before the reeds, so it falls just after the thumb went down for them.
+    const all = sim.state.kept;
+    sim.state.kept = [];
+    run(sim, 0.2, { action: true });
+    sim.state.kept = all;
+    let got = 0;
+    run(sim, PACK.downTime - 1, () => {
+      got += sim.events.filter((e) => e.type === 'pickup').length;
+      return { action: true };
+    });
+    expect(k.dead).toBe(false);
+    expect(got).toBeGreaterThan(0);
+    finish(sim, k);
+  });
+
+  it('nor under one that went down for a loose item, also in the middle of a dodge, a meal or a stroke', () => {
+    const busy: [string, Partial<Input>][] = [['standing', {}], ['a dodge', { dodge: true }], ['a meal', { quick: true }], ['a stroke', { action: true }]];
+    for (const [name, input] of busy) {
+      const { sim, k } = lyingBeside('pine');
+      const p = sim.state.player;
+      p.pack = [{ item: 'berries', n: 3 }];
+      p.needs.hunger = 30;
+      const all = sim.state.kept;
+      sim.state.kept = [];
+      run(sim, 1 / 30, input);
+      run(sim, 1 / 30);
+      expect([name, p.act !== null || p.dodge !== null]).toEqual([name, name !== 'standing']);
+      sim.state.nodes.test = Object.fromEntries(sim.area.nodes.map((n) => [n.tile, { back: 1e9 }]));
+      const stone = () => sim.state.drops.push({ id: sim.id(), area: 'test', x: p.x, y: p.y, item: 'stone', n: 1, delay: 0 });
+      stone();
+      run(sim, 2 / 30, { action: true });
+      expect([name, count(p.pack, 'stone')]).toEqual([name, 1]);
+      // They end up right beside it.
+      Object.assign(k, { x: p.x + 0.2, y: p.y });
+      sim.state.kept = all;
+      run(sim, 2, { action: true });
+      stone();
+      run(sim, 2, { action: true });
+      expect([name, k.dead, count(p.pack, 'stone')]).toEqual([name, false, 2]);
+      finish(sim, k);
+    }
+  });
+
+  it('nor under a second press that came in the middle of the blow that brought it down', () => {
+    const { sim, k } = lyingBeside('pine');
+    Object.assign(k, { mode: 'recover', hp: 1, t: 0 });
+    run(sim, 1 / 30, { action: true });
+    run(sim, 1 / 30);
+    expect(sim.state.player.act?.kind).toBe('attack');
+    const { chance } = sim.rng;
+    sim.rng.chance = () => true;
+    run(sim, 0.4, { action: true });
+    sim.rng.chance = chance;
+    expect([k.mode, k.dead]).toEqual(['down', false]);
+    run(sim, 3, { action: true });
+    expect(k.dead).toBe(false);
+    finish(sim, k);
+  });
+
+  /** Beside a storage box, in the middle of a dodge or a meal. `by` moves the player without breaking that off. */
+  function boxWhile(input: Partial<Input>): { sim: Sim; box: Structure; by: (dx: number) => void; opened: () => number } {
+    const sim = field();
+    const p = sim.state.player;
+    p.pack = [{ item: 'berries', n: 3 }];
+    p.needs.hunger = 30;
+    const box = raise(sim, 'storage', X, Y);
+    const by = (dx: number) => Object.assign(p, { x: X + dx, y: Y + 0.5, vx: 0, vy: 0 });
+    by(-0.6);
+    run(sim, 2 / 30, input);
+    by(-0.6);
+    expect(p.act !== null || p.dodge !== null).toBe(true);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'store', piece: box });
+    return { sim, box, by, opened: () => sim.events.filter((e) => e.type === 'openBox').length };
+  }
+
+  it.each([['a dodge', { dodge: true }], ['a meal', { quick: true }]] as const)('nor under one that went down for a storage box in the middle of %s', (_, input) => {
+    const { sim, by, opened } = boxWhile(input);
+    run(sim, 1 / 30, { action: true });
+    // The box is out of reach before the hands are free, and somebody lies there instead.
+    by(-6);
+    const k = lying(sim, 0.8, 0);
+    let n = 0;
+    run(sim, 4, () => {
+      if (sim.state.player.dodge) by(-6);
+      n += opened();
+      return { action: true };
+    });
+    expect([k.dead, n]).toEqual([false, 0]);
+    finish(sim, k);
+  });
+
+  it.each([['a dodge', { dodge: true }], ['a meal', { quick: true }]] as const)('but the box opens after such a press, once, if it is in reach when the hands are free', (_, input) => {
+    const { sim, by, opened } = boxWhile(input);
+    let n = 0;
+    run(sim, 4, () => {
+      by(-0.6);
+      n += opened();
+      return { action: true };
+    });
+    expect(n).toBe(1);
+  });
+
+  it('but a press on it in the middle of a dodge or a meal is carried out afterwards', () => {
+    for (const input of [{ dodge: true }, { quick: true }]) {
+      const { sim, k } = lyingBeside('reeds');
+      const p = sim.state.player;
+      p.pack = [{ item: 'berries', n: 3 }];
+      p.needs.hunger = 30;
+      run(sim, 2 / 30, input);
+      run(sim, 3, () => (Object.assign(k, k.mode === 'down' && { x: p.x + 0.2, y: p.y }), { action: true }));
+      expect([Object.keys(input), k.dead]).toEqual([Object.keys(input), true]);
     }
   });
 

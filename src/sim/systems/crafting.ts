@@ -40,6 +40,10 @@ export interface RecipeState {
   station: Station | null;
   /** True if it needs no station. */
   near: boolean;
+  /** How many of the result are in the bag already. */
+  owned: number;
+  /** What it goes with is not in the bag, such as a bow for arrows. It can be made all the same. */
+  early: boolean;
   /** The bag has no place for the result, even with the materials gone from it. For drying: there is no place on the rack. */
   full: boolean;
   /** Whether the command would do it. */
@@ -54,7 +58,7 @@ export function recipeState(sim: Sim, id: RecipeId): RecipeState {
   const near = !recipe.station || stationNear(sim, recipe.station);
   const racks = recipe.station === 'dryingRack' ? racksNear(sim) : [];
   const full = racks.length ? !racks.some(hasRoom) : !fitsAfter(p, recipe.needs, recipe.makes, recipe.n);
-  return { id, recipe, needs, missing, station: recipe.station ?? null, near, full, ready: !missing.length && near && !full };
+  return { id, recipe, needs, missing, station: recipe.station ?? null, near, owned: count(p.pack, recipe.makes), early: recipe.goesWith !== undefined && !count(p.pack, recipe.goesWith), full, ready: !missing.length && near && !full };
 }
 
 /** Every recipe in the order of the design. Only reads. */

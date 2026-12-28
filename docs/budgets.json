@@ -6,5 +6,7 @@
   "simTickMeanMs": 4,
   "simTickP99Ms": 12,
   "saveBytes": 409600,
-  "saveMs": 5
+  "saveMs": 5,
+  "buildMapMs": 800,
+  "buildChunkMs": 16
 }

@@ -89,6 +89,27 @@ describe('what the button chooses', () => {
     expect(pickTarget(sim)).toMatchObject({ verb: 'attack', foe: k });
     k.mode = 'down';
     expect(pickTarget(sim)?.verb).toBe('pickup');
+    // Down but alive: after what lies on the ground, before the crate. Dead: nothing more to do.
+    sim.state.drops = [];
+    expect(pickTarget(sim)).toMatchObject({ verb: 'attack', foe: k });
+    k.dead = true;
+    expect(pickTarget(sim)).toMatchObject({ verb: 'open', node: crate.tile });
+  });
+
+  it('offers no arrow for one that is down, because arrows fly over it', () => {
+    const sim = peaceful();
+    const p = sim.state.player;
+    clear(sim);
+    add(p.pack, 14, 'bow', 1);
+    add(p.pack, 14, 'arrow', 1);
+    p.weapon = 'bow';
+    const k = watcherAt(sim, 1.7, 0);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'attack', foe: k });
+    k.mode = 'down';
+    expect(pickTarget(sim)?.verb).not.toBe('attack');
+    // Without arrows it is fists, and they reach it.
+    p.pack = p.pack.filter((s) => s.item !== 'arrow');
+    expect(pickTarget(sim)).toMatchObject({ verb: 'attack', foe: k });
   });
 
   it('opens a crate before it chops, mines or gathers what is nearer and straight ahead', () => {

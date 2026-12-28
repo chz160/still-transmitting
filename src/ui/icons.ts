@@ -2,12 +2,15 @@ import type { ItemId } from '../data/items.ts';
 
 /** Icons drawn as 24×24 line art so that they stay sharp at any button size. */
 const PATHS = {
+  fist: '<path d="M4.500 11V9a1.900 1.900 0 0 1 3.800-.6V7.500a1.900 1.900 0 0 1 3.800 0 1.900 1.900 0 0 1 3.800.4v1a1.800 1.800 0 0 1 3.600.3V14c0 4-2.800 6.500-7 6.500s-8-2-8-6.500z"/><path d="M8.300 8.500v2.300M12.100 7.500v3.300M15.900 8.900v1.900M4.500 12.800h7.300a2 2 0 0 1 0 4H9.500"/>',
   attack: '<path d="M5 19 16.5 7.5 20 4l-.6 4L8 19.4z"/><path d="m4.5 13.5 6 6M7 17l-3 3"/>',
   chop: '<path d="M5.500 20.500 14 8.400"/><path fill="currentColor" d="M13.300 5.900 16.200 7.900 21.300 8.400Q21 13.300 16.500 15.300L14.300 10.600 11.400 8.600z"/>',
   mine: '<path d="M6 21 15.500 8.500"/><path d="M7 5.500c5-3 11 .5 13 7-3.500-3.500-8.500-6-13-7z"/>',
   gather: '<path d="M12 21v-9"/><path d="M12 13c-5 0-7-3-7-7 4 0 7 2 7 7zM12 11c0-4 2.500-6 7-6 0 4-2.500 6.500-7 6.500"/>',
   open: '<path d="M4 10h16v10H4zM4 10l2-5h12l2 5M10 13h4"/>',
   fill: '<path d="M12 2.500c2.500 3.200 4 5.200 4 7.300a4 4 0 0 1-8 0c0-2.100 1.500-4.100 4-7.300z"/><path d="M3 15c1 4 4.500 6 9 6s8-2 9-6"/>',
+  enter: '<path d="M3 20.500V13a9 9 0 0 1 18 0v7.500"/><path fill="currentColor" d="M8.500 20.500V14a3.500 3.500 0 0 1 7 0v6.500z"/>',
+  map: '<path d="m3 6 6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500zM9 3.500V18M15 6v14.500"/>',
   pickup: '<path d="M12 3v10M8 9.500l4 4 4-4"/><path d="M4 15v5h16v-5"/>',
   build: '<path d="M4.500 20 13 11.500"/><path fill="currentColor" d="m10.500 7.500 4-4 6.500 6.500-4 4-2-2-1.500 1.500-3-3L12 9z"/>',
   repair: '<path d="M4 20 11.500 12.500"/><path d="M20 7.500a5 5 0 0 1-6.800 5.800 5 5 0 0 1 3.300-9.100l-2.700 3 .5 2.500 2.500.5z"/>',
@@ -18,7 +21,7 @@ const PATHS = {
   sleep: '<path d="M4 9h7l-7 9h7"/><path d="M14 4h6l-6 7.5h6"/>',
   none: '<circle cx="12" cy="12" r="2.500"/>',
   dodge: '<path d="m13 5 7 7-7 7"/><path d="M6 7h3M3 12h9M6 17h3"/>',
-  bag: '<path d="M6 9h12l1 11H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2M9 14h6"/>',
+  bag: '<path d="M5.500 20.500V12a6.500 6.500 0 0 1 13 0v8.500z"/><path d="M9.500 5.500V4A1.500 1.500 0 0 1 11 2.500h2A1.500 1.500 0 0 1 14.500 4v1.500M9 20.500V15h6v5.500M9.500 10.500h5"/>',
   rotate: '<path d="M19 12a7 7 0 1 1-2.500-5.400"/><path d="M20 3v4.500h-4.500"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
@@ -31,6 +34,15 @@ const PATHS = {
   warmth: '<path d="M9 13.500V6a3 3 0 0 1 6 0v7.500a4.500 4.500 0 1 1-6 0z"/><path d="M12 9v8"/>',
   hunger: '<path d="M9.500 14.500C6 9 10 3 15.500 3.500S21 9 18.500 12.500 12 17 9.500 14.500z"/><path d="M9.500 14.500 6.500 17.500M6.500 17.500a2 2 0 1 0-3 1 2 2 0 1 0 2.500 2 2 2 0 0 0 .5-3z"/>',
   bolt: '<path d="M13 3 6 13h5l-1 8 8-11h-6z"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  craft: '<path d="M4.500 20 12.500 10.500"/><path fill="currentColor" d="m9 6.500 4.500-3.500 7.500 6.300-3 3.700-2.700-2.300-2 .5z"/>',
+  check: '<path d="m4.500 12.500 5 5 10-11"/>',
+  hand: '<path d="M7.500 12V6.500a1.500 1.500 0 0 1 3 0V5a1.500 1.500 0 0 1 3 0v1.500a1.500 1.500 0 0 1 3 0V9a1.500 1.500 0 0 1 3 0v5.500c0 4-2.500 6.500-6 6.500-3 0-4.500-1.500-6-4l-3-4.500c1-1.500 2.500-1 3-.5z"/>',
+  star: '<path fill="currentColor" d="m12 3 2.700 5.800 6.300.8-4.600 4.300 1.200 6.300L12 17.100l-5.600 3.100 1.200-6.300L3 9.600l6.300-.8z"/>',
+  down: '<path d="m5 9 7 7 7-7"/>',
+  workbench: '<path d="M2.500 9h19v3.500h-19zM5 12.500V20M19 12.500V20M5 16.500h14"/><path d="M8 9V5h5v4"/>',
+  fire: '<path d="M12 2.500c4.500 3.500 6 6 5 9.500-.7 2.300-2.600 3.500-5 3.500S7.700 14.300 7 12c-.6-2.500 1-4 2.200-5.500C10.500 8 12 6 12 2.500z"/><path d="m4 21 16-3.500M4 17.500 20 21"/>',
+  dryingRack: '<path d="M4 21V4M20 21V4M2.500 6.500h19"/><path d="M9 6.500V15M12.500 6.500v6M16 6.500V15" stroke-width="3"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -43,6 +55,8 @@ const LEAF = f('#6d9a4a');
 const CLOTH = f('#d9cfb6');
 const HIDE = f('#a8794f');
 const TIN = f('#b9673f');
+/** A wooden handle: the same outline as everything else, with the wood showing in the middle. */
+const SHAFT = (d: string) => `<path d="${d}" stroke-width="5"/><path d="${d}" stroke="#b98b55" stroke-width="1.800"/>`;
 const CUP = (drink: string) => `<path ${f(drink)} d="M4.500 9h12v7a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z"/><path d="M16.500 11h1.500a2.500 2.500 0 0 1 0 5h-1.500M8 6c-1-1.300 1-2 0-3.300M12.500 6c-1-1.300 1-2 0-3.300"/>`;
 const DROP = (color: string) => `<path ${f(color)} d="M12 2.500c4.500 5.200 7 8.300 7 12a7 7 0 0 1-14 0c0-3.700 2.500-6.800 7-12z"/>`;
 const STEAK = (color: string) => `<path ${f(color)} d="M4 13c0-5 4-8.500 9-8.500 4.500 0 7.500 2.500 7.500 6 0 5-4.500 9-9.500 9-4 0-7-2.500-7-6.500z"/>`;
@@ -54,10 +68,10 @@ const ITEM_PATHS: Record<ItemId, string> = {
   wood: `<path ${WOOD} d="m3 15 12-9 4.500 4.500-12 9z"/><ellipse ${f('#d3b283')} cx="5.300" cy="17.300" rx="2.400" ry="3.200" transform="rotate(-45 5.300 17.300)"/><path d="m10 13 4-3"/>`,
   stone: `<path ${STONE} d="m3 17 2.500-7L11 6l7 2 3 7-3 4H6z"/><path d="m11 6 1.500 6L21 15M12.500 12 6 19"/>`,
   fibre: `<path d="M12 21C11 14 8 8 4 4M12 21c0-8 0-12 1-18M12 21c1-7 4-12 8-15M8.500 16.500h7"/>`,
-  leaves: `<path ${LEAF} d="M4 20C3 10 9 4 20 4c0 11-6 17-16 16z"/><path d="M4 20 15 9M9 15v-5M9 15h5"/>`,
+  leaves: `<path ${LEAF} d="M12 21C7.500 16 7.500 8 12 3c4.500 5 4.500 13 0 18z"/><path ${LEAF} d="M11 21.500C5 21.500 2 17 2 11c5 .5 8.500 4 9 10.500zM13 21.500c6 0 9-4.500 9-10.500-5 .5-8.500 4-9 10.500z"/><path d="M12 20v-9"/>`,
   resin: `<path ${f('#e39c30')} d="M12 3c1 5 6 6 6 11.500a6 6 0 0 1-12 0C6 9 11 8 12 3z"/><path d="M9 14.500a3 3 0 0 0 3 3"/>`,
   hide: `<path ${HIDE} d="M7 3 4 6l2 4-1 5-2 3 4 3 3-2h4l3 2 4-3-2-3-1-5 2-4-3-3-3 2h-4z"/>`,
-  feather: `<path ${CLOTH} d="M20 3C11 3 6 8 6 17c9 0 14-5 14-14z"/><path d="M3 21 16 8M10 14v-4M12 12h4"/>`,
+  feather: `<path ${CLOTH} d="M20.500 3c-6-.5-11 2.500-13 7l2.500.5-3.500 2.500.5 3c6 .5 11.500-3 12.500-7l-2.500-.5 2.800-1.500c.6-1.300.8-2.600.7-4z"/><path d="M3 21 15 8.500"/>`,
   scrap: `<path ${TIN} d="m3 9 6-5 5 3-2 6-7 2z"/><path ${STEEL} d="m12 13 8-3 1 7-7 4-4-3z"/><path d="M8 8h.01M16.500 15.500h.01"/>`,
   rope: `<ellipse ${f('#cbb98c')} cx="12" cy="9" rx="8.500" ry="5"/><path d="M3.500 9v5c0 2.800 3.800 5 8.500 5s8.500-2.200 8.500-5V9M3.500 11.500c0 2.800 3.800 5 8.500 5s8.500-2.200 8.500-5"/><ellipse cx="12" cy="9" rx="3" ry="1.500"/>`,
 
@@ -74,7 +88,7 @@ const ITEM_PATHS: Record<ItemId, string> = {
 
   bandage: `<rect ${CLOTH} x="1.500" y="7.500" width="21" height="9" rx="4.500" transform="rotate(-35 12 12)"/><path d="M12 9.500v5M9.500 12h5"/>`,
   poultice: `<path ${LEAF} d="M4 12c0-3 3.500-5 8-5s8 2 8 5v3c0 3-3.500 5-8 5s-8-2-8-5z"/><path d="M12 11v5M9.500 13.500h5M8 7c0-2 1.500-4 4-4s4 2 4 4"/>`,
-  arrow: `<path d="M5 19 18 6M4 15v5h5M7 13v4h4"/><path ${STONE} d="m14 5 7-2-2 7z"/>`,
+  arrow: `<path d="M7 17 17 7"/><path ${STONE} d="m14.500 5 7-2.500-2.500 7z"/><path ${CLOTH} d="M8.500 15.500 5 15l-3 3 3.300.7L6 22l3-3z"/>`,
   decoy: `<path ${STEEL} d="M7 9h10v11H7z"/><path d="M7 13h10M12 9V6M3 8c-1 3-1 6 0 9M21 8c1 3 1 6 0 9"/><circle cx="12" cy="4.500" r="1.500"/>`,
   hideCoat: `<path ${HIDE} d="m8 3-5 4 2 5 2-1v10h10V11l2 1 2-5-5-4-4 3z"/><path d="M12 6v15M9.500 12h.01M9.500 16h.01"/>`,
   paddedVest: `<path ${f('#7f8a5c')} d="M7 3v5l-2 3v10h14V11l-2-3V3l-5 4z"/><path d="M12 7v14M5 13h14M5 17h14"/>`,
@@ -83,13 +97,13 @@ const ITEM_PATHS: Record<ItemId, string> = {
   modulator: `<path ${STEEL} d="M4 8h16v12H4z"/><path d="M7 14c1-3 2-3 3 0s2 3 3 0 2-3 4 0M8 8V3M16 8V5"/>`,
 
   club: `<path ${WOOD} d="M4 21 3 20 13 7c1.500-3 4-5 6-4s2.500 4 .5 6.500L4.500 21z"/><path d="m11 10 3.500 3"/>`,
-  stoneAxe: `<path d="M5 21 15 7"/><path ${STONE} d="M11.500 4.500 18 9c3-1 4-3 3.500-6-3-1-5 0-7 0z"/>`,
-  stonePick: `<path d="M5 21 14 9"/><path ${STONE} d="M6 5c5-3 13 1 15 9l-3-3-6-5z"/>`,
-  spear: `<path d="M3 21 16 8"/><path ${STONE} d="m14 6 7-3-3 7-2-.500z"/><path d="m12.500 9 2.500 2.500"/>`,
-  bow: `<path d="M6 3c12 1 15 9 15 15" stroke-width="3"/><path d="M6 3 21 18M4 20 14 10M4 16v4h4"/>`,
+  stoneAxe: `${SHAFT('M5.500 20.500 14 6.500')}<path ${STONE} d="M11 3.500 17.500 7.500c1.700 1.300 3.500 3.500 3 6.500-3.500.8-7-.5-9.500-3.500l-2-1.500z"/>`,
+  stonePick: `${SHAFT('M6 20.500 14 8.500')}<path ${STONE} d="M4 6.500C9 2 14 2.500 17 5s5 6 4.500 11.500c-2.500-3.500-4.500-5.500-7-7S9 7 4 6.500z"/>`,
+  spear: `${SHAFT('M4 20 14 10')}<path ${STONE} d="M12.500 8.500 21.500 2.500 15.500 11.500z"/>`,
+  bow: `<path d="M7 2.500 7 21.500" stroke-width="1.500"/><path d="M7 2.500c3 1 4 2.500 6 4 4 3.500 4 7.500 0 11-2 1.500-3 3-6 4" stroke-width="5"/><path d="M7 2.500c3 1 4 2.500 6 4 4 3.500 4 7.500 0 11-2 1.500-3 3-6 4" stroke="#b98b55" stroke-width="1.800"/>`,
   torch: `<path ${WOOD} d="M10 12h4l-1 9h-2z"/><path ${f('#ffb03a')} d="M12 2c4 3 5 5 4 7.500-.5 1.500-2 2.500-4 2.500s-3.500-1-4-2.500C7.500 7 10 6 12 2z"/>`,
   machete: `<path ${STEEL} d="M8 14 18 3c3 2 3.500 5 2 7L11 17z"/><path d="m6.500 12.500 6 6M9 15.500 4 21"/>`,
-  steelPick: `<path d="M5 21 14 9"/><path ${STEEL} d="M4 6c6-4 15 0 17 11l-4-5-5-5z"/><path ${TIN} d="m12 7 5 4-2 2-4-4z"/>`,
+  steelPick: `${SHAFT('M12 21V8')}<path ${STEEL} d="M1.500 11.500C4 5.500 8 4 12 4s8 1.500 10.500 7.500C19 9 16 8.500 12 8.500S5 9 1.500 11.500z"/><path ${TIN} d="M9.500 3h5v7h-5z"/>`,
   lantern: `<path ${f('#ffd78a')} d="M7.500 9h9v9h-9z"/><path d="M6 9h12M6 18h12v3H6zM8 9c0-3 1.500-4 4-4s4 1 4 4M12 5V2.500M12 15.500V12"/>`,
   filterMask: `<path ${f('#6f7d78')} d="M4 8c2-3 14-3 16 0 0 5-1 9-4 11H8c-3-2-4-6-4-11z"/><circle ${STEEL} cx="12" cy="15" r="3"/><path d="M8 10h.01M16 10h.01M4 9 1.500 7M20 9l2.500-2"/>`,
 };

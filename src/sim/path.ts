@@ -2,7 +2,7 @@ import { NODES } from '../data/nodes.ts';
 import { blockedTile, type Walker } from './move.ts';
 import type { Sim } from './sim.ts';
 import type { AreaId } from './types.ts';
-import { G, solidGround, type Area } from './world/area.ts';
+import { blindGround, solidGround, type Area } from './world/area.ts';
 
 export interface Point {
   x: number;
@@ -28,7 +28,23 @@ interface Patches {
   main: number;
 }
 
+/** Marks a tile that can be walked on and belongs to no patch yet. */
+const UNNUMBERED = -1;
+
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]] as const;
+
+const wilds = new WeakMap<Area, { empty: Int32Array; grown: Int32Array }>();
+/** Where a map can be walked on, for `openGround`: with nothing on it, and with everything that grows there. Neither ever changes. */
+function wild(a: Area): { empty: Int32Array; grown: Int32Array } {
+  let known = wilds.get(a);
+  if (!known) {
+    const empty = Int32Array.from(a.ground, (_, i) => (solidGround(a, i % a.w, Math.floor(i / a.w)) ? 0 : UNNUMBERED));
+    const grown = empty.slice();
+    for (const n of a.nodes) if (NODES[n.kind].radius > 0) grown[n.tile] = 0;
+    wilds.set(a, (known = { empty, grown }));
+  }
+  return known;
+}
 
 /** How far from the goal, in tiles, `accept` may still say yes. */
 const ACCEPT_WITHIN = 4;
@@ -49,46 +65,48 @@ export class Paths {
 
   constructor(private sim: Sim) {}
 
-  /** Must be told when something begins or stops to be in the way. */
-  changed(id: AreaId): void {
+  /** Must be told when something begins or stops to be in the way. What is built makes no difference to the ground under it. */
+  changed(id: AreaId, built = false): void {
     this.patches.kept.delete(id);
-    this.patches.bare.delete(id);
+    if (!built) this.patches.bare.delete(id);
+  }
+
+  /** The first numbering is by far the slowest, so it is made while a game is loading and not in the middle of a tick. */
+  prepare(a: Area): void {
+    this.patchesOf(a);
+    this.patchesOf(a, 'bare');
   }
 
   /**
    * Without this, every search for someone behind closed walls would look at the whole island before it gave up. Steps to the side need both
-   * neighbours clear, so whatever is joined at all is joined by straight steps.
+   * neighbours clear, so whatever is joined at all is joined by straight steps. The whole island is numbered anew whenever a wall stands or a tree
+   * falls, in the middle of a tick, so this looks at every tile only once and calls nothing for it.
    */
   private patchesOf(a: Area, as: 'kept' | 'bare' = 'kept'): Patches {
     const known = this.patches[as].get(a.id);
     if (known) return known;
-    const of = new Int32Array(a.w * a.h);
-    const open = (x: number, y: number) => (as === 'kept' ? this.open(a, x, y) : this.ground(a, x, y));
-    const todo: number[] = [];
+    const { w, height } = a;
+    const last = w * (a.h - 1);
+    const of = this.openGround(a, as);
+    const todo = new Int32Array(of.length);
     let n = 0;
-    let size = 0;
     let most = 0;
     let main = 0;
-    const visit = (x: number, y: number) => {
-      of[y * a.w + x] = n;
-      size++;
-      todo.push(y * a.w + x);
-    };
     for (let i = 0; i < of.length; i++) {
-      if (of[i] || !open(i % a.w, Math.floor(i / a.w))) continue;
-      n++;
-      size = 0;
-      visit(i % a.w, Math.floor(i / a.w));
-      while (todo.length) {
-        const cur = todo.pop()!;
-        const x = cur % a.w;
-        const y = (cur - x) / a.w;
+      if (of[i] !== UNNUMBERED) continue;
+      of[i] = ++n;
+      todo[0] = i;
+      let size = 1;
+      for (let k = 0; k < size; k++) {
+        const cur = todo[k]!;
+        const x = cur % w;
+        const h = height[cur]!;
         for (let d = 0; d < 4; d++) {
-          const nx = x + DIRS[d]![0];
-          const ny = y + DIRS[d]![1];
-          if (nx < 0 || ny < 0 || nx >= a.w || ny >= a.h) continue;
-          const ni = ny * a.w + nx;
-          if (!of[ni] && Math.abs(a.height[ni]! - a.height[cur]!) <= 1 && open(nx, ny)) visit(nx, ny);
+          if (d === 0 ? x === 0 : d === 1 ? x === w - 1 : d === 2 ? cur < w : cur >= last) continue;
+          const o = d === 0 ? cur - 1 : d === 1 ? cur + 1 : d === 2 ? cur - w : cur + w;
+          if (of[o] !== UNNUMBERED || height[o]! - h > 1 || h - height[o]! > 1) continue;
+          of[o] = n;
+          todo[size++] = o;
         }
       }
       if (size > most) [most, main] = [size, n];
@@ -96,6 +114,16 @@ export class Paths {
     const all = { of, main };
     this.patches[as].set(a.id, all);
     return all;
+  }
+
+  /** `UNNUMBERED` for every tile that can be walked on, else 0. The same answers as `open` and `ground` give, for all tiles at once. */
+  private openGround(a: Area, as: 'kept' | 'bare'): Int32Array {
+    const { sim } = this;
+    const { empty, grown } = wild(a);
+    const out = grown.slice();
+    for (const tile of Object.keys(sim.state.nodes[a.id] ?? {})) if (!sim.nodeOn(a, Number(tile))) out[Number(tile)] = empty[Number(tile)]!;
+    if (as === 'kept') for (const tile of sim.base.built(a)) if (sim.base.blocks(a, tile, 'kept')) out[tile] = 0;
+    return out;
   }
 
   /**
@@ -144,15 +172,18 @@ export class Paths {
     const own = of[sy * a.w + sx];
     let best = { x: sx, y: sy };
     let least = Infinity;
-    for (let i = 0; i < of.length; i++) {
-      if (of[i] !== own) continue;
-      const x = i % a.w;
-      const y = (i - x) / a.w;
-      // Of those equally near to the goal, the one nearest to the start.
-      const d = octile(x - gx, y - gy) + octile(x - sx, y - sy) * 1e-4;
-      if (d >= least) continue;
-      least = d;
-      best = { x, y };
+    // Squares around the goal, from the inside out. Nothing on a larger one can be nearer than its size.
+    for (let r = 0; r <= least && r < a.w + a.h; r++) {
+      for (let y = Math.max(0, gy - r); y <= Math.min(a.h - 1, gy + r); y++) {
+        for (let x = gx - r; x <= gx + r; x += Math.abs(y - gy) === r ? 1 : 2 * r) {
+          if (x < 0 || x >= a.w || of[y * a.w + x] !== own) continue;
+          // Of those equally near to the goal, the one nearest to the start.
+          const d = octile(x - gx, y - gy) + octile(x - sx, y - sy) * 1e-4;
+          if (d >= least) continue;
+          least = d;
+          best = { x, y };
+        }
+      }
     }
     return best;
   }
@@ -339,7 +370,7 @@ export function lineClear(sim: Sim, a: Area, from: Point, to: Point, blocks: 'si
     const def = n ? NODES[n.kind] : null;
     const onNode = n !== null && def !== null && def.radius > 0 && Math.hypot(x - n.x, y - n.y) < def.radius + (blocks === 'walk' ? 0.32 : 0.05);
     if (blocks === 'sight') {
-      if (h > eye || a.ground[tile] === G.wall || sim.base.tall(a, tile) || (onNode && def!.blocksSight)) return false;
+      if (h > eye || blindGround(a, tile) || sim.base.tall(a, tile) || (onNode && def!.blocksSight)) return false;
     } else {
       if (blockedTile(sim, a, tx, ty) || Math.abs(h - last) > 1 || onNode) return false;
       last = h;

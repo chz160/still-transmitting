@@ -53,6 +53,8 @@ Small choices made without asking. Newest last.
 - **A Breaker gives up on a piece** after 30 seconds, more than 26 m away from it, or when there is no way to it, and leaves it alone for 20 seconds. It notices pieces
   within 16 m, but the way round to one may lead farther off than that. If its piece is gone before the blow lands, the arm comes down without a blow.
 - **The Kept also come to a player who has shut themselves in**, and stop outside the walls. Otherwise four walls would end every visit.
+- **Taking water, eating, crafting and dropping make no noise that the Kept notice.** The design lists none, and a player beside a pond or in the
+  bag should not be punished for it.
 - **A Hollow goes to the place where the sound was**, not to the player, and swings there. It starts at the first sound after a silence, which gives a
   moment to freeze.
 - **Who comes to the test island goes by the clock** (`VISITS` in `data/enemies.ts`): only the one Watcher for the first 160 seconds of a new
@@ -91,6 +93,37 @@ Small choices made without asking. Newest last.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
 - **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.
+- **Eating from the bag closes it.** Eating takes a moment of play in which one can be hit, so it cannot happen while the game is paused. For a second
+  helping there is the quick button. Everything else in the bag happens at once and leaves it open.
+- **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
+  unwinnable. The simulation would still allow it, for a satchel that is lost. Afterwards nothing is chosen, so that a double tap costs one stack.
+- **The recipe list is sorted again only when Make is let go** and something else has become possible. The panel stays on the same recipe, so nothing
+  moves under the thumb, and in the list it stays next to what can be made and in view. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
+  A tap on anything else ends the hold: what is held was meant for the recipe that was chosen when it began.
+- **The order of the recipes:** what can be made, then what lacks least. A second tool of the same kind comes last among what can be made, and arrows come
+  right behind the bow for as long as there is none (`goesWith` in `data/recipes.ts`): they can be made, but are not counted or marked as ready.
+- **The bag opens with nothing chosen.** One tap then always chooses. Craft keeps its recipe, because a tap there never lets go of one, but opened
+  again it starts at the top if that recipe can no longer be made or would only be a second tool of its kind.
+- **A new weapon stays in the bag until it is taken in hand**, so nothing that the player chose is swapped without asking. The attack button shows what the blow
+  will come from, fists too, and is red all over, because an axe for a Kept looks much like one for a tree. An axe or a pick says that carrying it is enough.
+- **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.
+- **The island is drawn in letters and shapes, not generated.** Noise only roughens edges and scatters small things. The regions are drawn a little
+  larger than they need to be, because at a run of 5 m/s the way across is half a minute, and something to gather lies within 9 m everywhere.
+- **The sites for a base stand two steps above the land around them, with two ramps each.** A body climbs one step, so the shelf itself is most of the
+  wall. There is one in every region but the Pale Orchard, which is not meant for staying.
+- **Wreckage is a new thing to gather** (a scrap, sometimes wood, back after three days). Before, scrap only came out of crates, which take eight days, and
+  a few recipes would have had to wait for them.
+- **Every landing point has wood and stone around it and no cave mouth within 15 m.** There is one in each of the five regions, so that a new survivor can
+  come to any of them.
+- **The beacon is a slow red pulse every three seconds, also as a glow at the edge of the screen on the side of the mast.** The camera sees 23 m of an
+  island of 170, so a light far away could never be in the picture. It shows only at night and is large, soft and slow, unlike the marks for the Kept.
+- **The map page zooms to what is known** instead of showing an empty frame as large as the island: that would give away its size, and the first few steps
+  would be a dot. It is turned like the camera, so that up on the map is up on the screen, with an N for north.
+- **Two marks under one thumb:** a second tap on the map goes on to the mark beside it. Back and Next go through all of them.
+- **Until attention (#18), who comes on the island goes by region and hour** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
+  45 to 80 quiet seconds, two in the Pale Orchard after 25, and larger parties by night from the second day on. Whoever is left 45 m behind is forgotten.
+- **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
+- **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
   whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
@@ -99,7 +132,7 @@ Small choices made without asking. Newest last.
 - **A gate stands open while the player touches it.** Sight, blows and arrows then go through it, but no Kept does.
 - **Feeding a fire, hanging up meat, opening a box and finishing off a Kept need a press of their own.** A thumb held down for chopping or building would otherwise throw
   the wood into the nearest fire. Holding on after such a press adds more. A press on nothing, or one that was refused for lack of wood, counts as spent too, so
-  walking up with the thumb down does nothing. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
+  walking up with the thumb down does nothing. A press in the middle of a stroke, a dodge or a meal is for what the button shows at that moment. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
 - **Traps and blows against buildings are marked at the edge of the screen** like the calls of the Kept, as far as they can be heard: beyond 5 m, or nearer if it is too
   dark to see there. What others do, blows and traps alike, shakes the picture and the phone only within 8 m. What the player hits is always felt.
 - **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
@@ -112,6 +145,11 @@ Small choices made without asking. Newest last.
 - **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
 - **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
 - **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.
+- **Nothing may be built within 4 m of a cave mouth or a landing point.** Otherwise somebody could come out into a wall. Farther off, anything goes, also across
+  a trail: every wall can be taken down from both sides, so no way is ever shut for good, and a rule against walling in a place would be hard to explain.
+- **Landmarks cannot be built on, but the floors inside them can.** The cabin is meant to be lived in.
+- **The name of a landmark is not shown once the player has run on** (12 m, which is out of the picture). It is on the map all the same.
+- **The tab for blueprints will say "Build".** A longer word does not fit on the rail beside the notch of a small phone, and a wider rail would shrink the bag.
 - **Coming back shows the pause page with the game behind it**, not the title. One tap goes on. A new game needs a second tap, because it takes the place of the old one.
 - **Whoever was never here can press Play at once.** Only if a game was played in this browser does the title wait for the database, which can take seconds.
 - **A page that is going away writes to localStorage as well.** IndexedDB answers later, and a phone may not wait for that. localStorage is small and holds up

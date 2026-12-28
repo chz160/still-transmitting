@@ -2,7 +2,7 @@ import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { DODGE, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
-import type { Target } from '../sim/systems/context.ts';
+import { readyWeapon, type Target } from '../sim/systems/context.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
@@ -17,19 +17,29 @@ const REPEAT = 1500;
 /** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
 const MESSAGE_ROOM = 118;
 
-const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep' };
+const LABELS: Record<Target['verb'], string> = {
+  attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep',
+};
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
-const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full', tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close' };
+const REFUSALS: Record<Obstacle, string> = {
+  bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
+  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close',
+  tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
+};
 const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
-/** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
+/**
+ * Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. In a wide font about
+ * 28 letters fit on a line of a small phone. All three can come at once, and `MESSAGE_ROOM` lets only one of them take two lines.
+ */
 const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {
   thirst: { meter: 'Water', word: 'Thirsty', said: ['Thirsty: stamina returns slowly', 'Thirst is hurting you'] },
-  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold: you are slower', 'The cold is hurting you'] },
+  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold and slow: light a torch', 'The cold is hurting you'] },
   hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
 const needMeter = (n: Need) =>
@@ -112,11 +122,15 @@ export class Hud {
     const verb = target?.verb ?? 'none';
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
     const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
-    if (verb + dim !== this.face) {
-      this.face = verb + dim;
+    // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
+    const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
+    if (verb + weapon + dim !== this.face) {
+      this.face = verb + weapon + dim;
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
-      this.main.innerHTML = icon(verb as IconName);
+      this.main.dataset.weapon = weapon;
+      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((weapon || verb) as IconName);
+      this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}`);
       this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : LABELS[target.verb] + (dim && `: ${dim}`));
     }
     [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {

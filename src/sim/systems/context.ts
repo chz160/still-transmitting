@@ -1,13 +1,14 @@
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
 import { BUILD } from '../../data/structures.ts';
-import { COMBAT, DT, HARVEST, PICKUP, PLAYER, TARGET } from '../../data/tuning.ts';
+import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
 import { count, fits, has } from '../pack.ts';
+import { PLACES, type PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Aim, Drop, Kept, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
-import { G, heightAt, type Area } from '../world/area.ts';
+import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { jobAt } from './build.ts';
 import { canHit } from './keptMove.ts';
 import { inSight } from './light.ts';
@@ -22,7 +23,10 @@ interface Common {
   noted?: true;
 }
 export type Target = Common &
-  ({ verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill' } | { verb: WorkVerb; piece: Structure; item?: ItemId });
+  (
+    | { verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill' }
+    | { verb: WorkVerb; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
+  );
 
 /**
  * Lower goes first (GAME_DESIGN section 4). `job` is work already begun: only a threat interrupts it. Story and building have their place
@@ -38,9 +42,6 @@ const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, fin
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store', 'sleep']);
 const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || (t.verb === 'attack' && t.foe.mode === 'down');
 
-/** After one of these the thumb has to come up before any other. Whoever wakes with it down does not lie down again. */
-const ONCE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['store', 'sleep']);
-
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
 
@@ -48,7 +49,7 @@ const SIDE_BY_SIDE: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair'
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, looseItems, pieces, nodes, water];
+const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, looseItems, pieces, nodes, water, mouths];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -78,6 +79,7 @@ export function aimAt(t: Target | null): Aim | null {
   if (!t) return null;
   if (t.verb === 'attack') return { on: 'kept', id: t.foe.id };
   if (t.verb === 'fill') return { on: 'water', id: 0 };
+  if (t.verb === 'enter') return { on: 'place', id: t.index };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
 }
@@ -98,7 +100,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
     if (p.striking && rank > RANK.noted) return;
-    if (p.pressed && isDeliberate(target) && (ONCE.has(target.verb) || p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
+    if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
     const score = first * 100 + dist + off * TARGET.facing - (kept ? TARGET.keep : 0);
@@ -226,6 +228,16 @@ function water(sim: Sim, offer: Offer): void {
   offer(RANK.water, best.d, best.d - WATER.reach, { verb: 'fill', x: best.x, y: best.y, ...(obstacle && { obstacle }) });
 }
 
+/** The mouths of caves. Going in comes with the caves themselves (#24, #25): until then each only says what is in the way. */
+function mouths(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  sim.area.places.forEach(({ id, mouth }, index) => {
+    if (!mouth) return;
+    const d = Math.hypot(mouth.x - p.x, mouth.y - p.y);
+    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, obstacle: PLACES[id].cave });
+  });
+}
+
 /** Walks a straight line in short steps. False as soon as one of them is refused. */
 function along(a: Area, from: Point, to: Point, ok: (x: number, y: number, rise: number, was: Point) => boolean): boolean {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.25));
@@ -242,7 +254,7 @@ function along(a: Area, from: Point, to: Point, ok: (x: number, y: number, rise:
   return true;
 }
 
-const wallAt = (a: Area, x: number, y: number) => a.ground[Math.floor(y) * a.w + Math.floor(x)] === G.wall;
+const wallAt = (a: Area, x: number, y: number) => blindGround(a, Math.floor(y) * a.w + Math.floor(x));
 
 /** Whether a wall or something else that was built tall stands at a point. */
 function hidden(sim: Sim, a: Area, x: number, y: number, own?: Structure): boolean {

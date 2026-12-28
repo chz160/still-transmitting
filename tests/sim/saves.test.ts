@@ -7,12 +7,14 @@ import { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type GameState, type Input } from '../../src/sim/types.ts';
 import { bout, fighter } from '../helpers/fighter.ts';
 import { run, scriptedInputs } from '../helpers/inputs.ts';
-import { ACTS, richGame } from '../helpers/richGame.ts';
+import { ACTS, MAPS, richGame } from '../helpers/richGame.ts';
 import { changes, fieldsOf, misfits, readShape, type Shape } from '../helpers/shape.ts';
 
 const DIR = 'tests/fixtures/saves';
 const json = <T>(file: string) => JSON.parse(readFileSync(`${DIR}/${file}`, 'utf8')) as T;
 const VERSIONS = Array.from({ length: SAVE_VERSION }, (_, i) => i + 1);
+/** The stored games by name. From version 3 on there is one on each map. */
+const GAMES = VERSIONS.flatMap((v) => (v < 3 ? [`v${v}`] : MAPS.map((map) => (map === 'test' ? `v${v}` : `v${v}.${map}`))));
 const BUILD = '2026-12-01 10:00';
 
 const opened = (saved: unknown, build = BUILD): GameState => {
@@ -50,7 +52,7 @@ describe('the shape of the state', () => {
   it('has a game in every field in the stored save, so that a migration is tried on all of them', () => {
     const stored = json<Shape>(`v${SAVE_VERSION}.shape.json`);
     const seen = new Set<string>();
-    expect(misfits(stored, json(`v${SAVE_VERSION}.json`), seen)).toEqual([]);
+    for (const game of GAMES.filter((g) => g.startsWith(`v${SAVE_VERSION}`))) expect(misfits(stored, json(`${game}.json`), seen)).toEqual([]);
     for (const act of ACTS) expect(misfits(stored, cloneState(richGame(act).state), seen)).toEqual([]);
     expect([...new Set(fieldsOf(stored.state))].filter((f) => !seen.has(f)), 'give these a value in tests/helpers/richGame.ts').toEqual([]);
   });
@@ -58,11 +60,12 @@ describe('the shape of the state', () => {
 
 describe('older versions', () => {
   it('have a stored game and its shape each, and nothing is stored for one that does not exist', () => {
-    expect(readdirSync(DIR).sort()).toEqual(VERSIONS.flatMap((v) => [`v${v}.json`, `v${v}.shape.json`]).sort());
+    expect(readdirSync(DIR).sort()).toEqual([...GAMES.map((g) => `${g}.json`), ...VERSIONS.map((v) => `v${v}.shape.json`)].sort());
   });
 
-  it.each(VERSIONS)('version %i loads, is brought up to date and can be played on', (v) => {
-    const old = json<GameState>(`v${v}.json`);
+  it.each(GAMES)('%s loads, is brought up to date and can be played on', (game) => {
+    const old = json<GameState>(`${game}.json`);
+    const v = Number(/\d+/.exec(game)![0]);
     expect(old.v).toBe(v);
     expect(misfits(json<Shape>(`v${v}.shape.json`), old), 'the stored save fits its own shape').toEqual([]);
     const state = opened(seal(old, 1, 'a', BUILD));
@@ -71,6 +74,8 @@ describe('older versions', () => {
     // What the player has is all there.
     for (const what of ['pack', 'needs', 'hp', 'weapon', 'x', 'y'] as const) expect(state.player[what]).toEqual(old.player[what]);
     expect(state.structures).toEqual(old.structures);
+    expect(state.nodes).toEqual(old.nodes);
+    expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);
@@ -192,7 +197,8 @@ describe('a loaded game goes on exactly like the one that was never closed', () 
     let closed = 0;
     for (let seed = 1; seed <= 24; seed++) {
       const r = Rng.seeded(seed);
-      const sim = seed % 3 ? newGame({ seed }) : richGame(ACTS[(seed / 3) % ACTS.length]);
+      const area = MAPS[seed % MAPS.length]!;
+      const sim = seed % 3 ? newGame({ seed, area }) : richGame(ACTS[(seed / 3) % ACTS.length], area);
       // Any time of the day.
       sim.state.tick += r.int(0, 14_000);
       const next = scriptedInputs(seed);
@@ -217,8 +223,8 @@ describe('a loaded game goes on exactly like the one that was never closed', () 
   });
 
   it('in the middle of every kind of act, on every tick of it', () => {
-    for (const act of ACTS) {
-      const sim = richGame(act);
+    for (const area of MAPS) for (const act of ACTS) {
+      const sim = richGame(act, area);
       sim.state.kept = [];
       expect(sim.state.player.act?.kind).toBe(act);
       twin(sim, () => ({ ...idleInput(), action: true }), 60, () => true);

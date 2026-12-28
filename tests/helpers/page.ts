@@ -11,6 +11,9 @@ export interface TestWindow {
   __frames(n: number, ms?: number): void;
 }
 
+/** The browser tests run on the small test map unless a file asks for the game as players get it: `test.use(ON_ISLAND)`. */
+export const ON_ISLAND = { storageState: { cookies: [], origins: [] } };
+
 /** What the page asked WebGL for, counted at the WebGL calls themselves so that it does not depend on the game's own numbers. */
 export interface GlTally {
   calls: number;

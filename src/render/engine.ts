@@ -9,11 +9,13 @@ import { burningTorch, lightsAround, ownLight, sightRadius, type Lamp } from '..
 import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
-import { heightAt } from '../sim/world/area.ts';
+import { heightAt, regionAt } from '../sim/world/area.ts';
+import { RegionAir } from './air.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun } from './environment.ts';
+import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
@@ -93,6 +95,7 @@ export class Engine {
   private plain = blockMaterial('none');
   private figures = blockMaterial('figure');
   private props = new PropsView(this.mat);
+  readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
@@ -114,6 +117,7 @@ export class Engine {
   private lamps: Lamp[] = [];
   private maps = new LampMaps();
   private steady = new SteadySun();
+  private air = new RegionAir();
   /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
   private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
@@ -124,7 +128,9 @@ export class Engine {
   };
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.scene.add(this.terrain.group, this.props.group, this.structures.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group);
+    this.scene.add(
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group,
+    );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.03;
@@ -226,6 +232,7 @@ export class Engine {
     this.structures.reset();
     this.own.radius = 0;
     this.steady.reset();
+    this.air.reset();
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
@@ -417,6 +424,8 @@ export class Engine {
     this.view.halfH = this.camera.top / this.camera.zoom;
     environmentAt(dayTime(sim), this.env);
     this.steady.hold(this.env, dayTime(sim), at.x, at.z);
+    this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
+    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), sim.seconds);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
@@ -606,7 +615,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill') around = 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 

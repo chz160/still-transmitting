@@ -23,6 +23,8 @@ bot ───────────────┘                            
 
 - **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
   the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act.
+- **While the bag is open** the game is paused, and its commands go through `applyNow` (`systems/commands.ts`): they take effect at once, no tick passes, and
+  the result is the same as if they had come with the next tick. A test compares the two.
 - **Fixed step:** 30 ticks a second. The client accumulates real time, runs whole ticks, and interpolates `prevX/prevY` to
   `x/y` when drawing. At most 5 ticks run in a frame, then time is dropped.
 - **`Sim`** owns `state` (plain JSON, exactly what is saved), `world` (static map, never saved), and `rt` (caches rebuilt after a
@@ -41,6 +43,8 @@ bot ───────────────┘                            
 - **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
   near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
   and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
+- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things and `ui/craft.ts` for recipes. A tab gives a list and a panel, reads the
+  sim and only acts through `Shell.send`. The map (`ui/map.ts`) is the third. Blueprints are one more entry in `Menu.tabs`, with a word on its button as short as "Build". What the list says and its order are in `ui/recipes.ts`.
 - **Items without a source yet** are listed in `AWAITED` (`data/recipes.ts`) with the issue that brings one. A test fails if an item has neither or both.
   It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
@@ -57,6 +61,7 @@ bot ───────────────┘                            
 - **Who is walking matters**: `blockedTile`, `canStand` and `Paths` take `'player'` or `'kept'` (the default), because of gates. `Paths` numbers the patches of ground
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is
   what is built, and not the ground, that keeps someone out. Whatever opens or shuts a tile must call `sim.paths.changed`; structures and nodes do.
+  All 208×208 tiles are then numbered anew at the next question, in about a millisecond (`BUDGETS.md`).
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
@@ -74,12 +79,31 @@ bot ───────────────┘                            
 ## Areas
 
 The island and each cave are separate `Area` grids (`src/sim/world/`). Entities have an `area`. Caves are written as text maps.
+
+- **The island** is drawn by hand in `data/island.ts`: a picture in letters (one for 4×4 tiles), then hills, ponds, a stream, trails, clearings, sites for a base
+  and groups of things to find. `data/places.ts` holds the landmarks with their plans. `sim/world/island.ts` turns both into an `Area`, always the same one:
+  its noise has a fixed seed and only roughens edges and scatters plants. Look at the result with `npx tsx scripts/draw-island.ts map.png`.
+- `Area.region` names the region of each tile, `Area.solid` what landmarks stand on, and `Area.places` where they are. What must be true of the map
+  (everything can be reached, what each region gives, ways into the sites) is in `tests/sim/island.test.ts`. Run it after every change to the drawing.
+- **Regions** (`data/regions.ts`): names, what each is good for, and until #18 who comes there (`systems/islandVisits.ts`).
+- **What the player has seen** is `state.known` (`systems/places.ts`): a bit for each 4×4 m square, the landmarks found, and the region last announced.
+- **`Area.doors`** are the cave mouths and landing points, around which `canPlace` keeps the ground free (`BUILD.keepFree`). A new way in or out belongs in there.
+- **Cave mouths** are a target of the context button (`enter`) that always has an `obstacle`, the barrier. #24 and #25 take it away for whoever may go
+  in and fill in `case 'enter'` in `systems/player.ts`.
+- **The test island** stays for tests. `newGame` takes the area. In preview builds `?map=test`, or `map` = `test` in local storage, opens the game on it;
+  Playwright sets that for every test, and `test.use(ON_ISLAND)` gives a file the game as players get it.
+
 Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
 In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
 ## Rendering
 
 - Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only. Equal tops are merged.
+- Water with no shore beside it is merged into large pieces too, because most of the island's map is sea.
+- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture and walls agree. `LandmarksView` makes one a frame ahead of time.
+- Each region tints the light a little (`render/air.ts`), blended while walking from one into the next.
+- Darkness hides everything beyond the player's light. The beacon must be seen from afar, so its lamps are drawn without the shared shader, and
+  `ui/beacon.ts` puts its glow on the edge of the screen on the side where the mast stands.
 - Props (trees, rocks, plants, structures) are `InstancedMesh` per model. `PropsView.cull` keeps only what the camera sees, plus things
   just outside that throw a shadow into view. It runs again when the view has moved by 0.7 m or turned.
 - One index buffer holds up to three parts of a model (`rangesOf`): what the camera can see, faces it never can (the camera's angle is
@@ -101,7 +125,7 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
 `src/sim/save.ts` knows what a save looks like, `src/platform/saves.ts` gets it onto the phone and back, `main.ts` says when.
 
-**When.** `Game.autosave()` is the one function to call. It runs after sleep, every minute of play, on every pause, when the page is hidden, closed or left for another window, when a
+**When.** `Game.autosave()` is the one function to call. It runs after sleep, every minute of play, on every pause, when the bag opens and closes, when the page is hidden, closed or left for another window, when a
 game starts, and at defeat. The way in and out of a cave (#22) has to call it too. With `last` it also writes to localStorage before it returns, because
 a phone may kill the page right afterwards.
 
@@ -128,15 +152,17 @@ Any field that comes, goes or changes in `GameState` or in a type it uses needs 
 
 1. Raise `SAVE_VERSION` in `src/sim/save.ts` by one, and add `MIGRATIONS[old]`, which changes an old state into a new one in place.
 2. Give the field a value in `tests/helpers/richGame.ts`, so that the next migration is tried on it.
-3. Run `npm run save:fixture`. It writes `tests/fixtures/saves/vN.json` and `vN.shape.json`. Commit both. Never edit or replace the files of an older
-   version: they stand for what players have on their phones.
+3. Run `npm run save:fixture`. It writes `vN.json` (a game on the test map), `vN.island.json` and `vN.shape.json` to `tests/fixtures/saves`. Commit all
+   three. Never edit or replace the files of an older version: they stand for what players have on their phones.
 
 More names in a list (an item, a structure, a mode, an area) need no new version. Run `npm run save:fixture` anyway to keep the stored list up to date. Taking
 a name away or giving it another meaning does need one.
 
-**Branches that were open when this was merged (#12, #14, #19, #23)** follow the same steps after merging `main`, if they add fields. For example, `state.known` of
-#23 needs version 3 and a migration that fills in what a new game starts with. If two branches took the same number, the one that merges second takes the next one:
-restore the files of the other from `main`, move its own migration up by one, and run the script again. A change to a map needs no version.
-Whatever changes the state while the game is paused (the bag, #12) has to call `autosave()` when it closes.
+**Version 3 is the first that players have.** 1 and 2 (before `state.known`, the island) were never in a build that anyone was given. From here on there are no
+exceptions, however small the change and however new the version.
+
+**If two branches took the same number,** the one that merges second takes the next one: restore the files of the other from `main`, move its own migration up by one, and run
+the script again. This also goes for branches that were open when saves were merged (#14, #19). A change to a map needs no version.
+Whatever changes the state while the game is paused, as the bag does, has to call `autosave()` when it closes.
 
 Cloud backup is optional: `PUT/GET /api/backup` keyed by a random recovery code; D1 stores only the SHA-256 of the code.

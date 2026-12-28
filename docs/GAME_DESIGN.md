@@ -68,8 +68,10 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s.
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
-- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → use/open → needs
-  materials (build, repair, feed a fire that burns low) → harvest → water → nothing. Then nearest, weighted toward facing. Holding repeats.
+- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → finish a Kept
+  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → nothing. Then nearest, weighted
+  toward facing. Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
+  a thumb that went down for anything else goes on with harmless things and stops short of these.
 - **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes last
   because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
   gives 40 and costs nothing.
@@ -157,6 +159,11 @@ model shows 3 build stages. A ghost does not block movement; a finished piece do
 snares, which work by being stepped on. Damaged pieces show 3 damage states
 and can be repaired for materials in proportion. A piece can be taken down for 50% back.
 
+**Where:** on dry ground within 3.5 m, and all of a piece on one level. Trails, planks over water and the floors inside landmarks will do. Not in water,
+on a landmark, or where something grows or lies: that has to be gathered first, and stays away for as long as the piece stands. Nothing may be built
+within 4 m of a cave mouth or a landing point, so whoever comes out there always has room. Any other way may be walled up, but never for good: all that is
+built can be taken down by hand, by whoever stands beside it, on either side. Each of the four sites on the island takes a closed base with two gates and a full camp inside.
+
 | Blueprint | Size | Cost | Health | Effect |
 |---|---|---|---|---|
 | Campfire | 1 | 4 wood, 3 stone | 40 | Light, warmth, cooking, boiling. Burns fuel, 90 s per wood, up to 5 |
@@ -195,7 +202,8 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 | Lantern | Tidewell cave | 0 | Light 8.5 m, no fuel, used in the off hand |
 | Filter mask | Sump cave | 0 | **Key gear.** Safe in spores; worn |
 
-Fists do 6. The right tool is chosen automatically for harvesting and barriers.
+Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. Weapons are taken in hand by the player. The attack button shows
+what the blow will come from; a bow without arrows is fists.
 
 **Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,
 *(workbench)* poultice, hide coat, padded vest, satchel, *(fire)* cooked meat, clean water, herb tea, stew, *(drying rack)* dried meat.
@@ -228,10 +236,10 @@ crates, not the map.
 
 | Region | Where | Character | Gives |
 |---|---|---|---|
-| Wreck Coast | south | Shingle, driftwood, the broken flotilla. Safest | wood, scrap, crabs, crates |
+| Wreck Coast | south | Shingle, driftwood, the broken flotilla. Safest | wood, scrap, crabs, crates, wreckage |
 | Pinewood | centre and west | Dense tall pines, dark even by day | wood, resin, deer, hares, herbs |
 | Drowned Fen | east | Pools, reeds, dead trees, frequent fog | fibre, herbs, dirty water, boars |
-| Pale Orchard | north-west | Expedition camp, bleached fruit trees, choir growth | berries, scrap, more Kept |
+| Pale Orchard | north-west | Expedition camp, bleached fruit trees, choir growth | berries, scrap, wreckage, more Kept |
 | Cinder Ridge | north | Dark rock terraces, cold wind, the beacon mast | stone, little food |
 
 **Caves**
@@ -249,7 +257,11 @@ within 5 m or hurt).
 **Weather:** clear 60%, rain 25%, fog 15%, lasting 90–240 s. The Fen has twice the fog. Rain puts out torches held in the open
 after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m.
 
-**Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day.
+**Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day,
+wreckage 3 days, boulders 6 days, crates 8 days.
+
+**Wreckage** lies around the wrecks, the camp and other places where things were left behind. It gives 1 scrap and half the time 1 wood, by hand, so nothing
+that needs scrap has to wait for a crate.
 
 ## 11. The Warden
 

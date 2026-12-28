@@ -11,7 +11,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,6 +22,10 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   // #15. Version 1 was never stored by a player. It is what games looked like before there were saves.
   1: (s) => {
     s.woken = 0;
+  },
+  // #23. The island, its map and its landmarks.
+  2: (s) => {
+    s.known = { region: null, seen: '', found: [] };
   },
 };
 

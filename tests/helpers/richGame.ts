@@ -4,63 +4,71 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
-import type { PlayerAct } from '../../src/sim/types.ts';
+import type { AreaId, PlayerAct } from '../../src/sim/types.ts';
 import { camp, mark, standAt } from './build.ts';
 import { scriptedInputs } from './inputs.ts';
+
+/** Level ground for a camp, by its middle, and how far west of that the Kept stand. On the island a fallen tree lies farther west. */
+const GROUNDS = { test: { x: 23, y: 14, west: 6.5 }, island: { x: 72, y: 110, west: 4.5 } };
+/** The maps that a stored game lies on. A game on the island is what players have. The other one is what the oldest versions knew. */
+export const MAPS = ['test', 'island'] as const satisfies readonly AreaId[];
 
 /**
  * A game with something in every field that a save can have. It is what `npm run save:fixture` stores for a new version, so whoever adds a field
  * gives it a value here. The test of the saves names the fields that are missing.
  */
-export function richGame(act: PlayerAct['kind'] = 'work'): Sim {
-  const sim = newGame({ seed: 7 });
+export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[number] = 'test'): Sim {
+  const sim = newGame({ seed: 7, area });
+  const { x: X, y: Y, west } = GROUNDS[area];
   const s = sim.state;
   const p = s.player;
   // Some of the trees around the camp are gone, others only hit.
-  const near = sim.area.nodes.map((n) => ({ n, d: Math.hypot(n.x - 23, n.y - 14) })).filter(({ d }) => d < 14).sort((a, b) => a.d - b.d);
-  for (const { n, d } of near) Object.assign(sim.nodeChange('test', n.tile), d < 10 ? { back: 20_000 + n.tile } : { hp: 20 });
-  const pieces = camp(sim, 23, 14);
+  const near = sim.area.nodes.map((n) => ({ n, d: Math.hypot(n.x - X, n.y - Y) })).filter(({ d }) => d < 14).sort((a, b) => a.d - b.d);
+  for (const { n, d } of near) Object.assign(sim.nodeChange(area, n.tile), d < 10 ? { back: 20_000 + n.tile } : { hp: 20 });
+  const pieces = camp(sim, X, Y);
   const one = (kind: string) => pieces.find((o) => o.kind === kind)!;
   Object.assign(one('campfire'), { burns: 9000 });
   Object.assign(one('storage'), { box: [{ item: 'wood', n: 20 }, { item: 'torch', n: 1, wear: 41.5 }] });
   Object.assign(one('dryingRack'), { hung: [4000, 9000] });
   Object.assign(one('spikeTrap'), { ready: 6000 });
   Object.assign(one('wall'), { hp: 31.25 });
-  standAt(sim, 22.5, 12.5);
+  standAt(sim, X - 0.5, Y - 1.5);
   // A minute and a half of somebody running about in the camp.
   const next = scriptedInputs(7);
   for (let i = 0; i < 2700; i++) {
     p.hp = Math.max(p.hp, 40);
     sim.step({ ...next(), commands: [] });
   }
-  standAt(sim, 22.5, 12.5, 0.75);
+  standAt(sim, X - 0.5, Y - 1.5, 0.75);
   Object.assign(one('snare'), { caught: true });
   p.pack = [{ item: 'stoneAxe', n: 1 }, { item: 'wood', n: 7 }, { item: 'torch', n: 1, wear: 77.25 }, { item: 'berries', n: 4 }, { item: 'bandage', n: 2 }, { item: 'rawMeat', n: 2 }, { item: 'bow', n: 1 }, { item: 'arrow', n: 9 }];
   Object.assign(p, { weapon: 'torch', quick: 'berries' });
-  const ghost = mark(sim, 'dryingRack', 21, 11);
+  const ghost = mark(sim, 'dryingRack', X - 2, Y - 3);
   ghost.put.wood = 2;
 
   s.kept = [];
   s.groups = {};
-  const all = (['breaker', 'caller', 'watcher', 'watcher', 'hollow'] as const).map((type, i) => spawnKept(sim, type, 16.5 + i * 3, 25.5));
+  const all = (['breaker', 'caller', 'watcher', 'watcher', 'hollow'] as const).map((type, i) => spawnKept(sim, type, X - west + i * 3, Y + 11.5));
   const [breaker, caller, lying, other, blind] = all as [typeof all[0], typeof all[0], typeof all[0], typeof all[0], typeof all[0]];
   bind(sim, all.slice(0, 4), true);
-  Object.assign(breaker, { mode: 'wreck', prey: one('gate').id, spared: [{ id: one('storage').id, until: s.tick + 400 }], route: [{ x: 18.5, y: 24.5 }], plan: 1.5, grudge: 2 });
+  Object.assign(breaker, { mode: 'wreck', prey: one('gate').id, spared: [{ id: one('storage').id, until: s.tick + 400 }], route: [{ x: X - 4.5, y: Y + 10.5 }], plan: 1.5, grudge: 2 });
   Object.assign(caller, { mode: 'call', t: 0.5, until: 2, callIn: 12.5 });
   Object.assign(lying, { mode: 'down', t: 1, until: 30, hp: 0 });
   Object.assign(other, { mode: 'fetch', ward: lying.id, hp: KEPT.watcher.hp - 11 });
-  Object.assign(blind, { mode: 'hunt', heard: { x: 20.5, y: 20.5 }, quiet: 1, until: 1 });
+  Object.assign(blind, { mode: 'hunt', heard: { x: X - 2.5, y: Y + 6.5 }, quiet: 1, until: 1 });
   s.groups[breaker.group]!.down = 1;
 
   s.drops = [];
-  spill(sim, 'test', p.x + 2, p.y, 'wood', 3);
-  spill(sim, 'test', p.x + 2, p.y, 'torch', 1, 0.4, 12.5);
-  spill(sim, 'test', p.x + 0.2, p.y, 'stone', 1, 0);
+  spill(sim, area, p.x + 2, p.y, 'wood', 3);
+  spill(sim, area, p.x + 2, p.y, 'torch', 1, 0.4, 12.5);
+  spill(sim, area, p.x + 0.2, p.y, 'stone', 1, 0);
   Object.assign(s.drops[1]!, { wanted: true });
   Object.assign(s.drops[2]!, { shed: true, left: true });
-  s.arrows = [{ id: sim.id(), area: 'test', x: 20, y: 20, prevX: 19.4, prevY: 20, vx: 18, vy: 0, left: 8, damage: 22 }];
-  s.noises = [{ kind: 'chop', x: 20, y: 20, radius: 14, of: 1 }];
+  s.arrows = [{ id: sim.id(), area, x: X - 3, y: Y + 6, prevX: X - 3.6, prevY: Y + 6, vx: 18, vy: 0, left: 8, damage: 22 }];
+  s.noises = [{ kind: 'chop', x: X - 3, y: Y + 6, radius: 14, of: 1 }];
   s.blowAt = s.tick + 12;
+
+  if (area === 'island') s.known.found.push('giant', 'tower');
 
   const rest = { t: 0.1, dur: 0.6, done: false };
   const acts: Record<string, PlayerAct> = {

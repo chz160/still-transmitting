@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { SAVE_VERSION } from '../src/sim/save.ts';
-import { richGame } from '../tests/helpers/richGame.ts';
+import { MAPS, richGame } from '../tests/helpers/richGame.ts';
 import { changes, readShape, type Shape } from '../tests/helpers/shape.ts';
 
-/** Stores a game of the present version, and the shape of its state, for the tests. Run it once for each new `SAVE_VERSION`. */
+/** Stores a game of the present version on each map, and the shape of its state, for the tests. Run it once for each new `SAVE_VERSION`. */
 
 const base = `tests/fixtures/saves/v${SAVE_VERSION}`;
 const now = readShape();
@@ -22,6 +22,7 @@ if (existsSync(`${base}.shape.json`)) {
   console.log(`Version ${SAVE_VERSION} is stored already. Its lists of names are up to date.`);
 } else {
   writeFileSync(`${base}.shape.json`, text);
-  writeFileSync(`${base}.json`, `${JSON.stringify(richGame().state)}\n`);
-  console.log(`Stored ${base}.json and ${base}.shape.json. Commit both.`);
+  const games = MAPS.map((map) => (map === 'test' ? `${base}.json` : `${base}.${map}.json`));
+  MAPS.forEach((map, i) => writeFileSync(games[i]!, `${JSON.stringify(richGame('work', map).state)}\n`));
+  console.log(`Stored ${games.join(', ')} and ${base}.shape.json. Commit all of them.`);
 }

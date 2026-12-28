@@ -70,6 +70,11 @@ export class Batch {
   }
 }
 
+/** Ground that grass grows on, and its colour there. */
+const TUFTS: Partial<Record<number, number>> = {
+  [G.grass]: 0x7f9f52, [G.forest]: 0x55773f, [G.pale]: 0xe0ddc6, [G.mud]: 0x7a7a48, [G.dune]: 0xd6cb84, [G.sedge]: 0x9c9a4e, [G.growth]: 0x9fe6c8,
+};
+
 /** What stays on the ground afterwards. Everything else is carried off whole. */
 const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry };
 
@@ -283,15 +288,14 @@ export class PropsView {
       for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
         const i = ty * area.w + tx;
         const g = area.ground[i]!;
-        const kind = g === G.grass ? 0 : g === G.forest ? 1 : g === G.pale ? 2 : g === G.mud ? 3 : -1;
-        if (kind < 0) continue;
+        const color = TUFTS[g];
+        if (color === undefined) continue;
         const r = hash2(tx, ty, 201);
         if (r > 0.42) continue;
-        const color = [0x7f9f52, 0x55773f, 0xc4c3a0, 0x7a7a48][kind]!;
         const x = tx + hash2(tx, ty, 202);
         const z = ty + hash2(tx, ty, 203);
         const y = area.height[i]! / 2;
-        const it: Item = { batch: this.batch(`tuft${kind}`, () => tuftGeometry(color), false), m: new Float32Array(16), x, y, z, r: 0, h: 0, i: -1, rank: r / 0.42, node: null, standing: true };
+        const it: Item = { batch: this.batch(`tuft${g}`, () => tuftGeometry(color), false), m: new Float32Array(16), x, y, z, r: 0, h: 0, i: -1, rank: r / 0.42, node: null, standing: true };
         m4.compose(pos.set(x, y, z), q.setFromAxisAngle(UP, Math.floor(r * 40) * 1.57), scl.setScalar(0.8 + hash2(tx, ty, 204) * 0.5)).toArray(it.m);
         this.measure(it);
         list.push(it);

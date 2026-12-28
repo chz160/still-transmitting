@@ -2,7 +2,8 @@ import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
 import type { NoiseKind } from '../data/noise.ts';
-import type { Need } from '../data/needs.ts';
+import type { Need, Region } from '../data/needs.ts';
+import type { Barrier, PlaceId } from '../data/places.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
 import type { RngState } from './rng.ts';
@@ -110,13 +111,13 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'drop' | 'node' | 'water' | 'piece';
-  /** An id, or the tile for a node. Water is all one, so it is always 0. */
+  on: 'kept' | 'drop' | 'node' | 'water' | 'piece' | 'place';
+  /** An id, the tile for a node, or the place in the list of the area's places. Water is all one, so it is always 0. */
   id: number;
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear';
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | Need;
@@ -136,7 +137,7 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down, or `refused` or `nothing`. It does not go over to feeding a fire or finishing off a Kept by itself. */
+  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box and `slept` after a night. It does not go over to feeding a fire or finishing off a Kept by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
@@ -288,6 +289,16 @@ export interface Night {
   hares: number;
 }
 
+/** What the survivors have seen of the island. */
+export interface Known {
+  /** The region that the player was last told they are in. Null before the first time. */
+  region: Region | null;
+  /** The squares of the map that have been looked at: one bit each, row by row, as hexadecimal digits. Empty for none. */
+  seen: string;
+  /** In the order in which they were found. */
+  found: PlaceId[];
+}
+
 /**
  * The whole save. Plain JSON only. Any change to a field, here or in a type that is used here, needs a new `SAVE_VERSION`: see "Saves" in
  * docs/ARCHITECTURE.md. A test fails otherwise.
@@ -304,8 +315,9 @@ export interface GameState {
   /** Tick at which the last blow lands that a Kept has raised its arm for. The next one has to leave room for a dodge. */
   blowAt: number;
   noises: Noise[];
-  /** The test island only: seconds without a Watcher. Null where nobody comes by themselves. */
+  /** Until attention (#18): seconds without a Watcher on the test island, and without anybody on the real one. Null where nobody comes by themselves. */
   visits: { lull: number } | null;
+  known: Known;
   drops: Drop[];
   arrows: Arrow[];
   structures: Structure[];
@@ -360,4 +372,8 @@ export type SimEvent =
   | { type: 'need'; need: Need; level: 1 | 2 }
   /** The player has slept. `x`, `y` is where the first of those who came stands. `need` is what hurt too much to sleep on. */
   | { type: 'woke'; by: 'dawn' | 'kept' | 'need'; need?: Need; x: number; y: number; night: Night }
+  /** The player has come into another part of the island. */
+  | { type: 'region'; region: Region }
+  /** A landmark has been reached for the first time. */
+  | { type: 'found'; place: PlaceId; x: number; y: number }
   | { type: 'defeat' };

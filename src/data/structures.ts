@@ -48,6 +48,8 @@ export const BUILD = {
   back: 0.5,
   /** A gate stands open while the player is this near to it, beyond their own width. */
   ajar: 0.15,
+  /** Nothing may be built this near to a cave mouth or a landing point, in metres: whoever comes out there needs room to stand and to get away. */
+  keepFree: 4,
   /** Trees do not grow back within this many metres of a finished piece. */
   clearing: 6,
 };

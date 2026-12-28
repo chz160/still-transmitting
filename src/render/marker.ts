@@ -99,7 +99,7 @@ export class TargetMarker {
    * `around` is the target's model, or null for a person or water, which get brackets on the ground at x, y, z instead.
    */
   place(t: Target | null, around: Outlined | null, x: number, y: number, z: number, time: number, dt: number): void {
-    const key = !t ? '' : t.verb === 'attack' ? `k${t.foe.id}` : t.verb === 'pickup' ? `d${t.drop.id}` : t.verb === 'fill' ? 'w' : 'piece' in t ? `s${t.piece.id}` : `n${t.node}`;
+    const key = !t ? '' : t.verb === 'attack' ? `k${t.foe.id}` : t.verb === 'pickup' ? `d${t.drop.id}` : t.verb === 'fill' ? 'w' : t.verb === 'enter' ? `p${t.place}` : 'piece' in t ? `s${t.piece.id}` : `n${t.node}`;
     this.age = key === this.on ? this.age + dt : 0;
     this.on = key;
     this.brackets.visible = t !== null && !around;
@@ -111,7 +111,7 @@ export class TargetMarker {
       for (let i = 8; i < 16; i++) this.brackets.setColorAt(i, ink);
       this.brackets.instanceColor!.needsUpdate = true;
       this.brackets.position.set(x, y + 0.06, z);
-      this.brackets.scale.setScalar(1.15 * (1.4 - 0.4 * grown) * (1 + Math.sin(time * 6) * 0.05));
+      this.brackets.scale.setScalar((t.verb === 'enter' ? 2.2 : 1.15) * (1.4 - 0.4 * grown) * (1 + Math.sin(time * 6) * 0.05));
       return;
     }
     const { uPixel, uWide, uLight } = this.uniforms;
