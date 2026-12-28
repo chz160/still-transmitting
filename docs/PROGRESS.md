@@ -84,8 +84,8 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: 
 
 ## To ask at the next playtest
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
-- With a bow in hand, a deer that you face takes the large button from the water, also at a pool. So does one within range that you do not face, because water comes last of all.
-  Did you ever shoot when you meant to fill up, or was the shot what you wanted?
+- With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you turn to the deer or step
+  back from the bank. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
   Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
 - The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
