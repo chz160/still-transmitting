@@ -51,10 +51,13 @@ On the island, seeds 1 to 20, when #16 was finished, with the animals of #26. Th
 | wakeful: careful, but never sleeps | 20 | 5 | 0 | 2.0 | 0 |
 | careless | 20 | 55 | 0.9 | 4.2 | 1.6 |
 
+On the test map, where the Kept come by day as well, all 20 careful bots lived and 18 did everything: two did not get to sleep.
+
 - **The Kept do not threaten a careful bot in the first three days.** Watchers leave when it walks up to them, and whoever sleeps skips the night, because nobody
   attacks sleepers until #18. Look at this again with #18 and #21, and for the balance (#40).
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen, and in none of these games did one charge it.
-  The careless one is charged 1.4 times in three days. When the bot is charged, it jumps aside and hits back.
+  The careless one is charged 1.4 times in three days. When the bot is charged, it jumps aside and hits back. In ten days (seeds 31 to 40) all careful and wakeful bots
+  lived and 6 of 10 careless ones: two died by boars and two by the Kept.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
@@ -77,7 +80,8 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: 
 
 ## To ask at the next playtest
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
-- With a bow in hand, a deer that you face takes the large button from the water, also at a pool. Did you ever shoot when you meant to drink, or was it what you wanted?
+- With a bow in hand, a deer that you face takes the large button from the water, also at a pool. So does one within range that you do not face, because water comes last of all.
+  Did you ever shoot when you meant to fill up, or was the shot what you wanted?
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
   Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
 - The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
