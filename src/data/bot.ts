@@ -24,6 +24,8 @@ export interface Style {
   leaveBelow: number;
   /** Walks up to Watchers until they go. */
   chases: boolean;
+  /** Makes a wide berth around boars that mean no harm. */
+  shunsBoars: boolean;
   /** Boils water before drinking it, if there is a fire to be had. */
   boils: boolean;
   /** Starts for home so many seconds before dusk, the walk not counted. Null for one that lies down only when it gets dark, wherever that is. */
@@ -40,15 +42,15 @@ export interface Style {
 
 export type StyleId = 'careful' | 'careless' | 'wakeful';
 const CAREFUL: Style = {
-  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, dawdle: 0.4,
+  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, dawdle: 0.4,
 };
 export const STYLES: Record<StyleId, Style> = {
   careful: CAREFUL,
   /** Just as careful, but awake all night. Those who sleep skip the night, so only this one says what a night is like. */
   wakeful: { ...CAREFUL, sleeps: false },
-  /** Notices half of the blows, eats when the game warns, drinks from the pond, ignores whoever stares, and lets the night come. */
+  /** Notices half of the blows, eats when the game warns, drinks from the pond, ignores whoever stares, runs into boars, and lets the night come. */
   careless: {
-    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, dawdle: 1.2,
+    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, dawdle: 1.2,
   },
 };
 
@@ -100,6 +102,19 @@ export const BOT = {
   bored: 25,
   /** How far it runs from a fight. */
   away: [14, 26] as const,
+
+  /* Boars */
+  /** It stays this far away from one, and backs off if one comes nearer than the second number. A boar attacks from 5 m. */
+  berth: 7.5,
+  tooNear: 6.2,
+  /** Seconds for which it remembers where one was. */
+  minds: 60,
+  /** It does not settle this near to one. They stay within 9 m or so of where they live. */
+  neighbours: 22,
+  /** From hearing one scrape the ground to when it has chosen its line. Whoever jumps before that is followed. */
+  chooses: 0.4,
+  /** It goes this far to hit one that has to get its breath back, and otherwise waits for the next charge. */
+  counter: 6,
 
   /* Camp */
   /** Level ground of this radius, the best first. */

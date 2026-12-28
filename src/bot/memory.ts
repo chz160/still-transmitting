@@ -8,7 +8,7 @@ import { darkness } from '../sim/systems/time.ts';
 import { middleOf } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { G, type Area } from '../sim/world/area.ts';
-import { onScreen, piecesNow, visible } from './view.ts';
+import { exposed, isBeast, onScreen, piecesNow, visible, type View } from './view.ts';
 
 export interface KnownNode extends Point {
   tile: number;
@@ -37,6 +37,10 @@ export class Memory {
   private last = -Infinity;
   /** What was built, by id: the piece itself while it is in the picture, and after that a copy of how it was last seen. */
   private built = new Map<number, { piece: Readonly<Structure>; inView: boolean }>();
+  /** Where boars were seen or heard last. `id` is 0 for one that it has only heard. */
+  private beasts: (Point & { id: number; at: number })[] = [];
+  /** Tiles that it has seen, for whoever asks if it still learns something. */
+  seen = 0;
   /** Its own, so that asking for a way leaves no trace in the game. */
   private paths: Paths;
 
@@ -64,6 +68,7 @@ export class Memory {
       for (let x = Math.max(0, Math.floor(p.x - r)); x <= Math.min(a.w - 1, p.x + r); x++) {
         if (!onScreen(x + 0.5 - p.x, y + 0.5 - p.y) || !(bright || visible(sim, x + 0.5, y + 0.5))) continue;
         const tile = y * a.w + x;
+        this.seen += 1 - this.known[tile]!;
         this.known[tile] = 1;
         if (a.fresh[tile]) this.fresh.add(tile);
         const i = a.nodeAt[tile]!;
@@ -74,6 +79,24 @@ export class Memory {
         } else if (was && was.gone === undefined) was.gone = tick;
       }
     }
+  }
+
+  /** A boar is remembered for a while where it was last seen or heard, unless the place turns out to be empty. */
+  lookForBoars({ animals, heard, tick }: View): void {
+    const { sim } = this;
+    const now = animals.filter((an) => isBeast(an.kind));
+    // The same one, as far as one can tell.
+    const same = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) < BOT.berth;
+    this.beasts = this.beasts.filter((b) => tick - b.at < BOT.minds * TICK_RATE && !now.some((an) => an.id === b.id || (!b.id && same(an, b))) && !exposed(sim, b));
+    for (const { id, x, y } of now) this.beasts.push({ id, x, y, at: tick });
+    for (const h of heard) {
+      if (h.at !== tick || (h.what !== 'grunt' && h.what !== 'snort') || now.some((an) => same(an, h))) continue;
+      this.beasts = [...this.beasts.filter((b) => !same(b, h)), { id: 0, x: h.x, y: h.y, at: tick }];
+    }
+  }
+  /** Where a boar may be, as far as the bot knows. */
+  get boars(): readonly Point[] {
+    return this.beasts;
   }
 
   /** In every tick, because what is in view may be used in the same one. */
@@ -126,14 +149,14 @@ export class Memory {
     return g === G.shallow || g === G.deep;
   }
 
-  /** A way over known ground, or null. Wading is slow and cold, and a wide berth is made around `shun`. */
-  route(from: Point, to: Point, near: number, shun: readonly Point[] = []): Point[] | null {
+  /** A way over known ground, or null. Wading is slow and cold, and a wide berth is made around `shun`, and a wider one around boars. */
+  route(from: Point, to: Point, near: number, shun: readonly Point[] = [], boars: readonly Point[] = []): Point[] | null {
     if (near === 1) {
       // Beside it, but not on a bank that is too high to reach down from.
       const beside = [...this.beside(to.x, to.y)].map((t) => ({ x: (t % this.area.w) + 0.5, y: Math.floor(t / this.area.w) + 0.5 }));
       const d = (p: Point) => Math.hypot(p.x - from.x, p.y - from.y);
       for (const at of beside.sort((a, b) => d(a) - d(b)).slice(0, 2)) {
-        const way = this.route(from, at, 0, shun);
+        const way = this.route(from, at, 0, shun, boars);
         if (way) return way;
       }
     }
@@ -145,6 +168,7 @@ export class Memory {
         if (!known[tile]) return Infinity;
         let c = a.ground[tile] === G.shallow ? 1.2 : 0;
         for (const s of shun) if (Math.hypot(s.x - x - 0.5, s.y - y - 0.5) < 4) c += 6;
+        for (const b of boars) if (Math.hypot(b.x - x - 0.5, b.y - y - 0.5) < BOT.berth) c += 10;
         return c;
       },
     });

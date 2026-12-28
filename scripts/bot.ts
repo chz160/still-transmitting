@@ -2,6 +2,7 @@ import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { AnimalSigns } from '../src/audio/animalSigns.ts';
 import { Signs } from '../src/audio/signs.ts';
 import { blank, play, type PlayOptions, type Result } from '../src/bot/play.ts';
 import { failures, summary, table } from '../src/bot/report.ts';
@@ -19,26 +20,39 @@ const HELP = `npm run bot -- [options]
   --style careful    careful, careless, wakeful (never sleeps, to see what a night is like), or all
   --map island       island or test
   --need 0.9         part of the games in which a careful bot has to do everything and live, rounded up; 0 to look only for a broken game
-  --patience         seconds after which a game that does not end is given up; 60 for each day if left out
+  --patience         seconds after which a game that does not end is given up; 60 for each day if left out; does nothing with --seed
   --jobs             processes at once; as many as there are cores if left out
   --seed 7           one game only, with a log of all that it does`;
 
-const { values } = parseArgs({
-  options: {
-    seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string', default: '3' }, style: { type: 'string', default: 'careful' },
-    map: { type: 'string', default: 'island' }, need: { type: 'string', default: '0.9' }, jobs: { type: 'string' }, patience: { type: 'string' },
-    seed: { type: 'string' }, help: { type: 'boolean' },
-  },
-});
+const options = {
+  seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string', default: '3' }, style: { type: 'string', default: 'careful' },
+  map: { type: 'string', default: 'island' }, need: { type: 'string', default: '0.9' }, jobs: { type: 'string' }, patience: { type: 'string' },
+  seed: { type: 'string' }, help: { type: 'boolean' },
+} as const;
+
+/** Says what is wrong and how it is done, and ends. */
+function refuse(why: string): never {
+  console.error(`${why}\n\n${HELP}`);
+  process.exit(2);
+}
+
+/** What was asked for. An option that does not exist, or one without its value, is an error of the person and not of the program. */
+function read() {
+  try {
+    return parseArgs({ options }).values;
+  } catch (e) {
+    return refuse((e as Error).message);
+  }
+}
+const values = read();
 
 type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'style'>;
-const start = (task: Task, log?: (line: string) => void): Result => play({ ...task, ears: new Signs(), ...(log && { log }) });
+const start = (task: Task, log?: (line: string) => void): Result => play({ ...task, ears: [new Signs(), new AnimalSigns()], ...(log && { log }) });
 
 function number(name: 'seeds' | 'from' | 'days' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true): number {
   const n = Number(values[name]);
   if (Number.isFinite(n) && n >= least && (!whole || Number.isInteger(n))) return n;
-  console.error(`--${name} has to be a number from ${least} on, not ${values[name]}\n\n${HELP}`);
-  process.exit(2);
+  return refuse(`--${name} has to be ${whole ? 'a whole number' : 'a number'} from ${least} on, not ${values[name]}`);
 }
 
 /** Plays all of them, a few at a time. A process that dies or does not answer counts as a broken game. */
@@ -56,7 +70,7 @@ async function playAll(tasks: readonly Task[], jobs: number, patience: number): 
         task = todo.shift();
         if (!task) return child.disconnect();
         child.send(task);
-        // It hears nothing gentler in the middle of an endless loop.
+        // Whatever it is busy with, it cannot refuse this one.
         timer = setTimeout(() => (late = child.kill('SIGKILL')), patience * 1000);
       };
       child.on('message', (r: Result) => {
@@ -80,10 +94,8 @@ async function main(): Promise<void> {
   if (values.help) return console.log(HELP);
   const area = values.map;
   const styles = (values.style === 'all' ? Object.keys(STYLES) : [values.style]) as StyleId[];
-  if ((area !== 'island' && area !== 'test') || styles.some((s) => !Object.hasOwn(STYLES, s))) {
-    console.error(HELP);
-    process.exit(2);
-  }
+  if (area !== 'island' && area !== 'test') return refuse(`there is no map ${area}`);
+  if (styles.some((s) => !Object.hasOwn(STYLES, s))) return refuse(`there is no style ${values.style}`);
   const days = number('days', 1);
   const need = number('need', 0, false);
   const one = values.seed === undefined ? null : number('seed', 0);

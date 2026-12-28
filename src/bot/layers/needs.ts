@@ -80,5 +80,5 @@ function warmUp(m: Mind): Act | null {
   m.warming = true;
   if (m.burns(fire) < 10) return feed(m, fire, 'cold');
   const go = goNear(m, 'warmth', at, 3, 'cold: goes to the fire');
-  return go === false ? null : (go ?? (m.view.tick % (20 * TICK_RATE) === 0 ? null : { why: 'warms itself' }));
+  return go === false ? null : (go ?? (m.view.tick % (20 * TICK_RATE) === 0 ? null : { why: 'warms itself', rest: true }));
 }

@@ -28,11 +28,14 @@ export class Legs {
 
   /**
    * The stick for the next step of the way, or null if there is no way. Call it in every tick for as long as the goal is the same. `near` is as in
-   * a search for a way: 0 for the tile itself, 1 for one that touches it. Past the end of the way it goes on straight.
+   * a search for a way: 0 for the tile itself, 1 for one that touches it. Past the end of the way it goes on straight. Whoever keeps clear of boars
+   * finds no way to a place beside one.
    */
   toward(key: string, to: Point, near: number, { hurry = false, shun = [] as readonly Point[] } = {}): Point | null {
     const { m } = this;
     const { me: p, tick } = m.view;
+    const boars = m.style.shunsBoars ? m.memory.boars : [];
+    if (boars.some((b) => Math.hypot(b.x - to.x, b.y - to.y) < BOT.berth)) return null;
     // Somebody who was busy with something else in between is not stuck.
     if (key !== this.key || tick - this.markAt > 2 * TICK_RATE * BOT.stuckAfter) {
       if (key !== this.key) this.tries = 0;
@@ -53,8 +56,8 @@ export class Legs {
       this.settle();
     }
 
-    if (tick - this.planned > (shun.length ? 0.7 : 4) * TICK_RATE) {
-      const way = m.memory.route(p, to, near, shun);
+    if (tick - this.planned > (shun.length || boars.length ? 0.7 : 4) * TICK_RATE) {
+      const way = m.memory.route(p, to, near, shun, boars);
       if (!way) return null;
       this.route = way;
       this.planned = tick;
@@ -63,7 +66,7 @@ export class Legs {
     // Straight to the farthest point of the way that nothing stands before.
     if (this.tries === 0 && tick % 5 === 0) {
       for (let i = Math.min(this.route.length - 1, 9); i > 0; i--) {
-        if (!m.straight(p, this.route[i]!)) continue;
+        if (boars.some((b) => gap(b, p, this.route[i]!) < BOT.berth) || !m.straight(p, this.route[i]!)) continue;
         this.route.splice(0, i);
         break;
       }
@@ -95,6 +98,13 @@ export class Legs {
     else this.snags.push({ x: p.x, y: p.y, seconds: BOT.stuckAfter });
     this.m.say(`stuck at ${p.x.toFixed(1)}, ${p.y.toFixed(1)} on the way to ${this.key}`);
   }
+}
+
+/** How near a line between two places comes to a point. */
+function gap(at: Point, from: Point, to: Point): number {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const t = Math.max(0, Math.min(1, ((at.x - from.x) * dx + (at.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(from.x + dx * t - at.x, from.y + dy * t - at.y);
 }
 
 /** Whether one can walk straight from one place to another, with room for both shoulders. */

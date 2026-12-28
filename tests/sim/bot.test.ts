@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
 import { Bot } from '../../src/bot/bot.ts';
 import { badNumbers, Twin, wrongWith } from '../../src/bot/check.ts';
@@ -9,9 +10,10 @@ import { Fight } from '../../src/bot/layers/fight.ts';
 import { needs, remedy } from '../../src/bot/layers/needs.ts';
 import { sleeping } from '../../src/bot/layers/sleep.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
-import { blank, play, type Result } from '../../src/bot/play.ts';
+import { blank, play, Rut, type Result } from '../../src/bot/play.ts';
 import { failures, missed, passed, snags, summary, table } from '../../src/bot/report.ts';
-import { obtain, spare, wants } from '../../src/bot/work.ts';
+import { gather, obtain, spare, wants } from '../../src/bot/work.ts';
+import { ANIMALS } from '../../src/data/animals.ts';
 import { BOT, CARRY, STYLES, type StyleId } from '../../src/data/bot.ts';
 import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -21,12 +23,15 @@ import { hashState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { removePiece } from '../../src/sim/systems/structures.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { bout } from '../helpers/fighter.ts';
 import { run } from '../helpers/inputs.ts';
 
+/** All the small sounds that the game makes. */
+const EARS = () => [new Signs(), new AnimalSigns()];
 const FRAME = Object.keys(idleInput()).sort();
 
 /** Lets some of the layers play, in this order. */
@@ -54,7 +59,7 @@ describe('the bot has the same means as a person', () => {
     let ticks = 0;
     for (const area of ['test', 'island'] as const) {
       const sim = newGame({ seed: 3, area });
-      const bot = new Bot({ seed: 3, ears: new Signs() });
+      const bot = new Bot({ seed: 3, ears: EARS() });
       for (let i = 0; i < 100 * TICK_RATE; i++) {
         const before = hashState(sim.state);
         const input = bot.think(sim);
@@ -252,6 +257,181 @@ describe('each layer on its own', () => {
   });
 });
 
+describe('animals', () => {
+  const [X, Y] = [FIELD.x + 0.5, FIELD.y + 0.5];
+  const DARK = TIME.nightStarts + 30;
+
+  it('knows of a boar only if it can be seen or heard, and minds no other animal', () => {
+    for (const [time, kind, minds] of [[TIME.start + 60, 'boar', true], [DARK, 'boar', false], [TIME.start + 60, 'deer', false], [TIME.start + 60, 'hare', false]] as const) {
+      const first = (there: boolean) => {
+        const sim = field(time);
+        if (there) spawnAnimal(sim, kind, X + 5.5, Y);
+        const bot = new Bot({ seed: 1 });
+        return { input: bot.think(sim), seen: bot.mind.view.animals.length, boars: bot.mind.memory.boars.length };
+      };
+      const [without, with_] = [first(false), first(true)];
+      expect(with_.seen, kind).toBe(time === DARK ? 0 : 1);
+      expect(with_.boars, kind).toBe(minds ? 1 : 0);
+      if (minds) expect(with_.input).not.toEqual(without.input);
+      else expect(with_.input).toEqual(without.input);
+    }
+  });
+
+  it('remembers where one grunts in the dark, until that is long ago or the place turns out to be empty', () => {
+    const grunts = (then: (sim: Sim) => void) => {
+      const sim = field(DARK);
+      const boar = spawnAnimal(sim, 'boar', X + 8, Y);
+      const m = new Mind({ seed: 1, ears: [new AnimalSigns()] });
+      for (let i = 0; i < 6 * TICK_RATE && !m.memory?.boars.length; i++) {
+        m.perceive(sim);
+        sim.step(idleInput());
+      }
+      expect(m.view.animals).toEqual([]);
+      expect(Math.hypot(m.memory.boars[0]!.x - boar.x, m.memory.boars[0]!.y - boar.y)).toBeLessThan(2);
+      sim.state.animals.length = 0;
+      then(sim);
+      m.perceive(sim);
+      return m.memory.boars.length;
+    };
+    expect(grunts(() => {})).toBe(1);
+    expect(grunts((sim) => (sim.state.tick += BOT.minds * TICK_RATE))).toBe(0);
+    expect(grunts((sim) => standAt(sim, X + 6, Y))).toBe(0);
+  });
+
+  /** A boar that has just been provoked, and the bot with these things in its bag. */
+  const attacked = (seed: number, pack: Sim['state']['player']['pack'], style: Partial<(typeof STYLES)['careful']>, { time = TIME.start + 60, seconds = 30 } = {}) => {
+    const sim = field(time);
+    for (let i = 0; i < seed; i++) sim.rng.next();
+    const boar = spawnAnimal(sim, 'boar', X + 4.5, Y);
+    sim.state.player.pack = pack;
+    const m = new Mind({ seed, style: { ...STYLES.careful, leaveBelow: 0, ...style }, ears: [new AnimalSigns()] });
+    let charges = 0;
+    /** Dodges away from one that it did not see. */
+    let blind = 0;
+    letPlay(sim, [new Fight()], seconds, { mind: m, done: () => {
+      charges += sim.events.filter((e) => e.type === 'animalCharge').length;
+      if (m.view?.animals.length === 0 && sim.events.some((e) => e.type === 'dodge')) blind++;
+      return boar.mode === 'down' || sim.state.player.defeated;
+    } });
+    return { sim, boar, charges, blind, lost: 100 - sim.state.player.hp };
+  };
+
+  it('jumps out of the way of a charge if it notices it, and hits back while the boar pants', () => {
+    const lost = (slips: number) => {
+      let sum = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const r = attacked(seed, [{ item: 'spear', n: 1 }], { slips });
+        expect(r.charges).toBeGreaterThan(0);
+        if (!slips) expect(r.boar.mode, `seed ${seed}`).toBe('down');
+        sum += r.lost;
+      }
+      return sum / 6;
+    };
+    expect(lost(0)).toBeLessThan(5);
+    expect(lost(1)).toBeGreaterThan(10);
+  });
+
+  it('jumps to the side of one that it only hears', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const { sim, blind, charges, lost } = attacked(seed, [], { slips: 0 }, { time: DARK, seconds: 1.6 });
+      expect([charges, blind, lost], `seed ${seed}`).toEqual([1, 1, 0]);
+      // Out of the line, not along it.
+      expect(Math.abs(sim.state.player.y - Y)).toBeGreaterThan(2);
+    }
+  });
+
+  it('runs from one if it has nothing to hit it with', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const { sim, boar, lost } = attacked(seed, [], { slips: 0 });
+      const p = sim.state.player;
+      expect(boar.hp).toBe(ANIMALS.boar.hp);
+      expect(boar.angry).toBe(0);
+      expect(Math.hypot(boar.x - p.x, boar.y - p.y)).toBeGreaterThan(BOT.tooNear);
+      expect(lost).toBeLessThan(40);
+    }
+  });
+
+  it('gives room to one that comes near while it is busy, unless it is careless', () => {
+    for (const style of ['careful', 'careless'] as const) {
+      const sim = field();
+      const boar = Object.assign(spawnAnimal(sim, 'boar', X + BOT.tooNear - 0.2, Y), { until: 999 });
+      const m = new Mind({ seed: 1, style });
+      m.perceive(sim);
+      m.memory.known.fill(1);
+      letPlay(sim, [new Fight()], 6, { mind: m });
+      expect(boar.angry).toBe(0);
+      const d = Math.hypot(boar.x - sim.state.player.x, boar.y - sim.state.player.y);
+      if (style === 'careful') expect(d).toBeGreaterThan(BOT.berth - 0.5);
+      else expect(d).toBeLessThan(BOT.tooNear);
+    }
+  });
+
+  it('walks around a boar that means no harm, unless it is careless', () => {
+    const walk = (style: StyleId) => {
+      const sim = field();
+      standAt(sim, X - 9, Y);
+      const boar = spawnAnimal(sim, 'boar', X, Y);
+      const m = new Mind({ seed: 1, style });
+      m.perceive(sim);
+      m.memory.known.fill(1);
+      let near = Infinity;
+      const to = { x: X + 9, y: Y };
+      const there = () => Math.hypot(sim.state.player.x - to.x, sim.state.player.y - to.y) < 1.5;
+      letPlay(sim, [new Fight(), { name: 'way', think: () => ({ why: 'goes there', move: m.legs.toward('there', to, 1) ?? { x: 0, y: 0 } }) }], 40, { mind: m, done: () => {
+        near = Math.min(near, Math.hypot(boar.x - sim.state.player.x, boar.y - sim.state.player.y));
+        return there() || boar.angry > 0;
+      } });
+      return { there: there(), near, angry: boar.angry > 0 };
+    };
+    const careful = walk('careful');
+    expect(careful).toMatchObject({ there: true, angry: false });
+    expect(careful.near).toBeGreaterThan(ANIMALS.boar.fights!.within);
+    expect(walk('careless').angry).toBe(true);
+  });
+
+  it('gets on with its work among harmless ones, and hits one that is in the way', () => {
+    const sim = newGame({ seed: 2, area: 'island', peaceful: true });
+    const p = sim.state.player;
+    for (const [i, kind] of (['deer', 'hare', 'crab', 'crab', 'hare', 'deer'] as const).entries()) spawnAnimal(sim, kind, p.x - 5 + i, p.y - 3);
+    letPlay(sim, [new Fight(), goals], 90, { done: () => count(p.pack, 'stoneAxe') > 0 });
+    // As fast as without them.
+    expect(count(p.pack, 'stoneAxe')).toBe(1);
+    expect(sim.seconds - TIME.start).toBeLessThan(80);
+
+    // A crab in front of the plant that it wants, and it does not go away.
+    const yard = field();
+    const reeds = yard.area.nodes.find((n) => n.kind === 'reeds')!;
+    delete yard.nodeChange('test', reeds.tile).back;
+    yard.state.player.weapon = 'spear';
+    yard.state.player.pack = [{ item: 'spear', n: 1 }];
+    const m = new Mind({ seed: 1 });
+    standAt(yard, reeds.x + 1.3, reeds.y, Math.PI);
+    const crab = spawnAnimal(yard, 'crab', reeds.x + 0.1, reeds.y);
+    letPlay(yard, [{ name: 'reeds', think: (o) => gather(o, { fibre: { worth: 1, most: 5 } }, 'reeds') }], 8, { mind: m, done: () => {
+      if (crab.mode !== 'down') Object.assign(crab, { x: reeds.x + 0.1, y: reeds.y, mode: 'feed', way: null });
+      return yard.state.player.pack.some((s) => s.item === 'fibre');
+    } });
+    expect(crab.mode).toBe('down');
+    expect(count(yard.state.player.pack, 'fibre')).toBeGreaterThan(0);
+  });
+
+  it('lives where the boars are without being charged, unless it is careless', () => {
+    const day = (seed: number, style: StyleId) => play({ seed, days: 1, style, ears: EARS(), each: (sim) => {
+      if (sim.state.tick > 0) return;
+      // It lands near one of the four, and not on the coast.
+      const boar = sim.state.animals.filter((an) => an.kind === 'boar')[seed % 4]!;
+      const at = sim.paths.find(sim.area, boar, sim.area.spawn, { limit: 60000 })![14]!;
+      standAt(sim, at.x, at.y);
+    } });
+    for (const seed of [6, 8]) {
+      const [careful, careless] = [day(seed, 'careful'), day(seed, 'careless')];
+      expect([careful.broken, careless.broken]).toEqual([null, null]);
+      expect([careful.charged, passed(careful)]).toEqual([0, true]);
+      expect(careless.charged).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('when there is nothing left to do', () => {
   it('walks about and does not count as stuck, also for a long time', () => {
     const sim = field();
@@ -348,6 +528,7 @@ describe('what counts as a broken game', () => {
     ['too many of one thing', /90 wood in one stack/, (sim) => sim.state.player.pack.unshift({ item: 'wood', n: 90 })],
     ['health above the most', /health 400/, (sim) => (sim.state.player.hp = 400)],
     ['somebody in a wall', /a watcher is inside a wall or in deep water/, (sim) => void Object.assign(spawnKept(sim, 'watcher', 21, 33), { x: 1.5, y: 1.5, prevX: 1.5, prevY: 1.5 })],
+    ['an animal in a wall', /a deer is inside a wall or in deep water/, (sim) => void spawnAnimal(sim, 'deer', 1.5, 1.5)],
     ['somebody in a tree', /the player is inside a tree or rock/, (sim) => {
       const { tile } = sim.area.nodes.find((n) => n.kind === 'pine' && sim.nodeOn(sim.area, n.tile))!;
       const { x, y } = sim.area.nodes[sim.area.nodeAt[tile]!]!;
@@ -408,6 +589,49 @@ describe('what counts as a broken game', () => {
     expect(r.survived).toBe(false);
   });
 
+  it.each<[string, RegExp, (sim: Sim, input: Input) => void]>([
+    ['walks to and fro', /^stuck, with nothing new for 300 s, at /, (sim, input) => Object.assign(input, idleInput(), { move: { x: sim.state.tick % 240 < 120 ? 0.8 : -0.8, y: 0 } })],
+    ['never gets a meal down', /^stuck, with nothing new for 300 s, at .*: needs, .*: berries/, (sim, input) => {
+      if (sim.state.tick === 0) {
+        sim.state.player.pack = [{ item: 'berries', n: 5 }];
+        sim.state.player.needs.hunger = 60;
+      }
+      Object.assign(input, idleInput());
+    }],
+  ])('finds somebody who %s and gets nothing done', (_, says, what) => {
+    let [least, most] = [Infinity, -Infinity];
+    const r = play({ seed: 1, days: 1, each: (sim, input) => {
+      if (sim.state.tick === 0) bare(sim);
+      what(sim, input);
+      least = Math.min(least, sim.state.player.x);
+      most = Math.max(most, sim.state.player.x);
+    } });
+    expect(r.broken).toMatch(says);
+    expect([r.stood, r.survived]).toEqual([true, false]);
+    if (_ === 'walks to and fro') expect(most - least).toBeGreaterThan(8);
+  });
+
+  it('is not taken in by somebody who carries one thing to and fro, or by meals', () => {
+    const sim = field();
+    const box = raise(sim, 'storage', FIELD.x + 1, FIELD.y + 1);
+    const p = sim.state.player;
+    const rut = new Rut();
+    const stone = { item: 'stone' as const, n: 3 };
+    let lost = 0;
+    for (let i = 0; i < 200; i++) {
+      [p.pack, box.box] = i % 2 ? [[{ item: 'berries', n: 1 + (i % 9) }], [stone]] : [[stone], []];
+      lost = rut.step(sim, 500, false);
+    }
+    expect(lost).toBeGreaterThan(190);
+    // More ground, another thing, or a rest.
+    expect(rut.step(sim, 501, false)).toBe(0);
+    expect(rut.step(sim, 501, false)).toBe(1);
+    p.pack = [{ item: 'wood', n: 1 }];
+    expect(rut.step(sim, 501, false)).toBe(0);
+    rut.step(sim, 501, false);
+    expect(rut.step(sim, 501, true)).toBe(0);
+  });
+
   it('finds a save that does not hold everything', () => {
     const sim = newGame({ seed: 1, area: 'test' });
     const same = new Twin(sim, 30);
@@ -433,7 +657,7 @@ describe('what counts as a broken game', () => {
 
 describe('three days', () => {
   it('does everything that a life on the island takes, and lives', () => {
-    const results = [21, 22].map((seed) => play({ seed, ears: new Signs() }));
+    const results = [21, 22].map((seed) => play({ seed, ears: EARS() }));
     for (const r of results) {
       expect(r.broken).toBeNull();
       expect(missed(r)).toEqual([]);
@@ -446,7 +670,7 @@ describe('three days', () => {
   });
 
   it('lives on the test map too, where they come by day', () => {
-    const r = play({ seed: 21, area: 'test', ears: new Signs() });
+    const r = play({ seed: 21, area: 'test', ears: EARS() });
     expect(r.broken).toBeNull();
     expect(r.survived).toBe(true);
     expect(r.fights).toBeGreaterThan(2);

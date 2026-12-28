@@ -18,7 +18,7 @@ export class Bot {
   readonly mind: Mind;
   readonly layers: readonly Layer[] = [new Fight(), needs, tidy, sleeping, loot, goals, exploring];
   /** The layer that had the thumbs in the last tick, and what for. */
-  doing = { layer: '', why: '' };
+  doing = { layer: '', why: '', rest: false };
 
   constructor(options: BotOptions) {
     this.mind = new Mind(options);
@@ -31,7 +31,7 @@ export class Bot {
     for (const layer of this.layers) {
       const act = layer.think(m);
       if (!act) continue;
-      this.doing = { layer: layer.name, why: act.why };
+      this.doing = { layer: layer.name, why: act.why, rest: act.rest ?? false };
       m.say(`${layer.name}: ${act.why}`);
       return m.toInput(act);
     }

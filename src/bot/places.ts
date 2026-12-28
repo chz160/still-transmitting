@@ -17,6 +17,7 @@ export function campSite(m: Mind): Point | null {
   if (!memory.fresh.size) return null;
   const flood = memory.flood(me);
   const grown = new Set([...memory.standing()].filter((n) => n.kind !== 'reeds' && n.kind !== 'fern').map((n) => n.tile));
+  const boars = m.style.shunsBoars ? memory.boars : [];
   const water = [...memory.fresh].filter((_, i) => i % 5 === 0);
   for (const r of BOT.level) {
     let best: Point | null = null;
@@ -24,7 +25,7 @@ export function campSite(m: Mind): Point | null {
     for (let k = 0; k < flood.n; k++) {
       const tile = flood.order[k]!;
       const [x, y] = [tile % w, Math.floor(tile / w)];
-      if ((x + y) % 2 || memory.avoided(`camp ${tile}`)) continue;
+      if ((x + y) % 2 || memory.avoided(`camp ${tile}`) || boars.some((b) => Math.hypot(b.x - x, b.y - y) < BOT.neighbours)) continue;
       const wet = water.reduce((d, t) => Math.min(d, Math.hypot((t % w) - x, Math.floor(t / w) - y)), Infinity);
       if (wet > BOT.toWater || flood.dist[tile]! + wet > least) continue;
       let things = 0;

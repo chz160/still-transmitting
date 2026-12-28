@@ -1,3 +1,4 @@
+import { ANIMALS } from '../data/animals.ts';
 import { KEPT } from '../data/enemies.ts';
 import { ITEMS } from '../data/items.ts';
 import { PLAYER } from '../data/tuning.ts';
@@ -5,7 +6,7 @@ import { blockedTile, obstacleDepth } from '../sim/move.ts';
 import { packSize } from '../sim/pack.ts';
 import { cloneState, hashState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
-import type { Input } from '../sim/types.ts';
+import type { Body, Input } from '../sim/types.ts';
 
 /** What must be true of the game at every moment, whoever plays it and however badly. */
 
@@ -23,8 +24,8 @@ const TOUCH = 0.05;
 
 /** The first thing that is wrong, or null. `thorough` looks at every number in the state, which takes a moment. */
 export function wrongWith(sim: Sim, thorough = false): string | null {
-  const { player: p, kept, structures, drops } = sim.state;
-  const [bad] = badNumbers(thorough ? sim.state : { player: p, kept });
+  const { player: p, kept, animals, structures, drops } = sim.state;
+  const [bad] = badNumbers(thorough ? sim.state : { player: p, kept, animals });
   if (bad) return bad;
   if (p.hp < 0 || p.hp > PLAYER.maxHealth || Object.values(p.needs).some((n) => n < 0 || n > 100)) return `health ${p.hp}, needs ${JSON.stringify(p.needs)}`;
   const most = packSize(p);
@@ -34,12 +35,15 @@ export function wrongWith(sim: Sim, thorough = false): string | null {
     if (odd) return `${odd.n} ${odd.item} in one stack (${where})`;
   }
   const area = sim.area;
-  for (const b of [p, ...kept.filter((k) => k.area === p.area)]) {
-    const name = b === p ? 'the player' : `a ${(b as (typeof kept)[number]).type}`;
-    const k = b as (typeof kept)[number];
-    const r = b === p ? PLAYER.radius : k.mode === 'down' ? FLAT : KEPT[k.type].radius;
+  const bodies: [string, Body, number, 'player' | 'kept'][] = [
+    ['the player', p, PLAYER.radius, 'player'],
+    ...kept.map((k): [string, Body, number, 'kept'] => [`a ${k.type}`, k, k.mode === 'down' ? FLAT : KEPT[k.type].radius, 'kept']),
+    ...animals.map((an): [string, Body, number, 'kept'] => [`a ${an.kind}`, an, ANIMALS[an.kind].radius, 'kept']),
+  ];
+  for (const [name, b, r, who] of bodies) {
+    if (b.area !== p.area) continue;
     const at = `${b.x.toFixed(2)}, ${b.y.toFixed(2)}`;
-    if (blockedTile(sim, area, Math.floor(b.x), Math.floor(b.y), b === p ? 'player' : 'kept')) return `${name} is inside a wall or in deep water at ${at}`;
+    if (blockedTile(sim, area, Math.floor(b.x), Math.floor(b.y), who)) return `${name} is inside a wall or in deep water at ${at}`;
     if (obstacleDepth(sim, area, b.x, b.y, r) > TOUCH) return `${name} is inside a tree or rock at ${at}`;
   }
   return null;

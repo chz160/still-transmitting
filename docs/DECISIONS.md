@@ -230,6 +230,8 @@ Small choices made without asking. Newest last.
 - **The bot finds a place for its camp by itself**, near water on level ground, and does not look up the four sites that the island was built with.
 - **The bot is told where the camera's picture ends, but not that the player can turn it.** It never turns it, and takes the Pixel 9 Pro's screen for its own.
 - **A Kept that lies on the ground may be dragged close past a trunk.** For the check that nobody is inside a tree it counts as flat, as it does when it is dragged.
+- **The bot does not hunt, but it hits back.** It keeps away from boars, and one that charges is fought while it pants, because running from it tires and it comes again. What stands in front of a plant is hit as well.
+- **A bot that repeats itself for five minutes counts as stuck.** That is longer than a night in which the Kept keep it from its bed, which took it up to three minutes on the test map. Meals do not count as getting on.
 - **The bot's numbers say nothing about people.** It never tires and forgets nothing, and it is not surprised. What counts is the difference between two styles or two versions.
 - **Animals are hunted with what the game already has.** No new weapon or control: a quiet thumb, a bow, a snare, or cutting off the way. In 8 seeded hunts with a bow, somebody who creeps up and stops when the deer
   looks up gets one within 40 s every time (`tests/sim/animals.test.ts`). A deer gives 2 hide, so three make a coat.

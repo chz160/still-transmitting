@@ -29,7 +29,7 @@ function stroll(m: Mind): Act {
   if (m.walk && Math.hypot(m.walk.x - me.x, m.walk.y - me.y) < 3) m.walk = null;
   m.walk ??= somewhere(m);
   const move = m.walk && m.legs.toward(`stroll ${m.walk.x},${m.walk.y}`, m.walk, 1);
-  if (move) return { why: 'has nothing to do and walks about', move };
+  if (move) return { why: 'has nothing to do and walks about', move, rest: true };
   m.walk = null;
   return { why: 'finds no way to anywhere' };
 }

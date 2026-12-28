@@ -37,8 +37,8 @@ export const sleeping: Layer = {
       const act = feed(m, fire, 'night');
       if (act) return act;
     }
-    if (!late) return { why: 'waits for dusk' };
-    if (!style.sleeps) return { why: 'stays up' };
+    if (!late) return { why: 'waits for dusk', rest: true };
+    if (!style.sleeps) return { why: 'stays up', rest: true };
     return bed(m, shelter);
   },
 };
@@ -48,7 +48,7 @@ function bed(m: Mind, shelter: Readonly<Structure>): Act | null {
   const t = v.target;
   if (t?.verb === 'sleep' && t.obstacle === 'enemyNear') {
     // The button says that somebody is near. They go if one walks up to them, so it looks where the last sound came from.
-    const h = v.heard.at(-1);
+    const h = v.heard.filter((o) => o.what !== 'snort' && o.what !== 'grunt').at(-1);
     const move = h && m.style.chases && m.view.me.hp > m.style.healBelow ? m.legs.toward('sound', h, 1) : null;
     return move ? { why: 'looks who is there', move } : { why: 'cannot sleep: somebody is near' };
   }

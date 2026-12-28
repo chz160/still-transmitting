@@ -31,6 +31,8 @@ const COLUMNS: readonly [string, (r: Result) => string | number][] = [
   ['fights', (r) => r.fights],
   ['hits', (r) => r.hitBy],
   ['beaten', (r) => r.beaten],
+  ['charged', (r) => r.charged],
+  ['gored', (r) => r.gored],
   ['missed', (r) => missed(r).join(' ') || '-'],
 ];
 
@@ -83,7 +85,7 @@ export function summary(results: readonly Result[], title: string): string {
     `**${title}: ${count(passed)} of ${n} did everything and lived**, ${count((r) => r.survived)} of ${n} lived.`,
     `- Lost: ${[...causes].map(([cause, k]) => `${k} to ${cause}`).join(', ') || 'none'}. Health lost, mean: ${mean((r) => r.hurt.kept)} to blows, ${mean((r) => r.hurt.other)} to needs and bad water.`,
     `- Lowest need, middle of all seeds: ${NEED_IDS.map((need) => `${need} ${middle(results.map((r) => r.lowest[need])).toFixed(0)}`).join(', ')}.`,
-    `- Fights, mean: ${mean((r) => r.fights)}, blows taken ${mean((r) => r.hitBy)}, Kept put down ${mean((r) => r.beaten)}. Nights slept: ${mean((r) => r.nights)}.`,
+    `- Fights, mean: ${mean((r) => r.fights)}, blows taken ${mean((r) => r.hitBy)}, Kept put down ${mean((r) => r.beaten)}. Charges of boars ${mean((r) => r.charged)}, of which hit ${mean((r) => r.gored)}. Animals killed ${mean((r) => r.hunted)}. Nights slept: ${mean((r) => r.nights)}.`,
     `- Seeds that built: ${built.join(', ') || 'nothing'}.`,
     `- Seeds that made: ${made.join(', ') || 'nothing'}.`,
     `- Stuck, mean: ${mean((r) => r.stuck)} s${spots.length ? `; mostly at ${spots.join(', ')}` : ''}.`,

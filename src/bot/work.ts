@@ -10,6 +10,7 @@ import type { Structure } from '../sim/types.ts';
 import { FAR, type Flood, type KnownNode } from './memory.ts';
 import type { Act, Mind } from './mind.ts';
 import { middle, standBeside } from './places.ts';
+import { isBeast } from './view.ts';
 
 /** How the bot gets things done: walking up to something, gathering, making. Each function says what to do in this tick, or null when there is nothing left to do or no way to do it. */
 
@@ -64,6 +65,8 @@ export function workAt(m: Mind, key: string, at: Point, is: Is, why: string, nea
     errand.there ??= v.tick;
     // Something that lies there, or water that waits, has the button before the work has. The quickest way past it is to take it.
     if (t && !t.obstacle && ((t.verb === 'pickup' && !t.drop.shed) || t.verb === 'take')) return t.noted ? { why: 'waits for what is falling' } : m.press(t, `${t.verb}: it is in the way`);
+    // So does an animal that stands there. It gives meat. Only a boar is better left alone: if it does not go, the bot does.
+    if (t?.verb === 'attack' && 'kind' in t.foe && !isBeast(t.foe.kind)) return m.press(t, `hits the ${t.foe.kind}: it is in the way`);
     if (t?.obstacle === 'bagFull' && is(t)) {
       const act = makeRoom(m);
       if (act) return act;

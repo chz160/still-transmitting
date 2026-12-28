@@ -24,6 +24,8 @@ export interface Act {
   dodge?: boolean;
   quick?: boolean;
   commands?: Command[];
+  /** That nothing comes of it is as it should be: it waits for the time to pass. */
+  rest?: true;
 }
 
 /** One thing that keeps the bot busy: being hungry, a fight, the next piece of the camp. It says what to do now, or null to leave it to those after it. */
@@ -35,7 +37,7 @@ export interface Layer {
 export interface BotOptions {
   seed: number;
   style?: StyleId | Style;
-  ears?: Ears | null;
+  ears?: readonly Ears[];
   /** Told about every decision, for debugging. */
   log?: (line: string) => void;
 }
@@ -95,7 +97,7 @@ export class Mind {
   private said = '';
 
   constructor(private options: BotOptions) {
-    const { style = 'careful', seed, ears = null } = options;
+    const { style = 'careful', seed, ears = [] } = options;
     this.style = typeof style === 'string' ? STYLES[style] : style;
     // Not the seed of the game itself, or the two would draw the same numbers.
     this.rng = Rng.seeded(Math.imul(seed + 1, 0x5bd1e995));
@@ -110,6 +112,7 @@ export class Mind {
     this.memory.attach(sim);
     this.view = this.senses.look(sim);
     this.memory.look();
+    this.memory.lookForBoars(this.view);
   }
 
   say(line: string): void {

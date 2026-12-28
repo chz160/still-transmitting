@@ -47,10 +47,20 @@ it('counts a process that dies or never ends as a broken game, and plays the res
   for (const [seed, end] of [[1, 'alive'], [2, 'BROKEN'], [3, 'BROKEN'], [4, 'alive']]) expect(died.out).toMatch(new RegExp(`^\\| +${seed} \\| +[\\d.]+ \\| +${end} \\|`, 'm'));
 });
 
-it('tells what one of them does, and refuses what it does not know', () => {
+it('tells what one of them does', () => {
   const one = bot('--seed', '4', '--days', '1');
   expect(one.code).toBe(0);
   expect(one.out).toMatch(/^day 1 .* goals: /m);
-  expect(bot('--style', 'perfect').code).toBe(2);
-  expect(bot('--seeds', 'many').code).toBe(2);
+});
+
+it.each([
+  [['--style', 'perfect'], 'no style perfect'], [['--map', 'moon'], 'no map moon'], [['--seeds', 'many'], '--seeds has to be a whole number from 1 on, not many'],
+  [['--seed', '-1'], "'--seed'"], [['--seed=-1'], '--seed has to be a whole number from 0 on, not -1'], [['--sed', '4'], "'--sed'"],
+])('refuses %j, says why and shows how it is done', (args, says) => {
+  const { code, out, err } = bot(...args);
+  expect(code).toBe(2);
+  expect(out).toBe('');
+  expect(err).toContain(says);
+  expect(err).toContain('npm run bot -- [options]');
+  expect(err).not.toMatch(/^ +at /m);
 });

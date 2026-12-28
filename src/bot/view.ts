@@ -1,13 +1,15 @@
 import { SCREEN, BOT } from '../data/bot.ts';
 import { HEARING } from '../data/cues.ts';
 import { TICK_RATE } from '../data/tuning.ts';
+import { ANIMALS, type AnimalKind } from '../data/animals.ts';
 import type { KeptType } from '../data/enemies.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Point } from '../sim/path.ts';
 import { pickTarget, type Target } from '../sim/systems/context.ts';
+import { incoming } from '../sim/systems/foes.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
-import type { Drop, KeptMode, Player, Structure } from '../sim/types.ts';
+import type { AnimalMode, Body, Drop, KeptMode, Player, Structure } from '../sim/types.ts';
 
 /**
  * Everything that the bot knows about the present moment. Whatever is not in here or in its memory it must not use: this file and `memory.ts` are
@@ -24,7 +26,11 @@ export interface View {
   me: Readonly<Player>;
   /** What the context button shows. */
   target: Target | null;
+  /** The Dodge button is lit. */
+  lit: boolean;
   kept: SeenKept[];
+  /** The living ones. */
+  animals: SeenAnimal[];
   heard: Heard[];
   drops: Readonly<Drop>[];
 }
@@ -41,18 +47,31 @@ export interface SeenKept extends Point {
   atPiece: boolean;
 }
 
-/** A sound that has a mark at the edge of the screen. */
+/** An animal in plain view, in the same way. */
+export interface SeenAnimal extends Point {
+  id: number;
+  kind: AnimalKind;
+  d: number;
+  doing: AnimalMode;
+}
+/** Whether it is one of a kind that attacks people. */
+export const isBeast = (kind: AnimalKind): boolean => ANIMALS[kind].fights !== undefined;
+
+/** A sound that has a mark at the edge of the screen. The last two are those of a boar: about to charge, and in a peaceful mood. */
 export interface Heard extends Point {
-  what: 'windup' | 'charge' | 'call' | 'sign';
+  what: 'windup' | 'charge' | 'call' | 'sign' | 'snort' | 'grunt';
   at: number;
 }
 
-/** The small sounds of those who are near and hidden. The game has them in `audio/signs.ts`, which is no part of the simulation, so whoever makes a bot hands it over. */
+/**
+ * The small sounds of those who are near: hidden Kept, and animals that feed. The game has them in `audio/signs.ts` and `audio/animalSigns.ts`, which are no
+ * part of the simulation, so whoever makes a bot hands them over.
+ */
 export interface Ears {
   step(sim: Sim, brushed: () => void): (Point & { sound: string }) | null;
 }
 
-const EVENTS: Record<string, Heard['what']> = { keptWindup: 'windup', keptCharge: 'charge', keptSpot: 'charge', keptCall: 'call' };
+const EVENTS: Record<string, Heard['what']> = { keptWindup: 'windup', keptCharge: 'charge', keptSpot: 'charge', keptCall: 'call', animalWindup: 'snort' };
 
 const [SIN, COS] = [Math.sin(SCREEN.yaw), Math.cos(SCREEN.yaw)];
 /** Whether a place that far from the player is in the picture. */
@@ -65,30 +84,38 @@ export const visible = (sim: Sim, x: number, y: number): boolean => {
   return onScreen(x - p.x, y - p.y) && inSight(sim, x, y);
 };
 
+/** Whether the player would see somebody who stood at a place. */
+export const exposed = (sim: Sim, at: Point): boolean => onScreen(at.x - sim.state.player.x, at.y - sim.state.player.y) && sees(sim, at);
+
 /** All that is built on this map, seen or not. Only for `Memory`, which sorts out what may be known. */
 export const piecesNow = (sim: Sim): Readonly<Structure>[] => sim.state.structures.filter((s) => s.area === sim.state.player.area);
 
 export class Senses {
   private heard: Heard[] = [];
-  constructor(private ears: Ears | null) {}
+  constructor(private ears: readonly Ears[]) {}
 
   look(sim: Sim): View {
     const { state } = sim;
     const p = state.player;
     const away = (at: Point) => Math.hypot(at.x - p.x, at.y - p.y);
+    const shown = (b: Body) => b.area === p.area && exposed(sim, b);
     this.heard = this.heard.filter((h) => state.tick - h.at < BOT.hears * TICK_RATE && h.at <= state.tick);
     for (const e of sim.events) {
-      const what = EVENTS[e.type];
+      const what = e.type === 'animalAlert' && isBeast(e.kind) ? 'grunt' : EVENTS[e.type];
       if (what && 'x' in e && away(e) < HEARING.earshot) this.heard.push({ what, x: e.x, y: e.y, at: state.tick });
     }
-    const sign = this.ears?.step(sim, () => {});
-    if (sign) this.heard.push({ what: 'sign', x: sign.x, y: sign.y, at: state.tick });
+    for (const ears of this.ears) {
+      const sign = ears.step(sim, () => {});
+      // Of the peaceful animals only a boar matters. The others do nobody any harm.
+      if (sign && sign.sound !== 'forage') this.heard.push({ what: sign.sound === 'grunt' ? 'grunt' : 'sign', x: sign.x, y: sign.y, at: state.tick });
+    }
     return {
-      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), me: p, target: pickTarget(sim),
+      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,
       kept: state.kept
-        .filter((k) => k.area === p.area && !k.dead && onScreen(k.x - p.x, k.y - p.y) && sees(sim, k))
+        .filter((k) => !k.dead && shown(k))
         .map((k) => ({ id: k.id, type: k.type, x: k.x, y: k.y, d: away(k), doing: k.mode, raised: k.mode === 'strike' ? k.t : null, atPiece: k.prey > 0 && (k.mode === 'strike' || k.mode === 'wreck') }))
         .sort((a, b) => a.d - b.d),
+      animals: state.animals.filter((an) => an.mode !== 'down' && shown(an)).map((an) => ({ id: an.id, kind: an.kind, x: an.x, y: an.y, d: away(an), doing: an.mode })).sort((a, b) => a.d - b.d),
       heard: this.heard,
       drops: state.drops.filter((d) => d.area === p.area && visible(sim, d.x, d.y)),
     };
