@@ -1,14 +1,16 @@
 import { Group, Mesh, type BufferGeometry, type Material, type MeshLambertMaterial } from 'three';
+import { GLIMPSE, SIGHT } from '../data/cues.ts';
 import { KEPT, type KeptType } from '../data/enemies.ts';
 import type { ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
+import { inSight, sees } from '../sim/systems/light.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
-import { blockMaterial, type Cut } from './lighting.ts';
+import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
 import { toolGeometry } from './models/tools.ts';
 
@@ -26,7 +28,7 @@ export function hitFlash(sinceHit: number): number {
 
 const WINDUP_COLOR = 0x8a3a14;
 
-/** One drawn person: smooths position and turning, and chooses the pose. */
+/** One drawn person or animal: smooths position and turning, and chooses the pose. */
 export class ActorView {
   readonly group = new Group();
   readonly figure: Figure;
@@ -41,6 +43,14 @@ export class ActorView {
   private yaw: number | null = null;
   private lastX = 0;
   private lastZ = 0;
+  /** In sight, or only a moment ago. The figure, its health bar and the openings in the trees around it all go by this. */
+  shown = true;
+  /** Seconds out of sight, and how much of the figure is drawn, 0 to 1. Null before the first look. */
+  private hidden = 0;
+  private there: number | null = null;
+  /** Seconds left of the dark shape, and how far the figure is one, 0 to 1. */
+  private glimpse = 0;
+  private shape = 0;
 
   constructor(outfit: Outfit, geometry: BufferGeometry, private material: Material) {
     this.figure = new Figure(geometry, material, outfit);
@@ -48,17 +58,53 @@ export class ActorView {
   }
 
   /**
-   * Brightens the figure just after a hit, or steadily while it winds up for one (0 to 1). Each figure needs its own material for this,
-   * made when it is first lit; the shader is shared.
+   * Tells whether the player sees this one. It is there at once when it is first met, then comes and goes softly, and one that is out of
+   * sight for less than `linger` seconds stays. What does not show costs no draw call and throws no shadow. Needs a material with the
+   * `figure` cut.
+   */
+  show(seen: boolean, dt: number, linger = 0): void {
+    this.hidden = seen ? 0 : this.hidden + dt;
+    if (this.there === null) this.there = Number((this.shown = seen));
+    else if (seen) this.shown = true;
+    else if (this.hidden >= linger) this.shown = false;
+    this.there = this.shown ? Math.min(1, this.there + dt / SIGHT.fadeIn) : Math.max(0, this.there - dt / SIGHT.fadeOut);
+    this.glimpse = Math.max(0, this.glimpse - dt);
+    // One that steps into the light out of its own shape takes on its colours rather than appearing twice.
+    this.shape = this.there <= 0 && this.glimpse > 0 ? 1 : Math.max(0, this.shape - dt / SIGHT.fadeIn);
+    this.figure.mesh.visible = this.presence > 0;
+    this.figure.mesh.castShadow = this.there > 0.5;
+  }
+
+  /** Whether anything of it is on the screen, be it only its shape. */
+  get drawn(): boolean {
+    return this.figure.mesh.visible;
+  }
+
+  /** How much of it is drawn: the figure itself, or its shape for a moment. */
+  private get presence(): number {
+    const shape = Math.min(1, this.glimpse / GLIMPSE.fade, (GLIMPSE.time - this.glimpse) / GLIMPSE.fade);
+    return Math.max(this.there ?? 1, this.glimpse > 0 ? Math.max(0.01, shape) : 0);
+  }
+
+  /** Shows its dark shape for a moment, if it cannot be seen. */
+  loom(): void {
+    if (!this.shown && this.glimpse <= 0) this.glimpse = GLIMPSE.time;
+  }
+
+  /**
+   * Brightens the figure just after a hit, or steadily while it winds up for one (0 to 1), and draws it as far as it is there. Each figure
+   * needs its own material for this, made when it first needs one; the shader is shared.
    */
   protected light(hitColor: number, windup = 0): void {
     const flash = hitFlash(this.pose.hurt);
-    if (flash <= 0 && windup <= 0) {
+    const { presence } = this;
+    if (flash <= 0 && windup <= 0 && presence >= 1 && this.shape <= 0) {
       this.figure.mesh.material = this.material;
       return;
     }
     this.lit ??= blockMaterial(this.cut);
-    this.lit.emissive.setHex(flash > 0 ? hitColor : WINDUP_COLOR).multiplyScalar(flash > 0 ? flash : Math.min(1, windup * 1.6));
+    presenceOf(this.lit).set(presence, this.shape);
+    this.lit.emissive.setHex(flash > 0 ? hitColor : WINDUP_COLOR).multiplyScalar(flash > 0 ? flash : Math.max(0, Math.min(1, windup * 1.6)));
     this.figure.mesh.material = this.lit;
   }
 
@@ -182,6 +228,8 @@ export class KeptView extends ActorView {
   }
 
   sync(k: Kept, sim: Sim, a: Area, alpha: number, dt: number): void {
+    // The edge of a trunk comes and goes with every step, so that is bridged. The dark is not: someone is either in the light or not.
+    this.show(sees(sim, k), dt, inSight(sim, k.x, k.y) ? SIGHT.linger : 0);
     this.place(a, k, alpha, dt);
     const o = this.pose;
     const def = KEPT[k.type];

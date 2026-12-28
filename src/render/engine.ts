@@ -2,10 +2,11 @@ import {
   BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
   Vector3, WebGLRenderer, type RenderTarget, type Texture,
 } from 'three';
+import { GLIMPSE, SWAY } from '../data/cues.ts';
 import { GUTTER, LIGHTS } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import type { Target } from '../sim/systems/context.ts';
-import { burningTorch, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
+import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -271,6 +272,7 @@ export class Engine {
     const a = this.sim!.area;
     const y = (x: number, z: number) => groundY(a, x, z);
     for (const e of events) {
+      if (GLIMPSE.at.includes(e.type) && 'id' in e) this.glimpse(e.id);
       switch (e.type) {
         case 'rummage':
           this.props.shake(e.node, e.dx, e.dy);
@@ -293,20 +295,20 @@ export class Engine {
           break;
         case 'keptHit':
           this.kept.get(e.id)!.pose.hurt = 0;
-          this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: [0x7df0c8, 0xb9c8b4, 0x55665a] });
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: [0x7df0c8, 0xb9c8b4, 0x55665a] });
           this.nudge(e.dx, e.dy, 0.16);
           break;
         case 'keptStrike':
           // The heavy ones hit the ground whether they hit anyone or not.
           if (this.kept.get(e.id)?.type !== 'breaker') break;
-          this.particles.burst(e.x, y(e.x, e.y) + 0.2, e.y, { n: 18, speed: 2.6, up: 2.2, gravity: 7, life: 0.7, size: 0.12, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 0.2, e.y, { n: 18, speed: 2.6, up: 2.2, gravity: 7, life: 0.7, size: 0.12, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
           this.nudge(0.6, 0.6, 0.3);
           break;
         case 'keptCall':
-          this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 12, speed: 1.4, up: 1.2, gravity: 0.6, life: e.seconds, size: 0.08, drag: 0.8, colors: [0xffb04a, 0xffe0a0] });
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 12, speed: 1.4, up: 1.2, gravity: 0.6, life: e.seconds, size: 0.08, drag: 0.8, colors: [0xffb04a, 0xffe0a0] });
           break;
         case 'keptDrag':
-          this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 6, speed: 0.8, up: 0.8, gravity: 3, life: 0.6, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 6, speed: 0.8, up: 0.8, gravity: 3, life: 0.6, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
           break;
         case 'playerHurt':
           this.player.pose.hurt = 0;
@@ -325,6 +327,24 @@ export class Engine {
       }
     }
   }
+
+  /** Whether a Kept is in the picture. Slightly slower than `sees` to say no, so that nothing about it flickers. */
+  shows(id: number): boolean {
+    return this.kept.get(id)?.shown ?? false;
+  }
+
+  /** The dark shape of one that only the dark hides. Behind a tree there is nothing to see of it. */
+  private glimpse(id: number): void {
+    const sim = this.sim!;
+    const k = sim.state.kept.find((o) => o.id === id);
+    if (k && this.bearing(k.x, k.y).dist < GLIMPSE.within && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
+  }
+
+  /** Moves the leaves of a plant that somebody goes through. For those who asked for less motion it bends once and comes back. */
+  brush(tile: number, tree: boolean, dx: number, dy: number): void {
+    this.props.brush(tile, dx, dy, { ...SWAY[tree ? 'tree' : 'plant'], ...(this.calm.matches && { beats: 0.5 }) });
+  }
+  private calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   private nudge(dx: number, dy: number, by: number): void {
     this.bump.x += dx * by * this.settings.shake;
@@ -437,6 +457,9 @@ export class Engine {
     uniforms.uFog.value.copy(e.fog);
     this.lightPools(at, dt);
     this.renderer.setClearColor(e.fog);
+    // Paler than the night, darker than a fog by day.
+    const pale = e.fog.r + e.fog.g + e.fog.b < 0.4;
+    uniforms.uShape.value.copy(e.fog).lerp(pale ? PALE : INK, pale ? 0.24 : 0.6);
     const c = uniforms.uCut.value;
     const v = this.middle.set(at.x, at.y + 0.85, at.z).applyMatrix4(this.camera.matrixWorldInverse);
     c.set(v.x, v.y, v.z, at.y);
@@ -480,7 +503,8 @@ export class Engine {
     for (const v of this.kept.values()) {
       let least = slots[0]!;
       for (const s of slots) if (s.w < least.w) least = s;
-      if (v.open <= least.w) continue;
+      // Trees that open where nobody is to be seen would give the place away.
+      if (!v.shown || v.open <= least.w) continue;
       const { x, y, z } = v.group.position;
       least.set(x, y, z, v.open);
     }
@@ -580,5 +604,7 @@ export class Engine {
 }
 
 const tint = new Color();
+const PALE = new Color(0x4a6470);
+const INK = new Color(0x1c2624);
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
 const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });

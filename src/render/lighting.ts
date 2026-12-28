@@ -42,6 +42,8 @@ export const uniforms = {
   uLampPower: { value: new Vector2() },
   /** Player's position in camera space; w is the feet height in the world. */
   uCut: { value: new Vector4(0, 0, -1e6, 0) },
+  /** Colour of a figure of which only the dark shape shows. */
+  uShape: { value: new Color(0, 0, 0) },
   /** Kept about to strike: where their feet are in the world, and the size of the opening around them (0 for none). */
   uFoes: { value: Array.from({ length: MAX_FOES }, () => new Vector4(0, 0, 0, 0)) },
 };
@@ -154,6 +156,9 @@ const FOES = `for (int i = 0; i < ${MAX_FOES}; i++) {
             keep = min(keep, stays(mat3(viewMatrix) * (from - vec3(0.0, 0.85, 0.0)), from.y, uFoes[i].w));
           }`;
 
+/** For one figure, in a material of its own: x how much of it is there, y how far it is only a dark shape. */
+export const presenceOf = (mat: Material): Vector2 => ((mat.userData.uPresence ??= { value: new Vector2(1, 0) }) as { value: Vector2 }).value;
+
 /**
  * Adds the game's own lighting to a Lambert material: small coloured light pools, a sight limit around the player, glowing voxels, and a
  * cut-away so that nothing nearer the camera hides the player. One shader does all of it, so every object agrees about what is visible.
@@ -161,6 +166,8 @@ const FOES = `for (int i = 0; i < ${MAX_FOES}; i++) {
 export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    presenceOf(mat);
+    if (cut === 'figure') shader.uniforms.uPresence = mat.userData.uPresence as { value: Vector2 };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;\nvarying vec3 vWorld;\nvarying vec3 vWorldNormal;')
       .replace(
@@ -193,6 +200,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         uniform vec2 uLampPower;
         uniform vec4 uCut;
         uniform vec4 uFoes[${MAX_FOES}];
+        ${cut === 'figure' ? 'uniform vec2 uPresence;\n        uniform vec3 uShape;' : ''}
         varying float vGlow;
         varying vec3 vWorld;
         varying vec3 vWorldNormal;
@@ -211,7 +219,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           : `#include <clipping_planes_fragment>
         {
           float keep = stays(-vViewPosition - uCut.xyz, vWorld.y - uCut.w, 1.0);
-          ${cut === 'scene' ? FOES : ''}
+          ${cut === 'scene' ? FOES : cut === 'figure' ? 'keep *= uPresence.x;' : ''}
           if (keep < 0.999 && keep <= grain(gl_FragCoord.xy)) discard;
         }`,
       )
@@ -245,6 +253,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);
           float far = distance(vWorld.xz, uPlayer.xz);
           outgoingLight = mix(outgoingLight, uFog, smoothstep(uSight * 0.55, uSight, far) * dark * uVeil);
+          ${cut === 'figure' ? 'outgoingLight = mix(outgoingLight, uShape, uPresence.y);' : ''}
         }
         #include <opaque_fragment>`,
       )

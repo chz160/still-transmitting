@@ -113,6 +113,15 @@ const REACH = 0.7;
 const SIN = Math.sin(ELEVATION);
 const COS = Math.cos(ELEVATION);
 
+/** How a plant moves: how far it leans in radians, for how long, and how often it goes to and fro. Half a beat is one bow. */
+export interface Sway {
+  lean: number;
+  time: number;
+  beats: number;
+}
+/** Under a blow or a hand. */
+const JOLT: Sway = { lean: 0.09, time: 0.35, beats: 2.1 };
+
 interface Falling {
   mesh: Mesh;
   t: number;
@@ -133,7 +142,7 @@ export class PropsView {
   private chunks = new Map<number, Item[]>();
   private items: Item[] = [];
   private byTile = new Map<number, Item>();
-  private shakes = new Map<number, { t: number; dx: number; dy: number }>();
+  private shakes = new Map<number, { t: number; dx: number; dy: number; how: Sway }>();
   private falling: Falling[] = [];
   private byChunk = new Map<number, MapNode[]>();
   private area: Area | null = null;
@@ -306,7 +315,13 @@ export class PropsView {
   }
 
   shake(tile: number, dx: number, dy: number): void {
-    this.shakes.set(tile, { t: 0, dx, dy });
+    this.shakes.set(tile, { t: 0, dx, dy, how: JOLT });
+  }
+
+  /** Somebody goes through its leaves. */
+  brush(tile: number, dx: number, dy: number, how: Sway): void {
+    // It goes on from where it is, or a second one passing would make it jump.
+    if (!this.shakes.has(tile)) this.shakes.set(tile, { t: 0, dx, dy, how });
   }
 
   fell(tile: number, dx: number, dy: number): void {
@@ -338,9 +353,10 @@ export class PropsView {
     for (const [tile, s] of this.shakes) {
       s.t += dt;
       const it = this.byTile.get(tile);
-      const done = s.t > 0.35;
+      const { lean: most, time, beats } = s.how;
+      const done = s.t > time;
       if (it?.node && it.standing) {
-        const lean = done ? 0 : Math.sin(s.t * 38) * 0.09 * (1 - s.t / 0.35);
+        const lean = done ? 0 : Math.sin((s.t / time) * beats * 2 * Math.PI) * most * (1 - s.t / time);
         this.matrix(it.node, it.y, lean, s.dx, s.dy).toArray(it.m);
         if (it.i >= 0) it.batch.write(it.i, it.m);
       }

@@ -73,6 +73,16 @@ async function worstScene(page: Page) {
       const y = p.y + Math.sin(a) * 3;
       return { ...model, id: 900 + i, type, mode: modes[i]!, t: 0.3, x, y, prevX: x, prevY: y, facing: a + Math.PI };
     });
+    // One behind a trunk would not be drawn: each goes on around the player until it can be seen.
+    for (const k of sim.state.kept) {
+      for (let i = 0; i < 40; i++) {
+        engine.render(1, 10, null);
+        if (engine.shows(k.id)) break;
+        const a = Math.atan2(k.y - p.y, k.x - p.x) + 0.35;
+        k.x = k.prevX = p.x + Math.cos(a) * (3 - i * 0.05);
+        k.y = k.prevY = p.y + Math.sin(a) * (3 - i * 0.05);
+      }
+    }
     p.act = { kind: 'attack', t: 0.2, dur: 0.5, done: false, weapon: 'machete' };
     const items = ['wood', 'stone', 'fibre', 'leaves', 'scrap', 'arrow', 'rope', 'berries'] as const;
     sim.state.drops = Array.from({ length: 16 }, (_, i) => ({ id: 1000 + i, area: area.id, x: p.x + Math.cos(i * 2.4) * (1 + i * 0.25), y: p.y + Math.sin(i * 2.4) * (1 + i * 0.25), item: items[i % items.length]!, n: 1, delay: 0 }));
@@ -92,7 +102,7 @@ async function worstScene(page: Page) {
       engine.render(1, 0.001, t);
       return { calls: gl.calls, triangles: gl.triangles, stats: { ...engine.stats } };
     });
-    return { views, best, ...tree!, ring: tree!.triangles - foe!.triangles };
+    return { views, best, raid: sim.state.kept.filter((k) => engine.shows(k.id)).length, ...tree!, ring: tree!.triangles - foe!.triangles };
   });
 }
 
@@ -116,6 +126,7 @@ test('the heaviest scene stays inside the triangle budget', async ({ page }) => 
   const s = await worstScene(page);
   console.log(`${s.views} views tried; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} with a raid, of which ${s.ring} around the target`);
   expect(s.ring).toBeGreaterThan(1000);
+  expect(s.raid).toBe(7);
   expect(s.triangles).toBeGreaterThan(s.best.triangles);
   // The readout must tell the truth.
   expect(s.stats.triangles).toBe(s.triangles);
@@ -127,6 +138,7 @@ test('the heaviest scene stays inside the draw call budget', async ({ page }) =>
   const s = await worstScene(page);
   console.log(`${s.calls} draw calls`);
   expect(s.stats.calls).toBe(s.calls);
+  expect(s.raid).toBe(7);
   expect(s.calls).toBeGreaterThan(50);
   expect(s.calls).toBeLessThanOrEqual(budgets.drawCalls);
 });

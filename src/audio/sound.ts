@@ -1,4 +1,9 @@
+import type { SoundName } from '../data/cues.ts';
+
 /** Short effects made from oscillators and filtered noise. No audio files. */
+
+/** Quieter than this is not played at all. */
+export const AUDIBLE = 0.02;
 
 export interface PlayOptions {
   gain?: number;
@@ -50,7 +55,7 @@ class Voice {
   }
 }
 
-const SOUNDS = {
+export const SOUNDS: Record<SoundName, Recipe> = {
   step: (v) => v.noise('lowpass', 700, 250, 0.7, 0.07, 0.16),
   splash: (v) => v.noise('bandpass', 1400, 500, 0.8, 0.16, 0.2),
   swing: (v) => v.noise('bandpass', 700, 2200, 1.4, 0.13, 0.16, 0, 0.03),
@@ -141,6 +146,23 @@ const SOUNDS = {
     v.tone('square', 700, 130, 0.6, 0.12, 0, 0.01);
     v.noise('bandpass', 2600, 500, 3, 0.7, 0.35, 0, 0.02);
   },
+  /** Somebody going through leaves: slower and softer than a hand that gathers. */
+  brush: (v) => {
+    v.noise('bandpass', 2400, 3800, 0.7, 0.3, 0.2, 0, 0.12);
+    v.noise('bandpass', 3400, 1900, 0.7, 0.34, 0.14, 0.24, 0.1);
+  },
+  /** Two careful steps. */
+  tread: (v) => {
+    for (const at of [0, 0.32]) {
+      v.tone('sine', 110, 60, 0.07, 0.3, at, 0.01);
+      v.noise('lowpass', 620, 220, 0.8, 0.09, 0.3, at, 0.012);
+    }
+  },
+  /** An open channel that breathes in and out. */
+  murmur: (v) => {
+    v.noise('bandpass', 1300, 1900, 5, 0.45, 0.26, 0, 0.25);
+    v.noise('bandpass', 1700, 1100, 5, 0.5, 0.18, 0.6, 0.15);
+  },
   shoot: (v) => {
     v.tone('triangle', 340, 120, 0.12, 0.35);
     v.noise('highpass', 1800, 4200, 0.8, 0.12, 0.2);
@@ -163,9 +185,9 @@ const SOUNDS = {
     v.tone('sine', 220, 55, 1.6, 0.5, 0, 0.05);
     v.noise('lowpass', 500, 60, 1, 1.6, 0.4, 0, 0.2);
   },
-} satisfies Record<string, Recipe>;
+};
 
-export type SoundName = keyof typeof SOUNDS;
+export type { SoundName };
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -201,7 +223,7 @@ export class Sound {
   play(name: SoundName, { gain = 1, pan = 0, rate = 1 }: PlayOptions = {}): void {
     this.log.push(name);
     if (this.log.length > 60) this.log.shift();
-    if (!this.ctx || this.ctx.state !== 'running' || gain < 0.02) return;
+    if (!this.ctx || this.ctx.state !== 'running' || gain < AUDIBLE) return;
     const g = this.ctx.createGain();
     const p = this.ctx.createStereoPanner();
     g.gain.value = gain;

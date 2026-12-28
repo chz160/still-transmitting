@@ -84,3 +84,13 @@ Small choices made without asking. Newest last.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
 - **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.
+- **Someone is hidden only if both shoulders and the middle are covered, and sight is mutual.** So a thin trunk far off hides nobody, and no Kept can
+  strike from where it cannot be seen. At its post by day a Watcher is in sight 97% of the time (six seeded runs of 50 s, `tests/sim/sight.test.ts`).
+- **What the player gets instead of a hidden Kept:** while it moves, a tread or leaves about every 3 seconds, and the plant that it goes through
+  sways; while it stands, a murmur of static every 7. The 0.6 s silhouette is kept for the two moments that decide a night: a Kept that has made up its
+  mind, and a call for others. It shows only where the dark or fog hides the Kept, never through a tree.
+- **Every directional sound makes its own mark**, so they cannot drift apart. Three looks: a small pale drop (somebody is there), a larger one (something
+  happened), a red one with an exclamation mark (a blow or a charge). At most 5 at once, two in the same place become one, and signs are at least 0.6 s apart.
+- **Marks make room for everything else.** They slide in along their direction until they cover no button, bar or message, and past the player's own
+  figure if messages fill the top. They always point the right way.
+- **The picture bridges 0.3 s behind a trunk, but nothing in the dark.** A trunk's edge comes and goes with each step. The end of the light does not.

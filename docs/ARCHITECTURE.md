@@ -34,6 +34,13 @@ bot ───────────────┘                            
   `isLit` asks about daylight, fires and torches; `inSight` adds how far the player sees without them. Standing lights go in `sim.lamps`,
   a cache that structures fill. There may be any number of them: `LampMaps` (`render/lighting.ts`) draws them all into two small maps of the
   ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
+- **Sight** (`sees` in `systems/light.ts`): the one answer to whether the player sees somebody at a point: enough light, or near enough (`inSight`),
+  and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge and the marks all ask it, so none gives away
+  what another hides. Animals (#26) need nothing but a position. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
+  Only the picture softens the answer: `ActorView.show` bridges short gaps and fades, and `engine.shows(id)` says what it came to.
+- **Cues** (`data/cues.ts`): every sound has an entry in `SOUND_CUES`, either the look of its mark or what says the same on the screen. A sound
+  without one does not compile. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). `audio/signs.ts`
+  finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and

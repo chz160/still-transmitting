@@ -1,8 +1,10 @@
+import type { MarkLook } from '../data/cues.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { DODGE, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { sees } from '../sim/systems/light.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
@@ -11,6 +13,7 @@ import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
+import { Marks } from './marks.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
@@ -88,8 +91,7 @@ export class Hud {
   private closed = this.q('.stamina u');
   private toasts = this.q('.toasts');
   private readout = this.q('.readout');
-  private cues = this.q('.cues');
-  private live: { el: HTMLElement; until: number }[] = [];
+  readonly marks = new Marks(this.q('.cues'), this.root);
   private clock = this.q('.clock');
   private hand = this.q('.clock i');
   private told = '';
@@ -133,12 +135,7 @@ export class Hud {
     const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
     this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : draining ? 0.35 : 0, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);
-    const now = performance.now();
-    this.live = this.live.filter((c) => {
-      if (c.until > now) return true;
-      c.el.remove();
-      return false;
-    });
+    this.marks.update();
   }
 
   /** Small and quiet while all is well. A low need turns into a label with a word on it, so that it is not told by colour or movement alone. */
@@ -195,7 +192,7 @@ export class Hud {
   /** The buttons themselves say when to use them: dodge while an arm is raised and a dodge is possible, attack while the Kept is open. */
   private showOpenings(sim: Sim, target: Target | null): void {
     const p = sim.state.player;
-    const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange);
+    const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange && sees(sim, k));
     const ready = canDodge(p);
     this.dodge.classList.toggle('now', raised && ready);
     this.dodge.classList.toggle('off', !ready);
@@ -236,24 +233,13 @@ export class Hud {
     this.toasts.append(el);
     const { children } = this.toasts;
     while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > MESSAGE_ROOM)) children[0]!.remove();
+    this.marks.stale = true;
     setTimeout(() => el.remove(), 1900);
   }
 
-  /** Points at something off screen. Screen directions are right and up. */
-  cue(right: number, up: number, ms: number): void {
-    const w = this.root.clientWidth;
-    const h = this.root.clientHeight;
-    const len = Math.hypot(right, up) || 1;
-    // Vertical distance is squashed by the camera angle.
-    const dx = right / len;
-    const dy = (-up / len) * 0.62;
-    const k = Math.min((w / 2 - 40) / Math.abs(dx || 1e-3), (h / 2 - 40) / Math.abs(dy || 1e-3));
-    const el = document.createElement('i');
-    el.style.left = `${w / 2 + dx * k}px`;
-    el.style.top = `${h / 2 + dy * k}px`;
-    el.style.transform = `rotate(${Math.atan2(dy, dx) + (3 * Math.PI) / 4 + Math.PI / 2}rad)`;
-    this.cues.append(el);
-    this.live.push({ el, until: performance.now() + ms });
+  /** Points at something that cannot be seen. Screen directions are right and up. */
+  cue(right: number, up: number, look: MarkLook = 'call'): void {
+    this.marks.add(right, up, look);
   }
 
   showStats(s: FrameStats | null): void {

@@ -8,7 +8,7 @@ import type { Sim } from '../sim.ts';
 import type { Aim, Drop, Kept, Obstacle, Player } from '../types.ts';
 import { G, heightAt, type Area } from '../world/area.ts';
 import { canHit } from './keptMove.ts';
-import { inSight } from './light.ts';
+import { sees } from './light.ts';
 
 interface Common {
   x: number;
@@ -104,7 +104,7 @@ function threats(sim: Sim, offer: Offer): void {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
     if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe) continue;
     // A bow reaches farther than the eye does at night. Offering the shot would give away a Kept that nobody has seen.
-    if (!(w.ranged ? inSight(sim, foe.x, foe.y) && canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
+    if (!sees(sim, foe) || !(w.ranged ? canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
     offer(foe.mode === 'down' ? RANK.finish : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }

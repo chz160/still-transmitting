@@ -1,0 +1,514 @@
+import { expect, test, type Page } from '@playwright/test';
+import { MARKS, MOST_MARKS, SOUND_CUES } from '../../src/data/cues.ts';
+import type { Kept, SimEvent } from '../../src/sim/types.ts';
+import { holdFrames, type TestWindow } from '../helpers/page.ts';
+
+test.describe.configure({ timeout: 240_000 });
+
+const NOON = 190;
+const MIDNIGHT = 400;
+
+interface Inside {
+  shows(id: number): boolean;
+  kept: Map<number, { drawn: boolean; group: { visible: boolean } }>;
+}
+declare const window: Window & TestWindow & {
+  /** Stands the player on open ground at some second of the day, with these Kept at places on the screen (metres right and up). */
+  scene(seconds: number, kept: { right: number; up: number; type?: Kept['type']; mode?: Kept['mode'] }[]): void;
+  /** Draws until every fade is over. */
+  settle(): void;
+  /** The place on the map that lies so far to the right and up on the screen. */
+  spot(right: number, up: number): { x: number; y: number };
+  grab(): { data: Uint8ClampedArray; calls: number };
+  /** Pixels that differ at all, and the largest difference of one of them. */
+  differ(a: Uint8ClampedArray, b: Uint8ClampedArray): { n: number; most: number };
+  /** What is played from now on. Only what has a direction has a `pan`. */
+  __played: { name: string; pan?: number }[];
+  react(e: object): void;
+};
+type Private = {
+  react(e: object[]): void;
+  playAt(name: string, x: number, y: number, gain?: number, rate?: number, kept?: boolean): void;
+  showFoe(dt: number): void;
+  foe: { id: number; left: number };
+  signs: { step(sim: object, brushed: object): { sound: string; x: number; y: number } | null };
+  brush(b: { tile: number; tree: boolean; dx: number; dy: number }): void;
+  controls: { onRotate(by: 1 | -1): void };
+  sound: { play(name: string, o?: { pan?: number }): void };
+};
+
+/** Holds the game still. With `draw` off nothing is painted, for tests that ask only what would be. */
+async function hold(page: Page, draw = true): Promise<void> {
+  await holdFrames(page);
+  await page.goto('/');
+  await page.evaluate((draw) => {
+    const g = window.__game;
+    g.play();
+    g.mode = 'held';
+    const { sim, engine: e } = g;
+    const inner = g as unknown as Private;
+    if (!draw) {
+      e.renderer.render = () => {};
+      e.renderer.info.reset = () => {};
+    }
+    e.settings.quality = 1;
+    e.applyQuality();
+    const model = structuredClone(sim.state.kept[0]!);
+    const p = sim.state.player;
+    sim.state.visits = null;
+    const [x, y] = [30.5, 40.5];
+    window.spot = (right, up) => {
+      const [a, b] = [e.bearing(p.x + 1, p.y), e.bearing(p.x, p.y + 1)];
+      const det = a.right * b.up - b.right * a.up;
+      return { x: p.x + (right * b.up - b.right * up) / det, y: p.y + (a.right * up - right * a.up) / det };
+    };
+    window.settle = () => {
+      for (let i = 0; i < 4; i++) e.render(1, 1, null);
+    };
+    window.scene = (seconds, kept) => {
+      Object.assign(p, { x, y, prevX: x, prevY: y, hp: 100, defeated: false });
+      sim.state.tick = (seconds - 40) * 30;
+      sim.state.kept = kept.map(({ right, up, type = 'watcher', mode = 'watch' }, i) => {
+        const at = window.spot(right, up);
+        return { ...structuredClone(model), id: 900 + i, type, mode, t: 0.3, until: 999, ...at, prevX: at.x, prevY: at.y, facing: Math.atan2(y - at.y, x - at.x) };
+      });
+      e.setSim(sim);
+      window.settle();
+      document.querySelectorAll('.cues i').forEach((el) => el.remove());
+      (g.hud.marks as unknown as { live: object[] }).live.length = 0;
+    };
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    window.grab = () => {
+      e.render(1, 0, null);
+      const src = e.renderer.domElement;
+      canvas.width = src.width;
+      canvas.height = src.height;
+      ctx.drawImage(src, 0, 0);
+      return { data: ctx.getImageData(0, 0, src.width, src.height).data, calls: e.stats.calls };
+    };
+    window.differ = (a, b) => {
+      let n = 0;
+      let most = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        const d = Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!);
+        if (d) n++;
+        most = Math.max(most, d);
+      }
+      return { n, most };
+    };
+    window.__played = [];
+    const play = inner.sound.play.bind(inner.sound);
+    inner.sound.play = (name, o) => {
+      window.__played.push({ name, ...(o?.pan !== undefined && { pan: o.pan }) });
+      play(name, o);
+    };
+    window.react = (event) => inner.react([event]);
+  }, draw);
+}
+
+test('a Kept in the dark or behind a trunk leaves no trace in the picture and costs no draw call', async ({ page }) => {
+  await hold(page);
+  const seen = await page.evaluate(([noon, midnight]) => {
+    const { sim } = window.__game;
+    const look = (seconds: number, right: number, up: number, mode: Kept['mode'], ready = () => {}) => {
+      window.scene(seconds, [{ right, up, mode }]);
+      ready();
+      window.settle();
+      const whole = window.grab();
+      sim.state.kept = [];
+      const without = window.grab();
+      return { ...window.differ(whole.data, without.data), calls: whole.calls - without.calls };
+    };
+    const p = sim.state.player;
+    const near = (seconds: number, right: number, up: number, mode: Kept['mode'] = 'watch') => look(seconds, right, up, mode);
+    // The same places by day prove that nothing else would cover them.
+    const places = [[-6.5, 0.5, 'watch'], [-8, 1, 'watch'], [0, 5, 'watch'], [-4.2, 0.5, 'strike']] as const;
+    const night = places.map(([right, up, mode]) => near(midnight, right, up, mode));
+    const day = places.map(([right, up, mode]) => near(noon, right, up, mode));
+    const lit = near(midnight, 3, 0);
+    // The player steps behind the nearest pine, with the Kept on its other side.
+    const a = sim.area;
+    const flat = (x: number, y: number) => a.height[Math.floor(y) * a.w + Math.floor(x)];
+    const pine = a.nodes.find((n) => n.kind === 'pine' && [-1, 1, 2, 3, 4].every((d) => flat(n.x + d, n.y) === flat(n.x, n.y) && a.nodeAt[Math.floor(n.y) * a.w + Math.floor(n.x + d)]! < 0))!;
+    const behind = look(noon, 1, 0, 'strike', () => {
+      Object.assign(p, { x: pine.x - 1, y: pine.y, prevX: pine.x - 1, prevY: pine.y });
+      const k = sim.state.kept[0]!;
+      Object.assign(k, { x: pine.x + 3, y: pine.y, prevX: pine.x + 3, prevY: pine.y });
+    });
+    return { night, lit, day, behind };
+  }, [NOON, MIDNIGHT] as const);
+  console.log(JSON.stringify(seen));
+  for (const s of [...seen.night, seen.behind]) expect(s).toEqual({ n: 0, most: 0, calls: 0 });
+  for (const s of [seen.lit, ...seen.day]) {
+    expect(s.n).toBeGreaterThan(200);
+    expect(s.calls).toBeGreaterThanOrEqual(1);
+  }
+});
+
+test('the figure, its health bar, the call to dodge and the marks agree about who can be seen', async ({ page }) => {
+  await hold(page, false);
+  const all = await page.evaluate(([noon, midnight]) => {
+    const g = window.__game;
+    const e = g.engine as unknown as Inside;
+    const inner = g as unknown as Private;
+    const bar = document.querySelector<HTMLElement>('.foe')!;
+    const out: { where: string; drawn: boolean; bar: boolean; dodge: boolean; near: boolean; mark: boolean }[] = [];
+    for (const seconds of [noon, midnight]) {
+      for (let i = 0; i < 48; i++) {
+        const [turn, d] = [(i * 0.77) % 6.283, 1.5 + (i % 8) * 0.6];
+        window.scene(seconds, [{ right: Math.cos(turn) * d, up: Math.sin(turn) * d, mode: 'strike' }]);
+        const k = g.sim.state.kept[0]!;
+        // Into the wood, where trunks get in the way.
+        const p = g.sim.state.player;
+        const shift = { x: -10 + (i % 5), y: -14 + (i % 7) };
+        for (const b of [p, k]) Object.assign(b, { x: b.x + shift.x, y: b.y + shift.y, prevX: b.x + shift.x, prevY: b.y + shift.y });
+        window.settle();
+        inner.foe = { id: k.id, left: 4 };
+        inner.showFoe(0);
+        window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
+        g.hud.update(g.sim, null, 0);
+        const dodge = document.querySelector('[data-b=dodge]')!.classList.contains('now');
+        out.push({ where: `${seconds} s, ${d.toFixed(1)} m, turn ${turn.toFixed(2)}`, drawn: e.kept.get(k.id)!.drawn, bar: !bar.hidden, dodge, near: d < 2.5, mark: document.querySelector('.cues i') !== null });
+      }
+    }
+    return out;
+  }, [NOON, MIDNIGHT] as const);
+  for (const s of all) expect(s, s.where).toMatchObject({ bar: s.drawn, mark: !s.drawn, ...(s.near || !s.drawn ? { dodge: s.drawn } : {}) });
+  const drawn = (part: typeof all) => part.filter((s) => s.drawn).length;
+  // By day trunks hide a few of them, at night the dark a good many.
+  console.log(`seen by day ${drawn(all.slice(0, 48))} of 48, at night ${drawn(all.slice(48))}`);
+  expect(drawn(all.slice(0, 48))).toBeGreaterThan(30);
+  expect(drawn(all.slice(0, 48))).toBeLessThan(48);
+  expect(drawn(all.slice(48))).toBeLessThan(drawn(all.slice(0, 48)));
+});
+
+/** One of every event there is. The type check fails when a new one is missing here. */
+const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x' | 'y'> } = {
+  step: { type: 'step', ground: 4, loud: 8 },
+  swing: { type: 'swing' },
+  rummage: { type: 'rummage', node: -1, kind: 'bush', dx: 1, dy: 0 },
+  nodeHit: { type: 'nodeHit', node: -1, kind: 'pine', dx: 1, dy: 0, weak: false },
+  nodeGone: { type: 'nodeGone', node: -1, kind: 'pine', dx: 1, dy: 0 },
+  pickup: { type: 'pickup', item: 'wood', n: 1 },
+  refused: { type: 'refused', why: 'bagFull' },
+  keptHit: { type: 'keptHit', id: 900, dx: 1, dy: 0, damage: 1, dead: false },
+  keptSpot: { type: 'keptSpot', id: 900 },
+  keptWindup: { type: 'keptWindup', id: 900, seconds: 1 },
+  keptStrike: { type: 'keptStrike', id: 900, hit: false },
+  keptFlee: { type: 'keptFlee', id: 900 },
+  keptCharge: { type: 'keptCharge', id: 900 },
+  keptCall: { type: 'keptCall', id: 900, seconds: 1 },
+  keptHear: { type: 'keptHear', id: 900 },
+  keptDown: { type: 'keptDown', id: 900 },
+  keptDrag: { type: 'keptDrag', id: 900 },
+  keptBreak: { type: 'keptBreak' },
+  playerHurt: { type: 'playerHurt', dx: 1, dy: 0, damage: 1 },
+  dodge: { type: 'dodge' },
+  dodged: { type: 'dodged' },
+  shoot: { type: 'shoot' },
+  used: { type: 'used', item: 'berries' },
+  fill: { type: 'fill' },
+  crafted: { type: 'crafted', item: 'rope', n: 1 },
+  burnedOut: { type: 'burnedOut', item: 'torch', next: null },
+  need: { type: 'need', need: 'thirst', level: 1 },
+  defeat: { type: 'defeat' },
+};
+/** These make no sound: a message, a miss, and a fall that the blow before it is heard for. */
+const SILENT: SimEvent['type'][] = ['refused', 'keptDown', 'dodged'];
+/** These are heard in the player's own head, without a direction. */
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat'];
+
+test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
+  await hold(page, false);
+  const result = await page.evaluate(([events, sounds, midnight]) => {
+    const inner = window.__game as unknown as Private;
+    const listen = (act: (at: { x: number; y: number }) => void, right: number, up: number, type: Kept['type'] = 'watcher') => {
+      window.scene(midnight, [{ right, up, type }]);
+      window.__played = [];
+      act(window.spot(right, up));
+      const marks = [...document.querySelectorAll<HTMLElement>('.cues i')].map((el) => {
+        const turn = Number.parseFloat(el.style.getPropertyValue('--turn'));
+        return { look: el.dataset.look, right: Math.cos(turn), up: -Math.sin(turn) };
+      });
+      return { played: window.__played, marks };
+    };
+    const one = (event: object, right: number, up: number, type?: Kept['type']) => listen((at) => window.react({ ...event, ...at }), right, up, type);
+    return {
+      events: events.map((e) => ({ type: e.type, right: one(e, 9, 0), above: one(e, 0, 9), breaker: one(e, 9, 0, 'breaker'), hollow: one(e, 9, 0, 'hollow') })),
+      sounds: sounds.map((name) => ({ name, ...listen((at) => inner.playAt(name, at.x, at.y), -9, 0) })),
+      // Too far off to be heard, so there must be no mark either.
+      far: listen((at) => inner.playAt('radio', at.x, at.y), 23.5, 0),
+    };
+  }, [Object.values(EVENTS), Object.keys(SOUND_CUES), MIDNIGHT] as const);
+
+  for (const e of result.events) {
+    for (const [name, way] of [['right', [1, 0]], ['above', [0, 1]], ['breaker', [1, 0]], ['hollow', [1, 0]]] as const) {
+      const { played, marks } = e[name];
+      const where = `${e.type} ${name}`;
+      const placed = played.filter((s) => s.pan !== undefined);
+      expect(played.length > 0, `${where} is heard`).toBe(!SILENT.includes(e.type));
+      expect(placed.length > 0, `${where} has a direction`).toBe(!SILENT.includes(e.type) && !TOLD.includes(e.type));
+      expect(marks.length, `${where}: marks`).toBe(placed.length ? 1 : 0);
+      for (const m of marks) expect(m.right * way[0] + m.up * way[1], where).toBeGreaterThan(0.95);
+    }
+  }
+  for (const s of result.sounds) {
+    const cue = SOUND_CUES[s.name as keyof typeof SOUND_CUES];
+    expect(s.played.map((x) => x.name)).toEqual([s.name]);
+    expect(s.marks.map((m) => m.look), s.name).toEqual('mark' in cue ? [cue.mark] : []);
+  }
+  expect(result.far).toEqual({ played: [], marks: [] });
+});
+
+test('a Kept that is hidden close by is marked too, and one that is seen is not', async ({ page }) => {
+  await hold(page, false);
+  const seen = await page.evaluate((noon) => {
+    const { sim } = window.__game;
+    const a = sim.area;
+    const p = sim.state.player;
+    window.scene(noon, [{ right: 1, up: 0 }]);
+    const flat = (x: number, y: number) => a.height[Math.floor(y) * a.w + Math.floor(x)];
+    const pine = a.nodes.find((n) => n.kind === 'pine' && [-1, 1, 2].every((d) => flat(n.x + d, n.y) === flat(n.x, n.y) && a.nodeAt[Math.floor(n.y) * a.w + Math.floor(n.x + d)]! < 0))!;
+    const k = sim.state.kept[0]!;
+    return [0, 1.6].map((aside) => {
+      document.querySelectorAll('.cues i').forEach((el) => el.remove());
+      Object.assign(p, { x: pine.x - 1, y: pine.y + aside, prevX: pine.x - 1, prevY: pine.y + aside });
+      Object.assign(k, { x: pine.x + 1.6, y: pine.y + aside, prevX: pine.x + 1.6, prevY: pine.y + aside });
+      window.settle();
+      window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
+      return document.querySelectorAll('.cues i').length;
+    });
+  }, NOON);
+  expect(seen).toEqual([1, 0]);
+});
+
+test('a mark keeps pointing at the same place when the camera turns', async ({ page }) => {
+  await hold(page, false);
+  const seen = await page.evaluate((midnight) => {
+    const g = window.__game;
+    return [1, -1].flatMap((by) => [[9, 0], [3, 8]].map(([right, up]) => {
+      window.scene(midnight, [{ right: right!, up: up! }]);
+      const k = g.sim.state.kept[0]!;
+      window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
+      (g as unknown as Private).controls.onRotate(by as 1 | -1);
+      g.hud.update(g.sim, null, 0);
+      const b = g.engine.bearing(k.x, k.y);
+      const turn = Number.parseFloat(document.querySelector<HTMLElement>('.cues i')!.style.getPropertyValue('--turn'));
+      return { turn, wanted: Math.atan2(-b.up * 0.62, b.right) };
+    }));
+  }, MIDNIGHT);
+  for (const s of seen) expect(Math.cos(s.turn - s.wanted)).toBeGreaterThan(0.999);
+});
+
+for (const lefty of [false, true]) {
+  test(`marks keep clear of the controls, messages and notch of a small phone, ${lefty ? 'left' : 'right'}-handed`, async ({ page }) => {
+    const inset = { left: 47, right: 47, top: 0, bottom: 21 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+    await page.setViewportSize({ width: 740, height: 360 });
+    await hold(page, false);
+    const found = await page.evaluate(([lefty, looks, inset]) => {
+      const g = window.__game;
+      const { hud, sim } = g;
+      hud.root.classList.toggle('lefty', lefty);
+      document.querySelector('[data-b=quick]')!.toggleAttribute('hidden', false);
+      const problems: string[] = [];
+      let least = 999;
+      let n = 0;
+      for (const [needs, messages] of [[100, 0], [0, 0], [100, 2], [0, 3]] as const) {
+        sim.state.player.needs = { thirst: needs, warmth: needs, hunger: needs };
+        hud.update(sim, null, 0);
+        for (const look of looks) {
+          for (let i = 0; i < 48; i++) {
+            const turn = (i / 48) * Math.PI * 2;
+            document.querySelector('.toasts')!.replaceChildren();
+            (hud.marks as unknown as { live: { el: HTMLElement }[] }).live.splice(0).forEach((m) => m.el.remove());
+            // Half of the messages come after the mark, which then has to make room.
+            if (i % 2) for (let k = 0; k < messages; k++) hud.toast('Thirsty: stamina returns slowly');
+            hud.cue(Math.cos(turn), Math.sin(turn), look);
+            if (!(i % 2)) for (let k = 0; k < messages; k++) hud.toast('Thirsty: stamina returns slowly');
+            for (const a of document.getAnimations()) {
+              a.pause();
+              a.currentTime = 500;
+            }
+            hud.update(sim, null, 0);
+            const mark = document.querySelector('.cues i')!;
+            const box = mark.getBoundingClientRect();
+            // The drop that is drawn: a circle, and a point in the direction of the sound.
+            const [cx, cy, half] = [box.left + box.width / 2, box.top + box.height / 2, (mark as HTMLElement).offsetWidth / 2];
+            const angle = Number.parseFloat((mark as HTMLElement).style.getPropertyValue('--turn'));
+            const [px, py] = [cx + Math.cos(angle) * half * Math.SQRT2, cy + Math.sin(angle) * half * Math.SQRT2];
+            const r = { left: Math.min(cx - half, px), right: Math.max(cx + half, px), top: Math.min(cy - half, py), bottom: Math.max(cy + half, py) };
+            const where = `${look} at ${Math.round((turn * 180) / Math.PI)} degrees, needs ${needs}, ${messages} messages`;
+            n++;
+            if (r.left < inset.left || r.top < inset.top || r.right > innerWidth - inset.right || r.bottom > innerHeight - inset.bottom) problems.push(`${where} leaves the safe area`);
+            const right = Math.atan2(-Math.sin(turn) * 0.62, Math.cos(turn));
+            if (Math.abs(Math.sin(angle - right)) > 0.01 || Math.cos(angle - right) < 0) problems.push(`${where} is turned the wrong way`);
+            // The player's own figure.
+            if (r.left < innerWidth / 2 + 14 && r.right > innerWidth / 2 - 14 && r.top < innerHeight / 2 + 20 && r.bottom > innerHeight / 2 - 46) problems.push(`${where} covers the player`);
+            for (const el of document.querySelectorAll('.bar, .clock, .need, .toast, .btn, .stick.hint')) {
+              const b = el.getBoundingClientRect();
+              if (b.width && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom) problems.push(`${where} covers ${el.className}`);
+            }
+            const [dx, dy] = [cx - innerWidth / 2, cy - innerHeight / 2];
+            least = Math.min(least, Math.hypot(dx, dy));
+            const off = Math.abs(Math.atan2(dx * -Math.sin(turn) * 0.62 - dy * Math.cos(turn), dx * Math.cos(turn) + dy * -Math.sin(turn) * 0.62));
+            // Three messages at once reach down to the player's head, and the mark goes past them. It still points the right way.
+            if (off > (messages === 3 ? 1.15 : 0.05)) problems.push(`${where} points ${off.toFixed(2)} radians off`);
+          }
+        }
+      }
+      return { problems, least, n };
+    }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset] as const);
+    expect(found.n).toBe(4 * 3 * 48);
+    expect(found.problems).toEqual([]);
+    console.log(`nearest mark ${found.least.toFixed(0)} px from the middle`);
+  });
+}
+
+test('with a whole raid in the dark the screen stays clear enough, and everyone is still heard', async ({ page }) => {
+  await hold(page, false);
+  const seen = await page.evaluate((midnight) => {
+    const g = window.__game;
+    const inner = g as unknown as Private;
+    let now = performance.now();
+    performance.now = () => now;
+    window.scene(midnight, Array.from({ length: 7 }, (_, i) => ({ right: Math.cos(i) * 6.5, up: Math.sin(i) * 6.5, mode: 'circle' as const })));
+    window.__played = [];
+    const counts: number[] = [];
+    let overlaps = 0;
+    for (let tick = 0; tick < 20 * 30; tick++) {
+      now += 1000 / 30;
+      g.sim.state.kept.forEach((k, i) => {
+        const at = window.spot(Math.cos(i * 0.9 + tick / 90) * 6.5, Math.sin(i * 0.9 + tick / 90) * 6.5);
+        Object.assign(k, { prevX: k.x, prevY: k.y, ...at });
+        // Each of them charges now and then.
+        if ((tick + i * 40) % 280 === 0) window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
+      });
+      const s = inner.signs.step(g.sim, inner.brush);
+      if (s) inner.playAt(s.sound, s.x, s.y, 1, 1, true);
+      g.hud.update(g.sim, null, 1 / 30);
+      const marks = [...document.querySelectorAll<HTMLElement>('.cues i')].map((el) => ({ x: Number.parseFloat(el.style.left), y: Number.parseFloat(el.style.top), r: el.offsetWidth / 2 }));
+      counts.push(marks.length);
+      marks.forEach((a, i) => marks.slice(i + 1).forEach((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * 0.9 && overlaps++));
+    }
+    return { most: Math.max(...counts), mean: counts.reduce((a, b) => a + b, 0) / counts.length, overlaps, played: window.__played.length };
+  }, MIDNIGHT);
+  console.log(JSON.stringify(seen));
+  expect(seen.played).toBeGreaterThan(30);
+  expect(seen.mean).toBeGreaterThan(1);
+  expect(seen.mean).toBeLessThan(3);
+  expect(seen.most).toBeLessThanOrEqual(MOST_MARKS);
+  expect(seen.overlaps).toBe(0);
+});
+
+test('one that comes for the player out of the dark shows as a shape for a moment, but not through a tree', async ({ page }) => {
+  await hold(page);
+  const seen = await page.evaluate((midnight) => {
+    const { sim, engine } = window.__game;
+    window.scene(midnight, [{ right: -6.5, up: 0.5 }]);
+    const k = sim.state.kept[0]!;
+    /** What of the picture is this Kept, at this very moment. */
+    const traces = () => {
+      const whole = window.grab();
+      const { group } = (engine as unknown as Inside).kept.get(k.id)!;
+      group.visible = false;
+      const without = window.grab();
+      group.visible = true;
+      return window.differ(whole.data, without.data);
+    };
+    const tell = (type: 'keptSpot' | 'keptCharge') => engine.onEvents([{ type, id: k.id, x: k.x, y: k.y }]);
+    tell('keptSpot');
+    const film = Array.from({ length: 24 }, (_, i) => {
+      engine.render(1, 1 / 30, null);
+      return { t: (i + 1) / 30, ...traces() };
+    });
+    // A charge has a sound and a mark, but no shape.
+    tell('keptCharge');
+    engine.render(1, 0.2, null);
+    const charge = traces();
+    // Now with a trunk in the way.
+    const p = sim.state.player;
+    const [x, y] = [(k.x + p.x) / 2, (k.y + p.y) / 2];
+    const tile = Math.floor(y) * sim.area.w + Math.floor(x);
+    const nodeOn = sim.nodeOn.bind(sim);
+    sim.nodeOn = (area, t) => (t === tile ? { tile, kind: 'pine', x, y, vary: 0.5 } : nodeOn(area, t));
+    tell('keptSpot');
+    engine.render(1, 0.2, null);
+    return { film, charge, covered: traces() };
+  }, MIDNIGHT);
+  const shown = seen.film.filter((f) => f.n > 0);
+  console.log(`a shape for ${shown.at(-1)!.t.toFixed(2)} s, ${Math.max(...shown.map((f) => f.n))} pixels, ${Math.max(...shown.map((f) => f.most))} apart from the dark`);
+  expect(shown.at(-1)!.t).toBeGreaterThan(0.5);
+  expect(shown.at(-1)!.t).toBeLessThan(0.7);
+  expect(Math.max(...shown.map((f) => f.n))).toBeGreaterThan(300);
+  // Enough to notice on a dark screen, far from as bright as someone in the light.
+  expect(Math.max(...shown.map((f) => f.most))).toBeGreaterThan(50);
+  expect(Math.max(...shown.map((f) => f.most))).toBeLessThan(200);
+  for (const s of [seen.charge, seen.covered]) expect(s.n).toBe(0);
+});
+
+test('fog closes in the day without costing more: stand-in for the weather of #27', async ({ page }) => {
+  await hold(page);
+  const seen = await page.evaluate((noon) => {
+    const { sim, engine } = window.__game;
+    window.scene(noon, [{ right: 10, up: 0 }, { right: -10, up: 0 }]);
+    const clear = window.grab();
+    const shown = () => sim.state.kept.map((k) => (engine as unknown as Inside).shows(k.id));
+    const before = shown();
+    sim.clearFor = 11;
+    window.settle();
+    const thin = shown();
+    sim.clearFor = 7;
+    window.settle();
+    const fog = window.grab();
+    const thick = shown();
+    // The corner of the picture is nothing but fog.
+    const grey = [...fog.data.slice(0, 3)];
+    sim.clearFor = 26;
+    return { before, thin, thick, calls: fog.calls - clear.calls, changed: window.differ(fog.data, clear.data).n / (fog.data.length / 4), spread: Math.max(...grey) - Math.min(...grey) };
+  }, NOON);
+  expect(seen.before).toEqual([true, true]);
+  expect(seen.thin).toEqual([true, true]);
+  expect(seen.thick).toEqual([false, false]);
+  expect(seen.calls).toBeLessThan(0);
+  expect(seen.changed).toBeGreaterThan(0.3);
+  expect(seen.spread).toBeLessThan(30);
+});
+
+for (const calm of [false, true]) {
+  test(`leaves move where somebody goes through them, and come to rest${calm ? ', only once with reduced motion' : ''}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: calm ? 'reduce' : 'no-preference' });
+    await hold(page);
+    const seen = await page.evaluate((noon) => {
+      const { sim, engine } = window.__game;
+      const inner = window.__game as unknown as Private;
+      const fern = sim.area.nodes.find((n) => n.kind === 'fern' && n.x > 12 && n.y > 12 && n.x < sim.area.w - 12 && n.y < sim.area.h - 12)!;
+      window.scene(noon, [{ right: 1, up: 0 }]);
+      Object.assign(sim.state.player, { x: fern.x - 2, y: fern.y, prevX: fern.x - 2, prevY: fern.y });
+      const k = sim.state.kept[0]!;
+      const put = (y: number) => Object.assign(k, { prevX: k.x, prevY: k.y, x: fern.x + 0.3, y });
+      put(fern.y - 2);
+      put(fern.y - 2);
+      window.settle();
+      // How far the top of it is pushed along the way that the Kept goes.
+      const bent = () => ((engine as unknown as { props: object }).props as unknown as { byTile: Map<number, { m: Float32Array }> }).byTile.get(fern.tile)!.m[6]!;
+      const lean: number[] = [];
+      for (let i = 1; i <= 90; i++) {
+        put(fern.y - 2 + i / 15);
+        inner.signs.step(sim, inner.brush);
+        engine.render(1, 1 / 30, null);
+        lean.push(bent());
+      }
+      return lean;
+    }, NOON);
+    const rest = seen[0]!;
+    const off = seen.map((v) => v - rest);
+    const turns = off.filter((v) => Math.abs(v) > 0.005).filter((v, i, a) => i > 0 && v * a[i - 1]! < 0).length;
+    expect(Math.max(...off.map(Math.abs))).toBeGreaterThan(0.05);
+    expect(off.at(-1)).toBeCloseTo(0, 5);
+    if (calm) expect(turns).toBe(0);
+    else expect(turns).toBeGreaterThan(1);
+  });
+}

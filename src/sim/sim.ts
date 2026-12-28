@@ -1,3 +1,4 @@
+import { DAY_SIGHT } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import { DT } from '../data/tuning.ts';
 import { Rng } from './rng.ts';
@@ -29,6 +30,8 @@ export class Sim {
   breakables: Breakable[] = [];
   /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
   stations: StationAt[] = [];
+  /** How far one sees by day, in metres. Weather shortens it. Worked out from the state, like the lamps, so not saved. */
+  clearFor = DAY_SIGHT;
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
