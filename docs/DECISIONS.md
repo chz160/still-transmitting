@@ -379,5 +379,6 @@ Small choices made without asking. Newest last.
 ## Where CI runs
 
 - **On Noah's own machine, in Docker** (`ci/runner`), because the runs at GitHub cost more than the free allowance of a private repository (#99, #102). The repository variable `CI_RUNNER` moves all jobs there and back, so no change to the code is needed when that machine is off.
-- **A runner keeps its registration** instead of being made anew for each job. A new one for each job would need a key to the repository that lasts and lies on that machine. Every job starts from a clean checkout either way.
+- **A runner keeps its registration** instead of being made anew for each job. A new one for each job would need a key to the repository on that machine, which can do much more than a registration.
+  The price: a job could read the registration, or leave something behind for the next one. That is acceptable only while the repository is private and nobody but Noah and the agents pushes to it.
 - **Two cores and two Vitest workers for each runner**, as at GitHub, so that the time limits of the tests mean the same.
