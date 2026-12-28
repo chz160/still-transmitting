@@ -56,7 +56,8 @@ export class MapTab implements Tab {
 
   release(): void {}
 
-  reset(): void {
+  /** Starts at where the player is, not at a mark from last time. */
+  begin(): void {
     this.chosen = null;
   }
 
