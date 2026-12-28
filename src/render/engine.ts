@@ -12,6 +12,7 @@ import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
+import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun } from './environment.ts';
@@ -333,6 +334,15 @@ export class Engine {
     return this.kept.get(id)?.shown ?? false;
   }
 
+  /**
+   * Whether a tree or a slope covers somebody who stands there on the screen, although the player may have a clear view of them. The camera
+   * looks from another side than the player.
+   */
+  covered(x: number, y: number): boolean {
+    const { area } = this.sim!;
+    return coveredFromCamera(area, this.props.tall(x, y, COVER_REACH), x, y, groundY(area, x, y), this.cameraYaw);
+  }
+
   /** The dark shape of one that only the dark hides. Behind a tree there is nothing to see of it. */
   private glimpse(id: number): void {
     const sim = this.sim!;
@@ -496,7 +506,7 @@ export class Engine {
     uniforms.uLampPower.value.set(standing.length ? strength : 0, flicker);
   }
 
-  /** Opens the view onto the Kept that are raising an arm, most open first. */
+  /** Opens the view onto the Kept that are raising an arm or were just hit, most open first. */
   private uncover(): void {
     const slots = uniforms.uFoes.value;
     for (const s of slots) s.w = 0;

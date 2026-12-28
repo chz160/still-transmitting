@@ -214,7 +214,7 @@ const keptGeometry = new Map<Outfit, BufferGeometry>();
 
 export class KeptView extends ActorView {
   protected override readonly cut = 'figure';
-  /** How far the view is opened onto this one, in figure sizes. Grows while it winds up, because that is the player's cue to dodge. */
+  /** How far the view is opened onto this one, in figure sizes. Grows while it winds up, because that is the player's cue to dodge, and after a hit. */
   open = 0;
   private readonly size: number;
 
@@ -236,8 +236,10 @@ export class KeptView extends ActorView {
     const p = sim.state.player;
     o.heavy = this.type === 'breaker';
     o.windup = k.mode === 'strike' ? k.t / def.windup : -1;
+    // A little less for one that was hit than for one that strikes, who comes first if there are too many.
+    const wide = this.size * (k.mode === 'strike' ? 1 : k.mode !== 'down' && o.hurt < SIGHT.struck ? 0.9 : 0);
     // Quick to open, slower to close, so that the trees do not flicker between two blows.
-    this.open = k.mode === 'strike' ? Math.min(this.size, this.open + this.size * dt * 10) : Math.max(0, this.open - this.size * dt * 2.5);
+    this.open = this.open < wide ? Math.min(wide, this.open + this.size * dt * 10) : Math.max(wide, this.open - this.size * dt * 2.5);
     const blow = o.heavy ? BLOW.heavy : BLOW.quick;
     o.swing = k.mode === 'recover' && k.t < blow.time ? blow.from + (k.t / blow.time) * (blow.to - blow.from) : -1;
     o.swingKind = o.heavy ? 'slam' : 'slash';

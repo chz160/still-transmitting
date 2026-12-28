@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { MARKS, MOST_MARKS, SOUND_CUES } from '../../src/data/cues.ts';
+import { MARKS, MOST_MARKS, OWN_EVENTS, SOUND_CUES } from '../../src/data/cues.ts';
 import type { Kept, SimEvent } from '../../src/sim/types.ts';
 import { holdFrames, type TestWindow } from '../helpers/page.ts';
 
@@ -8,13 +8,24 @@ test.describe.configure({ timeout: 240_000 });
 const NOON = 190;
 const MIDNIGHT = 400;
 
+/** Where the player stands, where the Kept, and the camera's quarter turns. */
+type Place = readonly [px: number, py: number, kx: number, ky: number, turn: number];
+
 interface Inside {
   shows(id: number): boolean;
+  covered(x: number, y: number): boolean;
+  swing: { jump(quarters: number): void };
+  particles: { bits: object[] };
+  props: { byTile: Map<number, { m: Float32Array }> };
   kept: Map<number, { drawn: boolean; group: { visible: boolean } }>;
 }
 declare const window: Window & TestWindow & {
   /** Stands the player on open ground at some second of the day, with these Kept at places on the screen (metres right and up). */
   scene(seconds: number, kept: { right: number; up: number; type?: Kept['type']; mode?: Kept['mode'] }[]): void;
+  /** Stands the player at one place in the wood by day and a Kept at another, with the camera turned by so many quarters. */
+  wood(place: Place): Kept;
+  /** Takes away every mark. */
+  clearMarks(): void;
   /** Draws until every fade is over. */
   settle(): void;
   /** The place on the map that lies so far to the right and up on the screen. */
@@ -28,7 +39,7 @@ declare const window: Window & TestWindow & {
 };
 type Private = {
   react(e: object[]): void;
-  playAt(name: string, x: number, y: number, gain?: number, rate?: number, kept?: boolean): void;
+  playAt(name: string, x: number, y: number, gain?: number, rate?: number, own?: boolean): void;
   showFoe(dt: number): void;
   foe: { id: number; left: number };
   signs: { step(sim: object, brushed: object): { sound: string; x: number; y: number } | null };
@@ -62,8 +73,23 @@ async function hold(page: Page, draw = true): Promise<void> {
       const det = a.right * b.up - b.right * a.up;
       return { x: p.x + (right * b.up - b.right * up) / det, y: p.y + (a.right * up - right * a.up) / det };
     };
+    window.clearMarks = () => (g.hud.marks as unknown as { live: { el: HTMLElement }[] }).live.splice(0).forEach((m) => m.el.remove());
+    window.wood = ([px, py, kx, ky, turn]) => {
+      (e as unknown as Inside).swing.jump(turn);
+      window.scene(190, [{ right: 1, up: 0, mode: 'charge' }]);
+      const k = sim.state.kept[0]!;
+      Object.assign(p, { x: px, y: py, prevX: px, prevY: py });
+      Object.assign(k, { x: kx, y: ky, prevX: kx, prevY: ky, facing: Math.atan2(py - ky, px - kx) });
+      e.setSim(sim);
+      window.settle();
+      return k;
+    };
     window.settle = () => {
+      // Nobody looks at these frames, and painting one can take a second on a busy machine. `grab` paints the last.
+      const paint = e.renderer.render;
+      e.renderer.render = () => {};
       for (let i = 0; i < 4; i++) e.render(1, 1, null);
+      e.renderer.render = paint;
     };
     window.scene = (seconds, kept) => {
       Object.assign(p, { x, y, prevX: x, prevY: y, hp: 100, defeated: false });
@@ -74,8 +100,7 @@ async function hold(page: Page, draw = true): Promise<void> {
       });
       e.setSim(sim);
       window.settle();
-      document.querySelectorAll('.cues i').forEach((el) => el.remove());
-      (g.hud.marks as unknown as { live: object[] }).live.length = 0;
+      window.clearMarks();
     };
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -271,7 +296,8 @@ test('a Kept that is hidden close by is marked too, and one that is seen is not'
     const flat = (x: number, y: number) => a.height[Math.floor(y) * a.w + Math.floor(x)];
     const pine = a.nodes.find((n) => n.kind === 'pine' && [-1, 1, 2].every((d) => flat(n.x + d, n.y) === flat(n.x, n.y) && a.nodeAt[Math.floor(n.y) * a.w + Math.floor(n.x + d)]! < 0))!;
     const k = sim.state.kept[0]!;
-    return [0, 1.6].map((aside) => {
+    // At 2.4 m to the side it touches the branches of another tree, and still stands in plain view.
+    return [0, 2.4].map((aside) => {
       document.querySelectorAll('.cues i').forEach((el) => el.remove());
       Object.assign(p, { x: pine.x - 1, y: pine.y + aside, prevX: pine.x - 1, prevY: pine.y + aside });
       Object.assign(k, { x: pine.x + 1.6, y: pine.y + aside, prevX: pine.x + 1.6, prevY: pine.y + aside });
@@ -281,6 +307,155 @@ test('a Kept that is hidden close by is marked too, and one that is seen is not'
     });
   }, NOON);
   expect(seen).toEqual([1, 0]);
+});
+
+/** Places in the wood by day where the player has a clear view of a Kept, but trees stand between it and the camera. */
+const COVERED: Place[] = [
+  [26.485, 26.449, 23.707, 27.433, 0], [39.114, 32.241, 34.553, 32.67, 0], [35.952, 26.745, 36.184, 23.66, 0], [40.622, 23.245, 41.885, 21.533, 0],
+  [38.964, 21.837, 41.9, 23.056, 1], [16.064, 32.926, 16.278, 36.895, 1], [19.795, 46.641, 23.2, 45.727, 2], [38.217, 22.092, 40.207, 20.772, 2],
+];
+/** And places where a tree takes away a part of it at most. */
+const PLAIN: Place[] = [
+  [20.969, 42.054, 18.206, 41.748, 0], [39.151, 33.008, 36.019, 36.86, 0], [44.315, 34.939, 44.815, 30.988, 1], [15.134, 31.649, 13.189, 31.23, 1],
+  [33.75, 23.967, 36.959, 27.788, 2], [25.588, 9.297, 27.533, 10.616, 3],
+];
+
+test('a Kept close by that a tree covers from the camera is marked as if it were hidden', async ({ page }) => {
+  await hold(page);
+  const look = (places: Place[]) => page.evaluate((places) => places.map((place) => {
+    const { engine } = window.__game;
+    const k = window.wood(place);
+    const e = engine as unknown as Inside;
+    const { group } = e.kept.get(k.id)!;
+    const whole = window.grab();
+    group.visible = false;
+    const { n } = window.differ(whole.data, window.grab().data);
+    group.visible = true;
+    window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
+    return { where: place.join(', '), dist: engine.bearing(k.x, k.y).dist, shown: e.shows(k.id), pixels: n, marks: document.querySelectorAll('.cues i').length };
+  }), places);
+  for (const s of await look(COVERED)) {
+    // The player's own eyes are on it: this is only about the camera.
+    expect(s.shown, s.where).toBe(true);
+    expect(s.dist, s.where).toBeLessThan(5);
+    expect(s.pixels, s.where).toBeLessThan(100);
+    expect(s.marks, s.where).toBe(1);
+  }
+  for (const s of await look(PLAIN)) {
+    expect(s.pixels, s.where).toBeGreaterThan(1000);
+    expect(s.marks, s.where).toBe(0);
+  }
+});
+
+test('whatever a covered Kept does is marked, and what the player does is not', async ({ page }) => {
+  await hold(page, false);
+  const seen = await page.evaluate(([places, events]) => places.flatMap((place) => {
+    const k = window.wood(place);
+    return events.map((e) => {
+      window.clearMarks();
+      window.__played = [];
+      window.react({ ...e, x: k.x, y: k.y });
+      return { type: e.type, placed: window.__played.some((s) => s.pan !== undefined), marks: document.querySelectorAll('.cues i').length };
+    });
+  }), [COVERED.slice(0, 2), Object.values(EVENTS)] as const);
+  for (const s of seen) expect(s.marks, s.type).toBe(s.placed && !OWN_EVENTS.has(s.type) ? 1 : 0);
+  expect(seen.filter((s) => s.marks).map((s) => s.type)).toEqual(expect.arrayContaining(['keptCharge', 'keptHit', 'keptStrike', 'keptDrag', 'keptWindup', 'keptSpot', 'keptBreak']));
+});
+
+test('trees open in front of a Kept that was hit, so that its health bar never hangs over a tree alone', async ({ page }) => {
+  await hold(page);
+  const seen = await page.evaluate((places) => places.map((place) => {
+    const { engine } = window.__game;
+    const k = window.wood(place);
+    const { group } = (engine as unknown as Inside).kept.get(k.id)!;
+    const pixels = () => {
+      const whole = window.grab();
+      group.visible = false;
+      const { n } = window.differ(whole.data, window.grab().data);
+      group.visible = true;
+      return n;
+    };
+    const hit = { type: 'keptHit' as const, id: k.id, x: k.x, y: k.y, dx: 0, dy: 0, damage: 1, dead: false };
+    engine.onEvents([hit]);
+    window.react(hit);
+    for (let i = 0; i < 6; i++) engine.render(1, 0.1, null);
+    const after = { pixels: pixels(), covered: (engine as unknown as Inside).covered(k.x, k.y) };
+    (window.__game as unknown as Private).showFoe(0);
+    const bar = !document.querySelector<HTMLElement>('.foe')!.hidden;
+    window.settle();
+    window.settle();
+    return { after, bar, later: pixels() };
+  }), COVERED.slice(0, 3));
+  for (const s of seen) {
+    expect(s.bar).toBe(true);
+    expect(s.after.pixels).toBeGreaterThan(1000);
+    expect(s.after.covered).toBe(false);
+    expect(s.later).toBeLessThan(100);
+  }
+});
+
+test('in the running game a hidden Kept is heard and marked and stirs the leaves, and one in the light only stirs them', async ({ page }) => {
+  await hold(page, false);
+  const [hidden, lit] = await page.evaluate((midnight) => {
+    const g = window.__game;
+    const { sim, engine } = g;
+    let now = performance.now();
+    performance.now = () => now;
+    const fern = sim.area.nodes.find((n) => n.kind === 'fern' && n.x > 12 && n.y > 12 && n.x < sim.area.w - 12 && n.y < sim.area.h - 12)!;
+    return [6.5, 2].map((away) => {
+      window.scene(midnight, [{ right: 1, up: 0 }]);
+      const k = sim.state.kept[0]!;
+      const stand = (b: object, x: number, y: number) => Object.assign(b, { x, y, prevX: x, prevY: y });
+      stand(k, fern.x + 0.3, fern.y - 1.5);
+      engine.setSim(sim);
+      // Only the way that it goes is given, or it might go round the plant. The loop, the signs, the sounds and the marks are the game's own.
+      sim.step = (input) => {
+        sim.state.kept = [];
+        Object.getPrototypeOf(sim).step.call(sim, input);
+        stand(sim.state.player, fern.x - away, fern.y);
+        sim.state.kept = [Object.assign(k, { prevX: k.x, prevY: k.y, y: k.y + 0.05 })];
+      };
+      window.settle();
+      window.__played = [];
+      window.clearMarks();
+      const lean = () => (engine as unknown as Inside).props.byTile.get(fern.tile)!.m[6]!;
+      const rest = lean();
+      let sway = 0;
+      let marks = 0;
+      g.mode = 'playing';
+      for (let i = 0; i < 60; i++) {
+        now += 34;
+        window.__frames(1, 34);
+        sway = Math.max(sway, Math.abs(lean() - rest));
+        marks = Math.max(marks, document.querySelectorAll('.cues i[data-look=sign]').length);
+      }
+      g.mode = 'held';
+      delete (sim as { step?: unknown }).step;
+      return { sounds: window.__played.filter((s) => ['tread', 'brush', 'murmur'].includes(s.name)), marks, sway };
+    });
+  }, MIDNIGHT);
+  console.log(JSON.stringify([hidden, lit]));
+  expect(hidden!.sounds.length).toBeGreaterThan(0);
+  expect(hidden!.sounds.every((s) => s.pan !== undefined)).toBe(true);
+  expect(hidden!.marks).toBe(1);
+  expect(lit!).toMatchObject({ sounds: [], marks: 0 });
+  for (const s of [hidden!, lit!]) expect(s.sway).toBeGreaterThan(0.05);
+});
+
+test('no dust, sparks or splinters fly where a hidden Kept does something', async ({ page }) => {
+  await hold(page, false);
+  const seen = await page.evaluate(([midnight, events]) => [6.5, 3].map((right) => events.map((e) => {
+    const { engine } = window.__game;
+    const { bits } = (engine as unknown as Inside).particles;
+    // Only the Breaker hits the ground.
+    window.scene(midnight, [{ right, up: 0, type: 'breaker' }]);
+    bits.length = 0;
+    engine.onEvents([{ ...e, ...window.spot(right, 0) } as SimEvent]);
+    return { type: e.type, bits: bits.length };
+  })), [MIDNIGHT, Object.values(EVENTS).filter((e) => 'id' in e)] as const);
+  const [hidden, lit] = seen;
+  for (const e of hidden!) expect(e.bits, e.type).toBe(0);
+  expect(lit!.filter((e) => e.bits).map((e) => e.type)).toEqual(['keptHit', 'keptStrike', 'keptCall', 'keptDrag']);
 });
 
 test('a mark keeps pointing at the same place when the camera turns', async ({ page }) => {
@@ -323,7 +498,7 @@ for (const lefty of [false, true]) {
           for (let i = 0; i < 48; i++) {
             const turn = (i / 48) * Math.PI * 2;
             document.querySelector('.toasts')!.replaceChildren();
-            (hud.marks as unknown as { live: { el: HTMLElement }[] }).live.splice(0).forEach((m) => m.el.remove());
+            window.clearMarks();
             // Half of the messages come after the mark, which then has to make room.
             if (i % 2) for (let k = 0; k < messages; k++) hud.toast('Thirsty: stamina returns slowly');
             hud.cue(Math.cos(turn), Math.sin(turn), look);
@@ -367,6 +542,61 @@ for (const lefty of [false, true]) {
   });
 }
 
+test('marks make room at once for a joystick, a health bar or a low need that comes after them', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await hold(page, false);
+  const found = await page.evaluate(() => {
+    const { hud, sim } = window.__game;
+    const { needs } = sim.state.player;
+    const full = { ...needs, thirst: 100, warmth: 100, hunger: 100 };
+    const after: Record<string, (x: number, y: number) => void> = {
+      '.stick': (x, y) => {
+        Object.assign(hud.stick.style, { left: `${x}px`, top: `${y}px` });
+        hud.stick.classList.add('on');
+      },
+      '.foe': (x, y) => hud.showFoe({ x, y }, 1),
+      '.need': () => (sim.state.player.needs = { ...needs, thirst: 0, warmth: 0, hunger: 0 }),
+    };
+    return Object.entries(after).map(([thing, come]) => {
+      let under = 0;
+      let moved = 0;
+      for (let i = 0; i < 48; i++) {
+        const turn = (i / 48) * Math.PI * 2;
+        window.clearMarks();
+        hud.stick.classList.remove('on', 'hint');
+        hud.showFoe(null, 0);
+        sim.state.player.needs = full;
+        hud.update(sim, null, 0);
+        hud.cue(Math.cos(turn), Math.sin(turn), 'threat');
+        const mark = document.querySelector<HTMLElement>('.cues i')!;
+        for (const a of mark.getAnimations()) {
+          a.pause();
+          a.currentTime = 500;
+        }
+        const middle = () => {
+          const b = mark.getBoundingClientRect();
+          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+        };
+        const before = middle();
+        come(before.x, before.y);
+        hud.update(sim, null, 0);
+        const m = middle();
+        const r = mark.offsetWidth / 2;
+        if (Math.hypot(m.x - before.x, m.y - before.y) > 1) moved++;
+        if ([...document.querySelectorAll(thing)].some((el) => {
+          const b = el.getBoundingClientRect();
+          return b.width && m.x + r > b.left && m.x - r < b.right && m.y + r > b.top && m.y - r < b.bottom;
+        })) under++;
+      }
+      return { thing, under, moved };
+    });
+  });
+  for (const f of found) {
+    expect(f.moved, f.thing).toBeGreaterThan(f.thing === '.need' ? 0 : 40);
+    expect(f.under, f.thing).toBe(0);
+  }
+});
+
 test('with a whole raid in the dark the screen stays clear enough, and everyone is still heard', async ({ page }) => {
   await hold(page, false);
   const seen = await page.evaluate((midnight) => {
@@ -387,7 +617,7 @@ test('with a whole raid in the dark the screen stays clear enough, and everyone 
         if ((tick + i * 40) % 280 === 0) window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
       });
       const s = inner.signs.step(g.sim, inner.brush);
-      if (s) inner.playAt(s.sound, s.x, s.y, 1, 1, true);
+      if (s) inner.playAt(s.sound, s.x, s.y);
       g.hud.update(g.sim, null, 1 / 30);
       const marks = [...document.querySelectorAll<HTMLElement>('.cues i')].map((el) => ({ x: Number.parseFloat(el.style.left), y: Number.parseFloat(el.style.top), r: el.offsetWidth / 2 }));
       counts.push(marks.length);
@@ -493,7 +723,7 @@ for (const calm of [false, true]) {
       put(fern.y - 2);
       window.settle();
       // How far the top of it is pushed along the way that the Kept goes.
-      const bent = () => ((engine as unknown as { props: object }).props as unknown as { byTile: Map<number, { m: Float32Array }> }).byTile.get(fern.tile)!.m[6]!;
+      const bent = () => (engine as unknown as Inside).props.byTile.get(fern.tile)!.m[6]!;
       const lean: number[] = [];
       for (let i = 1; i <= 90; i++) {
         put(fern.y - 2 + i / 15);

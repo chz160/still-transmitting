@@ -2,7 +2,7 @@ import './ui/style.css';
 import { Vector3 } from 'three';
 import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
-import { HEARING, SOUND_CUES } from './data/cues.ts';
+import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen, vibrate } from './platform/screen.ts';
@@ -24,9 +24,8 @@ const RETRY_PICTURE = 5000;
 /** How long after the tap a phone that did not refuse gets to turn the screen, in ms, before the page says how to do it by hand. */
 const TURN_TIME = 1500;
 
-/** Seconds that the fall is shown before the defeat page, and that a struck Kept's health stays up. */
+/** Seconds that the fall is shown before the defeat page. */
 const FALL_TIME = 1.4;
-const FOE_TIME = 4;
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
@@ -69,7 +68,7 @@ class Game {
       this.showDark();
     };
     this.engine.onTreeDown = (x, y) => {
-      this.playAt('thud', x, y);
+      this.playAt('thud', x, y, 1, 1, true);
       vibrate(35);
     };
     this.engine.onBack = () => {
@@ -212,7 +211,7 @@ class Game {
         this.hud.onEvents(this.sim.events);
         this.react(this.sim.events);
         const sign = this.signs.step(this.sim, this.brush);
-        if (sign) this.playAt(sign.sound, sign.x, sign.y, 1, 1, true);
+        if (sign) this.playAt(sign.sound, sign.x, sign.y);
       }
     }
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
@@ -268,21 +267,21 @@ class Game {
 
   /**
    * Plays a sound as heard from a place on the map. What the player would hear and cannot see gets a mark at the edge of the screen, so that
-   * the game can be played on mute. Every sound that has a direction comes through here: `SOUND_CUES` says what its mark looks like. `kept` is
-   * for whatever one of them does.
+   * the game can be played on mute. Every sound that has a direction comes through here: `SOUND_CUES` says what its mark looks like. `own` is
+   * for what the player does.
    */
-  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1, kept = false): void {
+  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1, own = false): void {
     const b = this.engine.bearing(x, y);
     const loud = gain * Math.max(0, 1 - b.dist / HEARING.earshot) ** 1.5;
     if (loud < AUDIBLE) return;
     this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
     const cue = SOUND_CUES[name];
-    if ('mark' in cue && (('far' in cue && b.dist > HEARING.far) || this.unseen(x, y, kept || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
+    if ('mark' in cue && (('far' in cue && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
   }
 
-  /** Whether somebody who stands there is outside the picture or, if that is asked, out of sight in it. */
+  /** Whether somebody who stands there is outside the picture or, if that is asked, out of the player's sight or behind something in the picture. */
   private unseen(x: number, y: number, hidden: boolean): boolean {
-    if (hidden && !sees(this.sim, { x, y })) return true;
+    if (hidden && (!sees(this.sim, { x, y }) || this.engine.covered(x, y))) return true;
     head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
     return Math.max(Math.abs(head.x), Math.abs(head.y)) > 0.96;
   }
@@ -292,8 +291,8 @@ class Game {
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     for (const e of events) {
-      const kept = e.type.startsWith('kept');
-      const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, kept);
+      const own = OWN_EVENTS.has(e.type);
+      const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own);
       switch (e.type) {
         case 'step':
           at(e.ground === G.shallow ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25, e.ground === G.rock || e.ground === G.shingle ? 1.5 : 1);
@@ -325,7 +324,7 @@ class Game {
           break;
         case 'keptHit':
           at('hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
-          this.foe = { id: e.id, left: FOE_TIME };
+          this.foe = { id: e.id, left: SIGHT.struck };
           vibrate(20);
           break;
         case 'keptSpot':

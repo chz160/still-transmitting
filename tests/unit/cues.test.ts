@@ -160,6 +160,48 @@ describe('a figure that goes out of sight', () => {
   });
 });
 
+describe('a Kept that is drawn as the game goes on', () => {
+  const FRAME = 1 / 60;
+  /** Draws it for so many seconds at the place that `at` gives, and tells how much of it is there. */
+  function play(sim: Sim, k: Kept, seconds: number, at: (t: number) => { x: number; y: number }) {
+    const v = new KeptView(k.type, new MeshBasicMaterial(), k.id);
+    return Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => {
+      const { x, y } = at(i * FRAME);
+      Object.assign(k, { x, y, prevX: x, prevY: y });
+      v.sync(k, sim, sim.area, 1, FRAME);
+      return { t: i * FRAME, shown: v.shown, drawn: v.drawn, there: v.drawn ? (v as unknown as { presence: number }).presence : 0 };
+    });
+  }
+  const from = (film: ReturnType<typeof play>, t: number) => film.find((f) => f.t > t)!;
+
+  it('is out of sight in the very frame in which it leaves the light, and gone when it has faded', () => {
+    const sim = night();
+    const { x, y } = sim.state.player;
+    const film = play(sim, spawnKept(sim, 'watcher', x, y), 1.5, (t) => ({ x: x + (t < 0.5 ? 3 : 5), y }));
+    expect(from(film, 0.4)).toMatchObject({ shown: true, there: 1 });
+    expect(from(film, 0.5).shown).toBe(false);
+    expect(film.filter((f) => f.t > 0.5 + SIGHT.fadeOut + FRAME).some((f) => f.drawn)).toBe(false);
+  });
+
+  it('stays when a trunk covers it for a moment, and goes when it stays behind it', () => {
+    const sim = night();
+    sim.state.tick = 150 * 30;
+    const pine = sim.area.nodes.find((n) => n.kind === 'pine' && n.x > 12 && n.y > 12)!;
+    for (const n of sim.area.nodes) if (n !== pine) sim.nodeChange('test', n.tile).back = 1e9;
+    Object.assign(sim.state.player, { x: pine.x - 2, y: pine.y });
+    const k = spawnKept(sim, 'watcher', pine.x + 4, pine.y);
+    const [clear, behind] = [{ x: pine.x + 4, y: pine.y + 3 }, { x: pine.x + 4, y: pine.y }];
+    expect([clear, behind].map((at) => sees(sim, at))).toEqual([true, false]);
+    // In and out of sight, as it is on the way through a wood.
+    const passing = play(sim, k, 2, (t) => (t % 0.4 < SIGHT.linger - 0.1 ? clear : behind));
+    expect(passing.every((f) => f.shown && f.there === 1)).toBe(true);
+    const film = play(sim, k, 2, (t) => (t < 0.5 ? clear : behind));
+    expect(from(film, 0.5 + SIGHT.linger - 0.05).shown).toBe(true);
+    expect(from(film, 0.5 + SIGHT.linger + 0.05).shown).toBe(false);
+    expect(film.filter((f) => f.t > 0.5 + SIGHT.linger + SIGHT.fadeOut + 0.05).some((f) => f.drawn)).toBe(false);
+  });
+});
+
 describe('leaves that somebody goes through', () => {
   /** How far a plant leans to the side that it was pushed to, frame by frame. */
   function lean(kind: 'pine' | 'fern', beats?: number) {

@@ -94,6 +94,8 @@ export class Hud {
   readonly marks = new Marks(this.q('.cues'), this.root);
   private clock = this.q('.clock');
   private hand = this.q('.clock i');
+  /** The joystick is out. */
+  private steering = false;
   private told = '';
   private face = '';
   private offered = '';
@@ -135,6 +137,9 @@ export class Hud {
     const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
     this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : draining ? 0.35 : 0, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);
+    const steering = this.stick.classList.contains('on');
+    if (steering && !this.steering) this.marks.stale = true;
+    this.steering = steering;
     this.marks.update();
   }
 
@@ -147,6 +152,7 @@ export class Hud {
       if (level === n.level && Math.abs(value - n.value) < 0.4) continue;
       const { word } = NEED_TEXT[n.need];
       if (level !== n.level || n.value < 0) {
+        this.marks.stale = true;
         n.el.dataset.level = `${level}`;
         n.el.querySelector('span')!.textContent = level ? word + (level === 2 ? '!' : '') : '';
       }
@@ -201,6 +207,7 @@ export class Hud {
 
   /** Shows how hurt a Kept is, above its head. Position in CSS px; null hides it. */
   showFoe(at: { x: number; y: number } | null, health: number): void {
+    if (at && this.foe.hidden) this.marks.stale = true;
     this.foe.hidden = !at;
     if (!at) return;
     this.foe.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;

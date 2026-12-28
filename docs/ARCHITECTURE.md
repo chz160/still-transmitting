@@ -38,8 +38,11 @@ bot ───────────────┘                            
   and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge and the marks all ask it, so none gives away
   what another hides. Animals (#26) need nothing but a position. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
   Only the picture softens the answer: `ActorView.show` bridges short gaps and fades, and `engine.shows(id)` says what it came to.
+  The camera stands elsewhere than the player, so a tree can cover on the screen what the player has in plain view. That is `engine.covered`
+  (`render/cover.ts`), and only the marks ask it. Whatever new thing is tall enough to cover a person has to be handed to it.
 - **Cues** (`data/cues.ts`): every sound has an entry in `SOUND_CUES`, either the look of its mark or what says the same on the screen. A sound
-  without one does not compile. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). `audio/signs.ts`
+  without one does not compile. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). An event is taken for somebody
+  else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. `audio/signs.ts`
   finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).

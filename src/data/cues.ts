@@ -1,3 +1,4 @@
+import type { SimEvent } from '../sim/types.ts';
 import type { NodeKind } from './nodes.ts';
 
 /** What the player sees of others, and what they get instead when they do not. Times are seconds, distances metres. */
@@ -14,6 +15,8 @@ export const SIGHT = {
   /** Then they fade. Coming into sight is quicker, because it may matter at once. */
   fadeOut: 0.3,
   fadeIn: 0.14,
+  /** Whoever was hit shows a health bar for this long, and trees open in front of them so that there is somebody under the bar. */
+  struck: 4,
 };
 
 /**
@@ -80,11 +83,19 @@ export type SoundName = keyof typeof SOUND_CUES;
 export const HEARING = {
   /** Nothing is heard from farther away. */
   earshot: 24,
-  /** What the player does happens within this distance and needs no mark, even if it is dark there. This is never applied to the Kept. */
+  /** What the player does (`OWN_EVENTS`) happens within this distance and needs no mark, even if it is dark there. */
   own: 5,
   /** A sound that matters is marked beyond this distance even if its source can be seen. */
   far: 5,
 };
+
+/**
+ * What the player does themselves. Everything else that happens is somebody else's doing, and is marked at any distance if it cannot be seen,
+ * so an event that is forgotten here gets a mark too many rather than one too few.
+ */
+export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'fill', 'playerHurt', 'dodge', 'shoot',
+]);
 
 export type SignName = 'brush' | 'tread' | 'murmur';
 

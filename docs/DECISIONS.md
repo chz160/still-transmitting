@@ -93,4 +93,7 @@ Small choices made without asking. Newest last.
   happened), a red one with an exclamation mark (a blow or a charge). At most 5 at once, two in the same place become one, and signs are at least 0.6 s apart.
 - **Marks make room for everything else.** They slide in along their direction until they cover no button, bar or message, and past the player's own
   figure if messages fill the top. They always point the right way.
+- **A tree between the camera and a Kept does not hide it, but its sounds are marked.** The player still sees it: it can be aimed at, and trees open while
+  it strikes and for 4 s after it was hit, so that its health bar has a body under it. They stay closed for one that only comes near, which would
+  otherwise be announced by the trees themselves; its charge gets the red mark.
 - **The picture bridges 0.3 s behind a trunk, but nothing in the dark.** A trunk's edge comes and goes with each step. The end of the light does not.

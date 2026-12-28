@@ -3,6 +3,7 @@ import { NODES, type Harvest, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
+import type { Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
@@ -305,6 +306,13 @@ export class PropsView {
         this.measure(it);
         list.push(it);
       }
+    }
+  }
+
+  /** Everything around a point that is tall enough to cover somebody. */
+  *tall(x: number, y: number, within: number): Generator<Standing> {
+    for (const it of this.items) {
+      if (it.node && it.h > 0.5 && Math.hypot(it.x - x, it.z - y) < within) yield { x: it.x, y: it.y, z: it.z, h: it.h, size: Math.hypot(it.m[0]!, it.m[2]!), model: it.batch.mesh.geometry };
     }
   }
 
