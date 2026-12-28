@@ -4,11 +4,14 @@ import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOST_PACKED, MOST_UNPACKED, pack, PACKED_TYPE, unpack } from '../../src/platform/backupBody.ts';
 import { makeCode } from '../../src/platform/backupCode.ts';
+import { RAID, TRACES, type TraceKind } from '../../src/data/attention.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { BOX } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
+import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { askerOf, KEEP_DAYS, PER_SHELF, savedIn } from '../../worker/backup.ts';
 import { backupServer, type BackupServer } from '../helpers/backupServer.ts';
 
@@ -182,8 +185,15 @@ describe('size', () => {
     for (let i = 0; i < 200; i++) spill(sim, 'island', 28 + odd(i), 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
     for (let i = 0; i < 60; i++) {
       const box = Array.from({ length: BOX }, (_, k) => ({ item: 'machete' as const, n: 1, wear: odd(i * 50 + k) }));
-      sim.state.structures.push({ id: sim.id(), kind: 'storage', area: 'island', x: 12 + i, y: 14, rot: 1, put: {}, done: true, hp: odd(i), solid: true, box });
+      sim.state.structures.push({ id: sim.id(), kind: 'storage', area: 'island', x: 12 + i, y: 14, rot: 1, put: {}, done: true, hp: odd(i), solid: true, box, taken: { item: 'machete', n: 1 } });
     }
+    // As many footprints, flags and lids as can lie about, and seven raiders who have all been in a box.
+    for (const [kind, { most }] of Object.entries(TRACES) as [TraceKind, { most: number }][]) {
+      for (let i = 0; i < most; i++) sim.state.traces.push({ kind, area: 'island', x: odd(i), y: odd(i + 0.3), facing: odd(i + 0.6), until: Math.floor(odd(i) * 1e5) });
+    }
+    const raiders = Array.from({ length: RAID.most }, (_, i) => spawnKept(sim, 'watcher', odd(i), odd(i + 0.5)));
+    bind(sim, raiders, true);
+    raiders.forEach((k, i) => Object.assign(k, { loot: { item: 'machete', n: 1 }, route: Array.from({ length: 40 }, (_, n) => ({ x: odd(i * 50 + n), y: odd(i * 50 + n + 0.5) })) }));
     sim.state.known.seen = Array.from({ length: 2704 }, (_, i) => Math.floor(odd(i) % 16).toString(16)).join('');
     const saved = seal(sim.state, 0, '', '2026-12-01 10:00');
     const text = JSON.stringify(saved);
