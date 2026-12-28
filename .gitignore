@@ -10,3 +10,4 @@ shots
 .claude/worktrees
 worker/site/
 worker/site.gen.js
+ci/runner/token

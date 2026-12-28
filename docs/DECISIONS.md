@@ -375,3 +375,9 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+
+## Where CI runs
+
+- **On Noah's own machine, in Docker** (`ci/runner`), because the runs at GitHub cost more than the free allowance of a private repository (#99, #102). The repository variable `CI_RUNNER` moves all jobs there and back, so no change to the code is needed when that machine is off.
+- **A runner keeps its registration** instead of being made anew for each job. A new one for each job would need a key to the repository that lasts and lies on that machine. Every job starts from a clean checkout either way.
+- **Two cores and two Vitest workers for each runner**, as at GitHub, so that the time limits of the tests mean the same.

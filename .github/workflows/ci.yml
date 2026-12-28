@@ -8,9 +8,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
+# The repository variable CI_RUNNER says where all jobs run: `still-transmitting` is Noah's own machine (ci/runner), and without it they run at GitHub.
 jobs:
   static:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +22,7 @@ jobs:
       - run: npm run lint
       - run: npm test
   simulation:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +34,7 @@ jobs:
   # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere. All tables
   # are on the page of the run.
   bot:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
       run: { shell: bash }
@@ -47,7 +48,7 @@ jobs:
       - run: npm run bot -- --seeds 4 --from 5 --days 10 --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
   # Software drawing is slow, so the browser tests are split over several machines. Together they run every test.
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -58,7 +59,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Our own runners have the browser and its libraries already, and may not install any.
+      - run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
       - run: npm run build:preview
       - run: npm run budgets
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
