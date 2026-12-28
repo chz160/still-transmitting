@@ -234,6 +234,13 @@ function waterMaterial(): MeshLambertMaterial {
   return mat;
 }
 
+/**
+ * three.js draws solid things by material, not from front to back, and would begin with the ground, only to paint trees and walls over it. Drawn
+ * last, the ground is worked out only where it shows, and the earth buried in it only where the cut-away opens. This has to be higher than the
+ * `renderOrder` of everything else that is solid. See-through things come after all of the solid ones, whatever number they have.
+ */
+const GROUND_ORDER = 10;
+
 /** Tiles around the player that the cut-away could open up. */
 const REACH = 5;
 
@@ -261,6 +268,7 @@ export class TerrainView {
     g.setDrawRange(0, 0);
     this.floor.frustumCulled = false;
     this.floor.matrixAutoUpdate = false;
+    this.floor.renderOrder = GROUND_ORDER + 1;
     this.group.add(this.floor);
   }
 
@@ -343,6 +351,7 @@ export class TerrainView {
     const mesh = new Mesh(ground, this.mat);
     mesh.receiveShadow = true;
     mesh.castShadow = true;
+    mesh.renderOrder = GROUND_ORDER;
     castPart(mesh);
     const list = [mesh];
     if (water) {

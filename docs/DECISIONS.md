@@ -331,3 +331,6 @@ Small choices made without asking. Newest last.
   then a skipped refresh would no longer be a rest.
 - **"Smoother picture, uses more battery"** switches the cap off, for this phone and every game on it. It is there on every phone, also on a 60 Hz screen, where it changes nothing: which screen it is can
   change while one plays. It stands on the pause page until there is a page for settings of this kind.
+- **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
+  far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
+  hair farther away, or letting it lose every tie, changed more pixels and not fewer.
