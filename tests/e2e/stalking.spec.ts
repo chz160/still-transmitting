@@ -14,7 +14,7 @@ interface Inside extends Pick<Engine, 'renderer' | 'camera' | 'cameraYaw' | 'ren
 }
 interface Point3 { x: number; y: number; z: number; clone(): Point3; project(c: object): Point3 }
 /** What lies over the picture. The quick item is there as soon as somebody carries food. */
-const CONTROLS = '.vitals .bar, .corner .btn, .pad .btn:not([hidden]), .stick';
+const CONTROLS = '.vitals .bar, .vitals .clock, .vitals .need, .corner .btn, .pad .btn:not([hidden]), .stick';
 /** The phone that the layout was made for, and the narrowest. */
 const PHONES = [{ width: 915, height: 412, least: { all: 0.65, turn: 0.55 } }, { width: 740, height: 360, least: { all: 0.6, turn: 0.5 } }];
 /** Clear of the controls for the right hand, and for the left. */
@@ -120,7 +120,7 @@ for (const { width, height, least } of PHONES) test(`a Watcher that is watching 
   const clear = (hand: 0 | 1) => ({ all: share(seen.result, (r) => r.clear[hand]), turns: seen.result.map((t) => share([t], (r) => r.clear[hand])) });
   const hands = [clear(0), clear(1)];
   console.log(`watching at ${width}x${height}: in the picture ${percent(share(seen.result, (r) => r.inside))} of the time, and clear of the controls ${hands.map((h, i) => `${percent(h.all)} for the ${i ? 'left' : 'right'} hand (by turn ${h.turns.map(percent).join(', ')})`).join(', ')}; ${seen.gaps.map((d) => d.toFixed(1)).join(' / ')} m away (5%, half, 95%)`);
-  for (const n of seen.boxes) expect(n).toBeGreaterThanOrEqual(9);
+  for (const n of seen.boxes) expect(n).toBeGreaterThanOrEqual(13);
   expect(seen.result[0]!.seen).toBeGreaterThan(500);
   // The time that it takes to come from out of sight counts against it here.
   for (const { all, turns } of hands) {
@@ -170,7 +170,7 @@ for (const { width, height } of PHONES) test(`the Kept know which places the con
     }
     return out;
   }, CONTROLS);
-  const known = (at: { right: number; up: number }) => COVERED.some((c) => Math.abs(at.right) > c.side && at.up > c.low && at.up < c.high);
+  const known = (at: { right: number; up: number }) => COVERED.some((c) => at.right > c.from && at.right < c.to && at.up > c.low && at.up < c.high);
   expect(places.filter((at) => !at.free && !known(at))).toEqual([]);
   // And they are not kept out of much that is free. The narrowest screen has the least room, and sets the limits.
   const free = places.filter((at) => at.free);

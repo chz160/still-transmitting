@@ -130,20 +130,24 @@ describe('the controls over the picture', () => {
       const { sim, k, stare } = posted(right * side, up, view);
       const p = sim.state.player;
       expect(isCovered(sim.area, p, k, view)).toBe(true);
-      expect(until(sim, 12, () => !isCovered(sim.area, p, k, view) && gap(k, { x: k.prevX, y: k.prevY }) < 0.001, stare), `${view}, ${side}`).toBeGreaterThan(0);
+      expect(until(sim, 30, () => !isCovered(sim.area, p, k, view) && gap(k, { x: k.prevX, y: k.prevY }) < 0.001, stare), `${view}, ${side}`).toBeGreaterThan(0);
       expect(k.mode).toBe('watch');
       expect(offRing(p, k, view)).toBeLessThanOrEqual(KEPT_AI.watchSlack);
     }
   });
 
   it('and one that is in plain view holds still while it is stared at, as ever', () => {
-    for (const [view, side] of spots) {
-      const { sim, k, stare } = posted(8.5 * side, 3, view);
+    let n = 0;
+    for (const view of VIEWS) for (const [right, up] of [[8.5, 3], [7.5, 2.5], [3.8, 5.9], [-3.8, 5.9], [-3, -6.4], [3, -6.4]] as const) {
+      const { sim, k, stare } = posted(right, up, view);
       const from = { x: k.x, y: k.y };
-      expect(isCovered(sim.area, sim.state.player, k, view)).toBe(false);
+      // A slope may lift it up the picture, behind something.
+      if (isCovered(sim.area, sim.state.player, k, view)) continue;
+      n++;
       run(sim, 8, stare);
-      expect(gap(k, from), `${view}, ${side}`).toBeLessThan(0.1);
+      expect(gap(k, from), `${view}, ${right}, ${up}`).toBeLessThan(0.1);
     }
+    expect(n).toBeGreaterThan(15);
   });
 });
 

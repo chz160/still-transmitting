@@ -237,6 +237,16 @@ describe('each layer on its own', () => {
     for (const s of sim.state.structures) expect(Math.hypot(s.x - m.camp!.x, s.y - m.camp!.y)).toBeLessThan(10);
   });
 
+  it('goes round what stands between it and its bed, although that leads away from home for a few steps', () => {
+    const sim = field(TIME.nightStarts + 5);
+    raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
+    for (let x = -2; x <= 3; x++) raise(sim, 'wall', FIELD.x + x, FIELD.y - 1);
+    standAt(sim, FIELD.x + 0.5, FIELD.y + 0.6);
+    let slept = false;
+    letPlay(sim, [sleeping], 30, { done: () => (slept ||= sim.events.some((e) => e.type === 'woke')) });
+    expect(slept).toBe(true);
+  });
+
   it('does not give up its bed because somebody kept it awake for a while', () => {
     const sim = field(TIME.nightStarts + 5);
     raise(sim, 'shelter', FIELD.x + 1, FIELD.y - 3);

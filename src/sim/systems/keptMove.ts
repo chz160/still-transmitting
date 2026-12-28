@@ -436,7 +436,7 @@ export function offRing(p: Point, at: Point, view: number | null = null): number
 export function isCovered(a: Area, p: Point, at: Point, view: number): boolean {
   const { right, up } = inPicture(p, at, view);
   const shown = up + (heightAt(a, Math.floor(at.x), Math.floor(at.y)) - heightAt(a, Math.floor(p.x), Math.floor(p.y))) * STEP_LIFTS;
-  return COVERED.some((c) => Math.abs(right) > c.side && shown > c.low && shown < c.high);
+  return COVERED.some((c) => right > c.from && right < c.to && shown > c.low && shown < c.high);
 }
 
 /** Whether a place is on the ring now, neither too far nor too near. */
@@ -466,8 +466,8 @@ export function planLookout(sim: Sim, k: Kept): boolean {
     const r = sim.rng.range(AI.watchMin, view === null ? AI.watchMax : AI.watchFar);
     const spot = i < TRIES
       ? { x: Math.cos(ang) * r, y: Math.sin(ang) * r }
-      // Then to the left and right in the picture, where there is the most room between the controls.
-      : onGround((i % 2 ? 1 : -1) * sim.rng.range(AI.watchMin, AI.watchSide), sim.rng.range(AI.sideBand[0], AI.sideBand[1]), view!);
+      // Then to the right in the picture, where there is the most room between the controls.
+      : onGround(sim.rng.range(AI.watchMin, AI.watchSide), sim.rng.range(AI.sideBand[0], AI.sideBand[1]), view!);
     // The middle of the tile, because that is where a route ends.
     const at = { x: Math.floor(p.x + spot.x) + 0.5, y: Math.floor(p.y + spot.y) + 0.5 };
     const walk = Math.hypot(at.x - k.x, at.y - k.y);
