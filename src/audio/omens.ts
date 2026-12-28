@@ -37,7 +37,8 @@ export class Omens {
       if (this.singing) return this.fly(sim, near.from);
       if (this.hum > 0) return null;
       this.hum = OMENS.hum;
-      return { sound: 'hum', x: p.x + Math.cos(near.from) * 6, y: p.y + Math.sin(near.from) * 6, gain: 0.25 + 0.75 * near.near };
+      const [least, most] = OMENS.humGain;
+      return { sound: 'hum', x: p.x + Math.cos(near.from) * OMENS.humAt, y: p.y + Math.sin(near.from) * OMENS.humAt, gain: least + (most - least) * near.near };
     }
     // Nobody sings in the dark.
     if (phase(sim) === 'night') this.singing = false;

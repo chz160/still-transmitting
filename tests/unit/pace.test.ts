@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { silence } from '../../src/audio/mixer.ts';
+import { Scape } from '../../src/audio/scape.ts';
+import { Score } from '../../src/audio/score.ts';
+import { Sound } from '../../src/audio/sound.ts';
+import type { Stage } from '../../src/data/attention.ts';
+import type { Mood } from '../../src/data/music.ts';
+import { FOLLOW, QUIET } from '../../src/data/sounds.ts';
 import { everyOf, Pace } from '../../src/render/pace.ts';
 import { FixedClock } from '../../src/sim/clock.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { hashState } from '../../src/sim/save.ts';
+import { FakeContext, fullBank } from '../helpers/fakeAudio.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
 
 /** Until the rate of the screen is known. */
@@ -249,5 +257,94 @@ describe('the game behind the cap', () => {
       expect(worst, `${hz} Hz`).toBeLessThanOrEqual((frames * 1000) / hz + 0.01);
       expect(worst).toBeLessThan(1000 / 60);
     }
+  });
+});
+
+describe('the sound behind the cap', () => {
+  const RATES = [60, 90, 120, 144];
+  /** The longest time between two pictures at any of them, in seconds. */
+  const PICTURE = 1 / 45;
+
+  /** As `Game.listen` is called: with the pictures only, and the time since the last one. */
+  function listen(hz: number, capped: boolean, seconds: number, step: (dt: number, t: number) => void): number {
+    const pace = new Pace();
+    pace.capped = capped;
+    let last = 0;
+    let made = 0;
+    for (const t of calls(hz, seconds, { jitter: 0 })) {
+      if (!pace.draws(t)) continue;
+      step((t - last) / 1000, t / 1000);
+      last = t;
+      made++;
+    }
+    return made;
+  }
+
+  it.each([['day', 'watch'], ['dawn', 'scout'], ['dusk', 'probe'], ['night', 'raid'], ['cave', 'watch']] as [Mood, Stage][])('plays each note and figure of five minutes at the same time (%s, %s)', (mood, stage) => {
+    /** When each voice was heard, in seconds. */
+    const times = (hz: number, capped: boolean) => {
+      const score = new Score(() => 0.4);
+      const all: Record<string, number[]> = {};
+      const made = listen(hz, capped, 300, (dt, t) => {
+        const at = (name: string) => void (all[name] ??= []).push(t);
+        score.step(mood, stage, dt, { note: (plays) => at(plays), figure: at });
+      });
+      return { all, made };
+    };
+    const { all: want } = times(60, false);
+    expect(Object.values(want).flat().length).toBeGreaterThan(60);
+    for (const hz of RATES) {
+      for (const capped of [true, false]) {
+        const { all, made } = times(hz, capped);
+        expect(made / 300 < 61, `${hz} Hz`).toBe(capped || hz === 60);
+        for (const name of Object.keys(want)) {
+          const [a, b] = [all[name]!, want[name]!];
+          // One more or less only if it is due at the very end.
+          expect(Math.abs(a.length - b.length), name).toBeLessThanOrEqual(b.at(-1)! > 299.5 || a.at(-1)! > 299.5 ? 2 : 0);
+          const off = Math.max(...b.slice(0, a.length).map((t, i) => Math.abs(t - a[i]!)));
+          expect(off, `${name} at ${hz} Hz, ${capped ? 'with the cap' : 'without'}`).toBeLessThan(PICTURE + 0.001);
+        }
+      }
+    }
+  });
+
+  it('lets wind and sea swell at the same speed', () => {
+    const sim = newGame({ seed: 3, area: 'island', peaceful: true });
+    const swells = (hz: number, capped: boolean) => {
+      const scape = new Scape();
+      const all: number[] = [];
+      listen(hz, capped, 60, (dt, t) => {
+        scape.step(sim, 0, dt);
+        while (all.length < Math.floor(t)) all.push(scape.levels.breeze.gain, scape.levels.sea.gain);
+      });
+      return all;
+    };
+    const want = swells(60, false);
+    expect(Math.max(...want) - Math.min(...want)).toBeGreaterThan(0.1);
+    // They look around ten times a second, and in that time a swell moves by less than this.
+    for (const hz of RATES) for (const capped of [true, false]) swells(hz, capped).forEach((g, i) => expect(Math.abs(g - want[i]!), `${hz} Hz`).toBeLessThan(FOLLOW.every / 2));
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => void vi.stubGlobal('AudioContext', FakeContext));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('rests after the same time on a page that is left open', () => {
+      for (const hz of RATES) {
+        for (const capped of [true, false]) {
+          const sound = new Sound();
+          Object.assign(sound, { bank: fullBank() });
+          sound.unlock();
+          const ctx = FakeContext.made.at(-1)!;
+          let rests = 0;
+          listen(hz, capped, QUIET.rest + 1, (dt, t) => {
+            ctx.pass(dt);
+            sound.step(silence(), 0, dt);
+            if (!rests && ctx.state === 'suspended') rests = t;
+          });
+          expect(Math.abs(rests - QUIET.rest), `${hz} Hz`).toBeLessThan(2 * PICTURE);
+        }
+      }
+    });
   });
 });

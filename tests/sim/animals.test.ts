@@ -487,6 +487,40 @@ describe('the boar', () => {
     expect(p.y).toBe(FIELD.y + 0.5);
   });
 
+  /** One that has chosen its line, along the x axis, and a player who presses Dodge at once and does nothing else. Returns the health that this costs. */
+  function rolls(sim: Sim, dx: number, dy: number): number {
+    Object.assign(put(sim, 'boar', dx, dy), { mode: 'strike', t: f.aims + 0.1, facing: 0, angry: 9 });
+    expect(incoming(sim)).not.toBeNull();
+    run(sim, 1 / 30, { dodge: true });
+    expect(sim.state.player.dodge).not.toBeNull();
+    run(sim, 1.2);
+    return 100 - sim.state.player.hp;
+  }
+
+  // Straight aside there is less than 2 m of room, and more only along the line that it comes on. An arm that is up at the other end of the field must not change that.
+  it.each([['nobody else about', []], ['an arm up far away', [12]], ['two arms up, just out of reach', [6, 6.5]]] as const)('is dodged to the open side of a lane and not along it, with %s', (_, arms) => {
+    for (const side of [1, -1]) for (const dx of [-2.5, -3.5, -4.5]) for (const dy of [0, -0.2]) {
+      const sim = field();
+      // Two tiles wide, with the player beside one of the walls.
+      for (let x = -4; x <= 4; x++) for (const y of [side, -2 * side]) raise(sim, 'wall', FIELD.x + x, FIELD.y + y);
+      const p = sim.state.player;
+      for (const d of arms) Object.assign(spawnKept(sim, 'watcher', p.x + d, p.y), { mode: 'strike', t: 0, facing: Math.PI });
+      expect(rolls(sim, dx, dy * side), `from ${dx}, ${dy * side}`).toBe(0);
+      expect((p.y - FIELD.y - 0.5) * side).toBeLessThan(-1);
+    }
+  });
+
+  it('is dodged together with the arm of a Kept that is up on the other side', () => {
+    for (const [dx, dy] of [[-3, 0], [-4, 0.2], [-4, -0.2]] as const) {
+      const sim = field();
+      const p = sim.state.player;
+      // Straight away from the arm would be straight into the boar.
+      const k = Object.assign(spawnKept(sim, 'watcher', p.x + 1.4, p.y), { mode: 'strike', t: 0.2, facing: Math.PI });
+      expect(rolls(sim, dx, dy), `from ${dx}, ${dy}`).toBe(0);
+      expect(k.mode).not.toBe('strike');
+    }
+  });
+
   it('is stunned by a wall, never hurts it, and leaves a player behind walls alone before long', () => {
     const sim = field(2);
     const p = sim.state.player;

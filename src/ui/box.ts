@@ -166,7 +166,7 @@ export class BoxPage {
 
   private refuse(el: HTMLElement): void {
     nudge(el, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
-    this.game.sound('tap', 0.55);
+    this.game.sound('tap', { as: ['ui/no'] });
     vibrate(25);
   }
 }

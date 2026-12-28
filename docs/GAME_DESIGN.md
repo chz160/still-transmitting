@@ -55,7 +55,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 
 - Health 100. Regenerates 0.35/s when hunger and thirst are both over 50 and no damage in 8 s. Health lost to a need counts as damage.
 - Stamina 100. Regenerates 16/s after 0.6 s without use. Costs: chop 5, attack 8, dodge 18, run 3.5/s.
-  At 0 the player cannot dodge or run; swings are 40% slower. Never fully blocked.
+  A dodge needs 1 and takes what there is. At 0 the player cannot dodge or run; swings are 40% slower. Never fully blocked. While a Breaker's sweep is on its way nothing but a dodge takes the last 1, and whoever is down to it is as slow as at 0.
 - Warmth target is 80 by day and 15 at night (between the two at dusk and dawn), plus region (Cinder Ridge −25), rain (−25 unless coat or roof),
   fire (+80 within 5 m), torch (+15), hide coat (+30), wading (−15). Warmth moves toward the target at 1.2/s when
   cooling and 5/s when warming.
@@ -65,7 +65,8 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 
 - Joystick tilt sets speed: below 55% tilt is a **quiet walk** (2.2 m/s, noise 1), above is a walk
   (4.2 m/s, noise 4), full tilt is a **run** (5.6 m/s, noise 8, uses stamina). Noise is radius in metres.
-- Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s.
+- Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s. It goes where the stick says. Without the stick it goes straight away from a raised arm, to the side of a charge, or else backwards; if there are not
+  2 m of room that way, or it would end within reach of a raised arm or in the line of a charge, it turns aside, no farther than it has to.
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
@@ -142,6 +143,9 @@ A hit is noise whoever is hit, a Kept, the player or an animal. Killing an anima
 
 A change of stage takes effect at the next dusk or dawn, so there is always warning.
 
+**The radio in the pack** picks something up in every stage but the first, over whatever music the hour has, and it is drawn as a small trace at the lower edge of the screen while it plays: three ticks and a late one (scout), a high note
+and a low one that answers (probe), a throb that swells (raid). It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
+
 **The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
 that stand close together. The Kept go for it while the player is within 40 m of it. Before there is a base, or far from it, scouts go round the
 player instead, and nobody probes: they only watch.
@@ -178,6 +182,14 @@ as long as they sleep. If a need wakes them before the raid is due, it still com
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
 - Cave rooms are black until entered, then stay dim.
 
+### Sound
+
+- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
+- **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
+- **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
+- **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
+- **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
+
 ## 7. Death and legacy
 
 1. **First defeat: capture.** Screen goes dark; the survivor wakes in the holding cell in the Tidewell cave with
@@ -200,7 +212,7 @@ as long as they sleep. If a need wakes them before the raid is due, it still com
 Snap to a 1-tile grid, 4 rotations. Place a ghost for free, then hold the context button to add one material at a time. The
 model shows 3 build stages. A ghost does not block movement; a finished piece does, except spike traps and
 snares, which work by being stepped on. Damaged pieces show 3 damage states
-and can be repaired for materials in proportion. A piece can be taken down for 50% back.
+and can be repaired for materials in proportion. A piece can be taken down for 50% back. What the bag cannot hold lies on the ground there, and the game says so.
 
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.

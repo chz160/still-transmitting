@@ -1,4 +1,4 @@
-import type { SoundName } from '../audio/sound.ts';
+import type { PlayOptions, SoundName } from '../audio/sound.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Command } from '../sim/types.ts';
@@ -20,7 +20,7 @@ export interface GameLink {
   close(): void;
   /** Closes the menu and puts a tool in the player's hands. */
   place(tool: Tool): void;
-  sound(name: SoundName, rate?: number): void;
+  sound(name: SoundName, options?: PlayOptions): void;
   /** Where the camera stands around the player, so that the map can be turned the same way. */
   yaw(): number;
 }
@@ -37,7 +37,7 @@ export interface Shell {
   unsay(): void;
   close(): void;
   place(tool: Tool): void;
-  sound(name: SoundName, rate?: number): void;
+  sound(name: SoundName, options?: PlayOptions): void;
   yaw(): number;
 }
 
@@ -159,8 +159,8 @@ export class Menu implements Shell {
     this.game.place(tool);
   }
 
-  sound(name: SoundName, rate?: number): void {
-    this.game.sound(name, rate);
+  sound(name: SoundName, options?: PlayOptions): void {
+    this.game.sound(name, options);
   }
 
   yaw(): number {

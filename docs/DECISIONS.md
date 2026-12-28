@@ -125,7 +125,7 @@ Small choices made without asking. Newest last.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
 - **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
-  whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it. Nobody who is pushed,
+  whoever stands there simply walks out. The same goes for a Kept or an animal, also one that lies on the ground: it is gone after 3 seconds, a Kept after 20 at most. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
 - **Two walls that touch only at a corner are closed there**, for feet, eyes, blows, arrows and hands. Otherwise a wall built round a slant would leak.
 - **Spike traps and snares never block.** They only work when something steps on them. All other finished pieces do, as GAME_DESIGN says.
@@ -317,6 +317,24 @@ Small choices made without asking. Newest last.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
   new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
 - **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
+- **The stage of attention is heard in the music, and drawn as a small trace while it is.** The prompt wants the stage read from sound without a meter, and everything that is heard to be seen as well. So each stage has a figure on the radio and the trace is that
+  figure, for as long as it plays, without a word or a number. It does tell the stage to whoever has learnt the three. Whether that gives away too much is a question for the playtest; without `ui/wire.ts` it is gone from the screen.
+- **The surroundings have no living things in them.** A cricket that sang on beside one of the Kept would lie, and one that fell silent would be a sign that nobody can see. Birds and animals are cues with marks instead.
+- **The beacon's glow shows by day as well, but only as near as its hum is heard** (24 m), so that nobody hears what others do not see.
+- **Sounds are made ahead of time, right after the first tap**, about a second of work for the browser's own audio thread on a computer, and 12 MB. Playing one is then the same work whatever it is made of. The start of the game does not wait for them.
+  Getting each batch of four ready holds up the page for 5 to 9 ms there, and for up to 28 ms with the processor slowed down four times.
+- **How loud a sound is was measured, not listened to.** The measure is loudness as broadcasters use it, with everything below 500 Hz taken away as a phone's speaker does. Two cues count as different if turning one into the other changes at least 30% of what is heard, and
+  the same cue a twentieth faster or slower, as in play, must be clearly nearer to itself than to any other.
+- **Music and surroundings fall by 16 dB for a cue**, most of it within two hundredths of a second, and come back over about a second. Every cue, from 14 m or the farthest from which it is played, still stands 6 dB above them in some part of what a phone gives, also in the rain beside
+  the sea and a fire. That is the mean of two moments: a note that begins just then can leave a little less than 5. They have to go down that fast for the shortest cues: with twice the time a knock was left with 2.5. With the effects turned off nothing steps back.
+- **While a raid is on its way the hum is the sound of the stage.** The radio's figure for a raid lies at the same pitches and drowned it, so it waits until they are there. The hum has no mark, but counts as a sign (`like` in `SOUND_CUES`), so everything else steps back for it, which
+  makes the whole evening quieter. It begins at half of its loudness, no longer at a quarter, and has more above 500 Hz. Muted, the glow in the trees says the same.
+  With the effects turned off there is no hum to wait for, so the figure and its trace are there from dusk on.
+- **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
+- **What the player does in the bag, at a box or on the page with the volumes makes nothing step back**, just like work outside. Otherwise each step of Effects would take the music away that it is compared with.
+- **The sound rests in the calls of the screen that get no picture** (#84). A sound then comes with the next picture, at most 14 ms later at 144 Hz, together with what is seen.
+- **The pause page has two rows: what one goes to, and settings under it.** The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
+- **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
 - **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
 - **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
   At 120 Hz every second one makes exactly 60. At 90 Hz there is no even way to 60: two of three would come 11 and 22 ms apart in turn, which the eye sees as stutter. So it is every
@@ -331,7 +349,7 @@ Small choices made without asking. Newest last.
 - **With the cap the thumb is answered later by the skipped refreshes at most**: 8 ms at 120 Hz, 11 at 90, 14 at 144, nothing at 60. Running the simulation in between would avoid that, but
   then a skipped refresh would no longer be a rest.
 - **"Smoother picture, uses more battery"** switches the cap off, for this phone and every game on it. It is there on every phone, also on a 60 Hz screen, where it changes nothing: which screen it is can
-  change while one plays. It stands on the pause page until there is a page for settings of this kind.
+  change while one plays. It stands on the pause page, because the page with the volumes is full on the smallest phone.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
@@ -352,7 +370,7 @@ Small choices made without asking. Newest last.
   the needs leave no gap above the stick. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
   because nobody sees it there.
 - **The blow that has to be dodged belongs to the Breaker.** The Watcher is everybody's first enemy, and its blow stays the one that a step aside avoids. The Breaker is slow, comes later, and comes with every raid. It follows the player's feet, which is the reason
-  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two. One that a ledge or trunk stops short can still be hit.
+  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two.
 - **It glows in the colour of the lit Dodge button**, and a ring closes in on the button. That is how a new player finds out, together with the pose. There is no page that explains it.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
@@ -363,3 +381,19 @@ Small choices made without asking. Newest last.
 - **In a panel that is too low the buttons stay and the words scroll.** What a thing does comes before what it is.
 - **A name on the map that could only stand on a mark is left out.** It happens on the smallest phones, where the panel still says in which region each mark is.
 - **A side of a storage box that is under 270 px wide always has two lines to say something**, also while one is empty. Otherwise a longer message would push the places away from under the thumb.
+- **A dodge without the stick looks for room (#94).** It goes straight away from the blow as before, but if a ledge, trunk or water stops it there, or another arm is up on that side, it turns aside in steps of 22.5 degrees, and no farther than it
+  has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
+  whoever steers does not want to be corrected.
+- **While a sweep is on its way, the last breath is kept for the dodge (#94).** Blows, tools and running take stamina down to 1 then and not to 0, because a dodge needs 1. The dodge takes that one too, and at any other time the last breath can be spent.
+  Whoever is down to it runs no more and swings as slowly as at 0, or the breath that is kept would be free running and hitting for up to a second.
+- **A Watcher is 2.3 m tall for `COVERED` (#94)**, with its hood. It was taken for 1.8 m, so it could stand with its head behind the pause button. The browser test measures the figure itself.
+- **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
+- **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
+  are heard in the same moment.
+
+## Addresses
+
+- **The game has one address, `stilltransmitting.com`.** `www.stilltransmitting.com`, `still-transmitting.com` and `www.still-transmitting.com` lead there, because every address has saves of its own and a player who used two would seem to lose a game.
+- **A Worker of its own does it**, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). Redirect rules of Cloudflare would do the same, but the project's token may not make them.
+  It is apart from the game so that the game can be deployed without touching it.
+- **It also answers `/sw.js`**, with a service worker that clears itself away. Without it, whoever had opened the game at the address with the hyphen would see that old copy for good.

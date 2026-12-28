@@ -787,6 +787,46 @@ svg {
   background: radial-gradient(closest-side, #7df0c8d9, #3fbf9a80 34%, #2a8f7a30 66%, transparent);
   opacity: 0;
 }
+/* What the radio in the pack picks up, at the lower edge between the thumbs. Behind everything that has to be read. */
+.wire {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sb) + 3px);
+  width: 122px;
+  height: 24px;
+  margin-left: -61px;
+}
+.wire svg {
+  fill: none;
+  stroke: #a9f0d6;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px #000c) drop-shadow(0 1px 2px #000a);
+  opacity: 0;
+  animation: wire calc(var(--ms) + 900ms) linear;
+}
+/* Drawn from left to right while it is played, then it fades. */
+@keyframes wire {
+  from {
+    opacity: 0.85;
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  65% {
+    opacity: 0.85;
+    clip-path: inset(-4px 0 -4px 0);
+  }
+  to {
+    opacity: 0;
+    clip-path: inset(-4px 0 -4px 0);
+  }
+}
+@keyframes wire-still {
+  0%,
+  65% {
+    opacity: 0.85;
+  }
+}
 /* Where one has come to. Below the player and between the thumbs, the only place that is free. */
 .banner {
   position: absolute;
@@ -1815,6 +1855,120 @@ button.tile {
   display: flex;
   gap: 12px;
 }
+/* Two rows of buttons and a note have to fit as well. */
+@media (max-height: 300px) {
+  .page.veil {
+    gap: 8px;
+    padding-top: calc(var(--st) + 4px);
+    padding-bottom: calc(var(--sb) + 4px);
+  }
+  .page.veil h2 {
+    line-height: 1.1;
+  }
+  .page.veil .go {
+    min-height: 52px;
+  }
+}
+/* Four buttons in a row, and a setting under them. They are as wide as their words, so that they also fit beside a notch, and one of two words may take two lines. */
+.paused .go {
+  min-width: 0;
+  padding: 0 22px;
+  line-height: 1.1;
+}
+@media (max-width: 800px) {
+  .paused .go {
+    padding: 0 18px;
+    font-size: 19px;
+  }
+}
+/* The volumes: what they are for on one side, a row for each on the other. Darker than other pages, because it reaches over the meters. */
+.page.volumes {
+  background: #0a1214ec;
+}
+.volumes {
+  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 20px;
+}
+.lefty + .layer .volumes {
+  grid-template-columns: minmax(0, 2fr) minmax(150px, 0.8fr);
+}
+.lefty + .layer .volumes .side {
+  order: 1;
+}
+.volumes .side {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.volumes .side .go {
+  min-width: 140px;
+  min-height: 52px;
+}
+.volumes .list {
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: max-content 52px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 10px 8px;
+  max-width: 620px;
+}
+.volume {
+  /* Its parts stand in the columns of the list, so the longest name makes room for itself. */
+  display: contents;
+  text-align: left;
+  font-size: 18px;
+  font-weight: 650;
+}
+.volume button {
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--panel-solid);
+  border: 2px solid var(--line);
+}
+.volume button.down {
+  background: #f4f6f1;
+  color: #132024;
+}
+.volume button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.pull {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: end;
+  gap: 4px;
+  height: 52px;
+  padding: 9px 2px;
+  cursor: pointer;
+}
+/* Higher and higher, so that it reads as louder without a word. */
+.pull i {
+  height: calc(28% + 8% * var(--n));
+  border-radius: 3px;
+  background: #ffffff2e;
+}
+.pull i.on {
+  background: var(--signal);
+}
+.volume.mute span {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+@media (max-height: 300px) {
+  .volumes .side {
+    gap: 8px;
+  }
+  .volumes .list {
+    row-gap: 6px;
+  }
+}
 /* A setting that is on or off. */
 .switch {
   display: flex;
@@ -1936,8 +2090,8 @@ button.tile {
   outline: none;
   border-color: var(--signal);
 }
-/* Old small phones: low under the browser's bar, or so narrow that lines and buttons wrap. The fullest pause page has to fit. */
-@media (max-height: 330px), (max-height: 400px) and (max-width: 660px) {
+/* Low under the browser's bar, also with a notch and a home bar, or old small phones that are so narrow that lines and buttons wrap. The fullest pause page has to fit. */
+@media (max-height: 345px), (max-height: 400px) and (max-width: 660px) {
   .page {
     gap: 6px;
     padding-top: calc(var(--st) + 8px);
@@ -1959,6 +2113,13 @@ button.tile {
   .veil .row .go {
     min-width: 144px;
     padding: 0 16px;
+  }
+  .paused .row {
+    gap: 8px;
+  }
+  .paused .row .go {
+    min-width: 0;
+    padding: 0 13px;
   }
   .page.backup {
     gap: 4px;
@@ -2032,5 +2193,8 @@ button.tile {
   }
   .cues i {
     animation-name: mark-still;
+  }
+  .wire svg {
+    animation-name: wire-still;
   }
 }

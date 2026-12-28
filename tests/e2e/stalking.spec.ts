@@ -9,19 +9,22 @@ type Engine = TestWindow['__game']['engine'];
 /** The engine with the parts that are private to the rest of the game. */
 interface Inside extends Pick<Engine, 'renderer' | 'camera' | 'cameraYaw' | 'render' | 'setSim'> {
   swing: { jump(quarters: number): void };
-  kept: Map<number, { group: { position: Point3 } }>;
+  kept: Map<number, { group: { position: Point3; updateMatrixWorld(force: boolean): void; traverse(f: (o: Skin) => void): void } }>;
   player: { group: { position: Point3 } };
 }
-interface Point3 { x: number; y: number; z: number; clone(): Point3; project(c: object): Point3 }
+interface Point3 { x: number; y: number; z: number; clone(): Point3; project(c: object): Point3; applyMatrix4(m: object): Point3 }
+interface Skin { isSkinnedMesh?: true; geometry: { attributes: { position: { count: number } } }; matrixWorld: object; getVertexPosition(i: number, at: Point3): Point3 }
 /** What lies over the picture. The quick item is there as soon as somebody carries food. */
 const CONTROLS = '.vitals .bar, .vitals .clock, .vitals .need, .corner .btn, .pad .btn:not([hidden]), .stick';
 /** The phone that the layout was made for, and the narrowest. */
-const PHONES = [{ width: 915, height: 412, least: { all: 0.65, turn: 0.55 } }, { width: 740, height: 360, least: { all: 0.6, turn: 0.5 } }];
+const PHONES = [{ width: 915, height: 412, least: { all: 0.74, turn: 0.7 } }, { width: 740, height: 360, least: { all: 0.63, turn: 0.57 } }];
 /** Clear of the controls for the right hand, and for the left. */
 interface Share { seen: number; inside: number; clear: [number, number] }
 
 const TURNS = 4;
 const GAMES = 48;
+/** How far a Watcher reaches from the ground to the top of its hood, in metres. The test of `COVERED` holds this against the figure itself. */
+const TALL = 2.3;
 
 /**
  * Plays games without drawing them, and asks the real camera where the Watcher would be on the screen, at every turn. The picture itself
@@ -36,7 +39,7 @@ for (const { width, height, least } of PHONES) test(`a Watcher that is watching 
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Play' }).tap();
-  const seen = await page.evaluate(([turns, games, controls]) => {
+  const seen = await page.evaluate(([turns, games, controls, tall]) => {
     const g = (window as unknown as TestWindow).__game;
     const e = g.engine as unknown as Inside;
     const state = structuredClone(g.sim.state);
@@ -99,7 +102,7 @@ for (const { width, height, least } of PHONES) test(`a Watcher that is watching 
         gaps.push(Math.hypot(k.x - p.x, k.y - p.y));
         const at = e.kept.get(k.id)!.group.position.clone();
         const head = at.clone();
-        head.y += 1.8;
+        head.y += tall;
         const [top, foot] = [head, at].map((v) => v.project(e.camera));
         const x = ((foot!.x + 1) / 2) * W;
         const y0 = ((1 - top!.y) / 2) * H;
@@ -117,7 +120,7 @@ for (const { width, height, least } of PHONES) test(`a Watcher that is watching 
     }
     gaps.sort((x, y) => x - y);
     return { result, boxes: hands.map((b) => b.length), fights, gaps: [0.05, 0.5, 0.95].map((q) => gaps[Math.floor(q * gaps.length)]!) };
-  }, [TURNS, GAMES, CONTROLS] as const);
+  }, [TURNS, GAMES, CONTROLS, TALL] as const);
 
   const share = (list: Share[], of: (r: Share) => number) => list.reduce((n, r) => n + of(r), 0) / list.reduce((n, r) => n + r.seen, 0);
   const percent = (v: number) => `${(v * 100).toFixed(0)}%`;
@@ -141,7 +144,7 @@ for (const { width, height } of PHONES) test(`the Kept know which places the con
   await holdFrames(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Play' }).tap();
-  const places = await page.evaluate((controls) => {
+  const { places, tall } = await page.evaluate(([controls, height]) => {
     const g = (window as unknown as TestWindow).__game;
     const e = g.engine as unknown as Inside;
     e.renderer.render = () => {};
@@ -156,6 +159,15 @@ for (const { width, height } of PHONES) test(`the Kept know which places the con
       return [...document.querySelectorAll(controls)].map((el) => el.getBoundingClientRect());
     });
     const [s, c] = [Math.sin(e.cameraYaw), Math.cos(e.cameraYaw)];
+    // The figure as it stands there now, bent by its bones.
+    const kept = e.kept.get(g.sim.state.kept[0]!.id)!.group;
+    kept.updateMatrixWorld(true);
+    let tall = 0;
+    kept.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const { position } = o.geometry.attributes;
+      for (let i = 0; i < position.count; i++) tall = Math.max(tall, o.getVertexPosition(i, feet.clone()).applyMatrix4(o.matrixWorld).y - kept.position.y);
+    });
     const out: { right: number; up: number; free: boolean }[] = [];
     // On flat ground, as far as the ring reaches.
     for (let right = -9.6; right <= 9.6; right += 0.4) {
@@ -164,7 +176,7 @@ for (const { width, height } of PHONES) test(`the Kept know which places the con
         foot.x = p.x + right * c - up * s;
         foot.z = p.y - right * s - up * c;
         const head = foot.clone();
-        head.y += 1.8;
+        head.y += height;
         const [low, high] = [foot, head].map((v) => v.project(e.camera));
         const x = ((low!.x + 1) / 2) * window.innerWidth;
         const [y0, y1] = [high!, low!].map((v) => ((1 - v.y) / 2) * window.innerHeight);
@@ -172,8 +184,9 @@ for (const { width, height } of PHONES) test(`the Kept know which places the con
         out.push({ right, up, free: inside && !hands.flat().some((b) => x + 13 > b.left && x - 13 < b.right && y1! > b.top && y0! < b.bottom) });
       }
     }
-    return out;
-  }, CONTROLS);
+    return { places: out, tall };
+  }, [CONTROLS, TALL] as const);
+  expect(Math.abs(tall - TALL)).toBeLessThan(0.06);
   const known = (at: { right: number; up: number }) => COVERED.some((c) => at.right > c.from && at.right < c.to && at.up > c.low && at.up < c.high);
   expect(places.filter((at) => !at.free && !known(at))).toEqual([]);
   // And they are not kept out of much that is free. The narrowest screen has the least room, and sets the limits.
