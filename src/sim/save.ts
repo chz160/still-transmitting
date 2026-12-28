@@ -1,3 +1,4 @@
+import { STAGES, TRACES } from '../data/attention.ts';
 import { KEPT } from '../data/enemies.ts';
 import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
@@ -14,7 +15,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,6 +30,11 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   // #23. The island, its map and its landmarks.
   2: (s) => {
     s.known = { region: null, seen: '', found: [] };
+  },
+  // #18. Attention and what the Kept leave behind. The first step decides the stage.
+  3: (s) => {
+    s.attention = { value: 0, stage: 'watch', turned: 0, loud: null, raid: null };
+    s.traces = [];
   },
 };
 
@@ -137,6 +143,8 @@ function isKnown(s: GameState): boolean {
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
     s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
+    s.traces.every((o) => Object.hasOwn(TRACES, o.kind)) &&
+    Object.hasOwn(STAGES, s.attention.stage) &&
     s.known.found.every((id) => Object.hasOwn(PLACES, id)) &&
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
@@ -154,6 +162,8 @@ function fitToMap(s: GameState, id: AreaId): void {
   for (const tile of Object.keys(changes ?? {}).map(Number)) if (!((a.nodeAt[tile] ?? -1) >= 0)) delete changes![tile];
   s.kept = s.kept.filter((k) => k.area !== id);
   s.arrows = s.arrows.filter((o) => o.area !== id);
+  // So does what they have left. There may be a cliff there now.
+  s.traces = s.traces.filter((o) => o.area !== id);
   // On a map of another size the same squares lie elsewhere.
   if (id === 'island' && s.known.seen.length !== Math.ceil(mapWidth(a) ** 2 / 4)) s.known.seen = '';
   const sim = new Sim(s);

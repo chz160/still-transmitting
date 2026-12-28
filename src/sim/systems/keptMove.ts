@@ -276,7 +276,7 @@ export function setOut(sim: Sim, k: Kept, route: Point[], out: Point[]): void {
 }
 
 /** What it would rather not walk through: water, and the light of a fire. */
-function dryCost(sim: Sim, a: Area, k: Kept): (tx: number, ty: number) => number {
+export function dryCost(sim: Sim, a: Area, k: Kept): (tx: number, ty: number) => number {
   const wade = (tx: number, ty: number) => (a.ground[ty * a.w + tx] === G.shallow ? AI.waterCost : 0);
   if (!sim.lamps.length || !fearsLight(sim, k)) return wade;
   return (tx, ty) => wade(tx, ty) + (fireAt(sim, { x: tx + 0.5, y: ty + 0.5 }) ? PACK.lightCost : 0);
@@ -294,7 +294,7 @@ const NUDGES = [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
  * Where in a tile it could stand to get its hands on the target, or null. The target may be in a nook between trees or on a ledge that a
  * route cannot enter, but that an arm can: nobody is safe there. Of a structure, `piece`, it has to reach the side that it stands before.
  */
-function reachFrom(sim: Sim, a: Area, k: Kept, to: Point, far: number, tx: number, ty: number, piece: Structure | null): Point | null {
+export function reachFrom(sim: Sim, a: Area, k: Kept, to: Point, far: number, tx: number, ty: number, piece: Structure | null): Point | null {
   const middle = { x: tx + 0.5, y: ty + 0.5 };
   if ((piece ? gapTo(piece, middle) : Math.hypot(middle.x - to.x, middle.y - to.y)) > far + 0.5) return null;
   const { radius } = KEPT[k.type];

@@ -5,7 +5,7 @@ import { count, excessWithout, packSize } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { repairNeeds } from '../sim/systems/build.ts';
 import { pieceById } from '../sim/systems/structures.ts';
-import type { Stack } from '../sim/types.ts';
+import type { Loot, Stack } from '../sim/types.ts';
 import { nudge } from './craft.ts';
 import { make } from './hud.ts';
 import { icon, itemIcon } from './icons.ts';
@@ -41,14 +41,16 @@ export class BoxPage {
     });
   }
 
-  /** Call once `root` is in the page. */
-  open(sim: Sim, id: number): void {
+  /** Call once `root` is in the page. `taken` is what somebody else has taken out since it was last open. */
+  open(sim: Sim, id: number, taken?: Loot): void {
     this.sim = sim;
     this.id = id;
     this.moved.clear();
     const pic = this.sides.box.querySelector('i')!;
     if (!pic.firstChild) pic.append(make(`<img src="${picture('storage')}" alt="">`));
     for (const side of ['bag', 'box'] as const) this.tell(side, HINTS[side]);
+    // It stays until something is moved, because this is the only time that it is said.
+    if (taken) this.tell('box', `Someone was here. ${taken.n} ${ITEMS[taken.item].name.toLowerCase()} gone`, 'why');
     this.update();
   }
 

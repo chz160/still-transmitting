@@ -273,7 +273,8 @@ export interface Look {
 function model({ kind, stage, damage, open }: Look): Vox {
   const [w, d] = STRUCTURES[kind].size;
   if (stage === 0) return marks(new Vox(w * 10, 5, d * 10));
-  const v = open ? gate(3, true) : MAKERS[kind](stage as Stage);
+  // A box without its lid looks as it did before it had one.
+  const v = open ? (kind === 'storage' ? MAKERS.storage(2) : gate(3, true)) : MAKERS[kind](stage as Stage);
   if (stage < 3) return marks(widened(v, w * 10, d * 10));
   if (damage) wreck(v, damage as 1 | 2 | 3, THIN.has(kind));
   return v;

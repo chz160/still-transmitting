@@ -25,8 +25,10 @@ export const SIGHT = {
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
 
-/** Three looks, from the least to the most urgent. They differ in size and shape, not only in colour. */
+/** Four looks, from the least to the most urgent. They differ in size and shape, not only in colour. */
 export const MARKS = {
+  /** Only a bird. Nobody has to look there. */
+  bird: { ms: 900, size: 18 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },
   /** Something happened there. */
@@ -72,6 +74,14 @@ export const SOUND_CUES = {
   brush: { mark: 'sign' },
   tread: { mark: 'sign' },
   murmur: { mark: 'sign' },
+  snap: { mark: 'sign', far: true },
+  chirp: { mark: 'bird' },
+  flutter: { mark: 'sign', far: true },
+  click: { mark: 'sign', far: true },
+  tones: { mark: 'call', far: true },
+  knock: { mark: 'call', far: true },
+  surge: { mark: 'threat', far: true },
+  hum: { told: 'a glow at the edge of the picture on the side that they will come from' },
   eat: { told: 'the item leaves the hand and its meter fills' },
   warn: { told: 'a message and a label on the need' },
   fizzle: { told: 'a message, and it gets darker' },

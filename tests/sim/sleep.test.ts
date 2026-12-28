@@ -13,6 +13,7 @@ import { attackChance, besiegers, enclosed, sleep, sleepProblem, stageNow } from
 import { removePiece, waterIn } from '../../src/sim/systems/structures.ts';
 import { dayNumber, dayTime, phase, untilDawn } from '../../src/sim/systems/time.ts';
 import type { SimEvent, Structure } from '../../src/sim/types.ts';
+import { atStage } from '../helpers/attention.ts';
 import { bare, camp, FIELD, raise, standAt } from '../helpers/build.ts';
 import { run, until } from '../helpers/inputs.ts';
 
@@ -254,8 +255,10 @@ describe('being attacked at night', () => {
   it('has the chances of the design for every stage, halved behind walls', () => {
     expect(STAGES.map((s) => attackChance(s, false))).toEqual([0, 0.1, 0.35, 0.7]);
     expect(STAGES.map((s) => attackChance(s, true))).toEqual([0, 0.05, 0.175, 0.35]);
-    // Attention (#18) is what changes this line.
-    expect(stageNow(home().sim)).toBe('watch');
+    // Where nobody comes by themselves, nobody comes to a sleeper. What it is in a real game is tested in attention.test.ts.
+    const { sim } = home();
+    atStage(sim, 'raid');
+    expect(stageNow(sim)).toBe('watch');
   });
 
   it('happens that often', () => {

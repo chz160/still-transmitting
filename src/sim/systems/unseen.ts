@@ -1,0 +1,71 @@
+import { KNOCKS, PROBE, TRAIL, type Stage } from '../../data/attention.ts';
+import { LIGHTS, TIME } from '../../data/light.ts';
+import { TICK_RATE } from '../../data/tuning.ts';
+import type { Point } from '../path.ts';
+import type { Sim } from '../sim.ts';
+import type { Structure } from '../types.ts';
+import { homeHere } from './attention.ts';
+import { outside } from './keptErrands.ts';
+import { wreckRange } from './quarry.ts';
+import { gapTo, hurtStructure, middleOf } from './structures.ts';
+import { rob } from './theft.ts';
+import { flagWay, leaveTrace } from './traces.ts';
+
+/** What happened at the base in a night that the player slept through or spent elsewhere. Only its signs are there in the morning. */
+
+/** Whether a fire kept them away from a piece for most of the night that has just ended. */
+function wasLit(sim: Sim, at: Point): boolean {
+  const midnight = sim.state.tick - ((TIME.day - TIME.nightStarts) / 2) * TICK_RATE;
+  return sim.state.structures.some((s) => {
+    if (!s.done || s.area !== sim.state.player.area || (s.burns ?? 0) < midnight || (s.kind !== 'campfire' && s.kind !== 'standingTorch')) return false;
+    const m = middleOf(s);
+    return Math.hypot(m.x - at.x, m.y - at.y) < LIGHTS[s.kind].radius;
+  });
+}
+
+/** Footprints from one place to another, as far as they go. Returns how many there is room for: none in water. */
+function track(sim: Sim, from: Point, to: Point, most: number): number {
+  const route = sim.paths.find(sim.area, from, to, { near: 1, limit: 3000 }) ?? [];
+  let last = from;
+  let n = 0;
+  for (const at of route) {
+    if (n >= most) break;
+    if (Math.hypot(at.x - last.x, at.y - last.y) < TRAIL.step) continue;
+    if (leaveTrace(sim, 'print', at, Math.atan2(at.y - last.y, at.x - last.x))) n++;
+    last = at;
+  }
+  return n;
+}
+
+/** Those who only watch leave nothing. Scouts leave tracks and flags. Those who probe have been at a wall as well, and at a box that they could get to. */
+export function nightVisit(sim: Sim, stage: Stage): void {
+  const home = homeHere(sim);
+  if (stage === 'watch' || !home || sim.area.id !== 'island') return;
+  let from: Point | null = null;
+  for (let i = 0; i < TRAIL.flags; i++) {
+    const at = outside(sim, home);
+    if (at && leaveTrace(sim, 'flag', at, flagWay(sim))) from ??= at;
+  }
+  from ??= outside(sim, home);
+  if (!from) return;
+  // Once round a part of the base, by whatever way there is.
+  let left: number = TRAIL.prints;
+  let here = from;
+  for (let i = 0; i < 5 && left > 0; i++) {
+    const to = outside(sim, home);
+    if (!to) break;
+    left -= track(sim, here, to, left);
+    here = to;
+  }
+  if (stage === 'scout') return;
+  const a = sim.area;
+  const far = wreckRange({ type: 'watcher' });
+  const canReach = (s: Structure) => sim.paths.mayReach(a, here, middleOf(s), { accept: (x, y) => gapTo(s, { x: x + 0.5, y: y + 0.5 }) < far });
+  const near = sim.breakables.filter((s) => KNOCKS.has(s.kind) && s.area === a.id && Math.hypot(s.x - home.x, s.y - home.y) <= home.r + 1 && !wasLit(sim, middleOf(s))).sort((p, q) => gapTo(p, here) - gapTo(q, here));
+  const box = near.find((s) => s.kind === 'storage' && canReach(s) && rob(sim, s));
+  if (box) track(sim, here, middleOf(box), TRAIL.prints);
+  const wall = near.find((s) => s.kind !== 'storage' && s.hp > PROBE.damage * PROBE.unseen * 2 && canReach(s));
+  if (!wall) return;
+  if (!box) track(sim, here, middleOf(wall), TRAIL.prints);
+  hurtStructure(sim, wall, PROBE.damage * PROBE.unseen, 0, 0, true);
+}

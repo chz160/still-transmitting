@@ -41,7 +41,7 @@ export const KEPT: Record<KeptType, KeptDef> = {
 
 /**
  * Who comes to the test island and when, in seconds of the day, so that every type can be met in the open. One Watcher is always about.
- * On the real island, attention decides (#18) and this goes.
+ * On the real island attention decides: see `data/attention.ts`.
  */
 export const VISITS: readonly { at: number; types: readonly KeptType[] }[] = [
   { at: 200, types: ['caller'] },

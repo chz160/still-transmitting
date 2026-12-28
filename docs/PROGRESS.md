@@ -12,7 +12,11 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
-  They come by region and hour (`src/data/regions.ts`) until attention decides (#18). On the test island they come by the clock.
+  On the test island they come by the clock, on the real one by attention.
+- Attention (#18): noise, fires at night and blood make the Kept more interested, quiet and distance less. At dusk and dawn that decides whether they watch, scout the base, probe its
+  walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
+  open, and before a raid a hum and a green glow on the side that they will come from. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
+  A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against five.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
@@ -30,9 +34,8 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   covers on the screen has its mark. By day a Watcher at its post can be seen nearly all the time, also in the thick of the Pinewood.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach:** what needs hide or meat (until #26). At night Breakers leave alone what stands in the light of a
-fire, until raids exist (#21). Nobody attacks sleepers until attention exists (#18), and a night that is slept through brings none of those who come by region
-and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
+**In the simulation and tested, but out of a player's reach:** what needs hide or meat (until #26). Which piece a raid goes for first, and repairs
+during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## What comes next
 The automated player (#16).
@@ -42,11 +45,18 @@ The automated player (#16).
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
-- When #18 brings attention, look at the marks after waking to an attack in a real game. Until then only tests bring attackers.
+- Birds are heard and marked, but only a few specks are seen when they fly up. Animals that fall silent come with #26 (`hushed` in `src/sim/systems/attention.ts`).
+- The sounds of attention are first versions. #20 goes over all sounds.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Did you notice that the Kept got more interested, and could you say why? What told you first?
+- Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where?
+- The raid itself: was it tense or unfair? Did you fight, run or hide, and was the base worth repairing afterwards?
+- Did you see footprints, flags or an open box without looking for them? Did you mind what was taken?
+- The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?
+- Nobody has listened to these yet: birds, a twig, radio clicks, two notes, knocks and the hum. Can the hum be heard on the phone's speaker?
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
 - Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
 - Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?

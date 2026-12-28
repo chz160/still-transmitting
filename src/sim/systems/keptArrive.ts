@@ -24,23 +24,30 @@ export function spawnKept(sim: Sim, type: KeptType, x: number, y: number): Kept 
 }
 
 /** Room for a body on a tile, on dry land, clear of anything built and out of any fire's light. In the middle, because that is where routes run. */
-function room(sim: Sim, x: number, y: number, radius: number): Point | null {
+export function room(sim: Sim, x: number, y: number, radius: number): Point | null {
   const a = sim.area;
   const at = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
   // At its edge, a cliff or trunk beside it may leave the body no room.
   return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && groundAt(a, at.x, at.y) !== G.shallow && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
 }
 
+/** The direction that somebody comes from, in radians, and how far to either side of it. */
+export interface Way {
+  from: number;
+  side: number;
+}
+
 /**
  * Puts a new Kept somewhere out of sight from which it can walk to the player. Returns nothing if there is no such place. Closed walls around the
  * player are no such reason: it comes as far as those.
  */
-export function arrive(sim: Sim, type: KeptType): Kept | null {
+export function arrive(sim: Sim, type: KeptType, way?: Way): Kept | null {
   const p = sim.state.player;
   // Most places that have room can also be walked from. Where so many cannot, the player is somewhere shut off, and looking on would only cost time.
   let failed = 0;
   for (let i = 0; i < 80 && failed < AI.arriveTries; i++) {
-    const ang = sim.rng.range(-Math.PI, Math.PI);
+    // From the side that they were expected on, unless that turns out to be no good.
+    const ang = way && i < 40 && failed < AI.arriveTries / 2 ? way.from + sim.rng.range(-way.side, way.side) : sim.rng.range(-Math.PI, Math.PI);
     const r = sim.rng.range(AI.arriveAt[0], AI.arriveAt[1]);
     const at = room(sim, p.x + Math.cos(ang) * r, p.y + Math.sin(ang) * r, KEPT[type].radius);
     if (!at) continue;
@@ -51,8 +58,8 @@ export function arrive(sim: Sim, type: KeptType): Kept | null {
 }
 
 /** Puts a whole group down out of sight, close together. The first of them decides where. */
-export function arriveTogether(sim: Sim, types: readonly KeptType[], raid = false): Kept[] {
-  const first = arrive(sim, types[0]!);
+export function arriveTogether(sim: Sim, types: readonly KeptType[], raid = false, way?: Way): Kept[] {
+  const first = arrive(sim, types[0]!, way);
   if (!first) return [];
   const all = [first];
   for (const type of types.slice(1)) {

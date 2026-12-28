@@ -5,16 +5,18 @@ import { ITEM_IDS } from '../../src/data/items.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
-import { seal } from '../../src/sim/save.ts';
+import { cloneState, seal } from '../../src/sim/save.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
 import { mapWidth } from '../../src/sim/systems/places.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, camp, clear } from '../helpers/build.ts';
+import { fighter } from '../helpers/fighter.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
+import { evening, untilThen } from '../helpers/night.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes' | 'saveMs', number>;
 
@@ -188,6 +190,37 @@ it.each([
   if (how === 'shut') expect(inside).toBe(0);
   if (how === 'broken open') expect(inside).toBeGreaterThan(RUNS * TICKS);
   if (how === 'changing all the time') expect(changes).toBe((RUNS * TICKS) / 10);
+});
+
+/** What the night really brings, and not a script: the hum, then as large a raid as there can be, on a base with fires and somebody who fights back. */
+it.each([[0, 'fights'], [1, 'fights'], [1, 'runs'], [3, 'runs']] as const)('keeps simulation time per tick inside the budget in a real raid at night on site %i, with fires and a player who %s', (site, how) => {
+  // Everything up to the moment in which they come is not measured.
+  const start = cloneState(untilThen(evening('raid', { site, value: 100, fires: 4, day: 20 }), (s) => s.events.some((e) => e.type === 'raid')).state);
+  let most = 0;
+  let blows = 0;
+  let searches = 0;
+  const lit = start.structures.filter((s) => (s.burns ?? 0) > 0).length;
+  measure(`real raid on site ${site}, player ${how}`, () => {
+    const sim = new Sim(cloneState(start));
+    const find = sim.paths.find.bind(sim.paths);
+    sim.paths.find = (...a) => (searches++, find(...a));
+    const play = how === 'fights' ? fighter(3) : scriptedInputs(3);
+    const p = sim.state.player;
+    return {
+      sim,
+      next: () => ({ ...idleInput(), ...play(sim) }),
+      each: () => {
+        p.hp = 100;
+        Object.assign(p, { needs: { hunger: 100, thirst: 100, warmth: 100 } });
+        most = Math.max(most, sim.state.kept.length);
+        blows += sim.events.filter((e) => e.type === 'pieceHit').length;
+      },
+    };
+  });
+  console.log(`at most ${most} Kept, ${lit} fires, ${blows / RUNS} blows against the base, ${searches / RUNS} path searches`);
+  expect(most).toBe(7);
+  expect(lit).toBeGreaterThanOrEqual(5);
+  expect(blows).toBeGreaterThan(RUNS * 3);
 });
 
 /** Everything on the map has been changed, and on the island everything seen and found. */

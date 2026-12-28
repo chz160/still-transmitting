@@ -1,30 +1,50 @@
+import { BY_DAY, BY_NIGHT, type Party } from '../../data/attention.ts';
 import { VISITORS_LEAVE } from '../../data/enemies.ts';
-import { LEFT_BEHIND, NIGHT_CROWD, NIGHT_VISITS, QUIET_START, REGIONS } from '../../data/regions.ts';
+import { TIME } from '../../data/light.ts';
+import { LEFT_BEHIND, NIGHT_CROWD, QUIET_START, REGIONS } from '../../data/regions.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
+import type { Kept } from '../types.ts';
 import { regionAt } from '../world/area.ts';
+import { homeHere } from './attention.ts';
 import { arriveTogether } from './keptArrive.ts';
-import { dayNumber, dayTime } from './time.ts';
+import { giveErrand } from './keptErrands.ts';
+import { groupOf } from './keptGroup.ts';
+import { stepRaid } from './raid.ts';
+import { dayTime, phase } from './time.ts';
+
+/** Whether the player is so far away that they will not see one of them again. Raiders at the base stay there: nobody gets rid of them by walking off. */
+function isLost(sim: Sim, k: Kept): boolean {
+  const p = sim.state.player;
+  if (k.area !== p.area || Math.hypot(k.x - p.x, k.y - p.y) < LEFT_BEHIND) return false;
+  const home = homeHere(sim);
+  return !(home && groupOf(sim, k)?.raid && Math.hypot(k.x - home.x, k.y - home.y) < home.r + LEFT_BEHIND / 2);
+}
 
 /**
- * Who comes to the player on the island, until attention decides that (#18): by day whoever belongs to the region, after a while without
- * anybody, and more of them after dark. They always come to where the player is, so nobody has to be kept track of elsewhere.
+ * Who comes to the player on the island. What they come for goes by the stage of attention, how often by the region, and who it is while they only
+ * watch as well. They always come to where the player is, so nobody has to be kept track of elsewhere.
  */
 export function stepIslandVisits(sim: Sim): void {
-  const { groups, kept, player: p, visits } = sim.state;
+  const { attention, groups, player: p, visits } = sim.state;
   if (p.area !== 'island' || !visits) return;
-  if (sim.state.tick % TICK_RATE === 0) {
-    sim.state.kept = kept.filter((k) => k.area !== p.area || Math.hypot(k.x - p.x, k.y - p.y) < LEFT_BEHIND);
-  }
+  if (sim.state.tick % TICK_RATE === 0) sim.state.kept = sim.state.kept.filter((k) => !isLost(sim, k));
   const about = sim.state.kept.filter((k) => k.area === p.area && k.mode !== 'down').length;
   const { group, lull } = REGIONS[regionAt(sim.area, p.x, p.y)].kept;
-  visits.lull = about ? 0 : visits.lull + DT;
+  const come = ({ who, errand }: Party) => {
+    const all = arriveTogether(sim, who);
+    if (errand) giveErrand(sim, all, errand);
+  };
+  // Those who only watch come at any hour. The others keep to their plan for the night, and from dusk until then nobody is there: that is a sign too.
+  const planned = attention.stage !== 'watch' && dayTime(sim) >= TIME.duskStarts;
+  visits.lull = about || planned ? 0 : visits.lull + DT;
   if (visits.lull >= lull && sim.seconds > QUIET_START) {
-    arriveTogether(sim, group);
+    come(BY_DAY[attention.stage] ?? { who: group });
     // Also if there was no place for them, so that the search is not repeated in every tick.
     visits.lull = 0;
   }
   const passes = (at: number) => Math.round(dayTime(sim) * TICK_RATE) === at * TICK_RATE;
   if (passes(VISITORS_LEAVE)) for (const g of Object.values(groups)) g.broken = true;
-  for (const v of NIGHT_VISITS) if (passes(v.at) && dayNumber(sim) >= v.from && about < NIGHT_CROWD) arriveTogether(sim, v.types);
+  if (phase(sim) === 'night') for (const v of BY_NIGHT[attention.stage]) if (passes(v.at) && about < NIGHT_CROWD) come(v);
+  stepRaid(sim);
 }

@@ -1,12 +1,15 @@
 import type { Need } from '../../data/needs.ts';
-import { NIGHT_ATTACK, SLEEP, type Stage } from '../../data/sleep.ts';
+import { ATTENTION, type Stage } from '../../data/attention.ts';
+import { NIGHT_ATTACK, SLEEP } from '../../data/sleep.ts';
 import { TIME } from '../../data/light.ts';
 import { KEPT_AI, TICK_RATE } from '../../data/tuning.ts';
 import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, Night, Structure } from '../types.ts';
+import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether } from './keptArrive.ts';
 import { circle } from './keptBrain.ts';
+import { comeFor } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
 import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
 import { dayNumber, phase, untilDawn } from './time.ts';
@@ -14,13 +17,18 @@ import { dayNumber, phase, untilDawn } from './time.ts';
 /** Why the player cannot lie down now, or null. */
 export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
   if (!['dusk', 'night'].includes(phase(sim))) return 'tooEarly';
-  const p = sim.state.player;
+  const { attention: { raid }, player: p } = sim.state;
+  // Nobody sleeps while they are at the walls.
+  if (raid?.group && !raid.over && sim.state.kept.some((k) => k.group === raid.group && k.mode !== 'down')) return 'enemyNear';
   const near = (k: Kept) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
   return sim.state.kept.some(near) ? 'enemyNear' : null;
 }
 
-/** How interested the Kept are now. Attention (#18) replaces this one line. Until then nobody is attacked in their sleep. */
-export const stageNow = (_sim: Sim): Stage => 'watch';
+/** How interested the Kept are now. Where nobody comes by themselves, nobody comes to a sleeper either. After a raid has been beaten the night is quiet. */
+export function stageNow(sim: Sim): Stage {
+  const { attention, visits } = sim.state;
+  return !visits || attention.raid?.over ? 'watch' : attention.stage;
+}
 
 export const attackChance = (stage: Stage, enclosed: boolean): number => NIGHT_ATTACK[stage].chance * (enclosed ? SLEEP.enclosed : 1);
 
@@ -54,6 +62,8 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   if (why) return sim.emit({ type: 'refused', why });
   const s = sim.state;
   const p = s.player;
+  // For a game whose clock was moved by hand. Otherwise the last dusk has long been noticed.
+  turnStage(sim);
   const dawn = s.tick + Math.round(untilDawn(sim) * TICK_RATE);
   const before = household(sim);
   // They come once in a night at most. Otherwise whoever has fought them off could not dare to lie down again.
@@ -75,15 +85,23 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     const ticks = Math.min(TICK_RATE, next - s.tick);
     s.tick += ticks;
     stepStructures(sim);
+    fade(sim, ticks / TICK_RATE);
     const need = passNeeds(sim, ticks / TICK_RATE, true);
     if (p.hp <= enough) hurts = need;
     if (s.tick !== attack) continue;
     const all = arriveTogether(sim, NIGHT_ATTACK[stage].who, stage === 'raid');
     // They have not come to watch. This is also the time that the player has to get ready: the way here, and then the wait before the first charge.
-    for (const k of all) circle(sim, k, KEPT_AI.waitFirst);
+    if (stage === 'raid' && all.length) comeFor(sim, all);
+    else for (const k of all) circle(sim, k, KEPT_AI.waitFirst);
     foe = all[0];
   }
   if (foe) s.woken = dayNumber(sim);
+  // The luck of the night has spoken: whoever is up again before morning is not raided as well.
+  else s.attention.raid = null;
+  if (s.tick >= dawn) {
+    stir(sim, -ATTENTION.sleep);
+    turnStage(sim, true);
+  }
   // Whoever comes by day has not been waiting at the door. What has grown back is there before the player looks.
   if (s.visits) s.visits.lull = 0;
   sim.regrow();

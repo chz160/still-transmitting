@@ -679,6 +679,13 @@ svg {
   border-color: #132024;
   box-shadow: none;
 }
+/* A plain small ring without a point: nothing to turn to. */
+.cues i[data-look='bird'] {
+  background: #dfe8e240;
+  border: 2px solid #eef4e8b0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #13202480;
+}
 .cues i[data-look='threat'] {
   background: #ff5a3c;
 }
@@ -727,6 +734,16 @@ svg {
   margin: -230px;
   border-radius: 50%;
   background: radial-gradient(closest-side, #ff4a3cd9, #ff3b3070 38%, transparent);
+  opacity: 0;
+}
+/* What gathers in the trees before a raid, on the side that it comes from. Swells with the hum, once in four seconds. */
+.gathering {
+  position: absolute;
+  width: 620px;
+  height: 620px;
+  margin: -310px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #7df0c8d9, #3fbf9a80 34%, #2a8f7a30 66%, transparent);
   opacity: 0;
 }
 /* Where one has come to. Below the player and between the thumbs, the only place that is free. */

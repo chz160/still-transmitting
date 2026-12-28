@@ -53,7 +53,7 @@ export function enter(k: Kept, mode: KeptMode, until = 0): void {
   k.plan = 0;
   k.stuck = 0;
   if (mode !== 'drag') k.ward = 0;
-  if (mode !== 'strike' && mode !== 'recover' && mode !== 'wreck') k.prey = 0;
+  if (mode !== 'strike' && mode !== 'recover' && mode !== 'wreck' && mode !== 'probe') k.prey = 0;
 }
 
 export const watchAgain = (sim: Sim, k: Kept) => enter(k, 'watch', sim.rng.range(AI.boldAfter[0], AI.boldAfter[1]));

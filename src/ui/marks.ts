@@ -14,7 +14,7 @@ const FIGURE = { left: 15, top: 46, right: 15, bottom: 26 };
 /** How far aside a mark goes, in radians and in steps of so much, if messages push it in as far as the figure. It still points the right way. */
 const ASIDE = { most: 1.3, step: 0.025 };
 
-const URGENCY: Record<MarkLook, number> = { sign: 0, call: 1, threat: 2 };
+const URGENCY: Record<MarkLook, number> = { bird: -1, sign: 0, call: 1, threat: 2 };
 
 interface Mark {
   el: HTMLElement;

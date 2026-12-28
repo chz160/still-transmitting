@@ -41,7 +41,7 @@ describe('the shape of the state', () => {
   it('is watched closely enough to notice a field that comes, goes or changes, but not a new item', () => {
     const edited = (change: (text: string) => string) => changes(now, JSON.parse(change(JSON.stringify(now))) as Shape);
     expect(edited((t) => t)).toEqual([]);
-    expect(edited((t) => t.replace('"blowAt":"number"', '"blowAt":"number","attention":"number"'))).toEqual(['state.attention was undefined, is "number"']);
+    expect(edited((t) => t.replace('"blowAt":"number"', '"blowAt":"number","fame":"number"'))).toEqual(['state.fame was undefined, is "number"']);
     expect(edited((t) => t.replace('"blowAt":"number",', ''))).toHaveLength(1);
     expect(edited((t) => t.replace('"wear?":"number"', '"wear":"number"'))).not.toEqual([]);
     expect(edited((t) => t.replace('"grudge":"number"', '"grudge":"string"'))).toHaveLength(1);
@@ -76,6 +76,7 @@ describe('older versions', () => {
     expect(state.structures).toEqual(old.structures);
     expect(state.nodes).toEqual(old.nodes);
     expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
+    expect([state.attention, state.traces]).toEqual(v < 4 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null }, []] : [old.attention, old.traces]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);
