@@ -275,11 +275,11 @@ test('a call, the pause page or a turned phone puts nothing down and keeps the p
   expect(await page.evaluate(() => window.__game.placing.tool)).toBeNull();
 });
 
-test('taking down a full box says in one line what has come into the bag, clear of the words at the player', async ({ page }, info) => {
+test('taking down a full box says in one line each what has come into the bag and that the rest is on the ground, clear of the words at the player', async ({ page }, info) => {
   await start(page);
   await page.setViewportSize({ width: 740, height: 360 });
   const items = ['wood', 'stone', 'fibre', 'berries', 'rawMeat', 'cookedMeat', 'torch', 'dirtyWater', 'cleanWater', 'spear', 'stoneAxe', 'bandage', 'herbs', 'arrow', 'stew', 'ration'] as const;
-  for (const wide of [false, true]) {
+  for (const [wide, bag] of [[false, 'nearly full'], [true, 'nearly full'], [false, 'full'], [true, 'full'], [false, 'large']] as const) {
     await page.evaluate((wide) => {
       // Some phones have a wider font than this machine.
       document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
@@ -287,8 +287,8 @@ test('taking down a full box says in one line what has come into the bag, clear 
       window.__game.sim.state.structures = [];
       window.__game.sim.state.drops = [];
     }, wide);
-    // Room for most of it. The rest lies on the ground.
-    await carry(page, ['club', 1]);
+    // Room for most of it, for nothing, or for all of it.
+    await carry(page, ...Array.from({ length: bag === 'full' ? 14 : 1 }, (): [ItemId, number] => [bag === 'large' ? 'satchel' : 'club', 1]));
     await raise(page, 'storage', { rot: 0, box: items.map((item) => ({ item, n: 1 })) });
     await button(page, 'bag').tap();
     await page.locator('[data-tab=build]').tap();
@@ -309,19 +309,23 @@ test('taking down a full box says in one line what has come into the bag, clear 
     });
     await page.mouse.up();
     // Said once more for the picture, because the first may be over before a slow machine has drawn the world.
-    await page.evaluate((text) => {
+    await page.evaluate((texts) => {
       window.blind(false);
       window.__frames(1);
       window.blind(true);
       document.querySelector('.toasts')!.replaceChildren();
-      window.__game.hud.toast(text);
-      for (const a of document.querySelector('.toast')!.getAnimations()) Object.assign(a, { currentTime: 600 }).pause();
-    }, said[0]!.text);
-    await page.screenshot({ path: info.outputPath(`taken-down${wide ? '-wide' : ''}.png`) });
+      for (const text of texts) window.__game.hud.toast(text);
+      for (const el of document.querySelectorAll('.toast')) for (const a of el.getAnimations()) Object.assign(a, { currentTime: 600 }).pause();
+    }, said.slice(0, -1).map((s) => s.text));
+    await page.screenshot({ path: info.outputPath(`taken-down-${bag.replace(' ', '-')}${wide ? '-wide' : ''}.png`) });
     expect(await built(page)).toHaveLength(0);
-    expect(said.map((s) => s.text)).toEqual([expect.stringMatching(/^\+5 Wood and \d+ other things$/), 'Walk up to a piece']);
-    expect(said[0]!.lines).toBe(1);
-    expect(said[0]!.top + 30).toBeLessThan(said[1]!.top);
+    const got = expect.stringMatching(/^\+5 Wood and \d+ other things$/) as unknown;
+    const words = { 'nearly full': [got, 'The rest is on the ground'], full: ['No room: it is all on the ground'], large: [got] }[bag];
+    expect(said.map((s) => s.text), bag).toEqual([...words, 'Walk up to a piece']);
+    // What stands alone may take a second line.
+    if (words.length > 1) expect(said.slice(0, 2).map((s) => s.lines)).toEqual([1, 1]);
+    said.slice(1).forEach((s, i) => expect(said[i]!.top + 10 + said[i]!.lines * 20).toBeLessThan(s.top));
+    expect(await page.evaluate(() => window.__game.sim.state.drops.length > 0)).toBe(bag !== 'large');
     await button(page, 'cancel').tap();
     await frames(page, 20);
   }

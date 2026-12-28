@@ -1736,8 +1736,8 @@ button.tile {
   outline: none;
   border-color: var(--signal);
 }
-/* Old small phones: low under the browser's bar, or so narrow that lines and buttons wrap. The fullest pause page has to fit. */
-@media (max-height: 330px), (max-height: 400px) and (max-width: 660px) {
+/* Low under the browser's bar, also with a notch and a home bar, or old small phones that are so narrow that lines and buttons wrap. The fullest pause page has to fit. */
+@media (max-height: 345px), (max-height: 400px) and (max-width: 660px) {
   .page {
     gap: 6px;
     padding-top: calc(var(--st) + 8px);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KEPT, type KeptType } from '../../src/data/enemies.ts';
 import { TIME } from '../../src/data/light.ts';
 import { REGION_IDS } from '../../src/data/regions.ts';
-import { DODGE, KEPT_AI, PLAYER } from '../../src/data/tuning.ts';
+import { DODGE, KEPT_AI, PLAYER, STAMINA } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { add } from '../../src/sim/pack.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -12,8 +12,10 @@ import { flee, windUp } from '../../src/sim/systems/keptBrain.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { fits, isCovered, offRing } from '../../src/sim/systems/keptMove.ts';
 import { sees } from '../../src/sim/systems/light.ts';
+import { canDodge } from '../../src/sim/systems/player.ts';
 import type { Input, Kept } from '../../src/sim/types.ts';
-import { bare, FIELD, standAt } from '../helpers/build.ts';
+import { heightAt } from '../../src/sim/world/area.ts';
+import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { bout } from '../helpers/fighter.ts';
 import { run, scriptedInputs, until } from '../helpers/inputs.ts';
 
@@ -158,6 +160,22 @@ describe('the controls over the picture', () => {
     }
   });
 
+  // With its hood a Watcher is half a metre taller than was allowed for before #94.
+  it('nor from under the lower edge of the pause button, where only the head would be behind it', () => {
+    let n = 0;
+    for (const view of VIEWS) for (const right of [7, 7.5, 8, 8.5]) {
+      const { sim, k, stare } = posted(right, 3.8, view);
+      const p = sim.state.player;
+      // A slope would lift it, or the opposite.
+      if (heightAt(sim.area, Math.floor(k.x), Math.floor(k.y)) !== heightAt(sim.area, Math.floor(p.x), Math.floor(p.y))) continue;
+      n++;
+      expect(isCovered(sim.area, p, k, view)).toBe(true);
+      expect(until(sim, 30, () => !isCovered(sim.area, p, k, view) && gap(k, { x: k.prevX, y: k.prevY }) < 0.001, stare), `${view}, ${right}`).toBeGreaterThan(0);
+      expect(k.mode).toBe('watch');
+    }
+    expect(n).toBeGreaterThan(3);
+  });
+
   it('and one that is in plain view holds still while it is stared at, as ever', () => {
     let n = 0;
     for (const view of VIEWS) for (const [right, up] of [[8.5, 3], [7.5, 2.5], [3.8, 5.9], [-3.8, 5.9], [-3, -6.4], [3, -6.4]] as const) {
@@ -261,6 +279,159 @@ describe('the sweep of a Breaker', () => {
       const p = sim.state.player;
       until(sim, 2, (s) => s.events.some((e) => e.type === 'keptStrike'), () => (k.t > 0.25 ? { move: away(p, k, (side * Math.PI) / 2, 0.8) } : {}));
       expect(p.hp).toBe(100);
+    }
+  });
+});
+
+describe('a dodge without a direction from the stick', () => {
+  /** Whether a player is hit who presses Dodge at this tick of the wind-up, and nothing else. */
+  const pressed = (sim: Sim, k: Kept, at: number): boolean => {
+    until(sim, 2, (s) => s.events.some((e) => e.type === 'keptStrike'), () => ({ dodge: Math.round(k.t * 30) === at }));
+    return sim.state.player.hp < 100;
+  };
+  const way = (sim: Sim) => {
+    run(sim, 1 / 30, { dodge: true });
+    const { dx, dy } = sim.state.player.dodge!;
+    return { dx, dy };
+  };
+
+  // Before #94 it went straight back whatever was there, and was hit 54 times in 1,000 on the test island.
+  it.each([['test', 400], ['island', 200]] as const)('avoids a sweep wherever one can stand: on the map "%s", at %i places', (area, times) => {
+    const sim = newGame({ seed: 1, area, peaceful: true });
+    const p = sim.state.player;
+    const r = Rng.seeded(5);
+    sim.state.animals.length = 0;
+    let n = 0;
+    let stopped = 0;
+    while (n < times) {
+      const at = { x: r.range(3, sim.area.w - 3), y: r.range(3, sim.area.h - 3) };
+      const [ang, d] = [r.range(0, Math.PI * 2), r.range(1.2, 2.1)];
+      const from = { x: at.x + Math.cos(ang) * d, y: at.y + Math.sin(ang) * d };
+      if (!fits(sim, sim.area, at, PLAYER.radius) || !fits(sim, sim.area, from, KEPT.breaker.radius) || (sim.paths.find(sim.area, from, at)?.length ?? 99) > 3) continue;
+      n++;
+      standAt(sim, at.x, at.y, r.range(0, 6));
+      Object.assign(p, { hp: 100, stamina: 100, dodgeCd: 0, grace: 0 });
+      sim.state.kept.length = 0;
+      const k = Object.assign(spawnKept(sim, 'breaker', from.x, from.y), { mode: 'sweep', until: 0, facing: ang + Math.PI });
+      const start = r.int(8, 24);
+      const back = { ...p };
+      expect(pressed(sim, k, start), `${at.x.toFixed(2)}, ${at.y.toFixed(2)}, from ${ang.toFixed(2)}`).toBe(false);
+      until(sim, 1, () => !p.dodge);
+      if (gap(back, p) < DODGE.room) stopped++;
+    }
+    // And it is a dodge that can be seen, not one on the spot against a trunk.
+    expect(stopped).toBeLessThan(times * 0.02);
+  });
+
+  // The dodges themselves drive somebody into a corner, and there it was hit by a third: 71 of 162 on the two maps.
+  it('avoids every sweep in long fights that are nothing but dodges', () => {
+    let sweeps = 0;
+    for (let seed = 0; seed < 16; seed++) {
+      const r = Rng.seeded(seed + 9);
+      const notices = new Map<number, number>();
+      const play = (sim: Sim) => {
+        const p = sim.state.player;
+        Object.assign(p, { hp: 100, stamina: Math.max(60, p.stamina) });
+        let dodge = false;
+        for (const k of sim.state.kept) {
+          if (k.mode !== 'sweep' && k.mode !== 'strike') notices.delete(k.id);
+          else if (gap(k, p) < 3.6) {
+            if (!notices.has(k.id)) notices.set(k.id, r.range(0.25, 0.45));
+            dodge ||= k.t >= notices.get(k.id)!;
+          }
+        }
+        return { dodge };
+      };
+      bout(seed, seed % 2 ? ['breaker', 'watcher', 'watcher'] : ['breaker'], play, { max: 60, each: (s) => {
+        for (const e of s.events) if (e.type === 'keptStrike' && e.sweep) {
+          sweeps++;
+          expect(e.hit, `seed ${seed}, tick ${s.state.tick}`).toBe(false);
+        }
+      } });
+    }
+    expect(sweeps).toBeGreaterThan(40);
+  });
+
+  it('goes straight away where there is room, and turns no farther than it has to', () => {
+    for (const ang of [0, 1.3, 2.6, 3.9, 5.2]) {
+      const { sim } = field('breaker', 1.6, ang, { mode: 'sweep', until: 0 });
+      const { dx, dy } = way(sim);
+      expect(dx * Math.cos(ang) + dy * Math.sin(ang)).toBeCloseTo(-1, 5);
+    }
+    // Backwards against a wall it would be hit, so along the wall.
+    const { sim, k } = field('breaker', 1.3, 0, { mode: 'sweep', until: 0 });
+    standAt(sim, FIELD.x + 0.5, FIELD.y + 0.5);
+    Object.assign(k, { x: FIELD.x + 1.8, y: FIELD.y + 0.5 });
+    for (let y = -4; y <= 4; y++) raise(sim, 'wall', FIELD.x - 1, FIELD.y + y);
+    const { dx } = way(sim);
+    expect(dx).toBeLessThan(0.1);
+    expect(dx).toBeGreaterThan(-0.95);
+    run(sim, 1);
+    expect(sim.state.player.hp).toBe(100);
+  });
+
+  it('does not end in front of another arm that is up', () => {
+    const { sim, k } = field('breaker', 1.5, 0, { mode: 'sweep', until: 0, t: 0.3 });
+    const p = sim.state.player;
+    // Behind the player, where a dodge from the first would lead.
+    const other = Object.assign(spawnKept(sim, 'watcher', p.x - 3.2, p.y), { mode: 'strike', t: 0.1, facing: 0 });
+    way(sim);
+    run(sim, 0.24);
+    expect(gap(p, other)).toBeGreaterThan(KEPT.watcher.reach + KEPT.watcher.leap + PLAYER.radius);
+    run(sim, 0.7);
+    expect([p.hp, k.mode, other.mode]).toEqual([100, 'recover', expect.not.stringMatching('strike')]);
+  });
+
+  it('takes no part in one with a direction: that goes where the stick says, also into a wall or an enemy', () => {
+    for (const ang of [0, 0.7, Math.PI, 4]) {
+      const { sim } = field('breaker', 1.5, 0, { mode: 'sweep', until: 0 });
+      raise(sim, 'wall', FIELD.x - 2, FIELD.y);
+      run(sim, 1 / 30, { dodge: true, move: { x: Math.cos(ang) * 0.5, y: Math.sin(ang) * 0.5 } });
+      expect(sim.state.player.dodge!.dx).toBeCloseTo(Math.cos(ang), 9);
+      expect(sim.state.player.dodge!.dy).toBeCloseTo(Math.sin(ang), 9);
+    }
+  });
+});
+
+describe('the breath for a dodge', () => {
+  it('is there for as long as a sweep is on its way, whatever the player does until then', () => {
+    // As little as somebody has at whom it is aimed, and every way to use it up.
+    for (const weapon of [null, 'club', 'stoneAxe'] as const) for (const tilt of [0, 1]) {
+      const { sim, k } = field('breaker', 1.5, 0, { mode: 'sweep', until: 0 });
+      const p = sim.state.player;
+      if (weapon) add(p.pack, 14, weapon, 1);
+      Object.assign(p, { weapon, stamina: KEPT.breaker.sweep!.stamina });
+      let least = Infinity;
+      while (k.t < KEPT.breaker.sweep!.windup - 0.1) {
+        run(sim, 1 / 30, { action: true, move: { x: 0, y: tilt } });
+        least = Math.min(least, p.stamina);
+        expect(canDodge(p), `${weapon}, ${tilt}, ${k.t.toFixed(2)} s`).toBe(true);
+      }
+      expect(least).toBeLessThan(2);
+      run(sim, 1 / 30, { action: true, dodge: true });
+      expect(sim.state.player.dodge).not.toBeNull();
+      run(sim, 0.5);
+      expect(p.hp).toBe(100);
+    }
+  });
+
+  it('is not given: the dodge takes all that is left, and without a sweep the last breath can be spent', () => {
+    const { sim, k } = field('breaker', 1.5, 0, { mode: 'sweep', until: 0 });
+    const p = sim.state.player;
+    p.stamina = 5;
+    run(sim, 1 / 30, { dodge: true });
+    expect(p.stamina).toBe(0);
+    run(sim, 0.3);
+    expect(canDodge(p)).toBe(false);
+    Object.assign(p, { stamina: STAMINA.dodge + 30, dodge: null, dodgeCd: 0 });
+    run(sim, 1 / 30, { dodge: true });
+    expect(p.stamina).toBeCloseTo(30, 5);
+    for (const mode of ['strike', 'circle', 'charge'] as const) {
+      Object.assign(p, { stamina: 5, dodge: null, act: null, dodgeCd: 0, x: FIELD.x, y: FIELD.y, hp: 100 });
+      Object.assign(k, { mode, t: 0, until: 9, x: FIELD.x + 1.5, y: FIELD.y });
+      run(sim, 1 / 30);
+      run(sim, 1 / 30, { action: true });
+      expect([p.stamina, canDodge(p)], mode).toEqual([0, false]);
     }
   });
 });

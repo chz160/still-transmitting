@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { wrongWith } from '../../src/bot/check.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
 import { KEPT } from '../../src/data/enemies.ts';
@@ -10,10 +11,11 @@ import { add, count } from '../../src/sim/pack.ts';
 import { lineClear } from '../../src/sim/path.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { hurtAnimal, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { dismantle, materials, repairNeeds, salvage } from '../../src/sim/systems/build.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { recipeState } from '../../src/sim/systems/crafting.ts';
-import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { canHit } from '../../src/sim/systems/keptMove.ts';
 import { isLit } from '../../src/sim/systems/light.ts';
 import { surroundings, warmthTarget } from '../../src/sim/systems/needs.ts';
@@ -287,6 +289,30 @@ describe('someone in the way', () => {
       k.x = X + 1 + KEPT.breaker.radius + 0.05;
       run(sim, 1 / 30);
       expect(s.solid).toBe(true);
+    }
+  });
+
+  // Seen by the automated player as "a deer is inside a wall".
+  it('waits for somebody who has been beaten too, animal or Kept, and closes when they are gone', () => {
+    for (const kind of ['wall', 'gate'] as const) for (const who of ['deer', 'watcher'] as const) {
+      const sim = field();
+      const at = { x: X + 0.5, y: Y + 0.5 };
+      if (who === 'deer') hurtAnimal(sim, spawnAnimal(sim, 'deer', at.x, at.y), 999, 0, 0);
+      else hurtKept(sim, spawnKept(sim, 'watcher', at.x, at.y), 999, 0, 0);
+      const bodies = () => [...sim.state.animals, ...sim.state.kept].filter((o) => o.mode === 'down');
+      expect(bodies()).toHaveLength(1);
+      const s = raise(sim, kind, X, Y);
+      let waited = 0;
+      until(sim, 30, () => {
+        if (bodies().length) waited++;
+        expect([s.done, s.solid && bodies().length > 0], `${kind}, ${who}`).toEqual([true, false]);
+        expect(wrongWith(sim)).toBeNull();
+        return s.solid;
+      });
+      expect(waited).toBeGreaterThan(30);
+      expect(s.solid).toBe(true);
+      // What the deer gave does not lie under it.
+      for (const d of sim.state.drops) expect(kind === 'gate' || gapTo(s, d) > 0).toBe(true);
     }
   });
 
@@ -736,6 +762,20 @@ describe('storage', () => {
     expect([...p.pack, ...sim.state.drops].find((o) => o.item === 'torch')!.wear).toBe(12);
     // Everything lies where it can be reached.
     for (const d of sim.state.drops) expect(canStand(sim, sim.area, d.x, d.y, 0.1, heightAt(sim.area, X, Y))).toBe(true);
+  });
+
+  it('says once that something had to stay on the ground, and only then', () => {
+    for (const [free, said] of [[0, 1], [2, 1], [14, 0]] as const) {
+      const sim = field();
+      const p = sim.state.player;
+      p.pack = Array.from({ length: 14 - free }, () => ({ item: 'club', n: 1 }));
+      const s = raise(sim, 'storage', X, Y);
+      s.box = [{ item: 'stone', n: 20 }, { item: 'fibre', n: 20 }, { item: 'berries', n: 3 }];
+      send(sim, { type: 'dismantle', id: s.id });
+      expect(sim.events.filter((e) => e.type === 'spilled'), `${free} free`).toHaveLength(said);
+      expect(sim.state.drops.length > 0).toBe(said > 0);
+      expect(sim.events.some((e) => e.type === 'pickup')).toBe(free > 0);
+    }
   });
 
   it('gives back the wood, water and meat that is in other pieces', () => {

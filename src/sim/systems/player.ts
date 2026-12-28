@@ -16,7 +16,7 @@ import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
 import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
 import { collect, spill } from './drops.ts';
-import { incoming, isAnimal, type Foe } from './foes.ts';
+import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
@@ -60,36 +60,36 @@ export function stepPlayer(sim: Sim, input: Input): void {
   if (p.act?.kind !== 'attack' || p.act.done || weaponStats(p.act.weapon).ranged) p.aim = aimAt(pickTarget(sim));
 }
 
-export function spend(p: Player, stamina: number): void {
-  p.stamina = Math.max(0, p.stamina - stamina);
+/** Takes stamina for anything but a dodge. While a blow is on its way that only a dodge avoids, the last breath is kept for that. */
+function spend(sim: Sim, p: Player, stamina: number): void {
+  const least = sim.state.kept.some((k) => k.mode === 'sweep' && k.area === p.area) ? Math.min(p.stamina, STAMINA.breath) : 0;
+  p.stamina = Math.max(least, p.stamina - stamina);
   p.rest = 0;
 }
 
 /** Whether a press of Dodge would do anything. The button uses this too, so that it never asks for a dodge that would be ignored. */
 export function canDodge(p: Player): boolean {
-  return !p.defeated && !p.dodge && p.dodgeCd <= 0 && p.stamina >= 1;
+  return !p.defeated && !p.dodge && p.dodgeCd <= 0 && p.stamina >= STAMINA.breath;
 }
 
 function startDodge(sim: Sim, input: Input): void {
   const p = sim.state.player;
   if (!canDodge(p)) return;
   const len = Math.hypot(input.move.x, input.move.y);
-  // With no direction held, hop straight away from a raised arm, out of the way of a charge, or else backwards.
-  const back = incoming(sim) ?? p.facing;
-  const dx = len > 0.2 ? input.move.x / len : -Math.cos(back);
-  const dy = len > 0.2 ? input.move.y / len : -Math.sin(back);
+  const own = len > 0.2 ? null : dodgeWay(sim);
+  const dx = own === null ? input.move.x / len : Math.cos(own);
+  const dy = own === null ? input.move.y / len : Math.sin(own);
   p.act = null;
   p.dodge = { t: 0, dx, dy };
   p.dodgeCd = DODGE.cooldown;
-  spend(p, STAMINA.dodge);
+  p.stamina = Math.max(0, p.stamina - STAMINA.dodge);
+  p.rest = 0;
   sim.emit({ type: 'dodge', x: p.x, y: p.y });
 }
 
 function stepDodge(sim: Sim, p: Player): void {
   const d = p.dodge!;
-  // The dodge does not last a whole number of ticks, so the last one covers only what is left.
-  const step = (DODGE.distance / DODGE.time) * Math.min(DT, DODGE.time - d.t);
-  moveBody(sim, getArea(p.area), p, d.dx * step, d.dy * step, PLAYER.radius);
+  rollStep(sim, p, d.dx, d.dy, d.t);
   p.noise = PLAYER.noise.walk;
   d.t += DT;
   if (d.t >= DODGE.time) {
@@ -111,7 +111,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
     } else if (tilt >= PLAYER.runTilt && p.stamina > 0) {
       speed = PLAYER.runSpeed;
       noise = PLAYER.noise.run;
-      spend(p, STAMINA.run * DT);
+      spend(sim, p, STAMINA.run * DT);
     } else {
       speed = PLAYER.walkSpeed;
       noise = PLAYER.noise.walk;
@@ -207,7 +207,7 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       // A blow at one that is down is no fight. It may go on until it lands.
       p.striking = t.foe.mode !== 'down';
       p.aim = aimAt(t);
-      spend(p, STAMINA.attack);
+      spend(sim, p, STAMINA.attack);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       return w.ranged ? null : t.foe;
     }
@@ -217,7 +217,7 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'chop':
     case 'mine':
       p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * slow, done: false, node: t.node };
-      spend(p, STAMINA.chop);
+      spend(sim, p, STAMINA.chop);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       break;
     case 'gather':

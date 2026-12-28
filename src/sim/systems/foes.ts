@@ -1,8 +1,10 @@
 import { ANIMALS } from '../../data/animals.ts';
-import { COMBAT, DODGE, PLAYER } from '../../data/tuning.ts';
-import { moveBody } from '../move.ts';
+import { KEPT } from '../../data/enemies.ts';
+import { COMBAT, DODGE, DT, KEPT_AI, PLAYER } from '../../data/tuning.ts';
+import { angleDiff, moveBody } from '../move.ts';
+import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Animal, Kept } from '../types.ts';
+import type { Animal, Body, Kept } from '../types.ts';
 import { sees } from './light.ts';
 
 /** Whoever the player can hit. */
@@ -41,6 +43,61 @@ export const mustDodge = (sim: Sim): boolean => {
   const p = sim.state.player;
   return sim.state.kept.some((k) => k.mode === 'sweep' && k.area === p.area && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange && sees(sim, k));
 };
+
+/** Carries a body along for one tick of a dodge that has lasted `t` seconds. It does not last a whole number of ticks, so the last one covers only what is left. */
+export function rollStep(sim: Sim, b: Body, dx: number, dy: number, t: number): void {
+  const step = (DODGE.distance / DODGE.time) * Math.min(DT, DODGE.time - t);
+  moveBody(sim, sim.area, b, dx * step, dy * step, PLAYER.radius);
+}
+
+/** Where a dodge at an angle would end. */
+function landing(sim: Sim, ang: number): Point {
+  const b = { ...sim.state.player };
+  for (let t = 0; t < DODGE.time; t += DT) rollStep(sim, b, Math.cos(ang), Math.sin(ang), t);
+  return b;
+}
+
+/** How far short a place falls of being out of the way of a raised arm, in metres. 0 if it is. */
+function within(k: Kept, at: Point): number {
+  const { reach, leap, windup } = KEPT[k.type];
+  const sweeps = k.mode === 'sweep';
+  // A sweep loses whoever rolls, and the other blow keeps its line from half way on. Then it is as good to be past it.
+  const past = (sweeps || k.t >= windup / 2) && Math.abs(angleDiff(Math.atan2(at.y - k.y, at.x - k.x), k.facing)) > KEPT_AI.strikeArc / 2 + DODGE.aside;
+  const far = (sweeps ? KEPT[k.type].sweep!.reach : reach + leap) + PLAYER.radius;
+  return past ? 0 : Math.max(0, far - Math.hypot(at.x - k.x, at.y - k.y));
+}
+
+/**
+ * Which way a dodge without a direction goes: straight away from a raised arm, out of the line of a charge, or else backwards. If a ledge, a trunk or
+ * water would stop it short there, or another arm is up on that side, it turns aside, and no farther than it has to.
+ */
+export function dodgeWay(sim: Sim): number {
+  const p = sim.state.player;
+  const back = (incoming(sim) ?? p.facing) + Math.PI;
+  const arms = sim.state.kept.filter((k) => k.area === p.area && (k.mode === 'strike' || k.mode === 'sweep') && !k.prey);
+  const charge = arms.length ? undefined : sim.state.animals.find((an) => an.area === p.area && offLine(an, sim) !== null);
+  let best = back;
+  let least = { hit: Infinity, short: Infinity };
+  for (let i = 0; i < DODGE.turns * 2; i++) {
+    // Straight, then a little to the one side and to the other, then more.
+    const ang = back + (((i % 2 ? 1 : -1) * Math.ceil(i / 2)) / DODGE.turns) * Math.PI;
+    const at = landing(sim, ang);
+    const hit = charge ? inLine(charge, at) : Math.max(0, ...arms.map((k) => within(k, at)));
+    const short = Math.max(0, DODGE.room - Math.hypot(at.x - p.x, at.y - p.y));
+    if (hit > least.hit || (hit === least.hit && short >= least.short)) continue;
+    best = ang;
+    least = { hit, short };
+    if (!hit && !short) break;
+  }
+  return best;
+}
+
+/** How far a place still is inside the line that a charge comes along. */
+function inLine(an: Animal, at: Point): number {
+  const { fights, radius } = ANIMALS[an.kind];
+  const aside = (at.y - an.y) * Math.cos(an.facing) - (at.x - an.x) * Math.sin(an.facing);
+  return Math.max(0, radius + PLAYER.radius + fights!.touch - Math.abs(aside));
+}
 
 /** On which side of a charge the player is best off, or null if none is coming at them. Only once it has chosen its line: before that it turns with them. */
 function offLine(an: Animal, sim: Sim): 1 | -1 | null {

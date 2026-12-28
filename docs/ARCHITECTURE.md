@@ -97,7 +97,7 @@ bot ───────────────┘                            
 - **Animals** (`systems/animals.ts`, numbers in `data/animals.ts`) are plain records in `state.animals`, and those that are to come back wait in `state.gone`. Only
   those within 38 m of the player do anything. They need no routes, because nobody has to get anywhere, only away: `pickWay` tries sixteen directions. Their modes have the names
   of the Kept's where they mean the same (`strike`, `recover`, `down`), so aiming, the lit buttons and the health bar work for a `Foe` (`systems/foes.ts`), whichever it is. `incoming`
-  there is the one answer to whether something is about to hit the player and which way a dodge goes. `populate` has its own dice, and is not called for `peaceful` games and the test
+  there is the one answer to whether something is about to hit the player, and `dodgeWay` to where a dodge without the stick goes: it tries the ways out with the same steps as the dodge itself. `populate` has its own dice, and is not called for `peaceful` games and the test
   map; tests put animals there with `spawnAnimal`. `audio/animalSigns.ts` finds the sounds of those that feed. The figures are in `render/models/animals.ts`, their poses in `render/animals.ts`.
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
