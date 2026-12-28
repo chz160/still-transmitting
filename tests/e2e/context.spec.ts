@@ -1,7 +1,7 @@
 import { expect as base, test, type Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
 import type { NodeKind } from '../../src/data/nodes.ts';
-import type { Kept } from '../../src/sim/types.ts';
+import type { Animal, Kept } from '../../src/sim/types.ts';
 import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 // Drawing in software can take seconds a frame on CI. Nothing here waits for real time: every frame is asked for.
@@ -277,6 +277,43 @@ test('a loose item is ringed, also behind a tree', async ({ page }) => {
     expect(ring.bright, `hidden: ${hidden}`).toBeGreaterThan(60);
     expect(ring.far, `hidden: ${hidden}`).toBe(0);
   }
+});
+
+test('at a pool with a bow in hand the button draws water, and shoots when the player turns to the deer', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const a = sim.area;
+    const p = sim.state.player;
+    sim.state.nodes = { test: Object.fromEntries(a.nodes.map((n) => [n.tile, { back: 1e9 }])) };
+    // On the bank, with the water to the west and ground to the east over which an arrow gets.
+    const i = a.fresh.findIndex((f, t) => f === 1 && [1, 2, 3, 4, 5].every((d) => !a.fresh[t + d] && Math.abs(a.height[t + d]! - a.height[t + 1]!) < 2) && a.height[t + 1]! - a.height[t]! < 2);
+    if (i < 0) throw new Error('no bank');
+    const [x, y] = [(i % a.w) + 1.4, Math.floor(i / a.w) + 0.5];
+    p.pack = [{ item: 'bow', n: 1 }, { item: 'arrow', n: 5 }];
+    p.weapon = 'bow';
+    Object.assign(p, { x, y, prevX: x, prevY: y, facing: Math.PI, act: null, aim: null });
+    window.__in.engine.focus.set(x, a.height[i + 1]! / 2 + 0.7, y);
+    const deer: Animal = {
+      id: sim.id(), area: a.id, x: x + 4, y, prevX: x + 4, prevY: y, facing: 0, vx: 0, vy: 0, kind: 'deer', hp: 50, mode: 'feed', t: 0, until: 999, home: { x: x + 4, y }, from: null, fright: 'player',
+      way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, spares: 0, struck: false,
+    };
+    sim.state.animals = [deer];
+    window.__tick(3);
+  });
+  expect((await face(page)).verb).toBe('fill');
+  const up = await press(page);
+  await page.evaluate(() => window.__tick(30));
+  await up();
+  expect(await page.evaluate(() => window.__game.sim.state.player.pack.map((s) => [s.item, s.n]))).toEqual([['bow', 1], ['arrow', 5], ['dirtyWater', 1]]);
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    sim.state.player.facing = 0;
+    // It may have looked up at the sound.
+    Object.assign(sim.state.animals[0]!, { mode: 'feed', t: 0, until: 999 });
+    window.__tick(3);
+  });
+  expect(await face(page)).toMatchObject({ verb: 'attack', off: false });
 });
 
 test('an enemy stands in red brackets, also behind the player', async ({ page }) => {
