@@ -335,7 +335,8 @@ class Game {
       if (trouble) this.hud.toast(NOT_SAVED[trouble][0]);
     } else if (this.pages.name === 'pause') this.pages.note(this.pauseNote());
     // The news of the night leaves no room for all of it.
-    else if (this.pages.name === 'woke' || this.pages.name === 'captured') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
+    else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
+    else if (this.pages.name === 'captured') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}.` : '');
     else return;
     this.said = trouble;
   }

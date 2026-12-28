@@ -92,7 +92,8 @@ for (const [need, title] of [['thirst', 'You died of thirst'], ['hunger', 'You s
     await page.evaluate((need) => {
       const { sim } = window.__game;
       const p = sim.state.player;
-      Object.assign(p, { hp: 0.01 });
+      // Only the second defeat is the end.
+      Object.assign(p, { hp: 0.01, captured: true });
       // The cold only stays at nothing in the middle of the night, in water.
       sim.state.tick = 340 * 30;
       const { ground, w, nodeAt } = sim.area;

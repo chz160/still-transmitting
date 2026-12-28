@@ -13,7 +13,7 @@ const FALLS: Record<Cause, string> = {
 export const capturedPage = (cause: Cause) => `
   <section class="page solid captured">
     <h2>Taken alive</h2>
-    <p>${FALLS[cause]} Half a day later you wake in a cell, deep in a cave. Your pack is gone, but it cannot be far.</p>
-    <p class="dim">The guards are blind, but they hear steps. Push the stick only a little to walk quietly. Next time you fall, it is over.</p>
+    <p>${FALLS[cause]} Half a day later you wake in a cell in a cave. Your pack cannot be far.</p>
+    <p class="dim">The guards are blind but hear steps. Push the stick only a little to walk quietly. Fall again, and it is over.</p>
     <button class="go" data-act="up">Get up</button>
   </section>`;

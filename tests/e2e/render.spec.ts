@@ -388,7 +388,8 @@ test('trying again starts on finished ground', async ({ page }) => {
     const { player, kept } = g.sim.state;
     window.advance(1, 16);
     const ground = g.engine.terrain.chunks.size;
-    player.hp = 3;
+    // The last defeat. The first one leads somewhere else.
+    Object.assign(player, { hp: 3, captured: true });
     Object.assign(kept[0]!, { x: player.x + 1.2, y: player.y, prevX: player.x + 1.2, prevY: player.y, mode: 'charge', t: 0, until: 9 });
     for (let i = 0; i < 60 && player.hp > 0; i++) window.advance(1, 100);
     return { ground, hp: player.hp };
