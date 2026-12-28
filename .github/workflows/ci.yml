@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
-# The repository variable CI_RUNNER says where all jobs run: `still-transmitting` is Noah's own machine (ci/runner), and without it they run at GitHub.
+# The repository variable CI_RUNNER says where all jobs run: a label of our own runners, such as `self-hosted`. Without it they run at GitHub.
 jobs:
   static:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -59,8 +59,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      # Our own runners have the browser and its libraries already, and may not install any.
-      - run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
+      # The libraries of the browser need sudo. The runners of ci/runner have none, but have the libraries.
+      - run: npx playwright install $(sudo -n true 2>/dev/null && echo --with-deps) chromium
       - run: npm run build:preview
       - run: npm run budgets
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
