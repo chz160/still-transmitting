@@ -24,6 +24,8 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
+- Backup, if the player wants it: "Backup" on the pause page makes a recovery code and keeps a second copy on the internet, which renews itself after sleep and on a pause.
+  "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the game is as before.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -42,6 +44,7 @@ The automated player (#16).
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- The backup's pages have only been tried in Chromium with a keyboard that was thought of, not a real one.
 - When #18 brings attention, look at the marks after waking to an attack in a real game. Until then only tests bring attackers.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
@@ -70,6 +73,8 @@ The automated player (#16).
 - With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
   health. Is that a fair price, or should it fail more often?
 - After a phone call, or closing the browser and coming back: is everything as you left it?
+- Backup: did you find it, and is it clear what the code is for? Can you copy it, and also mark it with a long press? Type it in on another phone or in another browser: does the
+  keyboard leave the field and the buttons free, and does the long press for "Paste" work?
 - Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance?
 
 ## How to work here
@@ -77,4 +82,5 @@ The automated player (#16).
   agent check the exact result, then merge the pull requests in that order with merge commits.
 - Browser tests must pass at about one frame a second: hold and step frames (`tests/helpers/page.ts`) rather than wait for real time.
 - The built site is embedded in the Worker (`scripts/embed-site.mjs`), because uploading static assets failed from the build environment.
-- After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`.
+- After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`,
+  and `BASE_URL=… npm run check:backup` for the backup. It ends by using up the requests of a minute, so wait that long before trying the backup by hand.

@@ -1492,6 +1492,78 @@ button.tile {
   display: flex;
   gap: 12px;
 }
+/* Backup */
+.page.backup {
+  gap: 10px;
+}
+.backup p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+.backup .go {
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: 18px;
+}
+.backup .go:disabled {
+  opacity: 0.45;
+}
+.backup .row {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+/* Keeps its place while it is empty, so that nothing moves away from under a finger when it has something to say. */
+.backup .say {
+  min-height: 1.45em;
+  color: #f2dc9a;
+}
+.code,
+.backup input {
+  font: 700 21px/1.3 ui-monospace, 'Roboto Mono', Menlo, monospace;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: auto;
+}
+.code {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #ffffff14;
+}
+.backup ::selection {
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+/* On a phone that lies on its side, a keyboard leaves about 150 px. Field, buttons and the first line below them have to be in there. */
+.page.typing {
+  align-content: start;
+  padding-top: calc(var(--st) + 10px);
+  gap: 8px;
+}
+.typing h2 {
+  font-size: 20px;
+}
+.backup.typing form {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+.typing input {
+  flex: 0 1 26em;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff14;
+  color: inherit;
+  text-transform: uppercase;
+}
+.typing input:focus {
+  outline: none;
+  border-color: var(--signal);
+}
 .turn {
   z-index: 50;
 }

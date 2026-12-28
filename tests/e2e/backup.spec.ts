@@ -1,0 +1,406 @@
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
+import type { SimEvent } from '../../src/sim/types.ts';
+import { pack } from '../../src/platform/backupBody.ts';
+import { backupServer, type BackupServer } from '../helpers/backupServer.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+
+declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null } }; __said: string[] };
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const heading = (page: Page, name: string) => page.getByRole('heading', { name });
+const said = (page: Page) => page.getByRole('status');
+const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
+const tick = (page: Page) => page.evaluate(() => window.__game.sim.state.tick);
+const frames = (page: Page, n: number) => page.evaluate((n) => window.__frames(n), n);
+const pause = (page: Page) => page.evaluate(() => window.__game.pause());
+
+/** The server's own code answers for the address. `way` may stand in front of it. */
+interface Net {
+  server: BackupServer;
+  asked: number;
+  way: ((route: Route, go: () => Promise<void>) => Promise<unknown>) | null;
+}
+
+async function connect(page: Page, net: Net): Promise<void> {
+  await page.route('**/api/backup', async (route) => {
+    net.asked++;
+    const q = route.request();
+    const go = async () => {
+      const r = await net.server.call({ method: q.method(), headers: await q.allHeaders(), body: q.postDataBuffer() as Uint8Array<ArrayBuffer> | null });
+      await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
+    };
+    // The page may be gone by the time that a slow answer comes.
+    await (net.way ? net.way(route, go) : go()).catch(() => {});
+  });
+}
+const net = (): Net => ({ server: backupServer(), asked: 0, way: null });
+
+/** Nothing is drawn, and the test says when a frame happens. */
+async function open(page: Page, n: Net): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await countGl(page, false);
+  await holdFrames(page);
+  await connect(page, n);
+  await page.goto('/');
+  return errors;
+}
+
+/** Starts a quiet game, and pauses it. */
+async function start(page: Page, n: Net): Promise<string[]> {
+  const errors = await open(page, n);
+  await button(page, 'Play').tap();
+  await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+  await frames(page, 5);
+  await pause(page);
+  await expect(heading(page, 'Paused')).toBeVisible();
+  return errors;
+}
+
+/** Turns the backup on from the pause page, and gives the code as it is shown. */
+async function turnOn(page: Page): Promise<string> {
+  await button(page, 'Backup').tap();
+  await button(page, 'Turn on').tap();
+  await expect(page.locator('.code')).toBeVisible();
+  return (await page.locator('.code').textContent())!;
+}
+
+const another = async (context: BrowserContext, n: Net) => {
+  const { origin } = new URL(context.pages()[0]!.url());
+  const other = await context.browser()!.newContext({
+    baseURL: origin, viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: 'map', value: 'test' }] }] },
+  });
+  const page = await other.newPage();
+  await open(page, n);
+  return page;
+};
+
+test('a game goes to another phone by its code, and the one that was there can be brought back', async ({ page, context }) => {
+  const n = net();
+  await start(page, n);
+  await page.evaluate(() => {
+    window.__game.sim.state.player.hp = 47;
+    window.__game.sim.state.tick = 480 * 30 * 3;
+  });
+  const code = await turnOn(page);
+  expect(code).toMatch(/^([2-9A-HJKMNP-Z]{4}-){5}[2-9A-HJKMNP-Z]{4}$/);
+  const copied = await state(page);
+  expect(JSON.stringify(n.server.rows().map((r) => r.code_hash))).not.toContain(code.replaceAll('-', ''));
+
+  // A phone that has never seen the game.
+  const other = await another(context, n);
+  await button(other, 'Load a backup').tap();
+  await other.getByLabel('Type your recovery code').fill(` ${code.toLowerCase().replaceAll('-', ' ')} `);
+  await other.keyboard.press('Enter');
+  await expect(heading(other, 'Load this game?')).toBeVisible();
+  await button(other, 'Load it').tap();
+  await expect(heading(other, 'Paused')).toBeVisible();
+  await expect(other.getByText(/^Day 4/).last()).toBeVisible();
+  expect(await state(other)).toBe(copied);
+  // It is on this phone from now on, without any connection.
+  await expect.poll(() => other.evaluate(() => window.__game.saves.trouble)).toBeNull();
+  const { sum } = n.server.rows()[0]!;
+  await button(other, 'Continue').tap();
+  await frames(other, 5);
+  await pause(other);
+  const went = await state(other);
+  // From here on, this phone renews the copy.
+  await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(sum);
+  await other.reload();
+  await expect(heading(other, 'Paused')).toBeVisible();
+  expect(await state(other)).toBe(went);
+
+  // The first phone starts something new, and then wants the copy back.
+  await button(page, 'Back').tap();
+  await button(page, 'New game').tap();
+  await button(page, 'Start over').tap();
+  await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+  await frames(page, 5);
+  await pause(page);
+  const fresh = await state(page);
+  await button(page, 'Backup').tap();
+  await expect(said(page)).toContainText('another game');
+  await button(page, 'Load a game').tap();
+  await button(page, 'Load').tap();
+  await expect(page.getByText('Your present game (Day 1')).toBeVisible();
+  // Asked first, and nothing has happened yet.
+  await button(page, 'Cancel').tap();
+  expect(await state(page)).toBe(fresh);
+  await button(page, 'Load').tap();
+  await button(page, 'Load it').tap();
+  await expect(heading(page, 'Paused')).toBeVisible();
+  expect(await state(page)).toBe(went);
+
+  // Still there after the page was closed.
+  await expect.poll(async () => {
+    await page.reload();
+    await expect(heading(page, 'Paused')).toBeVisible();
+    return state(page);
+  }).toBe(went);
+  await button(page, 'Backup').tap();
+  await button(page, 'Load a game').tap();
+  await button(page, 'Back to the game from before: Day 1, daytime').tap();
+  await button(page, 'Load it').tap();
+  await expect(heading(page, 'Paused')).toBeVisible();
+  expect(await state(page)).toBe(fresh);
+  await other.context().close();
+});
+
+test('once it is on, the copy is renewed by itself: on a pause and after sleep', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  const first = n.server.rows()[0]!.sum;
+  await button(page, 'Back').tap();
+  await button(page, 'Resume').tap();
+  await frames(page, 10);
+  expect(n.asked).toBe(1);
+  await pause(page);
+  await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(first);
+
+  // Five minutes later.
+  const second = n.server.rows()[0]!.sum;
+  await page.evaluate(() => {
+    const key = 'still-transmitting/test/backup';
+    localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(localStorage.getItem(key)!) as object), tried: Date.now() - 301_000 }));
+  });
+  await button(page, 'Resume').tap();
+  await frames(page, 10);
+  await page.evaluate(() => window.__game.react([{ type: 'woke', by: 'dawn', night: { fires: 0, meat: 0, hares: 0, water: 0 } } as Partial<SimEvent>]));
+  await expect(button(page, 'Get up')).toBeVisible();
+  await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(second);
+  expect(n.server.rows()).toHaveLength(1);
+});
+
+/** What may be wrong with the API. The game must not care. */
+const WAYS: [string, Net['way']][] = [
+  ['fails', (route) => route.fulfill({ status: 500, body: 'Internal error at line 3' })],
+  ['cannot be reached', (route) => route.abort('connectionrefused')],
+  ['never answers', () => new Promise(() => {})],
+  ['answers nonsense', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Welcome to our hotel</h1>' })],
+];
+for (const [what, way] of WAYS) {
+  test(`the game is played, saved and opened as ever when the API ${what}`, async ({ page }) => {
+    const n = net();
+    const errors = await start(page, n);
+    await turnOn(page);
+    await button(page, 'Back').tap();
+    n.way = way;
+    // Messages go by in seconds, so they are written down.
+    await page.evaluate(() => {
+      window.__said = [];
+      window.__game.hud.toast = (text) => void window.__said.push(text);
+    });
+
+    await button(page, 'Resume').tap();
+    const before = await tick(page);
+    await frames(page, 30);
+    // The request goes out with the night, and the player goes on at once.
+    await page.evaluate(() => window.__game.react([{ type: 'woke', by: 'dawn', night: { fires: 0, meat: 0, hares: 0, water: 0 } } as Partial<SimEvent>]));
+    await expect.poll(() => n.asked).toBe(2);
+    await button(page, 'Get up').tap();
+    if (what !== 'never answers') await expect.poll(() => page.evaluate(() => localStorage.getItem('still-transmitting/test/backup'))).toContain('"failed":"away"');
+    await frames(page, 30);
+    expect(await tick(page)).toBeGreaterThan(before + 40);
+    // Not a word about it in play.
+    expect(await page.evaluate(() => window.__said)).toEqual([]);
+    await expect(page.getByText(/backup|copy/i).filter({ visible: true })).toHaveCount(0);
+    expect(await page.evaluate(() => window.__game.saves.trouble)).toBeNull();
+
+    await pause(page);
+    const at = await state(page);
+    await button(page, 'Backup').tap();
+    if (what === 'never answers') {
+      // There is a way out while it waits.
+      await button(page, 'Back up now').tap();
+      await expect(said(page)).toHaveText('One moment…');
+    } else {
+      await expect(said(page)).toContainText('cannot be reached right now');
+      await button(page, 'Back up now').tap();
+      await expect(said(page)).toHaveText('The backup cannot be reached right now. Try again later. Your game is safe on this phone.');
+      await button(page, 'Load a game').tap();
+      await button(page, 'Load').tap();
+      await expect(said(page)).toHaveText('The backup cannot be reached right now. Try again later.');
+      await button(page, 'Back').tap();
+    }
+    await button(page, 'Back').tap();
+    await expect(heading(page, 'Paused')).toBeVisible();
+    expect(await state(page)).toBe(at);
+
+    await page.reload();
+    await expect(heading(page, 'Paused')).toBeVisible();
+    expect(await state(page)).toBe(at);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('without any connection the game goes on, and the page for the backup says so', async ({ page, context }) => {
+  const n = net();
+  const errors = await start(page, n);
+  // Past the stand-in for the server, to the browser's own answer.
+  await page.unroute('**/api/backup');
+  await context.setOffline(true);
+  await button(page, 'Backup').tap();
+  await button(page, 'Turn on').tap();
+  await expect(said(page)).toContainText('Your game is safe on this phone.');
+  await expect(button(page, 'Turn on')).toBeEnabled();
+  await button(page, 'Back').tap();
+  await button(page, 'Resume').tap();
+  const before = await tick(page);
+  await frames(page, 30);
+  expect(await tick(page)).toBeGreaterThan(before + 20);
+  // Back in reach, the same page works.
+  await context.setOffline(false);
+  await connect(page, n);
+  await pause(page);
+  await turnOn(page);
+  expect(n.server.rows()).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('a copy from a newer version is refused in plain words, and stays', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  const text = JSON.stringify({ v: SAVE_VERSION + 1, new: 'shape' });
+  const saved: Omit<Saved, 'sum'> = { n: 0, by: '', v: SAVE_VERSION + 1, build: '2099-01-01 00:00', land: {}, text };
+  n.server.db.prepare('UPDATE backups SET data = ?').run(await pack(JSON.stringify({ ...saved, sum: sumOf(saved) })));
+  const there = JSON.stringify(n.server.rows());
+  const at = await state(page);
+  await button(page, 'Load a game').tap();
+  await button(page, 'Load').tap();
+  await expect(said(page)).toContainText('from a newer version of the game. It is safe.');
+  expect(await state(page)).toBe(at);
+  expect(JSON.stringify(n.server.rows())).toBe(there);
+});
+
+test('forgetting the code asks first, and can take the copy along', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  await button(page, 'Forget code').tap();
+  await expect(heading(page, 'Forget the code?')).toBeVisible();
+  await button(page, 'Delete copy too').tap();
+  await expect(button(page, 'Turn on')).toBeVisible();
+  await expect(said(page)).toHaveText('The copy is deleted.');
+  expect(n.server.rows()).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('backup')))).toEqual([]);
+});
+
+test('the code is copied with one tap, and can be marked by hand if the browser refuses', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  const code = await turnOn(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __copied: string[] };
+    w.__copied = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void w.__copied.push(t) } });
+  });
+  await button(page, 'Copy').tap();
+  await expect(said(page)).toContainText('Copied.');
+  expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([code]);
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    document.execCommand = () => false;
+  });
+  await button(page, 'Copy').tap();
+  await expect(said(page)).toContainText('does not allow copying');
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe(code);
+  // The rest of the game takes long presses and selections for itself. The code does not.
+  const free = await page.evaluate(() => {
+    const ask = (el: Element) => ['contextmenu', 'selectstart'].map((t) => el.dispatchEvent(new Event(t, { bubbles: true, cancelable: true })));
+    const el = document.querySelector('.code')!;
+    return { code: ask(el), page: ask(el.closest('.page')!), select: getComputedStyle(el).userSelect };
+  });
+  expect(free).toEqual({ code: [true, true], page: [false, false], select: 'text' });
+});
+
+test('typing mistakes are noticed without asking the server, and the keys of the game do nothing in the field', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  const code = await turnOn(page);
+  await button(page, 'Load a game').tap();
+  const asked = n.asked;
+  const field = page.getByLabel('Type your recovery code');
+  await field.fill('');
+  // P pauses, I opens the bag, and a space hits.
+  await field.pressSequentially('pi e');
+  await expect(field).toHaveValue('pi e');
+  for (const [typed, words] of [[code.slice(0, -1), 'has 24 letters and digits. This one has 23.'], [`0${code.slice(1)}`, 'no 0, O, 1, I or L'], [(code[0] === '2' ? '3' : '2') + code.slice(1), 'typing mistake']]) {
+    await field.fill(typed!);
+    await button(page, 'Load').tap();
+    await expect(said(page)).toContainText(words!);
+  }
+  expect(n.asked).toBe(asked);
+});
+
+for (const [width, height] of [[740, 360], [667, 375]] as const) {
+  test(`everything fits, can be read and be hit on a phone of ${width}×${height}, and the keyboard hides neither field nor answer`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const n = net();
+    await open(page, n);
+    // Phones have wider fonts than this machine. The text also gets the room beside a notch.
+    await page.addStyleTag({ content: ':root { --sl: 30px !important; font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
+    const look = async (what: string) => {
+      const bad = await page.evaluate(() => {
+        const out: string[] = [];
+        for (const el of document.querySelectorAll('.page :is(button, p, h1, h2, input, .code)')) {
+          const r = el.getBoundingClientRect();
+          const name = el.textContent!.slice(0, 30);
+          if (!r.width) continue;
+          if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} leaves the screen: ${JSON.stringify(r)}`);
+          if (el.scrollWidth > el.clientWidth + 1 && el.tagName !== 'INPUT') out.push(`${name} is cut off`);
+          if (parseFloat(getComputedStyle(el).fontSize) < 16) out.push(`${name} is small`);
+          if (el.matches('button, input') && (r.height < 48 || r.width < 48)) out.push(`${name} is hard to hit`);
+        }
+        return out;
+      });
+      expect(bad, what).toEqual([]);
+    };
+    await look('title');
+    await button(page, 'Load a backup').tap();
+    await look('typing');
+    await button(page, 'Back').tap();
+    await button(page, 'Play').tap();
+    await frames(page, 3);
+    await pause(page);
+    await look('pause');
+    await button(page, 'Backup').tap();
+    await look('off');
+    await button(page, 'Turn on').tap();
+    await expect(page.locator('.code')).toBeVisible();
+    await look('on');
+    n.way = (route) => route.abort();
+    await button(page, 'Back up now').tap();
+    await expect(said(page)).toContainText('cannot be reached');
+    await look('failed');
+    await button(page, 'Back').tap();
+    await button(page, 'Backup').tap();
+    await expect(said(page)).toContainText('The last try failed');
+    await look('failed before');
+    n.way = null;
+    await button(page, 'Forget code').tap();
+    await look('forget');
+    await button(page, 'Cancel').tap();
+    // With a game put aside, there is the most to say.
+    for (let i = 0; i < 2; i++) {
+      await button(page, 'Load a game').tap();
+      await button(page, 'Load').tap();
+      await expect(heading(page, 'Load this game?')).toBeVisible();
+      await look('load');
+      await button(page, 'Load it').tap();
+      await button(page, 'Backup').tap();
+    }
+    await button(page, 'Load a game').tap();
+    await look('typing with a game put aside');
+    await page.getByLabel('Type your recovery code').fill('0000');
+    await button(page, 'Load').tap();
+    // A keyboard takes about 200 px of a phone that lies on its side.
+    for (const el of [page.getByLabel('Type your recovery code'), button(page, 'Load'), button(page, 'Back'), said(page)]) {
+      const b = (await el.boundingBox())!;
+      expect(b.y + b.height).toBeLessThan(150);
+    }
+  });
+}
