@@ -12,6 +12,7 @@ import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
 import { stepNoise } from './systems/noise.ts';
+import { stepPlaces } from './systems/places.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
 import type { StationAt } from './systems/crafting.ts';
@@ -38,6 +39,7 @@ export class Sim {
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
     this.base.refresh();
+    this.paths.prepare(this.area);
   }
 
   /** The area the player is in. Only this one is simulated. */
@@ -68,6 +70,7 @@ export class Sim {
     stepArrows(this);
     stepDrops(this);
     stepNoise(this);
+    stepPlaces(this);
   }
 
   emit(e: SimEvent): void {

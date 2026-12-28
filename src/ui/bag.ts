@@ -47,15 +47,13 @@ export class ItemsTab implements Tab {
 
   /** With nothing chosen. What was chosen last time is hardly what the player comes for, and a tap on it would only let go of it. */
   open(): void {
-    this.reset();
+    this.chosen = null;
     this.update();
   }
 
   release(): void {}
 
-  reset(): void {
-    this.chosen = null;
-  }
+  begin(): void {}
 
   update(): void {
     const p = this.shell.sim.state.player;

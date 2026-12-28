@@ -1,11 +1,15 @@
 import { NODES, type NodeKind } from '../../data/nodes.ts';
 import { KEPT } from '../../data/enemies.ts';
+import type { Region } from '../../data/needs.ts';
+import type { PlaceId } from '../../data/places.ts';
+import { REGION_IDS } from '../../data/regions.ts';
 import { PLAYER } from '../../data/tuning.ts';
 import type { AreaId } from '../types.ts';
 
 /** Ground types. Stored as bytes, so order matters only within one build: areas are never saved. */
 export const G = {
   deep: 0, shallow: 1, sand: 2, shingle: 3, grass: 4, forest: 5, mud: 6, rock: 7, ash: 8, pale: 9, path: 10, plank: 11, cave: 12, wall: 13,
+  dune: 14, sedge: 15, growth: 16, cinder: 17,
 } as const;
 export type Ground = (typeof G)[keyof typeof G];
 
@@ -36,10 +40,31 @@ export interface Area {
   /** Tile index to node, or -1. Holds an index into `nodes`. */
   nodeAt: Int32Array;
   spawn: { x: number; y: number };
+  /** What landmarks stand on: 1 for something to see over, 2 for something that hides what is behind it. Neither can be walked through. */
+  solid: Uint8Array;
+  /** Index into `REGION_IDS`. */
+  region: Uint8Array;
+  places: Place[];
+  /** Where people come out of a cave or out of the sea. Nothing may be built close by. */
+  doors: { x: number; y: number }[];
+}
+
+/** A landmark where it stands. `x`, `y` is its middle and `half` how far it reaches from there, in metres. */
+export interface Place {
+  id: PlaceId;
+  x: number;
+  y: number;
+  half: { x: number; y: number };
+  /** Where one goes in, for caves. */
+  mouth?: { x: number; y: number };
 }
 
 export function createArea(id: AreaId, w: number, h: number): Area {
-  return { id, w, h, height: new Int8Array(w * h), ground: new Uint8Array(w * h), fresh: new Uint8Array(w * h), nodes: [], nodeAt: new Int32Array(w * h).fill(-1), spawn: { x: w / 2, y: h / 2 } };
+  const bytes = () => new Uint8Array(w * h);
+  return {
+    id, w, h, height: new Int8Array(w * h), ground: bytes(), fresh: bytes(), nodes: [], nodeAt: new Int32Array(w * h).fill(-1), spawn: { x: w / 2, y: h / 2 },
+    solid: bytes(), region: bytes(), places: [], doors: [],
+  };
 }
 
 export function addNode(a: Area, kind: NodeKind, tx: number, ty: number, jx: number, jy: number, vary: number): boolean {
@@ -87,8 +112,20 @@ export function shutCracks(a: Area): void {
 /** Ground that can never be stood on. */
 export function solidGround(a: Area, tx: number, ty: number): boolean {
   if (tx < 0 || ty < 0 || tx >= a.w || ty >= a.h) return true;
-  const g = a.ground[ty * a.w + tx]!;
-  return g === G.deep || g === G.wall;
+  const i = ty * a.w + tx;
+  const g = a.ground[i]!;
+  return g === G.deep || g === G.wall || a.solid[i]! > 0;
+}
+
+/** Ground that cannot be seen or shot over from the same height. */
+export function blindGround(a: Area, tile: number): boolean {
+  return a.ground[tile] === G.wall || a.solid[tile] === 2;
+}
+
+export function regionAt(a: Area, x: number, y: number): Region {
+  const tx = Math.max(0, Math.min(a.w - 1, Math.floor(x)));
+  const ty = Math.max(0, Math.min(a.h - 1, Math.floor(y)));
+  return REGION_IDS[a.region[ty * a.w + tx]!]!;
 }
 
 export function heightAt(a: Area, tx: number, ty: number): number {

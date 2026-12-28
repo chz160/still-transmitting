@@ -7,6 +7,7 @@ import { CraftTab } from './craft.ts';
 import { make } from './hud.ts';
 import { icon, type IconName } from './icons.ts';
 import { onTap } from './input.ts';
+import { MapTab } from './map.ts';
 
 /** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
 const SAID = 3000;
@@ -16,6 +17,8 @@ export interface GameLink {
   send(commands: Command[]): void;
   close(): void;
   sound(name: SoundName, rate?: number): void;
+  /** Where the camera stands around the player, so that the map can be turned the same way. */
+  yaw(): number;
 }
 
 /** What a tab gets from the menu around it. */
@@ -30,6 +33,7 @@ export interface Shell {
   unsay(): void;
   close(): void;
   sound(name: SoundName, rate?: number): void;
+  yaw(): number;
 }
 
 /** One side of the menu: a list to choose from, and a panel under the other thumb with what can be done. */
@@ -48,8 +52,8 @@ export interface Tab {
   press(button: HTMLElement): void;
   /** Lets go of a held button: the phone was turned, a call came, or the menu closes. */
   release(): void;
-  /** Another game has begun. */
-  reset(): void;
+  /** The page has been opened, whichever tab comes into view. Not called when the player turns from one tab to another. */
+  begin(): void;
 }
 
 /** The page behind the bag button. The game is paused while it is open. */
@@ -62,8 +66,8 @@ export class Menu implements Shell {
     </section>`);
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
-  /** Blueprints (#14) are one more entry. The rail has room for it on the smallest phone. */
-  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this)];
+  /** Blueprints (#14) are one more entry. The buttons on the rail become a little lower to make room for it, but only a word as short as "Build" fits on one. */
+  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new MapTab(this)];
   private tab = this.tabs[0]!;
   private buttons: HTMLElement[];
   private line = this.root.querySelector<HTMLElement>('.caption')!;
@@ -82,8 +86,8 @@ export class Menu implements Shell {
 
   /** Call once `root` is in the page. It comes back on the side where it was left. */
   open(sim: Sim): void {
-    if (sim !== this.sim) for (const t of this.tabs) t.reset();
     this.sim = sim;
+    for (const t of this.tabs) t.begin();
     this.show(this.tab);
   }
 
@@ -149,5 +153,9 @@ export class Menu implements Shell {
 
   sound(name: SoundName, rate?: number): void {
     this.game.sound(name, rate);
+  }
+
+  yaw(): number {
+    return this.game.yaw();
   }
 }

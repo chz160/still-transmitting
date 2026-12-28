@@ -264,10 +264,12 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   crafted: { type: 'crafted', item: 'rope', n: 1 },
   burnedOut: { type: 'burnedOut', item: 'torch', next: null },
   need: { type: 'need', need: 'thirst', level: 1 },
+  region: { type: 'region', region: 0 },
+  found: { type: 'found', place: 'wreck' },
   defeat: { type: 'defeat' },
 };
-/** These make no sound: a message, a page that opens, a miss, and a fall that the blow before it is heard for. */
-const SILENT: SimEvent['type'][] = ['refused', 'openBox', 'keptDown', 'dodged'];
+/** These make no sound: a message, a page that opens, a miss, the name of a place, and a fall that the blow before it is heard for. */
+const SILENT: SimEvent['type'][] = ['refused', 'openBox', 'keptDown', 'dodged', 'region', 'found'];
 /** These are heard in the player's own head, without a direction. */
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat'];
 

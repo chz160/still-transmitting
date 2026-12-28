@@ -18,6 +18,12 @@ function tone(sx: number, sy: number): number {
   return r < 0.14 ? 1 : r > 0.9 ? 2 : i;
 }
 
+/** Planks: every other row of blocks is a dark one, and some of the rest are new. */
+const board = (sx: number, sy: number) => (sx % 2 ? 1 : hash2(sx, sy >> 2, 43) < 0.25 ? 2 : 0);
+
+/** Which of its three colours a block has. The bottom of the sea is all one, because nobody sees it and there is a lot of it. */
+const shadeOf = (ground: number, sx: number, sy: number) => (ground === G.deep ? 0 : ground === G.plank ? board(sx, sy) : tone(sx, sy));
+
 function push(m: MeshData, p: number[][], n: number[], c: readonly number[], ao: number[]): void {
   const b = m.pos.length / 3;
   p.forEach((v, i) => {
@@ -57,16 +63,24 @@ function mergeTops(m: MeshData, look: Int32Array, x0: number, z0: number): void 
         }
       }
       for (let b = 0; b < rows; b++) look.fill(-1, (j + b) * N + i, (j + b) * N + i + run);
-      const y = ((l >> 14) - 64) / 2;
+      const y = ((l >> 15) - 64) / 2;
       const xa = x0 + i / 2 - LAP;
       const xb = x0 + (i + run) / 2 + LAP;
       const za = z0 + j / 2 - LAP;
       const zb = z0 + (j + rows) / 2 + LAP;
-      const c = toLinear(GROUND[(l >> 8) & 15]!.top[(l >> 12) & 3]!);
+      const c = toLinear(GROUND[(l >> 8) & 31]!.top[(l >> 13) & 3]!);
       push(m, [[xa, y, za], [xa, y, zb], [xb, y, zb], [xb, y, za]], [0, 1, 0], c, [SHADE[nw]!, SHADE[sw]!, SHADE[se]!, SHADE[ne]!]);
       i += run;
     }
   }
+}
+
+/** The deeper the bottom, the darker. */
+function waterColor(h: number): number[] {
+  const depth = Math.min(1, (SEA - h) / 4);
+  const a = toLinear(WATER.shallow);
+  const b = toLinear(WATER.deep);
+  return a.map((v, k) => v + (b[k]! - v) * depth);
 }
 
 /** Builds one 16×16 block of ground. Each tile is four small blocks so that the surface has some grain. */
@@ -77,6 +91,8 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
   const wfoam: number[] = [];
   const widx: number[] = [];
   const look = new Int32Array(N * N).fill(-1);
+  /** Water without a shore beside it, by the height of the bottom, or 99. */
+  const open = new Int8Array(CHUNK * CHUNK).fill(99);
   const H = (x: number, y: number) => (x < 0 || y < 0 || x >= area.w || y >= area.h ? -1 : area.height[y * area.w + x]!);
   for (let ty = cy * CHUNK; ty < Math.min(area.h, (cy + 1) * CHUNK); ty++) {
     for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
@@ -97,7 +113,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       for (let v = 0; v < 2; v++) {
         for (let u = 0; u < 2; u++) {
           const shades = grid[v]![u]! | (grid[v + 1]![u]! << 2) | (grid[v + 1]![u + 1]! << 4) | (grid[v]![u + 1]! << 6);
-          look[((ty - cy * CHUNK) * 2 + v) * N + (tx - cx * CHUNK) * 2 + u] = shades | (ground << 8) | (tone(tx * 2 + u, ty * 2 + v) << 12) | ((h + 64) << 14);
+          look[((ty - cy * CHUNK) * 2 + v) * N + (tx - cx * CHUNK) * 2 + u] = shades | (ground << 8) | (shadeOf(ground, tx * 2 + u, ty * 2 + v) << 13) | ((h + 64) << 15);
         }
       }
       // Sides, one half-metre block at a time.
@@ -127,10 +143,11 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       }
       if (h < SEA && ground !== G.wall && ground !== G.cave) {
         const land = (dx: number, dy: number) => (H(tx + dx, ty + dy) >= SEA ? 1 : 0);
-        const depth = Math.min(1, (SEA - h) / 4);
-        const a = toLinear(WATER.shallow);
-        const b = toLinear(WATER.deep);
-        const c = [0, 1, 2].map((k) => a[k]! + (b[k]! - a[k]!) * depth);
+        if (!(land(-1, -1) || land(0, -1) || land(1, -1) || land(-1, 0) || land(1, 0) || land(-1, 1) || land(0, 1) || land(1, 1))) {
+          open[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] = h;
+          continue;
+        }
+        const c = waterColor(h);
         const f = (u: number, v: number) => {
           const sx = u === 0 ? -1 : u === 2 ? 1 : 0;
           const sy = v === 0 ? -1 : v === 2 ? 1 : 0;
@@ -151,6 +168,26 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
           }
         }
       }
+    }
+  }
+  // Out at sea every tile looks the same, so whole stretches become one piece.
+  for (let j = 0; j < CHUNK; j++) {
+    for (let i = 0; i < CHUNK; i++) {
+      const h = open[j * CHUNK + i]!;
+      if (h === 99) continue;
+      let run = 1;
+      let rows = 1;
+      while (i + run < CHUNK && open[j * CHUNK + i + run] === h) run++;
+      while (j + rows < CHUNK && open.subarray((j + rows) * CHUNK + i, (j + rows) * CHUNK + i + run).every((o) => o === h)) rows++;
+      for (let b = 0; b < rows; b++) open.fill(99, (j + b) * CHUNK + i, (j + b) * CHUNK + i + run);
+      const base = wpos.length / 3;
+      const c = waterColor(h);
+      for (const [u, v] of [[0, 0], [0, rows], [run, rows], [run, 0]] as const) {
+        wpos.push(cx * CHUNK + i + u, WATER_Y, cy * CHUNK + j + v);
+        wcol.push(...c);
+        wfoam.push(0);
+      }
+      widx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
   // Flat ground hides nothing from the sun, so only the sides go into the shadow map. They come first in the index.

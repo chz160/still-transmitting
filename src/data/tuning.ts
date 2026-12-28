@@ -54,6 +54,9 @@ export const TARGET = {
   lingerFoe: 0.15,
 };
 
+/** The landmarks and cave mouths, in metres. */
+export const PLACE = { enterReach: 2.4 };
+
 export const PICKUP = { autoRadius: 0.95, buttonRadius: 1.9, delay: 0.35 };
 
 export const COMBAT = {
@@ -159,6 +162,9 @@ export const KEPT_AI = {
   /** The same when a ledge or trunk is between it and the next point of its route. */
   offItsWay: 0.2,
   searchLimit: 1500,
+  /** The same for one that is about to turn up, and how many places it tries before it stays away. */
+  arriveSearch: 2000,
+  arriveTries: 6,
   /** A way round to another part of the ring is short, or not worth it. */
   ringSearch: 150,
   waterCost: 4,

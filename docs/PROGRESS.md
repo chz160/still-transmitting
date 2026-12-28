@@ -7,9 +7,12 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 **Production:** not deployed. That is #43, at the end.
 
 ## What works
-- One test island with day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
+- The island of the game (#23): five regions, 16 landmarks, four barred cave mouths, five landing points, and a map page in the bag that fills in
+  as one walks. The small test island is only for tests now (`?map=test` in preview builds).
+  Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
+- Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
-  On the test island they come by the clock (`VISITS` in `src/data/enemies.ts`) until attention decides (#18).
+  They come by region and hour (`src/data/regions.ts`) until attention decides (#18). On the test island they come by the clock.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
@@ -21,7 +24,7 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 **In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
 yet (#14), and what needs hide or meat (until #26). The craft tab already works with the real pieces.
 
-**In the simulation, drawn and tested, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
+**In the simulation, drawn and tested on both maps, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
 blows and arrows. Blows against them are heard and marked, also when nobody can be seen. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
 
@@ -37,8 +40,11 @@ Controls for building (#14), sleep and saves (#15), the automated player (#16).
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The island: can you tell at a glance which region you are in, do you find your way back, and is any walk too long or too empty?
+- The beacon's glow at the edge of the screen at night: does it help, or does it distract?
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
+- The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
 - Nobody has listened to the new sounds yet: the warning of a low need, a torch going out, and the three of hidden Kept: a tread, leaves that are
   brushed, and a murmur of static. Can they be told apart on the phone's speaker, and can one hear which side they come from?

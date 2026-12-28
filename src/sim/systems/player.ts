@@ -186,8 +186,7 @@ function heed(p: Player, t: Target | null): void {
  */
 function grab(sim: Sim, t: Target | null): void {
   const p = sim.state.player;
-  // A box opens once the hands are free. Until then the press is not spent.
-  if (!p.pressed && t?.verb !== 'store') {
+  if (!p.pressed) {
     heed(p, t);
     p.striking = t?.verb === 'attack' && t.foe.mode !== 'down';
   }
@@ -233,13 +232,20 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
       p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
+    case 'store':
+      // Holding on after this must not open it a second time.
+      p.pressed = { verb: 'opened', id: t.piece.id };
+      p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
+      break;
     case 'build':
     case 'repair':
     case 'feed':
     case 'hang':
     case 'take':
-    case 'store':
       p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
+      break;
+    // The caves are not there yet, so there is always something in the way and nothing gets here.
+    case 'enter':
       break;
     case 'fill':
       p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };

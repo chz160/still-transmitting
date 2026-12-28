@@ -20,19 +20,28 @@ const REPEAT = 1500;
 /** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
 const MESSAGE_ROOM = 118;
 
-const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box' };
+const LABELS: Record<Target['verb'], string> = {
+  attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box',
+};
 
 const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
-const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full' };
+const REFUSALS: Record<Obstacle, string> = {
+  bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
+  tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
+};
 const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
-/** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
+/**
+ * Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. In a wide font about
+ * 28 letters fit on a line of a small phone. All three can come at once, and `MESSAGE_ROOM` lets only one of them take two lines.
+ */
 const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {
   thirst: { meter: 'Water', word: 'Thirsty', said: ['Thirsty: stamina returns slowly', 'Thirst is hurting you'] },
-  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold: you are slower. A torch or fire helps', 'The cold is hurting you'] },
+  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold and slow: light a torch', 'The cold is hurting you'] },
   hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
 const needMeter = (n: Need) =>

@@ -590,6 +590,41 @@ svg {
   }
 }
 
+/* The flash of the beacon beyond the edge of the screen: large, soft and slow, so that nobody takes it for a warning. */
+.beacon {
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  margin: -230px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ff4a3cd9, #ff3b3070 38%, transparent);
+  opacity: 0;
+}
+/* Where one has come to. Below the player and between the thumbs, the only place that is free. */
+.banner {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sb) + 26px);
+  width: max-content;
+  max-width: min(46%, 340px);
+  translate: -50%;
+  color: #fff8e6;
+  text-align: center;
+  text-shadow: 0 0 3px #0c1518, 0 1px 10px #0c1518, 0 0 24px #0c1518;
+  text-wrap: balance;
+}
+.banner b {
+  display: block;
+  font-size: 25px;
+  line-height: 28px;
+  letter-spacing: 0.02em;
+}
+.banner span {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
 /* The bag: tabs on one side, the list in the middle, and what can be done under the other thumb */
 .menu {
   position: absolute;
@@ -597,6 +632,8 @@ svg {
   pointer-events: auto;
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) clamp(218px, 29vw, 280px);
+  /* No higher than the screen, or the tabs would not make room for one more. */
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   /* The notch is deeper than the rounded corners, so the distance to the edge is one or the other and not both. */
   padding: max(10px, var(--st)) max(var(--edge), calc(var(--sr) + 4px)) max(10px, calc(var(--sb) + 2px)) max(var(--edge), calc(var(--sl) + 4px));
@@ -619,7 +656,9 @@ svg {
   justify-items: center;
   align-content: center;
   gap: 2px;
-  height: 66px;
+  /* Lower when there are more of them than fit on a small phone. */
+  flex: 0 1 66px;
+  min-height: 50px;
   border-radius: 14px;
   background: #ffffff12;
   font-weight: 650;
@@ -995,6 +1034,87 @@ button.tile {
   width: 24px;
   height: 24px;
   margin: auto;
+}
+
+/* The map: turned like the picture in the game, dark where nobody has been */
+.map {
+  position: relative;
+  height: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #15262b;
+}
+.map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.map > :not(canvas) {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.map .name {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #0c1518, 0 0 4px #0c1518, 0 0 6px #0c1518;
+  pointer-events: none;
+}
+.map .pin {
+  width: 48px;
+  height: 48px;
+  margin: -24px;
+}
+.map .pin::before {
+  content: '';
+  position: absolute;
+  inset: 15px;
+  border-radius: 50%;
+  background: #ffe9b0;
+  border: 3px solid #132024;
+}
+.map .pin.cave::before {
+  border-radius: 9px 9px 2px 2px;
+  background: #132024;
+  border-color: #ffe9b0;
+}
+.map .pin[aria-pressed='true'] {
+  z-index: 1;
+}
+.map .pin[aria-pressed='true']::before {
+  inset: 11px;
+  background: var(--signal);
+}
+.map .me {
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+  pointer-events: none;
+}
+.map .north {
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--panel-solid);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 30px;
+  text-align: center;
+}
+.map .north i {
+  position: absolute;
+  inset: -9px 9px auto;
+  height: 0;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom: 9px solid var(--ink);
+  transform-origin: 6px 24px;
 }
 
 /* Full-screen pages */

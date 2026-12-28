@@ -89,7 +89,7 @@ export class StructureMap {
     const { sim } = this;
     // A first piece in an area makes its map. After that it is only wiped.
     for (const [id, t] of this.areas) {
-      sim.paths.changed(id);
+      sim.paths.changed(id, true);
       for (const tile of t.at.keys()) t.solid[tile] = 0;
       t.at.clear();
     }
@@ -102,7 +102,7 @@ export class StructureMap {
       let t = this.areas.get(s.area);
       if (!t) {
         this.areas.set(s.area, (t = { at: new Map(), solid: new Uint8Array(a.w * a.h) }));
-        sim.paths.changed(s.area);
+        sim.paths.changed(s.area, true);
       }
       const { blocks, tall } = STRUCTURES[s.kind];
       const bits = !s.solid || blocks === 'none' ? 0 : KEPT_BIT | (blocks === 'all' ? PLAYER_BIT : 0) | (tall ? TALL_BIT : 0);
@@ -123,6 +123,11 @@ export class StructureMap {
   /** What is built or marked out on a tile. */
   at(a: Area, tile: number): Structure | null {
     return this.tiles(a)?.at.get(tile) ?? null;
+  }
+
+  /** The tiles that anything is built or marked out on. */
+  built(a: Area): Iterable<number> {
+    return this.tiles(a)?.at.keys() ?? [];
   }
 
   blocks(a: Area, tile: number, who: Walker): boolean {
@@ -173,7 +178,7 @@ export const shelterNear = (sim: Sim, within: number = BUILD.reach): Structure |
   sim.state.structures.find((s) => s.kind === 'shelter' && s.done && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
 
 /** Why something cannot be put down. */
-export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player';
+export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree';
 
 /**
  * Whether a ghost may be put down with its north-west corner on this tile: null for yes, or what is wrong. Only reads the state, so the screens,
@@ -191,10 +196,12 @@ export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, ro
   const some = (is: (tile: number) => boolean) => tiles.some(is);
   if (some((t) => a.ground[t] === G.deep || a.ground[t] === G.shallow)) return 'water';
   if (some((t) => a.ground[t] === G.wall)) return 'rock';
+  if (some((t) => a.solid[t] !== 0)) return 'landmark';
   if (some((t) => a.height[t] !== a.height[tiles[0]!])) return 'uneven';
   if (some((t) => sim.base.at(a, t) !== null)) return 'taken';
   if (some((t) => sim.nodeOn(a, t) !== null)) return 'overgrown';
   if (some((t) => t === Math.floor(p.y) * a.w + Math.floor(p.x))) return 'player';
+  if (a.doors.some((d) => Math.hypot(Math.max(r.x0 - d.x, 0, d.x - r.x1), Math.max(r.y0 - d.y, 0, d.y - r.y1)) < BUILD.keepFree)) return 'keepFree';
   return null;
 }
 

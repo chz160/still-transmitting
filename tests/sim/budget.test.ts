@@ -11,7 +11,7 @@ import { sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
-import { bare, camp } from '../helpers/build.ts';
+import { bare, camp, clear } from '../helpers/build.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes', number>;
@@ -129,20 +129,30 @@ it.each(['wood', 'base'])('finds out who of a full raid can be seen in a small p
   expect(p99).toBeLessThan(budgets.simTickP99Ms * SIGHT_SHARE);
 });
 
-it.each(['shut', 'broken open'])('keeps simulation time per tick inside the budget in a raid on a base of sixty pieces that is %s', (how) => {
+/** The middle of each base, and how far west of that the raid begins: on the island a fallen tree lies farther west. */
+const GROUNDS = { test: { x: 23, y: 14, west: 8.5 }, island: { x: 72, y: 110, west: 5.5 } } as const;
+
+it.each([
+  ['test', 'shut'], ['test', 'broken open'], ['island', 'shut'], ['island', 'broken open'], ['island', 'changing all the time'],
+] as const)('keeps simulation time per tick inside the budget in a raid on a base of sixty pieces on the %s map that is %s', (map, how) => {
   let fighting = 0;
   let pieces = 0;
   let inside = 0;
   let blows = 0;
-  measure(`raid on a base, ${how}`, () => {
-    const sim = bare(newGame({ seed: 3, peaceful: true }));
+  let changes = 0;
+  const { x: X, y: Y, west } = GROUNDS[map];
+  measure(`raid on a base on the ${map} map, ${how}`, () => {
+    const sim = newGame({ seed: 3, peaceful: true, area: map });
+    if (map === 'test') bare(sim);
+    else clear(sim, X, Y, 16);
     const s = sim.state;
     const p = s.player;
-    const base = camp(sim, 23, 14);
+    const base = camp(sim, X, Y);
     pieces = base.length;
     // Shut, no search for the player ever arrives, which is the dearest kind. Open, everyone comes in through one gap, at the foot of a ramp, and
     // the Breakers make more of them. Every piece that breaks changes the ground for all.
-    if (how !== 'shut') for (const b of base) if (b.y === 20 && (b.x === 27 || b.x === 28)) hurtStructure(sim, b, 999);
+    const gap = base.filter((b) => b.y === Y + 6 && (b.x === X + 4 || b.x === X + 5));
+    if (how === 'broken open') for (const b of gap) hurtStructure(sim, b, 999);
     const next = scriptedInputs(3);
     let n = 0;
     const each = () => {
@@ -150,12 +160,21 @@ it.each(['shut', 'broken open'])('keeps simulation time per tick inside the budg
       if (s.kept.some((k) => k.mode === 'charge' || k.mode === 'strike')) fighting++;
       blows += sim.events.filter((e) => e.type === 'pieceHit').length;
       // The Breakers would be inside before long.
-      if (how === 'shut') for (const b of base) b.hp = STRUCTURES[b.kind].hp;
+      if (how !== 'broken open') for (const b of base) b.hp = STRUCTURES[b.kind].hp;
+      // Three times a second a wall goes down or stands again, and the patches of ground have to be found anew.
+      if (how === 'changing all the time' && s.tick % 10 === 0) {
+        const [wall] = gap;
+        const at = s.structures.indexOf(wall!);
+        if (at < 0) s.structures.push(wall!);
+        else s.structures.splice(at, 1);
+        sim.base.refresh();
+        changes++;
+      }
       s.kept = s.kept.filter((k) => k.mode !== 'down' && !(k.mode === 'flee' && k.t > 2));
-      for (; s.kept.length < RAID.length; n++) spawnKept(sim, RAID[n % RAID.length]!, 14.5 + (n % 5) * 4, 24.5 + (n % 3)).mode = 'circle';
-      inside += s.kept.filter((k) => Math.abs(k.x - 23.5) < 6 && Math.abs(k.y - 14.5) < 6).length;
+      for (; s.kept.length < RAID.length; n++) spawnKept(sim, RAID[n % RAID.length]!, X - west + (n % 5) * 4, Y + 10.5 + (n % 3)).mode = 'circle';
+      inside += s.kept.filter((k) => Math.abs(k.x - X - 0.5) < 6 && Math.abs(k.y - Y - 0.5) < 6).length;
       // In the middle of the base, then outside, so that everyone has to find the way anew.
-      if (s.tick % 150 === 0) Object.assign(p, s.tick % 600 ? { x: 22.5, y: 12.5 } : { x: 23.5, y: 26.5 });
+      if (s.tick % 150 === 0) Object.assign(p, s.tick % 600 ? { x: X - 0.5, y: Y - 1.5 } : { x: X + 0.5, y: Y + 12.5 });
     };
     return { sim, next, each };
   });
@@ -165,7 +184,8 @@ it.each(['shut', 'broken open'])('keeps simulation time per tick inside the budg
   expect(pieces).toBeGreaterThanOrEqual(60);
   expect(blows).toBeGreaterThan(RUNS * 20);
   if (how === 'shut') expect(inside).toBe(0);
-  else expect(inside).toBeGreaterThan(RUNS * TICKS);
+  if (how === 'broken open') expect(inside).toBeGreaterThan(RUNS * TICKS);
+  if (how === 'changing all the time') expect(changes).toBe((RUNS * TICKS) / 10);
 });
 
 it('keeps the save inside the budget when everything on the map has changed', () => {
