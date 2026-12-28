@@ -648,7 +648,9 @@ for (const lefty of [false, true]) {
       let n = 0;
       // The longest that a player gets to read, of which three do not fit.
       const tell = ['Thirsty: stamina returns slowly', 'Your torch burned out. Next one lit', 'Cold: you are slower. A torch or fire helps'];
-      for (const [needs, messages] of [[100, 0], [0, 0], [100, 2], [0, 3]] as const) {
+      for (const [needs, messages, wide] of [[100, 0, false], [0, 0, false], [100, 2, false], [0, 3, false], [100, 1, true], [100, 2, true], [0, 3, true]] as const) {
+        // Some phones have a wider font than this machine, and so has the machine that runs CI.
+        document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
         sim.state.player.needs = { thirst: needs, warmth: needs, hunger: needs };
         hud.update(sim, null, 0);
         for (const look of looks) {
@@ -672,7 +674,7 @@ for (const lefty of [false, true]) {
             const angle = Number.parseFloat((mark as HTMLElement).style.getPropertyValue('--turn'));
             const [px, py] = [cx + Math.cos(angle) * half * Math.SQRT2, cy + Math.sin(angle) * half * Math.SQRT2];
             const r = { left: Math.min(cx - half, px), right: Math.max(cx + half, px), top: Math.min(cy - half, py), bottom: Math.max(cy + half, py) };
-            const where = `${look} at ${Math.round((turn * 180) / Math.PI)} degrees, needs ${needs}, ${messages} messages`;
+            const where = `${look} at ${Math.round((turn * 180) / Math.PI)} degrees, needs ${needs}, ${messages} messages${wide ? ' in a wide font' : ''}`;
             n++;
             if (r.left < inset.left || r.top < inset.top || r.right > innerWidth - inset.right || r.bottom > innerHeight - inset.bottom) problems.push(`${where} leaves the safe area`);
             const right = Math.atan2(-Math.sin(turn) * 0.62, Math.cos(turn));
@@ -686,14 +688,16 @@ for (const lefty of [false, true]) {
             const [dx, dy] = [cx - innerWidth / 2, cy - innerHeight / 2];
             least = Math.min(least, Math.hypot(dx, dy));
             const off = Math.abs(Math.atan2(dx * -Math.sin(turn) * 0.62 - dy * Math.cos(turn), dx * Math.cos(turn) + dy * -Math.sin(turn) * 0.62));
-            // Three messages at once reach down to the player's head, and the mark goes past them. It still points the right way.
-            if (off > (messages === 3 ? 1.15 : 0.05)) problems.push(`${where} points ${off.toFixed(2)} radians off`);
+            // Long messages can reach down to the player's head, so that no mark fits in between. Then it goes past them, and still points the right way.
+            const low = Math.max(0, ...[...document.querySelectorAll('.toast')].map((el) => el.getBoundingClientRect().bottom));
+            const fits = low + half * (1 + Math.SQRT2) + 6 < innerHeight / 2 - 46;
+            if (off > (fits ? 0.05 : 1.15)) problems.push(`${where} points ${off.toFixed(2)} radians off`);
           }
         }
       }
       return { problems, least, n };
     }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset] as const);
-    expect(found.n).toBe(4 * 3 * 48);
+    expect(found.n).toBe(7 * 3 * 48);
     expect(found.problems).toEqual([]);
     console.log(`nearest mark ${found.least.toFixed(0)} px from the middle`);
   });
