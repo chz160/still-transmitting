@@ -154,6 +154,38 @@ test('before a raid there is a glow on the side that they come from, together wi
   expect(seen.after).toBe(0);
 });
 
+for (const [width, height] of [[740, 360], [915, 412], [568, 260]] as const) {
+  test(`nothing can push the game out of its place on a screen of ${width} by ${height}, not even while the glow before a raid hangs over the edge`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, false);
+    const near = plain(untilThen(evening('raid', { value: 92, fires: 2 }), (s) => dayTime(s) > 325));
+    const seen = await page.evaluate((state) => {
+      window.load(state, 60);
+      const spot = document.querySelector<HTMLElement>('.gathering')!;
+      const { swing } = window.__game.engine as unknown as { swing: { jump(turn: number): void } };
+      return [0, 1, 2, 3].map((turn) => {
+        swing.jump(turn);
+        window.__frames(2);
+        // A browser does this by itself when the keyboard comes, to show the field. With `overflow: hidden` it still can.
+        const moved: string[] = [];
+        for (const el of [document.documentElement, document.body, ...document.querySelectorAll('body *')]) {
+          if (el.closest('.scroll')) continue;
+          el.scrollTo(500, 500);
+          if (el.scrollLeft || el.scrollTop) moved.push(`${el.tagName}.${el.getAttribute('class') ?? el.id} by ${el.scrollLeft}, ${el.scrollTop}`);
+          el.scrollTo(0, 0);
+        }
+        const r = spot.getBoundingClientRect();
+        return { moved, glow: Number(spot.style.opacity), over: r.right > innerWidth || r.bottom > innerHeight || r.left < 0 || r.top < 0 };
+      });
+    }, near);
+    for (const [turn, s] of seen.entries()) {
+      expect(s.glow, `turned by ${turn}`).toBeGreaterThan(0.2);
+      expect(s.over, `turned by ${turn}`).toBe(true);
+      expect(s.moved, `turned by ${turn}`).toEqual([]);
+    }
+  });
+}
+
 test('a game that is loaded over the evening of a raid takes nothing of it along: neither the glow, nor the birds and the hum', async ({ page }) => {
   await open(page, false);
   const raid = plain(untilThen(evening('raid', { value: 92, fires: 2 }), (s) => dayTime(s) > 325));
