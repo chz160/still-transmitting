@@ -1,5 +1,6 @@
+import type { Region } from '../data/needs.ts';
 import { MAP_CELL, PLACES, type PlaceId } from '../data/places.ts';
-import { type REGION_IDS, REGIONS } from '../data/regions.ts';
+import { REGIONS } from '../data/regions.ts';
 import { screenToWorld, worldToScreen } from '../render/direction.ts';
 import { GROUND, WATER } from '../render/palette.ts';
 import { isSeen, mapWidth } from '../sim/systems/places.ts';
@@ -135,9 +136,22 @@ export class MapTab implements Tab {
     if (seen) this.write(a, seen, taken, w, h);
   }
 
-  /** The names of the regions, each as near to its middle as it can be read without covering a mark. */
+  /** The names of the regions. If there is no room for the one where the player stands, it gets its place before others do, as few of them as will do. */
   private write(a: Area, seen: string, taken: { x: number; y: number }[], w: number, h: number): void {
-    for (const [region, at] of this.names(a, seen)) {
+    const names = this.names(a, seen);
+    const { region: here } = this.known;
+    let i = names.findIndex(([region]) => region === here);
+    while (this.fill(a, names, [...taken], w, h).includes(here!) && i > 0) {
+      for (const el of this.list.querySelectorAll('.name')) el.remove();
+      names.splice(i - 1, 0, ...names.splice(i, 1));
+      i--;
+    }
+  }
+
+  /** Puts each name as near to the middle of its region as it can be read without covering a mark, and says which found no room. */
+  private fill(a: Area, names: ReturnType<MapTab['names']>, taken: { x: number; y: number }[], w: number, h: number): Region[] {
+    const out: Region[] = [];
+    for (const [region, at] of names) {
       const el = make(`<span class="name">${REGIONS[region].name}</span>`);
       this.canvas.after(el);
       const half = el.offsetWidth / 2;
@@ -157,17 +171,19 @@ export class MapTab implements Tab {
       // On the smallest phones there may be no room left. Neither the name nor what it covers could be read, and the panel says where each mark is.
       if (best.cost >= COVERS) {
         el.remove();
+        out.push(region);
         continue;
       }
       el.style.transform = `translate(${(x - half).toFixed(1)}px, ${(y - LINE).toFixed(1)}px)`;
       // A name is several marks wide to the next name.
       for (let dx = -half; dx <= half; dx += MARK) taken.push({ x: x + dx, y });
     }
+    return out;
   }
 
   /** The middle of what is known of each region. */
   private names(a: Area, seen: string) {
-    const sums = new Map<(typeof REGION_IDS)[number], { x: number; y: number; n: number }>();
+    const sums = new Map<Region, { x: number; y: number; n: number }>();
     const wide = mapWidth(a);
     for (let cell = 0; cell < wide * wide; cell++) {
       if (!isSeen(seen, cell)) continue;

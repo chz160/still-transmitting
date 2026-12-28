@@ -41,6 +41,8 @@ export class ItemsTab implements Tab {
   private tiles = make('<div class="tiles"></div>');
   readonly panel = make('<div class="about"></div>');
   private chosen: Stack | null = null;
+  /** What the panel is about. */
+  private told: Stack | null = null;
 
   constructor(private shell: Shell) {
     this.roll.scroller.append(this.tiles);
@@ -54,7 +56,8 @@ export class ItemsTab implements Tab {
 
   /** With nothing chosen. What was chosen last time is hardly what the player comes for, and a tap on it would only let go of it. */
   open(): void {
-    this.chosen = null;
+    this.chosen = this.told = null;
+    this.panel.replaceChildren();
     this.update();
     this.roll.scroller.scrollTop = 0;
   }
@@ -71,7 +74,11 @@ export class ItemsTab implements Tab {
     setRows(this.tiles, size);
     this.tiles.innerHTML = p.pack.map((s, i) => this.tile(p, s, i)).join('') + '<i class="tile"></i>'.repeat(size - p.pack.length);
     this.roll.mark();
+    // Pressing one of the buttons changes a few words. The player goes on reading where they were.
+    const from = this.told === this.chosen ? this.panel.querySelector('.scroll')?.scrollTop : 0;
+    this.told = this.chosen;
     this.panel.innerHTML = this.chosen ? this.about(p, this.chosen) : this.condition(p);
+    if (from) this.panel.querySelector('.scroll')!.scrollTop = from;
   }
 
   private tile(p: Player, s: Stack, i: number): string {

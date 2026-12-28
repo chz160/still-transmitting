@@ -59,8 +59,11 @@ export class BoxPage {
     const pic = this.sides.box.querySelector('i')!;
     if (!pic.firstChild) pic.append(make(`<img src="${picture('storage')}" alt="">`));
     for (const side of ['bag', 'box'] as const) this.tell(side, HINTS[side]);
-    // It stays until something is moved, because this is the only time that it is said.
-    if (taken) this.tell('box', `Someone was here. ${taken.n} ${ITEMS[taken.item].name.toLowerCase()} gone`, 'why');
+    // It stays until something is moved, because this is the only time that it is said. Its room stays as long as the page is open, or the places
+    // would move away from under the thumb with the first tap.
+    const { dataset } = this.sides.box.querySelector('p')!;
+    delete dataset.room;
+    if (taken) this.tell('box', (dataset.room = `Someone was here. ${taken.n} ${ITEMS[taken.item].name.toLowerCase()} gone`), 'why');
     this.update();
     for (const { scroller } of Object.values(this.rolls)) scroller.scrollTop = 0;
   }

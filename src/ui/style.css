@@ -650,6 +650,16 @@ svg {
   text-wrap: balance;
   animation: toast 1.9s both;
 }
+/* Beside a notch there are hardly 130 px between the bars and the buttons, and three messages have to fit below each other. */
+@media (max-width: 620px) {
+  .top {
+    column-gap: 6px;
+  }
+  .toast {
+    padding: 3px 8px;
+    line-height: 18px;
+  }
+}
 /* With reduced motion: the same time to read, without the slide. */
 @keyframes toast-still {
   0%,
@@ -1445,6 +1455,20 @@ button.tile {
   color: #ffc9bf;
   font-weight: 650;
 }
+/* The news of a theft is too long for one line on many phones. Unseen, it keeps as many lines open as it takes here, whatever is said later. */
+.menu .hold p[data-room] {
+  display: flow-root;
+  white-space: normal;
+  text-wrap: balance;
+}
+.hold p[data-room]::before {
+  content: attr(data-room);
+  float: left;
+  width: 100%;
+  margin-right: -100%;
+  font-weight: 650;
+  visibility: hidden;
+}
 .hold .body {
   margin-top: 4px;
 }
@@ -1681,6 +1705,10 @@ button.tile {
   .menu .hold p {
     height: 40px;
     white-space: normal;
+  }
+  .menu .hold p[data-room] {
+    height: auto;
+    min-height: 40px;
   }
   .hold .body {
     margin: 2px 0 -2px;

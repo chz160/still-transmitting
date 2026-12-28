@@ -379,8 +379,11 @@ Small choices made without asking. Newest last.
   the row, five fit, and all 14 places can be seen at once even at 568x260. Everywhere else the rail stays where it was. A storage box has one or two buttons, so it keeps its rail.
 - **Places never get smaller than 48 px.** First fewer of them stand beside each other, and then they scroll. A thin bar beside them says so.
 - **In a panel that is too low the buttons stay and the words scroll.** What a thing does comes before what it is.
-- **A name on the map that could only stand on a mark is left out.** It happens on the smallest phones, where the panel still says in which region each mark is.
+- **A name on the map that could only stand on a mark is left out.** It happens on the smallest phones, where the panel still says in which region each mark is. It is never the region where the player stands: that one gets its place before another, which is then left out.
 - **A side of a storage box that is under 270 px wide always has two lines to say something**, also while one is empty. Otherwise a longer message would push the places away from under the thumb.
+  The news of a theft is longer than one line on most phones. It gets the lines that it needs, and they stay free until the page is closed, for the same reason. The places are a little smaller during that visit.
+- **In the widest test font (DejaVu Sans at 0.12em spacing) the line above a list may end in dots** where there is no room for it beside the panel. It is meant to be wider than the font of any phone, and the panel or the list says the same.
+- **Up to 620 px wide, messages in play are drawn closer together (#96).** Beside a notch there are only about 130 px for them, and "The rest is on the ground" would push away the message that says what did fit.
 - **A dodge without the stick looks for room (#94).** It goes straight away from the blow as before, but if a ledge, trunk or water stops it there, or another arm is up on that side, it turns aside in steps of 22.5 degrees, and no farther than it
   has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
   whoever steers does not want to be corrected.
