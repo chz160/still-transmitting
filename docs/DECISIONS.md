@@ -335,6 +335,7 @@ Small choices made without asking. Newest last.
 - **The sound rests in the calls of the screen that get no picture** (#84). A sound then comes with the next picture, at most 14 ms later at 144 Hz, together with what is seen.
 - **The pause page has two rows: what one goes to, and settings under it.** The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
 - **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
+- **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
 - **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
   At 120 Hz every second one makes exactly 60. At 90 Hz there is no even way to 60: two of three would come 11 and 22 ms apart in turn, which the eye sees as stutter. So it is every
   second one, 45 a second, and at 144 Hz every third, 48. The least comes out just above 60: 36 at 72 Hz, 37.5 at 75. Drawing all 90 would be smoother, but it is half as much again as the cap allows. Whoever wants that has the switch.

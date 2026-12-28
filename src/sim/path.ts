@@ -49,7 +49,11 @@ function wild(a: Area): { empty: Int32Array; grown: Int32Array } {
 /** How far from the goal, in tiles, `accept` may still say yes. */
 const ACCEPT_WITHIN = 4;
 
-/** Grid A*. Buffers are reused between calls, so a search allocates almost nothing. */
+/**
+ * Grid A*. The buffers that hold a number for every tile of the map are reused between calls. The heap grows anew in each search, and the way that
+ * comes out is new, which is little. But a search looks at up to thousands of tiles, each of them from several sides, and asks `cost` and `accept`
+ * about them. Whatever is made there or in the loop, however small, soon comes to megabytes in a single tick.
+ */
 export class Paths {
   private g = new Float32Array(0);
   private from = new Int32Array(0);
@@ -266,7 +270,11 @@ export class Paths {
         least = left;
         this.closest = cur;
       }
-      for (const [dx, dy, step] of DIRS) {
+      // By index and not taken apart in the loop, because that makes an iterator for every direction.
+      for (let d = 0; d < DIRS.length; d++) {
+        const dir = DIRS[d]!;
+        const dx = dir[0];
+        const dy = dir[1];
         const nx = cx + dx;
         const ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= a.w || ny >= a.h) continue;
@@ -274,7 +282,7 @@ export class Paths {
         if (this.seen[ni] === CLOSED || !this.joined(a, cx, cy, dx, dy, who)) continue;
         const extra = cost ? cost(nx, ny) : 0;
         if (extra === Infinity) continue;
-        const ng = this.g[cur]! + step + extra;
+        const ng = this.g[cur]! + dir[2] + extra;
         if (this.seen[ni] === OPEN && ng >= this.g[ni]!) continue;
         this.g[ni] = ng;
         this.from[ni] = cur;
