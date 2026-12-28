@@ -49,7 +49,9 @@ describe('a new game on the island', () => {
     expect(sim.state.kept).toEqual([]);
     expect(sim.state.known).toEqual({ region: null, seen: '', found: [] });
     // Heavy things that never change are not in the save.
-    expect(JSON.stringify(sim.state).length).toBeLessThan(4000);
+    expect(JSON.stringify({ ...sim.state, animals: [] }).length).toBeLessThan(4000);
+    // The animals do change. Each of them is small.
+    for (const an of sim.state.animals) expect(JSON.stringify(an).length).toBeLessThan(400);
   });
 
   it('lets a newcomer make an axe and find water and berries before anybody comes', () => {
