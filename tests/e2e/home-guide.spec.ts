@@ -89,8 +89,8 @@ test.describe('goes by what the browser can do, not by what it is called', () =>
   }
 });
 
-// What an iPhone leaves of its screen under Safari's bar, the smallest phone with a notch, and an old one without.
-for (const [width, height, side, bottom] of [[844, 340, 47, 21], [740, 360, 47, 21], [667, 331, 0, 0]] as const) {
+// What an iPhone leaves of its screen under Safari's bar, the smallest phone with a notch, and two old ones without.
+for (const [width, height, side, bottom] of [[844, 340, 47, 21], [740, 360, 47, 21], [667, 331, 0, 0], [568, 260, 0, 0]] as const) {
   test(`fits ${width}x${height} beside the title, and the game plays there without full screen`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     const cdp = await page.context().newCDPSession(page);

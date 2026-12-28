@@ -21,16 +21,19 @@ const version = (page: Page) => page.evaluate(() => window.__version);
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
 const tick = (page: Page) => page.evaluate(() => window.__game.sim.state.tick);
 const frames = (page: Page, n: number) => page.evaluate((n) => window.__frames(n), n);
+/** Looks for a new version, as the page itself does when somebody comes back to it. */
+const update = (page: Page) => page.evaluate(async () => void (await (await navigator.serviceWorker.getRegistration())!.update()));
 const stores = (page: Page) => page.evaluate(() => caches.keys());
 /** The start page and the script of every version that is stored whole. */
 const stored = (page: Page) =>
   page.evaluate(async () => {
     const out: string[] = [];
     for (const name of await caches.keys()) {
-      const cache = await caches.open(name);
-      const html = await (await cache.match('/'))?.text();
+      // Not `caches.open`: it would bring back, empty, a store that the worker has just taken away.
+      const find = (path: string) => caches.match(path, { cacheName: name });
+      const html = await (await find('/'))?.text();
       const script = /\/assets\/[^"]+\.js/.exec(html ?? '')?.[0];
-      out.push(script && (await cache.match(script)) ? /index-(.*)\.js/.exec(script)![1]! : 'half');
+      out.push(script && (await find(script)) ? /index-(.*)\.js/.exec(script)![1]! : 'half');
     }
     return out.sort();
   });
@@ -78,8 +81,8 @@ async function walk(page: Page): Promise<void> {
   throw new Error('The player did not move.');
 }
 
-/** Whether the page gets a script without a connection. */
-const has = (page: Page, name: string) => page.evaluate((name) => fetch(`/assets/index-${name}.js`).then((r) => r.ok, () => false), name);
+/** Whether the page gets a script from the worker, without a connection. The browser's own store has it as well, and would hide that the worker does not. */
+const has = (page: Page, name: string) => page.evaluate((name) => fetch(`/assets/index-${name}.js`, { cache: 'reload' }).then((r) => r.ok, () => false), name);
 
 test('after one visit the game starts, plays, saves and goes on without a connection', async ({ page, context, site }) => {
   const errors = await prepare(page);
@@ -127,7 +130,7 @@ test('a new version leaves the running game alone, and the next start has it', a
   await page.evaluate(() => (window.__same = true));
 
   site.publish('B');
-  await page.evaluate(async () => void (await (await navigator.serviceWorker.getRegistration())!.update()));
+  await update(page);
   await expect.poll(() => stored(page)).toEqual(['A', 'B']);
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.installing)).toBeNull();
   await cutOff(context, site);
@@ -168,6 +171,55 @@ test('a game that comes back after days looks for a new version, says so, and do
   expect(await version(page)).toBe('A');
   await button(page, 'Resume').tap();
   await walk(page);
+});
+
+test('a page that went past the worker, as after a hard reload, hears about a new version, but not about its own', async ({ page, site }) => {
+  await prepare(page);
+  await visit(page, site);
+  await button(page, 'Play').tap();
+  await hide(page, true);
+  const cdp = await page.context().newCDPSession(page);
+  const pastWorker = () => Promise.all([page.waitForEvent('load'), cdp.send('Page.reload', { ignoreCache: true })]);
+  await pastWorker();
+  expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
+  await expect(button(page, 'Continue')).toBeVisible();
+  site.publish('B');
+  await update(page);
+  await expect(page.locator('.news')).toBeVisible();
+  expect(await version(page)).toBe('A');
+
+  // The other way round: the page has the new version before its worker does.
+  site.publish('C');
+  await pastWorker();
+  expect(await version(page)).toBe('C');
+  await expect(button(page, 'Continue')).toBeVisible();
+  await update(page);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated');
+  // By then the page has the answer to the same question.
+  await page.evaluate(() => fetch('/').then((r) => r.text()));
+  await expect(page.locator('.news')).toHaveCount(0);
+});
+
+test('a note takes the place of the line about a new version, which comes back after it', async ({ page, site }) => {
+  await prepare(page);
+  await visit(page, site);
+  await button(page, 'Play').tap();
+  site.publish('B');
+  await page.evaluate(() => window.__game.pause());
+  await hide(page, true);
+  await hide(page, false);
+  await expect(page.locator('.news')).toBeVisible();
+  const trouble = (t: string | null) =>
+    page.evaluate((t) => {
+      window.__game.saves.trouble = t;
+      window.__frames(1);
+    }, t);
+  await trouble('full');
+  await expect(page.locator('.note')).toBeVisible();
+  await expect(page.locator('.news')).toHaveCount(0);
+  await trouble(null);
+  await expect(page.locator('.note')).toHaveCount(0);
+  await expect(page.locator('.news')).toBeVisible();
 });
 
 test('two tabs with different versions do not get in each other’s way', async ({ page: one, context, site }) => {
@@ -369,6 +421,12 @@ test('the browser finds nothing that would keep the game from being installed', 
   expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
   const manifest = JSON.parse(data!) as { icons: { src: string; sizes: string; purpose: string }[] };
   expect(manifest).toMatchObject({ display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'landscape', start_url: '/' });
+  // An iPhone goes by these.
+  expect(Object.fromEntries(await page.locator('meta[name*=web-app]').evaluateAll((all) => all.map((e) => [e.getAttribute('name'), e.getAttribute('content')])))).toMatchObject({
+    'apple-mobile-web-app-capable': 'yes',
+    'apple-mobile-web-app-status-bar-style': 'black-translucent',
+    'apple-mobile-web-app-title': 'Transmitting',
+  });
   const touch = (await page.locator('link[rel=apple-touch-icon]').getAttribute('href'))!;
   for (const { src, sizes } of [...manifest.icons, { src: touch, sizes: '180x180' }]) {
     const size = await page.evaluate(async (src) => {

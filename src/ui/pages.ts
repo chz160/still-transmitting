@@ -10,6 +10,8 @@ import { onTap } from './input.ts';
 export class Pages {
   readonly root = make('<div class="layer"></div>');
   private current: HTMLElement | null = null;
+  /** The line of `news` on the open page, also while a note is in its place. */
+  private line = '';
   name = '';
 
   open(name: string, html: string, actions: Record<string, () => void> = {}): void {
@@ -23,14 +25,15 @@ export class Pages {
   /** Puts a note above the buttons of the open page, in place of the one that was there. Empty takes it away. */
   note(text: string): void {
     this.current?.querySelector('.note')?.remove();
-    if (!text) return;
+    if (!text) return this.news(this.line);
     this.current?.querySelector('.news')?.remove();
     this.current?.querySelector('.row, .go')?.before(make(`<p class="note">${text}</p>`));
   }
 
-  /** Adds a line at the bottom that moves nothing on the open page. Only without a note, which matters more: there is no room for both. */
+  /** Adds a line at the bottom that moves nothing on the open page. A note matters more, and there is no room for both, so it waits until that is gone. */
   news(text: string): void {
-    if (!this.current?.querySelector('.note, .news')) this.current?.append(make(`<p class="news">${text}</p>`));
+    this.line = text;
+    if (text && !this.current?.querySelector('.note, .news')) this.current?.append(make(`<p class="news">${text}</p>`));
   }
 
   /** Opens a page that keeps itself up to date and answers its own buttons. */
@@ -45,6 +48,7 @@ export class Pages {
     this.current?.remove();
     this.current = null;
     this.name = '';
+    this.line = '';
   }
 }
 

@@ -164,6 +164,7 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 - **Without service workers**, or if any step fails, the game plays online and says nothing.
 - **Tests:** Playwright blocks service workers, so that no test gets the files of another build. `tests/e2e/offline.spec.ts` allows them and has a server of its own
   (`tests/helpers/site.ts`, which runs `worker/site.ts`) that can publish a second version, refuse, and break off in the middle.
+  To ask whether the worker has a file, use `fetch(…, { cache: 'reload' })`: the browser keeps everything under `/assets` itself as well, and would answer in its place.
 - To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
 
 The icons are drawn by `npx tsx scripts/draw-icons.ts`. The card about the home screen (`ui/homeGuide.ts`) stands on the title page if the page cannot ask for full screen
