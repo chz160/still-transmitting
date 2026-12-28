@@ -225,7 +225,8 @@ Small choices made without asking. Newest last.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
   the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
 - **The bot has to live and to do it all**: a tool, a fire and a shelter, food, drink and a night's sleep. Hiding in a corner for three days would not count. 18 of 20 seeds
-  is enough for a careful bot. For the other two styles a run fails only if the game breaks, because they are there to be compared with.
+  is enough for a careful bot, and the part that is needed is rounded up, so a single game has to succeed. For the other two styles a run fails
+  only if the game breaks, because they are there to be compared with. The one that is made to stay awake does not have to sleep.
 - **The bot finds a place for its camp by itself**, near water on level ground, and does not look up the four sites that the island was built with.
 - **The bot is told where the camera's picture ends, but not that the player can turn it.** It never turns it, and takes the Pixel 9 Pro's screen for its own.
 - **A Kept that lies on the ground may be dragged close past a trunk.** For the check that nobody is inside a tree it counts as flat, as it does when it is dragged.

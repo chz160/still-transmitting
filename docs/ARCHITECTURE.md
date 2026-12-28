@@ -130,14 +130,18 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 
 - **What it may know.** Only `view.ts` (this moment) and `memory.ts` (what it has seen) ask the sim what is there, and they go by the functions of the screen: `sees`,
   `inSight`, `pickTarget`, and what fits in the picture of a phone. Everything else asks `Mind`. A Kept that nobody can see does not change what the bot does. The
-  small sounds of hidden ones are made in `src/audio/signs.ts`, which the bot may not import, so whoever makes a bot hands it over as `ears`.
+  memory keeps each piece of the camp as it was last seen, so the bot learns only on its return what happened to it. One thing is left that a person would not know:
+  a search for a way goes by what stands there now, also out of sight. The small sounds of hidden ones are made in `src/audio/signs.ts`, which the bot may not import,
+  so whoever makes a bot hands it over as `ears`.
 - **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: fight, needs, bag, sleep, loot, goals, explore. Each works on its own,
   and has a test that lets it play alone.
 - **Goals** (`layers/goals.ts`) are a list, the most important first: tools, camp, supplies, walls. A new one is an entry with a `step` that says what to do now, or null if
   it is reached or has to wait. `obtain` gets any item with all that goes into it, `workAt` and `workOn` walk up to something and hold the button, `goNear` walks.
+  When no goal is left and everything is seen, the bot walks about.
 - **Styles and numbers** are in `data/bot.ts`: careful, careless, and wakeful, who is careful but never sleeps.
 - **`check.ts` holds what must always be true**: proper numbers, a bag that is not too full, nobody inside a wall or a tree, and a game that goes on the same after it was saved and
-  opened. `play.ts` also ends a game when an error is thrown, or when the bot walks for a minute and gets nowhere. An issue that adds state adds its rule here.
+  opened. `play.ts` also ends a game when an error is thrown, or when the bot walks or works for a minute and gets nowhere. The table calls
+  that `STUCK` and not `BROKEN`, because the bot may be at fault as well as the game; the log of `--seed` shows which. An issue that adds state adds its rule here.
 
 ## Rendering
 

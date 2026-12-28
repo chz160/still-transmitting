@@ -73,6 +73,20 @@ export function frontier(m: Mind): Point | null {
   return best;
 }
 
+/** Any dry place that it knows and can walk to, but not one right here. Null if there is none. */
+export function somewhere(m: Mind): Point | null {
+  const { memory, view: { me } } = m;
+  const { w } = memory.area;
+  const flood = memory.flood(me);
+  // Nearest first, so all of those that are far enough away are at the end.
+  let from = 0;
+  while (from < flood.n && flood.dist[flood.order[from]!]! < BOT.stroll) from++;
+  const dry = [...flood.order.subarray(from, flood.n)].filter((tile) => !memory.isWater(tile));
+  if (!dry.length) return null;
+  const tile = m.rng.pick(dry);
+  return { x: (tile % w) + 0.5, y: Math.floor(tile / w) + 0.5 };
+}
+
 /** Whether a piece would leave a step of free ground around itself, so that one can walk through the camp. */
 export function roomy(m: Mind, kind: Structure['kind'], x: number, y: number): boolean {
   const r = footprint(kind, x, y, 0);

@@ -5,9 +5,10 @@ import { HARVEST, TICK_RATE } from '../data/tuning.ts';
 import { Paths, type Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
 import { darkness } from '../sim/systems/time.ts';
+import { middleOf } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { G, type Area } from '../sim/world/area.ts';
-import { onScreen, piecesIn, visible } from './view.ts';
+import { onScreen, piecesNow, visible } from './view.ts';
 
 export interface KnownNode extends Point {
   tile: number;
@@ -34,6 +35,8 @@ export class Memory {
   /** Places that turned out to be no good, and until when. */
   private bad = new Map<string, number>();
   private last = -Infinity;
+  /** What was built, by id: the piece itself while it is in the picture, and after that a copy of how it was last seen. */
+  private built = new Map<number, { piece: Readonly<Structure>; inView: boolean }>();
   /** Its own, so that asking for a way leaves no trace in the game. */
   private paths: Paths;
 
@@ -51,6 +54,7 @@ export class Memory {
 
   look(): void {
     const { sim, area: a } = this;
+    this.lookAtPieces();
     const { tick, player: p } = sim.state;
     if (tick - this.last < BOT.look * TICK_RATE && tick >= this.last) return;
     this.last = tick;
@@ -72,8 +76,27 @@ export class Memory {
     }
   }
 
+  /** In every tick, because what is in view may be used in the same one. */
+  private lookAtPieces(): void {
+    const { sim, built } = this;
+    const now = new Map(piecesNow(sim).map((s) => [s.id, s]));
+    for (const [id, s] of now) {
+      const { x, y } = middleOf(s as Structure);
+      if (visible(sim, x, y)) built.set(id, { piece: s, inView: true });
+      else if (built.get(id)?.inView) built.set(id, { piece: structuredClone(s), inView: false });
+    }
+    for (const [id, was] of built) {
+      if (now.has(id)) continue;
+      const { x, y } = middleOf(was.piece as Structure);
+      // That it is gone shows only to somebody who looks at the place.
+      if (visible(sim, x, y)) built.delete(id);
+      else was.inView = false;
+    }
+  }
+
+  /** What was built, as far as the bot knows. What happens to a piece out of its sight, it learns when it comes back. */
   pieces(): Readonly<Structure>[] {
-    return piecesIn(this.sim, (s) => this.known[s.y * this.area.w + s.x] === 1);
+    return [...this.built.values()].map((b) => b.piece);
   }
 
   /** What should be standing now, as far as the bot can tell. Everybody learns that things grow back. */

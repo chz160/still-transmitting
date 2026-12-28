@@ -30,6 +30,7 @@ export interface PlayOptions {
 
 export interface Result {
   seed: number;
+  style: StyleId;
   survived: boolean;
   /** Days lived, with a decimal. */
   days: number;
@@ -53,8 +54,10 @@ export interface Result {
   beaten: number;
   /** Seconds spent in each layer. */
   busy: Record<string, number>;
-  /** What was wrong with the game itself. Null is as it should be. */
+  /** Why the game had to be ended: a rule of `check.ts` that did not hold, an error, or a bot that got nowhere. Null is as it should be. */
   broken: string | null;
+  /** That it was the last of these. Then it may be the bot that is at fault and not the game. */
+  stood: boolean;
 }
 
 /** Seconds in one place, while it wants to go somewhere or get something done, that count as a broken game or a broken bot. */
@@ -67,16 +70,21 @@ const PEACE = 12;
 
 /** Found by a check, so there is nothing to learn from where it was thrown. */
 class Wrong extends Error {}
+class Stood extends Wrong {}
+
+/** Books with nothing in them yet. */
+export const blank = (seed: number, style: StyleId): Result => ({
+  seed, style, survived: false, days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, busy: {}, broken: null, stood: false,
+});
 
 export function play({ seed, days = 3, area = 'island', style = 'careful', ears = null, log, each }: PlayOptions): Result {
   let sim = newGame({ seed, area });
   const bot = new Bot({ seed, style, ears, ...(log && { log }) });
-  const out: Result = {
-    seed, survived: false, days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
-    nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, busy: {}, broken: null,
-  };
+  const out = blank(seed, style);
   const first = dayNumber(sim);
   let twin: Twin | null = null;
+  let loaded = false;
   let war = -Infinity;
   let still = { x: 0, y: 0, since: 0 };
   try {
@@ -118,8 +126,9 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         if (typeof says === 'string') throw new Wrong(says);
         if (says) twin = null;
       } else if (tick % (SAVE_EVERY * TICK_RATE) === 0 && !p.defeated) twin = new Twin(sim, COMPARE * TICK_RATE);
-      // Half way through, the bot itself goes on in a game that was loaded.
-      if (tick === (days * (TIME.day / 2) + seed) * TICK_RATE) {
+      // Half way through, the bot itself goes on in a game that was loaded. Whoever sleeps skips many ticks at once, so this is the first one after it.
+      if (!loaded && tick >= (days * (TIME.day / 2) + (seed % (TIME.day / 4))) * TICK_RATE && !p.defeated) {
+        loaded = true;
         const opened = openSave(seal(cloneState(sim.state), 1, 'bot', 'bot'), 'bot');
         if (!('state' in opened)) throw new Error(`the save of tick ${tick} is ${opened.problem}`);
         sim = new Sim(opened.state);
@@ -131,11 +140,12 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       // At work it does not stay in one place for long either, even if it does not walk.
       const walks = Math.hypot(input.move.x, input.move.y) > 0.2 || BUSY.has(layer);
       if (!walks || Math.hypot(p.x - still.x, p.y - still.y) > 1.5) still = { x: p.x, y: p.y, since: tick };
-      else if (tick - still.since > STUCK * TICK_RATE) throw new Wrong(`stuck for ${STUCK} s at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}: ${bot.doing.layer}, ${bot.doing.why}`);
+      else if (tick - still.since > STUCK * TICK_RATE) throw new Stood(`stuck for ${STUCK} s at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}: ${bot.doing.layer}, ${bot.doing.why}`);
       if (p.defeated) break;
     }
   } catch (e) {
     out.broken = `${e instanceof Error ? e.message : String(e)} (tick ${sim.state.tick})`;
+    out.stood = e instanceof Stood;
     if (!(e instanceof Wrong)) log?.(e instanceof Error ? (e.stack ?? e.message) : String(e));
   }
   const { player: p } = sim.state;

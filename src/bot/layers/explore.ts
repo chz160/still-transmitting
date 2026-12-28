@@ -1,5 +1,5 @@
 import type { Act, Layer, Mind } from '../mind.ts';
-import { frontier } from '../places.ts';
+import { frontier, somewhere } from '../places.ts';
 
 /** Goes where it has not been. */
 export function explore(m: Mind, why: string): Act | null {
@@ -20,4 +20,18 @@ export function explore(m: Mind, why: string): Act | null {
   return null;
 }
 
-export const exploring: Layer = { name: 'explore', think: (m) => explore(m, 'looks around the island') ?? { why: 'has nothing to do' } };
+/**
+ * Everything is seen and done: it walks about, from one known place to another. If there is no such place, it is shut in. It does not call that
+ * having nothing to do, so that `play` finds it standing there.
+ */
+function stroll(m: Mind): Act {
+  const { me } = m.view;
+  if (m.walk && Math.hypot(m.walk.x - me.x, m.walk.y - me.y) < 3) m.walk = null;
+  m.walk ??= somewhere(m);
+  const move = m.walk && m.legs.toward(`stroll ${m.walk.x},${m.walk.y}`, m.walk, 1);
+  if (move) return { why: 'has nothing to do and walks about', move };
+  m.walk = null;
+  return { why: 'finds no way to anywhere' };
+}
+
+export const exploring: Layer = { name: 'explore', think: (m) => explore(m, 'looks around the island') ?? stroll(m) };

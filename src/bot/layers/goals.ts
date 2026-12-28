@@ -3,7 +3,7 @@ import { TIME } from '../../data/light.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
-import { missing } from '../../sim/systems/build.ts';
+import { missing, repairNeeds } from '../../sim/systems/build.ts';
 import { waterIn } from '../../sim/systems/structures.ts';
 import type { Structure } from '../../sim/types.ts';
 import { campSite, middle, roomy } from '../places.ts';
@@ -71,14 +71,14 @@ function build(kind: StructureKind, from: number, to: number): Goal {
   };
 }
 
-/** Brings what a ghost still needs. */
-function supply(m: Mind, s: Readonly<Structure>): Act | null {
-  for (const { item, n } of missing(s as Structure)) {
-    const act = obtain(m, item, Math.min(n, ITEMS[item].stack), s.kind);
+/** Brings what a ghost still needs, or what a damaged piece takes to be whole again, and puts it in. */
+function supply(m: Mind, s: Readonly<Structure>, verb: 'build' | 'mend' = 'build'): Act | null {
+  for (const { item, n } of (verb === 'build' ? missing : repairNeeds)(s as Structure)) {
+    const act = obtain(m, item, Math.min(n, ITEMS[item].stack), verb === 'build' ? s.kind : 'repairs');
     if (act) return act;
     if (!m.have(item)) return null;
   }
-  return workOn(m, 'piece', s, (t) => t.verb === 'build', `builds the ${s.kind}`);
+  return verb === 'build' ? workOn(m, 'piece', s, (t) => t.verb === 'build', `builds the ${s.kind}`) : workOn(m, 'mend', s, (t) => t.verb === 'repair', `mends the ${s.kind}`);
 }
 
 function settleDown(m: Mind): Act | null {
@@ -105,7 +105,7 @@ const walls: Goal = {
     for (let i = -r; i <= r; i++) {
       for (const [x, y] of [[cx + i, cy - r], [cx + i, cy + r], [cx - r, cy + i], [cx + r, cy + i]] as const) {
         const tile = y * w + x;
-        if (memory.avoided(`wall ${tile}`) || memory.isWater(tile) || memory.area.solid[tile]) continue;
+        if (memory.known[tile] !== 1 || memory.avoided(`wall ${tile}`) || memory.isWater(tile) || memory.area.solid[tile]) continue;
         const there = pieces.find((s) => s.x === x && s.y === y);
         if (there?.done) continue;
         open.push({ x, y, kind: i === 0 ? 'gate' : 'wall', d: Math.hypot(x + 0.5 - m.view.me.x, y + 0.5 - m.view.me.y) - (i === 0 ? 100 : 0) - (there ? 50 : 0), ...(there && { ghost: there }) });
@@ -142,15 +142,24 @@ const upkeep: Goal = {
   name: 'upkeep',
   step(m) {
     const p = m.view.me;
-    for (const s of m.memory.pieces()) {
+    // It finishes what it has begun, however far the way to the wood is. Otherwise it would turn around as soon as it is not on the way past any more.
+    const first = m.tending;
+    m.tending = 0;
+    for (const s of m.memory.pieces().sort((a, b) => Number(b.id === first) - Number(a.id === first))) {
       const at = middle(s);
-      if (!s.done || Math.hypot(at.x - p.x, at.y - p.y) > 14) continue;
+      if (!s.done || (s.id !== first && Math.hypot(at.x - p.x, at.y - p.y) > BOT.onTheWay)) continue;
       const ready = (s.kind === 'collector' && waterIn(s as Structure) >= 2 && m.have('cleanWater') < 8) || (s.kind === 'snare' && s.caught && m.have('rawMeat') < 6);
       const act = ready ? workOn(m, 'take', s, (t) => t.verb === 'take', `empties the ${s.kind}`) : null;
-      if (act) return act;
-      if (s.hp > STRUCTURES[s.kind].hp * 0.6) continue;
-      const mend = obtain(m, 'wood', 2, 'repairs') ?? workOn(m, 'mend', s, (t) => t.verb === 'repair', `mends the ${s.kind}`);
-      if (mend) return mend;
+      if (act) {
+        m.tending = s.id;
+        return act;
+      }
+      if (s.hp >= STRUCTURES[s.kind].hp * (s.id === first ? 1 : BOT.mendBelow)) continue;
+      const mend = supply(m, s, 'mend');
+      if (mend) {
+        m.tending = s.id;
+        return mend;
+      }
     }
     return null;
   },

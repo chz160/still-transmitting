@@ -65,8 +65,8 @@ export const visible = (sim: Sim, x: number, y: number): boolean => {
   return onScreen(x - p.x, y - p.y) && inSight(sim, x, y);
 };
 
-/** Those of the pieces that the bot has come across. */
-export const piecesIn = (sim: Sim, known: (s: Structure) => boolean): Readonly<Structure>[] => sim.state.structures.filter((s) => s.area === sim.state.player.area && known(s));
+/** All that is built on this map, seen or not. Only for `Memory`, which sorts out what may be known. */
+export const piecesNow = (sim: Sim): Readonly<Structure>[] => sim.state.structures.filter((s) => s.area === sim.state.player.area);
 
 export class Senses {
   private heard: Heard[] = [];

@@ -63,6 +63,8 @@ export class Mind {
   readonly filling = new Set<ItemId>();
   /** Where it means to go to see something new. */
   outing: Point | null = null;
+  /** Where it walks to when there is nothing else to do. */
+  walk: Point | null = null;
   /** The source that it has picked for what it needs, and until when it sticks to it. */
   seek: { names: string; node: KnownNode; until: number } | null = null;
   /** The tile where it draws water. */
@@ -78,6 +80,8 @@ export class Mind {
   /** When it may search again for something new to see, and for a place for its camp. */
   nowhere = 0;
   siteAgain = 0;
+  /** The piece that it is seeing to, by id. */
+  tending = 0;
   /** The loose thing that it is going for. */
   fetching: { id: number; since: number } | null = null;
   /** When it last needed each thing for a goal. Without a memory of that, two goals would throw out each other's things in turn. */

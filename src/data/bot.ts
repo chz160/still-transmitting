@@ -108,12 +108,18 @@ export const BOT = {
   toWater: 32,
   /** The ring of walls, counted in tiles from the middle to the wall. */
   ring: 6,
+  /** Sees to a piece that needs it if it comes this near to it. */
+  onTheWay: 14,
+  /** Mends what has less than this part of its health, and then all of it. */
+  mendBelow: 0.6,
   /** Wood that it brings to the fire before the night, and how long before dusk it sees to that. */
   nightWood: 4,
   evening: 80,
 
   /** Looks for things as far away as this on foot, in tiles. Farther off, somewhere new is worth more. */
   farthest: 70,
+  /** When there is nothing left to do it walks at least this many tiles for a change. */
+  stroll: 10,
 };
 
 /** What it builds, in this order, and how far from the middle of the camp each piece may stand. */

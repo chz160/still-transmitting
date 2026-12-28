@@ -2,21 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { Signs } from '../../src/audio/signs.ts';
 import { Bot } from '../../src/bot/bot.ts';
 import { badNumbers, Twin, wrongWith } from '../../src/bot/check.ts';
-import { goals } from '../../src/bot/layers/goals.ts';
+import { tidy } from '../../src/bot/layers/bag.ts';
+import { GOALS, goals } from '../../src/bot/layers/goals.ts';
 import { exploring } from '../../src/bot/layers/explore.ts';
 import { Fight } from '../../src/bot/layers/fight.ts';
 import { needs, remedy } from '../../src/bot/layers/needs.ts';
 import { sleeping } from '../../src/bot/layers/sleep.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
-import { play, type Result } from '../../src/bot/play.ts';
+import { blank, play, type Result } from '../../src/bot/play.ts';
 import { failures, missed, passed, snags, summary, table } from '../../src/bot/report.ts';
-import { spare, wants } from '../../src/bot/work.ts';
-import { STYLES, type StyleId } from '../../src/data/bot.ts';
+import { obtain, spare, wants } from '../../src/bot/work.ts';
+import { BOT, CARRY, STYLES, type StyleId } from '../../src/data/bot.ts';
 import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { count } from '../../src/sim/pack.ts';
 import { hashState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { removePiece } from '../../src/sim/systems/structures.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
@@ -27,8 +30,8 @@ import { run } from '../helpers/inputs.ts';
 const FRAME = Object.keys(idleInput()).sort();
 
 /** Lets some of the layers play, in this order. */
-function letPlay(sim: Sim, layers: readonly Layer[], seconds: number, { style = 'careful' as StyleId, done = (() => false) as () => boolean } = {}): { m: Mind; inputs: Input[] } {
-  const m = new Mind({ seed: 1, style });
+function letPlay(sim: Sim, layers: readonly Layer[], seconds: number, { style = 'careful' as StyleId, done = (() => false) as () => boolean, mind = new Mind({ seed: 1, style }) } = {}): { m: Mind; inputs: Input[] } {
+  const m = mind;
   const inputs: Input[] = [];
   for (let i = 0; i < seconds * TICK_RATE && !done(); i++) {
     m.perceive(sim);
@@ -98,6 +101,49 @@ describe('the bot has the same means as a person', () => {
     const p = sim.state.player;
     for (const o of nodes.values()) expect(Math.hypot(o.x - p.x, o.y - p.y)).toBeLessThan(16);
     expect(nodes.size).toBeLessThan(area.nodes.length / 10);
+  });
+
+  it('does not learn of what lies, grows or stands in the dark', () => {
+    for (const [time, seen] of [[TIME.nightStarts + 30, false], [TIME.start + 60, true]] as const) {
+      const sim = newGame({ seed: 1, area: 'test', peaceful: true });
+      raise(bare(sim), 'storage', FIELD.x + 7, FIELD.y);
+      sim.state.tick = Math.round((time - TIME.start) * TICK_RATE);
+      standAt(sim, FIELD.x + 0.5, FIELD.y + 0.5);
+      // One plant of its own is back, as far off as the box.
+      const node = sim.area.nodes.find((n) => Math.abs(Math.hypot(n.x - sim.state.player.x, n.y - sim.state.player.y) - 7) < 1.5)!;
+      delete sim.nodeChange(sim.area.id, node.tile).back;
+      sim.state.drops.push({ id: 9001, area: 'test', x: FIELD.x + 6.5, y: FIELD.y + 2.5, item: 'wood', n: 1, delay: 0 });
+      const m = new Mind({ seed: 1 });
+      m.perceive(sim);
+      const knows = { node: m.memory.nodes.has(node.tile), ground: m.memory.isKnown(node.x, node.y), drop: m.view.drops.length > 0, piece: m.memory.pieces().length > 0 };
+      expect(knows).toEqual({ node: seen, ground: seen, drop: seen, piece: seen });
+      // What is at its feet it can make out at any time.
+      expect(m.memory.isKnown(FIELD.x + 1.5, FIELD.y + 0.5)).toBe(true);
+    }
+  });
+
+  it('does not know what happens to its camp while it is away', () => {
+    const sim = field();
+    const box = raise(sim, 'storage', FIELD.x + 2, FIELD.y);
+    box.box = [{ item: 'wood', n: 5 }];
+    const m = new Mind({ seed: 1 });
+    const from = (x: number) => {
+      standAt(sim, x, FIELD.y + 0.5);
+      m.perceive(sim);
+      return m.memory.pieces().map((s) => s.box?.[0]?.n);
+    };
+    expect(from(FIELD.x + 0.5)).toEqual([5]);
+    expect(from(FIELD.x - 14)).toEqual([5]);
+    box.box[0]!.n = 3;
+    expect(from(FIELD.x - 14)).toEqual([5]);
+    expect(from(FIELD.x + 0.5)).toEqual([3]);
+    // And the hand that reaches in finds what is there right now.
+    box.box[0]!.n = 2;
+    expect(m.memory.pieces()[0]!.box![0]!.n).toBe(2);
+    from(FIELD.x - 14);
+    removePiece(sim, box, true);
+    expect(from(FIELD.x - 14)).toEqual([2]);
+    expect(from(FIELD.x + 0.5)).toEqual([]);
   });
 
   it('plays the same game again from the same seed, and another from another', () => {
@@ -206,8 +252,95 @@ describe('each layer on its own', () => {
   });
 });
 
+describe('when there is nothing left to do', () => {
+  it('walks about and does not count as stuck, also for a long time', () => {
+    const sim = field();
+    const m = new Mind({ seed: 1 });
+    m.perceive(sim);
+    m.memory.known.fill(1);
+    const been: { x: number; y: number }[] = [];
+    let since = 0;
+    for (let i = 0; i < 120 * TICK_RATE; i++) {
+      m.perceive(sim);
+      const act = exploring.think(m)!;
+      expect(act.why).toBe('has nothing to do and walks about');
+      sim.step(m.toInput(act));
+      const { x, y } = sim.state.player;
+      if (been.length && Math.hypot(been.at(-1)!.x - x, been.at(-1)!.y - y) < 1.5) expect(++since).toBeLessThan(5 * TICK_RATE);
+      else {
+        been.push({ x, y });
+        since = 0;
+      }
+    }
+    expect(Math.max(...been.map((p) => Math.hypot(p.x - been[0]!.x, p.y - been[0]!.y)))).toBeGreaterThan(BOT.stroll);
+  });
+
+  it('is still found if it has nothing to do because it is shut in', () => {
+    // Walls that it did not build itself, and nothing in the bag.
+    const r = play({ seed: 1, days: 1, area: 'test', each: (sim, input) => {
+      if (sim.state.tick === 0) {
+        bare(sim);
+        standAt(sim, FIELD.x + 0.5, FIELD.y + 0.5);
+        for (let i = -2; i <= 2; i++) for (const [x, y] of [[i, -2], [i, 2], [-2, i], [2, i]] as const) if (!sim.state.structures.some((s) => s.x === FIELD.x + x && s.y === FIELD.y + y)) raise(sim, 'stoneWall', FIELD.x + x, FIELD.y + y);
+      }
+      sim.state.kept.length = 0;
+      sim.state.player.pack = [];
+      Object.assign(sim.state.player.needs, { thirst: 100, hunger: 100, warmth: 100 });
+      input.action = false;
+    } });
+    expect(r.broken).toMatch(/stuck for 60 s .*explore, finds no way to anywhere/);
+    expect([r.stood, r.survived]).toEqual([true, false]);
+  });
+
+  it('does not put into the box what it takes out of it', () => {
+    const sim = field();
+    raise(sim, 'campfire', FIELD.x + 2, FIELD.y - 2);
+    const box = raise(sim, 'storage', FIELD.x + 2, FIELD.y + 1);
+    const p = sim.state.player;
+    // As on the tenth day of seed 6: no place is free, and there is more cooked meat than it means to carry, and some raw.
+    p.pack = [{ item: 'rawMeat', n: 3 }, { item: 'cookedMeat', n: 10 }, { item: 'cookedMeat', n: 1 }, { item: 'stoneAxe', n: 1 }, { item: 'spear', n: 1 }, ...Array.from({ length: 9 }, () => ({ item: 'torch' as const, n: 1 }))];
+    const { inputs } = letPlay(sim, [tidy, goals], 30);
+    const moved = inputs.flatMap((i) => i.commands).map((c) => c.type).filter((type) => type === 'stash' || type === 'fetch');
+    expect(moved).toContain('stash');
+    expect(moved).not.toContain('fetch');
+    // It got on with its work: the raw meat is cooked, and what is too much of it lies in the box.
+    expect(count(p.pack, 'rawMeat')).toBe(0);
+    expect(count(p.pack, 'cookedMeat') + count(box.box!, 'cookedMeat')).toBe(14);
+  });
+
+  it('mends what it has begun to, even if the wood for it is far away', () => {
+    const sim = field();
+    const hut = raise(sim, 'shelter', FIELD.x, FIELD.y);
+    hut.hp = 10;
+    sim.state.player.pack = [{ item: 'leaves', n: 6 }, { item: 'rope', n: 2 }];
+    // The only wood grows farther off than it looks after its camp from.
+    const far = sim.area.nodes.filter((n) => n.kind === 'driftwood' && Math.hypot(n.x - hut.x, n.y - hut.y) > BOT.onTheWay + 3);
+    for (const n of far) delete sim.nodeChange('test', n.tile).back;
+    const upkeep = GOALS.find((g) => g.name === 'upkeep')!;
+    const layers: Layer[] = [{ name: 'upkeep', think: (m) => upkeep.step(m) }, { name: 'home', think: (m) => ({ why: 'goes home', move: m.legs.toward('home', FIELD, 1) ?? { x: 0, y: 0 } }) }];
+    const m = new Mind({ seed: 1 });
+    m.perceive(sim);
+    m.memory.known.fill(1);
+    for (const n of far) m.memory.nodes.set(n.tile, { ...n });
+    letPlay(sim, layers, 120, { mind: m, done: () => hut.hp === 120 });
+    // Whole again, although that takes more than wood.
+    expect(hut.hp).toBe(120);
+  });
+
+  it('takes from the box what it needs, up to what it means to carry', () => {
+    const sim = field();
+    raise(sim, 'storage', FIELD.x + 1, FIELD.y + 1).box = [{ item: 'cookedMeat', n: 10 }];
+    const m = new Mind({ seed: 1 });
+    for (let i = 0; i < 5; i++) {
+      m.perceive(sim);
+      sim.step(m.toInput(obtain(m, 'cookedMeat', 9, 'a feast')));
+    }
+    expect(sim.state.player.pack).toEqual([{ item: 'cookedMeat', n: CARRY.cookedMeat }]);
+  });
+});
+
 describe('what counts as a broken game', () => {
-  const tamper = (what: (sim: Sim) => void) => play({ seed: 1, days: 1, area: 'test', each: (sim) => { if (sim.state.tick === 20 * TICK_RATE) what(sim); } });
+  const tamper = (what: (sim: Sim) => void, at = 20 * TICK_RATE) => play({ seed: 1, days: 1, area: 'test', each: (sim) => { if (sim.state.tick === at) what(sim); } });
 
   it.each<[string, RegExp, (sim: Sim) => void]>([
     ['a number that is none', /needs\.warmth is NaN/, (sim) => (sim.state.player.needs.warmth = NaN)],
@@ -215,6 +348,11 @@ describe('what counts as a broken game', () => {
     ['too many of one thing', /90 wood in one stack/, (sim) => sim.state.player.pack.unshift({ item: 'wood', n: 90 })],
     ['health above the most', /health 400/, (sim) => (sim.state.player.hp = 400)],
     ['somebody in a wall', /a watcher is inside a wall or in deep water/, (sim) => void Object.assign(spawnKept(sim, 'watcher', 21, 33), { x: 1.5, y: 1.5, prevX: 1.5, prevY: 1.5 })],
+    ['somebody in a tree', /the player is inside a tree or rock/, (sim) => {
+      const { tile } = sim.area.nodes.find((n) => n.kind === 'pine' && sim.nodeOn(sim.area, n.tile))!;
+      const { x, y } = sim.area.nodes[sim.area.nodeAt[tile]!]!;
+      standAt(sim, x, y);
+    }],
   ])('finds %s', (_, says, what) => {
     const sim = newGame({ seed: 1, area: 'test' });
     expect(wrongWith(sim, true)).toBeNull();
@@ -227,7 +365,34 @@ describe('what counts as a broken game', () => {
     const nan = tamper((sim) => (sim.state.player.needs.warmth = NaN));
     expect(nan.broken).toMatch(/needs\.warmth is NaN \(tick 6\d\d\)/);
     expect(nan.survived).toBe(false);
+    // Not the fault of the bot.
+    expect(nan.stood).toBe(false);
     expect(tamper(() => (null as unknown as Sim).step(idleInput())).broken).toMatch(/cannot read/i);
+  });
+
+  it('compares a saved and loaded copy with the game while it plays', () => {
+    // It is saved at 150 seconds and compared for ten. Something that the copy does not have comes in between.
+    const r = tamper((sim) => (sim.state.player.needs.thirst -= 1), 155 * TICK_RATE);
+    expect(r.broken).toMatch(/^a game that was saved and loaded at tick 4500 differs by tick 4800: player/);
+    expect(r.survived).toBe(false);
+  });
+
+  it('goes on in a loaded game half way through, also if it sleeps at that moment', () => {
+    // Seed 100 has its turn 340 seconds into the second day, at night. Sleep is one long tick.
+    for (const seed of [1, 100]) {
+      const sims = new Set<Sim>();
+      let slept = false;
+      let last = 0;
+      const r = play({ seed, each: (sim) => {
+        // The first tick in the loaded game is the one after the long one.
+        if (sims.size === 1 && !sims.has(sim)) slept = sim.state.tick - last > 1;
+        sims.add(sim);
+        last = sim.state.tick;
+      } });
+      expect(r.broken, `seed ${seed}`).toBeNull();
+      expect(sims.size, `seed ${seed}`).toBe(2);
+      expect(slept, `seed ${seed}`).toBe(seed === 100);
+    }
   });
 
   it.each([['walks', 1], ['works', 0]])('finds somebody who %s for a minute and gets nowhere', (_, x) => {
@@ -239,6 +404,7 @@ describe('what counts as a broken game', () => {
       Object.assign(input, idleInput(), { move: { x, y: 0 } });
     } });
     expect(r.broken).toMatch(/^stuck for 60 s at/);
+    expect(r.stood).toBe(true);
     expect(r.survived).toBe(false);
   });
 
@@ -289,8 +455,8 @@ describe('three days', () => {
 
 describe('the report', () => {
   const life = (seed: number, more: Partial<Result> = {}): Result => ({
-    seed, survived: true, days: 2.9, cause: null, hurt: { kept: 10, other: 0 }, lowest: { thirst: 60, warmth: 50, hunger: 40 }, made: { stoneAxe: 1 }, built: { campfire: 1, shelter: 1 },
-    eaten: 3, drunk: 2, nights: 3, asleep: 500, stuck: 2, snags: [{ x: 10, y: 10, seconds: 2 }], fights: 1, hitBy: 1, beaten: 1, busy: {}, broken: null, ...more,
+    ...blank(seed, 'careful'), survived: true, days: 2.9, hurt: { kept: 10, other: 0 }, made: { stoneAxe: 1 }, built: { campfire: 1, shelter: 1 }, eaten: 3, drunk: 2, nights: 3, asleep: 500,
+    stuck: 2, snags: [{ x: 10, y: 10, seconds: 2 }], fights: 1, hitBy: 1, beaten: 1, ...more,
   });
   const dead = { survived: false, cause: 'thirst' as const };
 
@@ -302,6 +468,25 @@ describe('the report', () => {
     expect(failures(of(3, { nights: 0 }), 0.9)).toHaveLength(1);
     expect(failures(of(20, dead), 0)).toEqual([]);
     expect(failures(of(1, { broken: 'x is NaN', survived: false }), 0)).toEqual(['seed 0: x is NaN']);
+  });
+
+  it('fails if the only game failed, and rounds up what is needed', () => {
+    expect(failures([life(1, dead)], 0.9)).toHaveLength(1);
+    expect(failures([life(1)], 0.9)).toEqual([]);
+    expect(failures([life(1), life(2), life(3, dead)], 0.9)).toEqual(['only 2 of 3 did everything and lived; 3 are needed']);
+    expect(failures([life(1, dead)], 0)).toEqual([]);
+  });
+
+  it('does not ask for sleep from somebody who is made to stay awake', () => {
+    expect(passed(life(1, { nights: 0 }))).toBe(false);
+    expect(passed(life(1, { nights: 0, style: 'wakeful' }))).toBe(true);
+  });
+
+  it('tells a bot that got nowhere from a broken game', () => {
+    const all = [life(1, { survived: false, broken: 'stuck for 60 s', stood: true }), life(2, { survived: false, broken: 'x is NaN' })];
+    expect(table(all)).toMatch(/STUCK[^]*BROKEN/);
+    expect(summary(all, 'Two')).toContain('1 to getting nowhere, 1 to a broken game');
+    expect(failures(all, 0)).toEqual(['seed 1: stuck for 60 s', 'seed 2: x is NaN']);
   });
 
   it('has a row for each seed and says what they died of', () => {
