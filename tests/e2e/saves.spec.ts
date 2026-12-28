@@ -687,6 +687,8 @@ test('what was moved in a box is safe when the box is closed, when the page goes
   await expect(page.locator('.menu.chest')).toBeVisible();
   await expect.poll(saved).toEqual(second);
 
+  // The minute above took no real time, and where the rope was a tap counts again only after a moment.
+  await page.waitForTimeout(400);
   await page.locator('[data-side=box] [data-item=wood]').tap();
   await hide(page);
   const before = await state(page);
@@ -695,6 +697,37 @@ test('what was moved in a box is safe when the box is closed, when the page goes
   await expect(paused(page)).toBeVisible();
   await expect(page.locator('.menu')).toHaveCount(0);
   expect(await state(page)).toBe(before);
+});
+
+test('a quick double tap in a box moves one stack, and the next one goes with a tap a moment later', async ({ page }) => {
+  await withBox(page);
+  /** Taps one place so many times, so many ms apart. Returns how many stacks are still on that side. */
+  let later = 0;
+  const tap = (side: 'bag' | 'box', times: number, apart: number) => page.evaluate(({ side, times, apart, later }) => {
+    let now = performance.now() + later;
+    const { sim } = window.__game;
+    const box = sim.state.structures[0]!.box!;
+    const [from, to] = side === 'box' ? [box, sim.state.player.pack] : [sim.state.player.pack, box];
+    const items = ['wood', 'stone', 'fibre', 'berries'] as const;
+    from.splice(0, 99, ...items.map((item) => ({ item, n: 2 }) as never));
+    to.length = 0;
+    (window.__game as unknown as { box: { update(): void } }).box.update();
+    for (let i = 0; i < times; i++) {
+      const b = document.querySelector(`[data-side=${side}] [data-tile="0"]`)!;
+      const r = b.getBoundingClientRect();
+      const at = { bubbles: true, pointerId: 1, button: 0, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
+      // A finger that a test makes up cannot be captured.
+      (b as HTMLElement).setPointerCapture = () => {};
+      // Only the time of the finger counts. All of them are dealt with in one go here, as on a page that hangs.
+      for (const type of ['pointerdown', 'pointerup']) b.dispatchEvent(Object.defineProperty(new PointerEvent(type, at), 'timeStamp', { value: now }));
+      now += apart;
+    }
+    return from.length;
+  }, { side, times, apart, later: (later += 10_000) });
+  for (const side of ['box', 'bag'] as const) {
+    expect(await tap(side, 2, 150), side).toBe(3);
+    expect(await tap(side, 2, 500), side).toBe(2);
+  }
 });
 
 test('a shelter from the bag: marked out, built with the button, and slept in the same evening', async ({ page }) => {
@@ -950,7 +983,7 @@ test.describe('the game on the island', () => {
 });
 
 // The first is the smallest that is played on, with a notch and a home bar. The others are lower, but have room at the sides: old iPhones with the browser's bar.
-for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0], [568, 260, 0, 0]] as const) {
+for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0], [568, 320, 0, 0], [568, 301, 0, 0], [568, 260, 0, 0]] as const) {
   test(`every page fits ${width}x${height}, with buttons that can be hit and text that can be read`, async ({ page }, info) => {
     // The browser under test cannot resize a page that is in full screen.
     await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));

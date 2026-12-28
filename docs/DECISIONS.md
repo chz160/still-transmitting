@@ -60,7 +60,7 @@ Small choices made without asking. Newest last.
 - **Who comes to the test island goes by the clock** (`VISITS` in `data/enemies.ts`): only the one Watcher for the first 160 seconds of a new
   game, then a Caller, a Breaker with a Watcher, a Hollow, and all three together, until morning. After ten seconds without any Watcher another one
   comes, whatever became of the last. The Hollow feels its way to a place about 7 m from the player and has heard nothing: whoever keeps still is
-  safe from it. Attention replaces this (#18).
+  safe from it. Attention is counted there too, but nobody asks for it.
 - **The mark at the edge of the screen also points at a Kept that is in the picture but in the dark**, because it is heard and cannot be seen.
 - **A dry night without fire makes the player cold but does not kill; a night in water does.** Warmth settles at 80 by day and at 15 at night. A torch
   (+15) is just enough to stay out of the weak zone, and rain, water or the ridge take a night down to 0.
@@ -120,8 +120,8 @@ Small choices made without asking. Newest last.
 - **The map page zooms to what is known** instead of showing an empty frame as large as the island: that would give away its size, and the first few steps
   would be a dot. It is turned like the camera, so that up on the map is up on the screen, with an N for north.
 - **Two marks under one thumb:** a second tap on the map goes on to the mark beside it. Back and Next go through all of them.
-- **Until attention (#18), who comes on the island goes by region and hour** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
-  45 to 80 quiet seconds, two in the Pale Orchard after 25, and larger parties by night from the second day on. Whoever is left 45 m behind is forgotten.
+- **On the island each region keeps its own lull and its own watchers** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
+  45 to 80 quiet seconds, two in the Pale Orchard after 25. What they come for goes by attention. Whoever is left 45 m behind is forgotten.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
 - **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
@@ -141,7 +141,7 @@ Small choices made without asking. Newest last.
 - **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
   trap also does not count as the player's doing: it does not turn a Breaker on them or tell a Hollow where they are.
 - **Building can be heard.** Hammering carries 8 m, a trap 10, a blow against a wall 14 and one that breaks 20 (`data/noise.ts`). Hollows go there, and attention
-  (#18) can use it.
+  counts the place of the last loud noise.
 - **A campfire starts with one piece of wood burning.** A standing torch burns until first light, and is only offered wood at dusk and at night.
 - **Taking a finished piece down gives half of each material, rounded down, at any health.** An unfinished one gives back everything. What is in it always comes out whole, also
   when it is broken: stacks in a box, wood that has not burned yet, water, meat.
@@ -224,6 +224,29 @@ Small choices made without asking. Newest last.
   the player looks.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
   the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
+- **The base is where the shelter is**, with whatever stands within 14 m of it; without a shelter, three pieces close together. A fire on the way is no base. A second camp does not
+  count, because only one place can be scouted, and the one where the player sleeps is the one they care about.
+- **Missing items are a third of one stack, never a tool, and only from a box that somebody can walk up to in the dark.** So there is always something to be done about it: a wall, a gate
+  or a fire. The box stands open with its lid beside it, and says once what is gone. Otherwise the player could not tell a theft from their own bad memory.
+- **A probe never breaks a piece**, however often it comes. Only raids do.
+- **A visible sign for everything, and no number.** Birds have a small round mark of their own, because a drop that points somewhere would ask the player to look for danger in a tree. The hum
+  has a glow at the edge of the screen, where the raid will come from. Red stays with the beacon, green goes with what grows on the Kept.
+- **Footprints and flags glow a little.** They have to be found from an isometric camera on a phone at night. Flags stand square to the ground, so that none is seen from its edge.
+- **From the scout stage on, nobody comes between dusk and the first visit of the night.** An evening that is too quiet is a warning, and otherwise a pair from the afternoon and a party of
+  the night could be there together, which is as many as a raid.
+- **A raid follows a player who runs up to 32 m, and Breakers turn to the base.** Running saves the player and costs the base.
+- **The luck of a night covers its raid for the time that was slept.** Who sleeps through a raid night has the 70% (35% behind walls) of section 2. If a need wakes them, whoever that luck sends
+  is still on the way, and otherwise the raid comes when it was due, unless that has passed. So lying down for a moment does not call it off.
+- **A raid that has been beaten stays beaten until dawn**, whatever wakes the player, and nobody is at the walls or the box behind their back afterwards. The signs of a night that was not seen
+  (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
+- **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
+- **By night fires draw attention, but standing torches do not**, as the table in GAME_DESIGN says "fire". A torch in the hand does not count either.
+- **Hunting counts as fight noise and no more.** The table has 0.3 for a hit, and a blow at a boar is as loud as one at a Kept. The 9 points are for killing a Kept. An arrow into a deer therefore costs 0.3.
+- **An alarm of the animals stays by day and is missing on the night of a raid.** Running deer are how a player learns that a Kept is near, so a Kept nearby does not silence them. In a raid everybody
+  knows, and the silence is the sign. The snort, scrape and charge of a boar are never silenced, because everything that hurts has to be heard and marked.
+- **Somebody has come only once they are near the base.** Scouts that vanish because the player lies down in the seconds after they appear leave the signs of an unseen night, like those that had not come yet.
+- **The glow of a raid never goes back.** If sleep moves the raid, the glow goes on from where it was and grows more slowly.
+- **Version 6 of the save** has attention, traces, and what a thief took. An older game starts at 0, in the watch stage, whatever day it is.
 - **The bot has to live and to do it all**: a tool, a fire and a shelter, food, drink and a night's sleep. Hiding in a corner for three days would not count. 18 of 20 seeds
   is enough for a careful bot, and the part that is needed is rounded up, so a single game has to succeed. For the other two styles a run fails
   only if the game breaks, because they are there to be compared with. The one that is made to stay awake does not have to sleep.
@@ -253,10 +276,11 @@ Small choices made without asking. Newest last.
   so standing up there does not tame it. Somebody who runs at a boar is charged like somebody who walks: within 5 m the sound of feet does not drive it off.
 - **A perfect archer can kill a boar unhurt** with three arrows in under three seconds. That is what a bow is for. With a club it takes dodging: in 12 seeded fights somebody who dodges lost 7 health on average, somebody who does not 48.
 - **Animals run past each other's borders** but only settle in their own region.
-- **Two new marks, both with a paw:** a small green one for animals that do no harm, the least urgent of all, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
+- **Two new marks, both with a paw:** a small green one for animals that do no harm, less urgent than all but the ring of a bird, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
   red one of every blow. At most one animal is heard feeding every 3 seconds, so they never fill the edge.
 - **Two marks that meet become one**, also when they make room for something. The more urgent one keeps its look and its direction.
-- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts.
+- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts. If a noise or a
+  Kept has made it look up, it grunts once more when it notices the player.
 - **Traps do nothing to the animals that walk about.** Spikes are for the Kept, and a snare has a hare of its own, so that where one is built does not matter.
 - **A game from before the animals gets them one by one** in the first half minute, out of sight, like those that take the place of killed ones (version 4 of the save).
 - **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.
@@ -293,6 +317,64 @@ Small choices made without asking. Newest last.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
   new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
 - **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
+- **The stage of attention is heard in the music, and drawn as a small trace while it is.** The prompt wants the stage read from sound without a meter, and everything that is heard to be seen as well. So each stage has a figure on the radio and the trace is that
+  figure, for as long as it plays, without a word or a number. It does tell the stage to whoever has learnt the three. Whether that gives away too much is a question for the playtest; without `ui/wire.ts` it is gone from the screen.
+- **The surroundings have no living things in them.** A cricket that sang on beside one of the Kept would lie, and one that fell silent would be a sign that nobody can see. Birds and animals are cues with marks instead.
+- **The beacon's glow shows by day as well, but only as near as its hum is heard** (24 m), so that nobody hears what others do not see.
+- **Sounds are made ahead of time, right after the first tap**, about a second of work for the browser's own audio thread on a computer, and 12 MB. Playing one is then the same work whatever it is made of. The start of the game does not wait for them.
+  Getting each batch of four ready holds up the page for 5 to 9 ms there, and for up to 28 ms with the processor slowed down four times.
+- **How loud a sound is was measured, not listened to.** The measure is loudness as broadcasters use it, with everything below 500 Hz taken away as a phone's speaker does. Two cues count as different if turning one into the other changes at least 30% of what is heard, and
+  the same cue a twentieth faster or slower, as in play, must be clearly nearer to itself than to any other.
+- **Music and surroundings fall by 16 dB for a cue**, most of it within two hundredths of a second, and come back over about a second. Every cue, from 14 m or the farthest from which it is played, still stands 6 dB above them in some part of what a phone gives, also in the rain beside
+  the sea and a fire. That is the mean of two moments: a note that begins just then can leave a little less than 5. They have to go down that fast for the shortest cues: with twice the time a knock was left with 2.5. With the effects turned off nothing steps back.
+- **While a raid is on its way the hum is the sound of the stage.** The radio's figure for a raid lies at the same pitches and drowned it, so it waits until they are there. The hum has no mark, but counts as a sign (`like` in `SOUND_CUES`), so everything else steps back for it, which
+  makes the whole evening quieter. It begins at half of its loudness, no longer at a quarter, and has more above 500 Hz. Muted, the glow in the trees says the same.
+  With the effects turned off there is no hum to wait for, so the figure and its trace are there from dusk on.
+- **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
+- **What the player does in the bag, at a box or on the page with the volumes makes nothing step back**, just like work outside. Otherwise each step of Effects would take the music away that it is compared with.
+- **The sound rests in the calls of the screen that get no picture** (#84). A sound then comes with the next picture, at most 14 ms later at 144 Hz, together with what is seen.
+- **The pause page has two rows: what one goes to, and settings under it.** The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
+- **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
+- **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
+- **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
+  At 120 Hz every second one makes exactly 60. At 90 Hz there is no even way to 60: two of three would come 11 and 22 ms apart in turn, which the eye sees as stutter. So it is every
+  second one, 45 a second, and at 144 Hz every third, 48. The least comes out just above 60: 36 at 72 Hz, 37.5 at 75. Drawing all 90 would be smoother, but it is half as much again as the cap allows. Whoever wants that has the switch.
+- **The cap goes by time since the last picture, not by counting refreshes.** A picture that took too long is followed by the next at the first chance.
+- **The rate of the screen is measured all the time**, because phones change it while one plays. Until it is known, for the first 16 refreshes, everything is drawn. Calls that come
+  at a whole multiple of the known time may mean slow pictures or a slower screen (144 to 72 Hz). The refreshes without a picture tell them apart: nothing is done in them, so if the next call is long
+  in coming, it is the screen. If there are none, every call gets its picture, and it makes no difference.
+- **A screen is taken for a faster one only once it has asked more than 66 times a second**, over 16 calls. In some browsers a call that waits for the picture before it is late and the next one early, 20 ms
+  and 13 in turn at 60 Hz. The short times alone would look like 75 Hz, but no screen asks more often than it refreshes. The other side of it: a phone that is so busy from the first picture on that it
+  is never asked that often stays without the cap. In the game the title page, which costs little, comes first.
+- **With the cap the thumb is answered later by the skipped refreshes at most**: 8 ms at 120 Hz, 11 at 90, 14 at 144, nothing at 60. Running the simulation in between would avoid that, but
+  then a skipped refresh would no longer be a rest.
+- **"Smoother picture, uses more battery"** switches the cap off, for this phone and every game on it. It is there on every phone, also on a 60 Hz screen, where it changes nothing: which screen it is can
+  change while one plays. It stands on the pause page, because the page with the volumes is full on the smallest phone.
+- **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
+  far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
+  hair farther away, or letting it lose every tie, changed more pixels and not fewer.
+- **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.
+  Keeping it in `player.aim` would tie the two together, but would change what is saved.
+- **More than two kinds of things that come into the bag at once are one message**: the one there is most of, and how many others. The bag shows the rest.
+- **In a box, the place of a stack that has just moved sleeps for 0.35 s.** Other places answer at once, so a box can still be emptied quickly.
+- **The bot's command takes at most 1000 days**, which is more than anybody has waited for. Node's timers cannot wait longer than 24 days, and one that is asked for more goes off at once.
+- **A thumb that was told why something cannot be done shoots only at an animal that the player looks at**, until it is lifted. Not only while the thing is still in front of them: wood may
+  come to hand meanwhile, and a fire needs a press of its own even then.
+- **The tighter layout of the small pages also goes by width**: up to 660 px wide the lines and buttons of the backup pages wrap, and at 640x360 they no longer fitted.
+- **Watchers take twice as long by day, but only in the watch stage (#67).** Before, it took 21 s until the first one came in, by day and by night. Now it is 40 s by day. From the scout stage on, and in the dark, it is as it
+  was, so that watching longer does not keep a player safe from Kept that have come for more. Somebody who takes no notice at all gets into as many fights in a day as before.
+- **How the picture is turned is part of `Input` (`view`).** The picture of a phone reaches 10 m to the sides, but only 7 m up and down. A Watcher that does not know how it is turned can only use what is in the picture from all four sides, and that was
+  used up. It is left out on a screen less than twice as wide as high, where they keep to the old ring. It changes nothing but where they stand to stare, and is not saved.
+- **Watchers keep clear of the controls (`COVERED` in `src/data/tuning.ts`).** The sides of the picture are also where the thumbs, bars and buttons are, and one that stands behind the bag button is not seen. The list covers both hands and every screen from 740x360 to
+  915x412, so that the sim need not know the layout. That leaves some free places unused on a large phone, and it means that they mostly stand to the right in the picture or above and below the player: at the left, the bars, the clock and
+  the needs leave no gap above the stick. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
+  because nobody sees it there.
+- **The blow that has to be dodged belongs to the Breaker.** The Watcher is everybody's first enemy, and its blow stays the one that a step aside avoids. The Breaker is slow, comes later, and comes with every raid. It follows the player's feet, which is the reason
+  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two. One that a ledge or trunk stops short can still be hit.
+- **It glows in the colour of the lit Dodge button**, and a ring closes in on the button. That is how a new player finds out, together with the pose. There is no page that explains it.
+- **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
+  whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
+- **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
 - **Every first defeat ends in the cell, whatever the cause.** Whoever falls to thirst or a boar is found by them. One rule is easier to understand than five.
 - **Nothing is left where the survivor fell.** The whole pack is in the next room, in one heap that takes one press, also from the sea or a ledge where it could not be reached again.
 - **Needs are lifted to 60 and not to 50**, because wounds only begin to close above 50. Whoever wakes at 40 health should not have to stay there.
@@ -302,5 +384,5 @@ Small choices made without asking. Newest last.
 - **The way out is lit from outside,** and the light also lies on the floor, because from two of the four sides the camera looks at the back of the wall that the opening is in.
 - **A pack that was left behind keeps the Tidewell open** until it has been fetched. Otherwise the tide keeps it shut until #24.
 - **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
-- **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 6 of the save).
+- **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
 - **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.

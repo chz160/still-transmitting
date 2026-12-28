@@ -72,7 +72,9 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
   that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → an animal that is only about → nothing. Then nearest, weighted
   toward facing. An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
   (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
-  straight behind that thing: then both are in front, whichever way the player looks.
+  straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
+  wood, a rock without a pick), a tap at it says why, and an animal that the player does not look at is left alone,
+  however long the thumb stays down.
   Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
   a thumb that went down for anything else goes on with harmless things and stops short of these. One that went down for work does not go on to shoot
   at an animal either.
@@ -86,7 +88,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 |---|---|---|---|---|---|
 | Watcher | surveyors in ponchos | 45 | 9 | 5.0 | Watches, scouts, flanks, feints |
 | Caller | radio operator, headset | 35 | 6 | 4.4 | Calls others, drags wounded away |
-| Breaker | engineer in a harness | 130 | 22 | 3.2 | Goes for structures, slow heavy swing |
+| Breaker | engineer in a harness | 130 | 22 | 3.2 | Goes for structures, slow heavy swing, and a sweep that has to be dodged |
 | Hollow | sleepers grown into the caves | 55 | 14 | 4.8 | Blind; hunts by noise only, caves only |
 | **The Warden** (final) | Tobias Renn, Vale's second | 420 | 24 | 3.8 | 3 phases, see section 11 |
 
@@ -94,8 +96,10 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
 
 ### Behaviour
 
-- **Watch:** stand 7–9 m away, near the edge of the picture, beside trees rather than behind them. Hold still while looked at. Follow when the
+- **Watch:** stand 7–9 m away, by day up to 10 m to the left or right in the picture, near the edge of it, beside trees rather than behind them, and
+  where neither hand's controls cover them. Hold still while looked at, but step out from under a control. Follow when the
   player walks off. Retreat when the player gets within 6 m. Leave for good if chased for more than 6 s.
+  They make up their mind after 14 to 26 s, more slowly while stared at. By day in the watch stage it takes twice as long; from the scout stage on, and in the dark, it does not.
 - **Fight:** at most 2 attack at once; the rest circle at 4–6 m and try to get behind the player. 35% of charges are
   fakes that stop 2.5 m short. After landing a hit they back off. One that cannot reach the player comes as near as it can and keeps moving.
 - **The exchange:** a raised arm always means a blow; fakes never raise it. Its last moment is a lunge of about a metre, so
@@ -103,7 +107,12 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
   a miss it is open for about a second, and hits then count ×1.5. The same goes for a player hit in the middle of a swing: ×1.5 and
   the swing is lost. A Watcher steps back from most swings that it sees coming and charges into the gap. After any hit it
   breaks away, so nobody can be stunned over and over.
-- **Wounded:** under 30% health a Kept falls back. If downed (0 health, 60% chance if an ally is within 12 m) it lies
+- **The sweep:** nearly half of a Breaker's blows at the player go all round, at the height of the hips. For 0.95 s it bends low with its tool drawn back to one side, glows yellow instead of
+  red, and strides along with the player's feet. Walking or running aside or back does not get away from it. A dodge does, begun at any moment and in any direction: then it loses them and stays where it is. It is
+  open for longer afterwards. It never comes from a wounded Breaker, at a structure, or at somebody who has no breath to dodge or has only just done so. All other blows can be side-stepped.
+- **A blow of the player** stays with the one that it was begun for. If they go down before it lands, it does not finish them, nor anybody who lies beside them.
+- **Wounded:** under 30% health a Kept falls back. It limps, at 65% of its speed, which is slower than the player walks. Whoever goes after it at once catches it;
+  whoever hesitates for four seconds may lose it, and whoever stays has lost it after about five. One that leaves for any other reason runs as fast as ever. If downed (0 health, 60% chance if an ally is within 12 m) it lies
   for 10 s; an ally tries to drag it away. Being dragged off costs the player no attention; finishing one does.
 - **Flee:** the group's nerve breaks when half are down or the leader (Caller, Breaker) is down.
 - **Light:** they hesitate at the edge of a fire's light and do not stand in it unless raiding.
@@ -129,7 +138,40 @@ Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one ra
 | Probe | 50–74 | At night, hit a wall and run; test gates | Knocking on walls, two-tone calls, damaged walls, missing items |
 | Raid | 75–100 | 3–7 come after dark, Breakers on walls | Low carrier hum builds from dusk, all birds stop, glow in the trees |
 
-Going up a stage takes effect at the next dusk or dawn, so there is always warning.
+A hit is noise whoever is hit, a Kept, the player or an animal. Killing an animal adds nothing more.
+
+A change of stage takes effect at the next dusk or dawn, so there is always warning.
+
+**The radio in the pack** picks something up in every stage but the first, over whatever music the hour has, and it is drawn as a small trace at the lower edge of the screen while it plays: three ticks and a late one (scout), a high note
+and a low one that answers (probe), a throb that swells (raid). It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
+
+**The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
+that stand close together. The Kept go for it while the player is within 40 m of it. Before there is a base, or far from it, scouts go round the
+player instead, and nobody probes: they only watch.
+
+**Who comes.** By day, after a lull that depends on the region: in the watch stage whoever belongs to that region, from then on a pair of scouts. By
+night, at two set times: in the watch stage only one Watcher; a pair of scouts and then a Caller with a Watcher; or two groups that probe. From the scout stage
+on, nobody comes between dusk and the first of these. When scouts have seen enough (50 s), or are found, they turn to the player like any others.
+
+**A probe** is at most three blows for each group, 16 damage each, against pieces that stand in the dark. It never breaks anything. Whatever stands in the light of a fire is left alone.
+They run when they have knocked, or when the player comes within 5 m.
+
+**Missing items.** Those who probe take something out of a storage box if they can walk up to it in the dark: not behind closed walls, and not in the light of a
+fire. They take a third of the largest stack of materials or food, at most 8, and only from a stack of 6 or more. They never take tools, weapons, medicine or anything that
+the story needs, and never the last of anything. The box then stands open with its lid thrown down beside it, and says what is gone when it is opened. It is
+not robbed again before that. A thief who is beaten drops what they took.
+
+**What stays behind:** footprints for 6 minutes (40 at most), survey flags for two days (5) and lids for two days (3). A night that the player sleeps
+through or spends more than 30 m away leaves the signs of its stage too: tracks and flags, and in the stages probe and raid up to two blows' damage and what is
+missing from a box. The same walls and fires help as against those who are seen. If somebody has really come that night, to the base or for the sleeper, there is nothing beyond what they did.
+
+**Animals fall silent too.** Those at their food make no sound while a Kept is within 17 m of the player, and for 9 s after. On the night of a raid no animal makes a sound from dusk to
+dawn, except a boar that may hurt the player. They stay where they are and run from raiders who come near. Raiders and boars do each other no harm.
+
+**A raid** begins 12 to 32 s after dark. From dusk on it hums and glows on the side that they will come from, louder and brighter until they are there. Three come at 75, one more for every 9 points
+above that and for every three days after the third, seven at most, and there is always a Breaker. They do not fear light, and go for the base also if the player runs. It is over when
+their nerve breaks or it gets light. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
+as long as they sleep. If a need wakes them before the raid is due, it still comes.
 
 ## 6. Fear and sight
 
@@ -138,6 +180,14 @@ Going up a stage takes effect at the next dusk or dawn, so there is always warni
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
 - Cave rooms are black until entered, then stay dim. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
+
+### Sound
+
+- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
+- **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
+- **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
+- **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
+- **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
 
 ## 7. Death and legacy
 

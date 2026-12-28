@@ -1,3 +1,5 @@
+import type { Stage } from './attention.ts';
+
 /** Numbers a designer would tune. Times are seconds, distances metres (1 tile = 1 m). */
 
 export const TICK_RATE = 30;
@@ -89,6 +91,32 @@ export const COMBAT = {
   arrowSpeed: 18,
 };
 
+/**
+ * Where the controls cover a figure that stands on the ground: between `from` and `to` to the right of the player, and between `low` and `high` up
+ * the picture from them, in metres on the ground. It is all of them for either hand, on every screen from 740x360 to 915x412, because the Kept know neither.
+ * The first two are the ends of the picture itself. A browser test holds this against the real controls.
+ */
+export const COVERED = [
+  { from: -Infinity, to: Infinity, low: 6.9, high: Infinity },
+  { from: -Infinity, to: Infinity, low: -Infinity, high: -7.3 },
+  // Always at the top left: health, stamina and the clock, and below them the needs.
+  { from: -Infinity, to: -4.8, low: 3, high: Infinity },
+  { from: -Infinity, to: -6.4, low: 1.7, high: Infinity },
+  // Always at the top right: the buttons that turn the picture and pause.
+  { from: 6.6, to: Infinity, low: 4.2, high: Infinity },
+  // For either hand: the stick, and the bag above the action button,
+  { from: 5.5, to: Infinity, low: -6.6, high: 1.8 },
+  { from: -Infinity, to: -5.5, low: -6.6, high: 1.8 },
+  // the quick item,
+  { from: 4.9, to: Infinity, low: -6.6, high: -0.3 },
+  { from: -Infinity, to: -4.9, low: -6.6, high: -0.3 },
+  // and Dodge and the action button.
+  { from: 4.3, to: Infinity, low: -Infinity, high: -4 },
+  { from: -Infinity, to: -4.3, low: -Infinity, high: -4 },
+] as const;
+/** So much farther up the picture a step of the ground lifts whoever stands on it, in metres on the ground. */
+export const STEP_LIFTS = 0.64;
+
 export const KEPT_AI = {
   accel: 12,
 
@@ -100,9 +128,17 @@ export const KEPT_AI = {
    * stands from the player along either diagonal: straight north, east, south or west it has more room than between them.
    */
   watchAcross: 6.6,
+  /**
+   * By day, and if it is known how the picture is turned, it goes much farther out to the left and right of it: so far to the side, and so far in all.
+   * On a screen of 740x360, the narrowest phone, the picture ends 10.8 m to the side, and it runs up to 0.8 m ahead of a player who walks.
+   */
+  watchSide: 9.6,
+  watchFar: 10.4,
   /** While stared at it holds still even if it is this far outside that ring, or every shuffle of the player would move it. */
   watchSlack: 0.3,
   retreatAt: 6,
+  /** On its way round the player it cuts no corner that leads nearer than this much more. */
+  passBy: 0.3,
   /**
    * Choosing a lookout: how near a tree gives it an edge to stand at, and what that is worth; what it costs for each side that it would be
    * hidden from; and what a metre of walking costs.
@@ -111,6 +147,14 @@ export const KEPT_AI = {
   coverWorth: 4,
   hiddenCost: 3,
   walkCost: 0.25,
+  /** In that wide ring: what a metre farther from the player is worth, and what it costs to stand where the controls would cover it (`COVERED`). */
+  farWorth: 2,
+  /** How many places it looks at to the right there, between the lower and the upper controls: so far up the picture. To the left, what shows the needs is in between. */
+  sideTries: 16,
+  sideBand: [1.8, 4.2] as const,
+  /** A player who is faster than this is on their way, and it keeps up instead of looking for the best place. */
+  walksOff: 1,
+  coveredCost: 14,
   /** Parts of its speed that it uses to move from lookout to lookout, and to keep up with a player who walks away. */
   creep: 0.4,
   keepUp: 0.9,
@@ -128,6 +172,11 @@ export const KEPT_AI = {
   /** Seconds of watching before it attacks. They pass more slowly while it is stared at. */
   boldAfter: [14, 26] as const,
   boldWatched: 0.75,
+  /**
+   * How fast they pass in full daylight, by how interested the Kept are. Only while they do no more than watch do they take their time: watching
+   * longer must not keep a player safe from those who have come for more. In the dark it is always 1.
+   */
+  boldByDay: { watch: 0.5, scout: 1, probe: 1, raid: 1 } satisfies Record<Stage, number>,
 
   /* Fighting */
   circleMin: 4,
@@ -156,6 +205,8 @@ export const KEPT_AI = {
   /* Leaving */
   woundedBelow: 0.3,
   fleeSpeed: 1.05,
+  /** Part of its speed that is left to one that is wounded, whatever it does. Below the player's walk, so that also somebody out of breath gains on it. */
+  limp: 0.65,
   goneAt: 19,
   goneAfter: 8,
   bodyStays: 10,

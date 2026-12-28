@@ -8,10 +8,13 @@
 | Draw calls per frame | 180 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
-| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, and a raid on a base among animals on both maps |
+| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base among animals on both maps, real raids at night on the island, and nights with four and seven Kept who shun the fires |
+| Garbage of a search for a way | 100 KB in the mean | `tests/sim/budget.test.ts`, the same nights |
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
+| Memory for sounds | 16 MB, now 11.4 | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
+| Sounds at once | 14 effects, 12 notes, 3 or 4 nodes each | `tests/unit/sound.test.ts`, a minute with three sounds a frame, after which no node may be left |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
@@ -19,23 +22,23 @@ most triangles, and adds a base of sixty pieces, a raid of seven, all animals of
 screen in numbers (structures, creatures) must be added to that scene.
 
 **The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces,
-a raid and the animals in the heaviest view:
+more footprints, flags and lids than there usually are, a raid and the animals in the heaviest view:
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 146,000 | 162 |
-| Pinewood | 178,000 | 147 |
-| Drowned Fen | 131,000 | 152 |
-| Pale Orchard | 153,000 | 155 |
-| Cinder Ridge | 138,000 | 151 |
+| Wreck Coast | 153,000 | 168 |
+| Pinewood | 185,000 | 153 |
+| Drowned Fen | 138,000 | 158 |
+| Pale Orchard | 161,000 | 161 |
+| Cinder Ridge | 145,000 | 157 |
 
-The heaviest scene on the test map has 166 draw calls. Crabs and hares cast no shadow, because each shadow is one more draw call.
+The heaviest scene on the test map has 172 draw calls, which leaves 8. Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed,
-of which the map page takes under 1 KB, and 197 KB with 200 loose items, 60 pieces, a raid and all animals as well. Writing it out takes 1.2 ms in the middle on this kind of
-computer. The first save after the page is opened also takes the fingerprint of the map: 4 to 11 ms there, once, at the tap that starts the game.
+of which the map page takes under 1 KB, and 206 KB with 200 loose items, 60 pieces, a raid that knocks and steals, every footprint, flag and lid there can be, and all animals as well.
+Writing it out takes 1.2 to 1.4 ms in the middle on this kind of computer. The first save after the page is opened also takes the fingerprint of the map: 4 to 11 ms there, once, at the tap that starts the game.
 A night slept on the island is one tick of 15 to 40 ms there, with a raid and everything grown back at once, and the picture is black by then.
 
 **Sight and cover.** In the thickest part of the Pinewood it takes 0.08 ms a tick on the test machine to find out who of a raid can be seen, no more than in the wood of the
@@ -50,8 +53,29 @@ With 14 animals as well as a raid it takes 0.22 ms a tick to find out who can be
 0.7 to 1 ms on the test machine (2.3 ms before it was made for a map of this size; the very first time, about 1 ms, is spent while loading). In a raid on a base of 64 pieces in the
 Pinewood the longest tick took 1.7 ms with the walls shut, 2.2 ms broken open, and 3.1 ms with a wall coming and going three times a second (`tests/sim/budget.test.ts`).
 
+**A real raid at night**, seven Kept against a base with six fires, 14 animals around it and somebody who fights or runs, takes 0.07 to 0.09 ms a tick in the mean on the test machine and 0.5 to 0.9 ms at
+the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls and 101,000 triangles from the player's place, with all 14 animals in the picture (`tests/e2e/attention.spec.ts`).
+
+**A night with fires.** Kept who are not on a raid go round firelight, so each search asks for every tile whether it is lit, and a whole group may search in the same tick. Four and seven of them
+around a base with three fires take 0.13 and 0.17 ms a tick in the mean on the test machine. The longest tick takes 3.7 and 7.6 ms (7.5 and 15.6 ms before the fires were worked out once for each search). A search leaves
+about 50 KB of garbage in the mean (380 to 510 KB before). How busy the machine is hardly changes the garbage, so it has the closer limit: whatever is made anew for every tile shows there first.
+
 **The two times** are the shortest of several tries on the test machine, and the limits leave a few times that, because CI is slow and busy. They catch
 something that got much slower. They say nothing about a phone.
+
+**How often a pixel is worked out.** Whatever is drawn first and covered later was work for nothing, so the ground is drawn last of all solid things (#85). In the heaviest view of each region, from all four
+sides, at dusk, by day and at night, at the highest quality, without antialiasing:
+
+| Region | Before | After | Fewer | With a raid, before | After | Fewer |
+|---|---|---|---|---|---|---|
+| Wreck Coast | 1.31 to 1.56 | 1.08 to 1.19 | 17 to 23% | 1.74 to 1.88 | 1.35 to 1.40 | 21 to 26% |
+| Pinewood | 1.87 to 2.02 | 1.30 to 1.37 | 31 to 33% | 2.17 to 2.32 | 1.51 to 1.64 | 29 to 33% |
+| Drowned Fen | 1.38 to 1.53 | 1.14 to 1.19 | 17 to 23% | 1.67 to 1.93 | 1.32 to 1.45 | 21 to 25% |
+| Pale Orchard | 1.54 to 1.73 | 1.15 to 1.28 | 25 to 26% | 1.89 to 2.12 | 1.36 to 1.55 | 26 to 28% |
+| Cinder Ridge | 1.42 to 1.68 | 1.14 to 1.24 | 20 to 26% | 1.74 to 2.03 | 1.33 to 1.48 | 22 to 27% |
+
+At 200 places all over the island it is 1.48 before and 1.27 after in the mean, 14% fewer. Draw calls and triangles stay the same. These are counts for a chip that checks every pixel before it works on it. A real one works on
+a few more, and what this saves on a phone in time or heat has not been measured. `tests/e2e/draw-order.spec.ts` counts one view of the wood and one raid.
 
 **Texture memory** counts everything with pixels: the canvas with every antialiasing sample of colour and depth plus the resolved picture, both
 textures of the shadow map, and data textures (the two lamp maps are 0.15 MB together). The test counts at the WebGL calls and checks that the on-screen readout agrees. It uses the
@@ -66,6 +90,7 @@ visible to the page and not counted; phones that resolve antialiasing on the fly
 | high | 2 | 51.8 MB | 18 MB | 69.8 MB |
 
 **Sim time** takes the shortest of three identical runs for each tick, so that other programs on the machine do not count.
+On the island, for the night that passes in one tick, and for saving, the tests count processor time (`tests/helpers/busy.ts`), which goes on only while the code itself runs.
 
 Frame rate is not in this table on purpose. Headless browsers render in software, so their frame rate says nothing about a phone.
 Real frame rates come from the playtest phone with the on-screen readout in preview builds.
@@ -79,5 +104,23 @@ saver holds the phone at 30, it aims for a steady 30 at the best level that keep
 The screen hides spare time: a 3 ms frame and a 16 ms frame both arrive after 16.7 ms. So a climb also needs main-thread work below 9 ms. Time
 on the graphics chip cannot be read reliably in a browser, which is why a climb is a trial that one late second ends.
 
-The readout (pause menu, preview builds only) shows frames per second, average and longest frame time, main-thread work, draw calls, triangles,
-texture memory, and the quality level.
+It judges only the pictures that were drawn. Where the cap of 60 puts them farther apart than 16.7 ms (22.2 ms at 90 Hz), "late" and "in time" are counted from there, so the cap never
+passes for a slow phone.
+
+## The cap of 60
+
+| Screen | A picture at | Pictures a second |
+|---|---|---:|
+| 60 Hz | every refresh | 60 |
+| 72 Hz, 75 Hz | every 2nd | 36, 37.5 |
+| 90 Hz | every 2nd | 45 |
+| 120 Hz | every 2nd | 60 |
+| 144 Hz | every 3rd | 48 |
+
+So a screen of 67 to 80 Hz gets 34 to 40 pictures a second, fewer than one of 60 Hz. That is the price of even steps under a cap of 60.
+
+A refresh without a picture runs no tick, no drawing and no change to the page. `tests/e2e/pace.spec.ts` counts that and logs the time: 5 to 16 µs against 1 to 2 ms for one with a
+picture, without the drawing itself, in Chromium on a computer. What the cap does for the heat and the battery of a phone has not been measured.
+
+The readout (pause menu, preview builds only) shows pictures drawn per second, average and longest frame time, main-thread work, draw calls, triangles,
+texture memory, the quality level, whether the cap is on, and how often the screen asked for a picture.

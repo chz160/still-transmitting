@@ -5,7 +5,7 @@
     "angry": "number",
     "area": "#10",
     "facing": "number",
-    "fright": "#17",
+    "fright": "#18",
     "from": {
      "or": [
       "null",
@@ -21,8 +21,8 @@
     },
     "hp": "number",
     "id": "number",
-    "kind": "#15",
-    "mode": "#16",
+    "kind": "#16",
+    "mode": "#17",
     "nerve": "number",
     "prevX": "number",
     "prevY": "number",
@@ -58,6 +58,34 @@
     "y": "number"
    }
   ],
+  "attention": {
+   "came": "boolean",
+   "loud": {
+    "or": [
+     "null",
+     {
+      "area": "#10",
+      "x": "number",
+      "y": "number"
+     }
+    ]
+   },
+   "raid": {
+    "or": [
+     "null",
+     {
+      "at": "number",
+      "from": "number",
+      "group": "number",
+      "over": "boolean",
+      "since": "number"
+     }
+    ]
+   },
+   "stage": "#20",
+   "turned": "number",
+   "value": "number"
+  },
   "blowAt": "number",
   "drops": [
    {
@@ -77,13 +105,21 @@
   "gone": [
    {
     "back": "number",
-    "kind": "#15"
+    "kind": "#16"
    }
   ],
   "groups": {
    "*": {
     "broken": "boolean",
     "down": "number",
+    "errand?": {
+     "do": "#15",
+     "left": "number",
+     "r": "number",
+     "until": "number",
+     "x": "number",
+     "y": "number"
+    },
     "raid": "boolean",
     "size": "number"
    }
@@ -111,13 +147,13 @@
     },
     "hp": "number",
     "id": "number",
+    "loot?": {
+     "item": "#2",
+     "n": "number"
+    },
     "mode": "#12",
     "next": "#13",
     "plan": "number",
-    "post?": {
-     "x": "number",
-     "y": "number"
-    },
     "prevX": "number",
     "prevY": "number",
     "prey": "number",
@@ -148,11 +184,11 @@
   ],
   "known": {
    "found": [
-    "#20"
+    "#23"
    ],
    "region": {
     "or": [
-     "#19",
+     "#22",
      "null"
     ]
    },
@@ -169,36 +205,9 @@
   },
   "noises": [
    {
-    "kind": "#18",
+    "kind": "#19",
     "of": "number",
     "radius": "number",
-    "x": "number",
-    "y": "number"
-   }
-  ],
-  "packs": [
-   {
-    "area": "#10",
-    "id": "number",
-    "pack": [
-     {
-      "item": "#2",
-      "n": "number",
-      "wear?": "number"
-     }
-    ],
-    "quick": {
-     "or": [
-      "#2",
-      "null"
-     ]
-    },
-    "weapon": {
-     "or": [
-      "#2",
-      "null"
-     ]
-    },
     "x": "number",
     "y": "number"
    }
@@ -259,7 +268,6 @@
     ]
    },
    "area": "#10",
-   "captured": "boolean",
    "cause": {
     "or": [
      "#9",
@@ -366,21 +374,35 @@
      "number"
     ],
     "id": "number",
-    "kind": "#21",
+    "kind": "#24",
     "next?": "number",
     "put": {
      "#2?": "number"
     },
     "ready?": "number",
-    "rot": "#22",
+    "rot": "#25",
     "since?": "number",
     "solid": "boolean",
+    "taken?": {
+     "item": "#2",
+     "n": "number"
+    },
     "water?": "number",
     "x": "number",
     "y": "number"
    }
   ],
   "tick": "number",
+  "traces": [
+   {
+    "area": "#10",
+    "facing": "number",
+    "kind": "#21",
+    "until": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
   "v": "number",
   "visits": {
    "or": [
@@ -443,7 +465,6 @@
   ],
   [
    "chop",
-   "force",
    "gather",
    "mine",
    "open"
@@ -471,7 +492,6 @@
    "drop",
    "kept",
    "node",
-   "pack",
    "piece",
    "place",
    "water"
@@ -510,8 +530,10 @@
    "hunt",
    "lead",
    "listen",
+   "probe",
    "recover",
    "retreat",
+   "scout",
    "stagger",
    "strike",
    "watch",
@@ -525,6 +547,10 @@
   [
    -1,
    1
+  ],
+  [
+   "probe",
+   "scout"
   ],
   [
    "boar",
@@ -553,7 +579,6 @@
    "chop",
    "collapse",
    "fight",
-   "force",
    "mine",
    "rockBreak",
    "rummage",
@@ -563,6 +588,17 @@
    "trap",
    "treeFall",
    "wreck"
+  ],
+  [
+   "probe",
+   "raid",
+   "scout",
+   "watch"
+  ],
+  [
+   "flag",
+   "lid",
+   "print"
   ],
   [
    "coast",

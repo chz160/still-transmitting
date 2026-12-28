@@ -161,13 +161,16 @@ describe('what they sound like', () => {
     return sim;
   };
 
-  it('looks different at the edge from everything that is a danger, and a harmless one is the least urgent', () => {
+  it('looks different at the edge from everything that is a danger, and a harmless one is less urgent than any of those', () => {
     const looks = (names: (keyof typeof SOUND_CUES)[]) => names.map((n) => (SOUND_CUES[n] as { mark: string }).mark);
     expect(new Set(looks([...HARMLESS.map((k) => ANIMAL_SIGNS[k].sound), 'patter']))).toEqual(new Set(['beast']));
     // A boar, and animals that run from the Kept: take care. Its charge: as urgent as a blow of the Kept.
     expect(looks([ANIMAL_SIGNS.boar.sound, 'alarm'])).toEqual(['alarm', 'alarm']);
     expect(looks(['snort', 'gallop'])).toEqual(['threat', 'threat']);
-    expect(MARKS.beast.size).toBeLessThan(Math.min(...Object.entries(MARKS).filter(([k]) => k !== 'beast').map(([, m]) => m.size)));
+    // Only a bird is less than that. Everything else is, or may be, a danger.
+    const { bird, beast, ...rest } = MARKS;
+    expect(bird.size).toBeLessThan(beast.size);
+    expect(beast.size).toBeLessThan(Math.min(...Object.values(rest).map((m) => m.size)));
     expect(MARKS.alarm.size).toBeLessThan(MARKS.threat.size);
     // Only what is a warning carries as far as the calls of the Kept.
     const far = Object.entries(SOUND_CUES).filter(([, c]) => 'far' in c && c.far).map(([n]) => n);

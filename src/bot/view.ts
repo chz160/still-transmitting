@@ -115,7 +115,7 @@ export class Senses {
       tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,
       kept: state.kept
         .filter((k) => !k.dead && shown(k))
-        .map((k) => ({ id: k.id, type: k.type, x: k.x, y: k.y, d: away(k), doing: k.mode, raised: k.mode === 'strike' ? k.t : null, atPiece: k.prey > 0 && (k.mode === 'strike' || k.mode === 'wreck') }))
+        .map((k) => ({ id: k.id, type: k.type, x: k.x, y: k.y, d: away(k), doing: k.mode, raised: k.mode === 'strike' || k.mode === 'sweep' ? k.t : null, atPiece: k.prey > 0 && (k.mode === 'strike' || k.mode === 'wreck') }))
         .sort((a, b) => a.d - b.d),
       animals: state.animals.filter((an) => an.mode !== 'down' && shown(an)).map((an) => ({ id: an.id, kind: an.kind, x: an.x, y: an.y, d: away(an), doing: an.mode })).sort((a, b) => a.d - b.d),
       heard: this.heard,

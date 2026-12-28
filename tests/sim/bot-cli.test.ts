@@ -55,7 +55,11 @@ it('tells what one of them does', () => {
 
 it.each([
   [['--style', 'perfect'], 'no style perfect'], [['--map', 'moon'], 'no map moon'], [['--seeds', 'many'], '--seeds has to be a whole number from 1 on, not many'],
-  [['--seed', '-1'], "'--seed'"], [['--seed=-1'], '--seed has to be a whole number from 0 on, not -1'], [['--sed', '4'], "'--sed'"],
+  [['--seed', '-1'], '--seed has to be a whole number from 0 on, not -1'], [['--seed=-1'], '--seed has to be a whole number from 0 on, not -1'], [['--sed', '4'], "'--sed'"],
+  [['--need', '-1'], '--need has to be a number from 0 on, not -1'], [['--from', '-3'], '--from has to be a whole number from 0 on, not -3'],
+  [['--seed='], '--seed needs a value: a whole number from 0 on'], [['--from', ' ', '--seeds', '1'], '--from needs a value'],
+  [['--days', '40000', '--seeds', '1'], '--days has to be a whole number from 1 to 1000, not 40000'], [['--days', '1e300'], 'from 1 to 1000, not 1e300'],
+  [['--patience', '3000000', '--seeds', '1'], '--patience has to be a whole number from 1 to 2000000, not 3000000'],
 ])('refuses %j, says why and shows how it is done', (args, says) => {
   const { code, out, err } = bot(...args);
   expect(code).toBe(2);

@@ -53,7 +53,7 @@ export function enter(k: Kept, mode: KeptMode, until = 0): void {
   k.plan = 0;
   k.stuck = 0;
   if (mode !== 'drag') k.ward = 0;
-  if (mode !== 'strike' && mode !== 'recover' && mode !== 'wreck') k.prey = 0;
+  if (mode !== 'strike' && mode !== 'recover' && mode !== 'wreck' && mode !== 'probe') k.prey = 0;
 }
 
 export const watchAgain = (sim: Sim, k: Kept) => enter(k, 'watch', sim.rng.range(AI.boldAfter[0], AI.boldAfter[1]));
@@ -82,9 +82,9 @@ export function rejoin(sim: Sim, k: Kept): void {
 
 /** Everyone who is in the fight now, this one included. A Caller only looks on, and a blind one is nobody's friend. */
 export const fighters = (sim: Sim, k: Kept) =>
-  sim.state.kept.filter((o) => o === k || (o.area === k.area && !KEPT[o.type].calls && !KEPT[o.type].blind && !o.prey && (o.mode === 'circle' || o.mode === 'charge' || o.mode === 'strike' || o.mode === 'recover')));
+  sim.state.kept.filter((o) => o === k || (o.area === k.area && !KEPT[o.type].calls && !KEPT[o.type].blind && !o.prey && (o.mode === 'circle' || o.mode === 'charge' || o.mode === 'strike' || o.mode === 'sweep' || o.mode === 'recover')));
 
-const ATTACKS: ReadonlySet<KeptMode> = new Set(['charge', 'strike', 'hunt']);
+const ATTACKS: ReadonlySet<KeptMode> = new Set(['charge', 'strike', 'sweep', 'hunt']);
 
 /** At most a few attack at once, however many there are; the rest wait their turn on the ring. */
 export function mayAttack(sim: Sim, k: Kept): boolean {
@@ -92,19 +92,28 @@ export function mayAttack(sim: Sim, k: Kept): boolean {
   return busy < AI.maxAttackers;
 }
 
-const landsAt = (sim: Sim, k: Kept) => sim.state.tick + KEPT[k.type].windup * TICK_RATE;
+const landsAt = (sim: Sim, windup: number) => sim.state.tick + windup * TICK_RATE;
 
 /** Whether a blow begun now would leave the player time for a dodge of its own after the last one. A blow at a structure is nobody's concern. */
-export const mayLand = (sim: Sim, k: Kept) => k.prey > 0 || landsAt(sim, k) >= sim.state.blowAt + PACK.blowGap * TICK_RATE;
+export const mayLand = (sim: Sim, k: Kept) => k.prey > 0 || landsAt(sim, KEPT[k.type].windup) >= sim.state.blowAt + PACK.blowGap * TICK_RATE;
 
 /** Raises an arm if there is room for the blow. Returns whether it did. */
 export function windUp(sim: Sim, k: Kept): boolean {
-  const { windup } = KEPT[k.type];
+  const def = KEPT[k.type];
   if (!mayLand(sim, k)) return false;
-  if (!k.prey) sim.state.blowAt = landsAt(sim, k);
-  enter(k, 'strike');
-  sim.emit({ type: 'keptWindup', id: k.id, x: k.x, y: k.y, seconds: windup });
+  const sweep = maySweep(sim, k) && sim.rng.chance(def.sweep!.chance);
+  const { windup } = sweep ? def.sweep! : def;
+  if (!k.prey) sim.state.blowAt = landsAt(sim, windup);
+  enter(k, sweep ? 'sweep' : 'strike');
+  sim.emit({ type: 'keptWindup', id: k.id, x: k.x, y: k.y, seconds: windup, ...(sweep && { sweep }) });
   return true;
+}
+
+/** Whether a blow that has to be dodged would be fair now. Nobody gets one who is out of breath or has only just rolled, and a limp is too slow for it. */
+function maySweep(sim: Sim, k: Kept): boolean {
+  const { sweep } = KEPT[k.type];
+  const p = sim.state.player;
+  return sweep !== undefined && !k.prey && !isWounded(k) && !p.dodge && p.stamina >= sweep.stamina && p.dodgeCd <= sweep.ready;
 }
 
 /** Whether the player has just begun a swing that it could step back from. Checked once per swing. */

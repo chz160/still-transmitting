@@ -313,6 +313,8 @@ describe('the types of Kept', () => {
   it('show the slow blow of the Breaker for as long as it takes, both arms up and then down to the ground', () => {
     const sim = peaceful();
     const p = sim.state.player;
+    // Nobody who cannot roll gets its other blow.
+    p.dodgeCd = 9;
     Object.assign(spawnKept(sim, 'breaker', p.x, p.y - 1.5), { mode: 'charge', until: 5, next: 'charge' } as Partial<Kept>);
     const shots = film(sim, 2.4);
     const raised = shots.filter((s) => s.mode === 'strike');
@@ -322,5 +324,55 @@ describe('the types of Kept', () => {
     const after = shots.filter((s) => s.mode === 'recover');
     // Bent double for a good part of its recovery: this is the opening.
     expect(after.filter((s) => s.kept!.body > 0.7).length / 60).toBeGreaterThan(0.5);
+  });
+
+  it('show the sweep of the Breaker in a way that no other blow has: low, wound up to one side, still walking, then all the way round', () => {
+    const sim = peaceful();
+    const p = sim.state.player;
+    const k = Object.assign(spawnKept(sim, 'breaker', p.x, p.y - 1.8), { mode: 'sweep', until: 0 } as Partial<Kept>);
+    const v = new KeptView('breaker', new MeshBasicMaterial());
+    const shots: (Look & { mode: string; turn: number; roll: number; glow: number[] })[] = [];
+    for (let i = 0; i < 75; i++) {
+      sim.step({ ...idleInput(), move: { x: 0, y: k.mode === 'sweep' ? 0.8 : 0 } });
+      v.sync(k, sim, sim.area, 1, 1 / 30);
+      const m = v.figure.mesh.material as { emissive?: { toArray(): number[] } };
+      shots.push({ ...look(v), mode: k.mode, turn: v.figure.bones[0]!.rotation.y, roll: v.figure.bones[0]!.rotation.z, glow: m.emissive?.toArray() ?? [0, 0, 0] });
+    }
+    const up = shots.filter((s) => s.mode === 'sweep');
+    // From half of the wind-up on there is no mistaking it.
+    for (const s of up.slice(up.length / 2)) {
+      expect(s.armR).toBeGreaterThan(-1.8);
+      expect(s.twist).toBeGreaterThan(1);
+      expect(s.body).toBeGreaterThan(0.3);
+      // Yellow and not red.
+      expect(s.glow[1]! / s.glow[0]!).toBeGreaterThan(0.5);
+    }
+    expect(spread(up.slice(up.length / 2).map((s) => s.legL))).toBeGreaterThan(0.3);
+    const after = shots.filter((s) => s.mode === 'recover');
+    expect(spread(after.map((s) => s.turn))).toBeGreaterThan(5);
+    expect(after.filter((s) => s.body > 0.7).length / 30).toBeGreaterThan(0.5);
+  });
+
+  it('limp when they are badly hurt, and only then', () => {
+    const walk = (hp: number) => {
+      const sim = peaceful();
+      const p = sim.state.player;
+      const k = Object.assign(spawnKept(sim, 'watcher', p.x, p.y - 2.5), { mode: 'flee', hp } as Partial<Kept>);
+      const v = new KeptView('watcher', new MeshBasicMaterial());
+      const seen: (Look & { roll: number; y: number })[] = [];
+      for (let i = 0; i < 60; i++) {
+        sim.step(idleInput());
+        v.sync(k, sim, sim.area, 1, 1 / 30);
+        if (i > 20) seen.push({ ...look(v), roll: v.figure.bones[0]!.rotation.z, y: v.figure.bones[0]!.position.y });
+      }
+      return seen;
+    };
+    const [well, hurt] = [walk(45), walk(9)];
+    expect(spread(well.map((s) => s.roll))).toBe(0);
+    strides(well, 0.8);
+    // It sways from side to side and sinks with every step, one leg stiff and the other doing all the work.
+    expect(spread(hurt.map((s) => s.roll))).toBeGreaterThan(0.25);
+    expect(spread(hurt.map((s) => s.y))).toBeGreaterThan(spread(well.map((s) => s.y)) * 1.5);
+    expect(spread(hurt.map((s) => s.legL))).toBeLessThan(spread(hurt.map((s) => s.legR)) * 0.5);
   });
 });

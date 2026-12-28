@@ -4,7 +4,10 @@ import { pack } from '../../src/platform/backupBody.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { GameState } from '../../src/sim/types.ts';
+import { rob } from '../../src/sim/systems/theft.ts';
 import { backupServer, type BackupServer } from '../helpers/backupServer.ts';
+import { evening, untilThen } from '../helpers/night.ts';
+import { MAPS, richGame } from '../helpers/richGame.ts';
 
 const BUILD = '2026-12-01 10:00';
 const games = [1, 2, 3].map((seed) => newGame({ seed, peaceful: true }).state);
@@ -260,6 +263,27 @@ describe('loading', () => {
     await b.start(at(10));
     const r = await b.fetch(b.link!.code);
     expect(r).toMatchObject({ state: at(10) });
+  });
+
+  it('gives back whatever the Kept have done and are about to do: raiders, their errand, footprints, flags, and what is gone from a box', async () => {
+    const raid = untilThen(evening('raid', { value: 92 }), (sim) => sim.events.some((e) => e.type === 'raid'));
+    const scouts = untilThen(evening('scout'), (sim) => ['flag', 'print'].every((kind) => sim.state.traces.some((t) => t.kind === kind)));
+    const box = scouts.state.structures.find((s) => s.kind === 'storage')!;
+    box.box = [{ item: 'wood', n: 20 }];
+    expect(rob(scouts, box)).not.toBeNull();
+    // One before the raid, with the hum in the air, one in which it has come, one with scouts, and two with something in every field that there is.
+    const all = [evening('raid', { value: 92, from: 320 }), raid, scouts, ...MAPS.map((map) => richGame('work', map))].map((sim) => sim.state);
+    expect(all[1]!.attention.raid!.group).toBeGreaterThan(0);
+    expect(all[1]!.kept.length).toBeGreaterThan(2);
+    expect(Object.values(all[2]!.groups).some((g) => g.errand)).toBe(true);
+    expect(box.taken).toBeDefined();
+    const b = phone();
+    expect(await b.start(all[0]!)).toBeNull();
+    for (const state of all) {
+      expect(await b.now(state, true)).toBeNull();
+      const r = await b.fetch(b.link!.code);
+      expect(r).toEqual({ state: cloneState(state), sum: b.link!.sum });
+    }
   });
 
   it('brings an older version up to date', async () => {

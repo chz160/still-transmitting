@@ -63,7 +63,9 @@ describe('the first Watcher', () => {
     for (let seed = 0; seed < 10; seed++) {
       const sim = newGame({ seed });
       let was = '';
-      for (let i = 0; i < 30 * 60; i++) {
+      // By day it watches for up to 70 s first.
+      expect(until(sim, 75, (s) => s.state.kept[0]!.mode === 'circle')).toBeGreaterThan(0);
+      for (let i = 0; i < 30 * 40; i++) {
         sim.state.player.hp = 100;
         run(sim, 1 / 30);
         const k = sim.state.kept[0]!;
@@ -400,13 +402,14 @@ describe('how the Watcher moves', () => {
     let turns = 0;
     let searches = 0;
     let blows = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    // Many, because how often it steps into the water is up to chance: over 12 games it is anything from 4 to 6%.
+    for (let seed = 1; seed <= 60; seed++) {
       const sim = newGame({ seed });
       const p = sim.state.player;
       const k = sim.state.kept[0]!;
       const find = sim.paths.find.bind(sim.paths);
       sim.paths.find = (...a) => (searches++, find(...a));
-      const started = until(sim, 60, () => k.mode === 'circle');
+      const started = until(sim, 75, () => k.mode === 'circle');
       expect(started).toBeGreaterThan(10);
       let was: number | null = null;
       for (let i = 0; i < 30 * 40; i++, ticks++) {

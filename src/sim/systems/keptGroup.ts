@@ -23,10 +23,13 @@ export function join(sim: Sim, k: Kept, group: number): void {
   g.size++;
 }
 
+/** Not in a fight yet. */
+const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'scout', 'probe']);
+
 /** When one begins to fight, the rest of the group does too. */
 export function rally(sim: Sim, k: Kept): void {
   if (!k.group) return;
-  for (const o of sim.state.kept) if (o !== k && o.group === k.group && (o.mode === 'watch' || o.mode === 'retreat')) circle(sim, o, AI.waitFirst);
+  for (const o of sim.state.kept) if (o !== k && o.group === k.group && CALM.has(o.mode)) circle(sim, o, AI.waitFirst);
 }
 
 /** Counts one that has gone down, and tells whether that was too much for the others. */
@@ -40,7 +43,7 @@ export function lose(sim: Sim, k: Kept): void {
 }
 
 /** An arm that is up still comes down, and one that has its hands on a friend does not let go. */
-const RUNS: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'lead', 'call', 'wreck', 'evade', 'listen', 'hunt']);
+const RUNS: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'lead', 'call', 'wreck', 'evade', 'listen', 'hunt', 'scout', 'probe']);
 
 /** One whose group has lost its nerve gives up as soon as it can. Returns whether it did. */
 export function panics(sim: Sim, k: Kept): boolean {

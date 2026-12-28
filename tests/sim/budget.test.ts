@@ -1,26 +1,36 @@
 import { readFileSync } from 'node:fs';
+import { Session, type HeapProfiler } from 'node:inspector/promises';
 import { expect, it } from 'vitest';
 import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
 import { ANIMAL_KINDS, LIVES, type AnimalKind } from '../../src/data/animals.ts';
+import { TRACES, type TraceKind } from '../../src/data/attention.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { REGION_IDS } from '../../src/data/regions.ts';
+import { SITES } from '../../src/data/island.ts';
+import { TIME } from '../../src/data/light.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
-import { seal } from '../../src/sim/save.ts';
+import { cloneState, seal } from '../../src/sim/save.ts';
 import { populate, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { fearsLight, fireAt, fits } from '../../src/sim/systems/keptMove.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
 import { mapWidth } from '../../src/sim/systems/places.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { isNight } from '../../src/sim/systems/time.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, camp, clear } from '../helpers/build.ts';
+import { busyMs } from '../helpers/busy.ts';
+import { fighter } from '../helpers/fighter.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
+import { evening, untilThen } from '../helpers/night.ts';
 
-const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes' | 'saveMs', number>;
+const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'searchGarbageBytes' | 'saveBytes' | 'saveMs', number>;
 
 /** GAME_DESIGN section 5: a raid is at most seven, with Breakers. */
 const RAID: KeptType[] = ['breaker', 'breaker', 'caller', 'watcher', 'watcher', 'watcher', 'watcher'];
@@ -222,6 +232,123 @@ it.each([
   if (how === 'changing all the time') expect(changes).toBe((RUNS * TICKS) / 10);
 });
 
+/** Everything that lives in the busiest region, on open ground all around the base. */
+function herdAround(sim: Sim): void {
+  const { x, y } = sim.home!;
+  let n = 0;
+  for (let i = 0; n < HERD.length && i < 600; i++) {
+    const at = { x: Math.floor(x + Math.cos(i * 2.4) * (10 + (i % 7))), y: Math.floor(y + Math.sin(i * 2.4) * (10 + (i % 7))) };
+    if (sim.paths.open(sim.area, at.x, at.y) && sim.paths.canLeave(sim.area, at.x, at.y)) spawnAnimal(sim, HERD[n++]!, at.x + 0.5, at.y + 0.5);
+  }
+  expect(n).toBe(HERD.length);
+}
+
+/** What the night really brings, and not a script: the hum, then as large a raid as there can be, on a base with fires and somebody who fights back, and animals about. */
+it.each([[0, 'fights'], [1, 'fights'], [1, 'runs'], [3, 'runs']] as const)('keeps simulation time per tick inside the budget in a real raid at night on site %i, with fires and a player who %s', (site, how) => {
+  // Everything up to the moment in which they come is not measured.
+  const night = untilThen(evening('raid', { site, value: 100, fires: 4, day: 20 }), (s) => s.events.some((e) => e.type === 'raid'));
+  herdAround(night);
+  const start = cloneState(night.state);
+  let running = 0;
+  let most = 0;
+  let blows = 0;
+  let searches = 0;
+  const lit = start.structures.filter((s) => (s.burns ?? 0) > 0).length;
+  measure(`real raid on site ${site}, player ${how}`, () => {
+    const sim = new Sim(cloneState(start));
+    const find = sim.paths.find.bind(sim.paths);
+    sim.paths.find = (...a) => (searches++, find(...a));
+    const play = how === 'fights' ? fighter(3) : scriptedInputs(3);
+    const p = sim.state.player;
+    return {
+      sim,
+      next: () => ({ ...idleInput(), ...play(sim) }),
+      each: () => {
+        p.hp = 100;
+        Object.assign(p, { needs: { hunger: 100, thirst: 100, warmth: 100 } });
+        // A Caller calls another one for each that has gone down.
+        most = Math.max(most, sim.state.kept.filter((k) => k.mode !== 'down').length);
+        running += sim.state.animals.filter((an) => an.mode === 'flee').length;
+        blows += sim.events.filter((e) => e.type === 'pieceHit').length;
+      },
+    };
+  });
+  console.log(`at most ${most} Kept, ${lit} fires, ${blows / RUNS} blows against the base, ${searches / RUNS} path searches, ${start.animals.length} animals, ${(running / RUNS / TICKS).toFixed(1)} of them running at a time`);
+  expect(running).toBeGreaterThan(0);
+  expect(most).toBe(7);
+  expect(lit).toBeGreaterThanOrEqual(5);
+  expect(blows).toBeGreaterThan(RUNS * 3);
+});
+
+/** The bytes that all searches together leave behind while something runs, also those that were cleaned up at once. Counted from samples, so give it much to count. */
+async function garbageOfSearches(run: () => void): Promise<number> {
+  const session = new Session();
+  session.connect();
+  await session.post('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  run();
+  const { profile } = await session.post('HeapProfiler.stopSampling');
+  session.disconnect();
+  const sum = (n: HeapProfiler.SamplingHeapProfileNode, inside: boolean): number => {
+    const here = inside || (n.callFrame.functionName === 'find' && n.callFrame.url.includes('sim/path.ts'));
+    return n.children.reduce((all, c) => all + sum(c, here), here ? n.selfSize : 0);
+  };
+  return sum(profile.head, false);
+}
+
+/** Those who come at night without a raid go round the light of a fire, so every search has to ask where it falls. Four come by themselves, and a Caller can make them seven. */
+it.each([4, 7])('keeps simulation time per tick and the garbage of a search inside the budget at night, with %i Kept who shun the fires', async (size) => {
+  const site = SITES[1]!;
+  const night = evening('probe', { site: 1, fires: 1, from: TIME.nightStarts + 5 });
+  // Only those who are put there.
+  night.state.visits = null;
+  expect(night.lamps.length).toBeGreaterThanOrEqual(2);
+  // In the dark, all around the walls.
+  const spots = Array.from({ length: 400 }, (_, i) => ({ x: Math.floor(site.x + Math.cos(i * 2.4) * (site.r + 4 + (i % 5))) + 0.5, y: Math.floor(site.y + Math.sin(i * 2.4) * (site.r + 4 + (i % 5))) + 0.5 }))
+    .filter((s) => fits(night, night.area, s, 0.5) && night.paths.canLeave(night.area, Math.floor(s.x), Math.floor(s.y)) && !fireAt(night, s));
+  const [here] = spots;
+  const away = (s: { x: number; y: number }) => Math.hypot(s.x - here!.x, s.y - here!.y);
+  // The player is now on one side of the base and now on the other, so the fires are always in the way of somebody.
+  const ends = [here!, spots.reduce((a, b) => (away(b) > away(a) ? b : a))];
+  let searches = 0;
+  const play = () => {
+    const sim = new Sim(cloneState(night.state));
+    const s = sim.state;
+    const find = sim.paths.find.bind(sim.paths);
+    sim.paths.find = (...a) => (searches++, find(...a));
+    let n = 0;
+    const each = () => {
+      s.player.hp = 100;
+      Object.assign(s.player, { needs: { hunger: 100, thirst: 100, warmth: 100 } });
+      s.kept = s.kept.filter((k) => k.mode !== 'down' && !(k.mode === 'flee' && k.t > 2));
+      if (s.kept.length < size) {
+        for (; s.kept.length < size; n++) {
+          const at = spots[(n * 7) % spots.length]!;
+          spawnKept(sim, n % 7 === 2 ? 'caller' : 'watcher', at.x, at.y).mode = 'circle';
+        }
+        bind(sim, s.kept);
+      }
+      if (s.tick % 120 === 0) Object.assign(s.player, ends[(s.tick / 120) % 2]);
+    };
+    return { sim, next: scriptedInputs(3), each };
+  };
+  measure(`night with ${size} Kept and ${night.lamps.length} fires`, play);
+  expect(searches).toBeGreaterThan(RUNS * size * 100);
+
+  searches = 0;
+  const { sim, next, each } = play();
+  const bytes = (await garbageOfSearches(() => {
+    for (let i = 0; i < TICKS; i++) {
+      each();
+      sim.step(next());
+    }
+  })) / searches;
+  console.log(`night with ${size} Kept: ${searches} path searches, ${(bytes / 1024).toFixed(0)} KB of garbage each`);
+  // To the end this was the night that it is about.
+  expect(isNight(sim) && sim.lamps.length === night.lamps.length && sim.state.kept.every((k) => fearsLight(sim, k))).toBe(true);
+  expect(bytes).toBeGreaterThan(0);
+  expect(bytes).toBeLessThan(budgets.searchGarbageBytes);
+});
+
 /** Everything on the map has been changed, and on the island everything seen and found. */
 function changeAll(sim: Sim): void {
   const { area, state: s } = sim;
@@ -233,7 +360,14 @@ function changeAll(sim: Sim): void {
 it.each(['test', 'island'] as const)('keeps the save inside the budget when everything on the %s map has changed', (map) => {
   const sim = newGame({ seed: 4, area: map });
   changeAll(sim);
-  for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789);
+  for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789).loot = { item: 'machete', n: 1 };
+  // As many signs as can lie about, and a raid that has come to the base and still has something to do there.
+  const s = sim.state;
+  for (const [kind, { most }] of Object.entries(TRACES) as [TraceKind, { most: number }][]) {
+    for (let i = 0; i < most; i++) s.traces.push({ kind, area: map, x: 28.123456789, y: 30.123456789, facing: 1.123456789, until: 1e9 });
+  }
+  s.attention = { value: 98.123456789, stage: 'raid', turned: 1, loud: { area: map, x: 28.123456789, y: 30.123456789 }, raid: { since: 123456, at: 123456, from: 1.123456789, group: s.kept[0]!.group, over: false }, came: true };
+  for (const g of Object.values(s.groups)) g.errand = { do: 'probe', x: 28.123456789, y: 30.123456789, r: 9.123456789, until: 1e9, left: 3 };
   for (let i = 0; i < 200; i++) spill(sim, map, 28, 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
   for (const item of ITEM_IDS) sim.state.player.pack.push({ item, n: 1, wear: 123.456789 });
   // Sixty pieces, and every box full of things that wear.
@@ -241,7 +375,7 @@ it.each(['test', 'island'] as const)('keeps the save inside the budget when ever
     const kind = STRUCTURE_IDS[i % STRUCTURE_IDS.length]!;
     sim.state.structures.push({
       id: sim.id(), kind, area: map, x: 12 + (i % 12) * 2, y: 14 + Math.floor(i / 12) * 3, rot: 1, put: { ...STRUCTURES[kind].cost }, done: true, hp: 33.333333333, solid: true,
-      burns: 123456, box: Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 })), hung: [123456, 123456, 123456], water: 3.123456789, since: 123456, next: 123456, ready: 123456,
+      burns: 123456, box: Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 })), hung: [123456, 123456, 123456], water: 3.123456789, since: 123456, next: 123456, ready: 123456, taken: { item: 'machete', n: 1 },
     });
   }
   // Every animal there is, each running for its life, and as many that are to come back.
@@ -272,15 +406,11 @@ it.each(['test', 'island'] as const)('keeps the time that a save takes out of a 
   const times: number[] = [];
   let size = 0;
   // The first one also takes the fingerprint of the map, which is kept from then on.
-  const began = performance.now();
-  seal(sim.state, 0, 'abcdefg', '2026-12-01 10:00');
-  const first = performance.now() - began;
+  const first = busyMs(() => seal(sim.state, 0, 'abcdefg', '2026-12-01 10:00'));
   for (let i = 0; i < 30; i++) {
     // Never the same text twice, or the second time would be cheaper than in a game.
     sim.state.tick++;
-    const t = performance.now();
-    size = seal(sim.state, i, 'abcdefg', '2026-12-01 10:00').text.length;
-    times.push(performance.now() - t);
+    times.push(busyMs(() => (size = seal(sim.state, i, 'abcdefg', '2026-12-01 10:00').text.length)));
   }
   times.sort((a, b) => a - b);
   console.log(`saving on the ${map} map, ${(size / 1024).toFixed(0)} KB: median ${times[15]!.toFixed(2)} ms, longest ${times.at(-1)!.toFixed(2)} ms, the first ${first.toFixed(2)} ms`);

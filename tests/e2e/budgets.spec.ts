@@ -124,6 +124,8 @@ async function worstScene(page: Page, step = 2, region = -1) {
     p.act = { kind: 'attack', t: 0.2, dur: 0.5, done: false, weapon: 'machete' };
     const items = ['wood', 'stone', 'fibre', 'leaves', 'scrap', 'arrow', 'rope', 'berries'] as const;
     sim.state.drops = Array.from({ length: 16 }, (_, i) => ({ id: 1000 + i, area: area.id, x: p.x + Math.cos(i * 2.4) * (1 + i * 0.25), y: p.y + Math.sin(i * 2.4) * (1 + i * 0.25), item: items[i % items.length]!, n: 1, delay: 0 }));
+    // Everything that they leave behind.
+    sim.state.traces = (['print', 'flag', 'lid'] as const).flatMap((kind, k) => Array.from({ length: kind === 'print' ? 20 : 3 }, (_, i) => ({ kind, area: area.id, x: p.x + Math.cos(i + k) * (1 + i * 0.2), y: p.y + Math.sin(i + k) * (1 + i * 0.2), facing: 0, until: 1e9 })));
     sim.state.arrows = [0, 1].map((i) => ({ id: 1100 + i, area: area.id, x: p.x + 1, y: p.y + i, prevX: p.x + 0.5, prevY: p.y + i, vx: 18, vy: 0, left: 5, damage: 1 }));
     // Felled in the picture but still standing in the state, so that this frame has the trees twice.
     const near = area.nodes.filter((n) => isTree(n.kind)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
@@ -370,7 +372,7 @@ test('the readout shows the numbers a playtester should report', async ({ page }
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Performance readout' }).click();
   await page.getByRole('button', { name: 'Resume' }).click();
-  await expect(readout).toHaveText(/^[1-9]\d* fps {2}[\d.]+ ms {2}worst \d+ {2}work [\d.]+\n[1-9]\d* calls {2}[1-9]\d*k tris {2}[1-9]\d* MB\nauto (lowest|low|medium|high)(, aims for 30)?$/, { timeout: 60_000 });
+  await expect(readout).toHaveText(/^[1-9]\d* fps {2}[\d.]+ ms {2}worst \d+ {2}work [\d.]+\n[1-9]\d* calls {2}[1-9]\d*k tris {2}[1-9]\d* MB\nauto (lowest|low|medium|high)(, aims for 30)?\ncap 60, screen asks [1-9]\d*\n(watch|scout|probe|raid) [\d.]+$/, { timeout: 60_000 });
   const box = (await readout.boundingBox())!;
   for (const other of ['.vitals', '.corner', '.pad']) {
     const o = (await page.locator(other).boundingBox())!;

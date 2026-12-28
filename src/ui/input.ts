@@ -7,6 +7,8 @@ const STICK_RADIUS = 50;
 const SQUASH = Math.sin(0.66);
 /** How far outside a button, in CSS px, a thumb may lift and still press it. */
 const SLACK = 12;
+/** From this many times as wide as high on, the picture counts as wide. The narrowest phone has 2.05. */
+const WIDE = 2;
 type HoldButton = 'action' | 'dodge' | 'quick' | 'place';
 
 /**
@@ -204,6 +206,7 @@ export class Controls {
       dodge: on('dodge'),
       quick: on('quick'),
       commands: this.commands,
+      ...(window.innerWidth >= WIDE * window.innerHeight && { view: yaw }),
     };
     this.commands = [];
     this.pressed.clear();
@@ -215,7 +218,7 @@ export class Controls {
  * Calls back when a button inside `root` is tapped. Browsers send no `click` for a second finger while the first is down, so
  * with `click` alone the camera and pause buttons would be dead while walking. Unlike clicks, pointers also come from buttons that are disabled.
  */
-export function onTap(root: HTMLElement, act: (button: HTMLElement) => void): void {
+export function onTap(root: HTMLElement, act: (button: HTMLElement, at: number) => void): void {
   const down = new Map<number, HTMLButtonElement>();
   const find = (e: Event) => (e.target as Element).closest('button');
   root.addEventListener('pointerdown', (e) => {
@@ -233,13 +236,13 @@ export function onTap(root: HTMLElement, act: (button: HTMLElement) => void): vo
     const r = b.getBoundingClientRect();
     const inside = e.clientX > r.left - SLACK && e.clientX < r.right + SLACK && e.clientY > r.top - SLACK && e.clientY < r.bottom + SLACK;
     // Another finger may have been faster.
-    if (e.type === 'pointerup' && inside && !b.disabled) act(b);
+    if (e.type === 'pointerup' && inside && !b.disabled) act(b, e.timeStamp);
   };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) root.addEventListener(t, end);
   // Keyboard and screen readers click without a pointer, which shows as a click count of zero.
   root.addEventListener('click', (e) => {
     const b = find(e);
-    if (b && e.detail === 0) act(b);
+    if (b && e.detail === 0) act(b, e.timeStamp);
   });
 }
 

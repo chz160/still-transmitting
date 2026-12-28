@@ -4,7 +4,7 @@ import { NEEDS, type Need } from '../data/needs.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
-import { incoming } from '../sim/systems/foes.ts';
+import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
@@ -12,6 +12,7 @@ import type { Sim } from '../sim/sim.ts';
 import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
+import { CAP } from '../render/pace.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
@@ -233,6 +234,8 @@ export class Hud {
     // A lit button is larger.
     if (lit !== this.dodge.classList.contains('now')) this.marks.stale = true;
     this.dodge.classList.toggle('now', lit);
+    // Nothing else helps against this one.
+    this.dodge.classList.toggle('must', lit && mustDodge(sim));
     this.dodge.classList.toggle('off', !ready);
     this.main.classList.toggle('now', target?.verb === 'attack' && target.foe.mode === 'recover');
   }
@@ -299,8 +302,8 @@ export class Hud {
   }
 
   onEvents(events: readonly SimEvent[]): void {
+    this.sayPicked(events);
     for (const e of events) {
-      if (e.type === 'pickup') this.toast(`+${e.n} ${ITEMS[e.item].name}`);
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : 'You have your pack again');
       if (e.type === 'entered' && e.left) this.toast('Your pack is still in there');
@@ -311,6 +314,15 @@ export class Hud {
     }
     const last = events.find((e) => e.type === 'refused');
     this.refused.now = last ? refusal(last.why, last.item) : '';
+  }
+
+  /** What has come into the bag in one moment. A box that is taken down gives back up to seventeen things, so with more than two only the one there is most of is named. */
+  private sayPicked(events: readonly SimEvent[]): void {
+    const got = new Map<ItemId, number>();
+    for (const e of events) if (e.type === 'pickup') got.set(e.item, (got.get(e.item) ?? 0) + e.n);
+    const said = [...got].sort((a, b) => b[1] - a[1]).map(([item, n]) => `+${n} ${ITEMS[item].name}`);
+    if (said.length > 2) this.toast(`${said[0]} and ${said.length - 1} other things`);
+    else for (const text of said) this.toast(text);
   }
 
   private refuse(cause: Obstacle, item?: ItemId): void {
@@ -344,13 +356,15 @@ export class Hud {
     this.marks.add(right, up, look, ms);
   }
 
-  showStats(s: FrameStats | null): void {
+  showStats(s: FrameStats | null, more = ''): void {
     this.readout.hidden = !s;
     if (!s) return;
     this.readout.textContent = [
       `${s.fps.toFixed(0)} fps  ${s.frame.toFixed(1)} ms  worst ${s.worst.toFixed(0)}  work ${s.work.toFixed(1)}`,
       `${s.calls} calls  ${(s.triangles / 1000).toFixed(0)}k tris  ${(s.textureBytes / 2 ** 20).toFixed(0)} MB`,
       s.quality,
+      `cap ${s.capped ? CAP : 'off'}, screen asks ${s.asked.toFixed(0)}`,
+      ...(more ? [more] : []),
     ].join('\n');
   }
 }

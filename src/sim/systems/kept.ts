@@ -1,18 +1,23 @@
+import { RAID } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
 import { BREAKER, CALLER, COMBAT, DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
+import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
 import { stepIslandVisits } from './islandVisits.ts';
 import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
-import { ally, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
-import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange } from './keptMove.ts';
+import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
+import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
+import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isCovered, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
 import { hurtPlayer } from './player.ts';
 import { inItsWay, inTheLight, preyFor } from './quarry.ts';
 import { hurtStructure, pieceById } from './structures.ts';
+import { dropLoot } from './theft.ts';
+import { darkness } from './time.ts';
 
 export { spawnKept };
 
@@ -21,12 +26,14 @@ export { spawnKept };
  */
 const MODES: Record<KeptMode, Mode> = {
   ...ROLE_MODES,
+  ...ERRAND_MODES,
 
   /** Stands off and stares. Frozen while looked at; ignoring it makes it bolder. */
   watch(sim, k, s) {
     k.chased = Math.max(0, k.chased - AI.calm * DT);
     if (s.d < AI.retreatAt) return enter(k, 'retreat');
-    if (s.d < AI.watchMax + 4) k.bold += DT * (s.watched ? AI.boldWatched : 1);
+    if (s.d < AI.watchMax + 4 && !k.bold) announce(sim, k);
+    if (s.d < AI.watchMax + 4) k.bold += DT * (s.watched ? AI.boldWatched : 1) * boldness(sim);
     if (k.bold > k.until) {
       sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
       rally(sim, k);
@@ -34,13 +41,17 @@ const MODES: Record<KeptMode, Mode> = {
     }
     if (keepsToTheDark(sim, k, s, AI.creep)) return;
     const p = sim.state.player;
-    const off = offRing(p, k);
-    // Well outside the ring it is out of the picture, so nobody is really staring at it there.
-    if (!s.watched || off > AI.watchSlack) {
+    const view = viewFor(sim);
+    const off = offRing(p, k, view);
+    const covered = (at: Point) => view !== null && isCovered(sim.area, p, at, view);
+    const under = covered(k);
+    // Well outside the ring it is out of the picture, or it is under the controls, so nobody is really staring at it there.
+    if (!s.watched || off > AI.watchSlack || under) {
       // One that was waiting to change its lookout must not wait when the player walks away.
       // Nor one that has lost sight of them: it is there to stare, and behind a trunk nobody would know that it does.
-      if (off > 0 || !s.see) k.plan = Math.min(k.plan, AI.replan);
-      let going = isLookout(p, k.route.at(-1));
+      if (off > 0 || !s.see || under) k.plan = Math.min(k.plan, AI.replan);
+      const end = k.route.at(-1);
+      let going = isLookout(p, end, view) && (k.plan > 0 || !covered(end!));
       if (!going && k.plan <= 0 && planLookout(sim, k)) {
         going = true;
         k.plan = off > 0 ? AI.replan * 2 : sim.rng.range(AI.shiftAfter[0], AI.shiftAfter[1]);
@@ -71,7 +82,8 @@ const MODES: Record<KeptMode, Mode> = {
   /** In a fight, going round the player and waiting for an opening. */
   circle(sim, k, s) {
     if (s.def.calls) return enter(k, 'lead');
-    const gone = s.d > AI.sightRange + 4;
+    // Raiders are not so easily shaken off.
+    const gone = s.d > (groupOf(sim, k)?.raid ? RAID.follows : AI.sightRange + 4);
     if (gone) k.grudge = 0;
     // First of all, because the player may be far from what it came for.
     if (s.def.wrecks && k.grudge <= 0 && !inItsWay(sim, k, s) && !inTheLight(sim, k) && preyFor(sim, k)) return enter(k, 'wreck');
@@ -141,7 +153,8 @@ const MODES: Record<KeptMode, Mode> = {
     } else still(k);
     if (k.t < s.def.windup) return;
     if (prey) {
-      hurtStructure(sim, prey, s.def.damage, Math.cos(k.facing), Math.sin(k.facing));
+      if (isProbing(sim, k)) knock(sim, k, prey);
+      else hurtStructure(sim, prey, s.def.damage, Math.cos(k.facing), Math.sin(k.facing));
       sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit: true });
       return enter(k, 'recover', s.def.recover);
     }
@@ -157,13 +170,35 @@ const MODES: Record<KeptMode, Mode> = {
     k.next = quick ? 'evade' : 'circle';
   },
 
+  /**
+   * Draws back low, and strides along with the player until it swings all round. It goes by their feet: somebody who rolls is gone from in front of
+   * it, and from then on (`until`) it stays where it is, and only hits what is still before it. So a roll is right in whatever direction.
+   */
+  sweep(sim, k, s) {
+    const { sweep } = s.def;
+    if (!sweep) return circle(sim, k, AI.waitShort);
+    const p = sim.state.player;
+    if (p.dodge) k.until = 1;
+    if (!k.until) k.facing = turnToward(k.facing, s.toPlayer, 10 * DT);
+    if (!k.until && s.d > sweep.apart) go(sim, k, s.toPlayer, sweep.stride);
+    else still(k);
+    if (k.t < sweep.windup) return;
+    const now = sense(sim, k);
+    const lands = now.d < sweep.reach + PLAYER.radius && (!k.until || Math.abs(angleDiff(now.toPlayer, k.facing)) < AI.strikeArc / 2);
+    const hit = lands && canHit(sim, getArea(k.area), k, p) && hurtPlayer(sim, s.def.damage, now.dx / now.d, now.dy / now.d);
+    sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit, sweep: true });
+    k.vx = k.vy = 0;
+    enter(k, 'recover', sweep.recover);
+    k.next = 'circle';
+  },
+
   /** Open to a counter. Backs off after landing a blow. */
   recover(sim, k, s) {
     still(k);
     if (k.t < k.until) return;
     if (s.wounded) flee(sim, k);
     // Goes on with the same piece.
-    else if (k.prey) enter(k, 'wreck');
+    else if (k.prey) enter(k, isProbing(sim, k) ? 'probe' : 'wreck');
     else if (k.next === 'evade') breakAway(sim, k);
     else rejoin(sim, k);
   },
@@ -209,6 +244,12 @@ const MODES: Record<KeptMode, Mode> = {
   },
 };
 
+/** How fast one that watches makes up its mind. By day it takes its time, for as long as they do no more than watch; toward night that wears off. */
+function boldness(sim: Sim): number {
+  const byDay = AI.boldByDay[sim.state.attention.stage];
+  return byDay + (1 - byDay) * darkness(sim);
+}
+
 /** Gets out of reach after an exchange. The heavy ones do not hop. */
 function breakAway(sim: Sim, k: Kept): void {
   if (KEPT[k.type].steady) rejoin(sim, k);
@@ -236,11 +277,12 @@ export function stepKept(sim: Sim): void {
   });
   stepVisits(sim);
   stepIslandVisits(sim);
-  if (sim.state.tick % 30 === 0) for (const id of Object.keys(groups)) if (!kept.some((k) => k.group === Number(id))) delete groups[Number(id)];
+  // Asked for anew: the visits may have put another list there, with somebody in it who has just come.
+  if (sim.state.tick % 30 === 0) for (const id of Object.keys(groups)) if (!sim.state.kept.some((k) => k.group === Number(id))) delete groups[Number(id)];
 }
 
 /** Modes in which it means to get somewhere. */
-const PUSHES: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck']);
+const PUSHES: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck', 'scout', 'probe']);
 
 function leave(sim: Sim, k: Kept): void {
   sim.state.kept.splice(sim.state.kept.indexOf(k), 1);
@@ -259,7 +301,7 @@ export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: numb
   }
   const def = KEPT[k.type];
   // Hitting it after it has struck is the reward for reading the attack. Hitting a raised arm only grazes, and does not stop it.
-  const committed = k.mode === 'strike';
+  const committed = k.mode === 'strike' || k.mode === 'sweep';
   const open = k.mode === 'recover';
   const dealt = damage * (by === 'trap' ? 1 : open ? COMBAT.openBonus : committed ? COMBAT.graze : 1);
   k.hp -= dealt;
@@ -274,6 +316,7 @@ export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: numb
     k.hp = 0;
     k.dead = !(sim.state.kept.some((o) => ally(k, o)) && sim.rng.chance(PACK.downChance));
     enter(k, 'down');
+    dropLoot(sim, k);
     if (!k.dead) sim.emit({ type: 'keptDown', id: k.id, x: k.x, y: k.y });
     lose(sim, k);
   } else if (!committed) {

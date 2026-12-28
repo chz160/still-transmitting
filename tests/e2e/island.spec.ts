@@ -3,7 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { LANDINGS, SITES } from '../../src/data/island.ts';
 import { PLACES } from '../../src/data/places.ts';
 import { REGION_IDS, REGIONS } from '../../src/data/regions.ts';
+import { BEACON } from '../../src/data/beacon.ts';
 import { TIME } from '../../src/data/light.ts';
+import { BEDS } from '../../src/data/sounds.ts';
 import type { PlaceId } from '../../src/data/places.ts';
 import type { Region } from '../../src/data/needs.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
@@ -33,6 +35,8 @@ async function visit(page: Page, x: number, y: number, o: { time?: number; turn?
     Object.assign(p, { x, y, prevX: x, prevY: y, hp: 100 });
     Object.assign(p.needs, { thirst: 100, hunger: 100, warmth: 100 });
     sim.state.kept = [];
+    // A crab at the entrance would take the button, and where they are is different in every game.
+    sim.state.animals = [];
     sim.state.visits = null;
     if (torch) {
       p.pack.push({ item: 'torch', n: 1, wear: 300 });
@@ -303,8 +307,23 @@ test.describe('the beacon', () => {
     expect((await glow()).bright).toBeGreaterThan(right.bright);
     await visit(page, PLACES.mast.x + 5, PLACES.mast.y + 1, { time: ON, frames: 1 });
     expect((await glow()).bright).toBeLessThan(0.05);
-    await visit(page, ...land('coast'), { time: 120.5, frames: 1 });
+    // Also a flash, but by day.
+    await visit(page, ...land('coast'), { time: ON - 240, frames: 1 });
     expect((await glow()).bright).toBe(0);
+  });
+
+  test('by day its glow shows as near as its hum is heard, so that whoever plays on mute misses nothing', async ({ page }) => {
+    await start(page);
+    const noon = (TIME.dawnEnds + TIME.duskStarts) / 2;
+    // The first flash after noon, at its height, and the pause after it.
+    const flash = TIME.start + Math.ceil((noon - TIME.start) / BEACON.every) * BEACON.every + BEACON.flash / 2;
+    const bright = async (away: number, time: number) => {
+      await visit(page, PLACES.mast.x + away * Math.SQRT1_2, PLACES.mast.y + away * Math.SQRT1_2, { time, frames: 1 });
+      return page.evaluate(() => Number(getComputedStyle(document.querySelector<HTMLElement>('.beacon')!).opacity));
+    };
+    expect(await bright(15, flash)).toBeGreaterThan(0.25);
+    expect(await bright(15, flash + BEACON.flash)).toBe(0);
+    expect(await bright(BEDS.mast.within! + 1, flash)).toBe(0);
   });
 
   test('its lamps shine through the dark beyond the light of the player', async ({ page }) => {

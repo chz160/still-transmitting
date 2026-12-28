@@ -1,4 +1,4 @@
-import { BOT, STYLES, type Style, type StyleId } from '../data/bot.ts';
+import { BOT, SCREEN, STYLES, type Style, type StyleId } from '../data/bot.ts';
 import type { ItemId } from '../data/items.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import type { StructureKind } from '../data/structures.ts';
@@ -176,6 +176,8 @@ export class Mind {
 
   toInput(act: Act | null): Input {
     this.held = act?.action ?? false;
-    return { move: act?.move ?? { x: 0, y: 0 }, action: act?.action ?? false, dodge: act?.dodge ?? false, quick: act?.quick ?? false, commands: act?.commands ?? [] };
+    const { x, y } = act?.move ?? { x: 0, y: 0 };
+    // No minus zero: a written input has none, and it would come back as another.
+    return { move: { x: x + 0, y: y + 0 }, action: act?.action ?? false, dodge: act?.dodge ?? false, quick: act?.quick ?? false, commands: act?.commands ?? [], view: SCREEN.yaw };
   }
 }

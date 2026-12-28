@@ -6,7 +6,7 @@ src/sim       the game. Pure TypeScript, headless, deterministic. Imports only d
 src/bot       automated player. Reads the sim, returns Input frames like a person's.
 src/render    Three.js view. Reads the sim, never writes to it.
 src/ui        HTML/CSS HUD, menus, touch and keyboard input.
-src/audio     WebAudio synthesis driven by sim events.
+src/audio     WebAudio synthesis driven by sim events, and the music.
 src/platform  full screen, storage, backup, page lifecycle.
 src/main.ts   wires them together and runs the loop.
 worker        Cloudflare Worker: static files and /api/backup.
@@ -22,7 +22,8 @@ bot ───────────────┘                            
 ```
 
 - **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
-  the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act.
+  the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act. `view` says how the picture is turned, if it is as wide as
+  a phone's: a Kept that watches by day wants to stand in it, and clear of the controls (`COVERED` in `src/data/tuning.ts`). Nothing else in the sim knows of the camera, and a game without it works the same.
 - **While the bag is open** the game is paused, and its commands go through `applyNow` (`systems/commands.ts`): they take effect at once, no tick passes, and
   the result is the same as if they had come with the next tick. A test compares the two.
 - **Fixed step:** 30 ticks a second. The client accumulates real time, runs whole ticks, and interpolates `prevX/prevY` to
@@ -57,6 +58,23 @@ bot ───────────────┘                            
   else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. The marks make room for the bars, messages, buttons and the words at the outline (`TAKEN` in
   `ui/marks.ts`). Whatever moves or changes one of these sets `marks.stale`, before `Hud.update` in the same frame. A button may not grow into its place, only the
   picture on it: the marks measure it as soon as it is there. `audio/signs.ts` finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
+- **Sound** (`src/audio`, numbers in `data/sounds.ts`, `data/music.ts` and `data/levels.ts`). A sound is a recipe of tones and noise (`recipes.ts`). After the first tap the `Bank` (`clips.ts`) renders
+  all of them into memory, a few at a time and off the main thread, and the `Mixer` only plays pieces of that: 3 or 4 nodes for each sound, gone when it is over. What is not ready yet is built on the spot.
+  - `Sound` (`sound.ts`) decides whether there is any sound at all: not before a tap, not while the page is hidden, not on a page that was left open. Whatever is played meanwhile is dropped. `log` has the names in any case.
+  - `Game.playAt` is for everything with a place. `partsOf` (`parts.ts`) says what exactly is heard for an event, for instance `with/steel` and `on/rock`; the name in the log and the mark stay those of the plain sound.
+    A new kind of ground, node, piece, animal or item does not compile, or fails `tests/unit/scape.test.ts`, without its part in `data/sounds.ts`.
+  - The mixer has three volumes, a limit on voices (the least urgent goes first, by `URGENCY`), a limiter, and the ducking: music and surroundings step back for every cue of others (`DUCK`). What has no mark but matters as much says so with `like` in `SOUND_CUES`: the hum before a raid, the warning of a need.
+  - Sound is stepped in `Game.listen`, only in a call that gets a picture, with the time since the last one. So a skipped call costs nothing, and music, surroundings and traces run equally fast with the cap and without. Something that comes
+    again and again must count from when it was due, not from the picture that noticed (`Score`), or it falls behind when there are fewer pictures. A new part of the sound with parts of its own has to be named in the test of `pace.spec.ts` that watches every method.
+  - `own: true` is for what the player does: nothing steps back for it. `playAt` gets it from `OWN_EVENTS`, everything that the bag or a box plays has it, and a plain `sound.play` for a deed of the player must say it itself.
+  - `Scape` reads the game with every picture and says what is around the player: the beds (`BEDS`: sea, wind, fire, beacon, rain, fog, cave), the mood and the stage. `Score` turns mood and stage into notes and figures. Neither knows about WebAudio, so both run in unit tests. While `Scape.hums` the figure waits, unless the effects are off.
+    `tests/e2e/heard.spec.ts` plays the game and looks at what reaches the browser's audio, so a part that is no longer joined to the rest fails there.
+    A bed must come from something that is seen, and nothing in one may be alive.
+  - `LOUD` in `data/levels.ts` is how loud a sound is meant to be on a phone's speaker, `LEVELS` the factor that gets it there. After a change to a recipe `tests/e2e/listen.spec.ts` says which factor is right.
+  - **To hear it without playing** (preview builds): `__game.scape.weather = 'rain'` or `'fog'`, `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
+  - **For #27 (weather):** set `game.scape.weather` from the state before `Game.listen`. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. An area other than `island` and `test` counts as under ground, with its own music, bed and echo; put
+    `cave` and `growth` on its floor for the steps. **For #21 (raids):** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
+- **Volumes** (`platform/volumes.ts`, page in `ui/volumes.ts`) belong to the phone, not to the game: they are not in the save.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
@@ -83,12 +101,13 @@ bot ───────────────┘                            
   For attackers: `breakable` lists the pieces, `hurtStructure` does damage.
 - **Sleep** (`systems/sleep.ts`, numbers in `data/sleep.ts`): the button at a finished shelter is the work `sleep`. When the player has lain down, `sleep` lets the
   whole night pass inside one tick, in steps of a second: structures, needs at 60%, and perhaps attackers. What runs by the clock needs nothing more.
-  What runs per tick has to be added there. `stageNow` is the only place that asks how interested the Kept are; attention (#18) replaces its one line.
+  What runs per tick has to be added there. `stageNow` is the only place there that asks how interested the Kept are.
   The event `woke` carries the news of the night. `main.ts` then stops the world, shows them and saves.
 - **Who is walking matters**: `blockedTile`, `canStand` and `Paths` take `'player'` or `'kept'` (the default), because of gates. `Paths` numbers the patches of ground
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is
   what is built, and not the ground, that keeps someone out. Whatever opens or shuts a tile must call `sim.paths.changed`; structures and nodes do.
   All 208×208 tiles are then numbered anew at the next question, in about a millisecond (`BUDGETS.md`).
+  A search calls `cost` and `accept` for up to thousands of tiles: work out beforehand what is the same for all of them, but keep nothing for the next search, because fires change within a tick.
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
@@ -99,13 +118,29 @@ bot ───────────────┘                            
   map; tests put animals there with `spawnAnimal`. `audio/animalSigns.ts` finds the sounds of those that feed. The figures are in `render/models/animals.ts`, their poses in `render/animals.ts`.
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
-  Hollows ask `hearFrom`; attention (#18) can read the same list.
+  Hollows ask `hearFrom`; attention takes the place of the last loud one from the same list.
+- **Attention** (`systems/attention.ts`, every number in `data/attention.ts`): `state.attention` has the hidden value and the stage. `stepAttention` comes after the
+  noises: `gainOf` says what an event adds, `fade` what time does, and `turnStage` decides the stage at dusk and dawn (`turnOf` counts these). Behaviour asks for
+  `stage` and never for `value`. A new way to raise it is a case in `gainOf`, one to lower it (the decoy of #28, `ATTENTION.decoy`) a term in `fade`. The value may only be shown in the
+  performance readout of preview builds.
+  - `sim.home` (`systems/home.ts`) is the base, worked out from the structures whenever they change. Ask through `homeNear` or `homeHere`.
+  - `systems/islandVisits.ts` brings who the stage sends. `giveErrand` (`systems/keptErrands.ts`) sends a group round the base (`scout`) or to its walls (`probe`):
+    `group.errand` says where, until when, and how many flags or blows are left. Afterwards they are ordinary Kept.
+  - `systems/raid.ts`: `state.attention.raid` exists from dusk to dawn on the night of a raid. `group` is 0 until they are there, `over` is true once they have had enough. Only `turnStage`
+    takes it away, or there could be two in one night. `since` is where the glow and the hum begin to grow: whoever moves a raid does it with `putOff`, so that they
+    never fall back. `attention.came` says that somebody has got to the base or come for the sleeper since the last turn: then `unseen.ts` adds nothing. Finer
+    rules for what they attack (#21) belong in `preyFor`, not here.
+  - `systems/traces.ts`: what lies on the ground is `state.traces`, always through `leaveTrace`, which keeps to the limits. `systems/unseen.ts` leaves the signs of a night that nobody
+    saw. What those could get at is asked with `canGetAt`, as for those who are seen. `systems/theft.ts` has what goes missing. A new kind of trace needs its numbers in `TRACES` and a model in `render/models/traces.ts`.
+  - Birds and the hum are only sound and picture (`audio/omens.ts`, `ui/gathering.ts`) and not in the save. Both ask `gathering` and `hushed`. The
+    sounds of animals at their food (`audio/animalSigns.ts`) ask `hushed` too. Their alarms and small feet are events of the sim and ask `raidNight`, because by day they are what warns of a Kept.
+    A boar that may hurt the player is never silent. On the night of a raid no animal strolls (`MODES.feed`), but it runs from whoever comes near.
 - **Structures as targets** (`systems/quarry.ts`): `sim.breakables` has every finished piece that stands in the way. A Breaker that is in a fight picks the nearest
   one that it could get to (`preyFor`), stays with it (`k.prey`) and hits it through `hurtStructure`, however far away the player is. One that only watches
   leaves it alone. Distances go to the nearest edge (`gapTo`), because a piece can be two tiles wide. Raids (#21) can choose differently in `preyFor`.
 - **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
-  that two things about as near do not take turns. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.
+  that two things about as near do not take turns. Water is all one there, so the marker keeps to its bank by itself: `main.ts` hands the last one back as `bank`. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
 
 ## Areas
@@ -117,7 +152,7 @@ The island and each cave are separate `Area` grids (`src/sim/world/`). Entities 
   its noise has a fixed seed and only roughens edges and scatters plants. Look at the result with `npx tsx scripts/draw-island.ts map.png`.
 - `Area.region` names the region of each tile, `Area.solid` what landmarks stand on, and `Area.places` where they are. What must be true of the map
   (everything can be reached, what each region gives, ways into the sites) is in `tests/sim/island.test.ts`. Run it after every change to the drawing.
-- **Regions** (`data/regions.ts`): names, what each is good for, and until #18 who comes there (`systems/islandVisits.ts`).
+- **Regions** (`data/regions.ts`): names, what each is good for, who watches there, and how often somebody comes (`systems/islandVisits.ts`).
 - **What the player has seen** is `state.known` (`systems/places.ts`): a bit for each 4×4 m square, the landmarks found, and the region last announced.
 - **`Area.doors`** are the cave mouths and landing points, around which `canPlace` keeps the ground free (`BUILD.keepFree`). A new way in or out belongs in there.
 - **Cave mouths** are a target of the context button (`enter`). From outside each has an `obstacle`, the barrier in `data/places.ts`, until #24 and #25 take it away for whoever
@@ -198,6 +233,9 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   `ui/beacon.ts` puts its glow on the edge of the screen on the side where the mast stands.
 - Props (trees, rocks, plants, structures) are `InstancedMesh` per model. `PropsView.cull` keeps only what the camera sees, plus things
   just outside that throw a shadow into view. It runs again when the view has moved by 0.7 m or turned.
+- **The ground is drawn after everything else that is solid** (`GROUND_ORDER` in `terrain.ts`), so it is worked out only where it shows. three.js sorts solid things by `renderOrder`, then by
+  material, and only then by distance. So leave `renderOrder` alone on anything solid, and let it write its depth, or the ground is painted over it. Lift what lies flat on the ground a little, as `traces.ts` does.
+  See-through things come after all solid ones and have an order among themselves: water 1, halo 2, the mark around a target 3 to 5, the outline of a piece 6 to 9. `tests/e2e/draw-order.spec.ts` checks all this.
 - One index buffer holds up to three parts of a model (`rangesOf`): what the camera can see, faces it never can (the camera's angle is
   fixed; shown only when a tree falls), and a coarse stand-in for the shadow map.
 - Characters are voxel parts merged into one rigid skinned mesh each: one draw call per character.
@@ -208,6 +246,9 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   `SteadySun` moves the drawn sun on only while the player walks.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
 - Quality levels scale resolution, shadows, view distance and particles from measured frame time.
+- **At most 60 pictures a second** (`render/pace.ts`): `Game.frame` asks `Pace.draws` first, and a call of the screen that gets no picture returns there. So everything else in the
+  loop sees only the time between two pictures, and nothing may be put in front of that line. `Pace` measures the rate of the screen from the times that the browser gives, and `Pace.step` tells
+  `AutoQuality` how far apart the cap puts the pictures. `platform/smooth.ts` keeps the player's choice, and `ui/smooth.ts` is its switch, one button that can stand in any row.
 - A new window size or quality level takes effect with the next picture (`Engine.fit`), because resizing a canvas wipes it.
 - The paused game draws only while `Engine.stale` is set. Whatever changes how the paused picture looks must set it.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if

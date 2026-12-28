@@ -12,7 +12,7 @@ import { isBeast, type SeenAnimal, type SeenKept } from '../view.ts';
  * About boars as well, which it leaves alone until one charges.
  */
 
-const FIGHTS: ReadonlySet<KeptMode> = new Set(['circle', 'charge', 'strike', 'recover', 'evade', 'stagger', 'hunt']);
+const FIGHTS: ReadonlySet<KeptMode> = new Set(['circle', 'charge', 'strike', 'sweep', 'recover', 'evade', 'stagger', 'hunt']);
 const OPEN: ReadonlySet<KeptMode> = new Set(['recover', 'stagger']);
 /** What an angry boar does. */
 const RAGES: ReadonlySet<AnimalMode> = new Set(['hunt', 'strike', 'charge', 'recover', 'stagger']);

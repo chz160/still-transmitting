@@ -1,6 +1,11 @@
 import './ui/style.css';
 import { Vector3 } from 'three';
+import { Omens } from './audio/omens.ts';
 import { AnimalSigns } from './audio/animalSigns.ts';
+import { Lab } from './audio/lab.ts';
+import { partsOf, swingRate } from './audio/parts.ts';
+import { Scape } from './audio/scape.ts';
+import { Score } from './audio/score.ts';
 import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
@@ -9,14 +14,19 @@ import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { Backup } from './platform/backup.ts';
+import { QUIET, type Part } from './data/sounds.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
+import { keepSmooth, readSmooth } from './platform/smooth.ts';
+import { keepVolumes, readVolumes } from './platform/volumes.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { Engine } from './render/engine.ts';
+import { Pace } from './render/pace.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
+import { gathering } from './sim/systems/attention.ts';
 import { isFinal } from './sim/systems/capture.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
@@ -24,11 +34,12 @@ import { besiegers } from './sim/systems/sleep.ts';
 import { seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { Sim } from './sim/sim.ts';
-import type { AreaId, GameState, SimEvent, WorkVerb } from './sim/types.ts';
+import type { AreaId, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
+import { GatheringGlow } from './ui/gathering.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
@@ -36,7 +47,10 @@ import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
+import { VolumePage } from './ui/volumes.ts';
+import { Wire } from './ui/wire.ts';
 import { Placing, type Tool } from './ui/placing.ts';
+import { showSmooth } from './ui/smooth.ts';
 import { tagFor } from './ui/tag.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
@@ -86,6 +100,7 @@ class Game {
   readonly hud = new Hud();
   private banner = new Banner();
   private glow = new BeaconGlow();
+  private gathering = new GatheringGlow();
   readonly pages = new Pages();
   readonly turn = make(turnPage(canTurnScreen()));
   private turnHint = this.turn.querySelector<HTMLElement>('.dim')!;
@@ -101,7 +116,8 @@ class Game {
     },
     close: () => this.resume(),
     place: (tool) => this.startPlacing(tool),
-    sound: (name, rate) => this.sound.play(name, { rate }),
+    // Whatever is heard in the bag or at a box is the player's own doing.
+    sound: (name, options) => this.sound.play(name, { ...options, own: true }),
     yaw: () => this.engine.cameraYaw,
   };
   readonly menu = new Menu(this.link);
@@ -110,7 +126,31 @@ class Game {
   private forgetBack = () => {};
   readonly sound = new Sound();
   private signs = new Signs();
+  private omens = new Omens();
   private animalSigns = new AnimalSigns();
+  /** What is around the player to be heard, and the music that goes with it. */
+  readonly scape = new Scape();
+  private score = new Score();
+  private wire = new Wire();
+  private players = {
+    note: (...n: Parameters<Sound['note']>) => this.sound.note(...n),
+    // Seen and heard in the same moment.
+    figure: (...n: Parameters<Sound['figure']>) => {
+      this.sound.figure(...n);
+      this.wire.show(n[0]);
+    },
+  };
+  private volumes = readVolumes();
+  private volumePage = new VolumePage(
+    (v, bus) => {
+      this.volumes = v;
+      keepVolumes(v);
+      this.sound.setVolumes(v);
+      // The other two can be heard by themselves, and must stay as loud as they are while the three are compared.
+      if (bus === 'effects') this.sound.play('pickup', { own: true });
+    },
+    () => this.shutVolumes(),
+  );
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
   readonly backup = new Backup(__BUILD__, PLACE);
@@ -139,13 +179,19 @@ class Game {
   private renewed = false;
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
+  readonly pace = new Pace();
+  /** When the last picture was made. */
   private last = 0;
   /** Seconds of play left until the defeat page, or null while standing. */
   private falling: number | null = null;
   private foe = { id: -1, left: 0 };
+  /** The tile of water that the marker is on, or -1. */
+  private bank = -1;
   private statsOn = false;
   private times: number[] = [];
   private workSum = 0;
+  /** How often the screen asked for a picture in that time. */
+  private asked = 0;
   private darkFor = 0;
   private tries = 0;
   /** There has been a picture since the game was opened. */
@@ -153,11 +199,14 @@ class Game {
 
   constructor(app: HTMLElement) {
     const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
+    this.pace.capped = !readSmooth();
     // Behind everything that can be read or pressed.
-    this.hud.root.prepend(this.glow.root);
+    this.hud.root.prepend(this.glow.root, this.gathering.root, this.wire.root);
     this.hud.root.append(this.banner.root);
     app.append(canvas, this.night, this.hud.root, this.pages.root, this.dark, this.turn);
     blockGestures(app);
+    this.sound.setVolumes(this.volumes);
+    this.pages.onPress = () => this.sound.play('tap');
     this.engine = new Engine(canvas);
     this.engine.setSim(this.sim);
     // The world stands still without a picture, and only a tap starts it again, so the player can look around first.
@@ -191,13 +240,13 @@ class Game {
     this.controls.onCancel = () => {
       if (!this.placing.on) return;
       this.placing.stop();
-      this.sound.play('tap', { rate: 0.8 });
+      this.sound.play('tap', { as: ['ui/close'] });
     };
     this.controls.onRotate = (by) => {
       this.engine.rotate(by);
       this.hud.marks.turn(by);
     };
-    this.controls.onPause = () => (this.mode === 'paused' ? this.resume() : this.pause());
+    this.controls.onPause = () => (this.pages.name === 'volumes' ? this.shutVolumes() : this.mode === 'paused' ? this.resume() : this.pause());
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
@@ -211,7 +260,7 @@ class Game {
       else this.pause();
     });
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
-    document.addEventListener('touchend', () => (this.mode === 'playing' || this.inMenu) && this.sound.unlock());
+    document.addEventListener('touchend', () => (this.mode === 'playing' || this.inMenu || this.pages.name === 'volumes') && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
@@ -411,8 +460,8 @@ class Game {
     this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim));
   }
 
-  private openBox(id: number): void {
-    this.openMenu('box', this.box.root, () => this.box.open(this.sim, id));
+  private openBox(id: number, taken?: Loot): void {
+    this.openMenu('box', this.box.root, () => this.box.open(this.sim, id, taken));
   }
 
   /** The bag or a box is open, and a tap on it can lead back to the game. */
@@ -424,6 +473,7 @@ class Game {
     if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
     this.halt();
     this.pages.show(name, page);
+    this.sound.play('tap', { as: ['ui/open'] });
     fill();
     this.forgetBack = onBack(() => {
       this.resume();
@@ -438,7 +488,25 @@ class Game {
     this.placing.start(this.sim, tool);
   }
 
+  private openVolumes(again: () => void): void {
+    this.sound.unlock();
+    this.volumePage.show(this.volumes);
+    this.pages.show('volumes', this.volumePage.root);
+    this.shutVolumes = () => {
+      this.forgetBack();
+      this.forgetBack = () => {};
+      // Something more urgent may have taken its place.
+      if (this.pages.name === 'volumes') again();
+    };
+    this.forgetBack = onBack(() => {
+      this.shutVolumes();
+      return true;
+    });
+  }
+  private shutVolumes = () => {};
+
   private shutBag(): void {
+    if (this.inMenu) this.sound.play('tap', { as: ['ui/close'] });
     this.forgetBack();
     this.forgetBack = () => {};
     this.menu.closed();
@@ -449,15 +517,24 @@ class Game {
   private openPause(note = '', day = ''): void {
     const again = () => this.openPause(note, day);
     this.halt();
+    // It is there only while it sounds.
+    this.wire.clear();
     this.shutBag();
-    this.pages.open('pause', pausePage(day), {
+    this.pages.open('pause', pausePage(day, !this.pace.capped), {
       resume: () => this.resume(),
+      sound: () => this.openVolumes(again),
       backup: () => this.backupPages.open(again),
       new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: () => this.restart() }),
+      smooth: () => {
+        const on = this.pace.capped;
+        this.pace.capped = !on;
+        keepSmooth(on);
+        showSmooth(this.pages.root, on);
+        this.showStats();
+      },
       stats: () => {
         this.statsOn = !this.statsOn;
-        this.engine.readMemory();
-        this.hud.showStats(this.statsOn ? this.engine.stats : null);
+        this.showStats();
       },
     });
     this.pages.note(note || this.pauseNote());
@@ -501,8 +578,12 @@ class Game {
     this.sim = sim;
     this.engine.setSim(sim);
     this.banner.clear();
+    // What told of the evening in the other game. The next frame of play shows and sounds what belongs to this one.
+    this.gathering.update(null, 0, 0);
+    this.omens = new Omens();
     this.placing.stop();
     this.falling = null;
+    this.wire.clear();
     this.foe.left = this.shade = this.unsaved = 0;
     this.stepping = false;
   }
@@ -541,6 +622,9 @@ class Game {
 
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
+    if (this.mode === 'playing') this.asked++;
+    // Nothing else happens in a call without a picture. What the player does arrives as events and waits, and the time counts toward the next one.
+    if (!this.pace.draws(now)) return;
     const ms = Math.max(0, now - this.last);
     this.last = now;
     const dt = Math.min(0.1, ms / 1000);
@@ -568,6 +652,7 @@ class Game {
         this.react(this.sim.events);
         const sign = this.signs.step(this.sim, this.brush);
         if (sign) this.playAt(sign.sound, sign.x, sign.y);
+        this.hearOmens();
         const beast = this.animalSigns.step(this.sim);
         if (beast) this.playAt(beast.sound, beast.x, beast.y, 0.8, beast.rate);
       }
@@ -575,7 +660,9 @@ class Game {
     // The bag and a box change the game as well, and some stay in them for long.
     if ((this.mode === 'playing' || this.inMenu) && (this.unsaved += Math.min(ms, 1000) / 1000) >= SAVE_EVERY) this.autosave();
     this.closeEyes(dt);
-    const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
+    this.listen(dt);
+    const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim, undefined, this.bank) : null;
+    this.bank = target?.verb === 'fill' ? target.tile : -1;
     this.outline();
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
@@ -588,6 +675,7 @@ class Game {
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt);
       this.showBeacon();
+      this.showGathering();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
@@ -638,14 +726,52 @@ class Game {
     if (!this.placing.refused || p.defeated) return;
     this.placing.refused = false;
     this.hud.shakeTag();
-    this.sound.play('tap', { rate: 0.55 });
+    this.sound.play('tap', { as: ['ui/no'] });
     vibrate(25);
   }
 
-  /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. */
+  /**
+   * Music and surroundings. The world is quiet in the bag, where no figure is played because nobody could see it, and silent on other pages. On the page with
+   * the volumes one hears what one sets.
+   *
+   * Only calls with a picture come here, and `dt` is the time since the last of them, so everything runs as fast with the cap of 60 as without. Each sound of the game is played
+   * right after the tick that made it, and ticks are only run in such calls too, so a call that is skipped has none to lose.
+   */
+  private listen(dt: number): void {
+    const setting = this.pages.name === 'volumes';
+    const playing = this.mode === 'playing';
+    if (playing || setting) {
+      const { under } = this.scape;
+      const lit = this.scape.step(this.sim, this.engine.cameraYaw, dt);
+      if (this.scape.under !== under) this.sound.setUnder(this.scape.under);
+      const mast = lit && playing && this.sim.area.places.find((p) => p.id === 'mast');
+      if (mast) this.playAt('ping', mast.x, mast.y);
+    }
+    // Without effects there is no hum to wait for.
+    const hums = this.scape.hums && this.volumes.effects > 0;
+    if (playing || setting || this.inMenu) this.score.step(this.scape.mood, playing ? this.scape.stage : 'watch', dt, this.players, hums);
+    this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
+  }
+
+  /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. By day they do so where it can be heard. */
   private showBeacon(): void {
     const mast = this.sim.area.places.find((p) => p.id === 'mast');
     this.glow.update(mast ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
+  }
+
+  /** The glow in the trees before a raid. It stands on the side that they will come from. */
+  private showGathering(): void {
+    const g = gathering(this.sim);
+    const p = this.sim.state.player;
+    this.gathering.update(g && this.engine.bearing(p.x + Math.cos(g.from), p.y + Math.sin(g.from)), g?.near ?? 0, this.sim.seconds);
+  }
+
+  /** Birds that sing or fly up, and the hum. */
+  private hearOmens(): void {
+    const o = this.omens.step(this.sim);
+    if (!o) return;
+    this.playAt(o.sound, o.x, o.y, o.gain);
+    if (o.sound === 'flutter') this.engine.birds(o.x, o.y);
   }
 
   /** Keeps the health bar of the last Kept or animal that was hit above its head for a while. */
@@ -666,7 +792,7 @@ class Game {
 
   private measure(ms: number, work: number): void {
     if (this.mode !== 'playing') return;
-    if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work)) this.engine.applyQuality();
+    if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work, this.pace.step)) this.engine.applyQuality();
     this.times.push(ms);
     this.workSum += work;
     if (this.times.length < 30) return;
@@ -675,22 +801,34 @@ class Game {
     s.worst = Math.max(...this.times);
     s.work = this.workSum / this.times.length;
     s.fps = 1000 / s.frame;
-    this.times.length = this.workSum = 0;
-    if (!this.statsOn) return;
+    s.asked = (s.fps * this.asked) / this.times.length;
+    this.times.length = this.workSum = this.asked = 0;
+    if (this.statsOn) this.showStats();
+  }
+
+  private showStats(): void {
+    if (!this.statsOn) return this.hud.showStats(null);
     this.engine.readMemory();
-    this.hud.showStats(s);
+    this.engine.stats.capped = this.pace.capped;
+    this.hud.showStats(this.engine.stats, this.debugLine());
+  }
+
+  /** Only for preview builds: the player must never read the number anywhere. */
+  private debugLine(): string {
+    const { value, stage, raid } = this.sim.state.attention;
+    return __PREVIEW__ ? `${stage} ${value.toFixed(1)}${raid ? ` raid ${raid.over ? 'over' : raid.group ? 'here' : 'coming'}` : ''}` : '';
   }
 
   /**
    * Plays a sound as heard from a place on the map. What the player would hear and cannot see gets a mark at the edge of the screen, so that
    * the game can be played on mute. Every sound that has a direction comes through here: `SOUND_CUES` says what its mark looks like. `own` is
-   * for what the player does.
+   * for what the player does, `as` for what exactly is struck with what.
    */
-  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1, own = false): void {
+  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1, own = false, as?: readonly Part[]): void {
     const b = this.engine.bearing(x, y);
     const loud = gain * Math.max(0, 1 - b.dist / HEARING.earshot) ** 1.5;
     if (loud < AUDIBLE) return;
-    this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
+    this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate, own, as });
     const cue = SOUND_CUES[name];
     if ('mark' in cue && (('far' in cue && !own && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
   }
@@ -708,13 +846,14 @@ class Game {
   private react(events: readonly SimEvent[]): void {
     for (const e of events) {
       const own = OWN_EVENTS.has(e.type) || (e.type === 'pieceGone' && !e.broken);
-      const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own);
+      const as = partsOf(this.sim, e);
+      const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own, as);
       switch (e.type) {
         case 'step':
-          at(e.ground === G.shallow ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25, e.ground === G.rock || e.ground === G.shingle ? 1.5 : 1);
+          at(e.ground === G.shallow ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);
           break;
         case 'swing':
-          at('swing', e.x, e.y);
+          at('swing', e.x, e.y, 1, swingRate(this.sim));
           break;
         case 'nodeHit':
           at(NODES[e.kind].harvest === 'mine' ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
@@ -730,7 +869,7 @@ class Game {
           break;
         }
         case 'fill':
-          at('splash', e.x, e.y, 0.7, 0.8);
+          at('splash', e.x, e.y, 0.7);
           break;
         case 'worked':
           at(WORK_SOUNDS[e.verb], e.x, e.y, e.done ? 1 : 0.6, e.done ? 0.8 : 1.2);
@@ -741,10 +880,10 @@ class Game {
           vibrate(12);
           break;
         case 'openBox':
-          this.openBox(e.id);
+          this.openBox(e.id, e.taken);
           break;
         case 'pieceHit':
-          at('thud', e.x, e.y);
+          at(e.knock ? 'knock' : 'thud', e.x, e.y);
           break;
         case 'pieceGone':
           at('crack', e.x, e.y);
@@ -754,7 +893,7 @@ class Game {
           at('crack', e.x, e.y);
           break;
         case 'crafted':
-          this.sound.play('pickup');
+          this.sound.play('pickup', { as, own: true });
           break;
         case 'pickup':
           at('pickup', e.x, e.y);
@@ -772,7 +911,7 @@ class Game {
           break;
         case 'keptWindup': {
           const type = this.sim.state.kept.find((k) => k.id === e.id)?.type;
-          at(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);
+          at(e.sweep ? 'sweep' : type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);
           break;
         }
         case 'keptCharge':
@@ -781,6 +920,26 @@ class Game {
         case 'keptHear':
           at('prick', e.x, e.y);
           break;
+        case 'keptNear':
+          at('snap', e.x, e.y);
+          break;
+        case 'keptSignal':
+          at(e.about === 'probe' ? 'tones' : 'click', e.x, e.y, 1.6);
+          break;
+        case 'flagged':
+          at('rustle', e.x, e.y, 0.8, 0.7);
+          break;
+        case 'stolen':
+          at('open', e.x, e.y, 1.3, 0.8);
+          break;
+        // Not through `playAt`: they may still be farther off than anything is heard, and the player must know where to look.
+        case 'raid': {
+          const b = this.engine.bearing(e.x, e.y);
+          this.hud.cue(b.right, b.up, 'threat', NIGHT_CUE);
+          this.sound.play('surge', { pan: b.right / (b.dist || 1) });
+          vibrate([40, 60, 40]);
+          break;
+        }
         case 'keptCall':
           at('radio', e.x, e.y);
           break;
@@ -829,7 +988,7 @@ class Game {
           this.sound.play('fizzle');
           break;
         case 'used':
-          this.sound.play('eat');
+          this.sound.play('eat', { as });
           break;
         case 'need':
           this.sound.play('warn', { rate: e.level === 2 ? 0.75 : 1 });
@@ -876,4 +1035,4 @@ const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 const game = new Game(document.getElementById('app')!);
 void keepOffline(() => game.onNewVersion());
 
-if (__PREVIEW__) Object.assign(window, { __game: game });
+if (__PREVIEW__) Object.assign(window, { __game: game, __audio: new Lab() });

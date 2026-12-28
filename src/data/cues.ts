@@ -26,9 +26,11 @@ export const SIGHT = {
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
 
-/** Five looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals. */
+/** Six looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
 export const MARKS = {
-  /** An animal that does no harm. The smallest, so that nobody takes it for one of the Kept. */
+  /** Only a bird. Nobody has to look there. */
+  bird: { ms: 900, size: 18 },
+  /** An animal that does no harm. Smaller than any that may be a danger, so that nobody takes it for one of the Kept. */
   beast: { ms: 1000, size: 22 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },
@@ -47,7 +49,8 @@ export const MOST_MARKS = 5;
 /**
  * How each sound is shown, so that the game can be played on mute. `mark`: it comes from a place, and gets this mark at the edge of the
  * screen when its source cannot be seen. With `far`, also when it can but is some way off, because it matters. That does not go for what the player does. `told`: it has no direction,
- * and this is what says the same. A sound that is missing here does not compile.
+ * and this is what says the same. With `like`, the player has to notice it no less than what has that mark: it is as urgent, and everything else steps back for it. A sound that is
+ * missing here does not compile.
  */
 export const SOUND_CUES = {
   step: { mark: 'call' },
@@ -66,6 +69,7 @@ export const SOUND_CUES = {
   shoot: { mark: 'call' },
   windup: { mark: 'threat', far: true },
   heave: { mark: 'threat', far: true },
+  sweep: { mark: 'threat', far: true },
   gasp: { mark: 'threat', far: true },
   charge: { mark: 'threat' },
   slam: { mark: 'threat' },
@@ -77,6 +81,15 @@ export const SOUND_CUES = {
   brush: { mark: 'sign' },
   tread: { mark: 'sign' },
   murmur: { mark: 'sign' },
+  snap: { mark: 'sign', far: true },
+  chirp: { mark: 'bird' },
+  flutter: { mark: 'sign', far: true },
+  click: { mark: 'sign', far: true },
+  tones: { mark: 'call', far: true },
+  knock: { mark: 'call', far: true },
+  surge: { mark: 'threat', far: true },
+  hum: { told: 'a glow at the edge of the picture on the side that they will come from', like: 'sign' },
+  ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },
   grunt: { mark: 'alarm' },
@@ -84,11 +97,11 @@ export const SOUND_CUES = {
   snort: { mark: 'threat', far: true },
   gallop: { mark: 'threat' },
   eat: { told: 'the item leaves the hand and its meter fills' },
-  warn: { told: 'a message and a label on the need' },
+  warn: { told: 'a message and a label on the need', like: 'sign' },
   fizzle: { told: 'a message, and it gets darker' },
   tap: { told: 'the button changes' },
   defeat: { told: 'the fall and a page' },
-} as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string }>;
+} as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string; like?: MarkLook }>;
 export type SoundName = keyof typeof SOUND_CUES;
 
 export const HEARING = {
