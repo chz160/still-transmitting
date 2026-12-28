@@ -7,7 +7,7 @@ import type { Player, Stack } from '../sim/types.ts';
 import { make } from './hud.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
-import { useVerb } from './recipes.ts';
+import { justCarry, useVerb } from './recipes.ts';
 
 /** Tiles in a row. Four rows hold a bag with a satchel, so nothing here ever scrolls. */
 const ACROSS = 5;
@@ -45,7 +45,9 @@ export class ItemsTab implements Tab {
     return p.pack.length >= size ? `Full: ${size} of ${size} places used` : `${p.pack.length} of ${size} places used`;
   }
 
+  /** With nothing chosen. What was chosen last time is hardly what the player comes for, and a tap on it would only let go of it. */
   open(): void {
+    this.reset();
     this.update();
   }
 
@@ -89,7 +91,7 @@ export class ItemsTab implements Tab {
     const def = ITEMS[s.item];
     const buttons: string[] = [];
     if (def.use) buttons.push(`<button class="go" data-do="use">${useVerb(s.item)}</button>`);
-    if (def.tool?.damage) buttons.push(p.weapon === s.item ? '<button class="go quiet" data-do="away">Put away</button>' : '<button class="go" data-do="equip">Take in hand</button>');
+    if (def.tool?.damage) buttons.push(p.weapon === s.item ? '<button class="go quiet" data-do="away">Put away</button>' : `<button class="go${justCarry(s.item) && ' quiet'}" data-do="equip">Take in hand</button>`);
     const small: string[] = [];
     if (def.use) small.push(`<button class="go quiet" data-do="quick" aria-pressed="${p.quick === s.item}" aria-label="Quick button">${icon('star')}Quick</button>`);
     // Key gear that is left lying somewhere could be forgotten, and the game cannot be finished without it.
@@ -105,6 +107,7 @@ export class ItemsTab implements Tab {
     if (tool?.damage) out.push(`<span>${icon('attack')}${tool.damage} damage</span>`);
     if (tool?.ranged) out.push(`<span>${itemIcon('arrow')}${count(p.pack, 'arrow')} arrows</span>`);
     if (tool?.burns) out.push(`<span>${icon('fire')}${clock(secondsLeft(s))} of light</span>`);
+    if (justCarry(s.item)) out.push(`<span class="wide">${justCarry(s.item)}</span>`);
     if (kind === 'worn' || (tool && !tool.damage)) out.push('<span class="wide">Works while you carry it.</span>');
     if (required) out.push('<span class="wide">You need this. It stays with you.</span>');
     return out.length ? `<div class="facts">${out.join('')}</div>` : '';

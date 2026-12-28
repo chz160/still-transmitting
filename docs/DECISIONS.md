@@ -98,8 +98,13 @@ Small choices made without asking. Newest last.
 - **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
   unwinnable. The simulation would still allow it, for a satchel that is lost. Afterwards nothing is chosen, so that a double tap costs one stack.
 - **The recipe list is sorted again only when Make is let go** and something else has become possible. The panel stays on the same recipe, so nothing
-  moves under the thumb. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
+  moves under the thumb, and in the list it stays next to what can be made and in view. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
   A tap on anything else ends the hold: what is held was meant for the recipe that was chosen when it began.
+- **The order of the recipes:** what can be made, then what lacks least. A second tool of the same kind comes last among what can be made, and arrows come
+  right behind the bow for as long as there is none (`goesWith` in `data/recipes.ts`): they can be made, but are not counted or marked as ready.
+- **The bag opens with nothing chosen.** One tap then always chooses. Craft keeps its recipe, because a tap there never lets go of one.
+- **A new weapon stays in the bag until it is taken in hand**, so nothing that the player chose is swapped without asking. The attack button shows what the blow
+  will come from, fists too, and is red all over, because an axe for a Kept looks much like one for a tree. An axe or a pick says that carrying it is enough.
 - **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
   whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it. Nobody who is pushed,

@@ -197,7 +197,8 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 | Lantern | Tidewell cave | 0 | Light 8.5 m, no fuel, used in the off hand |
 | Filter mask | Sump cave | 0 | **Key gear.** Safe in spores; worn |
 
-Fists do 6. The right tool is chosen automatically for harvesting and barriers.
+Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. Weapons are taken in hand by the player. The attack button shows
+what the blow will come from; a bow without arrows is fists.
 
 **Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,
 *(workbench)* poultice, hide coat, padded vest, satchel, *(fire)* cooked meat, clean water, herb tea, stew, *(drying rack)* dried meat.

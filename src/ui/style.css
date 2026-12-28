@@ -152,6 +152,8 @@ svg {
 .btn.main[data-verb='attack'] {
   border-color: var(--bad);
   color: #ffd3cb;
+  /* Red all over, because an axe that strikes at someone looks much like one that fells a tree. */
+  background: #45201cd9;
 }
 .btn.main:not([data-verb='none'], [data-verb='attack']) {
   border-color: #fff1c4b0;
@@ -163,6 +165,7 @@ svg {
   border-style: dashed;
 }
 .btn.main.down {
+  background: #f4f6f1;
   color: #132024;
 }
 /* A small jump when the target changes, so that it is noticed from the corner of the eye. */
@@ -815,6 +818,8 @@ button.tile {
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  /* What is scrolled into view must not end up under the fade. */
+  scroll-padding-bottom: 44px;
   display: grid;
   align-content: start;
   gap: 6px;

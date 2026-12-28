@@ -12,11 +12,11 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   On the test island they come by the clock (`VISITS` in `src/data/enemies.ts`) until attention decides (#18).
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
-  player can make and use tools, weapons, a bow and torches, and break rocks with a pick.
+  player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
 **In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
-yet (#14), and what needs hide or meat (until #26).
+yet (#14), and what needs hide or meat (until #26). The craft tab already works with the real pieces.
 
 **In the simulation, drawn and tested, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
@@ -34,6 +34,7 @@ Controls for building (#14), sleep and saves (#15), the automated player (#16).
 
 ## To ask at the next playtest
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
+- Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
 - Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
