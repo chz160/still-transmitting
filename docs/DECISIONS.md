@@ -395,3 +395,10 @@ Small choices made without asking. Newest last.
 - **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
 - **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
 - **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.
+
+## Addresses
+
+- **The game has one address, `stilltransmitting.com`.** `www.stilltransmitting.com`, `still-transmitting.com` and `www.still-transmitting.com` lead there, because every address has saves of its own and a player who used two would seem to lose a game.
+- **A Worker of its own does it**, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). Redirect rules of Cloudflare would do the same, but the project's token may not make them.
+  It is apart from the game so that the game can be deployed without touching it.
+- **It also answers `/sw.js`**, with a service worker that clears itself away. Without it, whoever had opened the game at the address with the hyphen would see that old copy for good.
