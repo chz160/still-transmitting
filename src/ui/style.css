@@ -1653,6 +1653,18 @@ button.tile {
     min-height: 52px;
   }
 }
+/* Four buttons in a row, and a setting under them. They are as wide as their words, so that they also fit beside a notch, and one of two words may take two lines. */
+.paused .go {
+  min-width: 0;
+  padding: 0 22px;
+  line-height: 1.1;
+}
+@media (max-width: 800px) {
+  .paused .go {
+    padding: 0 18px;
+    font-size: 19px;
+  }
+}
 /* The volumes: what they are for on one side, a row for each on the other. Darker than other pages, because it reaches over the meters. */
 .page.volumes {
   background: #0a1214ec;
@@ -1740,6 +1752,50 @@ button.tile {
   .volumes .list {
     row-gap: 6px;
   }
+}
+/* A setting that is on or off. */
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 4px 14px 4px 20px;
+  border-radius: 30px;
+  background: #ffffff1c;
+  border: 2px solid var(--line);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: left;
+  white-space: nowrap;
+}
+.switch.down {
+  filter: brightness(1.2);
+}
+.switch i {
+  flex: none;
+  width: 50px;
+  height: 28px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: #0a1214;
+}
+.switch i::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+/* Not by colour alone: the knob goes to the other end. */
+.switch[aria-checked='true'] i {
+  background: var(--signal);
+}
+.switch[aria-checked='true'] i::before {
+  margin-left: 25px;
+  background: #fff;
 }
 /* Backup */
 .page.backup {
@@ -1841,6 +1897,13 @@ button.tile {
   .veil .row .go {
     min-width: 144px;
     padding: 0 16px;
+  }
+  .paused .row {
+    gap: 8px;
+  }
+  .paused .row .go {
+    min-width: 0;
+    padding: 0 13px;
   }
   .page.backup {
     gap: 5px;

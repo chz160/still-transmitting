@@ -17,10 +17,12 @@ import { QUIET, type Part } from './data/sounds.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
+import { keepSmooth, readSmooth } from './platform/smooth.ts';
 import { keepVolumes, readVolumes } from './platform/volumes.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { Engine } from './render/engine.ts';
+import { Pace } from './render/pace.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { gathering } from './sim/systems/attention.ts';
@@ -45,6 +47,7 @@ import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SA
 import { VolumePage } from './ui/volumes.ts';
 import { Wire } from './ui/wire.ts';
 import { Placing, type Tool } from './ui/placing.ts';
+import { showSmooth } from './ui/smooth.ts';
 import { tagFor } from './ui/tag.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
@@ -172,6 +175,8 @@ class Game {
   private renewed = false;
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
+  readonly pace = new Pace();
+  /** When the last picture was made. */
   private last = 0;
   /** Seconds of play left until the defeat page, or null while standing. */
   private falling: number | null = null;
@@ -179,6 +184,8 @@ class Game {
   private statsOn = false;
   private times: number[] = [];
   private workSum = 0;
+  /** How often the screen asked for a picture in that time. */
+  private asked = 0;
   private darkFor = 0;
   private tries = 0;
   /** There has been a picture since the game was opened. */
@@ -186,6 +193,7 @@ class Game {
 
   constructor(app: HTMLElement) {
     const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
+    this.pace.capped = !readSmooth();
     // Behind everything that can be read or pressed.
     this.hud.root.prepend(this.glow.root, this.gathering.root, this.wire.root);
     this.hud.root.append(this.banner.root);
@@ -504,15 +512,21 @@ class Game {
     // It is there only while it sounds.
     this.wire.clear();
     this.shutBag();
-    this.pages.open('pause', pausePage(day), {
+    this.pages.open('pause', pausePage(day, !this.pace.capped), {
       resume: () => this.resume(),
       sound: () => this.openVolumes(again),
       backup: () => this.backupPages.open(again),
       new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: () => this.restart() }),
+      smooth: () => {
+        const on = this.pace.capped;
+        this.pace.capped = !on;
+        keepSmooth(on);
+        showSmooth(this.pages.root, on);
+        this.showStats();
+      },
       stats: () => {
         this.statsOn = !this.statsOn;
-        this.engine.readMemory();
-        this.hud.showStats(this.statsOn ? this.engine.stats : null, this.debugLine());
+        this.showStats();
       },
     });
     this.pages.note(note || this.pauseNote());
@@ -589,6 +603,9 @@ class Game {
 
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
+    if (this.mode === 'playing') this.asked++;
+    // Nothing else happens in a call without a picture. What the player does arrives as events and waits, and the time counts toward the next one.
+    if (!this.pace.draws(now)) return;
     const ms = Math.max(0, now - this.last);
     this.last = now;
     const dt = Math.min(0.1, ms / 1000);
@@ -751,7 +768,7 @@ class Game {
 
   private measure(ms: number, work: number): void {
     if (this.mode !== 'playing') return;
-    if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work)) this.engine.applyQuality();
+    if (this.engine.settings.quality === 'auto' && this.engine.quality.frame(ms, work, this.pace.step)) this.engine.applyQuality();
     this.times.push(ms);
     this.workSum += work;
     if (this.times.length < 30) return;
@@ -760,10 +777,16 @@ class Game {
     s.worst = Math.max(...this.times);
     s.work = this.workSum / this.times.length;
     s.fps = 1000 / s.frame;
-    this.times.length = this.workSum = 0;
-    if (!this.statsOn) return;
+    s.asked = (s.fps * this.asked) / this.times.length;
+    this.times.length = this.workSum = this.asked = 0;
+    if (this.statsOn) this.showStats();
+  }
+
+  private showStats(): void {
+    if (!this.statsOn) return this.hud.showStats(null);
     this.engine.readMemory();
-    this.hud.showStats(s, this.debugLine());
+    this.engine.stats.capped = this.pace.capped;
+    this.hud.showStats(this.engine.stats, this.debugLine());
   }
 
   /** Only for preview builds: the player must never read the number anywhere. */

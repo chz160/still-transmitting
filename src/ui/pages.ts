@@ -5,6 +5,7 @@ import type { Trouble } from '../platform/saves.ts';
 import type { Cause, SimEvent } from '../sim/types.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
+import { smoothSwitch } from './smooth.ts';
 
 /** Full-screen pages. Only one is open at a time. */
 export class Pages {
@@ -84,12 +85,12 @@ export const NEW_VERSION = 'A new version is ready for your next visit.';
 const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
 
 /** Also what a player sees who comes back. `day` is then where they were. */
-export const pausePage = (day = '') => `
-  <section class="page veil">
+export const pausePage = (day = '', smooth = false) => `
+  <section class="page veil paused">
     <h2>Paused</h2>
     ${day && `<p>${day}</p>`}
-    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button></div>
-    <div class="row"><button class="go quiet" data-act="sound">Sound</button>${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}</div>
+    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button><button class="go quiet" data-act="sound">Sound</button></div>
+    <div class="row">${smoothSwitch(smooth)}${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}</div>
   </section>`;
 
 /** There is a game that the browser does not hand over now. `day` is that of an older copy, if there is one. */

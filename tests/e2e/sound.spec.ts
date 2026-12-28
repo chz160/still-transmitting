@@ -4,6 +4,7 @@ import { loudness, type PlayOptions, type Volumes } from '../../src/audio/mixer.
 import type { Stage } from '../../src/data/attention.ts';
 import { STAGE_SOUNDS } from '../../src/data/music.ts';
 import { BUSES, VOLUME, type Bus } from '../../src/data/sounds.ts';
+import { OLDER } from '../../src/ui/pages.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 /** Sound in the running game: when there is any, from which side, how loud the player wants it, and what is seen instead. How it sounds is in listen.spec.ts. */
@@ -14,6 +15,7 @@ interface Inner {
   playAt(name: string, x: number, y: number): void;
   onTrouble(t: string): void;
   onNewVersion(): void;
+  openPause(note: string, day: string): void;
   saves: { trouble: string | null };
   sound: { log: string[]; ctx: AudioContext | null; play(name: string, o?: PlayOptions): void; mixer: { counts: { effects: number; music: number; beds: number }; bus: Record<Bus, GainNode> } | null };
 }
@@ -268,15 +270,17 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom } });
     await button(page, 'Play').tap();
     await frames(page, 3);
-    const notes: (string | null)[] = [null, 'news', 'full', 'blocked', 'newer'];
+    // The last one is what a player sees who comes back: the day and the longest button, and that something may be missing.
+    const notes: (string | null)[] = [null, 'news', 'full', 'blocked', 'newer', 'older'];
     for (const note of notes) {
-      await page.evaluate((note) => {
+      await page.evaluate(([note, older]) => {
         const g = window.__game;
         g.resume();
-        g.saves.trouble = note === 'news' ? null : note;
+        g.saves.trouble = note === 'news' || note === 'older' ? null : note!;
         if (note === 'news') g.onNewVersion();
-        g.pause();
-      }, note);
+        if (note === 'older') g.openPause(older, 'Day 12, night');
+        else g.pause();
+      }, [note, OLDER] as const);
       for (const name of ['pause', 'volumes'] as const) {
         if (name === 'volumes') await page.evaluate(() => document.querySelector<HTMLElement>('[data-act=sound]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
         if (name === 'volumes' && !(await page.locator('.volumes').count())) await button(page, 'Sound').tap();

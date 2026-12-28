@@ -332,3 +332,20 @@ Small choices made without asking. Newest last.
   With the effects turned off there is no hum to wait for, so the figure and its trace are there from dusk on.
 - **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
 - **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
+- **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
+  At 120 Hz every second one makes exactly 60. At 90 Hz there is no even way to 60: two of three would come 11 and 22 ms apart in turn, which the eye sees as stutter. So it is every
+  second one, 45 a second, and at 144 Hz every third, 48. The least comes out just above 60: 36 at 72 Hz, 37.5 at 75. Drawing all 90 would be smoother, but it is half as much again as the cap allows. Whoever wants that has the switch.
+- **The cap goes by time since the last picture, not by counting refreshes.** A picture that took too long is followed by the next at the first chance.
+- **The rate of the screen is measured all the time**, because phones change it while one plays. Until it is known, for the first 16 refreshes, everything is drawn. Calls that come
+  at a whole multiple of the known time may mean slow pictures or a slower screen (144 to 72 Hz). The refreshes without a picture tell them apart: nothing is done in them, so if the next call is long
+  in coming, it is the screen. If there are none, every call gets its picture, and it makes no difference.
+- **A screen is taken for a faster one only once it has asked more than 66 times a second**, over 16 calls. In some browsers a call that waits for the picture before it is late and the next one early, 20 ms
+  and 13 in turn at 60 Hz. The short times alone would look like 75 Hz, but no screen asks more often than it refreshes. The other side of it: a phone that is so busy from the first picture on that it
+  is never asked that often stays without the cap. In the game the title page, which costs little, comes first.
+- **With the cap the thumb is answered later by the skipped refreshes at most**: 8 ms at 120 Hz, 11 at 90, 14 at 144, nothing at 60. Running the simulation in between would avoid that, but
+  then a skipped refresh would no longer be a rest.
+- **"Smoother picture, uses more battery"** switches the cap off, for this phone and every game on it. It is there on every phone, also on a 60 Hz screen, where it changes nothing: which screen it is can
+  change while one plays. It stands on the pause page until there is a page for settings of this kind.
+- **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
+  far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
+  hair farther away, or letting it lose every tie, changed more pixels and not fewer.
