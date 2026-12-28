@@ -1,6 +1,7 @@
 import { ITEMS, QUICK, WATER, type ItemId } from '../../data/items.ts';
 import { NEEDS } from '../../data/needs.ts';
 import { TIME } from '../../data/light.ts';
+import { SLEEP } from '../../data/sleep.ts';
 import { BUILD } from '../../data/structures.ts';
 import { NODES } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
@@ -41,6 +42,8 @@ export function stepPlayer(sim: Sim, input: Input): void {
   } else {
     const job = jobOf(p);
     let foe: Kept | null = null;
+    // Lying down is given up by walking off. A thumb that was still on its way up when the button was pressed does not count.
+    if (p.act?.kind === 'work' && p.act.verb === 'sleep' && p.act.t > SLEEP.settle && Math.hypot(input.move.x, input.move.y) > PLAYER.deadZone) p.act = null;
     if (p.act) foe = stepAct(sim, p);
     if (input.action) {
       const t = pickTarget(sim, job);
@@ -112,7 +115,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
   const tilt = Math.min(1, Math.hypot(input.move.x, input.move.y));
   let speed = 0;
   let noise = PLAYER.noise.still;
-  if (tilt > 0.12) {
+  if (tilt > PLAYER.deadZone) {
     if (tilt < PLAYER.quietTilt) {
       speed = PLAYER.quietSpeed;
       noise = PLAYER.noise.quiet;
@@ -233,9 +236,10 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
     case 'store':
-      // Holding on after this must not open it a second time.
-      p.pressed = { verb: 'opened', id: t.piece.id };
-      p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
+    case 'sleep':
+      // Holding on after this must not open it a second time, and whoever wakes with the thumb still down does not lie down again.
+      p.pressed = { verb: t.verb === 'store' ? 'opened' : 'slept', id: t.piece.id };
+      p.act = { kind: 'work', t: 0, dur: t.verb === 'sleep' ? SLEEP.lieDown : BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
       break;
     case 'build':
     case 'repair':

@@ -6,6 +6,7 @@ import type { Sim } from '../sim.ts';
 import type { Obstacle, Stack, Structure, Turn, WorkVerb } from '../types.ts';
 import { spill } from './drops.ts';
 import { armed, burning, canPlace, contents, dryOn, gapTo, middleOf, pieceById, removePiece, settlePiece, waterIn } from './structures.ts';
+import { sleep, sleepProblem } from './sleep.ts';
 import { phase, untilDawn } from './time.ts';
 
 /** What the player does with structures: by the button (`jobAt`, `work`) and by commands. */
@@ -88,6 +89,12 @@ function jobs(sim: Sim, s: Structure): Job[] {
   if (s.kind === 'storage') out.push({ verb: 'store' });
   if (s.hp < STRUCTURES[s.kind].hp) put('repair', patchWith(s));
   if (s.kind === 'dryingRack' && s.hung!.length < RACK.holds && has(pack, RACK.from)) put('hang', RACK.from);
+  if (s.kind === 'shelter') {
+    const why = sleepProblem(sim);
+    // Before any repair as soon as it is possible, or a scratch would cost all the wood in the bag before one could lie down.
+    if (why) out.push({ verb: 'sleep', obstacle: why });
+    else out.unshift({ verb: 'sleep' });
+  }
   if (s.kind === 'campfire' && left > seconds(FIRE.low) && left <= seconds(FIRE.burns * (FIRE.holds - 1)) && has(pack, FIRE.fuel)) put('feed', FIRE.fuel, { idle: true });
   return out;
 }
@@ -104,7 +111,8 @@ export function jobAt(sim: Sim, s: Structure, spent = false): Job | null {
 /** Carries out what the button began. Nothing happens if it is not possible any more. */
 export function work(sim: Sim, id: number, verb: WorkVerb): void {
   const s = pieceById(sim, id);
-  const job = s && jobs(sim, s).find((j) => j.verb === verb && !j.obstacle);
+  // Whoever comes near in the meantime is a reason that `sleep` gives itself.
+  const job = s && jobs(sim, s).find((j) => j.verb === verb && (!j.obstacle || verb === 'sleep'));
   if (!s || !job) return;
   const p = sim.state.player;
   const { tick } = sim.state;
@@ -143,6 +151,8 @@ export function work(sim: Sim, id: number, verb: WorkVerb): void {
     case 'store':
       sim.emit({ type: 'openBox', id });
       break;
+    case 'sleep':
+      return sleep(sim, s);
   }
   sim.emit({ type: 'worked', verb, id, kind: s.kind, ...middleOf(s), done: verb === 'build' && s.done });
 }

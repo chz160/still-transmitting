@@ -81,8 +81,8 @@ Small choices made without asking. Newest last.
   made the shadow edges twitch now and then instead of all the time.
 - **The map has no gap that the player fits through and a Kept does not.** `shutCracks` moves two trunks or rocks up to a few centimetres together.
   Behind such a pair at 39, 19 a player was out of reach for good.
-- **No migrations before there are saves.** Until #15 nothing is ever stored, so a change to the shape of `sim.state` gets no version bump, migration
-  or fixture. #15 sets the first version, and the rule in `CLAUDE.md` applies from there.
+- **Version 1 of the save was never stored by a player.** It is the state as it was before #15, kept as a fixture so that the way from an old version to a new one
+  is tried on a real case from the start.
 - **Fresh water is taken into the bag, not drunk at the edge**, so that it can be boiled later and drinking works like all other food. The sea gives nothing.
   The test island has a pond for it, which is marked as fresh on the map (`Area.fresh`).
 - **Crafting takes no time.** It happens in the bag, which pauses the game (#12), so a wait would only be a wait. If the bag has no room, nothing is used up.
@@ -193,3 +193,34 @@ Small choices made without asking. Newest last.
   behind the page. In the bag page it can still be dropped, which says the same afterwards.
 - **What cannot be placed is crossed out and striped**, with a broken frame, a cross on the button and the reason in words, so that it does not hang on the colour.
 - **The pictures of the blueprints are drawn from the models**, so they can never show something else than what will stand there.
+- **Coming back shows the pause page with the game behind it**, not the title. One tap goes on. A new game needs a second tap, because it takes the place of the old one.
+- **Whoever was never here can press Play at once.** Only if a game was played in this browser does the title wait for the database, which can take seconds.
+- **A page that is going away writes to localStorage as well.** IndexedDB answers later, and a phone may not wait for that. localStorage is small and holds up
+  the frame, so it is not used for the save of every minute.
+- **A defeat is saved at once**, so that closing the game does not undo it.
+- **One tab plays, the last one that was told to.** The others stop and say so. Two that save in turn would destroy each other's game.
+- **Lasting storage is asked for only where the browser decides by itself.** Firefox would put a question to the player, so it is not asked.
+- **Sleep has its own page with a few words about the night and a button.** The world waits until it is pressed, so whoever is woken by an attack can read first.
+- **Attackers at night come from about 18 to 26 m away and hold off for at least 4 seconds**, and marks point at them. They come once in a night at most, so the player can lie
+  down again after a fight. Kept that were farther than 14 m when the player lay down are gone in the morning.
+- **Nobody dies in their sleep.** A need that has taken 20 health, or half of what there was, wakes the player.
+- **Lying down needs a press of its own**, takes 1.2 seconds, and is broken off by walking, a dodge or a blow. From dusk on it is offered before repairs to the
+  shelter, or a scratch would have to be mended first.
+- **A torch in the hand does not burn while its owner sleeps**, and does not warm them either.
+- **A shelter counts as walled in** if someone could walk from the open to it without what has been built, and cannot with it. Only its four sides count: a shelter in
+  a corner of the walls touches the ground outside with its corner, and still nobody gets to it. For the same reason a side does not count where the ground is more
+  than one step higher or lower. So a cliff is as good as a wall, and a base needs walls only where there is a way up.
+- **Time that a save may take: 5 ms** in the middle of 30 tries on the CI machine, for a base of 60 and a raid of 7 (`saveMs`). It took 0.4 ms when it was set. The rest
+  is room for slow machines.
+- **A game that the browser cannot open right now is not given up.** There is a page of its own with "Try again". A new game, or going on from an older copy, needs a
+  press that says what it replaces. Before, a passing error of the database looked like an empty phone, and later like another tab.
+- **A note on the title page takes the place of the story.** Both together do not fit on a small phone with a wide font.
+- **Each night has its own luck**, from the seed and the day, so that getting up and lying down again is not another chance to be attacked.
+- **The first game that players keep is version 3 of the save.** `state.known` could have joined version 2, which nobody has played either, but then the first use of
+  the rule would have been an exception to it.
+- **The test map has a saved game of its own.** One look at `?map=test` would otherwise have ended a game on the island.
+- **"Not saved" stays in the corner while it is true.** The message before it lasts two seconds, and could be missed for a whole evening.
+- **After a night nobody is at the door at once.** The time until the next visit by day starts over on waking, and what was due to grow back has grown back before
+  the player looks.
+- **A name on the map never covers a mark if there is room beside it.** It may stand farther from
+  the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.

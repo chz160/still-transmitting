@@ -24,15 +24,16 @@ const MESSAGE_ROOM = 118;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep',
 };
 
-const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
+export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
 const REFUSALS: Record<Obstacle, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
+  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close',
   tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
 };
 const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
@@ -78,6 +79,7 @@ export class Hud {
       <div class="corner">
         <button class="btn" data-b="rotate" aria-label="Turn camera">${icon('rotate')}</button>
         <button class="btn" data-b="pause" aria-label="Pause">${icon('pause')}</button>
+        <p class="unsaved" role="status" hidden>Not saved</p>
       </div>
       </div>
       <div class="pad">
@@ -113,6 +115,7 @@ export class Hud {
   private closed = this.q('.stamina u');
   private toasts = this.q('.toasts');
   private readout = this.q('.readout');
+  private unsaved = this.q('.unsaved');
   readonly marks = new Marks(this.q('.cues'), this.root);
   private clock = this.q('.clock');
   private hand = this.q('.clock i');
@@ -328,9 +331,16 @@ export class Hud {
     setTimeout(() => el.remove(), 1900);
   }
 
-  /** Points at something that cannot be seen. Screen directions are right and up. */
-  cue(right: number, up: number, look: MarkLook = 'call'): void {
-    this.marks.add(right, up, look);
+  /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */
+  showUnsaved(on: boolean): void {
+    if (this.unsaved.hidden !== on) return;
+    this.unsaved.hidden = !on;
+    this.marks.stale = true;
+  }
+
+  /** Points at something that cannot be seen. Screen directions are right and up. `ms` if the mark is to stay for another time than it does by its look. */
+  cue(right: number, up: number, look: MarkLook = 'call', ms?: number): void {
+    this.marks.add(right, up, look, ms);
   }
 
   showStats(s: FrameStats | null): void {

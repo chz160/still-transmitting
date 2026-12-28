@@ -1,5 +1,7 @@
 import { icon } from './icons.ts';
-import type { Cause } from '../sim/types.ts';
+import type { Need } from '../data/needs.ts';
+import type { Trouble } from '../platform/saves.ts';
+import type { Cause, SimEvent } from '../sim/types.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
 
@@ -17,6 +19,12 @@ export class Pages {
     this.root.append(this.current);
   }
 
+  /** Puts a note above the buttons of the open page, in place of the one that was there. Empty takes it away. */
+  note(text: string): void {
+    this.current?.querySelector('.note')?.remove();
+    if (text) this.current?.querySelector('.row, .go')?.before(make(`<p class="note">${text}</p>`));
+  }
+
   /** Opens a page that keeps itself up to date and answers its own buttons. */
   show(name: string, page: HTMLElement): void {
     this.close();
@@ -32,19 +40,90 @@ export class Pages {
   }
 }
 
-export const titlePage = () => `
+/** `wait` while it is not known yet whether there is a game to go on with. A note takes the place of the story: both do not fit on a small phone. */
+export const titlePage = (wait = false, note = '') => `
   <section class="page title">
     <h1><span>Still</span><span>Transmitting</span></h1>
-    <p>Her beacon never stopped. You followed it, and the sea took your boat.</p>
-    <button class="go" data-act="play">Play</button>
+    ${note ? `<p class="note">${note}</p>` : '<p>Her beacon never stopped. You followed it, and the sea took your boat.</p>'}
+    ${wait ? '<p class="late">Looking for your game…</p>' : '<button class="go" data-act="play">Play</button>'}
   </section>`;
 
-export const pausePage = () => `
+/** Said on the title page. */
+export const DAMAGED = 'Your last game was damaged and cannot be opened. You can start a new one.';
+
+/** Why the game is not being kept, first in a few words. */
+export const NOT_SAVED: Record<Exclude<Trouble, 'taken'>, [string, string]> = {
+  blocked: ['Your game is not being saved', 'This browser does not let the game keep anything, as in a private tab. If you close this page, your game is gone.'],
+  full: ['No room to save your game', 'Your phone is full. Make some room, and saving goes on by itself. Until then your game is gone if you close this page.'],
+  newer: ['Your game is not being saved', 'There is a game from a newer version here, which stays as it is. This one is gone if you close the page.'],
+};
+
+export const OLDER = 'The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.';
+
+const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
+
+/** Also what a player sees who comes back. `day` is then where they were. */
+export const pausePage = (day = '') => `
   <section class="page veil">
     <h2>Paused</h2>
-    <div class="row"><button class="go" data-act="resume">Resume</button></div>
+    ${day && `<p>${day}</p>`}
+    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}</div>
     ${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}
   </section>`;
+
+/** There is a game that the browser does not hand over now. `day` is that of an older copy, if there is one. */
+export const silentPage = (day = '') => `
+  <section class="page solid">
+    <h2>Your game does not open</h2>
+    <p>Your browser cannot get at ${day ? 'the latest copy' : 'it'} right now, but it is probably still there. Closing the browser and opening it again may help.</p>
+    ${day && `<p>There is an older copy, from ${day}. If you go on from that one, it takes the place of the latest.</p>`}
+    <div class="row"><button class="go" data-act="retry">Try again</button>${day ? '<button class="go quiet" data-act="older">Play the older one</button>' : NEW_GAME}</div>
+  </section>`;
+
+/** `day` is that of the game that would be lost, if it is known. */
+export const surePage = (day: number | null) => `
+  <section class="page veil">
+    <h2>Start over?</h2>
+    <p>${day ? `Your game is on day ${day}.` : 'Your last game is probably still there.'} A new game takes its place, and it is gone for good.</p>
+    <div class="row"><button class="go" data-act="keep">Keep my game</button><button class="go quiet" data-act="over">Start over</button></div>
+  </section>`;
+
+export const takenPage = () => `
+  <section class="page solid">
+    <h2>Playing somewhere else</h2>
+    <p>Your game went on in another tab or window. Only one of them can keep it.</p>
+    <button class="go" data-act="here">Play here</button>
+  </section>`;
+
+export const newerPage = () => `
+  <section class="page solid">
+    <h2>This is an old version</h2>
+    <p>Your game was last played in a newer version of Still Transmitting. It is safe. Reload to get that version, with a connection to the internet.</p>
+    <div class="row"><button class="go" data-act="reload">Reload</button><button class="go quiet" data-act="unsaved">Play without saving</button></div>
+  </section>`;
+
+const RESTLESS: Record<Need, string> = { thirst: 'Thirst does not let you sleep on.', hunger: 'Hunger does not let you sleep on.', warmth: 'You are too cold to sleep on.' };
+const some = (n: number, one: string, more: string) => (n === 1 ? one : more.replace('#', `${n}`));
+
+/** What a sleeper wakes to. `day` is the one that it is now. */
+export function wokePage({ by, need, night }: Extract<SimEvent, { type: 'woke' }>, day: number): string {
+  const water = Math.floor(night.water);
+  const news = [
+    night.fires && some(night.fires, 'A fire went out.', '# fires went out.'),
+    night.meat && some(night.meat, 'A piece of meat is dry.', '# pieces of meat are dry.'),
+    night.hares && some(night.hares, 'A snare has caught a hare.', '# snares have caught a hare.'),
+    water && 'There is fresh water in the collector.',
+  ].filter(Boolean);
+  const [title, text] =
+    by === 'kept' ? ['A noise in the dark', 'It is still night, and somebody is coming. You have a moment to get ready.'] : by === 'need' ? ['You wake up', RESTLESS[need!]] : [`Day ${day}`, 'You slept until dawn.'];
+  return `
+  <section class="page solid">
+    <h2>${title}</h2>
+    <p>${text}</p>
+    ${news.length ? `<p class="dim">${news.join(' ')}</p>` : ''}
+    <button class="go" data-act="up">Get up</button>
+  </section>`;
+}
 
 /** What happened, and what would have helped. */
 const DEFEATS: Record<Cause, [string, string]> = {

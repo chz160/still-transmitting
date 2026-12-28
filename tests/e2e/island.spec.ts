@@ -204,28 +204,29 @@ test('a name that has to wait its turn does not come up once the player has left
 
 test('a ruined base far away costs nothing to draw', async ({ page }) => {
   await start(page);
-  await visit(page, ...land('coast'));
+  const site = SITES.find((s) => s.region === 'ridge')!;
+  // The same way with and without the base: there, so that its pieces are made and in the picture, and then away from it.
+  const there = () => visit(page, site.x + 0.5, site.y + 5.5);
+  const away = () => visit(page, ...land('coast'));
   const drawn = () => page.evaluate(() => {
     const { engine } = window.__game;
     for (let i = 0; i < 4; i++) engine.render(1, 0.001, null);
     return { calls: engine.stats.calls, triangles: engine.stats.triangles };
   });
+  await there();
+  const bare = await drawn();
+  await away();
   const without = await drawn();
-  const site = SITES.find((s) => s.region === 'ridge')!;
   await page.evaluate(({ x, y }) => {
     const { sim } = window.__game;
     sim.state.structures = Array.from({ length: 60 }, (_, i) => ({ id: 3000 + i, kind: 'wall' as const, area: 'island' as const, x: x - 5 + (i % 10), y: y - 3 + Math.floor(i / 10), rot: 0 as const, put: {}, done: true, hp: 60, solid: true }));
     sim.base.refresh();
   }, site);
+  await there();
+  expect((await drawn()).triangles).toBeGreaterThan(bare.triangles + 5000);
+  await away();
+  expect(await page.evaluate(() => window.__game.sim.state.structures.length)).toBe(60);
   expect(await drawn()).toEqual(without);
-  await visit(page, site.x + 0.5, site.y + 5.5);
-  const near = await drawn();
-  await page.evaluate(() => {
-    const { sim } = window.__game;
-    sim.state.structures = [];
-    sim.base.refresh();
-  });
-  expect(near.triangles).toBeGreaterThan((await drawn()).triangles + 5000);
 });
 
 test('a cave mouth offers to go in, and says what bars the way', async ({ page }) => {
@@ -405,6 +406,69 @@ test.describe('the map page', () => {
     await page.getByRole('button', { name: 'Place before' }).tap();
     await expect(page.getByRole('heading', { name: PLACES.cabin.name })).toBeVisible();
   });
+
+  test('opens at where the player is, whatever was looked at the last time', async ({ page }) => {
+    await start(page);
+    for (const id of ['cabin', 'wreck'] as const) await visit(page, PLACES[id].x, PLACES[id].y + 5);
+    await open(page);
+    const pressed = page.locator('.map .pin[aria-pressed=true]');
+    const here = page.getByRole('heading', { name: REGIONS.coast.name });
+    await expect(here).toBeVisible();
+    await page.getByRole('button', { name: PLACES.cabin.name }).tap();
+    await expect(pressed).toHaveCount(1);
+    await expect(here).toHaveCount(0);
+    await shut(page);
+    await open(page);
+    await expect(here).toBeVisible();
+    await expect(page.locator('.about')).toContainText('You are here.');
+    await expect(pressed).toHaveCount(0);
+  });
+
+  for (const [width, height] of [[740, 360], [915, 412]] as const) {
+    test(`with the whole island known every name lies in its region, and on no mark or other name, at ${width}x${height}, whichever way it is turned`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await start(page);
+      await visit(page, ...land('coast'));
+      const wrong: string[] = [];
+      // Some phones have a wider font than this machine, and so has the machine that runs CI.
+      for (const wide of [false, true]) for (let turn = 0; turn < 4; turn++) {
+        await visit(page, ...land('coast'), { turn });
+        await page.evaluate((on) => (document.body.style.fontFamily = on ? '"DejaVu Sans"' : ''), wide);
+        await page.evaluate(() => {
+          const { area, state } = window.__game.sim;
+          Object.assign(state.known, { seen: 'f'.repeat(state.known.seen.length), found: area.places.map((p) => p.id) });
+        });
+        await open(page);
+        await expect(page.locator('.map .name')).toHaveCount(REGION_IDS.length);
+        wrong.push(...(await page.evaluate(([turn, wide, regions]) => {
+          const box = (e: Element, grow = 0) => {
+            const { left, right, top, bottom } = e.getBoundingClientRect();
+            return { left: left - grow, right: right + grow, top: top - grow, bottom: bottom + grow };
+          };
+          const names = [...document.querySelectorAll('.map .name')].map((e) => ({ what: e.textContent, r: box(e) }));
+          // Of a mark only the middle is to be seen. The rest is for the thumb.
+          const pins = [...document.querySelectorAll('.map .pin')].map((e) => ({ what: e.getAttribute('aria-label')!, r: box(e, -15) }));
+          const others = [...document.querySelectorAll('.map .me, .map .north')].map((e) => ({ what: e.className, r: box(e, -4) }));
+          const map = box(document.querySelector('.map')!);
+          const { menu, sim } = window.__game as unknown as { menu: { tabs: { id: string; view: { scale: number; x: number; y: number; yaw: number; midX: number; midY: number } }[] }; sim: TestWindow['__game']['sim'] };
+          const { view } = menu.tabs.find((t) => t.id === 'map')!;
+          const out: string[] = [];
+          names.forEach((a, i) => {
+            for (const b of [...pins, ...others, ...names.slice(i + 1)]) if (a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom) out.push(`turn ${turn}: ${b.what} on ${a.what}`);
+            const [right, up] = [((a.r.left + a.r.right) / 2 - map.left - view.x) / view.scale, (view.y - ((a.r.top + a.r.bottom) / 2 - map.top)) / view.scale];
+            const [s, k] = [Math.sin(view.yaw), Math.cos(view.yaw)];
+            const at = [view.midX + right * k - up * s, view.midY - right * s - up * k].map(Math.floor);
+            const region = regions[sim.area.region[at[1]! * sim.area.w + at[0]!]!];
+            if (region !== a.what) out.push(`turn ${turn}: ${a.what} is written on ${region}`);
+            if (a.r.left < map.left || a.r.right > map.right || a.r.top < map.top || a.r.bottom > map.bottom) out.push(`turn ${turn}: ${a.what} is cut off`);
+          });
+          return out.map((o) => `${wide ? 'wide font, ' : ''}${o}`);
+        }, [turn, wide, REGION_IDS.map((r) => REGIONS[r].name)] as const)));
+        await shut(page);
+      }
+      expect(wrong).toEqual([]);
+    });
+  }
 
   test('is turned like the picture, and shows where north is', async ({ page }) => {
     await start(page);
