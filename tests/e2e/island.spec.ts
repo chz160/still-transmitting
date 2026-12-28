@@ -238,8 +238,11 @@ test('a cave mouth offers to go in, and says what bars the way', async ({ page }
     await expect(action).toBeVisible();
     await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
     await action.tap();
-    await page.evaluate(() => window.__frames(4));
-    says.push(await page.locator('.toast').last().innerText());
+    // Read at once: a message goes by the real clock, and may be gone when a slow machine asks for it.
+    says.push(await page.evaluate(() => {
+      window.__frames(4);
+      return [...document.querySelectorAll('.toast')].at(-1)!.textContent;
+    }));
   }
   expect(new Set(says).size).toBe(4);
   for (const s of says) expect(s.length).toBeLessThan(48);
