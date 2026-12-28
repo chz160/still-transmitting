@@ -21,10 +21,19 @@ import { darkness } from './time.ts';
 /** Tall enough to stand half behind. */
 const COVER: ReadonlySet<NodeKind> = new Set(['pine', 'birch', 'deadTree', 'paleTree']);
 
+/** Whether a light reaches a point, wherever that is. */
+function shinesOn(l: Lamp, x: number, y: number, more = 0): boolean {
+  const r = LIGHTS[l.kind].radius + more;
+  const dx = Math.abs(l.x - x);
+  const dy = Math.abs(l.y - y);
+  // Most points are too far away on one side alone, and `Math.hypot` makes garbage each time.
+  return dx < r && dy < r && Math.hypot(dx, dy) < r;
+}
+
 /** The fire or standing torch whose light falls on a point, or null. By day no fire stands out. `more` widens its light, in metres. */
 export function fireAt(sim: Sim, at: Point, more = 0): Lamp | null {
   if (!sim.lamps.length || darkness(sim) < TIME.litUntil) return null;
-  return sim.lamps.find((l) => l.area === sim.state.player.area && Math.hypot(l.x - at.x, l.y - at.y) < LIGHTS[l.kind].radius + more) ?? null;
+  return sim.lamps.find((l) => l.area === sim.state.player.area && shinesOn(l, at.x, at.y, more)) ?? null;
 }
 
 /** The blind do not know that there is a light, and on a raid nobody cares. */
@@ -278,8 +287,16 @@ export function setOut(sim: Sim, k: Kept, route: Point[], out: Point[]): void {
 /** What it would rather not walk through: water, and the light of a fire. */
 export function dryCost(sim: Sim, a: Area, k: Kept): (tx: number, ty: number) => number {
   const wade = (tx: number, ty: number) => (a.ground[ty * a.w + tx] === G.shallow ? AI.waterCost : 0);
-  if (!sim.lamps.length || !fearsLight(sim, k)) return wade;
-  return (tx, ty) => wade(tx, ty) + (fireAt(sim, { x: tx + 0.5, y: ty + 0.5 }) ? PACK.lightCost : 0);
+  if (!sim.lamps.length || darkness(sim) < TIME.litUntil || !fearsLight(sim, k)) return wade;
+  // A search asks for every tile that it looks at, so what is the same for all of them is worked out once, here. Never keep it for the next search: a
+  // fire may be lit, burn out or be broken in between, even within a tick.
+  const fires = sim.lamps.filter((l) => l.area === sim.state.player.area);
+  return (tx, ty) => wade(tx, ty) + (anyShinesOn(fires, tx + 0.5, ty + 0.5) ? PACK.lightCost : 0);
+}
+
+function anyShinesOn(fires: readonly Lamp[], x: number, y: number): boolean {
+  for (const l of fires) if (shinesOn(l, x, y)) return true;
+  return false;
 }
 
 /** Close enough to a point of a route, if it has to go to the point itself. */
