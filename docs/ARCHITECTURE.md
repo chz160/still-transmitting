@@ -209,19 +209,25 @@ Three things take long on a phone: building the game, building graphics programs
 - **The title is in `index.html`.** The build writes `src/start.ts` with all its imports into the page (`vite.config.ts`), so it shows with the first paint. It makes the title and the page that asks
   to turn the phone with the same functions as the game (`ui/title.ts`), and `Game` takes over these very elements (`Pages.adopt`) and leaves them where they are. Keep what it imports small.
   A tap before the game is there is answered at once and remembered in `window.early`. If the game cannot be loaded or fails while it starts, the title says so, and Play tries again.
-- `begin` in `main.ts` waits until the title has been painted, hands the browser the graphics programs, makes the map meanwhile, and then the `Game`.
+- `begin` in `main.ts` builds the game in pieces: the engine, the programs that it hands to the browser, the map in several parts (`areaInSteps`), the `Game`, and the models of its first picture. Between two
+  pieces taps come through, and after one the next piece waits until the page has been painted (`shown`). A `setTimeout` alone does not do that, so the answer would only show after the next piece. After that
+  every frame has a share of what is left (`READY`).
 - **Graphics programs** (`render/prepare.ts`): `Programs` builds all of them, with the lights and shadows of the game, once with shadows and once without, a few in each frame, and again with every new
   graphics context. `Engine.ready` says when all are there, and `Engine.drawn` when there is a picture. Play begins only after both: `Game.soon` wraps every button that starts the world, and lets it say
   "Starting…" until it can.
 - **Models** (`render/models/queue.ts`): `ModelQueue` makes one after the other, those of the Kept first. Several in a frame behind a page, one a frame in play. A view that needs one sooner makes it by itself.
+  What a game shows when it is opened goes before all that: `Engine.setSim` asks each part of the scene for it (`models`, and `pieces` for the ground), and no page draws that picture before it is
+  all there (`Engine.stocked`). In play it is drawn at once.
 - **What to add for something new:**
   - *A material:* give it a `name`. If its mesh is in the scene from the start, also when hidden, nothing more is needed. If it is added to the scene later, put an example in `Engine.looks`.
   - *An old material on another kind of mesh* (`Mesh`, `InstancedMesh`, with colours for each copy or without, `SkinnedMesh`) needs another program, so it needs an example there too. So does a light, and
     a mesh that casts a shadow and is none of the three kinds in `Programs.restart`.
   - *A mesh whose model comes later* is prepared with one that has colours and `glow`, as all from `toGeometry` do.
   - *A model:* the tables in `src/data` are in the queue already, as are all outfits in `KEPT_OUTFIT` and all `LOOKS` of a piece. A new cache of models, or a new way for a piece to look, goes into the queue.
+  - *A new part of the scene* (a view with models of its own) needs a `models` that says what its first picture asks for, and a line in `Engine.wanted`.
   - Forgetting it is noticed: in preview builds `Programs.watch` writes an error to the console, and every browser test that holds the frames fails on it. `tests/e2e/start.spec.ts` compares the materials in
-    the source with the prepared ones and plays through all that is in the tables, `tests/unit/queue.test.ts` does it for the models.
+    the source with the prepared ones and plays through all that is in the tables, `tests/unit/queue.test.ts` does it for the models. In preview builds `toGeometry` leaves a mark `model` in the timeline of the browser's tools, and `begin` one for each piece. By these a
+    test sees models that are made in the middle of the first picture. Put new things that a save can hold into the game that it opens.
 - **In tests** `holdFrames` and `waitForGame` (`tests/helpers/page.ts`) make opening a page wait until the game is ready, with the first picture if the frames are held. `__game.play()` builds what is missing at once.
 
 ## Without a connection

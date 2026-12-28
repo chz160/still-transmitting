@@ -81,6 +81,13 @@ export class StructuresView {
     this.stale = true;
   }
 
+  /** Makes each model that this game asks for at first, one at a time. Those of the whole area, because what is worn is drawn in one piece. */
+  models(sim: Sim): (() => void)[] {
+    const codes = new Set(sim.state.structures.filter((s) => s.area === sim.area.id).map((s) => codeOf(sim, s) & ~1));
+    // The damaged ones cast the shadow of a whole one.
+    return [...codes].flatMap((code) => [lookOf(code), { ...lookOf(code), damage: 0 }]).map((look) => () => void structureGeometry(look));
+  }
+
   update(sim: Sim, view: View, time: number): void {
     if (this.changed(sim, view)) this.fill(sim, view);
     this.fires.forEach((f, i) => {

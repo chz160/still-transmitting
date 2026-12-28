@@ -20,6 +20,7 @@ const structure = (look: Look) => () => withOutline(structureGeometry(look), tru
  */
 export class ModelQueue {
   private area: Area | null = null;
+  private next: (() => void)[] = [];
   // What comes without a warning, or in a fight, is at the front.
   private todo: (() => void)[] = [
     ...KEPT_OUTFITS.map((o) => () => void keptGeometry(o)),
@@ -29,7 +30,17 @@ export class ModelQueue {
   ];
 
   get done(): boolean {
-    return !this.todo.length;
+    return !this.todo.length && !this.next.length;
+  }
+
+  /** What the next picture shows is not all there yet. */
+  get short(): boolean {
+    return this.next.length > 0;
+  }
+
+  /** What the next picture shows goes before all else, in place of what was last asked for here. */
+  first(todo: (() => void)[]): void {
+    this.next = todo;
   }
 
   /** Landmarks take the longest, and are far off at first. */
@@ -41,7 +52,7 @@ export class ModelQueue {
 
   /** Makes the next one. Returns false if there is none left. */
   step(): boolean {
-    const next = this.todo.shift();
+    const next = this.next.shift() ?? this.todo.shift();
     next?.();
     return next !== undefined;
   }

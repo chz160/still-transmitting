@@ -252,6 +252,8 @@ export class TerrainView {
   private mat = blockMaterial('ground');
   private water = waterMaterial();
   private area: Area | null = null;
+  /** The area has only just been entered, so nothing of it may be missing from the next picture. */
+  private fresh = false;
   /** Chunk range last asked for, and whether any of it is still to be built. */
   private range = [0, -1, 0, -1];
   waiting = false;
@@ -309,20 +311,38 @@ export class TerrainView {
     g.setDrawRange(0, (n / 4) * 6);
   }
 
+  private enter(area: Area): void {
+    if (area === this.area) return;
+    this.clear();
+    this.area = area;
+    this.fresh = true;
+  }
+
+  /** The chunks around a point, from the first to the last in x, and then in y. */
+  private around(area: Area, x: number, y: number, radius: number): [number, number, number, number] {
+    return [
+      Math.max(0, Math.floor((x - radius) / CHUNK)), Math.min(Math.ceil(area.w / CHUNK) - 1, Math.floor((x + radius) / CHUNK)),
+      Math.max(0, Math.floor((y - radius) / CHUNK)), Math.min(Math.ceil(area.h / CHUNK) - 1, Math.floor((y + radius) / CHUNK)),
+    ];
+  }
+
+  /** What the first `update` in an area would have to make all at once, one piece at a time. */
+  pieces(area: Area, x: number, y: number, radius: number): (() => void)[] {
+    this.enter(area);
+    const [x0, x1, y0, y1] = this.around(area, x, y, radius);
+    const out: (() => void)[] = [];
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) out.push(() => area === this.area && !this.chunks.has(cy * 1000 + cx) && this.build(area, cx, cy));
+    return out;
+  }
+
   /** Returns true if the set of visible chunks changed. */
   update(area: Area, x: number, y: number, radius: number, all = false): boolean {
-    let changed = false;
-    if (area !== this.area) {
-      this.clear();
-      this.area = area;
-      all = true;
-      changed = true;
-    }
+    this.enter(area);
+    let changed = this.fresh;
+    all ||= this.fresh;
+    this.fresh = false;
     this.fillCut(area, x, y);
-    const x0 = Math.max(0, Math.floor((x - radius) / CHUNK));
-    const x1 = Math.min(Math.ceil(area.w / CHUNK) - 1, Math.floor((x + radius) / CHUNK));
-    const y0 = Math.max(0, Math.floor((y - radius) / CHUNK));
-    const y1 = Math.min(Math.ceil(area.h / CHUNK) - 1, Math.floor((y + radius) / CHUNK));
+    const [x0, x1, y0, y1] = this.around(area, x, y, radius);
     const r = this.range;
     if (!changed && !this.waiting && r[0] === x0 && r[1] === x1 && r[2] === y0 && r[3] === y1) return false;
     this.range = [x0, x1, y0, y1];

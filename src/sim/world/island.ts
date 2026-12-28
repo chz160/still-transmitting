@@ -17,15 +17,29 @@ const SURFACE: Record<Exclude<Surface, null>, Ground> = { path: G.path, plank: G
 
 /** Turns the drawing in `data/island.ts` into a map: land, heights, water, trails, landmarks and what grows. */
 export function buildIsland(): Area {
+  const steps = islandInSteps();
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+/** The same with a halt after each part that takes long, for whoever has something else to do in between. */
+export function* islandInSteps(): Generator<void, Area> {
   const a = createArea('island', N, N);
   const letter = letters(a);
+  yield;
   const h = heights(letter);
+  yield;
   const water = pour(h, letter);
+  yield;
   const trail = cutTrails(h, raiseSites(h, letter, water));
+  yield;
   settle(a, h, letter, water, trail);
   raisePlaces(a);
   a.doors = [...a.places.flatMap((p) => p.mouth ?? []), ...Object.values(LANDINGS).map((l) => ({ x: l.x + 0.5, y: l.y + 0.5 }))];
   a.spawn = { x: LANDINGS.coast.x + 0.5, y: LANDINGS.coast.y + 0.5 };
+  yield;
   plant(a, letter, trail);
   shutCracks(a);
   return a;

@@ -7,10 +7,11 @@ import { NODES, type NodeKind } from '../../src/data/nodes.ts';
 import { STRUCTURE_IDS } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Target } from '../../src/sim/systems/context.ts';
-import type { Animal, Kept, Structure } from '../../src/sim/types.ts';
+import type { Sim } from '../../src/sim/sim.ts';
+import type { Animal, GameState, Kept, Structure } from '../../src/sim/types.ts';
 import { compare, countGl, gameThere, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
 
-declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: number[]; __asked: number; __answer(): void };
+declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: { name: string; at: number; painted: boolean }[]; __made: number; __drawing: number; __asked: number; __answer(): void };
 
 // The machine may be very slow, and the game is large.
 const expect = strict.configure({ timeout: 30_000 });
@@ -211,6 +212,8 @@ test.describe('the title is there before the game', () => {
     go();
     await page.reload({ waitUntil: 'commit' });
     await expect(page.locator('.title')).toContainText('could not be loaded');
+    // Without the game there is no page for a backup.
+    await expect(page.getByRole('button')).toHaveText(['Play']);
     expect(await pageProblems(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('failed.png') });
     await page.unrouteAll();
@@ -247,6 +250,21 @@ test.describe('the title is there before the game', () => {
     await button(page, 'Load a backup').tap();
     go();
     await expect(page.getByRole('heading', { name: 'Type your recovery code' })).toBeVisible();
+  });
+
+  test('a browser that does not say whether there is a game gets no Play before the game has looked', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('no', 'SecurityError');
+      },
+    }));
+    const go = await late(page);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.getByText('Looking for your game…')).toBeVisible();
+    await expect(button(page, 'Play')).toHaveCount(0);
+    go();
+    await gameThere(page);
+    await expect(button(page, 'Play')).toBeVisible();
   });
 
   test('the guide can be closed, and stays closed', async ({ page }) => {
@@ -292,7 +310,7 @@ test.describe('the title is there before the game', () => {
 
 /** What a program and a model take to make in `openSlowly`, in ms. */
 const PROGRAM = 50;
-const MODEL_TIME = 4;
+const MODEL_TIME = 20;
 /** What one frame may take for them: until play is possible, and after that behind a page. The limit is looked at between two, so one more fits in. */
 const AT_FIRST = 80 + PROGRAM;
 const LATER = 6 + MODEL_TIME;
@@ -302,48 +320,73 @@ async function openSlowly(page: Page): Promise<void> {
   await countGl(page, false);
   await holdFrames(page, false);
   await countLinks(page);
-  await page.addInitScript((program) => {
-    window.__at = 0;
+  await page.addInitScript(([program, model]) => {
+    window.__at = window.__made = 0;
     performance.now = () => window.__at;
     const link = WebGL2RenderingContext.prototype.linkProgram;
     WebGL2RenderingContext.prototype.linkProgram = function (p) {
       window.__at += program;
       link.call(this, p);
     };
-    // Before the game has its frames, it makes a pause with this after each piece of work.
+    // Before the game has its frames, it is built in pieces. What a frame shows is on the screen once its callback is over.
     window.__pieces = [];
-    let last = 0;
-    const real = window.setTimeout.bind(window) as (f: () => void, ms?: number) => number;
-    window.setTimeout = ((f: () => void, ms?: number) => real(() => {
-      window.__pieces.push(window.__at - last);
-      last = window.__at;
-      f();
-    }, ms)) as typeof setTimeout;
-  }, PROGRAM);
+    let [frames, last, inFrame] = [0, 0, false];
+    const tap = new MessageChannel();
+    tap.port1.onmessage = () => {
+      last = frames;
+      document.querySelector('.title h1')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    };
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => ask((t) => {
+      inFrame = true;
+      f(t);
+      inFrame = false;
+      frames++;
+    });
+    const mark = performance.mark.bind(performance);
+    performance.mark = (name, o) => {
+      // Every model says so where it is made, and not only those from the queue.
+      if (name === 'model') {
+        window.__at += model;
+        window.__made++;
+      }
+      if (name.startsWith('start: ')) {
+        // Somebody taps in the middle of each piece, so this comes as soon as the piece is over.
+        tap.port2.postMessage(0);
+        window.__pieces.push({ name: name.slice(7), at: window.__at, painted: frames > last && !inFrame });
+      }
+      return mark(name, o);
+    };
+  }, [PROGRAM, MODEL_TIME] as const);
   await page.goto('/');
   await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
-  await page.evaluate((model) => {
-    const { models } = window.__game.engine;
-    const step = models.step.bind(models);
-    models.step = () => {
-      const made = step();
-      if (made) window.__at += model;
-      return made;
+  await page.evaluate(() => {
+    const { engine } = window.__game;
+    const render = engine.render.bind(engine);
+    window.__drawing = 0;
+    engine.render = (...a) => {
+      const before = window.__made;
+      render(...a);
+      window.__drawing += window.__made - before;
     };
-  }, MODEL_TIME);
+  });
 }
-/** Runs frames until all programs are there, or all models as well, and tells how many programs were begun in each and how long the work took. */
+/**
+ * Runs frames until all programs are there and a picture, or all models as well, and tells how many programs were begun in each, how many models were
+ * made, how many of these in the middle of a picture, and how long the work took.
+ */
 const spread = (page: Page, models = false) =>
   page.evaluate((models) => {
     const { engine } = window.__game;
-    const each: { links: number; ms: number }[] = [];
-    while (!(models ? engine.prepared : engine.ready) && each.length < 2000) {
-      const [links, at] = [window.__links, window.__at];
+    const each: { links: number; made: number; drawing: number; ms: number }[] = [];
+    while (!(models ? engine.prepared : engine.ready && engine.stocked && engine.drawn && !engine.stale) && each.length < 2000) {
+      const [links, made, drawing, at] = [window.__links, window.__made, window.__drawing, window.__at];
       window.__frames(1);
-      each.push({ links: window.__links - links, ms: window.__at - at });
+      each.push({ links: window.__links - links, made: window.__made - made, drawing: window.__drawing - drawing, ms: window.__at - at });
     }
     return each;
   }, models);
+const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
 const most = (n: number[]) => Math.max(...n);
 
 test('what is needed later is built a little in every frame, again after a lost picture, and a tap waits for it', async ({ page }) => {
@@ -388,19 +431,64 @@ test('what is needed later is built a little in every frame, again after a lost 
   expect(await links(page)).toBe(all * 2);
 });
 
-test('no piece of work holds up the title for long: neither before the game has its frames, nor the programs, nor the models', async ({ page }) => {
-  await openSlowly(page);
-  const early = await page.evaluate(() => window.__pieces);
-  expect(early.filter(Boolean).length, 'pieces of work before the first frame').toBeGreaterThan(3);
-  expect(most(early)).toBeLessThanOrEqual(AT_FIRST);
-  expect(most((await spread(page)).map((f) => f.ms))).toBeLessThanOrEqual(AT_FIRST);
-  const left = await page.evaluate(() => (window.__game.engine.models as unknown as { todo: unknown[] }).todo.length);
-  expect(left).toBeGreaterThan(50);
-  const models = await spread(page, true);
-  expect(models.reduce((n, f) => n + f.ms, 0)).toBeGreaterThanOrEqual(left * MODEL_TIME);
-  expect(most(models.map((f) => f.ms))).toBeLessThanOrEqual(LATER);
-  expect(await mode(page)).toBe('title');
-});
+for (const map of ['island', 'test'] as const) {
+  test.describe(`no piece of work holds up a page for long on the ${map} map`, () => {
+    if (map === 'island') test.use(ON_ISLAND);
+
+    test('neither before the game has its frames, nor the programs, nor the models, whoever asks for them', async ({ page }) => {
+      await openSlowly(page);
+      const [pieces, end] = await page.evaluate(() => [window.__pieces, window.__at] as const);
+      expect([...new Set(pieces.map((p) => p.name))]).toEqual(['engine', 'programs', 'map', 'game', 'models']);
+      // This clock does not know how long the map takes. The unit tests have more about its parts.
+      expect(pieces.filter((p) => p.name === 'map').length).toBeGreaterThan(map === 'island' ? 4 : 0);
+      expect(pieces.filter((p) => !p.painted), 'pieces that begin before the answer to a tap is on the screen').toEqual([]);
+      expect(most(pieces.map((p, i) => (pieces[i + 1]?.at ?? end) - p.at))).toBeLessThanOrEqual(AT_FIRST);
+      const first = await spread(page);
+      expect(await page.evaluate(() => window.__made), 'models for the first picture').toBeGreaterThan(map === 'island' ? 30 : 15);
+      expect(sum(first.map((f) => f.drawing)), 'models made in the middle of the first picture').toBe(0);
+      expect(most(first.map((f) => f.ms))).toBeLessThanOrEqual(AT_FIRST);
+      const before = await page.evaluate(() => window.__made);
+      const models = await spread(page, true);
+      expect(await page.evaluate(() => window.__made) - before, 'models that are left for later').toBeGreaterThan(50);
+      expect(most(models.map((f) => f.ms))).toBeLessThanOrEqual(LATER);
+      expect(sum(models.map((f) => f.drawing))).toBe(0);
+      expect(await mode(page)).toBe('title');
+    });
+
+    test('nor what a game shows that is opened again somewhere else, and Continue waits for that', async ({ page }) => {
+      await openSlowly(page);
+      await spread(page);
+      await page.evaluate(({ pieces, kept, items, model }) => {
+        const g = window.__game as unknown as { sim: Sim; offer(state: GameState): void };
+        const { area } = g.sim;
+        const s = structuredClone(g.sim.state);
+        const p = s.player;
+        // Beside a landmark where there are some, and otherwise at the far end.
+        const at = area.places.find((o) => Math.hypot(o.x - p.x, o.y - p.y) > 60) ?? area.nodes.reduce((a, b) => (Math.hypot(b.x - p.x, b.y - p.y) > Math.hypot(a.x - p.x, a.y - p.y) ? b : a));
+        Object.assign(p, { x: at.x, y: at.y + 4, prevX: at.x, prevY: at.y + 4, weapon: 'spear' });
+        // Some of what grows there has been felled.
+        for (const n of area.nodes) if (n.tile % 3 === 0 && Math.hypot(n.x - p.x, n.y - p.y) < 20) (s.nodes[area.id] ??= {})[n.tile] = { back: 1e9 };
+        s.structures = pieces.flatMap((kind, i) => [1, 0.5, 0].map((part, j): Structure => ({
+          id: 2000 + i * 10 + j, kind, area: p.area, x: Math.floor(p.x) - 6 + i, y: Math.floor(p.y) - 2 + j, rot: 0, put: { wood: 1 }, done: part > 0, hp: part * 10, solid: part > 0,
+          ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }), ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'storage' && { box: [] }),
+        })));
+        s.kept = kept.map((type, i) => ({ ...model, area: p.area, id: 900 + i, type, x: p.x + i, y: p.y + 3, prevX: p.x + i, prevY: p.y + 3 }));
+        s.drops = items.map((item, i) => ({ id: 1000 + i, area: p.area, x: p.x + i / 9, y: p.y, item, n: 1, delay: 0 }));
+        s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area: p.area, x: p.x + i, y: p.y, facing: 0, until: 1e9 }));
+        g.offer(s);
+      }, { ...ALL, model: MODEL });
+      await button(page, 'Continue').tap();
+      await expect(button(page, 'Starting…')).toBeVisible();
+      expect(await mode(page)).toBe('paused');
+      const each = await spread(page);
+      expect(sum(each.map((f) => f.made)), 'models for that picture').toBeGreaterThan(30);
+      expect(sum(each.map((f) => f.drawing)), 'models made in the middle of it').toBe(0);
+      expect(most(each.map((f) => f.ms))).toBeLessThanOrEqual(AT_FIRST);
+      await page.evaluate(() => window.__frames(1));
+      expect(await mode(page)).toBe('playing');
+    });
+  });
+}
 
 test('models that are missing when play begins are made one a frame', async ({ page }) => {
   await openSlowly(page);

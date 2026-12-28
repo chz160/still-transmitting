@@ -107,8 +107,20 @@ Measured for #87 in Chromium on the test machine, **emulated**: processor slowed
 The rows were measured at different times and cannot be compared with each other. The last one got slower: whoever taps at once waits for all programs in one go, behind "Starting…", and before they came later, in play.
 Since these runs a tap also waits until that first picture has been shown, so the world begins to move one frame after it. That was not measured again.
 What does not depend on the machine: there are 33 programs, 15 for each setting of shadows and 3 for the shadow map. The first picture needs 9 of them, as many as before, and the other 24 come after it.
-The longest piece of work is still the map of the island, about 0.9 s there in the shortest run, and a tap waits for its answer meanwhile.
-The 142 models of `ModelQueue` take 3.9 MB, those of the Kept 0.5 MB of it. Those of the Kept, of damaged pieces and of the open gate were made when they were first seen before, the others ahead of time already.
+
+Then the map and the models of the first picture were spread out as well. "Version 1" is the one of the table above. Same emulation, versions in turns, on a busier machine:
+
+| Shortest / middle / longest | Before | Version 1 | Now |
+|---|---|---|---|
+| Longest piece of work in a start (12 runs) | 1.95 / 3.8 / 8.9 s | 1.2 / 2.1 / 4.1 s | 0.4 / 0.7 / 1.4 s |
+| From a tap on the title to its answer on the screen (11 and 12 runs, 0 to 3 s after the title) | no title | 0.42 / 0.69 / 2.1 s | 0.02 / 0.06 / 0.74 s |
+| First picture of the world, nobody taps (14 runs), shortest / middle | 3.4 / 3.9 s | 3.2 / 4.3 s | 3.2 / 4.5 s |
+| Processor time until then, not slowed down (4 runs), shortest / middle | 335 / 370 ms | 345 / 380 ms | 382 / 396 ms |
+
+So the first picture costs about 7% more work than before all this, and came about 0.4 s later in the middle of the runs, though not in the shortest ones. What is left are pieces of about the same length: the engine, each of the
+longer parts of the map, and the new game itself.
+
+The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 142 models of `ModelQueue` take 3.9 MB, those of the Kept 0.5 MB of it. Those of the Kept, of damaged pieces and of the open gate were made when they were first seen before, the others ahead of time already.
 
 ## Automatic quality
 

@@ -28,7 +28,7 @@ import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { Sim } from './sim/sim.ts';
 import type { GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
-import { getArea } from './sim/world/world.ts';
+import { areaInSteps } from './sim/world/world.ts';
 import type { Early } from './start.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
@@ -269,9 +269,9 @@ class Game {
     }
   }
 
-  /** All programs are built, and there is a picture: without one the player would look at an empty screen with a joystick on it. */
+  /** All programs are built, and there is a picture: without one the player would look at an empty screen with a joystick on it. After that another game may have been opened. */
   private get startable(): boolean {
-    return this.engine.ready && this.engine.drawn;
+    return this.engine.ready && this.engine.drawn && this.engine.stocked;
   }
 
   /**
@@ -295,10 +295,10 @@ class Game {
     this.wanted = null;
   }
 
-  /** Gets a little further with all that has to be built, and then does what was tapped meanwhile. */
-  private getReady(): void {
+  /** Gets a little further with all that has to be built, and then does what was tapped meanwhile. `spent` is what this frame has taken so far, in ms. */
+  private getReady(spent: number): void {
     if (this.wanted && this.wanted.page !== this.pages.page) this.forget();
-    if (!this.engine.prepared) this.engine.prepare(!this.engine.ready ? READY.first : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
+    if (!this.engine.prepared) this.engine.prepare(!this.engine.ready || !this.engine.stocked ? READY.first - spent : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
     if (!this.wanted || !this.startable) return;
     const { go } = this.wanted;
     this.forget();
@@ -637,8 +637,9 @@ class Game {
     this.outline();
     const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
-    // Nor behind the title until the game is ready, which it is sooner that way.
-    if ((this.mode !== 'paused' && this.engine.ready) || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
+    // Nor behind the title until the game is ready, which it is sooner that way. And no page waits while everything for a picture is made in one go.
+    const due = (this.mode !== 'paused' && this.engine.ready) || this.engine.stale;
+    if (due && (this.engine.stocked || this.mode === 'playing')) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
     this.sayTrouble();
     if (this.mode === 'playing') {
       // Before the marks, which make room for it in the same frame.
@@ -653,7 +654,7 @@ class Game {
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
     // The first picture is only seen when this frame ends, so nothing more goes into it.
-    if (drawn || !this.engine.drawn) this.getReady();
+    if (drawn || !this.engine.drawn) this.getReady(performance.now() - start);
     this.measure(ms, performance.now() - start);
   };
 
@@ -969,27 +970,51 @@ const head = new Vector3();
 const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 
 /**
- * The title is on the page from the start (`src/start.ts`). What comes now holds the page up, so it waits until the title is painted, and leaves gaps in
- * which a tap can get its answer.
+ * The title is on the page from the start (`src/start.ts`). What comes now holds the page up, so it comes in pieces, and before each of them the screen
+ * shows what a tap has changed. The name of a piece is for the timeline of a browser's tools and for the tests.
  */
 async function begin(): Promise<void> {
-  // A page that nobody sees is not painted.
-  if (!document.hidden) await new Promise(requestAnimationFrame);
-  await gap();
+  const piece = async <T>(name: string, work: () => T): Promise<T> => {
+    await shown();
+    if (__PREVIEW__) performance.mark(`start: ${name}`);
+    return work();
+  };
   // Before the map, so that the browser can build the graphics programs meanwhile.
   const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
-  const engine = new Engine(canvas);
-  while (!engine.waiting) {
-    engine.prepare(READY.first, window.early.tapped.some((b) => b.dataset.act === 'play'));
-    await gap();
-  }
-  getArea(MAP);
-  await gap();
-  const game = new Game(document.getElementById('app')!, window.early, canvas, engine);
+  const engine = await piece('engine', () => new Engine(canvas));
+  const prepare = () => engine.prepare(READY.first, window.early.tapped.some((b) => b.dataset.act === 'play'));
+  while (!engine.waiting) await piece('programs', prepare);
+  const map = areaInSteps(MAP);
+  while (!(await piece('map', () => map.next())).done);
+  const game = await piece('game', () => new Game(document.getElementById('app')!, window.early, canvas, engine));
+  // The frames could do this as well, but each of them would wait for the screen first.
+  while (!engine.stocked && !engine.lost) await piece('models', prepare);
   void keepOffline(() => game.onNewVersion());
   if (__PREVIEW__) Object.assign(window, { __game: game });
 }
-const gap = () => new Promise((done) => setTimeout(done));
+
+/**
+ * Lets taps come through, and if there were any, waits until the screen shows what they have changed. Without a tap there is nothing to wait for, and the
+ * game is there sooner. A pause alone is not enough after one: the browser does not paint in it.
+ */
+async function shown(): Promise<void> {
+  await pause();
+  // A page that nobody sees is not painted.
+  while (tapped && !document.hidden) {
+    await new Promise((done) => {
+      requestAnimationFrame(done);
+      document.addEventListener('visibilitychange', done, { once: true });
+    });
+    tapped = false;
+    // What a frame shows is painted when it ends, and this comes after that. Meanwhile there may have been another tap.
+    await pause();
+  }
+}
+const pause = () => new Promise((done) => setTimeout(done));
+
+/** Something was tapped that the screen may not show yet. At first the title itself has to be painted. */
+let tapped = true;
+for (const type of ['pointerdown', 'pointerup', 'click']) window.addEventListener(type, () => (tapped = true), true);
 
 window.early.arrived = true;
 begin().catch((e: unknown) => {

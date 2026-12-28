@@ -34,14 +34,9 @@ export async function holdFrames(page: Page, wait = true): Promise<void> {
   await page.addInitScript(() => {
     let waiting: FrameRequestCallback[] = [];
     let now = 0;
-    // The first one only waits for the title to be painted. The game is built after it.
+    // While the game is being built, its frames only wait for the title to be painted. It puts its canvas on the page before it asks for one of its own.
     const real = window.requestAnimationFrame.bind(window);
-    let first = true;
-    window.requestAnimationFrame = (f) => {
-      if (!first) return waiting.push(f);
-      first = false;
-      return real(f);
-    };
+    window.requestAnimationFrame = (f) => (document.getElementById('view') ? waiting.push(f) : real(f));
     Object.assign(window, {
       __frames: (n: number, ms = 33) => {
         for (let i = 0; i < n; i++) {

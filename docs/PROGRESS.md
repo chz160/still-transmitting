@@ -105,7 +105,8 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
-- While the island's map is made at the start, a tap has to wait for its answer. On a computer slowed down four times this takes about a second. It is one piece of work and was not spread out for #87.
+- While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are a part of the island's map and the engine ("Start" in `docs/BUDGETS.md`). How long
+  they take on a phone is not known.
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - The sounds of attention are first versions. #20 goes over all sounds.
 - Playing without a connection and installing have only been tried in Chromium on a computer.

@@ -339,7 +339,9 @@ Small choices made without asking. Newest last.
   screen, "Looking for your game…" or the page for turning the phone is to be seen is only known on the phone. The game takes over the elements instead of making them anew, or a thumb that is on Play at that moment would press nothing.
 - **Play waits for all graphics programs, the ones for the other setting of shadows too** (#87). The quality drops when pictures are late already, so that is the worst moment to build fifteen more. Whoever taps early sees "Starting…"
   on the button, and then the programs are built in one go before the picture behind the title. The title goes one frame after that picture, never before it: an empty screen with a joystick on it looks broken. Models are
-  not waited for: one a frame is little, and the Kept come first. Only a tap on Play makes this hurry, not one that closes the guide or asks for a backup.
+  not waited for, except those of the picture itself: one a frame is little, and the Kept come first. Only a tap on Play makes this hurry, not one that closes the guide or asks for a backup.
+- **The game is built in pieces, the island's map in six** (#87), so that a tap on the title gets its answer after one of them. The page is painted between two pieces only if something was tapped: each time costs a few
+  hundredths of a second, and whoever just waits wants the game. A game that is opened again shows its page at once, and the old picture behind it until the new one is all there.
 - **After a lost picture the page that says so stays until everything is built again**, not only until the browser gives the context back. Before, the first picture took that long to come, and the screen was empty meanwhile.
 - **If the game itself cannot be loaded or fails while it starts, the title says so and Play opens the page again.** Without this the new title would wait for ever, where there was only an empty page before.
 - **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.

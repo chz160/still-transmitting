@@ -66,7 +66,7 @@ const early: Early = {
   failed: false,
   fail(loaded) {
     early.failed = true;
-    const again = make(titlePage(false, `The game could not be ${loaded ? 'started. Tap' : 'loaded. Check your connection, then tap'} Play to try again.`));
+    const again = make(titlePage(false, `The game could not be ${loaded ? 'started. Tap' : 'loaded. Check your connection, then tap'} Play to try again.`, false));
     onTap(again, () => location.reload());
     layer.replaceChildren(again);
   },

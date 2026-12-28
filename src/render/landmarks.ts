@@ -69,6 +69,11 @@ export class LandmarksView {
     this.group.add(this.lamps);
   }
 
+  /** Makes each model that `update` will ask for there, one at a time. */
+  models(area: Area, x: number, y: number, radius: number): (() => void)[] {
+    return area.places.filter((p) => toPlace(p, x, y) < radius).map((p) => () => void landmarkGeometry(p.id));
+  }
+
   /** `dark` is 0 by day and 1 at night, `seconds` the time by which the beacon flashes. */
   update(area: Area, x: number, y: number, radius: number, camera: Camera, dark: number, seconds: number): void {
     if (area !== this.area) {

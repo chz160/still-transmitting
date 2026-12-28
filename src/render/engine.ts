@@ -11,11 +11,11 @@ import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, 
 import { seesPlace } from '../sim/systems/structures.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { SimEvent } from '../sim/types.ts';
+import type { Animal, Player, SimEvent } from '../sim/types.ts';
 import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
-import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
+import { ActorView, groundY, keptGeometry, KeptView, PlayerView } from './actors.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
@@ -24,8 +24,10 @@ import { GhostView, type GhostLook } from './ghost.ts';
 import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
+import { animalGeometry } from './models/animals.ts';
+import { outfitOf } from './models/people.ts';
 import { ModelQueue } from './models/queue.ts';
-import { dropGeometry } from './models/tools.ts';
+import { dropGeometry, toolGeometry } from './models/tools.ts';
 import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
@@ -41,6 +43,8 @@ const JOLT = 8;
 const JOLT_FULL = 3;
 /** Animals farther from the player than this have no figure. They are well outside the picture there, in every direction. */
 const STAGE = 22;
+
+const onStage = (an: Animal, p: Player) => an.area === p.area && Math.hypot(an.x - p.x, an.y - p.y) <= STAGE;
 
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
@@ -215,6 +219,11 @@ export class Engine {
     return this.lost || this.programs.waiting;
   }
 
+  /** Whether all that the next picture shows is made, so that it takes no longer than any other. */
+  get stocked(): boolean {
+    return !this.models.short;
+  }
+
   /** Whether the models are made as well. */
   get prepared(): boolean {
     return this.ready && this.models.done;
@@ -226,17 +235,20 @@ export class Engine {
     if (hurry) this.programs.hurry();
     const end = performance.now() + ms;
     const { waiting } = this.programs;
-    // Models are made while the browser is busy with the programs.
+    // Models are made while the browser is busy with the programs, and those of the next picture before it is asked for any of these.
     do {
-      if (!this.programs.step(this.renderer) && !this.models.step()) return;
+      if (this.programs.waiting && this.models.short) this.models.step();
+      else if (!this.programs.step(this.renderer) && !this.models.step()) return;
       // The browser has them all now. To ask for the first one at once would be to wait for it.
       if (waiting !== this.programs.waiting) return;
     } while (performance.now() < end);
   }
 
-  /** Builds all programs that are still missing, however long it takes. */
+  /** Builds all programs that are still missing and what the next picture shows, however long it takes. */
   finish(): void {
-    if (!this.lost) this.programs.finish(this.renderer);
+    if (this.lost) return;
+    this.programs.finish(this.renderer);
+    while (this.models.short) this.models.step();
   }
 
   /** Throws if the browser refuses a context. */
@@ -331,6 +343,27 @@ export class Engine {
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
+    this.models.first(this.wanted(sim));
+  }
+
+  /**
+   * All that the next picture of a game has to make, one after the other. Each part of the scene says what it will ask for. What is left out here is made
+   * by whoever needs it, in the middle of that picture.
+   */
+  private wanted(sim: Sim): (() => void)[] {
+    const { area, state: { player: p, kept, animals, drops } } = sim;
+    const { view } = this.level;
+    return [
+      ...this.terrain.pieces(area, p.x, p.y, view),
+      ...this.props.models(sim, area, p.x, p.y, view),
+      ...this.landmarks.models(area, p.x, p.y, view),
+      ...this.structures.models(sim),
+      ...this.traces.models(sim),
+      ...kept.filter((k) => k.area === p.area).map((k) => () => void keptGeometry(outfitOf(k.type, k.id))),
+      ...animals.filter((an) => onStage(an, p)).map((an) => () => void animalGeometry(an.kind, an.id)),
+      ...drops.filter((d) => d.area === area.id).map((d) => () => void dropGeometry(d.item)),
+      () => p.weapon && void toolGeometry(p.weapon),
+    ];
   }
 
   /** The level in force, whether chosen or automatic. */
@@ -578,6 +611,8 @@ export class Engine {
     this.camera.updateMatrixWorld();
 
     this.models.enter(a);
+    // From here on whatever is still missing is made by those who need it.
+    this.models.first([]);
     const changed = this.terrain.update(a, p.x, p.y, q.view);
     if (changed || this.dirty || sim.state.tick > this.refillAt) {
       this.props.refill(sim, a, p.x, p.y, q.view);
@@ -740,7 +775,7 @@ export class Engine {
     const p = sim.state.player;
     seen.clear();
     for (const an of sim.state.animals) {
-      if (an.area !== p.area || Math.hypot(an.x - p.x, an.y - p.y) > STAGE) continue;
+      if (!onStage(an, p)) continue;
       seen.add(an.id);
       let v = this.animals.get(an.id);
       if (!v) {
