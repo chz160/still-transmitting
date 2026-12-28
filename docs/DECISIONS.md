@@ -279,7 +279,8 @@ Small choices made without asking. Newest last.
 - **Two new marks, both with a paw:** a small green one for animals that do no harm, less urgent than all but the ring of a bird, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
   red one of every blow. At most one animal is heard feeding every 3 seconds, so they never fill the edge.
 - **Two marks that meet become one**, also when they make room for something. The more urgent one keeps its look and its direction.
-- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts.
+- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts. If a noise or a
+  Kept has made it look up, it grunts once more when it notices the player.
 - **Traps do nothing to the animals that walk about.** Spikes are for the Kept, and a snare has a hare of its own, so that where one is built does not matter.
 - **A game from before the animals gets them one by one** in the first half minute, out of sight, like those that take the place of killed ones (version 4 of the save).
 - **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.

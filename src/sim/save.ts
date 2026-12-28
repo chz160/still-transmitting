@@ -150,7 +150,7 @@ export function migrate(state: GameState): void {
 /** Whether everything that the state names exists here. Items and the like may be added without a new version. */
 function isKnown(s: GameState): boolean {
   const p = s.player;
-  const items = [...p.pack, ...s.drops, ...s.structures.flatMap((o) => o.box ?? [])];
+  const items = [...p.pack, ...s.drops, ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
   return (
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&

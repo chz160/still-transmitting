@@ -188,6 +188,22 @@ describe('a stored copy', () => {
     expect(openSave(strange(BUILD), BUILD)).toEqual({ problem: 'damaged' });
   });
 
+  it('is asked about every item in it, wherever that is: in the bag, on the ground, in a box, gone from a box or in the hands of a thief', () => {
+    const places: Record<string, (s: GameState) => { item: string } | undefined> = {
+      bag: (s) => s.player.pack[1],
+      ground: (s) => s.drops[0],
+      box: (s) => s.structures.find((o) => o.box)?.box![0],
+      taken: (s) => s.structures.find((o) => o.taken)?.taken,
+      thief: (s) => s.kept.find((o) => o.loot)?.loot,
+    };
+    for (const [where, find] of Object.entries(places)) {
+      const put = (item: string) => forge(saved, (s) => (find(s)!.item = item), '2027-01-01 10:00');
+      expect(openSave(put('stone'), BUILD), where).toHaveProperty('state');
+      // `toString` is something that every object has.
+      for (const item of ['telescope', 'toString']) expect(openSave(put(item), BUILD), where).toEqual({ problem: 'newer' });
+    }
+  });
+
   it('that the game could not go on from is refused before it is played', () => {
     expect(openSave(forge(saved, (s) => (s.player.act = { kind: 'attack' } as never)), BUILD)).toHaveProperty('state');
     expect(openSave(forge(saved, (s) => delete (s as Partial<GameState>).kept), BUILD)).toEqual({ problem: 'damaged' });
