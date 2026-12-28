@@ -1,4 +1,5 @@
 import { icon } from './icons.ts';
+import { homeGuide } from './homeGuide.ts';
 import type { Need } from '../data/needs.ts';
 import type { Trouble } from '../platform/saves.ts';
 import type { Cause, SimEvent } from '../sim/types.ts';
@@ -9,6 +10,8 @@ import { onTap } from './input.ts';
 export class Pages {
   readonly root = make('<div class="layer"></div>');
   private current: HTMLElement | null = null;
+  /** The line of `news` on the open page, also while a note is in its place. */
+  private line = '';
   name = '';
 
   open(name: string, html: string, actions: Record<string, () => void> = {}): void {
@@ -22,7 +25,15 @@ export class Pages {
   /** Puts a note above the buttons of the open page, in place of the one that was there. Empty takes it away. */
   note(text: string): void {
     this.current?.querySelector('.note')?.remove();
-    if (text) this.current?.querySelector('.row, .go')?.before(make(`<p class="note">${text}</p>`));
+    if (!text) return this.news(this.line);
+    this.current?.querySelector('.news')?.remove();
+    this.current?.querySelector('.row, .go')?.before(make(`<p class="note">${text}</p>`));
+  }
+
+  /** Adds a line at the bottom that moves nothing on the open page. A note matters more, and there is no room for both, so it waits until that is gone. */
+  news(text: string): void {
+    this.line = text;
+    if (text && !this.current?.querySelector('.note, .news')) this.current?.append(make(`<p class="news">${text}</p>`));
   }
 
   /** Opens a page that keeps itself up to date and answers its own buttons. */
@@ -37,15 +48,17 @@ export class Pages {
     this.current?.remove();
     this.current = null;
     this.name = '';
+    this.line = '';
   }
 }
 
-/** `wait` while it is not known yet whether there is a game to go on with. A note takes the place of the story: both do not fit on a small phone. */
+/** `wait` while it is not known yet whether there is a game to go on with. A note takes the place of the story, and of the guide: they do not fit together on a small phone. */
 export const titlePage = (wait = false, note = '') => `
   <section class="page title">
     <h1><span>Still</span><span>Transmitting</span></h1>
     ${note ? `<p class="note">${note}</p>` : '<p>Her beacon never stopped. You followed it, and the sea took your boat.</p>'}
     ${wait ? '<p class="late">Looking for your game…</p>' : '<button class="go" data-act="play">Play</button>'}
+    ${wait || note ? '' : homeGuide()}
   </section>`;
 
 /** Said on the title page. */
@@ -59,6 +72,9 @@ export const NOT_SAVED: Record<Exclude<Trouble, 'taken'>, [string, string]> = {
 };
 
 export const OLDER = 'The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.';
+
+/** Said on the pause page. */
+export const NEW_VERSION = 'A new version is ready for your next visit.';
 
 const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
 
@@ -128,6 +144,7 @@ export function wokePage({ by, need, night }: Extract<SimEvent, { type: 'woke' }
 /** What happened, and what would have helped. */
 const DEFEATS: Record<Cause, [string, string]> = {
   kept: ['They got you', 'When an arm goes up, dodge. Then hit back before it recovers.'],
+  boar: ['A boar ran you down', 'It scrapes the ground, then runs in a straight line. Dodge to the side, then hit it while it pants.'],
   thirst: ['You died of thirst', 'Nobody here lasts long without water. Once the drop is empty, your health runs out.'],
   hunger: ['You starved', 'Hunger takes your strength first, then your health. Eat before it gets that far.'],
   warmth: ['You froze', 'Nights are cold, and standing in water makes them deadly. Stay dry after dark, and stay near a fire.'],

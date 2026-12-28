@@ -1,3 +1,4 @@
+import type { AnimalKind } from './animals.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { NodeKind } from './nodes.ts';
 
@@ -25,12 +26,16 @@ export const SIGHT = {
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
 
-/** Four looks, from the least to the most urgent. They differ in size and shape, not only in colour. */
+/** Six looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
 export const MARKS = {
   /** Only a bird. Nobody has to look there. */
   bird: { ms: 900, size: 18 },
+  /** An animal that does no harm. Smaller than any of the others, so that nobody takes it for one of the Kept. */
+  beast: { ms: 1000, size: 22 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },
+  /** An animal that is a reason to take care: it has run from the Kept, or it is a boar. */
+  alarm: { ms: 1200, size: 32 },
   /** Something happened there. */
   call: { ms: 900, size: 32 },
   /** A blow or a charge is coming from there. */
@@ -82,6 +87,12 @@ export const SOUND_CUES = {
   knock: { mark: 'call', far: true },
   surge: { mark: 'threat', far: true },
   hum: { told: 'a glow at the edge of the picture on the side that they will come from' },
+  forage: { mark: 'beast' },
+  patter: { mark: 'beast' },
+  grunt: { mark: 'alarm' },
+  alarm: { mark: 'alarm', far: true },
+  snort: { mark: 'threat', far: true },
+  gallop: { mark: 'threat' },
   eat: { told: 'the item leaves the hand and its meter fills' },
   warn: { told: 'a message and a label on the need' },
   fizzle: { told: 'a message, and it gets darker' },
@@ -128,6 +139,20 @@ export const SIGN = {
   /** For how long after it touched a plant the sound is that of leaves. */
   leaves: 0.5,
 };
+
+/**
+ * What animals sound like while nothing is wrong, whether they can be seen or not. One that has noticed something makes no sound at all, so the
+ * wood falls silent before anything happens. `rate` is the pitch.
+ */
+export const ANIMAL_SIGNS: Record<AnimalKind, { sound: 'forage' | 'grunt'; within: number; every: number; rate: number }> = {
+  crab: { sound: 'forage', within: 9, every: 9, rate: 1.9 },
+  hare: { sound: 'forage', within: 10, every: 9, rate: 1.3 },
+  deer: { sound: 'forage', within: 13, every: 8, rate: 0.8 },
+  // More often, because walking into one hurts.
+  boar: { sound: 'grunt', within: 14, every: 5, rate: 1 },
+};
+/** At least so many seconds between two of them, whoever makes them: they must not fill the edge of the screen. */
+export const ANIMALS_APART = 3;
 
 /** How near the middle of a plant somebody brushes against it. Only what has leaves to move is here. */
 export const BRUSHES: Partial<Record<NodeKind, number>> = { pine: 1, birch: 0.95, paleTree: 0.95, bush: 0.8, fern: 0.75, reeds: 0.75, herb: 0.55 };

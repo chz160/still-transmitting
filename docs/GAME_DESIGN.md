@@ -42,7 +42,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 | Daylight | 330 s, including 30 s dawn and 45 s dusk |
 | Night | 150 s |
 | New game starts | 40 s into the day (early morning) |
-| Sleep | Allowed in a shelter from dusk on, not while enemies are within 14 m. Skips to dawn. Needs fall by 60% of the awake rate. Lying down takes 1.2 s. A need that hurts too much wakes the player. |
+| Sleep | Allowed in a shelter from dusk on, not while enemies or a boar that is after the player are within 14 m. Skips to dawn. Needs fall by 60% of the awake rate. Lying down takes 1.2 s. A need that hurts too much wakes the player. |
 | Sleep attack chance | watch 0%, scout 10%, probe 35%, raid 70%. Halved if the shelter is enclosed: nobody can walk up to it, because of walls, gates and cliffs. An attack wakes the player partway through the night, with the first attacker 18 to 26 m away and the others beside it. One a night at most, and getting up in between does not change the chance. |
 
 ## 3. Survival needs
@@ -68,7 +68,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s.
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
-- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → finish a Kept
+- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
   that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → nothing. Then nearest, weighted
   toward facing. Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
   a thumb that went down for anything else goes on with harmless things and stops short of these.
@@ -280,7 +280,28 @@ crates, not the map.
 | 4 The Choir | Cinder Ridge, under the mast | spores (filter mask) | 4 clues, Vale, the Warden, the way out |
 
 **Animals:** shore crab (food, slow), hare (snare, flees), deer (hide, flees), **boar (dangerous:** 60 health, 16 damage, charges if
-within 5 m or hurt).
+within 5 m or hurt). Numbers in `src/data/animals.ts`:
+
+| Animal | Where, how many | Comes back after | Health | Runs at | Gives |
+|---|---|---|---|---|---|
+| Shore crab | Wreck Coast near the water, 14 | 1 day | 12 | 1.7 m/s | 1 raw meat |
+| Hare | Pinewood, 8 | 1 day | 10 | 7.8 m/s | 2 raw meat, like a snare |
+| Deer | Pinewood, 6 | 1.5 days | 50 | 7.4 m/s, 4.3 with less than half its health | 2 hide, 2 raw meat |
+| Boar | Drowned Fen, 4 | 2 days | 60 | 5.4 m/s, charges at 9 | 2 hide, 3 raw meat |
+
+- **They look and listen.** A deer notices somebody who runs at 14 m, walks at 10, walks quietly at 5 and stands still at 3, and from behind at 60%
+  of that. First it lifts its head and stares; it bolts if the player goes on, or comes within 4 m. Hares are a little less wary. A loud noise nearby
+  makes them all run, a faint one makes them look up.
+- **Hunting:** stop when it looks up, go on when it feeds. Damage to one that noticed nothing counts 1.5 times. An arrow kills a hare. It takes a deer below half its
+  health, and then it limps, slower than the player runs. Snares catch hares without any of this.
+- **They run from the Kept** (a deer at 9 m, and stares at one from 14), and take others of their kind with them. This is a warning that the player can read: animals feed
+  audibly and fall silent when something is there; those that run from a Kept give a barking alarm with an amber mark, those that run from the player only patter away.
+  While they only stare at a Kept they notice the player as at any other time, and look at whoever is nearer.
+- **The boar** stares at whoever comes near and grunts. Within 5 m, or once hurt, it stands still, lowers its head, scrapes and glows for 0.8 s with a snort and a red mark or a lit Dodge
+  button. It turns with the player for the first half of that only, then runs 8.5 m in a straight line. After that it stands and pants for 1.05 s, 1.8 s if it ran into
+  something: that is the time to hit it (damage as for the Kept). It lets go of somebody who runs after a hit, and never damages what is built.
+  On whom it cannot reach (behind walls, up on a ledge) it gives up within about 2 s, runs off, and leaves them alone for 20 s, unless they hurt it or come to where it can charge at them.
+- **New ones** never come within 30 m of the player or 9 m of anything built, in water, or where they could not leave.
 
 **Weather:** clear 60%, rain 25%, fog 15%, lasting 90–240 s. The Fen has twice the fog. Rain puts out torches held in the open
 after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m.

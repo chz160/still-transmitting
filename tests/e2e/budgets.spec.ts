@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { ANIMAL_KINDS, LIVES, type AnimalKind } from '../../src/data/animals.ts';
 import { REGION_IDS, REGIONS } from '../../src/data/regions.ts';
 import { STRUCTURE_IDS } from '../../src/data/structures.ts';
 import type { Target } from '../../src/sim/systems/context.ts';
-import type { Kept } from '../../src/sim/types.ts';
+import type { Animal, Kept } from '../../src/sim/types.ts';
 import { LEVELS } from '../../src/render/quality.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
@@ -14,6 +15,12 @@ const MB = 2 ** 20;
 test.use({ deviceScaleFactor: 3 });
 
 declare const window: Window & TestWindow;
+
+/** Everything that lives in one region. */
+const livesIn = (region: number) => ANIMAL_KINDS.flatMap((k) => (LIVES[k].region === REGION_IDS[region] ? new Array<AnimalKind>(LIVES[k].n).fill(k) : []));
+const HERDS = REGION_IDS.map((_, i) => livesIn(i));
+/** Of the region with the most animals. They also stand where a region has none of its own, because one that runs away does not look at borders. */
+const BUSIEST = HERDS.reduce((a, b) => (b.length > a.length ? b : a));
 
 async function start(page: Page): Promise<void> {
   await countGl(page, false);
@@ -28,11 +35,11 @@ async function start(page: Page): Promise<void> {
 
 /**
  * Finds the heaviest view on the map at the highest quality, looking from every second tile in all four directions, then adds the most that
- * play can put into it: a base of sixty pieces, a whole raid close by, a fight, falling trees, flying arrows, loot and as many particles as fit.
+ * play can put into it: a base of sixty pieces, a whole raid close by, every animal of the region, a fight, falling trees, flying arrows, loot and as many particles as fit.
  * The island is looked over one region at a time, with wider steps.
  */
 async function worstScene(page: Page, step = 2, region = -1) {
-  return page.evaluate(({ step, region, kinds }) => {
+  return page.evaluate(({ step, region, kinds, herd }) => {
     const { sim, engine } = window.__game;
     const gl = window.__gl;
     const p = sim.state.player;
@@ -79,6 +86,15 @@ async function worstScene(page: Page, step = 2, region = -1) {
       const y = p.y + Math.sin(a) * 3;
       return { ...model, id: 900 + i, type, mode: modes[i]!, t: 0.3, x, y, prevX: x, prevY: y, facing: a + Math.PI };
     });
+    // Animals would never stay among them. If they did, this is what they would cost.
+    sim.state.animals = herd.map((kind, i): Animal => {
+      const a = (i / herd.length) * Math.PI * 2 + 0.2;
+      const at = { x: p.x + Math.cos(a) * 3.6, y: p.y + Math.sin(a) * 3.6 };
+      return {
+        id: 700 + i, area: area.id, ...at, prevX: at.x, prevY: at.y, facing: a, vx: 0, vy: 0, kind, hp: 1, mode: 'flee', t: 0.3, until: 9, home: at, from: null, fright: 'kept', way: null, steer: 0, stuck: 0,
+        nerve: 0, angry: 0, spares: 0, struck: false,
+      };
+    });
     // A base of sixty pieces after a raid: every kind in several states, all of it close enough to be drawn.
     sim.state.structures = Array.from({ length: 60 }, (_, i) => {
       const kind = kinds[i % 5 < 2 ? 2 + (i % 2) : i % kinds.length]!;
@@ -94,7 +110,7 @@ async function worstScene(page: Page, step = 2, region = -1) {
     // frames, and painting one can take a second on a busy machine.
     const paint = engine.renderer.render;
     engine.renderer.render = () => {};
-    for (const k of sim.state.kept) {
+    for (const k of [...sim.state.kept, ...sim.state.animals]) {
       for (let i = 1; i < 160; i++) {
         engine.render(1, 10, null);
         if (engine.shows(k.id)) break;
@@ -131,8 +147,9 @@ async function worstScene(page: Page, step = 2, region = -1) {
     // Every piece casts a shadow except the unfinished ones, of which there are five.
     const { batches, worn } = engine.structures as unknown as { batches: Map<number, { n: number }>; worn: { geometry: { index: { count: number } } } };
     const raid = sim.state.kept.filter((k) => engine.shows(k.id)).length;
-    return { views, best, raid, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3 };
-  }, { step, region, kinds: STRUCTURE_IDS });
+    const animals = sim.state.animals.filter((k) => engine.shows(k.id)).length;
+    return { views, best, raid, animals, herd: herd.length, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3 };
+  }, { step, region, kinds: STRUCTURE_IDS, herd: HERDS[region]?.length ? HERDS[region] : BUSIEST });
 }
 
 /** Canvas memory from what the browser says it gave us, plus everything counted at the WebGL calls. */
@@ -159,6 +176,7 @@ test('the heaviest scene stays inside the triangle budget', async ({ page }) => 
   expect(s.worn).toBeGreaterThan(5000);
   expect(s.ring).toBeGreaterThan(1000);
   expect(s.raid).toBe(7);
+  expect(s.animals).toBe(14);
   expect(s.triangles).toBeGreaterThan(s.best.triangles);
   // The readout must tell the truth.
   expect(s.stats.triangles).toBe(s.triangles);
@@ -171,6 +189,7 @@ test('the heaviest scene stays inside the draw call budget', async ({ page }) =>
   console.log(`${s.calls} draw calls`);
   expect(s.stats.calls).toBe(s.calls);
   expect(s.raid).toBe(7);
+  expect(s.animals).toBe(14);
   expect(s.calls).toBeGreaterThan(50);
   expect(s.calls).toBeLessThanOrEqual(budgets.drawCalls);
 });
@@ -179,7 +198,7 @@ test.describe('on the island', () => {
   test.use(ON_ISLAND);
 
   for (const region of REGION_IDS) {
-    test(`the heaviest view of ${REGIONS[region].name}, with a base and a raid in it, stays inside the budgets`, async ({ page }) => {
+    test(`the heaviest view of ${REGIONS[region].name}, with a base, a raid and its animals in it, stays inside the budgets`, async ({ page }) => {
       test.setTimeout(180_000);
       await start(page);
       // Somebody to copy the raid from
@@ -193,8 +212,10 @@ test.describe('on the island', () => {
         return sim.state.kept.length;
       })).toBeGreaterThan(0);
       const s = await worstScene(page, 5, REGION_IDS.indexOf(region));
-      console.log(`${region}: ${s.views} views; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} and ${s.calls} draw calls with a raid on a base of ${s.pieces + 5}`);
+      console.log(`${region}: ${s.views} views; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} and ${s.calls} draw calls with a raid and ${s.animals} animals on a base of ${s.pieces + 5}`);
       expect(s.raid).toBe(7);
+      expect(s.animals).toBe(s.herd);
+      expect(s.herd).toBeGreaterThanOrEqual(4);
       expect(s.pieces).toBe(55);
       expect(s.worn).toBeGreaterThan(5000);
       expect(s.views).toBeGreaterThan(300);
@@ -229,7 +250,7 @@ test('texture memory stays inside the budget at every quality level', async ({ p
   expect(used.slice(4)).toEqual([used[2], used[1], used[0]]);
 });
 
-test('texture memory does not grow as the Kept come and go', async ({ page }) => {
+test('texture memory does not grow as the Kept and animals come and go', async ({ page }) => {
   await start(page);
   const [before, after] = await page.evaluate(() => {
     const { sim, engine } = window.__game;
@@ -239,9 +260,15 @@ test('texture memory does not grow as the Kept come and go', async ({ page }) =>
     const first = window.__gl.bytes();
     for (let n = 0; n < 5; n++) {
       sim.state.kept = [0, 1, 2].map((i) => ({ ...model, id: 100 + n * 3 + i }));
+      const { x, y } = sim.state.player;
+      sim.state.animals = (['crab', 'hare', 'deer', 'boar'] as const).map((kind, i): Animal => ({
+        id: 200 + n * 4 + i, area: model.area, x: x + i, y: y + 1, prevX: x + i, prevY: y + 1, facing: 0, vx: 0, vy: 0, kind, hp: 1, mode: 'feed', t: 0, until: 9, home: { x, y }, from: null, fright: 'player',
+        way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, spares: 0, struck: false,
+      }));
       engine.render(1, 0.03, null);
     }
     sim.state.kept = [];
+    sim.state.animals = [];
     engine.render(1, 0.03, null);
     return [first, window.__gl.bytes()];
   });

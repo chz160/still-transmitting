@@ -17,11 +17,13 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
   open, and before a raid a hum and a green glow on the side that they will come from. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
   A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against five.
+- Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
+  back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
-  puts the materials in and repairs. The outline gives way to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
+  puts the materials in and repairs. The outline gives way to a boar that charges and to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
   as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
   keep them out, and walls stop feet, sight, blows and arrows.
 - Sleep: from dusk on, the button at a finished shelter lets the night pass, and a page tells the news of it.
@@ -32,9 +34,12 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
   covers on the screen has its mark. By day a Watcher at its post can be seen nearly all the time, also in the thick of the Pinewood.
+- After one visit the game starts and plays without a connection, and it can be put on the home screen. A new version comes in in the background and is there at the next start;
+  the running game never changes. So **after a deploy the first start still shows the old version**, and the pause page says when the new one is ready.
+  Browsers without full screen show the way to the home screen on the title page.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach:** what needs hide or meat (until #26). Which piece a raid goes for first, and repairs
+**In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
 during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## What comes next
@@ -45,8 +50,9 @@ The automated player (#16).
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
-- Birds are heard and marked, but only a few specks are seen when they fly up. Animals that fall silent come with #26 (`hushed` in `src/sim/systems/attention.ts`).
+- Birds are heard and marked, but only a few specks are seen when they fly up.
 - The sounds of attention are first versions. #20 goes over all sounds.
+- Playing without a connection and installing have only been tried in Chromium on a computer.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
@@ -57,6 +63,12 @@ The automated player (#16).
 - Did you see footprints, flags or an open box without looking for them? Did you mind what was taken?
 - The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?
 - Nobody has listened to these yet: birds, a twig, radio clicks, two notes, knocks and the hum. Can the hum be heard on the phone's speaker?
+- Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
+- The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
+  Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
+- The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
+- When deer or hares ran from something that was not you, did you take it as a warning? Are the marks with a paw clear: green for harmless, amber for take care?
+- Are Watchers in the Pinewood easy enough to notice by day?
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
 - Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
 - Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?
@@ -80,6 +92,12 @@ The automated player (#16).
 - With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
   health. Is that a fair price, or should it fail more often?
 - After a phone call, or closing the browser and coming back: is everything as you left it?
+- Please open the game twice after a new version: the first start still has the old one.
+- On the home screen (Android: "Install" or "Add to Home screen" in the browser's menu; iPhone: Share, then "Add to Home Screen"): does it start sideways and in full screen, is the icon
+  clear and not cut off, and is there sound after the first tap, also after a call or another app?
+- In flight mode: does the game start from the home screen and from the browser, and is the saved game there?
+- On an iPhone, if one is at hand: do the words of the card on the title page match what Safari shows? Does everything fit between Safari's bars? Does a game begun in
+  Safari really not come along to the home screen?
 - Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance?
 
 ## How to work here
@@ -88,3 +106,4 @@ The automated player (#16).
 - Browser tests must pass at about one frame a second: hold and step frames (`tests/helpers/page.ts`) rather than wait for real time.
 - The built site is embedded in the Worker (`scripts/embed-site.mjs`), because uploading static assets failed from the build environment.
 - After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`.
+- `tests/e2e/offline.spec.ts` always tests the build in `dist` on a server of its own, also when `BASE_URL` is set.

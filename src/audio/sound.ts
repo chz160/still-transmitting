@@ -208,6 +208,41 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('square', 165, 340, 0.8, 0.07, 0.1, 0.5);
     v.noise('bandpass', 700, 2600, 3, 0.7, 0.3, 0.2, 0.5);
   },
+  /** An animal at its food: a few soft nibbles. */
+  forage: (v) => {
+    for (const at of [0, 0.13, 0.3, 0.41]) v.noise('bandpass', 1500, 2300, 1.6, 0.06, 0.24, at, 0.012);
+  },
+  /** Small feet that get away as fast as they can. */
+  patter: (v) => {
+    for (let i = 0; i < 7; i++) {
+      v.tone('sine', 170, 90, 0.04, 0.22, i * 0.085);
+      v.noise('lowpass', 900, 400, 0.8, 0.04, 0.24, i * 0.085);
+    }
+  },
+  /** A short bark, three times: something is out there, and it is not the player. */
+  alarm: (v) => {
+    for (const at of [0, 0.24, 0.48]) {
+      v.tone('triangle', 620, 330, 0.12, 0.34, at, 0.008);
+      v.noise('bandpass', 1300, 800, 2, 0.09, 0.22, at);
+    }
+  },
+  /** Low and from the chest, twice. */
+  grunt: (v) => {
+    for (const at of [0, 0.26]) {
+      v.tone('sawtooth', 92, 66, 0.15, 0.26, at, 0.02);
+      v.noise('lowpass', 420, 240, 1.2, 0.14, 0.34, at, 0.02);
+    }
+  },
+  /** Air blown out hard, and a hoof that scrapes the ground three times. Rises like everything that says "dodge". */
+  snort: (v) => {
+    v.noise('bandpass', 700, 1500, 1.8, 0.2, 0.6, 0, 0.03);
+    v.tone('sawtooth', 95, 230, 0.55, 0.24, 0, 0.08);
+    for (const at of [0.2, 0.42, 0.62]) v.noise('lowpass', 1300, 500, 0.9, 0.1, 0.42, at, 0.02);
+  },
+  gallop: (v) => {
+    for (let i = 0; i < 6; i++) v.tone('sine', 130, 48, 0.08, i % 3 === 2 ? 0.35 : 0.6, Math.floor(i / 3) * 0.3 + (i % 3) * 0.085);
+    v.noise('lowpass', 700, 260, 0.8, 0.5, 0.3, 0, 0.06);
+  },
   shoot: (v) => {
     v.tone('triangle', 340, 120, 0.12, 0.35);
     v.noise('highpass', 1800, 4200, 0.8, 0.12, 0.2);

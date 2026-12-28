@@ -5,7 +5,8 @@ import { TIME } from '../../data/light.ts';
 import { KEPT_AI, TICK_RATE } from '../../data/tuning.ts';
 import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
-import type { Kept, Night, Structure } from '../types.ts';
+import type { Animal, Kept, Night, Structure } from '../types.ts';
+import { isAngryMode, passNight } from './animals.ts';
 import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether } from './keptArrive.ts';
 import { circle } from './keptBrain.ts';
@@ -20,8 +21,8 @@ export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
   const { attention: { raid }, player: p } = sim.state;
   // Nobody sleeps while they are at the walls.
   if (raid?.group && !raid.over && sim.state.kept.some((k) => k.group === raid.group && k.mode !== 'down')) return 'enemyNear';
-  const near = (k: Kept) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
-  return sim.state.kept.some(near) ? 'enemyNear' : null;
+  const near = (k: Kept | Animal) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
+  return sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an)) ? 'enemyNear' : null;
 }
 
 /** How interested the Kept are now. Where nobody comes by themselves, nobody comes to a sleeper either. After a raid has been beaten the night is quiet. */
@@ -75,6 +76,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   s.kept = s.kept.filter((k) => k.area !== p.area);
   for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
   s.arrows = s.arrows.filter((a) => a.area !== p.area);
+  passNight(sim);
   Object.assign(p, { vx: 0, vy: 0, noise: 0, wants: null });
 
   const enough = p.hp - Math.min(SLEEP.pain, p.hp / 2);

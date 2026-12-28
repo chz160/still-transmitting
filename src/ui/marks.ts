@@ -14,13 +14,15 @@ const FIGURE = { left: 15, top: 46, right: 15, bottom: 26 };
 /** How far aside a mark goes, in radians and in steps of so much, if messages push it in as far as the figure. It still points the right way. */
 const ASIDE = { most: 1.3, step: 0.025 };
 
-const URGENCY: Record<MarkLook, number> = { bird: -1, sign: 0, call: 1, threat: 2 };
+const URGENCY: Record<MarkLook, number> = { bird: 0, beast: 1, sign: 2, alarm: 3, call: 4, threat: 5 };
 
 interface Mark {
   el: HTMLElement;
   look: MarkLook;
   right: number;
   up: number;
+  /** When it began, and when it is gone. It fades in between. */
+  since: number;
   until: number;
   x: number;
   y: number;
@@ -45,33 +47,34 @@ export class Marks {
 
   /** Points from the middle of the screen in a direction, given as right and up. */
   add(right: number, up: number, look: MarkLook, ms: number = MARKS[look].ms): void {
-    const { size } = MARKS[look];
+    const el = document.createElement('i');
     const now = performance.now();
-    let until = now + ms;
-    const taken = this.taken();
-    const at = this.place(right, up, size, taken);
-    let shown = look;
-    // Two on top of each other are one, and it keeps the more urgent look and the later end.
-    this.live = this.live.filter((m) => {
-      if (Math.hypot(m.x - at.x, m.y - at.y) >= (MARKS[m.look].size + size) / 2) return true;
-      if (URGENCY[m.look] > URGENCY[shown]) shown = m.look;
-      until = Math.max(until, m.until);
-      m.el.remove();
-      return false;
-    });
-    while (this.live.length >= MOST_MARKS) {
-      const least = this.live.reduce((a, b) => (URGENCY[b.look] < URGENCY[a.look] ? b : a));
+    this.settleIn({ el, look, right, up, since: now, until: now + ms, x: 0, y: 0 }, this.taken());
+    while (this.live.length > MOST_MARKS) {
+      // The new one is the last of them, and stays whatever it is.
+      const least = this.live.slice(0, -1).reduce((a, b) => (URGENCY[b.look] < URGENCY[a.look] ? b : a));
       least.el.remove();
       this.live.splice(this.live.indexOf(least), 1);
     }
-    const el = document.createElement('i');
-    el.dataset.look = shown;
-    el.style.setProperty('--size', `${MARKS[shown].size}px`);
-    el.style.setProperty('--ms', `${until - now}ms`);
-    const m: Mark = { el, look: shown, right, up, until, ...at };
-    this.live.push(m);
-    this.put(m, shown === look ? at : this.place(right, up, MARKS[shown].size, taken));
     this.layer.append(el);
+  }
+
+  /** Finds a place for a mark. Two on top of each other are one: the later one stays, takes on the look and the direction of a more urgent one, and lasts as long as either. */
+  private settleIn(m: Mark, taken: Box[]): void {
+    for (;;) {
+      const at = this.place(m.right, m.up, MARKS[m.look].size, taken);
+      const under = this.live.find((o) => Math.hypot(o.x - at.x, o.y - at.y) < (MARKS[o.look].size + MARKS[m.look].size) / 2);
+      if (!under) {
+        this.put(m, at);
+        break;
+      }
+      under.el.remove();
+      this.live.splice(this.live.indexOf(under), 1);
+      m.until = Math.max(m.until, under.until);
+      // It may be larger now or point elsewhere, and need another place.
+      if (URGENCY[under.look] > URGENCY[m.look]) Object.assign(m, { look: under.look, right: under.right, up: under.up });
+    }
+    this.live.push(m);
   }
 
   update(): void {
@@ -93,11 +96,17 @@ export class Marks {
 
   private settle(): void {
     const taken = this.taken();
-    for (const m of this.live) this.put(m, this.place(m.right, m.up, MARKS[m.look].size, taken));
+    const all = this.live;
+    this.live = [];
+    // Making room can bring two of them together.
+    for (const m of all) this.settleIn(m, taken);
   }
 
   private put(m: Mark, { x, y }: { x: number; y: number }): void {
     Object.assign(m, { x, y });
+    m.el.dataset.look = m.look;
+    m.el.style.setProperty('--size', `${MARKS[m.look].size}px`);
+    m.el.style.setProperty('--ms', `${m.until - m.since}ms`);
     m.el.style.left = `${x}px`;
     m.el.style.top = `${y}px`;
     m.el.style.setProperty('--turn', `${Math.atan2(-m.up * SQUASH, m.right)}rad`);

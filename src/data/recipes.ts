@@ -55,14 +55,11 @@ export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
 export const STATION_REACH = 3;
 
 /**
- * Where things will come from that no node, water or recipe gives yet, with the GitHub issue that brings the source. The entry goes when the
- * source is there. A test fails if an item has neither, or both, but it only knows those three kinds of source: whoever adds another kind, such as
- * animals or caves, adds it to `given` in tests/sim/crafting.test.ts as well.
+ * Where things will come from that no node, animal, water or recipe gives yet, with the GitHub issue that brings the source. The entry goes when the
+ * source is there. A test fails if an item has neither, or both, but it only knows those four kinds of source: whoever adds another kind, such as
+ * caves, adds it to `given` in tests/sim/crafting.test.ts as well.
  */
 export const AWAITED: Partial<Record<ItemId, { from: string; issue: number }>> = {
-  // A snare gives a little already, but only to someone who can wait for days.
-  rawMeat: { from: 'crabs, hares, deer and boars', issue: 26 },
-  hide: { from: 'deer and boars', issue: 26 },
   machete: { from: 'the Tidewell', issue: 24 },
   lantern: { from: 'the Tidewell', issue: 24 },
   steelPick: { from: 'the Rootcellar', issue: 25 },

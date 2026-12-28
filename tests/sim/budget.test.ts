@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
+import { ANIMAL_KINDS, LIVES, type AnimalKind } from '../../src/data/animals.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
+import { REGION_IDS } from '../../src/data/regions.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, seal } from '../../src/sim/save.ts';
+import { populate, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { sees } from '../../src/sim/systems/light.ts';
@@ -22,6 +26,9 @@ const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<
 
 /** GAME_DESIGN section 5: a raid is at most seven, with Breakers. */
 const RAID: KeptType[] = ['breaker', 'breaker', 'caller', 'watcher', 'watcher', 'watcher', 'watcher'];
+
+/** Everything that lives in the region with the most animals, all in one place. */
+const HERD: AnimalKind[] = REGION_IDS.map((r) => ANIMAL_KINDS.flatMap((k) => (LIVES[k].region === r ? new Array<AnimalKind>(LIVES[k].n).fill(k) : []))).reduce((a, b) => (b.length > a.length ? b : a));
 
 const TICKS = 4000;
 const RUNS = 3;
@@ -108,18 +115,26 @@ it.each(['wood', 'base', 'Pinewood'])('finds out who of a full raid can be seen 
   // Noon, because at night the distance alone answers for most of them.
   s.tick = 150 * 30;
   for (const type of RAID) spawnKept(sim, type, 0, 0);
+  // And the animals of the region, which are asked about in the same way.
+  if (where === 'Pinewood') for (const kind of HERD) spawnAnimal(sim, kind, 0, 0);
   const times = new Array<number>(TICKS).fill(Infinity);
   let hidden = 0;
   for (let run = 0; run < RUNS; run++) {
     const signs = new Signs();
+    const small = new AnimalSigns();
     for (let i = 0; i < TICKS; i++) {
       s.kept.forEach((k, n) => {
         const a = n * 0.9 + i * 0.01;
         Object.assign(k, { prevX: k.x, prevY: k.y, x: s.player.x + Math.cos(a) * far, y: s.player.y + Math.sin(a) * far });
       });
+      s.animals.forEach((an, n) => Object.assign(an, { x: s.player.x + Math.cos(n * 0.45 - i * 0.007) * 11, y: s.player.y + Math.sin(n * 0.45 - i * 0.007) * 11 }));
       const t = performance.now();
       signs.step(sim, () => {});
-      for (let frame = 0; frame < 2; frame++) for (const k of s.kept) if (!sees(sim, k)) hidden++;
+      small.step(sim);
+      for (let frame = 0; frame < 2; frame++) {
+        for (const k of s.kept) if (!sees(sim, k)) hidden++;
+        for (const an of s.animals) sees(sim, an);
+      }
       times[i] = Math.min(times[i]!, performance.now() - t);
     }
   }
@@ -127,7 +142,7 @@ it.each(['wood', 'base', 'Pinewood'])('finds out who of a full raid can be seen 
   const mean = times.reduce((a, b) => a + b, 0) / TICKS;
   const p99 = times[Math.floor(TICKS * 0.99)]!;
   const share = hidden / (RUNS * TICKS * 2 * RAID.length);
-  console.log(`sight in a ${where}: mean ${mean.toFixed(3)} ms, p99 ${p99.toFixed(3)} ms a tick for ${RAID.length}, ${(share * 100).toFixed(0)}% of them hidden`);
+  console.log(`sight in a ${where}: mean ${mean.toFixed(3)} ms, p99 ${p99.toFixed(3)} ms a tick for ${RAID.length} and ${s.animals.length} animals, ${(share * 100).toFixed(0)}% of them hidden`);
   expect(share).toBeGreaterThan(0.3);
   expect(mean).toBeLessThan(budgets.simTickMeanMs * SIGHT_SHARE);
   expect(p99).toBeLessThan(budgets.simTickP99Ms * SIGHT_SHARE);
@@ -138,12 +153,14 @@ const GROUNDS = { test: { x: 23, y: 14, west: 8.5 }, island: { x: 72, y: 110, we
 
 it.each([
   ['test', 'shut'], ['test', 'broken open'], ['island', 'shut'], ['island', 'broken open'], ['island', 'changing all the time'],
-] as const)('keeps simulation time per tick inside the budget in a raid on a base of sixty pieces on the %s map that is %s', (map, how) => {
+] as const)('keeps simulation time per tick inside the budget in a raid on a base of sixty pieces on the %s map that is %s, among animals', (map, how) => {
   let fighting = 0;
   let pieces = 0;
   let inside = 0;
   let blows = 0;
   let changes = 0;
+  let running = 0;
+  let animals = 0;
   const { x: X, y: Y, west } = GROUNDS[map];
   measure(`raid on a base on the ${map} map, ${how}`, () => {
     const sim = newGame({ seed: 3, peaceful: true, area: map });
@@ -158,9 +175,21 @@ it.each([
     const gap = base.filter((b) => b.y === Y + 6 && (b.x === X + 4 || b.x === X + 5));
     if (how === 'broken open') for (const b of gap) hurtStructure(sim, b, 999);
     const next = scriptedInputs(3);
+    // Those of the whole island where they live, and those of the busiest region all around the base.
+    if (map === 'island') populate(sim);
+    const herd = HERD.map((kind) => spawnAnimal(sim, kind, X, Y));
+    animals = s.animals.length;
     let n = 0;
     const each = () => {
       p.hp = 100;
+      // They would be gone at the first blow, so they are put back again and again, one at a time.
+      const an = herd[s.tick % herd.length]!;
+      if (s.tick < herd.length || an.mode === 'feed' || Math.hypot(an.x - X, an.y - Y) > 18) {
+        // Close to somebody who frightens them, so that they have a way to look for.
+        const [a, by] = [s.tick * 2.4, s.kept[s.tick % 7] ?? p];
+        Object.assign(an, { x: by.x + Math.cos(a) * 4, y: by.y + Math.sin(a) * 4, hp: 1e6, mode: 'feed', way: null });
+      }
+      running += herd.filter((o) => o.mode === 'flee').length;
       if (s.kept.some((k) => k.mode === 'charge' || k.mode === 'strike')) fighting++;
       blows += sim.events.filter((e) => e.type === 'pieceHit').length;
       // The Breakers would be inside before long.
@@ -185,6 +214,9 @@ it.each([
   console.log(`base of ${pieces}: attacks under way in ${((100 * fighting) / (RUNS * TICKS)).toFixed(0)}% of ticks`);
   console.log(`${(inside / RUNS / TICKS).toFixed(2)} of them inside on average`);
   console.log(`${blows / RUNS} blows against the base`);
+  console.log(`${(running / RUNS / TICKS).toFixed(1)} of ${HERD.length} animals nearby running at a time, of ${animals} in all`);
+  expect(HERD.length).toBeGreaterThanOrEqual(14);
+  expect(running).toBeGreaterThan(RUNS * TICKS * 3);
   expect(pieces).toBeGreaterThanOrEqual(60);
   expect(blows).toBeGreaterThan(RUNS * 20);
   if (how === 'shut') expect(inside).toBe(0);
@@ -244,6 +276,13 @@ it.each(['test', 'island'] as const)('keeps the save inside the budget when ever
       id: sim.id(), kind, area: map, x: 12 + (i % 12) * 2, y: 14 + Math.floor(i / 12) * 3, rot: 1, put: { ...STRUCTURES[kind].cost }, done: true, hp: 33.333333333, solid: true,
       burns: 123456, box: Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 })), hung: [123456, 123456, 123456], water: 3.123456789, since: 123456, next: 123456, ready: 123456,
     });
+  }
+  // Every animal there is, each running for its life, and as many that are to come back.
+  for (const kind of ANIMAL_KINDS) {
+    for (let i = 0; i < LIVES[kind].n; i++) {
+      Object.assign(spawnAnimal(sim, kind, 28.123456789, 30.123456789), { from: { x: 28.123456789, y: 30.123456789 }, way: 0.123456789 });
+      sim.state.gone.push({ kind, back: 123456 });
+    }
   }
   sim.base.refresh();
   for (let i = 0; i < 30; i++) sim.step(idleInput());

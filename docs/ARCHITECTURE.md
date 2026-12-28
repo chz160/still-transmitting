@@ -38,7 +38,7 @@ bot ───────────────┘                            
   ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
 - **Sight** (`sees` in `systems/light.ts`): the one answer to whether the player sees somebody at a point: enough light, or near enough (`inSight`),
   and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge, the marks and the outline that makes room
-  for a fight (`hardPressed`) all ask it, so none gives away what another hides. Animals (#26) need nothing but a position. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
+  for a fight (`hardPressed`) all ask it, so none gives away what another hides. Animals need nothing but a position, and an angry boar makes room as well. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
   Only the picture softens the answer: `ActorView.show` bridges short gaps and fades, and `engine.shows(id)` says what it came to.
   Walls, gates and roofs take part through `sim.base.tall` and `sim.base.pinched`, which arrows ask too. `seesPlace` (`systems/structures.ts`) is
   the same question about a place where a tall piece may stand, which hides its own middle: any side of it will do.
@@ -72,7 +72,7 @@ bot ───────────────┘                            
   `hardPressed` decides when it makes room for a fight: for one that is coming, and for one that is near and seen. `ui/tag.ts` has the words that stand next to the outline: a new `PlaceProblem` needs a text there. The
   outline is drawn by `render/ghost.ts` from `engine.outline`, over everything else and with its own light. None of this is in the save.
 - **Items without a source yet** are listed in `AWAITED` (`data/recipes.ts`) with the issue that brings one. A test fails if an item has neither or both.
-  It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
+  It knows nodes, animals, water and recipes. A new kind of source (caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
 - **Structures** (`systems/structures.ts`, numbers in `data/structures.ts`) are plain records in `state.structures`; whatever runs in them is kept as ticks, so
@@ -92,6 +92,11 @@ bot ───────────────┘                            
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
+- **Animals** (`systems/animals.ts`, numbers in `data/animals.ts`) are plain records in `state.animals`, and those that are to come back wait in `state.gone`. Only
+  those within 38 m of the player do anything. They need no routes, because nobody has to get anywhere, only away: `pickWay` tries sixteen directions. Their modes have the names
+  of the Kept's where they mean the same (`strike`, `recover`, `down`), so aiming, the lit buttons and the health bar work for a `Foe` (`systems/foes.ts`), whichever it is. `incoming`
+  there is the one answer to whether something is about to hit the player and which way a dodge goes. `populate` has its own dice, and is not called for `peaceful` games and the test
+  map; tests put animals there with `spawnAnimal`. `audio/animalSigns.ts` finds the sounds of those that feed. The figures are in `render/models/animals.ts`, their poses in `render/animals.ts`.
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
   Hollows ask `hearFrom`; attention takes the place of the last loud one from the same list.
@@ -162,6 +167,28 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
   the browser refuses a picture from the start. Never keep a reference to either.
 
+## Without a connection
+
+`src/platform/sw.js` is the service worker, `scripts/build-sw.mjs` writes it to `dist/sw.js` with the list of built files at the end of every build, and
+`src/platform/offline.ts` is the page's side.
+
+- **A version is stored whole or not at all.** Every file has its hash in the list, so a server that still answers with files of the version before cannot mix the
+  two. If one file fails, or the phone is full, the browser drops the new worker, and the old one goes on. The next start tries again. For the same reason nothing between
+  the Worker and the phone may change a file, such as a setting at Cloudflare that adds a script to pages: no version would ever be stored.
+- **The next start has the new version, the running game never changes.** A new worker takes over at once, but that means nothing to an open page: it has loaded
+  everything already, and what it might still ask for has a hash in its name. `sw.js` finds such a file also among those of older versions, which stay until a page of the
+  new one has started and no other page is open. So whatever the game loads later has to go through Vite into `/assets`, not into `public`.
+- **A start always shows what is on the phone.** Whoever opens the game after a deploy still sees the old version once, while the new one comes in. The pause page says when it is there.
+- `/api/` and everything else that is not a built file goes past the worker.
+- **Without service workers**, or if any step fails, the game plays online and says nothing.
+- **Tests:** Playwright blocks service workers, so that no test gets the files of another build. `tests/e2e/offline.spec.ts` allows them and has a server of its own
+  (`tests/helpers/site.ts`, which runs `worker/site.ts`) that can publish a second version, refuse, and break off in the middle.
+  To ask whether the worker has a file, use `fetch(…, { cache: 'reload' })`: the browser keeps everything under `/assets` itself as well, and would answer in its place.
+- To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
+
+The icons are drawn by `npx tsx scripts/draw-icons.ts`. The card about the home screen (`ui/homeGuide.ts`) stands on the title page if the page cannot ask for full screen
+(`canFullscreen`) and is not running from the home screen (`isInstalled`).
+
 ## Saves
 
 `src/sim/save.ts` knows what a save looks like, `src/platform/saves.ts` gets it onto the phone and back, `main.ts` says when.
@@ -185,7 +212,7 @@ New saves count on from that number, so they stay the latest once the database w
 **When saving fails.** `Saves.trouble` says why. `Game.sayTrouble` compares it in every frame with what the player has been told, and says it wherever they are: in play,
 on the pause page or on the page after sleep. In play the message goes by, and a small sign stays in the corner for as long as it is true. A failed save is known only later, so do not decide what to show at the moment of saving.
 
-**Opening** migrates, checks that everything named in the state exists, fits it to the map if the map has changed since (`fitToMap`), and tries one step on a
+**Opening** migrates, checks that everything named in the state exists, fits it to the map if the map has changed since (`fitToMap`; the animals then come again elsewhere, one by one), and tries one step on a
 copy. A save from a newer version is left alone. A game goes on exactly like one that was never closed: `tests/sim/saves.test.ts` compares the two.
 
 ### If you change the shape of the state

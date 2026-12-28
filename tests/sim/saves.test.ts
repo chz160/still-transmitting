@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ANIMAL_KINDS, ARRIVAL, LIVES } from '../../src/data/animals.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
@@ -76,12 +77,27 @@ describe('older versions', () => {
     expect(state.structures).toEqual(old.structures);
     expect(state.nodes).toEqual(old.nodes);
     expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
-    expect([state.attention, state.traces]).toEqual(v < 4 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
+    expect([state.attention, state.traces]).toEqual(v < 6 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);
     for (let i = 0; i < 900; i++) sim.step(next());
     expect(misfits(json<Shape>(`v${SAVE_VERSION}.shape.json`), cloneState(sim.state))).toEqual([]);
+  });
+
+  it('from before the animals get as many as a new game, one by one and out of sight, but none on the test map', () => {
+    expect(opened(seal(json<GameState>('v3.json'), 1, 'a', BUILD))).toMatchObject({ animals: [], gone: [] });
+    const sim = new Sim(opened(seal(json<GameState>('v3.island.json'), 1, 'a', BUILD)));
+    expect(sim.state.animals).toEqual([]);
+    for (let i = 0; sim.state.gone.length && i < 90 * 30; i++) {
+      const before = new Set(sim.state.animals.map((an) => an.id));
+      sim.state.player.hp = 100;
+      sim.step(idleInput());
+      const come = sim.state.animals.filter((an) => !before.has(an.id));
+      expect(come.length).toBeLessThan(2);
+      for (const an of come) expect(Math.hypot(an.x - sim.state.player.x, an.y - sim.state.player.y)).toBeGreaterThan(ARRIVAL.player - 1);
+    }
+    for (const kind of ANIMAL_KINDS) expect(sim.state.animals.filter((an) => an.kind === kind), kind).toHaveLength(LIVES[kind].n);
   });
 
   it('are not guessed at if there is no way from them', () => {
@@ -175,6 +191,15 @@ describe('a map that has changed since', () => {
     expect(seen(state.known.seen, 'another')).toEqual(state.known);
     expect(state.known.seen).toHaveLength(676);
     expect(seen('f'.repeat(700), 'another')).toEqual({ ...state.known, seen: '' });
+  });
+
+  it('sends the animals off to come again elsewhere, or they could stand in a rock, and none of them is lost or doubled', () => {
+    const { state } = richGame('work', 'island');
+    const dead = state.animals.filter((an) => an.mode === 'down').length;
+    expect(dead).toBe(1);
+    const next = opened({ ...other(seal(state, 5, 'a', BUILD)) });
+    expect(next.animals).toEqual([]);
+    expect(next.gone).toHaveLength(state.gone.length + state.animals.length - dead);
   });
 
   it('changes nothing at all if the map is the same', () => {

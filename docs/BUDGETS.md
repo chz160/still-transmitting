@@ -8,37 +8,43 @@
 | Draw calls per frame | 180 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
-| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base on both maps, and real raids at night on the island |
+| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base among animals on both maps, and real raids at night on the island |
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
-most triangles, and adds a base of sixty pieces, a raid of seven, a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
-screen in numbers (structures, animals) must be added to that scene.
+most triangles, and adds a base of sixty pieces, a raid of seven, all animals of the region (or 14, where it has none), a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
+screen in numbers (structures, creatures) must be added to that scene.
 
 **The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces,
-more footprints, flags and lids than there usually are, and a raid in the heaviest view:
+more footprints, flags and lids than there usually are, a raid and the animals in the heaviest view:
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 146,000 | 154 |
-| Pinewood | 174,000 | 133 |
-| Drowned Fen | 131,000 | 150 |
-| Pale Orchard | 154,000 | 147 |
-| Cinder Ridge | 138,000 | 143 |
+| Wreck Coast | 146,000 | 162 |
+| Pinewood | 178,000 | 147 |
+| Drowned Fen | 131,000 | 152 |
+| Pale Orchard | 153,000 | 155 |
+| Cinder Ridge | 138,000 | 151 |
+
+The heaviest scene on the test map has 166 draw calls. Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed,
-of which the map page takes under 1 KB, and 170 KB with 200 loose items, 60 pieces and a raid as well. Writing it out takes 1.2 ms in the middle on this kind of
+of which the map page takes under 1 KB, and 197 KB with 200 loose items, 60 pieces, a raid and all animals as well. Writing it out takes 1.2 ms in the middle on this kind of
 computer. The first save after the page is opened also takes the fingerprint of the map: 4 to 11 ms there, once, at the tap that starts the game.
 A night slept on the island is one tick of 15 to 40 ms there, with a raid and everything grown back at once, and the picture is black by then.
 
 **Sight and cover.** In the thickest part of the Pinewood it takes 0.08 ms a tick on the test machine to find out who of a raid can be seen, no more than in the wood of the
 test map (`tests/sim/budget.test.ts` allows 0.4 ms). Whether somebody is covered from the camera is asked only when something is heard, and takes 0.04 ms there and up to 0.03 ms beside a
 landmark. The blocks of all landmarks are kept for that, 0.8 MB.
+
+**Animals.** A raid on a base of 64 pieces with 14 animals close by, ten of them running at a time, takes 0.12 to 0.20 ms a tick on the test machine, and 1.1 ms in the slowest hundredth. The other 32 of
+the island stand still, at next to nothing.
+With 14 animals as well as a raid it takes 0.22 ms a tick to find out who can be seen.
 
 **A wall that stands or breaks** changes which patches of ground hang together, and all 43,000 tiles are numbered anew in the next tick that asks. That takes
 0.7 to 1 ms on the test machine (2.3 ms before it was made for a map of this size; the very first time, about 1 ms, is spent while loading). In a raid on a base of 64 pieces in the

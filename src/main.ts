@@ -1,14 +1,18 @@
 import './ui/style.css';
 import { Vector3 } from 'three';
 import { Omens } from './audio/omens.ts';
+import { AnimalSigns } from './audio/animalSigns.ts';
 import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
+import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
+import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
+import { HEAD_ROOM } from './render/animals.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
@@ -26,9 +30,10 @@ import { BeaconGlow } from './ui/beacon.ts';
 import { GatheringGlow } from './ui/gathering.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
+import { closeHomeGuide } from './ui/homeGuide.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
-import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
+import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
 
@@ -54,6 +59,9 @@ function startMap(): AreaId {
 }
 const MAP = startMap();
 const firstGame = () => newGame({ seed: randomWord(), area: MAP });
+
+/** The voices of animals, as a pitch. */
+const PITCH: Record<AnimalKind, number> = { crab: 1.8, hare: 1.4, deer: 1, boar: 0.6 };
 
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
@@ -100,6 +108,7 @@ class Game {
   readonly sound = new Sound();
   private signs = new Signs();
   private omens = new Omens();
+  private animalSigns = new AnimalSigns();
   private clock = new FixedClock();
   /** Games on the small map are kept apart, or a look at it would put an end to the one on the island. */
   readonly saves = new Saves(__BUILD__, MAP === 'island' ? NAME : `${NAME}/${MAP}`);
@@ -112,6 +121,8 @@ class Game {
   private unsaved = 0;
   /** What the player has been told about why the game is not being kept. */
   private said: Trouble | null = null;
+  /** The next start has a newer version. */
+  private renewed = false;
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
   private last = 0;
@@ -214,7 +225,7 @@ class Game {
   private showTitle(wait = false, note = ''): void {
     this.mode = 'title';
     this.hud.root.hidden = true;
-    this.pages.open('title', titlePage(wait, note), { play: () => this.play() });
+    this.pages.open('title', titlePage(wait, note), { play: () => this.play(), closeGuide: () => closeHomeGuide(this.pages.root) });
   }
 
   /** Looks for a game to go on with, and offers it. */
@@ -255,7 +266,13 @@ class Game {
 
   private showNewer(): void {
     this.leave();
-    this.pages.open('newer', newerPage(), { reload: () => location.reload(), unsaved: () => this.play() });
+    this.pages.open('newer', newerPage(), {
+      reload: () => {
+        this.pages.note('Getting the new version…');
+        void reloadNewest();
+      },
+      unsaved: () => this.play(),
+    });
   }
 
   /** Leaves the game. What is open then decides how it goes on. */
@@ -301,6 +318,12 @@ class Game {
     else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
     else return;
     this.said = trouble;
+  }
+
+  /** Changes nothing about the game that is open. */
+  onNewVersion(): void {
+    this.renewed = true;
+    if (this.pages.name === 'pause') this.pages.news(NEW_VERSION);
   }
 
   private lookForOthers(): void {
@@ -407,6 +430,7 @@ class Game {
       },
     });
     this.pages.note(note || (trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : ''));
+    if (this.renewed) this.pages.news(NEW_VERSION);
     this.said = trouble;
   }
 
@@ -500,6 +524,8 @@ class Game {
         const sign = this.signs.step(this.sim, this.brush);
         if (sign) this.playAt(sign.sound, sign.x, sign.y);
         this.hearOmens();
+        const beast = this.animalSigns.step(this.sim);
+        if (beast) this.playAt(beast.sound, beast.x, beast.y, 0.8, beast.rate);
       }
     }
     // The bag and a box change the game as well, and some stay in them for long.
@@ -511,8 +537,9 @@ class Game {
     if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
     this.sayTrouble();
     if (this.mode === 'playing') {
-      this.showFoe(dt);
+      // Before the marks, which make room for it in the same frame.
       if (this.banner.update(this.sim, dt)) this.hud.marks.stale = true;
+      this.showFoe(dt);
       this.showTag(target);
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt);
@@ -592,10 +619,10 @@ class Game {
     if (o.sound === 'flutter') this.engine.birds(o.x, o.y);
   }
 
-  /** Keeps the health bar of the last Kept that was hit above its head for a while. */
+  /** Keeps the health bar of the last Kept or animal that was hit above its head for a while. */
   private showFoe(dt: number): void {
     this.foe.left -= dt;
-    const k = this.foe.left > 0 && this.falling === null ? this.sim.state.kept.find((o) => o.id === this.foe.id) : undefined;
+    const k = this.foe.left > 0 && this.falling === null ? [...this.sim.state.kept, ...this.sim.state.animals].find((o) => o.id === this.foe.id) : undefined;
     // Empties over a fallen one, then goes.
     // An arrow can reach a Kept that has gone back into the dark: the bar must not follow it there. It goes when the figure does.
     if (!k || (k.mode === 'down' && k.t > 0.6) || !this.engine.shows(k.id)) return this.hud.showFoe(null, 0);
@@ -604,8 +631,8 @@ class Game {
     const y = k.prevY + (k.y - k.prevY) * a;
     // Nor over bare rock: the blow behind a cliff has got its mark.
     if (this.engine.buried(x, y)) return this.hud.showFoe(null, 0);
-    head.set(x, groundY(this.sim.area, x, y) + 2.15, y).project(this.engine.camera);
-    this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / KEPT[k.type].hp);
+    head.set(x, groundY(this.sim.area, x, y) + ('kind' in k ? HEAD_ROOM[k.kind] : 2.15), y).project(this.engine.camera);
+    this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / ('kind' in k ? ANIMALS[k.kind].hp : KEPT[k.type].hp));
   }
 
   private measure(ms: number, work: number): void {
@@ -764,6 +791,27 @@ class Game {
           if (this.sim.state.kept.find((k) => k.id === e.id)?.type === 'breaker') at('slam', e.x, e.y);
           else at('swing', e.x, e.y, 1.2, 0.7);
           break;
+        case 'animalHit':
+          at('hit', e.x, e.y, 1, e.dead ? 0.8 : 1.2);
+          this.foe = { id: e.id, left: SIGHT.struck };
+          vibrate(20);
+          break;
+        // Only a boar says so. The others fall silent.
+        case 'animalAlert':
+          if (ANIMALS[e.kind].fights) at('grunt', e.x, e.y, 1, 0.85);
+          break;
+        case 'animalBolt':
+          at(e.why === 'kept' ? 'alarm' : 'patter', e.x, e.y, 1, PITCH[e.kind]);
+          break;
+        case 'animalWindup':
+          at('snort', e.x, e.y);
+          break;
+        case 'animalCharge':
+          at('gallop', e.x, e.y);
+          break;
+        case 'animalStop':
+          if (e.at === 'wall') at('thud', e.x, e.y);
+          break;
         case 'playerHurt':
           at('hurt', e.x, e.y);
           vibrate([30, 30, 50]);
@@ -808,5 +856,6 @@ const head = new Vector3();
 const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 
 const game = new Game(document.getElementById('app')!);
+void keepOffline(() => game.onNewVersion());
 
 if (__PREVIEW__) Object.assign(window, { __game: game });

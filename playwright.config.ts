@@ -19,6 +19,8 @@ export default defineConfig({
     deviceScaleFactor: 1,
     hasTouch: true,
     isMobile: true,
+    // Every test gets the files of this build from the server, and nothing that another one has stored. offline.spec.ts, which is about just that, allows them.
+    serviceWorkers: 'block',
     screenshot: 'only-on-failure',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },

@@ -5,13 +5,14 @@ import { SAVE_VERSION } from './save.ts';
 import { Sim } from './sim.ts';
 import type { AreaId, GameState } from './types.ts';
 import { getArea } from './world/world.ts';
+import { populate } from './systems/animals.ts';
 import { turnOf } from './systems/attention.ts';
 import { spawnKept } from './systems/kept.ts';
 
 export interface NewGameOptions {
   seed: number;
   area?: AreaId;
-  /** Starts with no enemies, and none come. For tests. */
+  /** Starts with no enemies and no animals, and none come. For tests. */
   peaceful?: boolean;
 }
 
@@ -32,6 +33,8 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     },
     kept: [],
     groups: {},
+    animals: [],
+    gone: [],
     blowAt: 0,
     noises: [],
     visits: peaceful ? null : { lull: 0 },
@@ -46,6 +49,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
   };
   const sim = new Sim(state);
   state.attention.turned = turnOf(sim);
+  if (state.visits && area === 'island') populate(sim);
   if (state.visits && area === 'test') spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
   return sim;
 }

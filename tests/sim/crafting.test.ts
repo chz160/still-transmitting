@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ANIMAL_KINDS, ANIMALS } from '../../src/data/animals.ts';
 import { ITEM_IDS, ITEMS, TOOL_IDS, type ItemId } from '../../src/data/items.ts';
 import { NODES, type NodeKind } from '../../src/data/nodes.ts';
 import { AWAITED, RECIPE_IDS, RECIPES, STATION_REACH, type RecipeId, type Station } from '../../src/data/recipes.ts';
@@ -6,6 +7,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { add, count } from '../../src/sim/pack.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { craft, recipeList, recipeState } from '../../src/sim/systems/crafting.ts';
 import type { Command } from '../../src/sim/types.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
@@ -58,8 +60,8 @@ describe('the data', () => {
 describe('where things come from', () => {
   const map = peaceful().area;
   const standing = [...new Set(map.nodes.map((n) => n.kind))] as NodeKind[];
-  // Animals (#26) and caves (#24, #25) belong in here too, once they give something.
-  const given = new Set<ItemId>([...standing.flatMap((k) => NODES[k].drops.map((d) => d.item)), ...(map.fresh.some((f) => f) ? (['dirtyWater'] as const) : [])]);
+  // Caves (#24, #25) belong in here too, once they give something.
+  const given = new Set<ItemId>([...ANIMAL_KINDS.flatMap((k) => ANIMALS[k].drops.map((d) => d.item)), ...standing.flatMap((k) => NODES[k].drops.map((d) => d.item)), ...(map.fresh.some((f) => f) ? (['dirtyWater'] as const) : [])]);
 
   it('every item has a source on this map, or is a named exception with the issue that brings one', () => {
     for (const id of ITEM_IDS) {
@@ -68,24 +70,22 @@ describe('where things come from', () => {
     }
     // Grows shorter with each of these issues, never longer.
     expect(Object.fromEntries(Object.entries(AWAITED).map(([id, a]) => [id, a.issue]))).toEqual({
-      rawMeat: 26, hide: 26, machete: 24, lantern: 24, steelPick: 25, filterMask: 25, modulator: 25,
+      machete: 24, lantern: 24, steelPick: 25, filterMask: 25, modulator: 25,
     });
   });
 
-  it('every recipe can be made by a player who starts with nothing and gathers it all', () => {
-    const waits: Partial<Record<RecipeId, ItemId[]>> = {};
+  it('every one of the twenty recipes can be made by a player who starts with nothing, and gathers and hunts for it all', () => {
     for (const id of RECIPE_IDS) {
       const f = new Forager(peaceful(3));
+      // The small map has no animals of its own. On the island they are where the design says, which the tests of animals look at.
+      for (const [x, y] of [[20, 24], [36, 26], [26, 36], [38, 38]] as const) spawnAnimal(f.sim, 'deer', x + 0.5, y + 0.5);
       expect(f.sim.state.player.pack).toEqual([]);
       for (const kind of ['workbench', 'fire', 'dryingRack'] as const) stations(f.sim, kind);
       f.make(id);
       expect(f.have(RECIPES[id].makes), id).toBe(RECIPES[id].n);
-      if (f.given.size) waits[id] = [...f.given];
+      // Nothing was handed over because it has no source yet.
+      expect([...f.given], id).toEqual([]);
     }
-    // Honest about what was handed over: these need animals (#26). Stations were stood in for as well (#13).
-    expect(waits).toEqual({
-      waterskin: ['hide'], hideCoat: ['hide'], paddedVest: ['hide'], satchel: ['hide'], cookedMeat: ['rawMeat'], stew: ['rawMeat'], driedMeat: ['rawMeat'],
-    });
   });
 
   it('a stone axe is some work, but not much', () => {
