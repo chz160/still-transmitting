@@ -5,7 +5,7 @@ import { DT, PLAYER } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Player } from '../types.ts';
-import { G, groundAt } from '../world/area.ts';
+import { G, groundAt, regionAt } from '../world/area.ts';
 import { burningTorch } from './light.ts';
 import { shelterNear } from './structures.ts';
 import { darkness } from './time.ts';
@@ -69,10 +69,9 @@ export function surroundings(sim: Sim): Surroundings {
     coat: has(p.pack, 'hideCoat'),
     torch: burningTorch(p) !== null,
     heat: sim.lamps.filter((l) => l.area === p.area).map((l) => ({ kind: l.kind, dist: Math.hypot(l.x - p.x, l.y - p.y) })),
+    region: regionAt(sim.area, p.x, p.y),
     covered: shelterNear(sim, ROOF) !== null,
     rain: raining(sim),
-    // Not in the game yet: regions come with the island (#23).
-    region: 'coast',
   };
 }
 

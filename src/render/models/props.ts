@@ -177,16 +177,26 @@ function crate(seed: number): BufferGeometry {
   return geo(v, 0.1);
 }
 
+/** Bent plates, a spar and a coil of wire: what the sea and the years have left of something larger. */
+function wreckage(seed: number): BufferGeometry {
+  const v = new Vox(12, 6, 10);
+  const plate = [0xb9bdb8, 0xc9623a, 0x5c7f8c][seed % 3]!;
+  v.box(1, 0, 2, 6, 1, 5, plate).box(5, 1, 3, 3, 1, 4, shade(plate, 0.1)).box(7, 2, 3, 1, 2, 3, shade(plate, 0.16)).box(2, 0, 8, 9, 1, 1, 0x7d5d37);
+  v.box(8, 0, 1, 3, 1, 3, 0x4c5258).box(9, 1, 2, 1, 1, 1, -1).set(0, 1, 5, 0x8a4b32).set(3, 1, 4, 0x8a4b32);
+  v.paint((x, y, z, c) => (hash2(x >> 1, z * 3 + y, seed) < 0.16 ? 0x8a4b32 : c));
+  return geo(v, 0.1, false);
+}
+
 export const VARIANTS = 3;
 
 /** Too small or too thin for their shadows to be worth drawing. */
-export const SHADOWLESS: ReadonlySet<NodeKind> = new Set(['stones', 'fern', 'reeds', 'herb']);
+export const SHADOWLESS: ReadonlySet<NodeKind> = new Set(['stones', 'fern', 'reeds', 'herb', 'wreckage']);
 
 const MAKERS: Record<NodeKind, (seed: number) => BufferGeometry> = {
   pine,
   birch: (s) => leafy(s, 0xd9d6cb, 0x4a4843, BIRCH),
   paleTree: (s) => leafy(s, 0xb9b3a2, 0x8a8576, PALE),
-  deadTree, driftwood, boulder, stones, bush, fern, reeds, herb, crate,
+  deadTree, driftwood, boulder, stones, bush, fern, reeds, herb, crate, wreckage,
 };
 
 /** Three variants of each kind; built on first use. */

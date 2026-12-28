@@ -126,6 +126,8 @@ export class StructuresView {
     for (const { s, code, matrix } of near) if (s.done && !isWhole(s)) this.batch(code).add(matrix.elements);
     for (const b of this.batches.values()) b.flush();
     this.fillWorn(sim);
+    // A base left behind on the other side of the island costs nothing.
+    this.worn.visible = near.some(({ s }) => !isWhole(s));
     this.flames.count = this.fires.length;
     this.flames.visible = this.fires.length > 0;
   }
@@ -146,7 +148,6 @@ export class StructuresView {
     if (key === this.wornKey) return;
     this.wornKey = key;
     this.worn.geometry.dispose();
-    this.worn.visible = list.length > 0;
     this.worn.geometry = mergeUpright(
       list.map(({ s, code }) => {
         const { x, y: z } = middleOf(s);

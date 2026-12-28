@@ -2,7 +2,8 @@ import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
 import type { NoiseKind } from '../data/noise.ts';
-import type { Need } from '../data/needs.ts';
+import type { Need, Region } from '../data/needs.ts';
+import type { Barrier, PlaceId } from '../data/places.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
 import type { RngState } from './rng.ts';
@@ -110,13 +111,13 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'drop' | 'node' | 'water' | 'piece';
-  /** An id, or the tile for a node. Water is all one, so it is always 0. */
+  on: 'kept' | 'drop' | 'node' | 'water' | 'piece' | 'place';
+  /** An id, the tile for a node, or the place in the list of the area's places. Water is all one, so it is always 0. */
   id: number;
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull';
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | Need;
@@ -280,6 +281,16 @@ export interface NodeChange {
   back?: number;
 }
 
+/** What the survivors have seen of the island. */
+export interface Known {
+  /** The region that the player was last told they are in. Null before the first time. */
+  region: Region | null;
+  /** The squares of the map that have been looked at: one bit each, row by row, as hexadecimal digits. Empty for none. */
+  seen: string;
+  /** In the order in which they were found. */
+  found: PlaceId[];
+}
+
 /** The whole save. Plain JSON only. */
 export interface GameState {
   v: number;
@@ -293,8 +304,9 @@ export interface GameState {
   /** Tick at which the last blow lands that a Kept has raised its arm for. The next one has to leave room for a dodge. */
   blowAt: number;
   noises: Noise[];
-  /** The test island only: seconds without a Watcher. Null where nobody comes by themselves. */
+  /** Until attention (#18): seconds without a Watcher on the test island, and without anybody on the real one. Null where nobody comes by themselves. */
   visits: { lull: number } | null;
+  known: Known;
   drops: Drop[];
   arrows: Arrow[];
   structures: Structure[];
@@ -345,4 +357,8 @@ export type SimEvent =
   /** `next` is what the hand holds now. */
   | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
   | { type: 'need'; need: Need; level: 1 | 2 }
+  /** The player has come into another part of the island. */
+  | { type: 'region'; region: Region }
+  /** A landmark has been reached for the first time. */
+  | { type: 'found'; place: PlaceId; x: number; y: number }
   | { type: 'defeat' };

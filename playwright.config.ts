@@ -12,6 +12,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: external ?? local,
+    // Most tests need the small map: they know every tree on it. Those about the island itself empty this again with `ON_ISLAND`.
+    storageState: { cookies: [], origins: [{ origin: new URL(external ?? local).origin, localStorage: [{ name: 'map', value: 'test' }] }] },
     // Pixel 9 Pro CSS size in landscape, minus nothing: full screen is the normal way to play.
     viewport: { width: 915, height: 412 },
     deviceScaleFactor: 1,

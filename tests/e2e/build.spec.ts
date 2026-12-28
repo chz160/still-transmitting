@@ -38,14 +38,18 @@ const carry = (page: Page, ...pack: [ItemId, number][]) => page.evaluate((pack) 
 const first = (page: Page) => page.evaluate(() => structuredClone(window.__game.sim.state.structures[0]!)) as Promise<Structure>;
 const place = (page: Page, kind: StructureKind) => send(page, { type: 'place', kind, ...AT, rot: 0 });
 
-/** Holds the big button for some frames. */
-async function hold(page: Page, n: number): Promise<void> {
+/** Holds the big button for some frames, and returns what is said on the screen by then. Messages go by the real clock, so a slow machine must not read them later. */
+async function hold(page: Page, n: number): Promise<string> {
   const box = (await page.locator('[data-b=action]').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await frames(page, n);
+  const said = await page.evaluate((n) => {
+    window.__frames(n);
+    return document.querySelector('.toasts')!.textContent;
+  }, n);
   await page.mouse.up();
   await frames(page, 3);
+  return said;
 }
 
 test('a campfire is marked out, built by holding the button, and burns', async ({ page }) => {
@@ -54,8 +58,7 @@ test('a campfire is marked out, built by holding the button, and burns', async (
   await place(page, 'campfire');
   // Without materials the button says what is missing.
   await expect(button).toHaveAttribute('aria-label', /build.*wood/i);
-  await hold(page, 4);
-  await expect(page.locator('.toasts')).toContainText('You need wood');
+  expect(await hold(page, 4)).toContain('You need wood');
   await carry(page, ['wood', 4], ['stone', 3]);
   await frames(page, 4);
   await expect(button).toHaveAttribute('aria-label', 'Build');

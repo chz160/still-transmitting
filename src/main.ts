@@ -11,8 +11,11 @@ import { newGame } from './sim/newGame.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
 import { inSight } from './sim/systems/light.ts';
-import type { SimEvent, WorkVerb } from './sim/types.ts';
+import { darkness } from './sim/systems/time.ts';
+import type { AreaId, SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
+import { Banner } from './ui/banner.ts';
+import { BeaconGlow } from './ui/beacon.ts';
 import { Hud, make } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu } from './ui/menu.ts';
@@ -28,6 +31,19 @@ const TURN_TIME = 1500;
 const FALL_TIME = 1.4;
 const FOE_TIME = 4;
 
+/** The game takes place on the island. In preview builds a test can ask for the small map that it was written for: `?map=test`, or the same in storage. */
+function startMap(): AreaId {
+  if (!__PREVIEW__) return 'island';
+  let asked = new URLSearchParams(location.search).get('map');
+  try {
+    asked ??= localStorage.getItem('map');
+  } catch {
+    // Storage is switched off in this browser.
+  }
+  return asked === 'test' ? 'test' : 'island';
+}
+const firstGame = () => newGame({ seed: (Date.now() / 1000) | 0, area: startMap() });
+
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open' };
 
@@ -39,10 +55,12 @@ const CUE_TIME = 900;
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
 class Game {
-  sim = newGame({ seed: (Date.now() / 1000) | 0 });
+  sim = firstGame();
   mode: Mode = 'title';
   readonly engine: Engine;
   readonly hud = new Hud();
+  private banner = new Banner();
+  private glow = new BeaconGlow();
   readonly pages = new Pages();
   readonly turn = make(turnPage(canTurnScreen()));
   private turnHint = this.turn.querySelector<HTMLElement>('.dim')!;
@@ -57,6 +75,7 @@ class Game {
     },
     close: () => this.resume(),
     sound: (name, rate) => this.sound.play(name, { rate }),
+    yaw: () => this.engine.cameraYaw,
   });
   /** Stops waiting for the phone's back gesture. */
   private forgetBack = () => {};
@@ -76,6 +95,9 @@ class Game {
 
   constructor(app: HTMLElement) {
     const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
+    // Behind everything that can be read or pressed.
+    this.hud.root.prepend(this.glow.root);
+    this.hud.root.append(this.banner.root);
     app.append(canvas, this.hud.root, this.pages.root, this.dark, this.turn);
     blockGestures(app);
     this.engine = new Engine(canvas);
@@ -218,7 +240,8 @@ class Game {
 
   private restart(): void {
     if (this.engine.lost) return;
-    this.sim = newGame({ seed: (Date.now() / 1000) | 0 });
+    this.sim = firstGame();
+    this.banner.clear();
     this.engine.setSim(this.sim);
     this.falling = null;
     this.foe.left = 0;
@@ -258,6 +281,7 @@ class Game {
         this.sim.step(this.controls.take(this.engine.cameraYaw));
         this.engine.onEvents(this.sim.events);
         this.hud.onEvents(this.sim.events);
+        this.banner.onEvents(this.sim.events);
         this.react(this.sim.events);
       }
     }
@@ -267,6 +291,8 @@ class Game {
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
+      this.banner.update(this.sim, dt);
+      this.showBeacon();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
@@ -279,6 +305,12 @@ class Game {
     this.mode = 'defeat';
     this.hud.root.hidden = true;
     this.pages.open('defeat', defeatPage(this.sim.state.player.cause ?? 'kept'), { again: () => this.restart() });
+  }
+
+  /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. */
+  private showBeacon(): void {
+    const mast = this.sim.area.places.find((p) => p.id === 'mast');
+    this.glow.update(mast ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
   }
 
   /** Keeps the health bar of the last Kept that was hit above its head for a while. */

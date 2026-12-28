@@ -244,6 +244,9 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
     case 'take':
       p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
       break;
+    // The caves are not there yet, so there is always something in the way and nothing gets here.
+    case 'enter':
+      break;
     case 'fill':
       p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };
       sim.emit({ type: 'fill', x: t.x, y: t.y });

@@ -34,13 +34,14 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     groups: {},
     blowAt: 0,
     noises: [],
-    visits: peaceful || area !== 'test' ? null : { lull: 0 },
+    visits: peaceful ? null : { lull: 0 },
+    known: { region: null, seen: '', found: [] },
     drops: [],
     arrows: [],
     structures: [],
     nodes: {},
   };
   const sim = new Sim(state);
-  if (state.visits) spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
+  if (state.visits && area === 'test') spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
   return sim;
 }
