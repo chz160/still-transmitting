@@ -51,12 +51,12 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 |---|---|---|---|
 | Hunger | 14 min | stamina cap 60 | −0.35 health/s |
 | Thirst | 10 min | stamina regen halved | −0.45 health/s |
-| Warmth | varies | move speed −12%, slower swings | −0.4 health/s |
+| Warmth | varies | move speed −12%, swings 15% slower | −0.4 health/s |
 
-- Health 100. Regenerates 0.35/s when hunger and thirst are both over 50 and no damage in 8 s.
+- Health 100. Regenerates 0.35/s when hunger and thirst are both over 50 and no damage in 8 s. Health lost to a need counts as damage.
 - Stamina 100. Regenerates 16/s after 0.6 s without use. Costs: chop 5, attack 8, dodge 18, run 3.5/s.
   At 0 the player cannot dodge or run; swings are 40% slower. Never fully blocked.
-- Warmth target depends on day/night, region (Cinder Ridge −25), rain (−25 unless coat or roof),
+- Warmth target is 80 by day and 15 at night (between the two at dusk and dawn), plus region (Cinder Ridge −25), rain (−25 unless coat or roof),
   fire (+80 within 5 m), torch (+15), hide coat (+30), wading (−15). Warmth moves toward the target at 1.2/s when
   cooling and 5/s when warming.
 - Multiple needs at 0 add up, but from full neglect takes over 4 minutes to kill.

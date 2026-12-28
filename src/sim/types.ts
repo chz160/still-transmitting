@@ -1,6 +1,7 @@
 import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
+import type { Need } from '../data/needs.ts';
 import type { RngState } from './rng.ts';
 
 export type AreaId = 'test' | 'island' | 'tidewell' | 'rootcellar' | 'sump' | 'choir';
@@ -62,12 +63,19 @@ export interface Aim {
 /** Why something in reach cannot be done right now. */
 export type Obstacle = 'bagFull' | 'noPick';
 
+/** What brought the player down. */
+export type Cause = 'kept' | Need;
+
 export interface Player extends Body {
   name: string;
   hp: number;
   stamina: number;
   /** Seconds since stamina was last spent. */
   rest: number;
+  /** 100 is fed, watered and warm. */
+  needs: Record<Need, number>;
+  /** How bad each need was when the player was last told: 0 fine, 1 low, 2 empty. */
+  warned: Record<Need, 0 | 1 | 2>;
   act: PlayerAct | null;
   /** Kept from tick to tick, so that the button does not flicker between two things that are about as near. */
   aim: Aim | null;
@@ -77,6 +85,7 @@ export interface Player extends Body {
   dodgeCd: number;
   /** Seconds of protection left after taking a hit. */
   grace: number;
+  /** Seconds since anything last took health. */
   sinceHurt: number;
   /** Noise made this tick, as a radius in metres. */
   noise: number;
@@ -84,6 +93,8 @@ export interface Player extends Body {
   weapon: ItemId | null;
   quick: ItemId | null;
   defeated: boolean;
+  /** Set with `defeated`. */
+  cause: Cause | null;
 }
 
 export type KeptMode =
@@ -194,4 +205,5 @@ export type SimEvent =
   | { type: 'used'; item: ItemId }
   /** `next` is what the hand holds now. */
   | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
+  | { type: 'need'; need: Need; level: 1 | 2 }
   | { type: 'defeat' };

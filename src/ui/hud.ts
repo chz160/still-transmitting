@@ -1,16 +1,20 @@
 import { ITEMS } from '../data/items.ts';
+import { NEEDS, type Need } from '../data/needs.ts';
 import { DODGE, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { Obstacle, SimEvent } from '../sim/types.ts';
+import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { icon, type IconName } from './icons.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
+/** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
+const MESSAGE_ROOM = 118;
 
 const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open' };
 
@@ -19,6 +23,15 @@ const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dus
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
 const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick' };
+
+/** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
+const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {
+  thirst: { meter: 'Water', word: 'Thirsty', said: ['Thirsty: stamina returns slowly', 'Thirst is hurting you'] },
+  warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold: you are slower', 'The cold is hurting you'] },
+  hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
+};
+const needMeter = (n: Need) =>
+  `<div class="need" data-need="${n}" data-level="0" role="meter" aria-label="${NEED_TEXT[n].meter}" aria-valuemin="0" aria-valuemax="${NEEDS.full}">${icon(n)}<span></span><div><i></i></div></div>`;
 
 const make = (html: string): HTMLElement => {
   const t = document.createElement('template');
@@ -38,10 +51,11 @@ export class Hud {
       <div class="top">
       <div class="vitals">
         <div class="bar health" role="meter" aria-label="Health">${icon('heart')}<div><b></b><i></i></div></div>
-        <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i></div></div>
+        <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i><u></u></div></div>
         <div class="clock" role="img" style="--dawn:${share(TIME.dawnEnds)};--dusk:${share(TIME.duskStarts)};--night:${share(TIME.nightStarts)}">
           <span></span><div><i></i></div><b></b>
         </div>
+        <div class="needs"><div>${NEED_IDS.slice(0, 2).map(needMeter).join('')}</div>${NEED_IDS.slice(2).map(needMeter).join('')}</div>
       </div>
       <div class="toasts" aria-live="polite"></div>
       <div class="corner">
@@ -67,6 +81,9 @@ export class Hud {
   private foe = this.q('.foe');
   private bars = [this.q('.health i'), this.q('.stamina i')];
   private shown = [1, 1];
+  private needs = NEED_IDS.map((need) => ({ need, el: this.q(`[data-need="${need}"]`), value: -1, level: 0 }));
+  /** The part of the stamina bar that hunger has closed. */
+  private closed = this.q('.stamina u');
   private toasts = this.q('.toasts');
   private readout = this.q('.readout');
   private cues = this.q('.cues');
@@ -105,10 +122,12 @@ export class Hud {
       // The part just lost lingers in white; CSS shrinks it.
       if (i === 0) this.lost.style.transform = this.bars[0]!.style.transform;
     });
+    this.showNeeds(p);
     this.showTime(sim);
     this.showOpenings(sim, target);
     // A quick pulse on a hit, and a steady edge when close to defeat.
-    this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : 0, this.hurtLevel - dt * 1.8);
+    const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
+    this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : draining ? 0.35 : 0, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);
     const now = performance.now();
     this.live = this.live.filter((c) => {
@@ -116,6 +135,27 @@ export class Hud {
       c.el.remove();
       return false;
     });
+  }
+
+  /** Small and quiet while all is well. A low need turns into a label with a word on it, so that it is not told by colour or movement alone. */
+  private showNeeds(p: Player): void {
+    this.closed.style.width = `${(1 - staminaCap(p) / PLAYER.maxStamina) * 100}%`;
+    for (const n of this.needs) {
+      const value = p.needs[n.need];
+      const level = needLevel(p, n.need);
+      if (level === n.level && Math.abs(value - n.value) < 0.4) continue;
+      const { word } = NEED_TEXT[n.need];
+      if (level !== n.level || n.value < 0) {
+        n.el.dataset.level = `${level}`;
+        n.el.querySelector('span')!.textContent = level ? word + (level === 2 ? '!' : '') : '';
+      }
+      n.value = value;
+      n.level = level;
+      // On a label the line shows only what is left until the need starts to hurt.
+      n.el.style.setProperty('--left', (value / (level ? NEEDS.weakBelow : NEEDS.full)).toFixed(3));
+      n.el.setAttribute('aria-valuenow', value.toFixed(0));
+      n.el.setAttribute('aria-valuetext', `${Math.ceil(value)}%${level ? `, ${word.toLowerCase()}` : ''}`);
+    }
   }
 
   /** The marker moves along a strip from dawn to the end of the night, so that a player sees how much light is left. */
@@ -153,6 +193,7 @@ export class Hud {
     for (const e of events) {
       if (e.type === 'pickup') this.toast(`+${e.n} ${ITEMS[e.item].name}`);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
+      if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'refused') this.refuse(e.why);
       if (e.type === 'playerHurt') this.hurtLevel = 1;
     }
@@ -171,7 +212,8 @@ export class Hud {
     el.className = 'toast';
     el.textContent = text;
     this.toasts.append(el);
-    while (this.toasts.childElementCount > 3) this.toasts.firstElementChild!.remove();
+    const { children } = this.toasts;
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > MESSAGE_ROOM)) children[0]!.remove();
     setTimeout(() => el.remove(), 1900);
   }
 

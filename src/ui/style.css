@@ -359,6 +359,107 @@ svg {
   background: #fff;
   box-shadow: 0 0 0 1.5px #0b1214;
 }
+/* Needs: a small gauge each while all is well, and a label with a word once one is low. */
+/* The first two stay side by side whatever the phone's font, because a third row would reach the buttons and the joystick of a small phone. */
+.needs,
+.needs > div:first-child {
+  display: flex;
+  gap: 3px 10px;
+}
+.needs {
+  flex-wrap: wrap;
+  width: 174px;
+  min-width: min-content;
+}
+.need {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  color: #dfe8e2;
+  filter: drop-shadow(0 0 1px #000c) drop-shadow(0 1px 2px #000a);
+}
+.need svg {
+  width: 19px;
+  height: 19px;
+}
+.need div {
+  width: 7px;
+  height: 20px;
+  border-radius: 4px;
+  background: #0b1214b3;
+  border: 1px solid #ffffff3d;
+  overflow: hidden;
+}
+.need i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform: scaleY(var(--left));
+  transform-origin: bottom;
+}
+.need:not([data-level='0']) {
+  height: 24px;
+  margin-right: -6px;
+  padding: 0 7px 3px 5px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #f2dc9a;
+  color: #24190a;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  animation: need 0.5s 4 ease-in-out;
+}
+.need:not([data-level='0']) svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+  animation: need-icon 0.5s 4 ease-in-out;
+}
+/* What is left before it hurts, along the bottom of the label. */
+.need:not([data-level='0']) div {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: 4px;
+  border: 0;
+  border-radius: 0;
+  background: #24190a40;
+}
+.need:not([data-level='0']) i {
+  transform: scaleX(var(--left));
+  transform-origin: left;
+}
+.need[data-level='2'] {
+  background: #b3261e;
+  color: #fff;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  animation: need 0.9s infinite ease-in-out;
+}
+.need[data-level='2'] svg {
+  animation: need-icon 0.9s infinite ease-in-out;
+}
+@keyframes need {
+  50% {
+    filter: brightness(1.35);
+  }
+}
+@keyframes need-icon {
+  50% {
+    scale: 1.3;
+  }
+}
+/* Stamina that hunger has closed off */
+.bar.stamina u {
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: repeating-linear-gradient(135deg, #0b1214 0 3px, #8d949a 3px 5px);
+}
 /* Between the bars and the corner buttons: thumbs and the player cover everywhere else. */
 .toasts {
   margin-top: 4px;
@@ -372,7 +473,9 @@ svg {
   background: var(--panel);
   font-size: 16px;
   font-weight: 600;
+  line-height: 20px;
   text-align: center;
+  text-wrap: balance;
   animation: toast 1.9s both;
 }
 /* With reduced motion: the same time to read, without the slide. */
@@ -530,6 +633,10 @@ svg {
   .btn.main svg {
     animation-duration: 0s;
     animation-iteration-count: 1;
+  }
+  .need,
+  .need svg {
+    animation: none !important;
   }
   .toast {
     animation-name: toast-still;

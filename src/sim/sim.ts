@@ -9,6 +9,7 @@ import { stepKept } from './systems/kept.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
+import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
 import { Paths } from './path.ts';
 
@@ -44,6 +45,7 @@ export class Sim {
     runCommands(this, input);
     stepPlayer(this, input);
     stepLight(this);
+    stepNeeds(this);
     stepKept(this);
     stepArrows(this);
     stepDrops(this);
