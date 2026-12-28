@@ -88,7 +88,7 @@ export class Menu implements Shell {
   }
 
   private turnTo(tab: Tab): void {
-    if (tab === this.tab) return;
+    if (tab === this.tab) return this.tab.release();
     this.sound('tap');
     this.show(tab);
   }

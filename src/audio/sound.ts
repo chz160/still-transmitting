@@ -100,6 +100,47 @@ const SOUNDS = {
     for (const at of [0, 0.13, 0.36]) v.tone('square', 880, 860, 0.05, 0.09, at);
     v.noise('bandpass', 1900, 1700, 7, 0.5, 0.16, 0, 0.05);
   },
+  /** Feet that break into a run, with a hiss of static. Real or not, a charge sounds the same. */
+  charge: (v) => {
+    for (const at of [0, 0.11, 0.21, 0.3]) v.noise('lowpass', 520, 200, 0.8, 0.07, 0.34, at);
+    v.noise('bandpass', 2400, 1500, 4, 0.3, 0.13, 0, 0.04);
+  },
+  /** A heavy tool coming up: metal under strain, slow and low. */
+  heave: (v) => {
+    v.tone('sawtooth', 70, 190, 0.62, 0.2, 0, 0.12);
+    v.tone('square', 320, 520, 0.5, 0.05, 0.1, 0.15);
+    v.noise('bandpass', 400, 1500, 4, 0.6, 0.3, 0, 0.16);
+  },
+  slam: (v) => {
+    v.tone('sine', 120, 34, 0.32, 0.9);
+    v.noise('lowpass', 1600, 140, 0.7, 0.26, 0.7);
+    v.tone('triangle', 640, 420, 0.2, 0.14);
+  },
+  /** Breath drawn in through something that has grown over the mouth. */
+  gasp: (v) => {
+    v.noise('bandpass', 500, 1900, 2.5, 0.34, 0.4, 0, 0.14);
+    v.tone('sine', 260, 420, 0.34, 0.07, 0, 0.12);
+  },
+  /** Clicks of a head that turns after a sound. */
+  prick: (v) => {
+    for (const at of [0, 0.07, 0.17]) v.noise('bandpass', 2600, 1800, 9, 0.03, 0.5, at);
+  },
+  /** Two notes, over and over, on an open channel: somebody is being called. */
+  radio: (v) => {
+    for (let i = 0; i < 4; i++) {
+      v.tone('square', 740, 736, 0.12, 0.09, i * 0.38, 0.01);
+      v.tone('square', 988, 984, 0.12, 0.09, i * 0.38 + 0.17, 0.01);
+    }
+    v.noise('bandpass', 1700, 1500, 6, 1.4, 0.16, 0, 0.08);
+  },
+  scrape: (v) => {
+    for (const at of [0, 0.34]) v.noise('lowpass', 480, 260, 0.9, 0.24, 0.3, at, 0.06);
+  },
+  /** The channel drops out: a whole group has had enough. */
+  lost: (v) => {
+    v.tone('square', 700, 130, 0.6, 0.12, 0, 0.01);
+    v.noise('bandpass', 2600, 500, 3, 0.7, 0.35, 0, 0.02);
+  },
   shoot: (v) => {
     v.tone('triangle', 340, 120, 0.12, 0.35);
     v.noise('highpass', 1800, 4200, 0.8, 0.12, 0.2);

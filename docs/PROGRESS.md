@@ -8,16 +8,18 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 
 ## What works
 - One test island with day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
-- A Watcher that stalks, feints and strikes behind a raised arm. The player has fists and a dodge.
-- Hunger, thirst and warmth, which weaken the player well before they kill.
-- The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest.
+- The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
+  On the test island they come by the clock (`VISITS` in `src/data/enemies.ts`) until attention decides (#18).
+- Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
+- The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
+  player can make and use tools, weapons, a bow and torches, and break rocks with a pick.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach until #13 and #14:** everything that needs a fire, a workbench or a drying rack.
+**In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack (until #13 and #14), and what
+needs hide or meat (until #26).
 
 ## What comes next
 Building (#13, #14), sleep and saves (#15), the automated player (#16).
-The other Kept (#17) are being built early because they depend on nothing else.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -31,7 +33,10 @@ The other Kept (#17) are being built early because they depend on nothing else.
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
 - Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
-  makes every offered blow land (#62). Is a first fight still dangerous enough?
+  makes every offered blow land (#62). A player who stands still and does that while cold loses every time. Is a first fight still dangerous
+  enough, and is being cold too hard on it?
+- With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
+  health. Is that a fair price, or should it fail more often?
 
 ## How to work here
 - One worktree and branch per issue. When approved branches overlap, merge them into one another in merge order, let CI and a different

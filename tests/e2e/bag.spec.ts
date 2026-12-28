@@ -292,6 +292,19 @@ test('another recipe tapped while the button is held is only chosen, and never m
   expect(count((await player(page)).pack, 'club')).toBe(1);
 });
 
+test('a tap on the tab that is already open ends the making as well', async ({ page }) => {
+  await start(page);
+  await carry(page, [['fibre', 30], ['fibre', 30]]);
+  await open(page, 'craft');
+  const letGo = await press(page, does(page, 'make'));
+  await expect.poll(() => ropes(page)).toBeGreaterThanOrEqual(1);
+  await letGo.other(page.locator('[data-tab=craft]'));
+  const made = await ropes(page);
+  await page.waitForTimeout(1200);
+  expect(await ropes(page)).toBe(made);
+  await letGo();
+});
+
 test('the list opens where the chosen recipe is', async ({ page }) => {
   await start(page);
   await open(page, 'craft');

@@ -68,8 +68,9 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s.
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
-- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → use/open → needs
-  materials (build) → harvest → water → nothing. Then nearest, weighted toward facing. Holding repeats.
+- **Context button** picks one target by priority: threat in reach → rescue/story → pickup → finish a Kept
+  that is down → use/open → needs materials (build) → harvest → water → nothing. Then nearest, weighted toward facing. Holding repeats, but
+  finishing one that is down always needs a press of its own.
 - **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes last
   because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
   gives 40 and costs nothing.

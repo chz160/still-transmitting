@@ -167,10 +167,11 @@ describe('the duel', () => {
     for (const k of foes.slice(1)) expect(k.hp).toBe(45);
   });
 
-  it('hops back from most swings, takes no damage, and punishes the miss at once', () => {
+  // A bow without arrows is held, but the blow comes from the fists.
+  it.each(['club', 'bow'] as const)('hops back from most swings, takes no damage, and punishes the miss at once, with a %s in the hand', (weapon) => {
     let hops = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const { sim, foes } = arena(seed, 'club', [2.6, 0]);
+      const { sim, foes } = arena(seed, weapon, [weapon === 'bow' ? 1.6 : 2.6, 0]);
       const k = foes[0]!;
       k.mode = 'charge';
       k.until = 9;
