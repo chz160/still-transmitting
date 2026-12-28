@@ -135,7 +135,7 @@ export class CraftTab implements Tab {
       this.update();
       const why = this.recipe.querySelector('.why')!;
       nudge(why, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
-      shell.sound('tap', 0.55);
+      shell.sound('tap', { as: ['ui/no'] });
       vibrate(25);
       return false;
     }

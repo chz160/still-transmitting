@@ -168,4 +168,7 @@ export const OMENS = {
   calm: 9,
   /** Seconds from one swell of the hum to the next. */
   hum: 4,
+  /** How many metres off it seems to be, and how loud it is there at dusk and just before they come. It has to be heard from the first on. */
+  humAt: 6,
+  humGain: [0.5, 1] as const,
 };

@@ -212,13 +212,25 @@ test('a call without a picture does next to nothing', async ({ page }) => {
 test('in a call without a picture nothing of the game is asked to do anything', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();
+  // Only then does everything that belongs to the sound have something to do.
+  await expect.poll(() => page.evaluate(() => (window.__game as unknown as { sound: { ctx: AudioContext | null } }).sound.ctx?.state)).toBe('running');
   await frames(page, 60);
   const seen = await page.evaluate((ms) => {
     const game = window.__game as unknown as Record<string, object>;
     const called = new Set<string>();
+    // The sound has parts of its own, down to the browser's audio.
+    const { mixer, bank, ctx } = game.sound as Record<string, object>;
     // Every method of the game and of each of its parts. The pace itself is what has to be asked.
-    const parts: [string, object][] = [['game', game], ...Object.entries(game).filter(([k, o]) => k !== 'pace' && typeof o === 'object' && o !== null && !(o instanceof Node))];
+    const parts: [string, object][] = [['game', game], ...Object.entries({ ...game, mixer, bank, ctx }).filter((e): e is [string, object] => e[0] !== 'pace' && typeof e[1] === 'object' && e[1] !== null && !(e[1] instanceof Node))];
     let watched = 0;
+    // What is no method but a function that lies in a part, such as those that the music hands its notes to. The frame itself is what the screen calls.
+    for (const [name, part] of parts) {
+      for (const [key, value] of Object.entries(part) as [string, unknown][]) {
+        if (typeof value !== 'function' || `${name}.${key}` === 'game.frame') continue;
+        watched++;
+        (part as Record<string, unknown>)[key] = (...a: unknown[]) => (called.add(`${name}.${key}`), (value as (...a: unknown[]) => unknown).apply(part, a));
+      }
+    }
     for (const [name, part] of parts) {
       for (let of = Object.getPrototypeOf(part) as object; of && ![Object, Array, Map, Set].some((c) => c.prototype === of); of = Object.getPrototypeOf(of) as object) {
         for (const [key, { value }] of Object.entries(Object.getOwnPropertyDescriptors(of))) {
@@ -244,6 +256,7 @@ test('in a call without a picture nothing of the game is asked to do anything', 
   expect(seen).toMatchObject({ drawn: 30, skipped: 30, inSkipped: [] });
   // The watch works.
   expect(seen.inDrawn).toEqual(expect.arrayContaining(['engine.render', 'hud.update', 'sim.step', 'game.measure']));
+  expect(seen.inDrawn).toEqual(expect.arrayContaining(['game.listen', 'sound.step', 'mixer.step', 'scape.step', 'score.step', 'signs.step', 'omens.step', 'animalSigns.step']));
 });
 
 test('the readout tells the pictures that were drawn from what the screen asked for, and whether the cap is on', async ({ page }) => {
