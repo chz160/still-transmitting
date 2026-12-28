@@ -27,7 +27,7 @@ export interface Outlined {
   matrix: Matrix4;
 }
 
-/** Shows in the world what the context button would act on: a line around a thing, corner brackets under a person. */
+/** Shows in the world what the context button would act on: a line around a thing, corner brackets under a person or on water. */
 export class TargetMarker {
   readonly group = new Group();
   private brackets = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ transparent: true, depthTest: false }), 16);
@@ -96,10 +96,10 @@ export class TargetMarker {
   }
 
   /**
-   * `around` is the target's model, or null for a person, who gets brackets on the ground at x, y, z instead.
+   * `around` is the target's model, or null for a person or water, which get brackets on the ground at x, y, z instead.
    */
   place(t: Target | null, around: Outlined | null, x: number, y: number, z: number, time: number, dt: number): void {
-    const key = !t ? '' : t.verb === 'attack' ? `k${t.foe.id}` : t.verb === 'pickup' ? `d${t.drop.id}` : `n${t.node}`;
+    const key = !t ? '' : t.verb === 'attack' ? `k${t.foe.id}` : t.verb === 'pickup' ? `d${t.drop.id}` : t.verb === 'fill' ? 'w' : `n${t.node}`;
     this.age = key === this.on ? this.age + dt : 0;
     this.on = key;
     this.brackets.visible = t !== null && !around;
@@ -107,7 +107,7 @@ export class TargetMarker {
     if (!t) return;
     const grown = Math.min(1, this.age / GROW);
     if (!around) {
-      ink.setHex(t.verb === 'attack' ? THREAT : LIGHT);
+      ink.setHex(t.verb === 'attack' ? THREAT : t.obstacle ? IDLE : LIGHT);
       for (let i = 8; i < 16; i++) this.brackets.setColorAt(i, ink);
       this.brackets.instanceColor!.needsUpdate = true;
       this.brackets.position.set(x, y + 0.06, z);

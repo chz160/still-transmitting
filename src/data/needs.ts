@@ -1,0 +1,50 @@
+import type { LightKind } from './light.ts';
+
+/** Numbers of GAME_DESIGN section 3. Every need runs from 100, all is well, down to 0. */
+
+export type Need = 'thirst' | 'warmth' | 'hunger';
+
+export const NEEDS = {
+  full: 100,
+  /** Below this the need weakens the player. */
+  weakBelow: 25,
+  /** A warning is given again only after the need has been this far above the point where it was given. */
+  rearm: 10,
+};
+
+/** Seconds from full to empty. Warmth has no such time: it follows the surroundings. */
+export const LASTS = { hunger: 14 * 60, thirst: 10 * 60 };
+
+/** Health lost per second at 0. They add up. */
+export const DRAIN: Record<Need, number> = { thirst: 0.45, warmth: 0.4, hunger: 0.35 };
+
+/** What a low need does. The first follows from hunger, the second from thirst, and the others from cold. */
+export const WEAK = {
+  staminaCap: 60,
+  regen: 0.5,
+  pace: 0.88,
+  /** Swings take this much longer, on top of what empty stamina adds. */
+  swing: 1.15,
+};
+
+/** Health comes back while hunger and thirst are both above a point and nothing has hurt for a while. */
+export const HEALING = { rate: 0.35, above: 50, after: 8 };
+
+export type Region = 'coast' | 'pinewood' | 'fen' | 'orchard' | 'ridge';
+
+/** The warmth that the player settles at: `day` or `night`, plus all that applies, within 0 to 100. */
+export const WARMTH = {
+  day: 80,
+  /** Low enough to weaken but not to harm: that takes water, rain or the ridge as well. A torch is just enough to prevent it. */
+  night: 15,
+  region: { coast: 0, pinewood: 0, fen: 0, orchard: 0, ridge: -25 } satisfies Record<Region, number>,
+  rain: -25,
+  wading: -15,
+  torch: 15,
+  coat: 30,
+  /** What gives off heat, and how near one has to be in metres. */
+  heat: { campfire: { warmth: 80, within: 5 } } as Partial<Record<LightKind, { warmth: number; within: number }>>,
+  /** Points per second toward that warmth. */
+  cooling: 1.2,
+  warming: 5,
+};

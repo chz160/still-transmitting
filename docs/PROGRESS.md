@@ -2,32 +2,35 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 1 (Feel) is built. Its playtest is #44: when the preview is deployed, an issue labeled `playtest` asks Noah about it.
-Milestone 2 (Survive) is under way.
+**Milestone:** 2 (Survive). Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
 
 ## What works
 - One test island with day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
-- A Watcher that stalks, feints and strikes behind a raised arm. The player has fists and a dodge.
+- The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
+  On the test island they come by the clock (`VISITS` in `src/data/enemies.ts`) until attention decides (#18). The player has fists and a dodge.
+- Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach until #11 and #12:** weapons, the bow, torches, and mining (it needs a pick).
-Nothing on the island gives a tool, and the bag does not open yet.
+**In the simulation and tested, but out of a player's reach until the bag opens (#12):** making things, and so weapons, the bow, torches and
+mining (it needs a pick).
 
 ## What comes next
-Needs (#10), items and recipes (#11), the bag (#12), building (#13, #14), sleep and saves (#15), the automated player (#16).
-The other Kept (#17) are being built early because they depend on nothing else.
+The bag (#12), building (#13, #14), sleep and saves (#15), the automated player (#16).
 
 ## Known limits
-- Nobody has measured the frame rate on a real phone yet. The pause menu can show performance numbers. Emulated numbers say nothing about a phone.
+- On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
+  Emulated numbers say nothing about a phone.
 - There are no saves until #15. State fields may change shape without a migration until then, and not after
   (`docs/DECISIONS.md`).
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`.
 
 ## To ask at the next playtest
+- Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
-  makes every offered blow land (#62). Is a first fight still dangerous enough?
+  makes every offered blow land (#62). A player who stands still and does that while cold loses every time. Is a first fight still dangerous
+  enough, and is being cold too hard on it?
 - With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
   health. Is that a fair price, or should it fail more often?
 

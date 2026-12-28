@@ -30,6 +30,8 @@ export interface Area {
   /** Half-metre steps. */
   height: Int8Array;
   ground: Uint8Array;
+  /** 1 where the water can be drunk. The sea is salt. */
+  fresh: Uint8Array;
   nodes: MapNode[];
   /** Tile index to node, or -1. Holds an index into `nodes`. */
   nodeAt: Int32Array;
@@ -37,7 +39,7 @@ export interface Area {
 }
 
 export function createArea(id: AreaId, w: number, h: number): Area {
-  return { id, w, h, height: new Int8Array(w * h), ground: new Uint8Array(w * h), nodes: [], nodeAt: new Int32Array(w * h).fill(-1), spawn: { x: w / 2, y: h / 2 } };
+  return { id, w, h, height: new Int8Array(w * h), ground: new Uint8Array(w * h), fresh: new Uint8Array(w * h), nodes: [], nodeAt: new Int32Array(w * h).fill(-1), spawn: { x: w / 2, y: h / 2 } };
 }
 
 export function addNode(a: Area, kind: NodeKind, tx: number, ty: number, jx: number, jy: number, vary: number): boolean {

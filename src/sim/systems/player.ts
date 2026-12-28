@@ -1,9 +1,10 @@
-import { ITEMS, type ItemId } from '../../data/items.ts';
+import { ITEMS, QUICK, WATER, type ItemId } from '../../data/items.ts';
+import { NEEDS } from '../../data/needs.ts';
 import { TIME } from '../../data/light.ts';
 import { NODES } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
-import { count, take } from '../pack.ts';
+import { has, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Input, Kept, Player } from '../types.ts';
@@ -13,6 +14,7 @@ import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeap
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
+import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
   const p = sim.state.player;
@@ -20,10 +22,13 @@ export function stepPlayer(sim: Sim, input: Input): void {
   p.dodgeCd = Math.max(0, p.dodgeCd - DT);
   p.sinceHurt += DT;
   p.rest += DT;
-  if (p.rest > STAMINA.regenDelay) p.stamina = Math.min(PLAYER.maxStamina, p.stamina + STAMINA.regen * DT);
+  if (p.rest > STAMINA.regenDelay) p.stamina += STAMINA.regen * staminaRegen(p) * DT;
+  p.stamina = Math.min(staminaCap(p), p.stamina);
 
   if (input.dodge) startDodge(sim, input);
-  if (input.quick && p.quick) startUse(sim, p.quick);
+  // Not during a meal: a second tap by mistake would cost a second bandage.
+  if (input.quick && p.act?.kind !== 'use') p.wants = quickItem(p);
+  if (p.wants && !p.dodge) startUse(p, p.wants);
   if (!input.action) p.striking = false;
   if (p.dodge) {
     if (input.action) grab(sim, pickTarget(sim));
@@ -116,6 +121,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
     }
   }
   if (groundAt(a, p.x, p.y) === G.shallow) speed *= PLAYER.wadeFactor;
+  speed *= pace(p);
   // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
   if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : 0.2;
   const ux = tilt > 0 ? input.move.x / Math.hypot(input.move.x, input.move.y) : 0;
@@ -177,13 +183,13 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
   }
   if (note(t)) return null;
   if (t.verb !== 'attack' && t.verb !== 'pickup') mentionFull(sim);
-  const tired = p.stamina <= 0 ? STAMINA.tiredSwing : 1;
+  const slow = (p.stamina <= 0 ? STAMINA.tiredSwing : 1) * swingTime(p);
   p.facing = Math.atan2(t.y - p.y, t.x - p.x);
   switch (t.verb) {
     case 'attack': {
       const weapon = readyWeapon(p);
       const w = weaponStats(weapon);
-      p.act = { kind: 'attack', t: 0, dur: w.swing * tired, done: false, weapon };
+      p.act = { kind: 'attack', t: 0, dur: w.swing * slow, done: false, weapon };
       // A blow at one that is down is no fight. It may go on until it lands.
       p.striking = t.foe.mode !== 'down';
       spend(p, STAMINA.attack);
@@ -195,7 +201,7 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
       break;
     case 'chop':
     case 'mine':
-      p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * tired, done: false, node: t.node };
+      p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * slow, done: false, node: t.node };
       spend(p, STAMINA.chop);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
       break;
@@ -203,6 +209,10 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
     case 'open':
       p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
+      break;
+    case 'fill':
+      p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };
+      sim.emit({ type: 'fill', x: t.x, y: t.y });
       break;
   }
   return null;
@@ -227,6 +237,7 @@ function stepAct(sim: Sim, p: Player): Kept | null {
     act.done = true;
     if (act.kind === 'attack') strike(sim, p, act.weapon);
     else if (act.kind === 'use') finishUse(sim, p, act.item);
+    else if (act.kind === 'fill') draw(sim, p);
     else hitNode(sim, act.node, act.kind);
   }
   if (act.t >= act.dur) p.act = null;
@@ -283,18 +294,78 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
   }
 }
 
-export function startUse(sim: Sim, item: ItemId): void {
-  const p = sim.state.player;
-  const use = ITEMS[item].use;
-  if (!use || p.act || p.dodge || count(p.pack, item) < 1) return;
-  p.act = { kind: 'use', t: 0, dur: use.time, done: false, item };
+/**
+ * What the quick button would use now: what the player has chosen for it, or else a bandage when badly hurt, or else what helps most with the
+ * worse of thirst and hunger. Null when nothing that is carried would help.
+ */
+export function quickItem(p: Player): ItemId | null {
+  if (p.quick && has(p.pack, p.quick)) return p.quick;
+  const hurt = p.hp < QUICK.hurtBelow;
+  const options: Option[] = [];
+  for (const { item } of p.pack) {
+    const { use, kind } = ITEMS[item];
+    if (!use) continue;
+    const ill = (use.health ?? 0) < 0;
+    const offer = (urgency: number, gives: number, room: number) => {
+      const gain = Math.min(gives, room);
+      if (gain >= QUICK.least) options.push({ item, urgency, gives, gain, ill });
+    };
+    if (kind === 'medicine') {
+      if (hurt) offer(-1, use.health ?? 0, PLAYER.maxHealth - p.hp);
+      continue;
+    }
+    for (const need of ['thirst', 'hunger'] as const) {
+      const value = p.needs[need];
+      // Someone badly hurt takes what makes them ill only once the need already weakens them.
+      if (value < (ill && hurt ? NEEDS.weakBelow : QUICK.needBelow)) offer(value, use[need] ?? 0, NEEDS.full - value);
+    }
+  }
+  // The gain only decides between things that are equally urgent.
+  const [best] = options.filter((o) => !o.ill || !options.some((other) => spares(other, o))).sort((a, b) => a.urgency - b.urgency || b.gain - a.gain);
+  return best?.item ?? null;
 }
 
+/** One need that something in the bag would help with. The lower the urgency, the sooner. */
+interface Option {
+  item: ItemId;
+  urgency: number;
+  /** What it adds, and how much of that there is room for. */
+  gives: number;
+  gain: number;
+  ill: boolean;
+}
+
+/** Whether something harmless is reason enough to leave what makes ill in the bag. A mouthful of berries is not, for someone who needs a drink. */
+const spares = (harmless: Option, ill: Option): boolean =>
+  !harmless.ill && harmless.gives >= ill.gives * QUICK.worthwhile && harmless.urgency < ill.urgency + QUICK.harmful;
+
+/**
+ * Begins to eat, drink or put on what was asked for. Work on a tree or rock can wait, and so can the end of a blow once it has landed. Until
+ * then the wish stays, because a press that came in the middle of a fight must not be lost.
+ */
+function startUse(p: Player, item: ItemId): void {
+  if (p.act && !p.act.done && (p.act.kind === 'attack' || p.act.kind === 'use')) return;
+  p.wants = null;
+  const { use } = ITEMS[item];
+  if (use && has(p.pack, item)) p.act = { kind: 'use', t: 0, dur: use.time, done: false, item };
+}
+
+/** Only now is it used up, so a meal that a dodge or a blow breaks off is not lost. */
 function finishUse(sim: Sim, p: Player, item: ItemId): void {
   const use = ITEMS[item].use!;
   if (!take(p.pack, item, 1)) return;
-  if (use.health) p.hp = Math.max(1, Math.min(PLAYER.maxHealth, p.hp + use.health));
+  for (const need of ['hunger', 'thirst', 'warmth'] as const) p.needs[need] = Math.max(0, Math.min(NEEDS.full, p.needs[need] + (use[need] ?? 0)));
+  const health = use.health ?? 0;
+  // Bad food makes ill but never kills, and does not heal someone who is nearly dead either.
+  p.hp = Math.min(PLAYER.maxHealth, Math.max(Math.min(p.hp, 1), p.hp + health));
+  if (health < 0) p.sinceHurt = 0;
   sim.emit({ type: 'used', item });
+}
+
+/** One handful of water into the bag. */
+function draw(sim: Sim, p: Player): void {
+  if (stow(p, WATER.item, 1)) sim.emit({ type: 'refused', why: 'bagFull' });
+  else sim.emit({ type: 'pickup', item: WATER.item, n: 1, x: p.x, y: p.y });
 }
 
 /** Damage from any source. Returns true if it landed. */
@@ -314,10 +385,6 @@ export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number): bo
   p.act = null;
   moveBody(sim, getArea(p.area), p, dx * COMBAT.playerKnock, dy * COMBAT.playerKnock, PLAYER.radius);
   sim.emit({ type: 'playerHurt', x: p.x, y: p.y, dx, dy, damage: dealt });
-  if (p.hp <= 0) {
-    p.hp = 0;
-    p.defeated = true;
-    sim.emit({ type: 'defeat' });
-  }
+  if (p.hp <= 0) defeat(sim, 'kept');
   return true;
 }

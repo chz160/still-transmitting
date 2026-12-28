@@ -2,6 +2,8 @@ import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
 import type { NoiseKind } from '../data/noise.ts';
+import type { Need } from '../data/needs.ts';
+import type { RecipeId } from '../data/recipes.ts';
 import type { RngState } from './rng.ts';
 
 export type AreaId = 'test' | 'island' | 'tidewell' | 'rootcellar' | 'sump' | 'choir';
@@ -11,7 +13,10 @@ export type Command =
   | { type: 'equip'; item: ItemId | null }
   | { type: 'setQuick'; item: ItemId | null }
   | { type: 'use'; item: ItemId }
-  | { type: 'drop'; item: ItemId; count: number };
+  | { type: 'drop'; item: ItemId; count: number }
+  /** Moves a stack onto another place in the bag. The two merge if they can, or else change places. Places count from 0. */
+  | { type: 'move'; from: number; to: number }
+  | { type: 'craft'; recipe: RecipeId };
 
 /** One frame of player intent. The only way anything outside the sim can affect it. */
 export interface Input {
@@ -51,17 +56,22 @@ export interface Stack {
 export type PlayerAct =
   | { kind: 'attack'; t: number; dur: number; done: boolean; weapon: ItemId | null }
   | { kind: Harvest; t: number; dur: number; done: boolean; node: number }
-  | { kind: 'use'; t: number; dur: number; done: boolean; item: ItemId };
+  | { kind: 'use'; t: number; dur: number; done: boolean; item: ItemId }
+  /** Drawing water. */
+  | { kind: 'fill'; t: number; dur: number; done: boolean };
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'drop' | 'node';
-  /** An id, or the tile for a node. */
+  on: 'kept' | 'drop' | 'node' | 'water';
+  /** An id, or the tile for a node. Water is all one, so it is always 0. */
   id: number;
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick';
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater';
+
+/** What brought the player down. */
+export type Cause = 'kept' | Need;
 
 export interface Player extends Body {
   name: string;
@@ -69,6 +79,10 @@ export interface Player extends Body {
   stamina: number;
   /** Seconds since stamina was last spent. */
   rest: number;
+  /** 100 is fed, watered and warm. */
+  needs: Record<Need, number>;
+  /** How bad each need was when the player was last told: 0 fine, 1 low, 2 empty. */
+  warned: Record<Need, 0 | 1 | 2>;
   act: PlayerAct | null;
   /** Kept from tick to tick, so that the button does not flicker between two things that are about as near. */
   aim: Aim | null;
@@ -78,13 +92,19 @@ export interface Player extends Body {
   dodgeCd: number;
   /** Seconds of protection left after taking a hit. */
   grace: number;
+  /** Seconds since anything last took health. */
   sinceHurt: number;
   /** Noise made this tick, as a radius in metres. */
   noise: number;
   pack: Stack[];
   weapon: ItemId | null;
+  /** What the player has chosen for the quick button. Null, or something they have run out of, leaves the choice to `quickItem`. */
   quick: ItemId | null;
+  /** To be eaten, drunk or put on as soon as the hands are free: the press came during a blow or a dodge. */
+  wants: ItemId | null;
   defeated: boolean;
+  /** Set with `defeated`. */
+  cause: Cause | null;
 }
 
 export type KeptMode =
@@ -184,6 +204,8 @@ export interface Drop {
   wanted?: true;
   /** The player has been told that the bag has no room for it. */
   left?: true;
+  /** Put down on purpose, and the player has not stepped away from it since. Until then only the button picks it up again. */
+  shed?: true;
 }
 
 export interface Arrow {
@@ -254,6 +276,9 @@ export type SimEvent =
   | { type: 'dodged'; x: number; y: number }
   | { type: 'shoot'; x: number; y: number }
   | { type: 'used'; item: ItemId }
+  | { type: 'fill'; x: number; y: number }
+  | { type: 'crafted'; item: ItemId; n: number }
   /** `next` is what the hand holds now. */
   | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
+  | { type: 'need'; need: Need; level: 1 | 2 }
   | { type: 'defeat' };

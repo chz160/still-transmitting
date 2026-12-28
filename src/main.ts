@@ -224,7 +224,7 @@ class Game {
     this.falling = null;
     this.mode = 'defeat';
     this.hud.root.hidden = true;
-    this.pages.open('defeat', defeatPage(), { again: () => this.restart() });
+    this.pages.open('defeat', defeatPage(this.sim.state.player.cause ?? 'kept'), { again: () => this.restart() });
   }
 
   /** Keeps the health bar of the last Kept that was hit above its head for a while. */
@@ -232,7 +232,8 @@ class Game {
     this.foe.left -= dt;
     const k = this.foe.left > 0 && this.falling === null ? this.sim.state.kept.find((o) => o.id === this.foe.id) : undefined;
     // Empties over a fallen one, then goes.
-    if (!k || (k.mode === 'down' && k.t > 0.6)) return this.hud.showFoe(null, 0);
+    // An arrow can reach a Kept that has gone back into the dark: the bar must not follow it there.
+    if (!k || (k.mode === 'down' && k.t > 0.6) || !inSight(this.sim, k.x, k.y)) return this.hud.showFoe(null, 0);
     const a = this.clock.alpha;
     const x = k.prevX + (k.x - k.prevX) * a;
     const y = k.prevY + (k.y - k.prevY) * a;
@@ -304,6 +305,12 @@ class Game {
           vibrate(h === 'chop' || h === 'mine' ? 20 : 10);
           break;
         }
+        case 'fill':
+          at('splash', e.x, e.y, 0.7, 0.8);
+          break;
+        case 'crafted':
+          this.sound.play('pickup');
+          break;
         case 'pickup':
           at('pickup', e.x, e.y);
           break;
@@ -355,6 +362,10 @@ class Game {
           break;
         case 'used':
           this.sound.play('eat');
+          break;
+        case 'need':
+          this.sound.play('warn', { rate: e.level === 2 ? 0.75 : 1 });
+          vibrate(e.level === 2 ? [40, 60, 40] : 25);
           break;
         case 'defeat':
           this.sound.play('defeat');

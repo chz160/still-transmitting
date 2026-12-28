@@ -148,6 +148,11 @@ const SOUNDS = {
   eat: (v) => {
     for (let i = 0; i < 3; i++) v.noise('bandpass', 1100, 700, 2, 0.05, 0.3, i * 0.12);
   },
+  /** The body complains: two soft falling notes. */
+  warn: (v) => {
+    v.tone('triangle', 392, 370, 0.22, 0.28, 0, 0.02);
+    v.tone('triangle', 294, 262, 0.4, 0.28, 0.2, 0.02);
+  },
   /** A flame going out: a hiss that sinks away. */
   fizzle: (v) => {
     v.noise('highpass', 5200, 1500, 0.7, 0.75, 0.3, 0, 0.02);

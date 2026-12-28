@@ -51,12 +51,12 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 |---|---|---|---|
 | Hunger | 14 min | stamina cap 60 | −0.35 health/s |
 | Thirst | 10 min | stamina regen halved | −0.45 health/s |
-| Warmth | varies | move speed −12%, slower swings | −0.4 health/s |
+| Warmth | varies | move speed −12%, swings 15% slower | −0.4 health/s |
 
-- Health 100. Regenerates 0.35/s when hunger and thirst are both over 50 and no damage in 8 s.
+- Health 100. Regenerates 0.35/s when hunger and thirst are both over 50 and no damage in 8 s. Health lost to a need counts as damage.
 - Stamina 100. Regenerates 16/s after 0.6 s without use. Costs: chop 5, attack 8, dodge 18, run 3.5/s.
   At 0 the player cannot dodge or run; swings are 40% slower. Never fully blocked.
-- Warmth target depends on day/night, region (Cinder Ridge −25), rain (−25 unless coat or roof),
+- Warmth target is 80 by day and 15 at night (between the two at dusk and dawn), plus region (Cinder Ridge −25), rain (−25 unless coat or roof),
   fire (+80 within 5 m), torch (+15), hide coat (+30), wading (−15). Warmth moves toward the target at 1.2/s when
   cooling and 5/s when warming.
 - Multiple needs at 0 add up, but from full neglect takes over 4 minutes to kill.
@@ -69,7 +69,10 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → use/open → needs
-  materials (build) → harvest → nothing. Then nearest, weighted toward facing. Holding repeats.
+  materials (build) → harvest → water → nothing. Then nearest, weighted toward facing. Holding repeats.
+- **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes last
+  because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
+  gives 40 and costs nothing.
 
 ## 5. Enemies: the Kept
 
@@ -195,6 +198,27 @@ Fists do 6. The right tool is chosen automatically for harvesting and barriers.
 
 **Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,
 *(workbench)* poultice, hide coat, padded vest, satchel, *(fire)* cooked meat, clean water, herb tea, stew, *(drying rack)* dried meat.
+
+A station has to stand within 3 m, and a fire has to burn. Making something takes no time of its own, and never starts if the bag has no room for
+the result. The first axe or pick should be a couple of minutes' work.
+
+| By hand | Materials | At a station | Materials |
+|---|---|---|---|
+| Rope | 4 fibre | *Workbench:* Poultice | 3 herbs, 1 resin, 2 leaves |
+| Driftwood club | 5 wood | Hide coat | 5 hide, 2 rope |
+| Stone axe | 4 wood, 6 stone, 2 rope | Padded vest | 3 hide, 4 scrap, 2 rope |
+| Stone pick | 4 wood, 8 stone, 2 rope | Satchel | 4 hide, 2 rope |
+| Spear | 6 wood, 3 stone, 2 rope | *Fire:* Cooked meat | 1 raw meat |
+| Bow | 6 wood, 2 resin, 3 rope | Clean water | 1 dirty water |
+| Arrows ×5 | 2 wood, 1 stone, 2 feathers | Herb tea | 1 clean water, 2 herbs |
+| Torch | 2 wood, 1 resin | Stew | 1 raw meat, 1 clean water, 1 herbs |
+| Bandage | 3 fibre, 2 leaves | *Drying rack:* Dried meat | 1 raw meat |
+| Waterskin | 2 hide, 1 rope | | |
+| Decoy | 2 scrap, 1 rope | | |
+
+**Quick button:** the item that the player has chosen. Until they choose, or when it has run out: a bandage below 50 health, else what gives most for the
+worse of thirst and hunger. What makes ill waits until its need is 50 points worse than one that something harmless would help with, and below
+50 health until its need is weak. It does not wait for something that gives less than half as much: berries are no reason to go without water.
 
 ## 10. World
 

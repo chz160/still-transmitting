@@ -1,4 +1,5 @@
 import { icon } from './icons.ts';
+import type { Cause } from '../sim/types.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
 
@@ -37,10 +38,18 @@ export const pausePage = () => `
     ${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}
   </section>`;
 
-export const defeatPage = () => `
+/** What happened, and what would have helped. */
+const DEFEATS: Record<Cause, [string, string]> = {
+  kept: ['They got you', 'When an arm goes up, dodge. Then hit back before it recovers.'],
+  thirst: ['You died of thirst', 'Nobody here lasts long without water. Once the drop is empty, your health runs out.'],
+  hunger: ['You starved', 'Hunger takes your strength first, then your health. Eat before it gets that far.'],
+  warmth: ['You froze', 'Nights are cold, and standing in water makes them deadly. Stay dry after dark, and stay near a fire.'],
+};
+
+export const defeatPage = (cause: Cause) => `
   <section class="page veil">
-    <h2>They got you</h2>
-    <p>When an arm goes up, dodge. Then hit back before it recovers.</p>
+    <h2>${DEFEATS[cause][0]}</h2>
+    <p>${DEFEATS[cause][1]}</p>
     <button class="go" data-act="again">Try again</button>
   </section>`;
 

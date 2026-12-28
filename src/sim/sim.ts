@@ -11,7 +11,9 @@ import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { stepNoise } from './systems/noise.ts';
 import type { Breakable } from './systems/quarry.ts';
+import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
+import type { StationAt } from './systems/crafting.ts';
 import { Paths } from './path.ts';
 
 /**
@@ -25,6 +27,8 @@ export class Sim {
   lamps: Lamp[] = [];
   /** What a Breaker goes for. Rebuilt from the structures, like the lamps. */
   breakables: Breakable[] = [];
+  /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
+  stations: StationAt[] = [];
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
@@ -48,6 +52,7 @@ export class Sim {
     runCommands(this, input);
     stepPlayer(this, input);
     stepLight(this);
+    stepNeeds(this);
     stepKept(this);
     stepArrows(this);
     stepDrops(this);

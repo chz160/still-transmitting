@@ -34,6 +34,15 @@ bot ───────────────┘                            
   `isLit` asks about daylight, fires and torches; `inSight` adds how far the player sees without them. Standing lights go in `sim.lamps`,
   a cache that structures fill. There may be any number of them: `LampMaps` (`render/lighting.ts`) draws them all into two small maps of the
   ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
+- **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
+  inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
+- **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
+  makes the hands agree with what is still carried, so whatever takes an item away only has to take it out of `player.pack`.
+- **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
+  near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
+  and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
+- **Items without a source yet** are listed in `AWAITED` (`data/recipes.ts`) with the issue that brings one. A test fails if an item has neither or both.
+  It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,

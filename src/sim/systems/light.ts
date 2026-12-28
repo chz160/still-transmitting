@@ -1,7 +1,7 @@
 import { ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
 import { DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
 import { DT } from '../../data/tuning.ts';
-import { has } from '../pack.ts';
+import { has, secondsLeft } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
 import { darkness } from './time.ts';
@@ -26,10 +26,9 @@ export function ownLight(p: Player): 'bare' | 'torch' | 'lantern' {
 export function burningTorch(p: Player): Stack | null {
   if (p.weapon !== 'torch') return null;
   let best: Stack | null = null;
-  for (const s of p.pack) if (s.item === 'torch' && (!best || left(s) < left(best))) best = s;
+  for (const s of p.pack) if (s.item === 'torch' && (!best || secondsLeft(s) < secondsLeft(best))) best = s;
   return best;
 }
-const left = (s: Stack) => s.wear ?? ITEMS.torch.tool!.burns!;
 
 /** What the hand takes up when the last torch is gone: the hardest blow in the bag, or null for bare hands. */
 function bestBlade(p: Player): ItemId | null {
@@ -42,7 +41,7 @@ export function stepLight(sim: Sim): void {
   const p = sim.state.player;
   const torch = burningTorch(p);
   if (!torch) return;
-  torch.wear = left(torch) - DT;
+  torch.wear = secondsLeft(torch) - DT;
   if (torch.wear > 1e-6) return;
   p.pack.splice(p.pack.indexOf(torch), 1);
   if (!has(p.pack, 'torch')) p.weapon = bestBlade(p);

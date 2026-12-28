@@ -60,6 +60,8 @@ async function start(page: Page): Promise<void> {
     engine.settings.quality = 3;
     engine.applyQuality();
     const p = sim.state.player;
+    // Too hungry to heal, so that health stays what it is here.
+    p.needs.hunger = 40;
     Object.assign(p, { x: 24.5, y: 34.5, prevX: 24.5, prevY: 34.5, hp: 63, pack: [{ item: 'stoneAxe', n: 1 }, { item: 'wood', n: 7 }] });
     const near = sim.area.nodes.filter((n) => n.kind === 'pine').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
     sim.nodeChange('test', near[0]!.tile).back = 99_999;

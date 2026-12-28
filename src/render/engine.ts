@@ -19,7 +19,7 @@ import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
-import { TerrainView } from './terrain.ts';
+import { TerrainView, WATER_Y } from './terrain.ts';
 
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
@@ -567,8 +567,8 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t) around = this.props.modelOf(t.node);
-    this.marker.place(t, around, x, groundY(this.sim!.area, x, y), y, this.time, dt);
+    } else if (t && t.verb !== 'fill') around = this.props.modelOf(t.node);
+    this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 
   /** Screen direction of a map point from the player, for edge cues and stereo. */

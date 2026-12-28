@@ -1,9 +1,9 @@
 import type { ItemId } from '../../data/items.ts';
 import { DT, PICKUP } from '../../data/tuning.ts';
 import { canStand } from '../move.ts';
-import { add, fits, packSize } from '../pack.ts';
+import { fits, stow } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { AreaId, Drop } from '../types.ts';
+import type { AreaId, Drop, Stack } from '../types.ts';
 import { heightAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 
@@ -26,10 +26,22 @@ export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId
   sim.state.drops.push({ id: sim.id(), area, ...at, item, n, delay, ...(wear === undefined ? {} : { wear }) });
 }
 
+/** How far ahead of the player something lands that they put down. */
+const SHED = 1.2;
+
+/** Puts stacks from the bag down in front of the player. They stay there until the player comes back for them or presses the button. */
+export function shed(sim: Sim, stacks: Stack[]): void {
+  const p = sim.state.player;
+  for (const s of stacks) {
+    spill(sim, p.area, p.x + Math.cos(p.facing) * SHED, p.y + Math.sin(p.facing) * SHED, s.item, s.n, PICKUP.delay, s.wear);
+    sim.state.drops.at(-1)!.shed = true;
+  }
+}
+
 /** Moves a drop into the pack. Returns false if there was no room for any of it. */
 export function collect(sim: Sim, d: Drop): boolean {
   const p = sim.state.player;
-  const left = add(p.pack, packSize(p), d.item, d.n, d.wear);
+  const left = stow(p, d.item, d.n, d.wear);
   if (left === d.n) return false;
   sim.emit({ type: 'pickup', item: d.item, n: d.n - left, x: d.x, y: d.y });
   d.n = left;
@@ -42,12 +54,13 @@ export function stepDrops(sim: Sim): void {
   const p = sim.state.player;
   for (const d of [...sim.state.drops]) {
     // There has been room for it since, so if it has to stay behind again, that is worth saying again.
-    if (d.left && fits(p.pack, packSize(p), d.item, d.wear)) delete d.left;
+    if (d.left && fits(p, d.item, d.wear)) delete d.left;
     if (d.delay > 0) {
       d.delay = Math.max(0, d.delay - DT);
       if (d.delay > 0 || !d.wanted) continue;
       delete d.wanted;
       if (d.area === p.area && !collect(sim, d)) sim.emit({ type: 'refused', why: 'bagFull' });
-    } else if (d.area === p.area && Math.hypot(d.x - p.x, d.y - p.y) < PICKUP.autoRadius) collect(sim, d);
+    } else if (d.area !== p.area || Math.hypot(d.x - p.x, d.y - p.y) >= PICKUP.autoRadius) delete d.shed;
+    else if (!d.shed) collect(sim, d);
   }
 }

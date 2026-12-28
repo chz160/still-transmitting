@@ -53,6 +53,11 @@ Small choices made without asking. Newest last.
   comes, whatever became of the last. The Hollow feels its way to a place about 7 m from the player and has heard nothing: whoever keeps still is
   safe from it. Attention replaces this (#18).
 - **The mark at the edge of the screen also points at a Kept that is in the picture but in the dark**, because it is heard and cannot be seen.
+- **A dry night without fire makes the player cold but does not kill; a night in water does.** Warmth settles at 80 by day and at 15 at night. A torch
+  (+15) is just enough to stay out of the weak zone, and rain, water or the ridge take a night down to 0.
+- **A low need is a label with a word**, in the place of its small gauge. One message and one sound tell what it does; they come again only after the
+  need has recovered by 10 points, so that wading in and out does not repeat them.
+- **Messages at the top take a limited height.** If long ones wrap in a phone's wide font, the oldest leaves early rather than cover the joystick.
 - **A blow comes with a step in of up to 0.75 m, and Attack lights up exactly as far out as that carries.** The old step was a push that friction
   mostly swallowed, so about the last 0.6 m of the offer were air. Shortening the offer instead would have taken Attack away from fights that work
   today. For the fifth of a second until the blow lands, the player cannot walk out of its reach. The step is not taken after a Kept that hops back.
@@ -69,3 +74,13 @@ Small choices made without asking. Newest last.
   Behind such a pair at 39, 19 a player was out of reach for good.
 - **No migrations before there are saves.** Until #15 nothing is ever stored, so a change to the shape of `sim.state` gets no version bump, migration
   or fixture. #15 sets the first version, and the rule in `CLAUDE.md` applies from there.
+- **Fresh water is taken into the bag, not drunk at the edge**, so that it can be boiled later and drinking works like all other food. The sea gives nothing.
+  The test island has a pond for it, which is marked as fresh on the map (`Area.fresh`).
+- **Crafting takes no time.** It happens in the bag, which pauses the game (#12), so a wait would only be a wait. If the bag has no room, nothing is used up.
+- **Eating breaks off work on a tree, but not a blow.** A press during a blow or a dodge is kept and carried out when it ends. A meal that is broken off is
+  not used up. The quick button does nothing during a meal, and neither does Use in the bag for the same item, so that a
+  double tap does not cost two bandages. Another item chosen in the bag is no double tap: it comes next.
+- **What the player puts down stays down** until they have stepped away from it, or press the button. Otherwise it would jump back into the bag.
+- **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
+- **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
+- **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.

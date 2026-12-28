@@ -1,13 +1,14 @@
-import { FISTS, ITEMS, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
+import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
-import { fits, has, packSize } from '../pack.ts';
+import { count, fits, has } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Aim, Drop, Kept, Obstacle, Player } from '../types.ts';
 import { G, heightAt, type Area } from '../world/area.ts';
 import { canHit } from './keptMove.ts';
+import { inSight } from './light.ts';
 
 interface Common {
   x: number;
@@ -18,22 +19,23 @@ interface Common {
   noted?: true;
 }
 export type Target = Common &
-  ({ verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind });
+  ({ verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill' });
 
 /**
  * Lower goes first (GAME_DESIGN section 4). `job` is work already begun: only a threat interrupts it. Story and building have their place
  * here before they exist. `landing` is a loose item that cannot be taken for another moment: it holds the button, or a thumb that stays down
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
  * press is for the next one. `finish` is a Kept that is down but alive. It comes after all loose items, so a thumb held down in a fight never
- * does that by accident. Things that cannot be done come last.
+ * does that by accident. Water comes after everything that can be used up, because it never is: before the reeds beside it, a held thumb
+ * would never get to them. Things that cannot be done come last.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, finish: 6, open: 7, build: 8, harvest: 9, obstacle: 10 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, finish: 6, open: 7, build: 8, harvest: 9, water: 10, obstacle: 11 };
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
 
-/** Everything that the button can be for. A new kind of target (structure, water, fire, door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, looseItems, nodes];
+/** Everything that the button can be for. A new kind of target (structure, fire, door, companion) is one more function in this list. */
+const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, looseItems, nodes, water];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -62,6 +64,7 @@ export function bestTool(p: Player, job: 'chop' | 'mine'): { item: ItemId | null
 export function aimAt(t: Target | null): Aim | null {
   if (!t) return null;
   if (t.verb === 'attack') return { on: 'kept', id: t.foe.id };
+  if (t.verb === 'fill') return { on: 'water', id: 0 };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
 }
 
@@ -100,7 +103,8 @@ function threats(sim: Sim, offer: Offer): void {
   for (const foe of sim.state.kept) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
     if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe) continue;
-    if (!(w.ranged ? canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
+    // A bow reaches farther than the eye does at night. Offering the shot would give away a Kept that nobody has seen.
+    if (!(w.ranged ? inSight(sim, foe.x, foe.y) && canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
     offer(foe.mode === 'down' ? RANK.finish : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }
@@ -144,7 +148,7 @@ function looseItems(sim: Sim, offer: Offer): void {
   }
 }
 
-const noRoom = (p: Player, d: Drop) => !fits(p.pack, packSize(p), d.item, d.wear);
+const noRoom = (p: Player, d: Drop) => !fits(p, d.item, d.wear);
 
 /** What lies in reach and has to stay there, because the bag is full. */
 export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => d.area === sim.area.id && noRoom(sim.state.player, d) && atHand(sim, d.x, d.y));
@@ -167,6 +171,27 @@ function nodes(sim: Sim, offer: Offer): void {
       });
     }
   }
+}
+
+/** Fresh water within reach, at the point of it that is nearest. The sea is salt, and is not offered. */
+function water(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  const a = sim.area;
+  let best: { x: number; y: number; d: number } | null = null;
+  for (let ty = Math.max(0, Math.floor(p.y) - 2); ty <= Math.min(a.h - 1, Math.floor(p.y) + 2); ty++) {
+    for (let tx = Math.max(0, Math.floor(p.x) - 2); tx <= Math.min(a.w - 1, Math.floor(p.x) + 2); tx++) {
+      if (!a.fresh[ty * a.w + tx]) continue;
+      const x = Math.max(tx, Math.min(tx + 1, p.x));
+      const y = Math.max(ty, Math.min(ty + 1, p.y));
+      const d = Math.hypot(x - p.x, y - p.y);
+      // A little way in from the bank, which is where the hands go.
+      const at = { x: Math.max(tx + 0.3, Math.min(tx + 0.7, x)), y: Math.max(ty + 0.3, Math.min(ty + 0.7, y)), d };
+      if ((!best || d < best.d) && inArmsWay(a, p, at)) best = at;
+    }
+  }
+  if (!best) return;
+  const obstacle: Obstacle | null = count(p.pack, WATER.item) >= ITEMS[WATER.item].stack ? 'enoughWater' : fits(p, WATER.item) ? null : 'bagFull';
+  offer(RANK.water, best.d, best.d - WATER.reach, { verb: 'fill', x: best.x, y: best.y, ...(obstacle && { obstacle }) });
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */
