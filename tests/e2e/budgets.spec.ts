@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { STRUCTURE_IDS } from '../../src/data/structures.ts';
 import type { Target } from '../../src/sim/systems/context.ts';
 import type { Kept } from '../../src/sim/types.ts';
 import { LEVELS } from '../../src/render/quality.ts';
@@ -26,10 +27,10 @@ async function start(page: Page): Promise<void> {
 
 /**
  * Finds the heaviest view on the map at the highest quality, looking from every second tile in all four directions, then adds the most that
- * play can put into it: a whole raid close by, a fight, falling trees, flying arrows, loot and as many particles as fit.
+ * play can put into it: a base of sixty pieces, a whole raid close by, a fight, falling trees, flying arrows, loot and as many particles as fit.
  */
 async function worstScene(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate((kinds) => {
     const { sim, engine } = window.__game;
     const gl = window.__gl;
     const p = sim.state.player;
@@ -73,6 +74,17 @@ async function worstScene(page: Page) {
       const y = p.y + Math.sin(a) * 3;
       return { ...model, id: 900 + i, type, mode: modes[i]!, t: 0.3, x, y, prevX: x, prevY: y, facing: a + Math.PI };
     });
+    // A base of sixty pieces after a raid: every kind in several states, all of it close enough to be drawn.
+    sim.state.structures = Array.from({ length: 60 }, (_, i) => {
+      const kind = kinds[i % 5 < 2 ? 2 + (i % 2) : i % kinds.length]!;
+      const done = i % 12 !== 11;
+      const hp = [1e6, 1e6, 100, 1e6, 20][i % 5]!;
+      return {
+        id: 2000 + i, kind, area: area.id, x: Math.floor(p.x) - 5 + (i % 10), y: Math.floor(p.y) - 3 + Math.floor(i / 10), rot: 1 as const, put: done || i % 24 > 12 ? { wood: 1 } : {}, done, hp: done ? hp : 0, solid: done,
+        ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }),
+      };
+    });
+    sim.base.refresh();
     p.act = { kind: 'attack', t: 0.2, dur: 0.5, done: false, weapon: 'machete' };
     const items = ['wood', 'stone', 'fibre', 'leaves', 'scrap', 'arrow', 'rope', 'berries'] as const;
     sim.state.drops = Array.from({ length: 16 }, (_, i) => ({ id: 1000 + i, area: area.id, x: p.x + Math.cos(i * 2.4) * (1 + i * 0.25), y: p.y + Math.sin(i * 2.4) * (1 + i * 0.25), item: items[i % items.length]!, n: 1, delay: 0 }));
@@ -92,8 +104,10 @@ async function worstScene(page: Page) {
       engine.render(1, 0.001, t);
       return { calls: gl.calls, triangles: gl.triangles, stats: { ...engine.stats } };
     });
-    return { views, best, ...tree!, ring: tree!.triangles - foe!.triangles };
-  });
+    // Every piece casts a shadow except the unfinished ones, of which there are five.
+    const { batches, worn } = engine.structures as unknown as { batches: Map<number, { n: number }>; worn: { geometry: { index: { count: number } } } };
+    return { views, best, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3 };
+  }, STRUCTURE_IDS);
 }
 
 /** Canvas memory from what the browser says it gave us, plus everything counted at the WebGL calls. */
@@ -115,6 +129,9 @@ test('the heaviest scene stays inside the triangle budget', async ({ page }) => 
   await start(page);
   const s = await worstScene(page);
   console.log(`${s.views} views tried; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} with a raid, of which ${s.ring} around the target`);
+  console.log(`base: ${s.pieces} finished pieces, ${s.worn} triangles of damaged and unfinished ones`);
+  expect(s.pieces).toBe(55);
+  expect(s.worn).toBeGreaterThan(5000);
   expect(s.ring).toBeGreaterThan(1000);
   expect(s.triangles).toBeGreaterThan(s.best.triangles);
   // The readout must tell the truth.

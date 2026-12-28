@@ -16,8 +16,12 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 **In the simulation and tested, but out of a player's reach until the bag opens (#12):** making things, and so weapons, the bow, torches and
 mining (it needs a pick).
 
+**In the simulation, drawn and tested, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
+repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
+blows and arrows. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
+
 ## What comes next
-The bag (#12), building (#13, #14), sleep and saves (#15), the automated player (#16).
+The bag (#12), controls for building (#14), sleep and saves (#15), the automated player (#16).
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.

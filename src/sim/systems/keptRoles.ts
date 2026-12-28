@@ -7,9 +7,10 @@ import { getArea } from '../world/world.ts';
 import { reinforce } from './keptArrive.ts';
 import { circle, cornered, enter, evade, flee, mayAttack, readsSwing, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
 import { canBeSaved, groupOf, playerGuards } from './keptGroup.ts';
-import { canHit, chase, escape, fearsLight, fireAt, follow, keepsToTheDark, orbit, setOut, still, strikeRange, wayOut } from './keptMove.ts';
+import { canHit, chase, escape, fearsLight, fireAt, fits, follow, keepsToTheDark, orbit, setOut, still, strikeRange, wayOut } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
-import { preyFor } from './quarry.ts';
+import { inItsWay, inTheLight, preyFor, preyOf, spare, wreckRange } from './quarry.ts';
+import { faceOf, gapTo, middleOf } from './structures.ts';
 
 /** What sets the Caller, the Breaker and the Hollow apart, and how the downed are carried off. */
 
@@ -22,6 +23,16 @@ const downed = (sim: Sim, k: Kept) => sim.state.kept.find((o) => o.id === k.ward
 function letGo(sim: Sim, k: Kept): void {
   if (groupOf(sim, k)?.broken) flee(sim, k);
   else circle(sim, k, AI.waitLong);
+}
+
+/** The farthest place that something dragged can lie at, in this direction. */
+function lieBehind(sim: Sim, k: Kept, ang: number): { x: number; y: number } {
+  const a = getArea(k.area);
+  for (let d = PACK.haul; d > 0.1; d -= 0.2) {
+    const at = { x: k.x + Math.cos(ang) * d, y: k.y + Math.sin(ang) * d };
+    if (fits(sim, a, at, 0.1) && canHit(sim, a, k, at)) return at;
+  }
+  return { x: k.x, y: k.y };
 }
 
 export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'drag' | 'listen' | 'hunt' | 'wreck'>, Mode> = {
@@ -94,8 +105,8 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
     const d = Math.hypot(dx, dy) || 1;
     const ang = Math.atan2(dy, dx);
     if (d > PACK.haul) moveBody(sim, getArea(k.area), o, (-dx / d) * (d - PACK.haul), (-dy / d) * (d - PACK.haul), 0.1);
-    // Caught behind a tree. It is lifted over rather than left hanging there.
-    if (Math.hypot(o.x - k.x, o.y - k.y) > PACK.haul + 0.6) Object.assign(o, { x: k.x + Math.cos(ang) * PACK.haul, y: k.y + Math.sin(ang) * PACK.haul });
+    // Caught behind a tree or a wall. It is lifted over rather than left hanging there, to where there is room on this side.
+    if (Math.hypot(o.x - k.x, o.y - k.y) > PACK.haul + 0.6) Object.assign(o, lieBehind(sim, k, ang));
     o.facing = ang;
     k.facing = ang;
     // Time stands still for the one that is being helped.
@@ -146,22 +157,25 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
 
   /** Walks up to a structure and hits it until it breaks or somebody hits the Breaker. */
   wreck(sim, k, s) {
-    const b = preyFor(sim, k, BREAKER.notices);
     // It stays with someone in its way for a while, or it would be of two minds for as long as they stand there.
-    if (s.d < BREAKER.inTheWay) k.grudge = BREAKER.grudge;
-    if (!b || k.grudge > 0) return circle(sim, k, AI.waitShort);
-    const d = Math.hypot(b.x - k.x, b.y - k.y);
-    const near = b.radius + s.def.reach * 0.8;
-    if (d > near) {
-      chase(sim, k, b, s.def.speed * 0.75, near);
+    if (inItsWay(sim, k, s)) k.grudge = BREAKER.grudge;
+    const piece = k.grudge > 0 ? null : (preyOf(sim, k) ?? preyFor(sim, k));
+    if (!piece) return circle(sim, k, AI.waitShort);
+    if (k.prey !== piece.id) {
+      enter(k, 'wreck');
+      k.prey = piece.id;
+    }
+    const near = wreckRange(k);
+    const face = faceOf(piece, k);
+    if (gapTo(piece, k) > near || inTheLight(sim, k) || !canHit(sim, getArea(k.area), k, face)) {
+      const gone = k.t > BREAKER.patience || gapTo(piece, k) > BREAKER.givesUp;
+      if (gone || !chase(sim, k, middleOf(piece), s.def.speed * 0.75, near, piece)) spare(sim, k, piece);
       return;
     }
     still(k);
-    const ang = Math.atan2(b.y - k.y, b.x - k.x);
+    const ang = Math.atan2(face.y - k.y, face.x - k.x);
     k.facing = turnToward(k.facing, ang, 7 * DT);
-    if (Math.abs(angleDiff(ang, k.facing)) > 0.2) return;
-    k.prey = b.id;
-    windUp(sim, k);
+    if (Math.abs(angleDiff(ang, k.facing)) <= 0.2) windUp(sim, k);
   },
 };
 
