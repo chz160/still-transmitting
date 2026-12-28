@@ -128,6 +128,30 @@ The island and each cave are separate `Area` grids (`src/sim/world/`). Entities 
 Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
 In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
+## The bot
+
+`src/bot` plays the game as a person would: `bot.think(sim)` is asked once for every tick and gives back an `Input`. Nothing else it does reaches the game, and tests
+check that it changes nothing by thinking. `npm run bot` plays many seeds at once, and `npm run bot -- --seed 7` tells what one of them does and why.
+
+- **What it may know.** Only `view.ts` (this moment) and `memory.ts` (what it has seen) ask the sim what is there, and they go by the functions of the screen: `sees`,
+  `inSight`, `pickTarget`, and what fits in the picture of a phone. Everything else asks `Mind`. A Kept that nobody can see does not change what the bot does. The
+  memory keeps each piece of the camp as it was last seen, so the bot learns only on its return what happened to it. One thing is left that a person would not know:
+  a search for a way goes by what stands there now, also out of sight. The small sounds of hidden ones are made in `src/audio/signs.ts`, which the bot may not import,
+  so whoever makes a bot hands them over as `ears`, together with those of the animals.
+- **Animals** go by the same rule: `view.animals` has those in plain view, and a boar is heard when it grunts or scrapes the ground. `memory.boars` keeps for a minute where one was. `Legs`
+  goes around those places and finds no way to anything beside one, so every layer looks for something else. The fight layer backs off from one that comes near, waits for the lit Dodge button when
+  one charges, and hits it while it pants. Other animals change nothing, but one that has the button in front of a plant is hit.
+- **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: fight, needs, bag, sleep, loot, goals, explore. Each works on its own,
+  and has a test that lets it play alone.
+- **Goals** (`layers/goals.ts`) are a list, the most important first: tools, camp, supplies, walls. A new one is an entry with a `step` that says what to do now, or null if
+  it is reached or has to wait. `obtain` gets any item with all that goes into it, `workAt` and `workOn` walk up to something and hold the button, `goNear` walks.
+  When no goal is left and everything is seen, the bot walks about.
+- **Styles and numbers** are in `data/bot.ts`: careful, careless, and wakeful, who is careful but never sleeps.
+- **`check.ts` holds what must always be true**: proper numbers, a bag that is not too full, no person or animal inside a wall or a tree, and a game that goes on the same after it was saved and
+  opened. `play.ts` also ends a game when an error is thrown, or when the bot walks or works for a minute and gets nowhere. `Rut` finds the one that is
+  busy for five minutes and only repeats itself: nothing new in its bag, camp and map, whether it walks to and fro or stands there. An act that is meant to be a wait says so with `rest`. The table calls
+  that `STUCK` and not `BROKEN`, because the bot may be at fault as well as the game; the log of `--seed` shows which. An issue that adds state adds its rule here.
+
 ## Rendering
 
 - Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only. Equal tops are merged.
