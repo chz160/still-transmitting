@@ -52,6 +52,8 @@ export const TARGET = {
   linger: 0.5,
   /** The same for an enemy: less, because this comes off the distance at which the button first lights up. */
   lingerFoe: 0.15,
+  /** An animal that means no harm is meant if the player faces it to within this angle. */
+  meant: 0.7,
 };
 
 /** The landmarks and cave mouths, in metres. */

@@ -4,6 +4,7 @@ import { Rng } from './rng.ts';
 import { Sim } from './sim.ts';
 import type { AreaId, GameState } from './types.ts';
 import { getArea } from './world/world.ts';
+import { populate } from './systems/animals.ts';
 import { spawnKept } from './systems/kept.ts';
 
 export const SAVE_VERSION = 1;
@@ -11,7 +12,7 @@ export const SAVE_VERSION = 1;
 export interface NewGameOptions {
   seed: number;
   area?: AreaId;
-  /** Starts with no enemies, and none come. For tests. */
+  /** Starts with no enemies and no animals, and none come. For tests. */
   peaceful?: boolean;
 }
 
@@ -32,6 +33,8 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     },
     kept: [],
     groups: {},
+    animals: [],
+    gone: [],
     blowAt: 0,
     noises: [],
     visits: peaceful ? null : { lull: 0 },
@@ -42,6 +45,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     nodes: {},
   };
   const sim = new Sim(state);
+  if (state.visits && area === 'island') populate(sim);
   if (state.visits && area === 'test') spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
   return sim;
 }

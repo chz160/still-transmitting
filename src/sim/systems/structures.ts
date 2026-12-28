@@ -1,3 +1,4 @@
+import { ANIMALS } from '../../data/animals.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { ItemId } from '../../data/items.ts';
 import { NODES } from '../../data/nodes.ts';
@@ -276,8 +277,8 @@ export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy
 function empty(sim: Sim, s: Structure): boolean {
   const { x0, y0, x1, y1 } = coveredBy(s);
   const outside = (b: Point, r: number) => b.x + r < x0 - 0.01 || b.x - r > x1 + 0.01 || b.y + r < y0 - 0.01 || b.y - r > y1 + 0.01;
-  const { player: p, kept } = sim.state;
-  return (p.area !== s.area || STRUCTURES[s.kind].blocks !== 'all' || outside(p, PLAYER.radius)) && kept.every((k) => k.area !== s.area || outside(k, KEPT[k.type].radius));
+  const { player: p, kept, animals } = sim.state;
+  return (p.area !== s.area || STRUCTURES[s.kind].blocks !== 'all' || outside(p, PLAYER.radius)) && kept.every((k) => k.area !== s.area || outside(k, KEPT[k.type].radius)) && animals.every((k) => k.area !== s.area || k.mode === 'down' || outside(k, ANIMALS[k.kind].radius));
 }
 
 /** Makes a finished piece stand in the way, as soon as nobody is inside it. Whoever is there is neither pushed nor shut in: they walk out first. */

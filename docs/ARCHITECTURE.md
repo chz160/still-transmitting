@@ -38,7 +38,7 @@ bot ───────────────┘                            
   ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
 - **Sight** (`sees` in `systems/light.ts`): the one answer to whether the player sees somebody at a point: enough light, or near enough (`inSight`),
   and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge and the marks all ask it, so none gives away
-  what another hides. Animals (#26) need nothing but a position. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
+  what another hides. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
   Only the picture softens the answer: `ActorView.show` bridges short gaps and fades, and `engine.shows(id)` says what it came to.
   Walls, gates and roofs take part through `sim.base.tall` and `sim.base.pinched`, which arrows ask too. `seesPlace` (`systems/structures.ts`) is
   the same question about a place where a tall piece may stand, which hides its own middle: any side of it will do.
@@ -63,7 +63,7 @@ bot ───────────────┘                            
 - **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things and `ui/craft.ts` for recipes. A tab gives a list and a panel, reads the
   sim and only acts through `Shell.send`. The map (`ui/map.ts`) is the third. Blueprints are one more entry in `Menu.tabs`, with a word on its button as short as "Build". What the list says and its order are in `ui/recipes.ts`.
 - **Items without a source yet** are listed in `AWAITED` (`data/recipes.ts`) with the issue that brings one. A test fails if an item has neither or both.
-  It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
+  It knows nodes, animals, water and recipes. A new kind of source (caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
   (a hit, a call, a stage change). Never needed to reconstruct state.
 - **Structures** (`systems/structures.ts`, numbers in `data/structures.ts`) are plain records in `state.structures`; whatever runs in them is kept as ticks, so
@@ -78,6 +78,11 @@ bot ───────────────┘                            
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
+- **Animals** (`systems/animals.ts`, numbers in `data/animals.ts`) are plain records in `state.animals`, and those that are to come back wait in `state.gone`. Only
+  those within 38 m of the player do anything. They need no routes, because nobody has to get anywhere, only away: `pickWay` tries sixteen directions. Their modes have the names
+  of the Kept's where they mean the same (`strike`, `recover`, `down`), so aiming, the lit buttons and the health bar work for a `Foe` (`systems/foes.ts`), whichever it is. `incoming`
+  there is the one answer to whether something is about to hit the player and which way a dodge goes. `populate` has its own dice, and is not called for `peaceful` games and the test
+  map; tests put animals there with `spawnAnimal`. `audio/animalSigns.ts` finds the sounds of those that feed. The figures are in `render/models/animals.ts`, their poses in `render/animals.ts`.
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
   Hollows ask `hearFrom`; attention (#18) can read the same list.

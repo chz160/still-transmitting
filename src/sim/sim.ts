@@ -6,6 +6,7 @@ import type { AreaId, GameState, Input, NodeChange, SimEvent, Structure } from '
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
 import { stepPlayer } from './systems/player.ts';
+import { stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
@@ -55,7 +56,7 @@ export class Sim {
     const s = this.state;
     s.tick++;
     this.events = [];
-    for (const b of [s.player, ...s.kept, ...s.arrows]) {
+    for (const b of [s.player, ...s.kept, ...s.animals, ...s.arrows]) {
       b.prevX = b.x;
       b.prevY = b.y;
     }
@@ -67,6 +68,7 @@ export class Sim {
     stepLight(this);
     stepNeeds(this);
     stepKept(this);
+    stepAnimals(this);
     stepArrows(this);
     stepDrops(this);
     stepNoise(this);
@@ -91,10 +93,10 @@ export class Sim {
 
   /** Brings back what is due, but never on top of someone or something built: a boulder returning around the player could trap them. */
   private regrow(): void {
-    const { tick, player, kept, nodes } = this.state;
+    const { tick, player, kept, animals, nodes } = this.state;
     for (const [id, map] of Object.entries(nodes) as [AreaId, Record<number, NodeChange>][]) {
       const area = getArea(id);
-      const bodies = [player, ...kept].filter((b) => b.area === id);
+      const bodies = [player, ...kept, ...animals].filter((b) => b.area === id);
       for (const [key, c] of Object.entries(map)) {
         const tile = Number(key);
         if (c.back === undefined || tick < c.back) continue;

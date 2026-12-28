@@ -13,6 +13,8 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
   They come by region and hour (`src/data/regions.ts`) until attention decides (#18). On the test island they come by the clock.
+- Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
+  back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
@@ -23,7 +25,7 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
 **In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
-yet (#14), and what needs hide or meat (until #26). The craft tab already works with the real pieces.
+yet (#14). Hide and meat can be hunted, but only used with those. The craft tab already works with the real pieces.
 
 **In the simulation, drawn and tested on both maps, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
@@ -41,6 +43,11 @@ Controls for building (#14), sleep and saves (#15), the automated player (#16).
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
+- The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
+- The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
+- When deer or hares ran from something that was not you, did you take it as a warning? Are the marks with a paw clear: green for harmless, amber for take care?
+- Are Watchers in the Pinewood easy enough to notice by day?
 - The island: can you tell at a glance which region you are in, do you find your way back, and is any walk too long or too empty?
 - The beacon's glow at the edge of the screen at night: does it help, or does it distract?
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?

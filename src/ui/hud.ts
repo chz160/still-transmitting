@@ -1,10 +1,10 @@
 import type { MarkLook } from '../data/cues.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
-import { DODGE, PLAYER } from '../data/tuning.ts';
+import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
-import { sees } from '../sim/systems/light.ts';
+import { incoming } from '../sim/systems/foes.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
@@ -209,12 +209,11 @@ export class Hud {
     this.clock.querySelector('b')!.textContent = day;
   }
 
-  /** The buttons themselves say when to use them: dodge while an arm is raised and a dodge is possible, attack while the Kept is open. */
+  /** The buttons themselves say when to use them: dodge while a blow or a charge is on its way and a dodge is possible, attack while whoever did it is open. */
   private showOpenings(sim: Sim, target: Target | null): void {
     const p = sim.state.player;
-    const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && !k.prey && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange && sees(sim, k));
     const ready = canDodge(p);
-    const lit = raised && ready;
+    const lit = ready && incoming(sim, true) !== null;
     // A lit button is larger.
     if (lit !== this.dodge.classList.contains('now')) this.marks.stale = true;
     this.dodge.classList.toggle('now', lit);
@@ -222,7 +221,7 @@ export class Hud {
     this.main.classList.toggle('now', target?.verb === 'attack' && target.foe.mode === 'recover');
   }
 
-  /** Shows how hurt a Kept is, above its head. Position in CSS px; null hides it. */
+  /** Shows how hurt a Kept or an animal is, above its head. Position in CSS px; null hides it. */
   showFoe(at: { x: number; y: number } | null, health: number): void {
     if (at && this.foe.hidden) this.marks.stale = true;
     this.foe.hidden = !at;

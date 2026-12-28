@@ -7,9 +7,10 @@ import { count, fits, has } from '../pack.ts';
 import { PLACES, type PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Aim, Drop, Kept, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
+import type { Aim, Drop, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { jobAt } from './build.ts';
+import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
 import { middleOf, nearestPoint } from './structures.ts';
@@ -24,7 +25,7 @@ interface Common {
 }
 export type Target = Common &
   (
-    | { verb: 'attack'; foe: Kept } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill' }
+    | { verb: 'attack'; foe: Foe } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill' }
     | { verb: WorkVerb; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
   );
 
@@ -34,9 +35,10 @@ export type Target = Common &
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
  * press is for the next one. `finish` is a Kept that is down but alive: it comes after all loose items. Water comes after everything that can be
  * used up, because it never is: before the reeds beside it, a held thumb would never get to them. Things that cannot be done come last. `tend`
- * is what can wait, such as more wood for a fire that burns well.
+ * is what can wait, such as more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player looks at. One that only
+ * happens to be about comes after the trees, or nobody with a bow in hand could fell one with a deer in view.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, finish: 6, open: 7, build: 8, harvest: 9, tend: 10, water: 11, obstacle: 12 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, obstacle: 13 };
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store']);
@@ -49,7 +51,7 @@ const MATERIALS: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', '
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, looseItems, pieces, nodes, water, mouths];
+const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, game, looseItems, pieces, nodes, water, mouths];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -77,7 +79,7 @@ export function bestTool(p: Player, job: 'chop' | 'mine'): { item: ItemId | null
 /** Names a target in a form that can be saved. */
 export function aimAt(t: Target | null): Aim | null {
   if (!t) return null;
-  if (t.verb === 'attack') return { on: 'kept', id: t.foe.id };
+  if (t.verb === 'attack') return { on: isAnimal(t.foe) ? 'animal' : 'kept', id: t.foe.id };
   if (t.verb === 'fill') return { on: 'water', id: 0 };
   if (t.verb === 'enter') return { on: 'place', id: t.index };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
@@ -99,7 +101,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
     const now = aimAt(target)!;
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
-    if (p.striking && rank > RANK.noted) return;
+    if (p.striking && rank > RANK.hunt) return;
     if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
@@ -112,17 +114,35 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
   return best;
 }
 
-function threats(sim: Sim, offer: Offer): void {
-  const p = sim.state.player;
+/** How far a blow or an arrow gets, up to where the button lights up. */
+function strikeReach(p: Player): { w: ToolStats; reach: number } {
   const w = weaponStats(readyWeapon(p));
   // An enemy that the button is on may be a little farther, so what it lights up for first is that much nearer: the blow lands either way.
-  const reach = w.reach + (w.ranged ? COMBAT.aimSlack : COMBAT.touch + COMBAT.lunge - TARGET.lingerFoe);
+  return { w, reach: w.reach + (w.ranged ? COMBAT.aimSlack : COMBAT.touch + COMBAT.lunge - TARGET.lingerFoe) };
+}
+
+/** A bow reaches farther than the eye does at night. Offering the shot would give away someone that nobody has seen. */
+const canStrike = (sim: Sim, w: ToolStats, foe: Foe) => sees(sim, foe) && (w.ranged ? canShoot(sim, sim.area, sim.state.player, foe) : lands(sim, sim.state.player, foe, w));
+
+function threats(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  const { w, reach } = strikeReach(p);
   for (const foe of sim.state.kept) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
-    if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe) continue;
-    // A bow reaches farther than the eye does at night. Offering the shot would give away a Kept that nobody has seen.
-    if (!sees(sim, foe) || !(w.ranged ? canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
+    if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe || !canStrike(sim, w, foe)) continue;
     offer(foe.mode === 'down' ? RANK.finish : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
+  }
+}
+
+/** Animals. An angry one is a threat like any other. */
+function game(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  const { w, reach } = strikeReach(p);
+  for (const foe of sim.state.animals) {
+    const d = Math.hypot(foe.x - p.x, foe.y - p.y);
+    if (foe.area !== p.area || foe.mode === 'down' || d > reach + TARGET.lingerFoe || !canStrike(sim, w, foe)) continue;
+    const meant = p.striking || Math.abs(angleDiff(Math.atan2(foe.y - p.y, foe.x - p.x), p.facing)) < TARGET.meant;
+    offer(isAngry(foe) ? RANK.attack : meant ? RANK.hunt : RANK.tend, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }
 

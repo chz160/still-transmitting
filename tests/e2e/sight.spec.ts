@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { AnimalKind } from '../../src/data/animals.ts';
 import { MARKS, MOST_MARKS, OWN_EVENTS, SOUND_CUES } from '../../src/data/cues.ts';
 import { PLACES } from '../../src/data/places.ts';
 import { REGIONS } from '../../src/data/regions.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
-import type { Kept, SimEvent, Structure, Turn } from '../../src/sim/types.ts';
+import type { Animal, Kept, SimEvent, Structure, Turn } from '../../src/sim/types.ts';
 import { holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 test.describe.configure({ timeout: 240_000 });
@@ -24,10 +25,13 @@ interface Inside {
   particles: { bits: object[] };
   props: { byTile: Map<number, { m: Float32Array }> };
   kept: Map<number, { drawn: boolean; group: { visible: boolean } }>;
+  animals: Map<number, { drawn: boolean; group: { visible: boolean } }>;
 }
 declare const window: Window & TestWindow & {
   /** Stands the player on open ground at some second of the day, with these Kept at places on the screen (metres right and up). */
   scene(seconds: number, kept: { right: number; up: number; type?: Kept['type']; mode?: Kept['mode'] }[]): void;
+  /** The same with one animal and nobody else. */
+  beast(seconds: number, kind: AnimalKind, right: number, up: number, more?: Partial<Animal>): Animal;
   /** Stands the player at one place in the wood by day and a Kept at another, with the camera turned by so many quarters. */
   wood(place: Place): Kept;
   /** Takes away all that was built, and puts these finished pieces in its place. */
@@ -123,6 +127,7 @@ async function hold(page: Page, draw = true): Promise<void> {
     window.scene = (seconds, kept) => {
       Object.assign(p, { x, y, prevX: x, prevY: y, hp: 100, defeated: false });
       sim.state.tick = (seconds - 40) * 30;
+      sim.state.animals = [];
       sim.state.kept = kept.map(({ right, up, type = 'watcher', mode = 'watch' }, i) => {
         const at = window.spot(right, up);
         return { ...structuredClone(model), id: 900 + i, type, mode, t: 0.3, until: 999, ...at, prevX: at.x, prevY: at.y, facing: Math.atan2(y - at.y, x - at.x) };
@@ -130,6 +135,18 @@ async function hold(page: Page, draw = true): Promise<void> {
       e.setSim(sim);
       window.settle();
       window.clearMarks();
+    };
+    window.beast = (seconds, kind, right, up, more = {}) => {
+      window.scene(seconds, []);
+      const at = window.spot(right, up);
+      const an: Animal = {
+        id: 950, area: sim.area.id, ...at, prevX: at.x, prevY: at.y, facing: Math.atan2(y - at.y, x - at.x), vx: 0, vy: 0, kind, hp: 10, mode: 'feed', t: 0, until: 999, home: at,
+        from: null, fright: 'player', way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, struck: false, ...more,
+      };
+      sim.state.animals = [an];
+      e.setSim(sim);
+      window.settle();
+      return an;
     };
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -200,42 +217,46 @@ test('a Kept in the dark or behind a trunk leaves no trace in the picture and co
   }
 });
 
-test('the figure, its health bar, the call to dodge and the marks agree about who can be seen', async ({ page }) => {
-  await hold(page, false);
-  const all = await page.evaluate(([noon, midnight]) => {
-    const g = window.__game;
-    const e = g.engine as unknown as Inside;
-    const inner = g as unknown as Private;
-    const bar = document.querySelector<HTMLElement>('.foe')!;
-    const out: { where: string; drawn: boolean; bar: boolean; dodge: boolean; near: boolean; mark: boolean }[] = [];
-    for (const seconds of [noon, midnight]) {
-      for (let i = 0; i < 48; i++) {
-        const [turn, d] = [(i * 0.77) % 6.283, 1.5 + (i % 8) * 0.6];
-        window.scene(seconds, [{ right: Math.cos(turn) * d, up: Math.sin(turn) * d, mode: 'strike' }]);
-        const k = g.sim.state.kept[0]!;
-        // Into the wood, where trunks get in the way.
-        const p = g.sim.state.player;
-        const shift = { x: -10 + (i % 5), y: -14 + (i % 7) };
-        for (const b of [p, k]) Object.assign(b, { x: b.x + shift.x, y: b.y + shift.y, prevX: b.x + shift.x, prevY: b.y + shift.y });
-        window.settle();
-        inner.foe = { id: k.id, left: 4 };
-        inner.showFoe(0);
-        window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
-        g.hud.update(g.sim, null, 0);
-        const dodge = document.querySelector('[data-b=dodge]')!.classList.contains('now');
-        out.push({ where: `${seconds} s, ${d.toFixed(1)} m, turn ${turn.toFixed(2)}`, drawn: e.kept.get(k.id)!.drawn, bar: !bar.hidden, dodge, near: d < 2.5, mark: document.querySelector('.cues i') !== null });
+for (const who of ['Kept', 'boar'] as const) {
+  test(`the figure of a ${who}, its health bar, the call to dodge and the marks agree about whether it can be seen`, async ({ page }) => {
+    await hold(page, false);
+    const all = await page.evaluate(([noon, midnight, who]) => {
+      const g = window.__game;
+      const e = g.engine as unknown as Inside;
+      const inner = g as unknown as Private;
+      const bar = document.querySelector<HTMLElement>('.foe')!;
+      const out: { where: string; drawn: boolean; bar: boolean; dodge: boolean; near: boolean; mark: boolean }[] = [];
+      for (const seconds of [noon, midnight]) {
+        for (let i = 0; i < 48; i++) {
+          const [turn, d] = [(i * 0.77) % 6.283, 1.5 + (i % 8) * 0.6];
+          const [right, up] = [Math.cos(turn) * d, Math.sin(turn) * d];
+          if (who === 'Kept') window.scene(seconds, [{ right, up, mode: 'strike' }]);
+          else window.beast(seconds, who, right, up, { mode: 'strike', t: 0.5 });
+          const k = who === 'Kept' ? g.sim.state.kept[0]! : g.sim.state.animals[0]!;
+          // Into the wood, where trunks get in the way.
+          const p = g.sim.state.player;
+          const shift = { x: -10 + (i % 5), y: -14 + (i % 7) };
+          for (const b of [p, k]) Object.assign(b, { x: b.x + shift.x, y: b.y + shift.y, prevX: b.x + shift.x, prevY: b.y + shift.y });
+          window.settle();
+          inner.foe = { id: k.id, left: 4 };
+          inner.showFoe(0);
+          window.react({ type: who === 'Kept' ? 'keptCharge' : 'animalCharge', id: k.id, x: k.x, y: k.y });
+          g.hud.update(g.sim, null, 0);
+          const dodge = document.querySelector('[data-b=dodge]')!.classList.contains('now');
+          out.push({ where: `${seconds} s, ${d.toFixed(1)} m, turn ${turn.toFixed(2)}`, drawn: (who === 'Kept' ? e.kept : e.animals).get(k.id)!.drawn, bar: !bar.hidden, dodge, near: d < 2.5, mark: document.querySelector('.cues i') !== null });
+        }
       }
-    }
-    return out;
-  }, [NOON, MIDNIGHT] as const);
-  for (const s of all) expect(s, s.where).toMatchObject({ bar: s.drawn, mark: !s.drawn, ...(s.near || !s.drawn ? { dodge: s.drawn } : {}) });
-  const drawn = (part: typeof all) => part.filter((s) => s.drawn).length;
-  // By day trunks hide a few of them, at night the dark a good many.
-  console.log(`seen by day ${drawn(all.slice(0, 48))} of 48, at night ${drawn(all.slice(48))}`);
-  expect(drawn(all.slice(0, 48))).toBeGreaterThan(30);
-  expect(drawn(all.slice(0, 48))).toBeLessThan(48);
-  expect(drawn(all.slice(48))).toBeLessThan(drawn(all.slice(0, 48)));
-});
+      return out;
+    }, [NOON, MIDNIGHT, who] as const);
+    for (const s of all) expect(s, s.where).toMatchObject({ bar: s.drawn, mark: !s.drawn, ...(s.near || !s.drawn ? { dodge: s.drawn } : {}) });
+    const drawn = (part: typeof all) => part.filter((s) => s.drawn).length;
+    // By day trunks hide a few of them, at night the dark a good many.
+    console.log(`seen by day ${drawn(all.slice(0, 48))} of 48, at night ${drawn(all.slice(48))}`);
+    expect(drawn(all.slice(0, 48))).toBeGreaterThan(30);
+    expect(drawn(all.slice(0, 48))).toBeLessThan(48);
+    expect(drawn(all.slice(48))).toBeLessThan(drawn(all.slice(0, 48)));
+  });
+}
 
 /** One of every event there is. The type check fails when a new one is missing here. */
 const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x' | 'y'> } = {
@@ -262,6 +283,13 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   keptHear: { type: 'keptHear', id: 900 },
   keptDown: { type: 'keptDown', id: 900 },
   keptDrag: { type: 'keptDrag', id: 900 },
+  animalHit: { type: 'animalHit', id: 950, kind: 'deer', dx: 1, dy: 0, damage: 1, dead: false },
+  // Of all animals, only the boar says that it has seen somebody.
+  animalAlert: { type: 'animalAlert', id: 950, kind: 'boar', why: 'player' },
+  animalBolt: { type: 'animalBolt', id: 950, kind: 'deer', why: 'kept' },
+  animalWindup: { type: 'animalWindup', id: 950, seconds: 1 },
+  animalCharge: { type: 'animalCharge', id: 950 },
+  animalStop: { type: 'animalStop', id: 950, at: 'wall' },
   keptBreak: { type: 'keptBreak' },
   playerHurt: { type: 'playerHurt', dx: 1, dy: 0, damage: 1 },
   dodge: { type: 'dodge' },
@@ -321,6 +349,145 @@ test('every event that is heard from somewhere gets a mark there, every sound ha
     expect(s.marks.map((m) => m.look), s.name).toEqual('mark' in cue ? [cue.mark] : []);
   }
   expect(result.far).toEqual({ played: [], marks: [] });
+});
+
+test('an animal in the dark or behind a trunk leaves no trace in the picture and costs no draw call, and by day it does', async ({ page }) => {
+  await hold(page);
+  const seen = await page.evaluate(([noon, midnight]) => {
+    const { sim, engine } = window.__game;
+    const compare = (an: Animal) => {
+      window.settle();
+      const whole = window.grab();
+      const shown = engine.shows(an.id);
+      sim.state.animals = [];
+      const without = window.grab();
+      return { kind: an.kind, shown, ...window.differ(whole.data, without.data), calls: whole.calls - without.calls };
+    };
+    const kinds = ['crab', 'hare', 'deer', 'boar'] as const;
+    const places = [[-6.5, 0.5], [0, 4.7]] as const;
+    const all = (seconds: number) => kinds.flatMap((kind) => places.map(([right, up]) => compare(window.beast(seconds, kind, right, up))));
+    const a = sim.area;
+    const flat = (x: number, y: number) => a.height[Math.floor(y) * a.w + Math.floor(x)];
+    const pine = a.nodes.find((n) => n.kind === 'pine' && [-1, 1, 2, 3, 4].every((d) => flat(n.x + d, n.y) === flat(n.x, n.y) && a.nodeAt[Math.floor(n.y) * a.w + Math.floor(n.x + d)]! < 0))!;
+    const behind = kinds.map((kind) => {
+      const an = window.beast(noon, kind, 1, 0);
+      Object.assign(sim.state.player, { x: pine.x - 1, y: pine.y, prevX: pine.x - 1, prevY: pine.y });
+      Object.assign(an, { x: pine.x + 3, y: pine.y, prevX: pine.x + 3, prevY: pine.y });
+      engine.setSim(sim);
+      return compare(an);
+    });
+    return { night: all(midnight), day: all(noon), behind };
+  }, [NOON, MIDNIGHT] as const);
+  console.log(JSON.stringify(seen));
+  for (const s of [...seen.night, ...seen.behind]) expect(s).toMatchObject({ shown: false, n: 0, most: 0, calls: 0 });
+  for (const s of seen.day) {
+    expect(s.shown, s.kind).toBe(true);
+    expect(s.n, s.kind).toBeGreaterThan(60);
+    expect(s.calls, s.kind).toBeGreaterThanOrEqual(1);
+  }
+});
+
+test('animals at their food in the dark are heard now and then and marked with a paw, and no more than one at a time', async ({ page }) => {
+  await hold(page, false);
+  const seen = await page.evaluate(([noon, midnight]) => {
+    const g = window.__game;
+    let now = performance.now();
+    performance.now = () => now;
+    const live = (seconds: number, kinds: AnimalKind[], side = 1) => {
+      const an = window.beast(seconds, kinds[0]!, 6.5, 0);
+      // The whole game goes on by itself, with real animals in it.
+      g.sim.state.animals = kinds.map((kind, i) => {
+        const at = window.spot(side * Math.cos(i * 1.3) * 6.5, Math.sin(i * 1.3) * 5.5);
+        return { ...structuredClone(an), id: 950 + i, kind, hp: 60, ...at, prevX: at.x, prevY: at.y, home: at };
+      });
+      window.__played = [];
+      g.mode = 'playing';
+      const looks: string[] = [];
+      let most = 0;
+      let drawn = 0;
+      let was: Element | null = null;
+      for (let i = 0; i < 20 * 30; i++) {
+        now += 33;
+        window.__frames(1);
+        const marks = [...document.querySelectorAll<HTMLElement>('.cues i')];
+        most = Math.max(most, marks.length);
+        if (marks.length && marks.at(-1) !== was) looks.push((was = marks.at(-1)!) && marks.at(-1)!.dataset.look!);
+        drawn += g.sim.state.animals.filter((o) => g.engine.shows(o.id)).length;
+      }
+      g.mode = 'held';
+      return { looks, most, drawn, played: window.__played.map((s) => s.name) };
+    };
+    return { night: live(midnight, ['deer', 'hare', 'deer', 'crab']), boar: live(midnight, ['boar']), day: live(noon, ['deer'], -1) };
+  }, [NOON, MIDNIGHT] as const);
+  console.log(JSON.stringify(seen));
+  expect(seen.night.drawn).toBe(0);
+  expect(seen.night.looks.length).toBeGreaterThanOrEqual(3);
+  expect(seen.night.looks.length).toBeLessThanOrEqual(7);
+  expect(new Set(seen.night.looks)).toEqual(new Set(['beast']));
+  expect(seen.night.most).toBe(1);
+  expect(seen.night.played.filter((n) => n === 'forage')).toHaveLength(seen.night.looks.length);
+  // One that hurts looks different before it has done anything.
+  expect(seen.boar.looks.length).toBeGreaterThan(1);
+  expect(new Set(seen.boar.looks)).toEqual(new Set(['alarm']));
+  // Who can be seen needs no mark.
+  expect(seen.day.drawn).toBeGreaterThan(500);
+  expect(seen.day.looks).toEqual([]);
+});
+
+test('a boar warns by its posture, a sound, and a mark or the button to dodge, all in the same moment', async ({ page }) => {
+  await hold(page, false);
+  const seen = await page.evaluate(([noon, midnight]) => {
+    const g = window.__game;
+    let now = performance.now();
+    performance.now = () => now;
+    const meet = (seconds: number) => {
+      const an = window.beast(seconds, 'boar', 4.9, 0, { hp: 60, mode: 'alert' });
+      window.__played = [];
+      g.mode = 'playing';
+      const film: { mode: string; t: number; sound: boolean; mark: boolean; shown: boolean; lit: boolean }[] = [];
+      for (let i = 0; i < 90 && an.mode !== 'charge'; i++) {
+        now += 33;
+        window.__frames(1);
+        film.push({
+          mode: an.mode, t: an.t, sound: window.__played.some((s) => s.name === 'snort'), mark: document.querySelector('.cues i[data-look=threat]') !== null, shown: g.engine.shows(an.id),
+          lit: document.querySelector('[data-b=dodge]')!.classList.contains('now'),
+        });
+      }
+      g.mode = 'held';
+      return film.filter((f) => f.mode === 'strike');
+    };
+    return { day: meet(noon), night: meet(midnight) };
+  }, [NOON, MIDNIGHT] as const);
+  console.log(JSON.stringify([seen.day[0], seen.day.at(-1), seen.night[0], seen.night.at(-1)]));
+  for (const film of [seen.day, seen.night]) {
+    expect(film.length).toBeGreaterThan(20);
+    expect(film.every((f) => f.sound)).toBe(true);
+    // Before it runs the button calls for a dodge, whenever it can be seen.
+    expect(film.at(-1)!.lit).toBe(film.at(-1)!.shown);
+    expect(film[0]!.lit).toBe(false);
+  }
+  expect(seen.day.every((f) => f.shown && !f.mark)).toBe(true);
+  expect(seen.night.every((f) => !f.shown && f.mark)).toBe(true);
+});
+
+test('an animal that has seen somebody says nothing, except a boar, and running from the player sounds different from running from a Kept', async ({ page }) => {
+  await hold(page, false);
+  const heard = await page.evaluate((midnight) => {
+    const listen = (event: object) => {
+      window.scene(midnight, []);
+      window.__played = [];
+      window.react({ id: 950, ...window.spot(7, 0), ...event });
+      return `${window.__played.map((s) => s.name).join()} ${document.querySelector<HTMLElement>('.cues i')?.dataset.look ?? 'none'}`;
+    };
+    const kinds = ['crab', 'hare', 'deer', 'boar'] as const;
+    return {
+      alert: kinds.map((kind) => listen({ type: 'animalAlert', kind, why: 'player' })),
+      bolt: (['player', 'noise', 'kept'] as const).map((why) => kinds.map((kind) => listen({ type: 'animalBolt', kind, why }))),
+      stop: (['player', null, 'wall'] as const).map((at) => listen({ type: 'animalStop', at })),
+    };
+  }, MIDNIGHT);
+  const four = (s: string) => [s, s, s, s];
+  expect(heard).toEqual({ alert: [' none', ' none', ' none', 'grunt alarm'], bolt: [four('patter beast'), four('patter beast'), four('alarm alarm')], stop: [' none', ' none', 'thud call'] });
 });
 
 test('a Kept that is hidden close by is marked too, and one that is seen is not', async ({ page }) => {
@@ -774,7 +941,7 @@ for (const lefty of [false, true]) {
       }
       return { problems, least, n };
     }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset] as const);
-    expect(found.n).toBe(7 * 3 * 48);
+    expect(found.n).toBe(7 * 5 * 48);
     expect(found.problems).toEqual([]);
     console.log(`nearest mark ${found.least.toFixed(0)} px from the middle`);
   });
@@ -852,6 +1019,70 @@ for (const lefty of [false, true]) {
     console.log(`farthest aside ${found.most.toFixed(2)} radians`);
   });
 }
+
+test('marks make room for the name of a place in the very frame in which it appears, and none ends up on top of another', async ({ page }) => {
+  const inset = { left: 47, right: 47, top: 0, bottom: 21 };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+  await page.setViewportSize({ width: 740, height: 360 });
+  await hold(page, false);
+  const longest = [...Object.values(PLACES).map((p) => p.name), ...Object.values(REGIONS).map((r) => r.name)].reduce((a, b) => (b.length > a.length ? b : a));
+  const found = await page.evaluate(([name, looks]) => {
+    const g = window.__game;
+    const { hud, sim } = g;
+    const { banner } = g as unknown as { banner: { root: HTMLElement; next: object[]; clear(): void } };
+    const now = performance.now();
+    performance.now = () => now;
+    // Nothing else may move while the game goes through its frames.
+    sim.step = () => {};
+    sim.events = [];
+    g.mode = 'playing';
+    const circles = () => [...document.querySelectorAll<HTMLElement>('.cues i')].map((el) => {
+      for (const a of el.getAnimations()) {
+        a.pause();
+        a.currentTime = 500;
+      }
+      const b = el.getBoundingClientRect();
+      return { look: el.dataset.look!, x: b.left + b.width / 2, y: b.top + b.height / 2, r: el.offsetWidth / 2 };
+    });
+    const meets = (c: { x: number; y: number; r: number }, b: DOMRect) => c.x + c.r > b.left && c.x - c.r < b.right && c.y + c.r > b.top && c.y - c.r < b.bottom;
+    const problems: string[] = [];
+    let moved = 0;
+    let joined = 0;
+    let n = 0;
+    for (const lefty of [false, true]) {
+      hud.root.classList.toggle('lefty', lefty);
+      for (let i = 0; i < looks.length * 60; i++) {
+        banner.clear();
+        window.clearMarks();
+        window.__frames(1);
+        // Three at a time, somewhere at the bottom of the screen, where the name goes. The first of them is the oldest.
+        const marks = [0, 1, 2].map((k) => ({ turn: -Math.PI / 2 + Math.sin(i * 12.9 + k * 78.2) * 1.1, look: looks[(i + k * (1 + (i % 4))) % looks.length]! }));
+        for (const m of marks) hud.cue(Math.cos(m.turn), Math.sin(m.turn), m.look);
+        const before = circles();
+        banner.next = [{ note: 'Found', name, here: () => true }];
+        window.__frames(1);
+        const box = banner.root.getBoundingClientRect();
+        const after = circles();
+        const where = `${lefty ? 'left' : 'right'}-handed, ${marks.map((m) => `${m.look} at ${Math.round((m.turn * 180) / Math.PI)}`).join(', ')}`;
+        n++;
+        if (!box.height) problems.push(`${where}: no name`);
+        if (before.some((c) => meets(c, box))) moved++;
+        if (after.length < before.length) joined++;
+        if (after.some((c) => meets(c, box))) problems.push(`${where}: under the name`);
+        if (after.some((a, k) => after.some((b, j) => j > k && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r - 0.5))) problems.push(`${where}: on top of each other`);
+        // The most urgent of them is never the one that goes.
+        const most = (all: { look: string }[]) => Math.max(...all.map((c) => ['beast', 'sign', 'alarm', 'call', 'threat'].indexOf(c.look)));
+        if (most(after) < most(before)) problems.push(`${where}: lost the most urgent one`);
+      }
+    }
+    return { problems, moved, joined, n };
+  }, [longest, Object.keys(MARKS) as (keyof typeof MARKS)[]] as const);
+  console.log(`${found.n} names, of which ${found.moved} came down on a mark and ${found.joined} brought two of them together`);
+  expect(found.problems).toEqual([]);
+  expect(found.moved).toBeGreaterThan(100);
+  expect(found.joined).toBeGreaterThan(20);
+});
 
 test('marks make room at once for a joystick, a health bar or a low need that comes after them', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
