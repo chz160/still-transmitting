@@ -19,6 +19,7 @@ import { mapWidth } from '../../src/sim/systems/places.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, camp, clear } from '../helpers/build.ts';
+import { busyMs } from '../helpers/busy.ts';
 import { fighter } from '../helpers/fighter.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
 import { evening, untilThen } from '../helpers/night.ts';
@@ -330,15 +331,11 @@ it.each(['test', 'island'] as const)('keeps the time that a save takes out of a 
   const times: number[] = [];
   let size = 0;
   // The first one also takes the fingerprint of the map, which is kept from then on.
-  const began = performance.now();
-  seal(sim.state, 0, 'abcdefg', '2026-12-01 10:00');
-  const first = performance.now() - began;
+  const first = busyMs(() => seal(sim.state, 0, 'abcdefg', '2026-12-01 10:00'));
   for (let i = 0; i < 30; i++) {
     // Never the same text twice, or the second time would be cheaper than in a game.
     sim.state.tick++;
-    const t = performance.now();
-    size = seal(sim.state, i, 'abcdefg', '2026-12-01 10:00').text.length;
-    times.push(performance.now() - t);
+    times.push(busyMs(() => (size = seal(sim.state, i, 'abcdefg', '2026-12-01 10:00').text.length)));
   }
   times.sort((a, b) => a - b);
   console.log(`saving on the ${map} map, ${(size / 1024).toFixed(0)} KB: median ${times[15]!.toFixed(2)} ms, longest ${times.at(-1)!.toFixed(2)} ms, the first ${first.toFixed(2)} ms`);

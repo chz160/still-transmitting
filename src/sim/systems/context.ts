@@ -39,6 +39,7 @@ export type Target = Common &
  * is what can wait, such as more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
  * that only happens to be about is `game`: after everything in reach, also water, or nobody with a bow in hand could drink with a deer in view.
  * It is `behind` even what cannot be done, if the player looks at that: a tap there asks why, and must not shoot at something at their back.
+ * A thumb that stays down after such an answer leaves it alone altogether, because a fire or a shelter is no longer on offer then (`isDeliberate`).
  */
 const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, game: 13, obstacle: 14, behind: 15 };
 
@@ -123,7 +124,9 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
-    const rank = c.rank === RANK.hunt && !means(p, c, all) ? about : c.rank;
+    const stray = c.rank === RANK.hunt && !means(p, c, all);
+    if (stray && p.pressed?.verb === 'refused') continue;
+    const rank = stray ? about : c.rank;
     const score = rank * 100 + c.dist + (c.off / Math.PI) * TARGET.facing - (c.kept ? TARGET.keep : 0);
     if (score >= bestScore) continue;
     bestScore = score;

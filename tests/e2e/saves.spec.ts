@@ -701,12 +701,10 @@ test('what was moved in a box is safe when the box is closed, when the page goes
 
 test('a quick double tap in a box moves one stack, and the next one goes with a tap a moment later', async ({ page }) => {
   await withBox(page);
-  /** Taps one place in the box so many times, so many ms apart by the clock that the page goes by. Returns what is still in the box. */
+  /** Taps one place so many times, so many ms apart. Returns how many stacks are still on that side. */
   let later = 0;
   const tap = (side: 'bag' | 'box', times: number, apart: number) => page.evaluate(({ side, times, apart, later }) => {
-    const real = performance.now.bind(performance);
-    let now = real() + later;
-    performance.now = () => now;
+    let now = performance.now() + later;
     const { sim } = window.__game;
     const box = sim.state.structures[0]!.box!;
     const [from, to] = side === 'box' ? [box, sim.state.player.pack] : [sim.state.player.pack, box];
@@ -720,11 +718,10 @@ test('a quick double tap in a box moves one stack, and the next one goes with a 
       const at = { bubbles: true, pointerId: 1, button: 0, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
       // A finger that a test makes up cannot be captured.
       (b as HTMLElement).setPointerCapture = () => {};
-      b.dispatchEvent(new PointerEvent('pointerdown', at));
-      b.dispatchEvent(new PointerEvent('pointerup', at));
+      // Only the time of the finger counts. All of them are dealt with in one go here, as on a page that hangs.
+      for (const type of ['pointerdown', 'pointerup']) b.dispatchEvent(Object.defineProperty(new PointerEvent(type, at), 'timeStamp', { value: now }));
       now += apart;
     }
-    performance.now = real;
     return from.length;
   }, { side, times, apart, later: (later += 10_000) });
   for (const side of ['box', 'bag'] as const) {

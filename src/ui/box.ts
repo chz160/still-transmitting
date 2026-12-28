@@ -37,10 +37,10 @@ export class BoxPage {
 
   constructor(private game: GameLink) {
     this.sides.bag.querySelector('i')!.innerHTML = icon('bag');
-    onTap(this.root, (b) => {
+    onTap(this.root, (b, at) => {
       if (b.dataset.do === 'close') this.game.close();
       else if (b.dataset.do === 'mend') this.mend();
-      else if (b.dataset.tile) this.move(b.closest<HTMLElement>('[data-side]')!.dataset.side as Side, Number(b.dataset.tile), b);
+      else if (b.dataset.tile) this.move(b.closest<HTMLElement>('[data-side]')!.dataset.side as Side, Number(b.dataset.tile), b, at);
     });
   }
 
@@ -104,10 +104,11 @@ export class BoxPage {
     line.className = how;
   }
 
-  private move(from: Side, i: number, button: HTMLElement): void {
+  /** `at` is when the finger did it. A slow page may get to the second tap of two much later. */
+  private move(from: Side, i: number, button: HTMLElement, at: number): void {
     const s = this.stacks(from)[i];
     const { last } = this;
-    if (!s || (last.side === from && last.i === i && performance.now() - last.at < AGAIN)) return;
+    if (!s || (last.side === from && last.i === i && at - last.at < AGAIN)) return;
     const to: Side = from === 'bag' ? 'box' : 'bag';
     // What does not fit without the satchel would lie on the ground behind this page. The player should choose what goes into the box instead.
     const excess = from === 'bag' && this.stacks('box').length < BOX ? excessWithout(this.sim.state.player, s) : 0;
@@ -129,7 +130,7 @@ export class BoxPage {
       return;
     }
     // What is left of a stack keeps its place, and nothing slides in.
-    if (gone === n) this.last = { side: from, i, at: performance.now() };
+    if (gone === n) this.last = { side: from, i, at };
     const what = `${gone > 1 ? `${gone} ` : ''}${ITEMS[item].name.toLowerCase()}`;
     this.tell(to, gone < n ? `Full. Only ${what} fitted` : `${to === 'box' ? 'Put in' : 'Took'} ${what}`, gone < n ? 'why' : 'said');
     this.moved = new Set(this.stacks(to).filter((o) => had.get(o) !== o.n));

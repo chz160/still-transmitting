@@ -322,3 +322,6 @@ Small choices made without asking. Newest last.
 - **More than two kinds of things that come into the bag at once are one message**: the one there is most of, and how many others. The bag shows the rest.
 - **In a box, the place of a stack that has just moved sleeps for 0.35 s.** Other places answer at once, so a box can still be emptied quickly.
 - **The bot's command takes at most 1000 days**, which is more than anybody has waited for. Node's timers cannot wait longer than 24 days, and one that is asked for more goes off at once.
+- **A thumb that was told why something cannot be done shoots only at an animal that the player looks at**, until it is lifted. Not only while the thing is still in front of them: wood may
+  come to hand meanwhile, and a fire needs a press of its own even then.
+- **The tighter layout of the small pages also goes by width**: up to 660 px wide the lines and buttons of the backup pages wrap, and at 640x360 they no longer fitted.

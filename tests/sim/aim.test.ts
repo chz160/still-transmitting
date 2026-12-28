@@ -27,9 +27,25 @@ const armed = (sim: Sim, weapon: ItemId = 'bow'): Sim => {
 const put = (sim: Sim, kind: AnimalKind, x: number, y: number): Animal => Object.assign(spawnAnimal(sim, kind, x, y), { until: 999 });
 const verb = (sim: Sim) => pickTarget(sim)?.verb;
 const turn = (sim: Sim, facing: number, aim: Sim['state']['player']['aim'] = null) => Object.assign(sim.state.player, { facing, aim });
+/** How long a thumb stays down for a tap, in ticks. A quick one takes three to six. */
+const TAPS = [1, 2, 4, 8];
 /** An animal so many metres from the player, in a direction. */
 const at = (sim: Sim, kind: AnimalKind, d: number, ang: number) => put(sim, kind, sim.state.player.x + Math.cos(ang) * d, sim.state.player.y + Math.sin(ang) * d);
 const place = (sim: Sim, an: Animal, d: number, ang: number) => Object.assign(an, { x: sim.state.player.x + Math.cos(ang) * d, y: sim.state.player.y + Math.sin(ang) * d });
+
+/** Taps the button for each of these times, with the animal feeding in the same place at the start of each, and says what came of it. */
+function taps(sim: Sim, an: Animal, d: number, ang: number): { ticks: number; arrows: number; facing: number }[] {
+  const p = sim.state.player;
+  return TAPS.map((ticks) => {
+    place(sim, an, d, ang);
+    Object.assign(an, { mode: 'feed', until: 999 });
+    run(sim, ticks / 30, { action: true });
+    run(sim, 0.5);
+    return { ticks, arrows: count(p.pack, 'arrow'), facing: p.facing };
+  });
+}
+/** What it says when none of them did anything. */
+const calm = (facing: number) => TAPS.map((ticks) => ({ ticks, arrows: 10, facing }));
 
 const MORNING = 100 * 30;
 
@@ -200,12 +216,19 @@ describe('at the shores of the island', () => {
 
   it('somebody who has all the water they can carry is told so by a tap at the pool, and shoots at nothing behind them', () => {
     const p = sim.state.player;
+    let tapped = 0;
     for (const side of [Math.PI, Math.PI / 2, -Math.PI / 2]) {
       const n = each(7, side, (s, deer, name) => {
         const { pack } = p;
         p.pack = [...pack, { item: 'dirtyWater', n: 10 }];
         turn(sim, s.to);
         expect(pickTarget(sim), `${name}, deer at ${side}`).toMatchObject({ verb: 'fill', obstacle: 'enoughWater' });
+        if (tapped++ % 10 === 0) {
+          const needs = { ...p.needs };
+          expect(taps(sim, deer, 7, s.to + side), `${name}, deer at ${side}`).toEqual(calm(s.to));
+          place(sim, deer, 7, s.to + side);
+          p.needs = needs;
+        }
         turn(sim, s.to + side);
         expect(pickTarget(sim), `${name}, facing the deer at ${side}`).toMatchObject({ verb: 'attack', foe: { id: deer.id } });
         p.pack = pack;
@@ -359,6 +382,7 @@ describe('beside other things', () => {
   const refused: [string, string, (sim: Sim) => void][] = [
     ['a fire without wood', 'noMaterial', (sim) => { raise(sim, 'campfire', X - 1, Y).burns = 0; }],
     ['a wall without wood', 'noMaterial', (sim) => { mark(sim, 'wall', X - 1, Y); }],
+    ['a shelter by day', 'tooEarly', (sim) => { raise(sim, 'shelter', X - 2, Y); }],
     ['a loose item with a full bag', 'bagFull', (sim) => {
       const { pack } = sim.state.player;
       while (pack.length < 24) pack.push({ item: 'club', n: 1 });
@@ -368,7 +392,6 @@ describe('beside other things', () => {
   it.each(refused)('%s says why it cannot be done, and a tap there shoots at no deer beside or behind the player', (_name, why, build) => {
     const sim = field();
     build(sim);
-    const p = sim.state.player;
     const deer = at(sim, 'deer', 6, 0);
     for (const ang of [0, Math.PI / 2, -Math.PI / 2]) {
       place(sim, deer, 6, ang);
@@ -378,14 +401,28 @@ describe('beside other things', () => {
         expect(pickTarget(sim), `deer at ${ang}`).toMatchObject({ obstacle: why });
       }
       turn(sim, Math.PI);
-      run(sim, 1, (o) => ({ action: o.state.tick % 3 === 0 }));
-      expect([sim.state.arrows.length, count(p.pack, 'arrow')], `deer at ${ang}`).toEqual([0, 10]);
+      expect(taps(sim, deer, 6, ang), `deer at ${ang}`).toEqual(calm(Math.PI));
       // Whoever looks at the deer, or at nothing, has the shot as before.
       place(sim, deer, 6, ang);
       Object.assign(deer, { mode: 'feed', until: 999 });
       turn(sim, ang);
       expect(verb(sim), `facing the deer at ${ang}`).toBe('attack');
     }
+  });
+
+  it('a thumb that stays down after that shoots only at a deer that the player turns to, even if there is wood by then', () => {
+    const sim = field();
+    raise(sim, 'campfire', X - 1, Y).burns = 0;
+    const p = sim.state.player;
+    at(sim, 'deer', 6, 0);
+    run(sim, 0.2, { action: true });
+    p.pack.push({ item: 'wood', n: 5 });
+    run(sim, 1, { action: true });
+    // The fire needs a press of its own.
+    expect([count(p.pack, 'wood'), count(p.pack, 'arrow'), p.facing]).toEqual([5, 10, Math.PI]);
+    turn(sim, 0);
+    run(sim, 1, { action: true });
+    expect(count(p.pack, 'arrow')).toBeLessThan(10);
   });
 
   it('a rock without a pick does the same', () => {
@@ -398,6 +435,8 @@ describe('beside other things', () => {
       if (pickTarget(sim)?.obstacle !== 'noPick') continue;
       const deer = at(sim, 'deer', 6, 0);
       expect(pickTarget(sim)).toMatchObject({ verb: 'mine', obstacle: 'noPick' });
+      expect(taps(sim, deer, 6, 0)).toEqual(calm(Math.PI));
+      place(sim, deer, 6, 0);
       turn(sim, 0);
       if (verb(sim) === 'attack') n++;
       sim.state.animals.splice(sim.state.animals.indexOf(deer), 1);
