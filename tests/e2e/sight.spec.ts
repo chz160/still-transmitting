@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MARKS, MOST_MARKS, OWN_EVENTS, SOUND_CUES } from '../../src/data/cues.ts';
+import { PLACES } from '../../src/data/places.ts';
+import { REGIONS } from '../../src/data/regions.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Kept, SimEvent, Structure, Turn } from '../../src/sim/types.ts';
-import { holdFrames, type TestWindow } from '../helpers/page.ts';
+import { holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -72,6 +74,12 @@ async function hold(page: Page, draw = true): Promise<void> {
     }
     e.settings.quality = 1;
     e.applyQuality();
+    // On the island nobody comes in the first minutes.
+    if (!sim.state.kept.length) sim.state.tick = 300 * 30;
+    for (let i = 0; i < 9 && !sim.state.kept.length; i++) {
+      sim.state.visits!.lull = 1e6;
+      sim.step({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
+    }
     const model = structuredClone(sim.state.kept[0]!);
     const p = sim.state.player;
     sim.state.visits = null;
@@ -536,6 +544,70 @@ test('trees open in front of a Kept that was hit, so that its health bar never h
   }
 });
 
+test.describe('on the island', () => {
+  test.use(ON_ISLAND);
+
+  /** Behind the gauge house, the wheelhouse of the wreck, the stone pipes, the roots of the fallen giant and the chimney of the cabin. */
+  const BEHIND: Place[] = [[160, 120.5, 162.5, 123, 0], [120.5, 182.5, 120.5, 179, 2], [101.5, 43, 104, 45.5, 0], [51, 117.5, 53.5, 119.5, 0], [103, 122, 105.5, 124.5, 0]];
+
+  test('a landmark that covers a Kept gives it a mark, and opens when it is hit', async ({ page }) => {
+    await hold(page);
+    const seen = await page.evaluate((places) => places.map((place) => {
+      const { engine } = window.__game;
+      const g = window.__game as unknown as Private;
+      const inner = engine as unknown as Inside;
+      const bar = () => {
+        g.showFoe(0);
+        return !document.querySelector<HTMLElement>('.foe')!.hidden;
+      };
+      const look = (place: Place) => {
+        const k = window.wood(place);
+        g.foe.left = 0;
+        // The ground around it comes one piece a frame.
+        for (let i = 0; i < 6; i++) window.settle();
+        return { k, shown: inner.shows(k.id), pixels: window.pixelsOf(k.id), covered: inner.covered(k.x, k.y), bar: bar() };
+      };
+      const marks = () => document.querySelectorAll('.cues i').length;
+      const { k, ...before } = look(place);
+      window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
+      const marked = marks();
+      window.clearMarks();
+      const hit = { type: 'keptHit' as const, id: k.id, x: k.x, y: k.y, dx: 0, dy: 0, damage: 1, dead: false };
+      engine.onEvents([hit]);
+      window.react(hit);
+      for (let i = 0; i < 6; i++) engine.render(1, 0.1, null);
+      const open = { pixels: window.pixelsOf(k.id), covered: inner.covered(k.x, k.y), bar: bar() };
+      // From the other side of the map there is nothing in the way.
+      const [px, py, kx, ky, turn] = place;
+      const { k: other, ...across } = look([px, py, kx, ky, (turn + 2) % 4]);
+      window.react({ type: 'keptCharge', id: other.id, x: other.x, y: other.y });
+      return { where: place.join(', '), before, marked, open, across, acrossMarked: marks() };
+    }), BEHIND);
+    console.log(seen.map((s) => `${s.where}: ${s.before.pixels} pixels, ${s.open.pixels} when hit, ${s.across.pixels} from the other side`).join('\n'));
+    for (const s of seen) {
+      // The player's own eyes are on it, over or past the landmark.
+      expect(s.before, s.where).toMatchObject({ shown: true, covered: true, bar: false });
+      expect(s.marked, s.where).toBe(1);
+      expect(s.open, s.where).toMatchObject({ covered: false, bar: true });
+      expect(s.open.pixels, s.where).toBeGreaterThan(Math.max(1000, s.before.pixels * 2.5));
+      expect(s.across, s.where).toMatchObject({ shown: true, covered: false });
+      expect(s.across.pixels, s.where).toBeGreaterThan(1000);
+      expect(s.acrossMarked, s.where).toBe(0);
+    }
+  });
+
+  test('a landmark hides a Kept from the player, whatever the camera sees, and its openings do not', async ({ page }) => {
+    await hold(page);
+    const seen = await page.evaluate((places) => places.map((place) => {
+      const k = window.wood(place);
+      window.react({ type: 'keptCharge', id: k.id, x: k.x, y: k.y });
+      return { shown: (window.__game.engine as unknown as Inside).shows(k.id), marks: document.querySelectorAll('.cues i').length };
+      // Behind the chimney, through the door and over the wall of the cabin, across the glasshouse, and between the halves of the wreck
+    }), [[106.5, 123.5, 106.5, 127, 2], [106.5, 132.5, 106.5, 128.5, 0], [106.5, 128, 101.5, 128, 0], [50, 34.5, 50, 40.8, 2], [123.5, 174.5, 123.5, 178.5, 0]] as Place[]);
+    expect(seen).toEqual([{ shown: false, marks: 1 }, { shown: true, marks: 0 }, { shown: true, marks: 0 }, { shown: false, marks: 1 }, { shown: true, marks: 0 }]);
+  });
+});
+
 test('a Kept that is hit behind a cliff gets a mark, and no health bar over the bare rock', async ({ page }) => {
   await hold(page, false);
   const seen = await page.evaluate((places) => places.map((place) => {
@@ -664,11 +736,14 @@ for (const lefty of [false, true]) {
             if (i % 2) for (let k = 0; k < messages; k++) hud.toast(tell[k]!);
             hud.cue(Math.cos(turn), Math.sin(turn), look);
             if (!(i % 2)) for (let k = 0; k < messages; k++) hud.toast(tell[k]!);
-            for (const a of document.getAnimations()) {
+            // The mark finds its place in the first frame, while the message still slides in. It has to be right for the time after that.
+            const seek = (ms: number) => document.getAnimations().forEach((a) => {
               a.pause();
-              a.currentTime = 500;
-            }
+              a.currentTime = ms;
+            });
+            seek(0);
             hud.update(sim, null, 0);
+            seek(500);
             const mark = document.querySelector('.cues i')!;
             const box = mark.getBoundingClientRect();
             // The drop that is drawn: a circle, and a point in the direction of the sound.
@@ -702,6 +777,79 @@ for (const lefty of [false, true]) {
     expect(found.n).toBe(7 * 3 * 48);
     expect(found.problems).toEqual([]);
     console.log(`nearest mark ${found.least.toFixed(0)} px from the middle`);
+  });
+}
+
+for (const lefty of [false, true]) {
+  test(`the name of a place, the marks and the beacon's glow do not get in each other's way, ${lefty ? 'left' : 'right'}-handed`, async ({ page }) => {
+    const inset = { left: 47, right: 47, top: 0, bottom: 21 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+    await page.setViewportSize({ width: 740, height: 360 });
+    await hold(page, false);
+    const names = [...Object.values(PLACES).map((p) => ['Found', p.name] as const), ...Object.values(REGIONS).map((r) => ['', r.name] as const)];
+    const found = await page.evaluate(([lefty, looks, inset, names]) => {
+      const g = window.__game;
+      const { hud, sim } = g;
+      const { banner } = g as unknown as { banner: { root: HTMLElement; next: object[]; update(s: object, dt: number): boolean; clear(): void } };
+      hud.root.classList.toggle('lefty', lefty);
+      sim.state.player.pack.push({ item: 'berries', n: 9 });
+      const problems: string[] = [];
+      const meets = (a: { left: number; right: number; top: number; bottom: number }, b: DOMRect) => b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const say = (note: string, name: string) => {
+        banner.clear();
+        banner.next = [{ note, name, here: () => true }];
+        return banner.update(sim, 0);
+      };
+      let most = 0;
+      for (const wide of [false, true]) {
+        document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
+        let tallest: readonly [string, string] = names[0]!;
+        let height = 0;
+        for (const [note, name] of names) {
+          say(note, name);
+          const box = banner.root.getBoundingClientRect();
+          if (box.height > height) [height, tallest] = [box.height, [note, name]];
+          if (box.bottom > innerHeight - inset.bottom || box.top < innerHeight / 2 + 24) problems.push(`${name} is from ${box.top} to ${box.bottom}`);
+          for (const el of document.querySelectorAll('.bar, .clock, .need, .btn, .stick.hint')) if (meets(box, el.getBoundingClientRect())) problems.push(`${name} covers ${el.className}`);
+        }
+        for (const look of looks) for (let i = 0; i < 48; i++) {
+          const turn = (i / 48) * Math.PI * 2;
+          banner.clear();
+          window.clearMarks();
+          const point = () => hud.cue(Math.cos(turn), Math.sin(turn), look);
+          // Half of the names come up after the mark, which then has to make room.
+          if (i % 2) point();
+          // As the game does it in every frame.
+          if (say(tallest[0], tallest[1])) hud.marks.stale = true;
+          if (!(i % 2)) point();
+          hud.update(sim, null, 0);
+          const mark = document.querySelector<HTMLElement>('.cues i')!;
+          for (const a of mark.getAnimations()) {
+            a.pause();
+            a.currentTime = 500;
+          }
+          const box = mark.getBoundingClientRect();
+          const [cx, cy, half] = [box.left + box.width / 2, box.top + box.height / 2, mark.offsetWidth / 2];
+          const angle = Number.parseFloat(mark.style.getPropertyValue('--turn'));
+          const [px, py] = [cx + Math.cos(angle) * half * Math.SQRT2, cy + Math.sin(angle) * half * Math.SQRT2];
+          const drop = { left: Math.min(cx - half, px), right: Math.max(cx + half, px), top: Math.min(cy - half, py), bottom: Math.max(cy + half, py) };
+          for (const el of document.querySelectorAll('.bar, .clock, .need, .banner, .btn, .stick.hint')) if (meets(drop, el.getBoundingClientRect())) problems.push(`${look} at ${Math.round((turn * 180) / Math.PI)} degrees covers ${el.className}`);
+          if (drop.left < inset.left || drop.top < inset.top || drop.right > innerWidth - inset.right || drop.bottom > innerHeight - inset.bottom) problems.push(`${look} at ${Math.round((turn * 180) / Math.PI)} degrees leaves the safe area`);
+          const [dx, dy] = [cx - innerWidth / 2, cy - innerHeight / 2];
+          most = Math.max(most, Math.abs(Math.atan2(dx * Math.sin(angle) - dy * Math.cos(angle), dx * Math.cos(angle) + dy * Math.sin(angle))));
+        }
+      }
+      // The glow is behind all of it.
+      const glow = document.querySelector('.beacon')!;
+      const behind = ['.cues', '.banner', '.bar', '.btn', '.toasts'].every((q) => glow.compareDocumentPosition(document.querySelector(q)!) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return { problems, most, behind };
+    }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset, names] as const);
+    expect(found.problems).toEqual([]);
+    expect(found.behind).toBe(true);
+    // One that points down goes beside the name.
+    expect(found.most).toBeLessThan(1.31);
+    console.log(`farthest aside ${found.most.toFixed(2)} radians`);
   });
 }
 

@@ -373,13 +373,13 @@ export class Engine {
   }
 
   /**
-   * Whether a tree, a slope or something built covers somebody who stands there on the screen, although the player may have a clear view of them. The camera
-   * looks from another side than the player.
+   * Whether a tree, a slope, a landmark or something built covers somebody who stands there on the screen, although the player may have a clear
+   * view of them. The camera looks from another side than the player.
    */
   covered(x: number, y: number): boolean {
     const { area } = this.sim!;
     const things = [...this.props.tall(x, y, COVER_REACH), ...this.structures.tall(x, y, COVER_REACH)];
-    return coveredFromCamera(area, things, x, y, groundY(area, x, y), this.cameraYaw);
+    return coveredFromCamera(area, things, x, y, groundY(area, x, y), this.cameraYaw, this.landmarks.tall(x, y, COVER_REACH));
   }
 
   /** Whether the ground covers somebody who stands there on the screen. Unlike everything else it does not open in front of one that was hit. */

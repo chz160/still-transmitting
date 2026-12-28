@@ -76,6 +76,9 @@ const TUFTS: Partial<Record<number, number>> = {
   [G.grass]: 0x7f9f52, [G.forest]: 0x55773f, [G.pale]: 0xe0ddc6, [G.mud]: 0x7a7a48, [G.dune]: 0xd6cb84, [G.sedge]: 0x9c9a4e, [G.growth]: 0x9fe6c8,
 };
 
+/** Stalks and bare branches hide nobody who stands behind them. */
+const BARE: ReadonlySet<NodeKind> = new Set(['deadTree', 'reeds']);
+
 /** What stays on the ground afterwards. Everything else is carried off whole. */
 const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry };
 
@@ -316,7 +319,7 @@ export class PropsView {
   /** Everything around a point that is tall enough to cover somebody. */
   *tall(x: number, y: number, within: number): Generator<Standing> {
     for (const it of this.items) {
-      if (it.node && it.h > 0.5 && Math.hypot(it.x - x, it.z - y) < within) yield { x: it.x, y: it.y, z: it.z, h: it.h, size: Math.hypot(it.m[0]!, it.m[2]!), model: it.batch.mesh.geometry };
+      if (it.node && it.h > 0.5 && !(it.standing && BARE.has(it.node.kind)) && Math.hypot(it.x - x, it.z - y) < within) yield { x: it.x, y: it.y, z: it.z, h: it.h, size: Math.hypot(it.m[0]!, it.m[2]!), model: it.batch.mesh.geometry };
     }
   }
 

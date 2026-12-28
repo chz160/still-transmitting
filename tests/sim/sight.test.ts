@@ -3,6 +3,7 @@ import { SIGHT } from '../../src/data/cues.ts';
 import { DAY_SIGHT } from '../../src/data/light.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import { NODES } from '../../src/data/nodes.ts';
+import { REGION_IDS } from '../../src/data/regions.ts';
 import { STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { lineClear } from '../../src/sim/path.ts';
@@ -10,7 +11,8 @@ import { Rng } from '../../src/sim/rng.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
-import { canHit } from '../../src/sim/systems/keptMove.ts';
+import { arrive } from '../../src/sim/systems/keptArrive.ts';
+import { canHit, offRing } from '../../src/sim/systems/keptMove.ts';
 import { inSight, sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure, seesPlace } from '../../src/sim/systems/structures.ts';
 import { G } from '../../src/sim/world/area.ts';
@@ -212,6 +214,11 @@ describe('what is built', () => {
     const sim = field();
     raise(sim, 'wall', x, y);
     raise(sim, 'stoneWall', x + 1, y + 1);
+    // Across the corner, so near to it that neither wall is in the way: only the corner itself can stop these.
+    for (const off of [0, 0.03, -0.03, 0.08, -0.08]) for (const d of [0.4, 0.55, 0.7, 1.1]) {
+      stand(sim, x + 1 + d + off, y + 1 - d);
+      expect(sees(sim, { x: x + 1 - d + off, y: y + 1 + d }), `${d} m from the corner, ${off} m aside`).toBe(false);
+    }
     for (let i = -4; i <= 4; i++) {
       const off = i * 0.05;
       stand(sim, x + 2 + off, y + off);
@@ -220,6 +227,20 @@ describe('what is built', () => {
       stand(sim, x - 0.7 + off, y - 0.7);
       expect(sees(sim, { x: x + 2.7, y: y + 2.7 + off })).toBe(false);
     }
+  });
+
+  it('is seen all round by somebody in a closed ring, with the corners, and by nobody behind one of its walls', () => {
+    const sim = field();
+    const ring = Array.from({ length: 5 }, (_, i) => i - 2).flatMap((i) => Array.from({ length: 5 }, (_, j) => j - 2).map((j) => ({ i, j }))).filter(({ i, j }) => Math.max(Math.abs(i), Math.abs(j)) === 2);
+    for (const { i, j } of ring) raise(sim, 'wall', x + i, y + j);
+    const middle = ({ i, j }: { i: number; j: number }) => ({ x: x + i + 0.5, y: y + j + 0.5 });
+    for (const [px, py] of [[0.5, 0.5], [-0.6, 1.4], [1.6, -0.3]] as const) {
+      stand(sim, x + px, y + py);
+      expect(ring.filter((o) => !seesPlace(sim, middle(o)))).toEqual([]);
+    }
+    // From outside, the far side stays hidden.
+    stand(sim, x - 5, y + 0.5);
+    expect(ring.filter((o) => seesPlace(sim, middle(o))).every(({ i }) => i === -2)).toBe(true);
   });
 
   it('gives light to see by for as long as it burns, but not through a wall', () => {
@@ -335,4 +356,47 @@ it('by day a Watcher that watches is hardly ever out of sight, whatever it does'
   console.log(`a Watcher at its post by day is seen ${((100 * seen) / all).toFixed(1)}% of the time; longest gap ${longest.toFixed(1)} s, of which the picture bridges ${SIGHT.linger}`);
   expect(all).toBeGreaterThan(1500);
   expect(seen / all).toBeGreaterThan(0.93);
+});
+
+it.each(REGION_IDS)('on the island a Watcher takes up posts by day from where it can be seen: %s', (region) => {
+  let post = 0;
+  let seen = 0;
+  let all = 0;
+  let seenAtAll = 0;
+  let longest = 0;
+  const r = Rng.seeded(REGION_IDS.indexOf(region) + 1);
+  for (let run = 0; run < 40; run++) {
+    const sim = newGame({ seed: run + 1, area: 'island', peaceful: true });
+    const { area: a, state } = sim;
+    const p = state.player;
+    state.tick = (NOON - 40) * 30;
+    for (;;) {
+      const [x, y] = [Math.floor(r.range(3, a.w - 3)), Math.floor(r.range(3, a.h - 3))];
+      if (a.region[y * a.w + x] !== REGION_IDS.indexOf(region) || !sim.paths.open(a, x, y)) continue;
+      stand(sim, x + 0.5, y + 0.5);
+      if (arrive(sim, 'watcher')) break;
+    }
+    const k = state.kept[0]!;
+    let hidden = 0;
+    until(sim, 40, () => {
+      if (k.mode !== 'watch') return k.mode === 'circle' || !state.kept.includes(k);
+      if (Math.hypot(k.x - p.x, k.y - p.y) > 9.5) return false;
+      const shows = sees(sim, k);
+      all++;
+      if (shows) seenAtAll++;
+      if (offRing(p, k) <= 0) {
+        post++;
+        if (shows) seen++;
+      }
+      hidden = shows ? 0 : hidden + 1 / 30;
+      longest = Math.max(longest, hidden);
+      return false;
+    }, (s) => ({ move: Math.floor(s.seconds / 4) % 3 === 1 ? { x: Math.cos(run + s.seconds) * 0.5, y: Math.sin(run * 2) * 0.5 } : { x: 0, y: 0 } }));
+  }
+  console.log(`${region}: a Watcher at its post is seen ${((100 * seen) / post).toFixed(1)}% of the time, ${((100 * seenAtAll) / all).toFixed(1)}% with the way there; longest gap ${longest.toFixed(1)} s`);
+  expect(post).toBeGreaterThan(10_000);
+  // The Pinewood is thick. It is the only one that comes in below the others.
+  expect(seen / post).toBeGreaterThan(region === 'pinewood' ? 0.95 : 0.97);
+  // One that has lost sight of the player does not stay there.
+  expect(longest).toBeLessThan(6);
 });

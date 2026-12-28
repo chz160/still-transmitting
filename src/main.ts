@@ -293,7 +293,7 @@ class Game {
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
-      this.banner.update(this.sim, dt);
+      if (this.banner.update(this.sim, dt)) this.hud.marks.stale = true;
       this.showBeacon();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();

@@ -3,7 +3,7 @@ import type { Turn } from '../sim/types.ts';
 import { heightAt, type Area } from '../sim/world/area.ts';
 import { ELEVATION } from './direction.ts';
 import { cutOpen } from './lighting.ts';
-import { rangesOf } from './voxel.ts';
+import { rangesOf, type Vox } from './voxel.ts';
 
 /** Metres along the ground for each metre that a line to the camera rises. */
 const SLOPE = 1 / Math.tan(ELEVATION);
@@ -67,6 +67,18 @@ export interface Standing {
   rot?: Turn;
 }
 
+/**
+ * Something too large and too open for an outline, such as a hut that people walk into: block by block. `x`, `y`, `z` is its lowest corner, and
+ * `block` the size of one.
+ */
+export interface Bulk {
+  x: number;
+  y: number;
+  z: number;
+  block: number;
+  vox: Vox;
+}
+
 /** A line of sight from a place on a body to the camera, which looks from the direction (s, c). */
 interface Line {
   x: number;
@@ -82,17 +94,17 @@ const BODY = [0.3, 0.7, 1.1, 1.5, 1.8].flatMap((up) => [-0.22, 0, 0.22].map((sid
 const FRONT = 0.25;
 /** Someone of whom no more of these places than this can be seen is covered. A hand between two branches tells nobody anything. */
 const LEAST = 1;
-/** Nothing on the map is so tall that it covers anyone from farther off, in metres. */
+/** Nothing on the map is so tall that it covers anyone from farther off, in metres. The highest cliffs of the ridge come to 11.2. */
 export const COVER_REACH = 14;
 /** Steps in which the ground is looked at, in metres. */
 const STEP = 0.2;
 
 /**
- * Whether trees, slopes or what is built cover somebody who stands there from the camera. That has nothing to do with what the player could see from where
- * they stand. Where the picture is cut open (see `Cut`) nothing covers. Worked out from outlines rather than pixels, because pixels are only
+ * Whether trees, slopes, landmarks or what is built cover somebody who stands there from the camera. That has nothing to do with what the player
+ * could see from where they stand. Where the picture is cut open (see `Cut`) nothing covers. Worked out from outlines rather than pixels, because pixels are only
  * there after drawing and slow to read back.
  */
-export function coveredFromCamera(area: Area, standing: Iterable<Standing>, x: number, y: number, floor: number, yaw: number): boolean {
+export function coveredFromCamera(area: Area, standing: Iterable<Standing>, x: number, y: number, floor: number, yaw: number, bulks: readonly Bulk[] = []): boolean {
   const s = Math.sin(yaw);
   const c = Math.cos(yaw);
   const things = [...standing].filter((t) => {
@@ -103,7 +115,7 @@ export function coveredFromCamera(area: Area, standing: Iterable<Standing>, x: n
   let seen = 0;
   for (const [side, up] of BODY) {
     const line = { x: x + side * c + FRONT * s, y: floor + up, z: y - side * s + FRONT * c, s, c };
-    if (!things.some((t) => crosses(t, line)) && !underground(area, line) && ++seen > LEAST) return false;
+    if (!things.some((t) => crosses(t, line)) && !bulks.some((b) => blocked(b, line)) && !underground(area, line) && ++seen > LEAST) return false;
   }
   return true;
 }
@@ -126,6 +138,34 @@ function crosses(t: Standing, line: Line): boolean {
   }
   return false;
 }
+
+/** The same question for blocks, in steps shorter than one. */
+function blocked({ x, y, z, block, vox }: Bulk, line: Line): boolean {
+  const from = [(line.x - x) / block, (line.y - y) / block, (line.z - z) / block] as const;
+  // For each block that the line rises.
+  const way = [line.s * SLOPE, 1, line.c * SLOPE] as const;
+  const size = [vox.w, vox.h, vox.d] as const;
+  let [start, end] = [0, Infinity];
+  for (const i of [0, 1, 2] as const) {
+    if (Math.abs(way[i]) < 1e-6) {
+      if (from[i] < 0 || from[i] >= size[i]) return false;
+      continue;
+    }
+    const [a, b] = [-from[i] / way[i], (size[i] - from[i]) / way[i]];
+    start = Math.max(start, Math.min(a, b));
+    end = Math.min(end, Math.max(a, b));
+  }
+  let inside = false;
+  for (let t = start; start < end; t += FINE) {
+    const [i, j, k] = [from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t];
+    const within = t < end && vox.get(Math.floor(i), Math.floor(j), Math.floor(k)) >= 0;
+    if (inside && !within && !cutOpen('scene', x + i * block, y + j * block, z + k * block, line.s, line.c)) return true;
+    inside = within;
+    if (t >= end) return false;
+  }
+  return false;
+}
+const FINE = 0.3;
 
 /** Cosine and sine of a quarter turn as `rot` counts them, clockwise seen from above. */
 const QUARTERS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;

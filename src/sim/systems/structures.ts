@@ -163,7 +163,8 @@ export function seesPlace(sim: Sim, at: Point): boolean {
   const before = p.y < y0 ? y0 - SKIN : p.y > y1 ? y1 + SKIN : null;
   for (let x = x0; before !== null && x < x1; x++) if (sees(sim, { x: x + 0.5, y: before })) return true;
   for (let y = y0; beside !== null && y < y1; y++) if (sees(sim, { x: beside, y: y + 0.5 })) return true;
-  return false;
+  // The corner of a closed ring shows none of its sides to those inside, only the edge where its neighbours meet.
+  return beside !== null && before !== null && sees(sim, { x: beside, y: before });
 }
 /** Just outside the side of a piece, in metres. */
 const SKIN = 0.05;

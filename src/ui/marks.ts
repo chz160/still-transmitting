@@ -7,7 +7,7 @@ const POINT = Math.SQRT2;
 /** Kept free around a mark, in CSS px. */
 const GAP = 3;
 /** What a mark must not cover. The joystick counts only where it shows. */
-const TAKEN = '.bar, .clock, .need, .toast, .btn, .btn b, .stick.on, .stick.hint, .foe, .readout';
+const TAKEN = '.bar, .clock, .need, .toast, .banner, .btn, .btn b, .stick.on, .stick.hint, .foe, .readout';
 
 /** Around the middle of the screen, in CSS px: the player's own figure. */
 const FIGURE = { left: 15, top: 46, right: 15, bottom: 26 };
@@ -104,7 +104,9 @@ export class Marks {
     const boxes: Box[] = [];
     for (const el of this.hud.querySelectorAll(TAKEN)) {
       const r = el.getBoundingClientRect();
-      if (r.width) boxes.push(r);
+      // A message still slides in. What counts is where it comes to rest, or it would come down on the tip of a mark.
+      const slide = el.classList.contains('toast') ? new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 : 0;
+      if (r.width) boxes.push({ left: r.left, right: r.right, top: r.top - slide, bottom: r.bottom - slide });
     }
     return boxes;
   }

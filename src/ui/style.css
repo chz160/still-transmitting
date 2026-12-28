@@ -606,7 +606,8 @@ svg {
   left: 50%;
   bottom: calc(var(--sb) + 26px);
   width: max-content;
-  max-width: min(46%, 340px);
+  /* Between the Dodge button and its place for the other hand. */
+  max-width: min(340px, 100% - 2 * (max(var(--sl), var(--sr)) + var(--edge) + 182px * var(--button) + 10px));
   translate: -50%;
   color: #fff8e6;
   text-align: center;

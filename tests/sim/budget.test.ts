@@ -85,11 +85,11 @@ it('keeps simulation time per tick inside the budget in a full raid', () => {
 /** Drawing asks at up to 60 frames a second and the signs once a tick. All of that together may take this part of the time for a tick. */
 const SIGHT_SHARE = 0.1;
 
-it.each(['wood', 'base'])('finds out who of a full raid can be seen in a small part of the time for a tick, in a %s', (where) => {
-  const sim = newGame({ seed: 5, peaceful: true });
+it.each(['wood', 'base', 'Pinewood'])('finds out who of a full raid can be seen in a small part of the time for a tick, in a %s', (where) => {
+  const sim = newGame({ seed: 5, peaceful: true, area: where === 'Pinewood' ? 'island' : 'test' });
   const s = sim.state;
   let far = 13;
-  if (where === 'wood') {
+  if (where !== 'base') {
     // The thickest part of it, because a blocked view takes the longest.
     const pines = sim.area.nodes.filter((n) => n.kind === 'pine');
     const thick = (n: (typeof pines)[number]) => pines.filter((o) => Math.hypot(o.x - n.x, o.y - n.y) < 10).length;

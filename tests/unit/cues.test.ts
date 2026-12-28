@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial } from 'three';
 import { Signs, type Brushed } from '../../src/audio/signs.ts';
 import { SOUNDS } from '../../src/audio/sound.ts';
-import { GLIMPSE, MARKS, SIGHT, SIGN, SIGNS, SOUND_CUES, SWAY } from '../../src/data/cues.ts';
+import { BRUSHES, GLIMPSE, MARKS, SIGHT, SIGN, SIGNS, SOUND_CUES, SWAY } from '../../src/data/cues.ts';
+import type { NodeKind } from '../../src/data/nodes.ts';
+import { REGION_IDS } from '../../src/data/regions.ts';
 import { KeptView } from '../../src/render/actors.ts';
 import { PropsView } from '../../src/render/props.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -158,6 +160,29 @@ describe('a figure that goes out of sight', () => {
     expect(film.some((f) => f.shown)).toBe(false);
     expect(film.at(-1)!.there).toBe(0);
   });
+});
+
+it.each(REGION_IDS)('gives away a Kept that walks unseen in every region of the island, by its leaves where there are any: %s', (region) => {
+  const sim = newGame({ seed: 4, peaceful: true, area: 'island' });
+  sim.state.tick = 360 * 30;
+  const { area } = sim;
+  const here = area.nodes.filter((n) => area.region[n.tile] === REGION_IDS.indexOf(region));
+  // One of each kind that grows here. Bare branches and driftwood have nothing that could sway.
+  const leafy = (Object.keys(BRUSHES) as NodeKind[]).flatMap((kind) => here.find((n) => n.kind === kind) ?? []);
+  expect(leafy.length).toBeGreaterThan(1);
+  const k = spawnKept(sim, 'watcher', 0, 0);
+  for (const n of leafy) {
+    Object.assign(sim.state.player, { x: n.x + 6, y: n.y });
+    const { heard, leaves } = listen(sim, [k], 6, (_, t) => ({ x: n.x - 0.4, y: n.y - 3 + t }));
+    expect(leaves.map((b) => b.tile), n.kind).toContain(n.tile);
+    expect(heard.map((s) => s.sound), n.kind).toContain('brush');
+  }
+  // On bare ground its steps are heard, with a mark just the same.
+  const bare = here.find((n) => !(n.kind in BRUSHES) && !here.some((o) => o.kind in BRUSHES && Math.abs(o.x - n.x) < 1.3 && Math.abs(o.y - n.y) < 4.3))!;
+  Object.assign(sim.state.player, { x: bare.x + 6, y: bare.y });
+  const { heard, leaves } = listen(sim, [k], 6, (_, t) => ({ x: bare.x, y: bare.y - 3 + t }));
+  expect(leaves).toEqual([]);
+  expect(heard.map((s) => s.sound)).toContain('tread');
 });
 
 describe('a Kept that is drawn as the game goes on', () => {
