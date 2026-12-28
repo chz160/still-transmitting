@@ -140,7 +140,7 @@ class Game {
   private tries = 0;
   /** There has been a picture since the game was opened. */
   private seen: boolean;
-  /** What was tapped while the game was still getting ready. It happens as soon as that is done, unless another page has opened by then. */
+  /** What was tapped before the world could start. It happens as soon as that can, unless another page has opened by then. */
   private wanted: { page: HTMLElement | null; b: HTMLElement; go: () => void } | null = null;
   /** The tap has asked for full screen already, and nothing but a tap may. */
   private entered = false;
@@ -269,13 +269,18 @@ class Game {
     }
   }
 
+  /** All programs are built, and there is a picture: without one the player would look at an empty screen with a joystick on it. */
+  private get startable(): boolean {
+    return this.engine.ready && this.engine.drawn;
+  }
+
   /**
-   * For a button that starts the world: at once if everything is ready. If not, the button says so, and it happens when it is. What only a tap may ask for
-   * is asked for now.
+   * For a button that starts the world: at once if it can. If not, the button says so, and it happens when it can. What only a tap may ask for is asked
+   * for now.
    */
   private soon(go: () => void): (b: HTMLElement) => void {
     return (b) => {
-      if (this.engine.ready) return go();
+      if (this.startable) return go();
       if (this.engine.lost) return;
       void enterFullscreen();
       this.sound.unlock();
@@ -294,7 +299,7 @@ class Game {
   private getReady(): void {
     if (this.wanted && this.wanted.page !== this.pages.page) this.forget();
     if (!this.engine.prepared) this.engine.prepare(!this.engine.ready ? READY.first : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
-    if (!this.wanted || !this.engine.ready) return;
+    if (!this.wanted || !this.startable) return;
     const { go } = this.wanted;
     this.forget();
     this.entered = true;
@@ -975,7 +980,7 @@ async function begin(): Promise<void> {
   const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
   const engine = new Engine(canvas);
   while (!engine.waiting) {
-    engine.prepare(READY.first, window.early.tapped.length > 0);
+    engine.prepare(READY.first, window.early.tapped.some((b) => b.dataset.act === 'play'));
     await gap();
   }
   getArea(MAP);
@@ -986,4 +991,9 @@ async function begin(): Promise<void> {
 }
 const gap = () => new Promise((done) => setTimeout(done));
 
-void begin();
+window.early.arrived = true;
+begin().catch((e: unknown) => {
+  window.early.fail(true);
+  // For whoever looks for the reason
+  throw e;
+});

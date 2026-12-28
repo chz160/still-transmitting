@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the debug hook on window is untyped on purpose. */
 import { expect as strict, test, type CDPSession, type Page } from '@playwright/test';
-import { waitForGame } from '../helpers/page.ts';
+import { holdFrames, pictureBack, waitForGame } from '../helpers/page.ts';
 
 // The title is on the screen before the game is there, and these tests are about the game.
 test.beforeEach(({ page }) => waitForGame(page));
@@ -316,6 +316,8 @@ test.describe('interruptions', () => {
   });
 
   test('the joystick returns to the middle after a pause, a lost picture and Try again', async ({ page }) => {
+    // All of the graphics programs are built twice in this one, which leaves a slow machine no time for real frames.
+    await holdFrames(page);
     await play(page);
     const f = await Fingers.on(page);
     const push = async () => {
@@ -343,12 +345,15 @@ test.describe('interruptions', () => {
     });
     await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeVisible();
     await page.evaluate(() => (window as any).__loss.restoreContext());
+    await pictureBack(page);
     await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
     await resume.click();
     await middle('a lost picture');
 
     await push();
     await page.evaluate(() => (window as any).__game.react([{ type: 'defeat' }]));
+    // The fall is shown first.
+    await page.evaluate(() => (window as any).__frames(60));
     await page.getByRole('button', { name: 'Try again' }).click();
     await middle('Try again');
   });

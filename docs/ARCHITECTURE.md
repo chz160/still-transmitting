@@ -208,10 +208,11 @@ Three things take long on a phone: building the game, building graphics programs
 
 - **The title is in `index.html`.** The build writes `src/start.ts` with all its imports into the page (`vite.config.ts`), so it shows with the first paint. It makes the title and the page that asks
   to turn the phone with the same functions as the game (`ui/title.ts`), and `Game` takes over these very elements (`Pages.adopt`) and leaves them where they are. Keep what it imports small.
-  A tap before the game is there is answered at once and remembered in `window.early`. If the game cannot be loaded, the title says so, and Play tries again.
+  A tap before the game is there is answered at once and remembered in `window.early`. If the game cannot be loaded or fails while it starts, the title says so, and Play tries again.
 - `begin` in `main.ts` waits until the title has been painted, hands the browser the graphics programs, makes the map meanwhile, and then the `Game`.
 - **Graphics programs** (`render/prepare.ts`): `Programs` builds all of them, with the lights and shadows of the game, once with shadows and once without, a few in each frame, and again with every new
-  graphics context. `Engine.ready` says when all are there, and play begins only then: `Game.soon` wraps every button that starts the world, and lets it say "Starting…" until it can.
+  graphics context. `Engine.ready` says when all are there, and `Engine.drawn` when there is a picture. Play begins only after both: `Game.soon` wraps every button that starts the world, and lets it say
+  "Starting…" until it can.
 - **Models** (`render/models/queue.ts`): `ModelQueue` makes one after the other, those of the Kept first. Several in a frame behind a page, one a frame in play. A view that needs one sooner makes it by itself.
 - **What to add for something new:**
   - *A material:* give it a `name`. If its mesh is in the scene from the start, also when hidden, nothing more is needed. If it is added to the scene later, put an example in `Engine.looks`.
@@ -221,7 +222,7 @@ Three things take long on a phone: building the game, building graphics programs
   - *A model:* the tables in `src/data` are in the queue already, as are all outfits in `KEPT_OUTFIT` and all `LOOKS` of a piece. A new cache of models, or a new way for a piece to look, goes into the queue.
   - Forgetting it is noticed: in preview builds `Programs.watch` writes an error to the console, and every browser test that holds the frames fails on it. `tests/e2e/start.spec.ts` compares the materials in
     the source with the prepared ones and plays through all that is in the tables, `tests/unit/queue.test.ts` does it for the models.
-- **In tests** `holdFrames` and `waitForGame` (`tests/helpers/page.ts`) make opening a page wait until the game is ready. `__game.play()` builds what is missing at once.
+- **In tests** `holdFrames` and `waitForGame` (`tests/helpers/page.ts`) make opening a page wait until the game is ready, with the first picture if the frames are held. `__game.play()` builds what is missing at once.
 
 ## Without a connection
 

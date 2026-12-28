@@ -76,7 +76,12 @@ export function waitForGame(page: Page): void {
 export async function gameThere(page: Page): Promise<void> {
   // Not once a frame, because the test may hold those. A game that cannot be loaded will not come.
   await page.waitForFunction(() => '__game' in window || window.early.failed, null, { polling: 50 });
-  await page.evaluate(() => (window as unknown as Partial<TestWindow>).__game?.engine.finish());
+  await page.evaluate(() => {
+    const w = window as unknown as Partial<TestWindow>;
+    w.__game?.engine.finish();
+    // Play also waits for the first picture. Where the frames are not held, it comes by itself.
+    w.__frames?.(1, 0);
+  });
 }
 
 /** Until everything is built again after the browser gave the graphics context back, and there is a picture. For a page whose frames are held. */

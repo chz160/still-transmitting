@@ -338,9 +338,10 @@ Small choices made without asking. Newest last.
 - **The title is written into `index.html` by the build**, as a small script that makes it with the functions of the game, and not as markup beside them. Two versions of one page would drift apart, and whether the guide to the home
   screen, "Looking for your game…" or the page for turning the phone is to be seen is only known on the phone. The game takes over the elements instead of making them anew, or a thumb that is on Play at that moment would press nothing.
 - **Play waits for all graphics programs, the ones for the other setting of shadows too** (#87). The quality drops when pictures are late already, so that is the worst moment to build fifteen more. Whoever taps early sees "Starting…"
-  on the button, and then the programs are built in one go before the picture behind the title. Models are not waited for: one a frame is little, and the Kept come first.
+  on the button, and then the programs are built in one go before the picture behind the title. The title goes one frame after that picture, never before it: an empty screen with a joystick on it looks broken. Models are
+  not waited for: one a frame is little, and the Kept come first. Only a tap on Play makes this hurry, not one that closes the guide or asks for a backup.
 - **After a lost picture the page that says so stays until everything is built again**, not only until the browser gives the context back. Before, the first picture took that long to come, and the screen was empty meanwhile.
-- **If the game itself cannot be loaded, the title says so and Play opens the page again.** Without this the new title would wait for ever, where there was only an empty page before.
+- **If the game itself cannot be loaded or fails while it starts, the title says so and Play opens the page again.** Without this the new title would wait for ever, where there was only an empty page before.
 - **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.
   Keeping it in `player.aim` would tie the two together, but would change what is saved.
 - **More than two kinds of things that come into the bag at once are one message**: the one there is most of, and how many others. The bag shows the rest.

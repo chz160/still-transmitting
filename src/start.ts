@@ -22,8 +22,12 @@ export interface Early {
   turn: HTMLElement;
   /** Buttons that were tapped before the game was there to answer. */
   tapped: HTMLElement[];
-  /** The game did not arrive, and the title says so. */
+  /** The code of the game is there and runs. From then on it takes care of its own errors. */
+  arrived: boolean;
+  /** The game did not arrive or could not start, and the title says so. */
   failed: boolean;
+  /** Says that, with a button to try it again. `loaded` if it did arrive. */
+  fail: (loaded: boolean) => void;
   /** Answers a tap on the title. The game puts its own answer here. */
   tap: (b: HTMLElement) => void;
 }
@@ -58,7 +62,14 @@ const early: Early = {
   layer,
   turn,
   tapped: [],
+  arrived: false,
   failed: false,
+  fail(loaded) {
+    early.failed = true;
+    const again = make(titlePage(false, `The game could not be ${loaded ? 'started. Tap' : 'loaded. Check your connection, then tap'} Play to try again.`));
+    onTap(again, () => location.reload());
+    layer.replaceChildren(again);
+  },
   tap(b) {
     early.tapped.push(b);
     if (b.dataset.act === 'closeGuide') return closeHomeGuide(layer);
@@ -75,11 +86,8 @@ onTap(turn, () => void turnScreen());
 layout();
 window.addEventListener('resize', layout);
 // Without the game nothing here would ever answer. An error of loading does not rise, so it is caught on its way down.
-window.addEventListener('error', (e) => e.target instanceof HTMLScriptElement && fail(), true);
-
-function fail(): void {
-  early.failed = true;
-  const again = make(titlePage(false, 'The game could not be loaded. Check your connection, then tap Play to try again.'));
-  onTap(again, () => location.reload());
-  layer.replaceChildren(again);
-}
+window.addEventListener('error', (e) => {
+  if (e.target instanceof HTMLScriptElement) early.fail(false);
+  // A browser that is too old gets no further than this. Not every error is the game's: extensions make some too.
+  else if (!early.arrived && e instanceof ErrorEvent && e.filename.startsWith(location.origin)) early.fail(true);
+}, true);

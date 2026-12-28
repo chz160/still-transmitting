@@ -10,7 +10,7 @@ import type { Target } from '../../src/sim/systems/context.ts';
 import type { Animal, Kept, Structure } from '../../src/sim/types.ts';
 import { compare, countGl, gameThere, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
 
-declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number };
+declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: number[]; __asked: number; __answer(): void };
 
 // The machine may be very slow, and the game is large.
 const expect = strict.configure({ timeout: 30_000 });
@@ -53,12 +53,45 @@ async function title(page: Page): Promise<Buffer> {
   return page.screenshot();
 }
 
+/** Runs frames until the game is played, and tells what each has left on the screen. The first picture counts from the drawing itself, not from what the game says. */
+const untilPlay = (page: Page) =>
+  page.evaluate(() => {
+    const seen: { mode: string; pictures: boolean; title: string | undefined; hud: boolean }[] = [];
+    window.__gl.calls = 0;
+    while (window.__game.mode !== 'playing' && seen.length < 2000) {
+      window.__frames(1);
+      seen.push({
+        mode: window.__game.mode,
+        pictures: window.__gl.calls > 0,
+        title: document.querySelector('.title .go')?.textContent,
+        hud: document.querySelector('.hud')!.checkVisibility(),
+      });
+    }
+    return seen;
+  });
+
 const NO_FULLSCREEN = () => {
   const el = Element.prototype as { requestFullscreen?: unknown; webkitRequestFullscreen?: unknown };
   delete el.requestFullscreen;
   delete el.webkitRequestFullscreen;
 };
-const PLAYED = () => localStorage.setItem('still-transmitting/test/open', '1');
+/** The browser takes as long to hand over the saved game as the test wants, and the game waits for it. */
+const SLOW_SAVES = () => {
+  const waiting: (() => void)[] = [];
+  let open = false;
+  Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', {
+    set(this: IDBOpenDBRequest, f: (this: IDBOpenDBRequest) => void) {
+      this.addEventListener('success', () => (open ? f.call(this) : waiting.push(() => f.call(this))));
+    },
+  });
+  window.__answer = () => {
+    open = true;
+    for (const f of waiting.splice(0)) f();
+  };
+  const real = window.setTimeout.bind(window) as (f: () => void, ms?: number) => number;
+  // The one after which it would give up, which a slow machine may reach by itself.
+  window.setTimeout = ((f: () => void, ms?: number) => real(f, ms === 8000 ? 1e6 : ms)) as typeof setTimeout;
+};
 
 const offCentre = (b: Locator) =>
   b.evaluate((e) => {
@@ -69,15 +102,33 @@ const offCentre = (b: Locator) =>
   });
 
 test.describe('the title is there before the game', () => {
+  // Real frames in the background would leave a slow machine no time for anything else.
+  test.beforeEach(async ({ page }) => {
+    await countGl(page, false);
+    await holdFrames(page, false);
+  });
+
   const looks: [string, (() => void) | null, { width: number; height: number }][] = [
     ['somebody new', null, { width: 915, height: 412 }],
     ['a small phone that cannot go full screen', NO_FULLSCREEN, { width: 667, height: 375 }],
-    ['somebody who has played', PLAYED, { width: 740, height: 360 }],
+    ['somebody who has played', SLOW_SAVES, { width: 740, height: 360 }],
     ['an upright phone', null, { width: 412, height: 915 }],
   ];
   for (const [who, before, size] of looks) {
     test(`and does not change when that comes: ${who}`, async ({ page }) => {
+      const played = who === 'somebody who has played';
       await page.setViewportSize(size);
+      let tick = 0;
+      if (played) {
+        await page.goto('/');
+        await gameThere(page);
+        tick = await page.evaluate(() => {
+          window.__game.play();
+          window.__frames(30);
+          (window.__game as unknown as { pause(last: boolean): void }).pause(true);
+          return window.__game.sim.state.tick;
+        });
+      }
       if (before) await page.addInitScript(before);
       const go = await late(page);
       await page.goto('/', { waitUntil: 'commit' });
@@ -85,7 +136,7 @@ test.describe('the title is there before the game', () => {
       expect(await page.evaluate(() => '__game' in window)).toBe(false);
       if (size.height < size.width) expect(await pageProblems(page)).toEqual([]);
       else await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
-      if (who === 'somebody who has played') {
+      if (played) {
         // Nobody may start a new game before the old one has been looked for.
         await expect(page.getByText('Looking for your game…')).toBeVisible();
         await expect(button(page, 'Play')).toHaveCount(0);
@@ -93,21 +144,34 @@ test.describe('the title is there before the game', () => {
       const first = await title(page);
       await page.screenshot({ path: test.info().outputPath('first.png') });
       const element = await page.locator('.title').elementHandle();
-      // The game finds nothing in the storage of the last one and would then offer Play, so it is stopped just before.
-      if (who === 'somebody who has played') return;
 
       go();
       await gameThere(page);
+      // The world is behind it now.
+      await page.evaluate(() => window.__frames(5));
+      expect(await page.evaluate(() => window.__gl.calls)).toBeGreaterThan(0);
       expect((await compare(page, first, await title(page))).changed, 'pixels that changed when the game took over').toBe(0);
       expect(await element!.evaluate((e) => e.isConnected && e === document.querySelector('.title')), 'the same element, so that a thumb on it is not lost').toBe(true);
       // And the one that the game makes when it comes back to the title.
-      await page.evaluate(() => (window.__game as unknown as { showTitle(): void }).showTitle());
+      await page.evaluate((wait) => (window.__game as unknown as { showTitle(wait: boolean): void }).showTitle(wait), played);
       expect(await element!.evaluate((e) => e.isConnected)).toBe(false);
       expect((await compare(page, first, await title(page))).changed, 'pixels that differ from the title that the game makes').toBe(0);
+      if (!played) return;
+
+      await page.evaluate(() => window.__answer());
+      await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+      await expect(page.locator('.title')).toHaveCount(0);
+      await button(page, 'Continue').tap();
+      expect(await mode(page)).toBe('playing');
+      expect(await page.evaluate(() => window.__game.sim.state.tick)).toBe(tick);
     });
   }
 
-  test('a tap on Play is answered at once, and the game starts by itself', async ({ page }) => {
+  test('a tap on Play is answered at once, and the game starts by itself as soon as there is a picture', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__asked = 0;
+      Element.prototype.requestFullscreen = () => Promise.resolve(void window.__asked++);
+    });
     const go = await late(page);
     await page.goto('/', { waitUntil: 'commit' });
     const [play, load] = await Promise.all([button(page, 'Play').boundingBox(), button(page, 'Load a backup').boundingBox()]);
@@ -119,8 +183,15 @@ test.describe('the title is there before the game', () => {
     expect(await button(page, 'Load a backup').boundingBox()).toEqual(load);
     expect(await pageProblems(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('pressed.png') });
+    // Only a tap may ask for this, and the browser may have forgotten it by the time that the game is there.
+    expect(await page.evaluate(() => window.__asked)).toBe(1);
     go();
-    await expect.poll(() => page.evaluate(() => '__game' in window && window.__game.mode)).toBe('playing');
+    await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
+    const seen = await untilPlay(page);
+    expect(seen.at(-1)).toEqual({ mode: 'playing', pictures: true, title: undefined, hud: true });
+    // What a frame draws is only seen when it ends, so until then the title stays: an empty screen with a joystick on it looks broken.
+    const first = seen.find((f) => f.pictures);
+    expect(first).toEqual({ mode: 'title', pictures: true, title: 'Starting…', hud: false });
     expect(await ready(page)).toBe(true);
   });
 
@@ -147,6 +218,28 @@ test.describe('the title is there before the game', () => {
     await gameThere(page);
     expect(await mode(page)).toBe('title');
   });
+
+  for (const how of ['its code does not run', 'something fails while it is built']) {
+    test(`a game that arrives but cannot start says so as well: ${how}`, async ({ page }) => {
+      const go = await late(page);
+      if (how === 'its code does not run') await page.route('**/assets/*.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("on purpose")' }));
+      else {
+        await page.addInitScript(() => (Element.prototype.before = () => {
+          throw new Error('on purpose');
+        }));
+      }
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto('/', { waitUntil: 'commit' });
+      go();
+      await expect(page.locator('.title')).toContainText('could not be started');
+      await expect(button(page, 'Play')).toBeVisible();
+      expect(await pageProblems(page)).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath('failed.png') });
+      // Whoever looks for the reason still finds it.
+      expect(errors).toEqual(['on purpose']);
+    });
+  }
 
   test('a tap on Load a backup opens that page as soon as there is one', async ({ page }) => {
     const go = await late(page);
@@ -191,39 +284,67 @@ test.describe('the title is there before the game', () => {
     await page.setViewportSize({ width: 915, height: 412 });
     await expect(turn).toBeHidden();
     await button(page, 'Play').tap();
-    await expect.poll(() => mode(page)).toBe('playing');
+    await untilPlay(page);
+    expect(await mode(page)).toBe('playing');
     expect(errors).toEqual([]);
   });
 });
 
-/** Opens a page in which each program takes a set time to build, so that how much is done in a frame does not depend on the machine. */
+/** What a program and a model take to make in `openSlowly`, in ms. */
+const PROGRAM = 50;
+const MODEL_TIME = 4;
+/** What one frame may take for them: until play is possible, and after that behind a page. The limit is looked at between two, so one more fits in. */
+const AT_FIRST = 80 + PROGRAM;
+const LATER = 6 + MODEL_TIME;
+
+/** Opens a page in which each program and each model takes a set time to make, so that how much is done in a frame does not depend on the machine. */
 async function openSlowly(page: Page): Promise<void> {
   await countGl(page, false);
   await holdFrames(page, false);
   await countLinks(page);
-  await page.addInitScript(() => {
+  await page.addInitScript((program) => {
     window.__at = 0;
     performance.now = () => window.__at;
     const link = WebGL2RenderingContext.prototype.linkProgram;
     WebGL2RenderingContext.prototype.linkProgram = function (p) {
-      window.__at += 50;
+      window.__at += program;
       link.call(this, p);
     };
-  });
+    // Before the game has its frames, it makes a pause with this after each piece of work.
+    window.__pieces = [];
+    let last = 0;
+    const real = window.setTimeout.bind(window) as (f: () => void, ms?: number) => number;
+    window.setTimeout = ((f: () => void, ms?: number) => real(() => {
+      window.__pieces.push(window.__at - last);
+      last = window.__at;
+      f();
+    }, ms)) as typeof setTimeout;
+  }, PROGRAM);
   await page.goto('/');
   await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
+  await page.evaluate((model) => {
+    const { models } = window.__game.engine;
+    const step = models.step.bind(models);
+    models.step = () => {
+      const made = step();
+      if (made) window.__at += model;
+      return made;
+    };
+  }, MODEL_TIME);
 }
-/** Runs frames until all programs are there, and returns how many were begun in each. */
-const spread = (page: Page) =>
-  page.evaluate(() => {
-    const each: number[] = [];
-    while (!window.__game.engine.ready && each.length < 2000) {
-      const before = window.__links;
+/** Runs frames until all programs are there, or all models as well, and tells how many programs were begun in each and how long the work took. */
+const spread = (page: Page, models = false) =>
+  page.evaluate((models) => {
+    const { engine } = window.__game;
+    const each: { links: number; ms: number }[] = [];
+    while (!(models ? engine.prepared : engine.ready) && each.length < 2000) {
+      const [links, at] = [window.__links, window.__at];
       window.__frames(1);
-      each.push(window.__links - before);
+      each.push({ links: window.__links - links, ms: window.__at - at });
     }
     return each;
-  });
+  }, models);
+const most = (n: number[]) => Math.max(...n);
 
 test('what is needed later is built a little in every frame, again after a lost picture, and a tap waits for it', async ({ page }) => {
   await openSlowly(page);
@@ -233,8 +354,10 @@ test('what is needed later is built a little in every frame, again after a lost 
   expect(await mode(page)).toBe('title');
   // The rest of the setting without shadows is still to come, at the least.
   const first = await spread(page);
-  expect(Math.max(...first)).toBeLessThanOrEqual(2);
-  expect(first.filter(Boolean).length).toBeGreaterThan(3);
+  expect(most(first.map((f) => f.links))).toBeLessThanOrEqual(2);
+  expect(most(first.map((f) => f.ms))).toBeLessThanOrEqual(AT_FIRST);
+  expect(first.filter((f) => f.links).length).toBeGreaterThan(3);
+  await untilPlay(page);
   expect(await mode(page)).toBe('playing');
   const all = await links(page);
 
@@ -254,7 +377,8 @@ test('what is needed later is built a little in every frame, again after a lost 
   await page.evaluate(() => window.__frames(1));
   await expect(gone).toBeVisible();
   const second = await spread(page);
-  expect(Math.max(...second)).toBeLessThanOrEqual(2);
+  expect(most(second.map((f) => f.links))).toBeLessThanOrEqual(2);
+  expect(most(second.map((f) => f.ms))).toBeLessThanOrEqual(AT_FIRST);
   expect(await links(page)).toBe(all * 2);
   await page.evaluate(() => window.__frames(1));
   await expect(gone).toBeHidden();
@@ -262,6 +386,20 @@ test('what is needed later is built a little in every frame, again after a lost 
   expect(await mode(page)).toBe('playing');
   await page.evaluate(() => window.__frames(30));
   expect(await links(page)).toBe(all * 2);
+});
+
+test('no piece of work holds up the title for long: neither before the game has its frames, nor the programs, nor the models', async ({ page }) => {
+  await openSlowly(page);
+  const early = await page.evaluate(() => window.__pieces);
+  expect(early.filter(Boolean).length, 'pieces of work before the first frame').toBeGreaterThan(3);
+  expect(most(early)).toBeLessThanOrEqual(AT_FIRST);
+  expect(most((await spread(page)).map((f) => f.ms))).toBeLessThanOrEqual(AT_FIRST);
+  const left = await page.evaluate(() => (window.__game.engine.models as unknown as { todo: unknown[] }).todo.length);
+  expect(left).toBeGreaterThan(50);
+  const models = await spread(page, true);
+  expect(models.reduce((n, f) => n + f.ms, 0)).toBeGreaterThanOrEqual(left * MODEL_TIME);
+  expect(most(models.map((f) => f.ms))).toBeLessThanOrEqual(LATER);
+  expect(await mode(page)).toBe('title');
 });
 
 test('models that are missing when play begins are made one a frame', async ({ page }) => {
@@ -277,19 +415,49 @@ test('models that are missing when play begins are made one a frame', async ({ p
   expect(await left()).toBe(then - 20);
 });
 
-test('a phone that is turned while a tap waits does not start behind the page that says so', async ({ page }) => {
-  await openSlowly(page);
-  await page.evaluate(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
-  await button(page, 'Play').tap();
-  await page.setViewportSize({ width: 412, height: 915 });
-  await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
-  await spread(page);
-  await page.evaluate(() => window.__frames(3));
-  expect(await mode(page)).toBe('title');
-  await page.setViewportSize({ width: 915, height: 412 });
-  await button(page, 'Play').tap();
-  expect(await mode(page)).toBe('playing');
-});
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+const interruptions: Record<string, { comes(page: Page): Promise<void>; goes(page: Page): Promise<void> }> = {
+  'the phone was turned': {
+    async comes(page) {
+      await page.setViewportSize({ width: 412, height: 915 });
+      await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
+    },
+    goes: (page) => page.setViewportSize({ width: 915, height: 412 }),
+  },
+  'the phone was put away for a moment': {
+    async comes(page) {
+      await setHidden(page, true);
+      await setHidden(page, false);
+    },
+    goes: async () => {},
+  },
+  'the player turned to something else': {
+    async comes(page) {
+      await button(page, 'Load a backup').tap();
+      await expect(page.getByRole('heading', { name: 'Type your recovery code' })).toBeVisible();
+    },
+    goes: (page) => button(page, 'Back').tap(),
+  },
+};
+for (const [what, { comes, goes }] of Object.entries(interruptions)) {
+  test(`a tap that waits no longer counts once ${what}`, async ({ page }) => {
+    await openSlowly(page);
+    await page.evaluate(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
+    await button(page, 'Play').tap();
+    await expect(button(page, 'Starting…')).toBeVisible();
+    await comes(page);
+    await spread(page);
+    await page.evaluate(() => window.__frames(5));
+    expect(await mode(page)).toBe('title');
+    await goes(page);
+    await button(page, 'Play').tap();
+    expect(await mode(page)).toBe('playing');
+  });
+}
 
 /** Everything that can be drawn, taken from the tables of the game, so that whatever is added to those is in here by itself. */
 const ALL = { kept: Object.keys(KEPT) as KeptType[], animals: ANIMAL_KINDS, items: ITEM_IDS, nodes: Object.keys(NODES) as NodeKind[], pieces: STRUCTURE_IDS };

@@ -97,7 +97,7 @@ export class Engine {
   onLost: () => void = () => {};
   /** There is a picture again. */
   onBack: () => void = () => {};
-  /** There has been a picture since the game was opened. */
+  /** There is a picture. After a loss there is none until the next one is drawn. */
   drawn = false;
   private returning = false;
   /** The world is ready for the first picture, but its programs are not. */
@@ -205,7 +205,7 @@ export class Engine {
     return { first, later };
   }
 
-  /** Whether nothing more has to be built to draw anything in the game. Play starts then. */
+  /** Whether nothing more has to be built to draw anything in the game. */
   get ready(): boolean {
     return !this.lost && this.programs.ready;
   }
@@ -259,7 +259,7 @@ export class Engine {
   }
 
   private found(): void {
-    this.lost = false;
+    this.lost = this.drawn = false;
     this.canvas.style.visibility = '';
     this.readSamples();
     this.applyQuality();

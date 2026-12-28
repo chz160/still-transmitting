@@ -105,6 +105,7 @@ Measured for #87 in Chromium on the test machine, **emulated**: processor slowed
 | First picture of the world, for that same tap (8 runs) | 2.4 / 3.3 s | 3.0 / 3.6 s |
 
 The rows were measured at different times and cannot be compared with each other. The last one got slower: whoever taps at once waits for all programs in one go, behind "Starting…", and before they came later, in play.
+Since these runs a tap also waits until that first picture has been shown, so the world begins to move one frame after it. That was not measured again.
 What does not depend on the machine: there are 33 programs, 15 for each setting of shadows and 3 for the shadow map. The first picture needs 9 of them, as many as before, and the other 24 come after it.
 The longest piece of work is still the map of the island, about 0.9 s there in the shortest run, and a tap waits for its answer meanwhile.
 The 142 models of `ModelQueue` take 3.9 MB, those of the Kept 0.5 MB of it. Those of the Kept, of damaged pieces and of the open gate were made when they were first seen before, the others ahead of time already.
