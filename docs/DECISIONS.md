@@ -375,3 +375,8 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+
+## Addresses
+
+- **`www.stilltransmitting.com` leads to `stilltransmitting.com`** through a Worker of its own, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). A redirect rule of Cloudflare would do the same,
+  but the project's token may not make one. It is apart from the game so that the game can be deployed without touching it.
