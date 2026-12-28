@@ -89,6 +89,9 @@ describe('what raises and lowers it', () => {
     expect(gain(hit(false))).toBe(0.3);
     expect(gain(hit(true))).toBe(9.3);
     expect(gain({ type: 'playerHurt', x: 0, y: 0, dx: 1, dy: 0, damage: 1 })).toBe(0.3);
+    // An animal that is hit sounds like a fight. That it dies is worth nothing more: the table has only the Kept.
+    for (const dead of [false, true]) expect(gain({ type: 'animalHit', id: 1, kind: 'boar', x: 0, y: 0, dx: 1, dy: 0, damage: 1, dead })).toBe(0.3);
+    for (const type of ['animalBolt', 'animalAlert'] as const) expect(gain({ type, id: 1, kind: 'deer', x: 0, y: 0, why: 'player' })).toBe(0);
     expect(gain({ type: 'step', x: 0, y: 0, ground: 1, loud: 8 })).toBe(0);
   });
 
@@ -572,6 +575,66 @@ describe('what they leave behind', () => {
     }
   });
 
+  it('is one night after another: who came last night is no reason to leave the next one without signs', () => {
+    const { sim, home } = based(4, TIME.duskStarts - 1);
+    const bed = home.find((s) => s.kind === 'shelter')!;
+    dark(sim);
+    atStage(sim, 'scout', 48);
+    wait(sim, 400 - TIME.duskStarts);
+    expect(sim.state.attention.came).toBe(true);
+    // They have gone, and the player has a quiet night after them.
+    sim.state.kept = [];
+    sleep(sim, bed, 'watch');
+    expect(dayNumber(sim)).toBe(5);
+    expect(sim.state.attention.came).toBe(false);
+    // Nobody is there by day, and nobody has come yet when the player lies down again.
+    for (const day of [5, 6]) {
+      sim.state.kept = [];
+      sim.state.traces = [];
+      sim.state.visits!.lull = -1e6;
+      clock(sim, day, TIME.duskStarts - 1);
+      sim.state.attention.turned = turnOf(sim);
+      sim.state.attention.value = 48;
+      wait(sim, 3);
+      expect(sim.state.attention).toMatchObject({ stage: 'scout', came: false });
+      sleep(sim, bed, 'watch');
+      expect(dayNumber(sim)).toBe(day + 1);
+      expect(sim.state.traces.filter((t) => t.kind === 'flag').length, `the night of day ${day}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('is there as well if scouts had only just come when the player lay down, and as they left it if they had been at the base', () => {
+    const night = (seed: number, at: number, stage: Stage) => {
+      const { sim, home } = based(4, TIME.duskStarts - 1, { seed, site: SITES[seed % SITES.length]! });
+      dark(sim);
+      atStage(sim, stage);
+      wait(sim, at - TIME.duskStarts);
+      const { came } = sim.state.attention;
+      const there = sim.state.kept.length;
+      const bed = home.find((s) => s.kind === 'shelter')!;
+      sim.events.length = 0;
+      sleep(sim, bed, 'watch');
+      const woke = sim.events.some((e) => e.type === 'woke');
+      return { came, there, woke, signs: sim.state.traces.length };
+    };
+    for (const stage of ['scout', 'probe'] as const) {
+      let fresh = 0;
+      for (let seed = 1; seed <= 10; seed++) {
+        const [first] = BY_NIGHT[stage];
+        const before = night(seed, first!.at - 5, stage);
+        expect(before).toMatchObject({ came: false, there: 0, woke: true });
+        expect(before.signs, `${stage} ${seed}, before they come`).toBeGreaterThan(0);
+        const after = night(seed, first!.at + 2, stage);
+        expect(after.there).toBeGreaterThan(0);
+        // Nobody can lie down with one of them too near.
+        if (!after.woke) continue;
+        fresh++;
+        expect(after.signs, `${stage} ${seed}, just after`).toBeGreaterThan(0);
+      }
+      expect(fresh).toBeGreaterThan(5);
+    }
+  });
+
   it('such a night never breaks a piece, however often it comes', () => {
     const { sim } = based(4, 100);
     const n = sim.state.structures.length;
@@ -667,9 +730,12 @@ describe('a raid', () => {
       };
       const { sim, events } = raid({ seed, each: look });
       expect(count(events, 'raid')).toBe(1);
-      wait(sim, 2);
+      // An arm that was up at dawn still comes down, and is a blow like any other.
+      const blows = wait(sim, 2).filter((e) => e.type === 'playerHurt');
       expect(sim.state.attention.raid).toBeNull();
-      expect(sim.state.attention.value).toBeLessThanOrEqual(ATTENTION.afterRaid);
+      // No more than two strike at once.
+      expect(blows.length).toBeLessThanOrEqual(2);
+      expect(sim.state.attention.value).toBeLessThanOrEqual(ATTENTION.afterRaid + blows.length * ATTENTION.gains.fight);
       expect(sim.state.attention.value).toBeGreaterThan(ATTENTION.afterRaid - 1);
       expect(sim.state.attention.stage).toBe('scout');
       expect(sim.state.kept.length).toBeGreaterThan(0);
@@ -782,6 +848,69 @@ describe('a raid', () => {
       expect(raids, `seed ${seed}`).toBe(1);
     }
     expect(later).toBeGreaterThan(3);
+  });
+
+  it('that was due while the player slept, and did not come, does not come after all when a need wakes them later', () => {
+    let missed = 0;
+    for (let seed = 1; seed <= 24 && missed < 3; seed++) {
+      const sim = evening('raid', { value: 90, seed, site: 0, from: TIME.duskStarts - 1 });
+      untilThen(sim, (s) => s.state.attention.raid !== null);
+      const bed = sim.state.structures.find((s) => s.kind === 'shelter')!;
+      const { at } = sim.state.attention.raid!;
+      const p = sim.state.player;
+      // Hungry enough to wake in the middle of the night, long after it was due.
+      Object.assign(p, { hp: 90, needs: { hunger: 9, thirst: 100, warmth: 100 } });
+      sim.events.length = 0;
+      sleep(sim, bed);
+      if (sim.events.find((e) => e.type === 'woke')?.by !== 'need' || sim.state.tick < at + 5 * TICK_RATE || dayNumber(sim) !== 4) continue;
+      // Those whom the luck of the night sends are still on their way. That is the test after this one.
+      if (sim.state.attention.raid!.at !== at) continue;
+      missed++;
+      expect(sim.state.attention.raid, `seed ${seed}`).toMatchObject({ over: true, group: 0 });
+      expect(gathering(sim)).toBeNull();
+      let raids = 0;
+      untilThen(sim, (s) => {
+        if (s.events.some((e) => e.type === 'raid')) raids++;
+        return dayNumber(s) === 5;
+      });
+      expect(raids, `seed ${seed}`).toBe(0);
+    }
+    expect(missed).toBe(3);
+  });
+
+  it('that the luck of the night has sent to a sleeper comes when it was going to, also if a need wakes them first, and its signs never move off', () => {
+    let moved = 0;
+    for (let seed = 1; seed <= 40 && moved < 4; seed++) {
+      const sim = evening('raid', { value: 90, seed, site: 0, from: TIME.duskStarts - 1 });
+      untilThen(sim, (s) => s.state.attention.raid !== null);
+      const bed = sim.state.structures.find((s) => s.kind === 'shelter')!;
+      const { at } = sim.state.attention.raid!;
+      untilThen(sim, (s) => dayTime(s) > TIME.nightStarts - 3);
+      const before = gathering(sim)!.near;
+      expect(before).toBeGreaterThan(0.3);
+      if (wokenByHunger(sim, bed) !== 'need') continue;
+      const { raid } = sim.state.attention;
+      if (raid!.at === at || raid!.over) continue;
+      moved++;
+      // Sleepers are visited later in the night than those who are awake.
+      const due = raid!.at;
+      expect(due).toBeGreaterThan(sim.state.tick);
+      let near = before;
+      let came = 0;
+      untilThen(sim, (s) => {
+        const g = gathering(s);
+        if (g) {
+          expect(g.near, `seed ${seed}: the glow`).toBeGreaterThanOrEqual(near - 1e-9);
+          near = g.near;
+        }
+        if (s.events.some((e) => e.type === 'raid')) came = s.state.tick;
+        return came > 0 || dayNumber(s) === 5;
+      });
+      expect(came, `seed ${seed}`).toBeGreaterThanOrEqual(due);
+      expect(came).toBeLessThan(due + 12 * TICK_RATE);
+      expect(near).toBeGreaterThan(0.95);
+    }
+    expect(moved).toBe(4);
   });
 
   it('can be survived by somebody who is prepared, and by somebody who runs', () => {

@@ -18,7 +18,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   On the test island they come by the clock, on the real one by attention.
 - Attention (#18): noise, fires at night and blood make the Kept more interested, quiet and distance less. At dusk and dawn that decides whether they watch, scout the base, probe its
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
-  open, and before a raid a hum and a green glow on the side that they will come from. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
+  open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
   A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against five.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
@@ -49,21 +49,31 @@ during an attack, are for #21. The decoy is for #28; its number is in `src/data/
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, seeds 1 to 20, when #16 was finished, with the animals of #26. The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18) and the animals (#26). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
 | careful | 20 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 5 | 0 | 2.0 | 0 |
-| careless | 20 | 55 | 0.9 | 4.2 | 1.6 |
+| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0.5 | 0 |
+| careless | 20 | 41 | 0.9 | 2.7 | 2.6 |
+
+And ten days on seeds 31 to 40:
+
+| | lived | health lost to blows | hits by boars | Kept put down | nights slept |
+|---|---:|---:|---:|---:|---:|
+| careful | 10 | 8 | 0 | 1.3 | 9.9 |
+| wakeful | 10 | 5 | 0.1 | 1.4 | 0 |
+| careless | 9, one died by a boar | 152 | 2.8 | 10.9 | 7.9 |
 
 On the test map, where the Kept come by day as well, all 20 careful bots lived and 18 did everything: two did not get to sleep.
 
-- **The Kept do not threaten a careful bot in the first three days.** Watchers leave when it walks up to them, and whoever sleeps skips the night, because nobody
-  attacks sleepers until #18. Look at this again with #18 and #21, and for the balance (#40).
+- **The bot hardly ever gets the Kept interested, so it meets no raid.** In six careful games of ten days attention at dusk was mostly 0 and never above 22, so every night was in the
+  watch stage. In the twenty games of three days, 2 of 60 nights were in the scout stage.
+  A day without work takes 28 points off, and the bot fells few trees once it has built everything. Whether people are as quiet, and see too little of scouts, probes and raids, is for the playtest and the balance (#40).
+- **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
+  All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen, and in none of these games did one charge it.
-  The careless one is charged 1.4 times in three days. When the bot is charged, it jumps aside and hits back. In ten days (seeds 31 to 40) all careful and wakeful bots
-  lived and 6 of 10 careless ones: two died by boars and two by the Kept.
+  The careless one is charged 1.7 times in three days. When the bot is charged, it jumps aside and hits back.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
@@ -73,7 +83,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: attention (#18) is being built, and raids (#21) build on it.
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18). Raids (#21) build on it.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.

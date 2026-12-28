@@ -241,6 +241,11 @@ Small choices made without asking. Newest last.
   (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
 - **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
 - **By night fires draw attention, but standing torches do not**, as the table in GAME_DESIGN says "fire". A torch in the hand does not count either.
+- **Hunting counts as fight noise and no more.** The table has 0.3 for a hit, and a blow at a boar is as loud as one at a Kept. The 9 points are for killing a Kept. An arrow into a deer therefore costs 0.3.
+- **An alarm of the animals stays by day and is missing on the night of a raid.** Running deer are how a player learns that a Kept is near, so a Kept nearby does not silence them. In a raid everybody
+  knows, and the silence is the sign. The snort, scrape and charge of a boar are never silenced, because everything that hurts has to be heard and marked.
+- **Somebody has come only once they are near the base.** Scouts that vanish because the player lies down in the seconds after they appear leave the signs of an unseen night, like those that had not come yet.
+- **The glow of a raid never goes back.** If sleep moves the raid, the glow goes on from where it was and grows more slowly.
 - **Version 6 of the save** has attention, traces, and what a thief took. An older game starts at 0, in the watch stage, whatever day it is.
 - **The bot has to live and to do it all**: a tool, a fire and a shelter, food, drink and a night's sleep. Hiding in a corner for three days would not count. 18 of 20 seeds
   is enough for a careful bot, and the part that is needed is rounded up, so a single game has to succeed. For the other two styles a run fails
@@ -263,7 +268,7 @@ Small choices made without asking. Newest last.
   so standing up there does not tame it. Somebody who runs at a boar is charged like somebody who walks: within 5 m the sound of feet does not drive it off.
 - **A perfect archer can kill a boar unhurt** with three arrows in under three seconds. That is what a bow is for. With a club it takes dodging: in 12 seeded fights somebody who dodges lost 7 health on average, somebody who does not 48.
 - **Animals run past each other's borders** but only settle in their own region.
-- **Two new marks, both with a paw:** a small green one for animals that do no harm, the least urgent of all, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
+- **Two new marks, both with a paw:** a small green one for animals that do no harm, less urgent than all but the ring of a bird, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
   red one of every blow. At most one animal is heard feeding every 3 seconds, so they never fill the edge.
 - **Two marks that meet become one**, also when they make room for something. The more urgent one keeps its look and its direction.
 - **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts.

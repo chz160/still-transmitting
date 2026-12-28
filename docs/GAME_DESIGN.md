@@ -125,6 +125,8 @@ Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one ra
 | Probe | 50–74 | At night, hit a wall and run; test gates | Knocking on walls, two-tone calls, damaged walls, missing items |
 | Raid | 75–100 | 3–7 come after dark, Breakers on walls | Low carrier hum builds from dusk, all birds stop, glow in the trees |
 
+A hit is noise whoever is hit, a Kept, the player or an animal. Killing an animal adds nothing more.
+
 A change of stage takes effect at the next dusk or dawn, so there is always warning.
 
 **The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
@@ -146,6 +148,9 @@ not robbed again before that. A thief who is beaten drops what they took.
 **What stays behind:** footprints for 6 minutes (40 at most), survey flags for two days (5) and lids for two days (3). A night that the player sleeps
 through or spends more than 30 m away leaves the signs of its stage too: tracks and flags, and in the stages probe and raid up to two blows' damage and what is
 missing from a box. The same walls and fires help as against those who are seen. If somebody has really come that night, to the base or for the sleeper, there is nothing beyond what they did.
+
+**Animals fall silent too.** Those at their food make no sound while a Kept is within 17 m of the player, and for 9 s after. On the night of a raid no animal makes a sound from dusk to
+dawn, except a boar that may hurt the player. They stay where they are and run from raiders who come near. Raiders and boars do each other no harm.
 
 **A raid** begins 12 to 32 s after dark. From dusk on it hums and glows on the side that they will come from, louder and brighter until they are there. Three come at 75, one more for every 9 points
 above that and for every three days after the third, seven at most, and there is always a Breaker. They do not fear light, and go for the base also if the player runs. It is over when

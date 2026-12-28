@@ -77,7 +77,8 @@
       "at": "number",
       "from": "number",
       "group": "number",
-      "over": "boolean"
+      "over": "boolean",
+      "since": "number"
      }
     ]
    },

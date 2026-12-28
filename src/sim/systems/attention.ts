@@ -6,7 +6,7 @@ import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, SimEvent } from '../types.ts';
 import type { Home } from './home.ts';
-import { endRaid, planRaid } from './raid.ts';
+import { endRaid, nearness, planRaid } from './raid.ts';
 import { stepTraces } from './traces.ts';
 import { dayNumber, dayTime, phase } from './time.ts';
 import { nightVisit } from './unseen.ts';
@@ -39,6 +39,8 @@ function gainOf(e: SimEvent): number {
     case 'keptHit':
       // Being dragged off costs nothing, because nobody hits them then. Finishing one that is down does.
       return fight + (e.dead ? kill : 0);
+    // It sounds like a fight whoever it is that gets hit. An animal that dies is no blood of theirs, so there is nothing more for that.
+    case 'animalHit':
     case 'playerHurt':
       return fight;
     default:
@@ -112,15 +114,17 @@ export function stepAttention(sim: Sim): void {
 export function gathering(sim: Sim): { from: number; near: number } | null {
   const { raid } = sim.state.attention;
   if (!raid || raid.over || raid.group || sim.state.player.area !== 'island') return null;
-  const dusk = raid.at - (TIME.nightStarts - TIME.duskStarts) / DT;
-  return { from: raid.from, near: Math.max(0, Math.min(1, (sim.state.tick - dusk) / (raid.at - dusk))) };
+  return { from: raid.from, near: nearness(sim, raid) };
 }
 
+/** Whether this is the night of a raid, from dusk to dawn. Animals lie low then and keep quiet, whether it is still to come, there, or over. */
+export const raidNight = (sim: Sim): boolean => sim.state.attention.raid !== null;
+
 /**
- * Whether everything that sings or calls has gone quiet: one of the Kept is about, or a raid is on its way. Birds ask this (`audio/omens.ts`). The
- * animals of #26 should ask it too before they make a sound.
+ * Whether everything that sings or calls has gone quiet: one of the Kept is about, or a raid is on its way. Birds (`audio/omens.ts`) and animals at
+ * their food (`audio/animalSigns.ts`) ask this before they make a sound.
  */
 export function hushed(sim: Sim): boolean {
-  const { attention: { raid }, kept, player: p } = sim.state;
-  return raid !== null || kept.some((k) => k.area === p.area && !k.dead && Math.hypot(k.x - p.x, k.y - p.y) < OMENS.hush);
+  const { kept, player: p } = sim.state;
+  return raidNight(sim) || kept.some((k) => k.area === p.area && !k.dead && Math.hypot(k.x - p.x, k.y - p.y) < OMENS.hush);
 }

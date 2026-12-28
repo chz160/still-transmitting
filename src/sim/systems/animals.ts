@@ -9,6 +9,7 @@ import type { Sim } from '../sim.ts';
 import type { Animal, AnimalMode, Fright } from '../types.ts';
 import { G, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
+import { raidNight } from './attention.ts';
 import { spill } from './drops.ts';
 import { canHit } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
@@ -199,7 +200,8 @@ function alert(sim: Sim, an: Animal, from: Point, why: Fright): void {
   an.nerve = 0;
   stand(an);
   enter(an, 'alert');
-  sim.emit({ type: 'animalAlert', id: an.id, kind: an.kind, x: an.x, y: an.y, why });
+  // A boar that has noticed the player still says so on the night of a raid, because it may hurt them.
+  if (!raidNight(sim) || (ANIMALS[an.kind].fights && why === 'player')) sim.emit({ type: 'animalAlert', id: an.id, kind: an.kind, x: an.x, y: an.y, why });
 }
 
 function bolt(sim: Sim, an: Animal, from: Point, why: Fright): void {
@@ -210,7 +212,7 @@ function bolt(sim: Sim, an: Animal, from: Point, why: Fright): void {
     enter(o, 'flee');
   };
   if (an.mode !== 'flee') {
-    sim.emit({ type: 'animalBolt', id: an.id, kind: an.kind, x: an.x, y: an.y, why });
+    if (!raidNight(sim)) sim.emit({ type: 'animalBolt', id: an.id, kind: an.kind, x: an.x, y: an.y, why });
     for (const o of sim.state.animals) if (o !== an && o.kind === an.kind && o.area === an.area && (o.mode === 'feed' || o.mode === 'alert') && dist(o, an) < AI.herd) run(o);
   }
   run(an);
@@ -277,7 +279,7 @@ function begin(sim: Sim, an: Animal, d: number, { windup, speed }: NonNullable<A
 }
 
 const MODES: Record<AnimalMode, (sim: Sim, an: Animal, def: AnimalDef, a: Area) => void> = {
-  /** Eats for a while, walks a little, eats again. */
+  /** Eats for a while, walks a little, eats again. On the night of a raid it lies low where it is. */
   feed(sim, an, def, a) {
     if (an.way !== null) {
       go(sim, a, an, def.walk);
@@ -285,7 +287,7 @@ const MODES: Record<AnimalMode, (sim: Sim, an: Animal, def: AnimalDef, a: Area) 
         stand(an);
         enter(an, 'feed', sim.rng.range(AI.feeds[0], AI.feeds[1]));
       }
-    } else if (an.t >= an.until) {
+    } else if (an.t >= an.until && !raidNight(sim)) {
       const far = dist(an, an.home) > AI.home;
       an.way = pickWay(sim, a, an, far ? Math.atan2(an.home.y - an.y, an.home.x - an.x) : sim.rng.range(-Math.PI, Math.PI));
       an.t = 0;

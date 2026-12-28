@@ -10,7 +10,7 @@ import { isAngryMode, passNight } from './animals.ts';
 import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether } from './keptArrive.ts';
 import { circle } from './keptBrain.ts';
-import { comeFor } from './raid.ts';
+import { comeFor, nearness, putOff } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
 import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
 import { dayNumber, phase, untilDawn } from './time.ts';
@@ -67,6 +67,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   turnStage(sim);
   const dawn = s.tick + Math.round(untilDawn(sim) * TICK_RATE);
   const before = household(sim);
+  const near = s.attention.raid ? nearness(sim, s.attention.raid) : 0;
   // They come once in a night at most. Otherwise whoever has fought them off could not dare to lie down again.
   const attacked = s.woken !== dayNumber(sim) && luckOf(sim) < attackChance(stage, enclosed(sim, shelter));
   const dark = Math.max(s.tick, dawn - (TIME.day - TIME.nightStarts) * TICK_RATE);
@@ -105,7 +106,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   // are still on their way, and if not, they come when they would have come anyway, unless that has passed. One that has been fought is over until dawn.
   const { raid } = s.attention;
   if (raid && !raid.group && !raid.over) {
-    if (attacked) raid.at = attack;
+    if (attacked) putOff(sim, raid, attack, near);
     else if (s.tick >= raid.at) raid.over = true;
   }
   if (s.tick >= dawn) {

@@ -10,7 +10,7 @@ export const STAGES: Record<Stage, number> = { watch: 0, scout: 25, probe: 50, r
 
 export const ATTENTION = {
   most: 100,
-  /** What each of these adds. `fight` is a blow that lands, on either side. */
+  /** What each of these adds. `fight` is a blow that lands, whoever strikes it and whoever is hit, animals too. `kill` is for one of the Kept only. */
   gains: { chop: 0.25, treeFall: 1.5, mine: 0.3, kill: 9, fight: 0.3 },
   /** Per minute, for each campfire that burns at night. */
   fire: 2,
@@ -117,6 +117,8 @@ export const RAID = {
   firstNight: 3,
   /** They come this long after dark. From dusk until then there are the hum, the glow, and no birds. */
   after: [12, 32] as const,
+  /** The signs of one that is put off, because the player slept, are never nearer than this on waking. It is a part of the whole way. */
+  nearest: 0.95,
   /** How many: at first, one more for every so many points above the stage and for every so many days after the first night, and at most. */
   least: 3,
   points: 9,
@@ -161,7 +163,7 @@ export const OMENS = {
   /** Seconds between two birds, and how far away they sit. */
   bird: [7, 14] as const,
   perch: [5, 13] as const,
-  /** They stop for a Kept that is this near to the player, and begin again this long after it has gone. */
+  /** They stop for a Kept that is this near to the player, and begin again this long after it has gone. So do animals at their food. */
   hush: 17,
   calm: 9,
   /** Seconds from one swell of the hum to the next. */

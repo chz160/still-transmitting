@@ -18,7 +18,19 @@ export function planRaid(sim: Sim): NonNullable<Attention['raid']> {
   let from = rng.range(-Math.PI, Math.PI);
   // Not from the sea, if it can be helped: the glow would hang over the water.
   for (let i = 0; i < 12 && !room(sim, p.x + Math.cos(from) * AI.arriveAt[0], p.y + Math.sin(from) * AI.arriveAt[0], 0.5); i++) from = rng.range(-Math.PI, Math.PI);
-  return { at: dark + Math.round(rng.range(RAID.after[0], RAID.after[1]) * TICK_RATE), from, group: 0, over: false };
+  return { since: dark - Math.round((TIME.nightStarts - TIME.duskStarts) * TICK_RATE), at: dark + Math.round(rng.range(RAID.after[0], RAID.after[1]) * TICK_RATE), from, group: 0, over: false };
+}
+
+type Raid = NonNullable<Attention['raid']>;
+
+/** How near one that is on its way has come, from 0 at dusk to 1. */
+export const nearness = (sim: Sim, { since, at }: Raid): number => Math.max(0, Math.min(1, (sim.state.tick - since) / (at - since)));
+
+/** Has it come at another time than it was going to. Its signs go on from how `near` it was when they were last seen, or it would seem to move off. */
+export function putOff(sim: Sim, raid: Raid, at: number, near: number): void {
+  raid.at = at;
+  const n = Math.min(near, RAID.nearest);
+  if (at > sim.state.tick) raid.since = Math.floor((sim.state.tick - n * at) / (1 - n));
 }
 
 /** Who comes. More of them for more attention, and later in the game. */
@@ -50,7 +62,7 @@ export function comeFor(sim: Sim, all: Kept[]): void {
   const { attention, tick } = sim.state;
   const [first] = all;
   for (const k of all) circle(sim, k, AI.waitFirst);
-  attention.raid = { at: tick, from: 0, ...attention.raid, group: first!.group, over: false };
+  attention.raid = { since: tick, at: tick, from: 0, ...attention.raid, group: first!.group, over: false };
   attention.came = true;
   sim.emit({ type: 'raid', x: first!.x, y: first!.y });
 }

@@ -30,7 +30,7 @@ export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'ke
 export const MARKS = {
   /** Only a bird. Nobody has to look there. */
   bird: { ms: 900, size: 18 },
-  /** An animal that does no harm. Smaller than any of the others, so that nobody takes it for one of the Kept. */
+  /** An animal that does no harm. Smaller than any that may be a danger, so that nobody takes it for one of the Kept. */
   beast: { ms: 1000, size: 22 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },

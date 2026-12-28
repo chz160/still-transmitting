@@ -81,7 +81,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(one('storage'), { taken: { item: 'wood', n: 6 } });
   Object.assign(other, { loot: { item: 'wood', n: 6 } });
   s.groups[breaker.group]!.errand = { do: 'probe', x: X, y: Y, r: 6, until: s.tick + 900, left: 1 };
-  s.attention = { value: 81.5, stage: 'raid', turned: turnOf(sim), loud: { area, x: X - 3, y: Y + 6 }, raid: { at: s.tick - 30, from: 0.5, group: breaker.group, over: false }, came: true };
+  s.attention = { value: 81.5, stage: 'raid', turned: turnOf(sim), loud: { area, x: X - 3, y: Y + 6 }, raid: { since: s.tick - 1500, at: s.tick - 30, from: 0.5, group: breaker.group, over: false }, came: true };
   s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area, x: X - 2.5 + i, y: Y + 3.5, facing: i, until: s.tick + 9000 }));
 
   // The fallen tree next to the camp has been found by walking about.

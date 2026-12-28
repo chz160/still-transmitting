@@ -1,9 +1,11 @@
+import { OMENS } from '../data/attention.ts';
 import { ANIMAL_SIGNS, ANIMALS_APART, type SoundName } from '../data/cues.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
+import { hushed } from '../sim/systems/attention.ts';
 import type { Animal } from '../sim/types.ts';
 
-/** The small sounds of animals that are at peace. Like the signs of the Kept, this is only sound and picture, and never saved. */
+/** The small sounds of animals that are at peace. They fall silent with the birds when one of the Kept is about, and on the night of a raid. Like the signs of the Kept, this is only sound and picture, and never saved. */
 export class AnimalSigns {
   /** Seconds until each is heard again. */
   private next = new WeakMap<Animal, number>();
@@ -13,6 +15,10 @@ export class AnimalSigns {
   step(sim: Sim): { sound: SoundName; x: number; y: number; rate: number } | null {
     const p = sim.state.player;
     this.quiet -= DT;
+    if (hushed(sim)) {
+      this.quiet = Math.max(this.quiet, OMENS.calm);
+      return null;
+    }
     let first: { an: Animal; left: number } | null = null;
     for (const an of sim.state.animals) {
       const { within, every } = ANIMAL_SIGNS[an.kind];

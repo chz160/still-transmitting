@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { TraceKind } from '../../src/data/attention.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import type { GameState, SimEvent } from '../../src/sim/types.ts';
 import { evening, untilThen } from '../helpers/night.ts';
@@ -152,6 +153,60 @@ test('before a raid there is a glow on the side that they come from, together wi
   expect(seen.after).toBe(0);
 });
 
+for (const [width, height] of [[740, 360], [915, 412]] as const) {
+  test(`at night no mark toward those who attack lies under a button, at ${width} by ${height}, whichever hand holds the phone`, async ({ page }) => {
+    await open(page, false);
+    await page.setViewportSize({ width, height });
+    const night = untilThen(evening('raid', { value: 100, day: 20 }), (s) => s.events.some((e) => e.type === 'raid'));
+    // Food for the quick button, so that every button is there.
+    night.state.player.pack.push({ item: 'berries', n: 9 });
+    const found = await page.evaluate((state) => {
+      const g = window.__game;
+      window.load(state, 1);
+      const inner = g as unknown as Inner;
+      const problems: string[] = [];
+      let n = 0;
+      let buttons = 0;
+      const p = g.sim.state.player;
+      const [near] = g.sim.state.kept;
+      for (const lefty of [false, true]) {
+        g.hud.root.classList.toggle('lefty', lefty);
+        // The buttons for a fight are bigger than the others.
+        for (const fight of [false, true]) {
+          for (let i = 0; i < 48; i++) {
+            // Those from before have gone, and nobody moves in between.
+            window.__frames(1, 5000);
+            const a = (i / 48) * Math.PI * 2;
+            Object.assign(near!, { x: p.x + (fight ? 1.2 : 30), y: p.y, mode: 'circle' });
+            const at = { x: p.x + Math.cos(a) * 18, y: p.y + Math.sin(a) * 18 };
+            inner.react([{ type: 'raid', ...at }]);
+            g.hud.update(g.sim, null, 0);
+            const marks = [...document.querySelectorAll<HTMLElement>('.cues i')].filter((m) => m.dataset.look === 'threat');
+            if (!marks.length) problems.push(`nothing at ${i}`);
+            for (const m of marks) {
+              n++;
+              const box = m.getBoundingClientRect();
+              const [x, y, half] = [box.left + box.width / 2, box.top + box.height / 2, m.offsetWidth / 2];
+              const where = `${lefty ? 'left' : 'right'}-handed, ${fight ? 'in a fight, ' : ''}${Math.round((a * 180) / Math.PI)} degrees`;
+              if (x < half || y < half || x > innerWidth - half || y > innerHeight - half) problems.push(`${where}: off the screen`);
+              for (const b of document.querySelectorAll('.btn, .bar, .clock, .need')) {
+                const r = b.getBoundingClientRect();
+                if (!r.width) continue;
+                buttons++;
+                if (x + half > r.left && x - half < r.right && y + half > r.top && y - half < r.bottom) problems.push(`${where}: under ${b.className}`);
+              }
+            }
+          }
+        }
+      }
+      return { problems, n, buttons };
+    }, plain(night));
+    expect(found.problems).toEqual([]);
+    expect(found.n).toBeGreaterThanOrEqual(192);
+    expect(found.buttons / found.n).toBeGreaterThan(4);
+  });
+}
+
 test('birds sing by day with a small mark, and when one of the Kept comes near they fly up on that side and it is quiet', async ({ page }) => {
   await open(page, false);
   const sim = evening('watch', { from: 150 });
@@ -214,11 +269,17 @@ test('a real raid on a base with fires stays inside the drawing budgets', async 
     const sim = evening('raid', { site, value: 100, fires: 4, day: 20 });
     const p = sim.state.player;
     sim.state.traces = (['print', 'flag', 'lid'] as const).flatMap((kind, i) => [0, 1, 2].map((n) => ({ kind, area: 'island' as const, x: p.x + i - 1, y: p.y + n - 1, facing: 0, until: 1e9 })));
+    // And everything that lives in the busiest region, all around, as far as there is room for it.
+    const { x, y } = sim.home!;
+    const herd = (['deer', 'deer', 'deer', 'deer', 'deer', 'deer', 'boar', 'boar', 'hare', 'hare', 'hare', 'hare', 'hare', 'hare'] as const).map((kind, i) => spawnAnimal(sim, kind, x + Math.cos(i * 2.4) * 8, y + Math.sin(i * 2.4) * 8));
     const moments: GameState[] = [];
     untilThen(sim, (s) => s.events.some((e) => e.type === 'raid'));
     for (const seconds of [6, 12, 20, 30]) {
       const until = sim.state.tick + seconds * 30;
-      moments.push(plain(untilThen(sim, (s) => s.state.tick >= until)));
+      untilThen(sim, (s) => s.state.tick >= until);
+      // They would all have run away by now. The picture has to hold them if they have not.
+      herd.forEach((an, i) => Object.assign(an, { x: p.x + Math.cos(i * 2.4) * (2 + (i % 4)), y: p.y + Math.sin(i * 2.4) * (2 + (i % 4)) }));
+      moments.push(plain(sim));
     }
     const all = await page.evaluate((moments) => {
       const { engine } = window.__game;

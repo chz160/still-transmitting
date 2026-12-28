@@ -6,7 +6,7 @@ import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode, Structure } from '../types.ts';
 import { G, groundAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
-import { homeNear } from './attention.ts';
+import { homeHere, homeNear } from './attention.ts';
 import { enter, flee, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { groupOf } from './keptGroup.ts';
 import { canHit, chase, dryCost, fearsLight, fireAt, follow, orbit, reachFrom, setOut, still, wayOut } from './keptMove.ts';
@@ -28,7 +28,6 @@ export function giveErrand(sim: Sim, all: readonly Kept[], what: Errand): void {
   const [time, left] = what === 'scout' ? [SCOUT.time, SCOUT.flags] : [PROBE.time, PROBE.knocks];
   const { x, y, r } = home ?? { x: p.x, y: p.y, r: 0 };
   g.errand = { do: what, x, y, r, until: sim.state.tick + time * TICK_RATE, left };
-  if (home) sim.state.attention.came = true;
   const spin = sim.rng.sign();
   for (const k of all) {
     enter(k, what);
@@ -40,9 +39,20 @@ export function giveErrand(sim: Sim, all: readonly Kept[], what: Errand): void {
   sim.emit({ type: 'keptSignal', id: first!.id, x: first!.x, y: first!.y, about: what });
 }
 
+/**
+ * They have got there, or have been met on the way: from now on whatever this night leaves behind is their doing. Not before that, or a pair that
+ * the player has not even noticed, because they lay down in that moment, would keep a whole night free of signs.
+ */
+function arrived(sim: Sim, at: Point): void {
+  const home = homeHere(sim);
+  if (home && Math.hypot(at.x - home.x, at.y - home.y) < home.r + PROBE.near) sim.state.attention.came = true;
+}
+
 /** The round is over, for all of them. */
 function finish(sim: Sim, k: Kept, then: (o: Kept) => void): void {
   const { errand } = groupOf(sim, k) ?? {};
+  // Where they were going, wherever they have been stopped.
+  if (errand) arrived(sim, errand);
   if (errand) errand.until = 0;
   for (const o of sim.state.kept) if (o === k || (o.group === k.group && k.group && (o.mode === 'scout' || o.mode === 'probe'))) then(o);
 }
@@ -123,6 +133,7 @@ export const ERRAND_MODES: Record<Extract<KeptMode, 'scout' | 'probe'>, Mode> = 
   scout(sim, k, s) {
     const e = errandOf(sim, k);
     if (!e || sim.state.tick >= e.until || (s.see && s.d < SCOUT.shy)) return finish(sim, k, (o) => watchAgain(sim, o));
+    arrived(sim, k);
     talk(sim, k, 'scout');
     if (follow(sim, k, s.def.speed * SCOUT.pace)) {
       k.next = 'charge';
@@ -151,6 +162,7 @@ export const ERRAND_MODES: Record<Extract<KeptMode, 'scout' | 'probe'>, Mode> = 
   probe(sim, k, s) {
     const e = errandOf(sim, k);
     if (!e || sim.state.tick >= e.until || e.left <= 0 || k.loot || (s.see && s.d < PROBE.shy)) return finish(sim, k, (o) => flee(sim, o));
+    arrived(sim, k);
     if (s.def.calls) {
       talk(sim, k, 'probe');
       const d = Math.hypot(k.x - e.x, k.y - e.y);

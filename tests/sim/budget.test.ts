@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Signs } from '../../src/audio/signs.ts';
 import { ANIMAL_KINDS, LIVES, type AnimalKind } from '../../src/data/animals.ts';
+import { TRACES, type TraceKind } from '../../src/data/attention.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { REGION_IDS } from '../../src/data/regions.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
@@ -224,10 +225,24 @@ it.each([
   if (how === 'changing all the time') expect(changes).toBe((RUNS * TICKS) / 10);
 });
 
-/** What the night really brings, and not a script: the hum, then as large a raid as there can be, on a base with fires and somebody who fights back. */
+/** Everything that lives in the busiest region, on open ground all around the base. */
+function herdAround(sim: Sim): void {
+  const { x, y } = sim.home!;
+  let n = 0;
+  for (let i = 0; n < HERD.length && i < 600; i++) {
+    const at = { x: Math.floor(x + Math.cos(i * 2.4) * (10 + (i % 7))), y: Math.floor(y + Math.sin(i * 2.4) * (10 + (i % 7))) };
+    if (sim.paths.open(sim.area, at.x, at.y) && sim.paths.canLeave(sim.area, at.x, at.y)) spawnAnimal(sim, HERD[n++]!, at.x + 0.5, at.y + 0.5);
+  }
+  expect(n).toBe(HERD.length);
+}
+
+/** What the night really brings, and not a script: the hum, then as large a raid as there can be, on a base with fires and somebody who fights back, and animals about. */
 it.each([[0, 'fights'], [1, 'fights'], [1, 'runs'], [3, 'runs']] as const)('keeps simulation time per tick inside the budget in a real raid at night on site %i, with fires and a player who %s', (site, how) => {
   // Everything up to the moment in which they come is not measured.
-  const start = cloneState(untilThen(evening('raid', { site, value: 100, fires: 4, day: 20 }), (s) => s.events.some((e) => e.type === 'raid')).state);
+  const night = untilThen(evening('raid', { site, value: 100, fires: 4, day: 20 }), (s) => s.events.some((e) => e.type === 'raid'));
+  herdAround(night);
+  const start = cloneState(night.state);
+  let running = 0;
   let most = 0;
   let blows = 0;
   let searches = 0;
@@ -244,12 +259,15 @@ it.each([[0, 'fights'], [1, 'fights'], [1, 'runs'], [3, 'runs']] as const)('keep
       each: () => {
         p.hp = 100;
         Object.assign(p, { needs: { hunger: 100, thirst: 100, warmth: 100 } });
-        most = Math.max(most, sim.state.kept.length);
+        // A Caller calls another one for each that has gone down.
+        most = Math.max(most, sim.state.kept.filter((k) => k.mode !== 'down').length);
+        running += sim.state.animals.filter((an) => an.mode === 'flee').length;
         blows += sim.events.filter((e) => e.type === 'pieceHit').length;
       },
     };
   });
-  console.log(`at most ${most} Kept, ${lit} fires, ${blows / RUNS} blows against the base, ${searches / RUNS} path searches`);
+  console.log(`at most ${most} Kept, ${lit} fires, ${blows / RUNS} blows against the base, ${searches / RUNS} path searches, ${start.animals.length} animals, ${(running / RUNS / TICKS).toFixed(1)} of them running at a time`);
+  expect(running).toBeGreaterThan(0);
   expect(most).toBe(7);
   expect(lit).toBeGreaterThanOrEqual(5);
   expect(blows).toBeGreaterThan(RUNS * 3);
@@ -266,7 +284,14 @@ function changeAll(sim: Sim): void {
 it.each(['test', 'island'] as const)('keeps the save inside the budget when everything on the %s map has changed', (map) => {
   const sim = newGame({ seed: 4, area: map });
   changeAll(sim);
-  for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789);
+  for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789).loot = { item: 'machete', n: 1 };
+  // As many signs as can lie about, and a raid that has come to the base and still has something to do there.
+  const s = sim.state;
+  for (const [kind, { most }] of Object.entries(TRACES) as [TraceKind, { most: number }][]) {
+    for (let i = 0; i < most; i++) s.traces.push({ kind, area: map, x: 28.123456789, y: 30.123456789, facing: 1.123456789, until: 1e9, ...(kind === 'print' && { glows: true }) });
+  }
+  s.attention = { value: 98.123456789, stage: 'raid', turned: 1, loud: { area: map, x: 28.123456789, y: 30.123456789 }, raid: { since: 123456, at: 123456, from: 1.123456789, group: s.kept[0]!.group, over: false }, came: true };
+  for (const g of Object.values(s.groups)) g.errand = { do: 'probe', x: 28.123456789, y: 30.123456789, r: 9.123456789, until: 1e9, left: 3 };
   for (let i = 0; i < 200; i++) spill(sim, map, 28, 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
   for (const item of ITEM_IDS) sim.state.player.pack.push({ item, n: 1, wear: 123.456789 });
   // Sixty pieces, and every box full of things that wear.
@@ -274,7 +299,7 @@ it.each(['test', 'island'] as const)('keeps the save inside the budget when ever
     const kind = STRUCTURE_IDS[i % STRUCTURE_IDS.length]!;
     sim.state.structures.push({
       id: sim.id(), kind, area: map, x: 12 + (i % 12) * 2, y: 14 + Math.floor(i / 12) * 3, rot: 1, put: { ...STRUCTURES[kind].cost }, done: true, hp: 33.333333333, solid: true,
-      burns: 123456, box: Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 })), hung: [123456, 123456, 123456], water: 3.123456789, since: 123456, next: 123456, ready: 123456,
+      burns: 123456, box: Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 })), hung: [123456, 123456, 123456], water: 3.123456789, since: 123456, next: 123456, ready: 123456, taken: { item: 'machete', n: 1 },
     });
   }
   // Every animal there is, each running for its life, and as many that are to come back.
