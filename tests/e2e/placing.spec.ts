@@ -295,6 +295,7 @@ test('taking down a full box says in one line each what has come into the bag an
     await does(page, 'clear').tap();
     await frames(page, 20);
     await expect(page.locator('.tag')).toContainText('and 16 stacks');
+    await heard(page);
     await press(page, 'place');
     const said = await page.evaluate(() => {
       for (let i = 0; i < 90 && window.__game.sim.state.structures.length; i++) window.__frames(1);
@@ -308,6 +309,10 @@ test('taking down a full box says in one line each what has come into the bag an
       }).sort((a, b) => a.top - b.top);
     });
     await page.mouse.up();
+    // The words about the rest have no sound of their own: the box that comes apart is heard, and whatever does get into the bag.
+    const sounds = await heard(page);
+    expect(sounds, bag).toContain('crack');
+    expect(sounds.includes('pickup'), bag).toBe(bag !== 'full');
     // Said once more for the picture, because the first may be over before a slow machine has drawn the world.
     await page.evaluate((texts) => {
       window.blind(false);
