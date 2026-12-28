@@ -144,3 +144,8 @@ Small choices made without asking. Newest last.
 - **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
 - **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
 - **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.
+- **Nothing may be built within 4 m of a cave mouth or a landing point.** Otherwise somebody could come out into a wall. Farther off, anything goes, also across
+  a trail: every wall can be taken down from both sides, so no way is ever shut for good, and a rule against walling in a place would be hard to explain.
+- **Landmarks cannot be built on, but the floors inside them can.** The cabin is meant to be lived in.
+- **The name of a landmark is not shown once the player has run on** (12 m, which is out of the picture). It is on the map all the same.
+- **The tab for blueprints will say "Build".** A longer word does not fit on the rail beside the notch of a small phone, and a wider rail would shrink the bag.

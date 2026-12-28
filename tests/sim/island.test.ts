@@ -8,6 +8,7 @@ import { NODES, type NodeKind } from '../../src/data/nodes.ts';
 import { PLACE_IDS, PLACES } from '../../src/data/places.ts';
 import { RECIPES } from '../../src/data/recipes.ts';
 import { REGION_IDS, REGIONS } from '../../src/data/regions.ts';
+import { STRUCTURES } from '../../src/data/structures.ts';
 import { HARVEST, PLACE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { G, heightAt, regionAt, SEA, solidGround } from '../../src/sim/world/area.ts';
@@ -30,8 +31,9 @@ function harvest(nodes: readonly { kind: NodeKind }[]): Partial<Record<ItemId, n
 const inRegion = (r: Region) => a.nodes.filter((n) => regionAt(a, n.x, n.y) === r);
 const within = (p: { x: number; y: number }, r: number) => a.nodes.filter((n) => gap(n, { x: p.x + 0.5, y: p.y + 0.5 }) < r);
 
-/** GAME_DESIGN section 8, one of each. */
-const BLUEPRINTS: Partial<Record<ItemId, number>> = { wood: 4 + 10 + 4 + 3 + 5 + 8 + 4 + 2 + 5 + 5 + 8 + 2, stone: 3 + 6 + 4, leaves: 6 + 3, rope: 2 + 1 + 2 + 1 + 1, resin: 1 };
+/** One of each piece. */
+const BLUEPRINTS: Partial<Record<ItemId, number>> = {};
+for (const { cost } of Object.values(STRUCTURES)) for (const [item, n] of Object.entries(cost) as [ItemId, number][]) BLUEPRINTS[item] = (BLUEPRINTS[item] ?? 0) + n;
 
 describe('the map', () => {
   it('is the same in every game, whatever the seed', () => {

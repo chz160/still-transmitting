@@ -1,32 +1,42 @@
 import { PLACES } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
+import type { Sim } from '../sim/sim.ts';
+import { toPlace } from '../sim/world/island.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { make } from './hud.ts';
 
 /** Seconds that a name stays up, and those of them in which it comes and goes. */
 const STAYS = 3;
 const FADE = 0.35;
+/** A landmark farther away than this is out of the picture, in metres. */
+const HERE = 12;
 
 /** Says where one has come to: the name of a region on entering it, and of a landmark when it is found. */
 export class Banner {
   readonly root = make('<div class="banner" role="status" hidden><span></span><b></b></div>');
-  private next: { note: string; name: string }[] = [];
+  /** `here` tells whether the player is still there when its turn comes. */
+  private next: { note: string; name: string; here: (sim: Sim) => boolean }[] = [];
   private t = 0;
   private on = false;
 
   onEvents(events: readonly SimEvent[]): void {
     for (const e of events) {
       // The latest region is the only one that is still true.
-      if (e.type === 'region') this.next = [...this.next.filter((n) => n.note), { note: '', name: REGIONS[e.region].name }];
-      if (e.type === 'found') this.next.push({ note: 'Found', name: PLACES[e.place].name });
+      if (e.type === 'region') this.next = [...this.next.filter((n) => n.note), { note: '', name: REGIONS[e.region].name, here: (sim) => sim.state.known.region === e.region }];
+      if (e.type === 'found') {
+        const here = ({ area, state: { player: p } }: Sim) => area.places.some((o) => o.id === e.place && toPlace(o, p.x, p.y) < HERE);
+        this.next.push({ note: 'Found', name: PLACES[e.place].name, here });
+      }
     }
   }
 
-  update(dt: number): void {
+  update(sim: Sim, dt: number): void {
     if (this.on) {
       this.t += dt;
       if (this.t >= STAYS) this.on = false;
     }
+    // Somebody who has run on by now would look for it in the wrong place. It is on the map all the same.
+    while (!this.on && this.next.length && !this.next[0]!.here(sim)) this.next.shift();
     if (!this.on && this.next.length) {
       const { note, name } = this.next.shift()!;
       this.root.children[0]!.textContent = note;

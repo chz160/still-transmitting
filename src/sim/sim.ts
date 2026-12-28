@@ -36,6 +36,7 @@ export class Sim {
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
     this.base.refresh();
+    this.paths.prepare(this.area);
   }
 
   /** The area the player is in. Only this one is simulated. */

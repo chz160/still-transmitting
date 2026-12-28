@@ -66,7 +66,7 @@ export class Menu implements Shell {
     </section>`);
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
-  /** Blueprints (#14) are one more entry. The buttons on the rail become a little lower to make room for it. */
+  /** Blueprints (#14) are one more entry. The buttons on the rail become a little lower to make room for it, but only a word as short as "Build" fits on one. */
   readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new MapTab(this)];
   private tab = this.tabs[0]!;
   private buttons: HTMLElement[];

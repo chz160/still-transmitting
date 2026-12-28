@@ -157,7 +157,7 @@ test.describe('on the island', () => {
   test.use(ON_ISLAND);
 
   for (const region of REGION_IDS) {
-    test(`the heaviest view of ${REGIONS[region].name}, with a raid in it, stays inside the budgets`, async ({ page }) => {
+    test(`the heaviest view of ${REGIONS[region].name}, with a base and a raid in it, stays inside the budgets`, async ({ page }) => {
       test.setTimeout(180_000);
       await start(page);
       // Somebody to copy the raid from
@@ -171,7 +171,9 @@ test.describe('on the island', () => {
         return sim.state.kept.length;
       })).toBeGreaterThan(0);
       const s = await worstScene(page, 5, REGION_IDS.indexOf(region));
-      console.log(`${region}: ${s.views} views; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} and ${s.calls} draw calls with a raid`);
+      console.log(`${region}: ${s.views} views; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} and ${s.calls} draw calls with a raid on a base of ${s.pieces + 5}`);
+      expect(s.pieces).toBe(55);
+      expect(s.worn).toBeGreaterThan(5000);
       expect(s.views).toBeGreaterThan(300);
       expect(s.triangles).toBeGreaterThan(s.best.triangles);
       expect(s.triangles).toBeLessThanOrEqual(budgets.triangles);

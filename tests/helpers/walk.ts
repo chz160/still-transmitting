@@ -1,5 +1,5 @@
 import { PLAYER } from '../../src/data/tuning.ts';
-import { canStand, obstacleDepth } from '../../src/sim/move.ts';
+import { canStand, obstacleDepth, type Walker } from '../../src/sim/move.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
 
@@ -15,8 +15,8 @@ export interface Walked {
   tiles: Uint8Array;
 }
 
-/** Everywhere that the player can walk to from a point, by the rules for bodies alone (steps, wading, trees, rocks, crates), not by the route search. */
-export function walk(sim: Sim, from: { x: number; y: number }, radius: number = PLAYER.radius): Walked {
+/** Everywhere that a body can walk to from a point, by the rules for bodies alone (steps, wading, trees, rocks, crates, pieces), not by the route search. Only `player` goes through gates. */
+export function walk(sim: Sim, from: { x: number; y: number }, radius: number = PLAYER.radius, who: Walker = 'kept'): Walked {
   const a = sim.area;
   const w = a.w * FINE;
   const seen = new Uint8Array(w * a.h * FINE);
@@ -49,7 +49,7 @@ export function walk(sim: Sim, from: { x: number; y: number }, radius: number = 
       const to = at + dy * w + dx;
       if (seen[to]) continue;
       const [nx, ny] = [x + dx / FINE, y + dy / FINE];
-      if (!canStand(sim, a, nx, ny, radius, h)) continue;
+      if (!canStand(sim, a, nx, ny, radius, h, who)) continue;
       if (!isClear(Math.floor(nx), Math.floor(ny)) && obstacleDepth(sim, a, nx, ny, radius) > 0.002) continue;
       seen[to] = 1;
       list[n++] = to;

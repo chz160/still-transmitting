@@ -8,27 +8,33 @@
 | Draw calls per frame | 180 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
-| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering and a full raid |
+| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, and a raid on a base on both maps |
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts`, and `tests/sim/island-play.test.ts` for the island |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
-most triangles, and adds a raid of seven, a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
+most triangles, and adds a base of sixty pieces, a raid of seven, a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
 screen in numbers (structures, animals) must be added to that scene.
 
-**The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a raid in the heaviest view:
+**The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces
+and a raid in the heaviest view:
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 115,000 | 124 |
-| Pinewood | 143,000 | 103 |
-| Drowned Fen | 100,000 | 120 |
-| Pale Orchard | 122,000 | 117 |
-| Cinder Ridge | 107,000 | 113 |
+| Wreck Coast | 139,000 | 148 |
+| Pinewood | 167,000 | 127 |
+| Drowned Fen | 124,000 | 144 |
+| Pale Orchard | 146,000 | 141 |
+| Cinder Ridge | 131,000 | 137 |
 
-`tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground. A search for a way looks at 4,000 tiles
+`tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
+the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed, of which the map page takes under 1 KB.
+
+**A wall that stands or breaks** changes which patches of ground hang together, and all 43,000 tiles are numbered anew in the next tick that asks. That takes
+0.7 to 1 ms on the test machine (2.3 ms before it was made for a map of this size; the very first time, about 1 ms, is spent while loading). In a raid on a base of 64 pieces in the
+Pinewood the longest tick took 1.7 ms with the walls shut, 2.2 ms broken open, and 3.1 ms with a wall coming and going three times a second (`tests/sim/budget.test.ts`).
 
 **The two times** are the shortest of several tries on the test machine, and the limits leave a few times that, because CI is slow and busy. They catch
 something that got much slower. They say nothing about a phone.

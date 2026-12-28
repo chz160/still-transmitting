@@ -24,6 +24,7 @@ export function buildIsland(): Area {
   const trail = cutTrails(h, raiseSites(h, letter, water));
   settle(a, h, letter, water, trail);
   raisePlaces(a);
+  a.doors = [...a.places.flatMap((p) => p.mouth ?? []), ...Object.values(LANDINGS).map((l) => ({ x: l.x + 0.5, y: l.y + 0.5 }))];
   a.spawn = { x: LANDINGS.coast.x + 0.5, y: LANDINGS.coast.y + 0.5 };
   plant(a, letter, trail);
   shutCracks(a);

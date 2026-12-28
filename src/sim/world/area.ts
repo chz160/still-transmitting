@@ -45,6 +45,8 @@ export interface Area {
   /** Index into `REGION_IDS`. */
   region: Uint8Array;
   places: Place[];
+  /** Where people come out of a cave or out of the sea. Nothing may be built close by. */
+  doors: { x: number; y: number }[];
 }
 
 /** A landmark where it stands. `x`, `y` is its middle and `half` how far it reaches from there, in metres. */
@@ -61,7 +63,7 @@ export function createArea(id: AreaId, w: number, h: number): Area {
   const bytes = () => new Uint8Array(w * h);
   return {
     id, w, h, height: new Int8Array(w * h), ground: bytes(), fresh: bytes(), nodes: [], nodeAt: new Int32Array(w * h).fill(-1), spawn: { x: w / 2, y: h / 2 },
-    solid: bytes(), region: bytes(), places: [],
+    solid: bytes(), region: bytes(), places: [], doors: [],
   };
 }
 

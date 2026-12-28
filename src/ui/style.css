@@ -584,6 +584,8 @@ svg {
   pointer-events: auto;
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) clamp(218px, 29vw, 280px);
+  /* No higher than the screen, or the tabs would not make room for one more. */
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   /* The notch is deeper than the rounded corners, so the distance to the edge is one or the other and not both. */
   padding: max(10px, var(--st)) max(var(--edge), calc(var(--sr) + 4px)) max(10px, calc(var(--sb) + 2px)) max(var(--edge), calc(var(--sl) + 4px));

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { LANDINGS } from '../../src/data/island.ts';
+import { LANDINGS, SITES } from '../../src/data/island.ts';
 import { PLACES } from '../../src/data/places.ts';
 import { REGION_IDS, REGIONS } from '../../src/data/regions.ts';
 import { TIME } from '../../src/data/light.ts';
@@ -61,7 +61,7 @@ test('a new game starts on the island, and tests can ask for the small map', asy
   expect((await where()).area).toBe('test');
 });
 
-test('running across the island never builds more than one piece of ground in a frame', async ({ page }) => {
+test('running across the island never builds more than one piece of ground in a frame, and none is missing in any corner of the picture', async ({ page }) => {
   await start(page);
   const run = await page.evaluate(() => {
     const { sim, engine } = window.__game;
@@ -71,6 +71,18 @@ test('running across the island never builds more than one piece of ground in a 
     // From the first beach to the camp, over the ridge and down through the fen, at a run and at 30 frames a second
     const way = [[106, 176], [106, 112], [60, 63], [100, 50], [131, 44], [153, 64], [168, 100], [156, 148], [106, 176]] as const;
     const frames: { ms: number; built: number; late: boolean }[] = [];
+    /** Whether there is no ground at a point of the picture, given from -1 to 1 both ways. Beyond the edge of the map there never is any. */
+    const missing = (right: number, up: number): boolean => {
+      const { camera: c } = engine;
+      const m = c.matrixWorld.elements;
+      const from = [0, 1, 2].map((i) => m[12 + i]! + (m[i]! * right * c.right + m[4 + i]! * up * c.top) / c.zoom);
+      // Down the line of sight to the height of the player's feet. The camera looks along its own -z.
+      const feet = sim.area.height[Math.floor(p.y) * sim.area.w + Math.floor(p.x)]! / 2;
+      const t = (from[1]! - feet) / m[9]!;
+      const [x, y] = [from[0]! - m[8]! * t, from[2]! - m[10]! * t];
+      if (x < 0 || y < 0 || x >= sim.area.w || y >= sim.area.h) return false;
+      return !terrain.chunks.has(Math.floor(y / 16) * 1000 + Math.floor(x / 16));
+    };
     for (let go = 0; go < 3; go++) {
       Object.assign(p, { x: way[0][0], y: way[0][1], prevX: way[0][0], prevY: way[0][1] });
       do engine.render(1, 10, null);
@@ -78,6 +90,9 @@ test('running across the island never builds more than one piece of ground in a 
       let n = 0;
       for (let k = 1; k < way.length; k++) {
         const [from, to] = [way[k - 1]!, way[k]!];
+        const far = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        // The picture runs ahead of whoever runs.
+        Object.assign(p, { vx: ((to[0] - from[0]) / far) * 5.4, vy: ((to[1] - from[1]) / far) * 5.4 });
         const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (5.4 / 30));
         for (let i = 1; i <= steps; i++, n++) {
           p.x = p.prevX = from[0] + ((to[0] - from[0]) * i) / steps;
@@ -89,8 +104,7 @@ test('running across the island never builds more than one piece of ground in a 
           let built = 0;
           for (const c of terrain.chunks.keys()) if (!before.has(c)) built++;
           // Ground that is in the picture must not be missing.
-          const [cx, cy] = [Math.floor(p.x / 16), Math.floor(p.y / 16)];
-          const late = !terrain.chunks.has(cy * 1000 + cx);
+          const late = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]].some(([right, up]) => missing(right!, up!));
           const f = (frames[n] ??= { ms: Infinity, built, late });
           f.ms = Math.min(f.ms, ms);
         }
@@ -158,6 +172,60 @@ test('the name of a region shows briefly on coming into it, clear of the control
   await visit(page, at.x - 5, at.y);
   await expect(banner).toHaveText(`Found${at.name}`);
   expect(await banner.locator('span').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+});
+
+test('a name that has to wait its turn does not come up once the player has left the place', async ({ page }) => {
+  await start(page);
+  await visit(page, ...land('fen'));
+  const banner = page.locator('.banner');
+  await expect(banner).toHaveText(REGIONS.fen.name);
+  // Finds the gauge house while the name of the region is still up, and stays: its turn comes.
+  const at = PLACES.gauge;
+  await visit(page, at.x - 5, at.y);
+  await expect(banner).toHaveText(REGIONS.fen.name);
+  await page.evaluate(() => window.__frames(85));
+  await expect(banner).toHaveText(`Found${at.name}`);
+  // Finds the Sump and runs on, and passes through the corner of the ridge on the way back.
+  await visit(page, PLACES.sump.x, PLACES.sump.y + 5);
+  await visit(page, ...land('ridge'));
+  await visit(page, ...land('fen'));
+  expect(await page.evaluate(() => window.__game.sim.state.known.found)).toContain('sump');
+  const said = await page.evaluate(() => {
+    const names = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      window.__frames(1);
+      const e = document.querySelector<HTMLElement>('.banner')!;
+      if (!e.hidden) names.add(e.textContent!);
+    }
+    return [...names];
+  });
+  expect(said).toEqual([`Found${at.name}`, REGIONS.fen.name]);
+});
+
+test('a ruined base far away costs nothing to draw', async ({ page }) => {
+  await start(page);
+  await visit(page, ...land('coast'));
+  const drawn = () => page.evaluate(() => {
+    const { engine } = window.__game;
+    for (let i = 0; i < 4; i++) engine.render(1, 0.001, null);
+    return { calls: engine.stats.calls, triangles: engine.stats.triangles };
+  });
+  const without = await drawn();
+  const site = SITES.find((s) => s.region === 'ridge')!;
+  await page.evaluate(({ x, y }) => {
+    const { sim } = window.__game;
+    sim.state.structures = Array.from({ length: 60 }, (_, i) => ({ id: 3000 + i, kind: 'wall' as const, area: 'island' as const, x: x - 5 + (i % 10), y: y - 3 + Math.floor(i / 10), rot: 0 as const, put: {}, done: true, hp: 60, solid: true }));
+    sim.base.refresh();
+  }, site);
+  expect(await drawn()).toEqual(without);
+  await visit(page, site.x + 0.5, site.y + 5.5);
+  const near = await drawn();
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    sim.state.structures = [];
+    sim.base.refresh();
+  });
+  expect(near.triangles).toBeGreaterThan((await drawn()).triangles + 5000);
 });
 
 test('a cave mouth offers to go in, and says what bars the way', async ({ page }) => {

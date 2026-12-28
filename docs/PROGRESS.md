@@ -9,6 +9,7 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 ## What works
 - The island of the game (#23): five regions, 16 landmarks, four barred cave mouths, five landing points, and a map page in the bag that fills in
   as one walks. The small test island is only for tests now (`?map=test` in preview builds).
+  Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
 - The four Kept: Watcher, Caller, Breaker and Hollow, alone and in groups that circle, feint, carry off their fallen and lose their nerve.
   They come by region and hour (`src/data/regions.ts`) until attention decides (#18). On the test island they come by the clock.
@@ -20,7 +21,7 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 **In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
 yet (#14), and what needs hide or meat (until #26). The craft tab already works with the real pieces.
 
-**In the simulation, drawn and tested, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
+**In the simulation, drawn and tested on both maps, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
 blows and arrows. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
 

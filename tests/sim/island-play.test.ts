@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LANDINGS, TRAILS } from '../../src/data/island.ts';
+import { LANDINGS, SITES, TRAILS } from '../../src/data/island.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import { MAP_CELL, MAP_SIGHT, PLACE_IDS } from '../../src/data/places.ts';
@@ -14,7 +14,8 @@ import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { isSeen, mapWidth } from '../../src/sim/systems/places.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
-import { regionAt } from '../../src/sim/world/area.ts';
+import { regionAt, type Area } from '../../src/sim/world/area.ts';
+import { settle } from '../helpers/build.ts';
 import { Forager } from '../helpers/forage.ts';
 import { run } from '../helpers/inputs.ts';
 
@@ -271,16 +272,41 @@ describe('what it costs', () => {
     // Into the sea, where no way leads: also no more than it is given.
     expect(sim.paths.find(sim.area, at('coast'), { x: 5, y: 5 }, { cost })).toBeNull();
     expect(looked).toBeLessThan(4001 * 8);
+    // Known from the patches of ground, without looking at all
+    expect(looked).toBe(0);
+    // Those are for the Kept only, because of the gates. The player's searches stop at the limit.
+    expect(sim.paths.find(sim.area, at('coast'), { x: 5, y: 5 }, { who: 'player', cost })).toBeNull();
+    expect(looked).toBeGreaterThan(4000);
+    expect(looked).toBeLessThan(4001 * 8);
     looked = 0;
-    expect(sim.paths.find(sim.area, at('coast'), { x: 5, y: 5 }, { limit: KEPT_AI.arriveSearch, cost })).toBeNull();
+    // So does one that would arrive, if it had more time.
+    expect(sim.paths.find(sim.area, at('coast'), at('orchard'), { limit: KEPT_AI.arriveSearch, cost })).toBeNull();
+    expect(looked).toBeGreaterThan(KEPT_AI.arriveSearch);
     expect(looked).toBeLessThan((KEPT_AI.arriveSearch + 1) * 8);
     const times = Array.from({ length: 5 }, () => {
       const t = performance.now();
-      sim.paths.find(sim.area, at('coast'), { x: 5, y: 5 });
+      sim.paths.find(sim.area, at('coast'), { x: 5, y: 5 }, { who: 'player' });
       return performance.now() - t;
     });
     console.log(`longest search: ${Math.min(...times).toFixed(1)} ms`);
     expect(Math.min(...times)).toBeLessThan(budgets.simTickP99Ms);
+  });
+
+  it('numbering the patches of ground anew is cheap, and agrees with what may be walked on', () => {
+    const sim = island();
+    for (const s of SITES) settle(sim, s);
+    const { of } = (sim.paths as unknown as { patchesOf(a: Area): { of: Int32Array } }).patchesOf(sim.area);
+    const wrong = [...of.keys()].filter((i) => of[i]! > 0 !== sim.paths.open(sim.area, i % 208, Math.floor(i / 208)));
+    expect(wrong).toEqual([]);
+    const [from, to] = [at('coast'), { x: SITES[0]!.x + 0.5, y: SITES[0]!.y + 0.5 }];
+    const times = Array.from({ length: 40 }, () => {
+      const t = performance.now();
+      sim.base.refresh();
+      sim.paths.shutOff(sim.area, from, to);
+      return performance.now() - t;
+    });
+    console.log(`all 208 by 208 tiles after a wall broke: ${Math.min(...times).toFixed(2)} ms at best, ${times.sort((p, q) => p - q)[20]!.toFixed(2)} ms in the middle`);
+    expect(times[20]).toBeLessThan(budgets.simTickP99Ms);
   });
 
   it('nobody can come where the player is shut off, and trying is cheap', () => {
