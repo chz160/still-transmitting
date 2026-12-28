@@ -5,6 +5,7 @@ import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
+import { stepIslandVisits } from './islandVisits.ts';
 import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { ally, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange } from './keptMove.ts';
@@ -228,6 +229,7 @@ export function stepKept(sim: Sim): void {
     if (!k.stuck && v > 0.02 && PUSHES.has(k.mode) && Math.hypot(k.x - k.prevX, k.y - k.prevY) < v * 0.25) k.stuck = stuck[i]! + DT;
   });
   stepVisits(sim);
+  stepIslandVisits(sim);
   if (sim.state.tick % 30 === 0) for (const id of Object.keys(groups)) if (!kept.some((k) => k.group === Number(id))) delete groups[Number(id)];
 }
 

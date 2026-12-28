@@ -210,6 +210,9 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
       p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
+    // The caves are not there yet, so there is always something in the way and nothing gets here.
+    case 'enter':
+      break;
     case 'fill':
       p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };
       sim.emit({ type: 'fill', x: t.x, y: t.y });

@@ -1,7 +1,7 @@
 import { NODES } from '../data/nodes.ts';
 import { blockedTile } from './move.ts';
 import type { Sim } from './sim.ts';
-import { G, type Area } from './world/area.ts';
+import { blindGround, type Area } from './world/area.ts';
 
 export interface Point {
   x: number;
@@ -199,7 +199,7 @@ export function lineClear(sim: Sim, a: Area, from: Point, to: Point, blocks: 'si
     const def = n ? NODES[n.kind] : null;
     const onNode = n !== null && def !== null && def.radius > 0 && Math.hypot(x - n.x, y - n.y) < def.radius + (blocks === 'walk' ? 0.32 : 0.05);
     if (blocks === 'sight') {
-      if (h > eye || a.ground[tile] === G.wall || (onNode && def!.blocksSight)) return false;
+      if (h > eye || blindGround(a, tile) || (onNode && def!.blocksSight)) return false;
     } else {
       if (blockedTile(sim, a, tx, ty) || Math.abs(h - last) > 1 || onNode) return false;
       last = h;

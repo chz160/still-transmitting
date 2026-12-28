@@ -1,0 +1,128 @@
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, Vector3, type Camera, type Material } from 'three';
+import { BEACON } from '../data/beacon.ts';
+import { heightAt, type Area, type Place } from '../sim/world/area.ts';
+import { toPlace } from '../sim/world/island.ts';
+import { isBuilt, landmarkGeometry, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
+import { castPart } from './voxel.ts';
+
+/** How brightly the beacon shines at a moment, 0 to 1. It swells and fades rather than switching. */
+export function beaconAt(seconds: number): number {
+  const t = seconds % BEACON.every;
+  return t > BEACON.flash ? 0 : Math.sin((t / BEACON.flash) * Math.PI) ** 0.6;
+}
+
+/** Rings of the glow and how far it reaches in front of its lamp, so that the bars of the mast do not cut it. */
+const RINGS = [0.12, 0.28, 0.48, 0.72, 1];
+const GLOW_FORWARD = 1.4;
+
+/** A soft round glow that needs no texture: bright in the middle, nothing at the rim. Falls off steeply, because the eye sees the last step to black best. */
+function haloGeometry(): BufferGeometry {
+  const g = new BufferGeometry();
+  const n = 24;
+  const pos = [0, 0, 0];
+  const col = [1, 1, 1];
+  const idx: number[] = [];
+  RINGS.forEach((r, k) => {
+    const c = (1 - r) ** 2.6;
+    for (let i = 0; i < n; i++) {
+      pos.push(Math.cos((i / n) * 2 * Math.PI) * r, Math.sin((i / n) * 2 * Math.PI) * r, 0);
+      col.push(c, c, c);
+      const j = (i + 1) % n;
+      const outer = 1 + k * n;
+      const inner = outer - n;
+      if (k === 0) idx.push(0, outer + i, outer + j);
+      else idx.push(inner + i, outer + i, outer + j, inner + i, outer + j, inner + j);
+    }
+  });
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** The wrecks, huts, cave mouths and the mast. */
+export class LandmarksView {
+  readonly group = new Group();
+  private shown = new Map<string, Mesh>();
+  private area: Area | null = null;
+  private toWarm: Place[] = [];
+  /** Not lit and not hidden by the night, or nobody could steer by them. */
+  private lampMat = new MeshBasicMaterial({ color: BEACON.color });
+  private haloMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false });
+  private lamps = new Group();
+  private halos: Mesh[] = [];
+
+  constructor(private material: Material) {
+    const lamp = new BoxGeometry(0.6, 0.45, 0.6);
+    const halo = haloGeometry();
+    for (const y of MAST_LAMPS) {
+      const box = new Mesh(lamp, this.lampMat);
+      const glow = new Mesh(halo, this.haloMat);
+      box.position.y = glow.position.y = y;
+      glow.scale.setScalar(3.2);
+      // After the water, which is see-through as well.
+      glow.renderOrder = 2;
+      this.halos.push(glow);
+      this.lamps.add(box, glow);
+    }
+    this.lamps.visible = false;
+    this.group.add(this.lamps);
+  }
+
+  /** `dark` is 0 by day and 1 at night, `seconds` the time by which the beacon flashes. */
+  update(area: Area, x: number, y: number, radius: number, camera: Camera, dark: number, seconds: number): void {
+    if (area !== this.area) {
+      this.area = area;
+      this.toWarm = [...area.places];
+      for (const m of this.shown.values()) this.group.remove(m);
+      this.shown.clear();
+    }
+    this.lamps.visible = false;
+    for (const p of area.places) {
+      const near = toPlace(p, x, y) < radius;
+      const mesh = this.shown.get(p.id);
+      if (mesh && !near) {
+        this.group.remove(mesh);
+        this.shown.delete(p.id);
+      }
+      if (!near) continue;
+      const floor = heightAt(area, Math.floor(p.x), Math.floor(p.y)) / 2;
+      if (!mesh) this.shown.set(p.id, this.raise(p, floor));
+      if (p.id === 'mast') this.light(p, floor, camera, dark, beaconAt(seconds));
+    }
+    // A large one takes a few frames' worth of time to build, so that happens long before the player gets there, one a frame.
+    const next = this.toWarm.pop();
+    if (next && !isBuilt(next.id)) landmarkGeometry(next.id);
+  }
+
+  private raise(p: Place, floor: number): Mesh {
+    const mesh = new Mesh(landmarkGeometry(p.id), this.material);
+    mesh.position.set(p.x, floor, p.y);
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = mesh.receiveShadow = true;
+    castPart(mesh);
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  private light(p: Place, floor: number, camera: Camera, dark: number, on: number): void {
+    this.lamps.visible = true;
+    this.lamps.position.set(p.x + MAST_AT.x, floor, p.y + MAST_AT.z);
+    this.lampMat.color.copy(red).multiplyScalar(0.35 + 0.65 * on);
+    this.haloMat.color.copy(red).multiplyScalar(on * (0.2 + 0.4 * dark));
+    camera.getWorldDirection(ahead);
+    this.halos.forEach((h, i) => {
+      h.quaternion.copy(camera.quaternion);
+      h.position.set(0, MAST_LAMPS[i]!, 0).addScaledVector(ahead, -GLOW_FORWARD);
+    });
+  }
+
+  /** The meshes that are up now, by place. For tests. */
+  get up(): ReadonlyMap<string, Mesh> {
+    return this.shown;
+  }
+}
+
+const ahead = new Vector3();
+const red = new Color(BEACON.color);

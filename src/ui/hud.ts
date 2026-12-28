@@ -17,13 +17,16 @@ const REPEAT = 1500;
 /** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
 const MESSAGE_ROOM = 118;
 
-const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water' };
+const LABELS: Record<Target['verb'], string> = { attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in' };
 
 const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
-const REFUSALS: Record<Obstacle, string> = { bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water' };
+const REFUSALS: Record<Obstacle, string> = {
+  bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water',
+  tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
+};
 
 /** Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. */
 const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, string] }> = {

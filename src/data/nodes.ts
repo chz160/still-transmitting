@@ -2,7 +2,7 @@ import type { ItemId } from './items.ts';
 
 /** Things that stand on the map and can be gathered. One per tile. */
 export type NodeKind =
-  | 'pine' | 'birch' | 'deadTree' | 'paleTree' | 'driftwood' | 'boulder' | 'stones' | 'bush' | 'fern' | 'reeds' | 'herb' | 'crate';
+  | 'pine' | 'birch' | 'deadTree' | 'paleTree' | 'driftwood' | 'boulder' | 'stones' | 'bush' | 'fern' | 'reeds' | 'herb' | 'crate' | 'wreckage';
 
 export type Harvest = 'chop' | 'mine' | 'gather' | 'open';
 
@@ -32,4 +32,6 @@ export const NODES: Record<NodeKind, NodeDef> = {
   reeds: { name: 'Reeds', harvest: 'gather', hp: 1, radius: 0, blocksSight: false, regrowDays: 1.5, drops: [{ item: 'fibre', min: 3, max: 4 }, { item: 'feather', min: 1, max: 1, chance: 0.35 }] },
   herb: { name: 'Herbs', harvest: 'gather', hp: 1, radius: 0, blocksSight: false, regrowDays: 1.5, drops: [{ item: 'herbs', min: 1, max: 2 }] },
   crate: { name: 'Crate', harvest: 'open', hp: 1, radius: 0.42, blocksSight: false, regrowDays: 8, drops: [{ item: 'scrap', min: 2, max: 3 }, { item: 'ration', min: 1, max: 1, chance: 0.6 }, { item: 'bandage', min: 1, max: 1, chance: 0.4 }, { item: 'cleanWater', min: 1, max: 1, chance: 0.5 }, { item: 'rope', min: 1, max: 1, chance: 0.5 }] },
+  // Scrap that does not come out of a box, so that no recipe can end up waiting for eight days.
+  wreckage: { name: 'Wreckage', harvest: 'gather', hp: 1, radius: 0, blocksSight: false, regrowDays: 3, drops: [{ item: 'scrap', min: 1, max: 1 }, { item: 'wood', min: 1, max: 1, chance: 0.5 }] },
 };

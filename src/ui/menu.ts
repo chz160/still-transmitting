@@ -7,6 +7,7 @@ import { CraftTab } from './craft.ts';
 import { make } from './hud.ts';
 import { icon, type IconName } from './icons.ts';
 import { onTap } from './input.ts';
+import { MapTab } from './map.ts';
 
 /** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
 const SAID = 3000;
@@ -16,6 +17,8 @@ export interface GameLink {
   send(commands: Command[]): void;
   close(): void;
   sound(name: SoundName, rate?: number): void;
+  /** Where the camera stands around the player, so that the map can be turned the same way. */
+  yaw(): number;
 }
 
 /** What a tab gets from the menu around it. */
@@ -30,6 +33,7 @@ export interface Shell {
   unsay(): void;
   close(): void;
   sound(name: SoundName, rate?: number): void;
+  yaw(): number;
 }
 
 /** One side of the menu: a list to choose from, and a panel under the other thumb with what can be done. */
@@ -62,8 +66,8 @@ export class Menu implements Shell {
     </section>`);
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
-  /** Blueprints (#14) are one more entry. The rail has room for it on the smallest phone. */
-  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this)];
+  /** Blueprints (#14) are one more entry. The buttons on the rail become a little lower to make room for it. */
+  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new MapTab(this)];
   private tab = this.tabs[0]!;
   private buttons: HTMLElement[];
   private line = this.root.querySelector<HTMLElement>('.caption')!;
@@ -149,5 +153,9 @@ export class Menu implements Shell {
 
   sound(name: SoundName, rate?: number): void {
     this.game.sound(name, rate);
+  }
+
+  yaw(): number {
+    return this.game.yaw();
   }
 }

@@ -10,6 +10,7 @@ import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { stepNoise } from './systems/noise.ts';
+import { stepPlaces } from './systems/places.ts';
 import type { Breakable } from './systems/quarry.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
@@ -57,6 +58,7 @@ export class Sim {
     stepArrows(this);
     stepDrops(this);
     stepNoise(this);
+    stepPlaces(this);
   }
 
   emit(e: SimEvent): void {

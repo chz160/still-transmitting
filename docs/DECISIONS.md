@@ -94,3 +94,20 @@ Small choices made without asking. Newest last.
   moves under the thumb. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
   A tap on anything else ends the hold: what is held was meant for the recipe that was chosen when it began.
 - **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.
+- **The island is drawn in letters and shapes, not generated.** Noise only roughens edges and scatters small things. The regions are drawn a little
+  larger than they need to be, because at a run of 5 m/s the way across is half a minute, and something to gather lies within 9 m everywhere.
+- **The sites for a base stand two steps above the land around them, with two ramps each.** A body climbs one step, so the shelf itself is most of the
+  wall. There is one in every region but the Pale Orchard, which is not meant for staying.
+- **Wreckage is a new thing to gather** (a scrap, sometimes wood, back after three days). Before, scrap only came out of crates, which take eight days, and
+  a few recipes would have had to wait for them.
+- **Every landing point has wood and stone around it and no cave mouth within 15 m.** There is one in each of the five regions, so that a new survivor can
+  come to any of them.
+- **The beacon is a slow red pulse every three seconds, also as a glow at the edge of the screen on the side of the mast.** The camera sees 23 m of an
+  island of 170, so a light far away could never be in the picture. It shows only at night and is large, soft and slow, unlike the marks for the Kept.
+- **The map page zooms to what is known** instead of showing an empty frame as large as the island: that would give away its size, and the first few steps
+  would be a dot. It is turned like the camera, so that up on the map is up on the screen, with an N for north.
+- **Two marks under one thumb:** a second tap on the map goes on to the mark beside it. Back and Next go through all of them.
+- **Until attention (#18), who comes on the island goes by region and hour** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
+  45 to 80 quiet seconds, two in the Pale Orchard after 25, and larger parties by night from the second day on. Whoever is left 45 m behind is forgotten.
+- **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
+- **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
