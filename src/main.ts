@@ -8,6 +8,7 @@ import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { Backup } from './platform/backup.ts';
+import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
@@ -28,9 +29,10 @@ import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
+import { closeHomeGuide } from './ui/homeGuide.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
-import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
+import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
 
@@ -128,6 +130,8 @@ class Game {
   private unsaved = 0;
   /** What the player has been told about why the game is not being kept. */
   private said: Trouble | null = null;
+  /** The next start has a newer version. */
+  private renewed = false;
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
   private last = 0;
@@ -230,7 +234,11 @@ class Game {
   private showTitle(wait = false, note = ''): void {
     this.mode = 'title';
     this.hud.root.hidden = true;
-    this.pages.open('title', titlePage(wait, note), { play: () => this.play(), load: () => this.backupPages.openLoad(() => this.showTitle(false, note)) });
+    this.pages.open('title', titlePage(wait, note), {
+      play: () => this.play(),
+      load: () => this.backupPages.openLoad(() => this.showTitle(false, note)),
+      closeGuide: () => closeHomeGuide(this.pages.root),
+    });
   }
 
   /** Looks for a game to go on with, and offers it. */
@@ -272,7 +280,13 @@ class Game {
 
   private showNewer(): void {
     this.leave();
-    this.pages.open('newer', newerPage(), { reload: () => location.reload(), unsaved: () => this.play() });
+    this.pages.open('newer', newerPage(), {
+      reload: () => {
+        this.pages.note('Getting the new version…');
+        void reloadNewest();
+      },
+      unsaved: () => this.play(),
+    });
   }
 
   /** Leaves the game. What is open then decides how it goes on. */
@@ -318,6 +332,12 @@ class Game {
     else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
     else return;
     this.said = trouble;
+  }
+
+  /** Changes nothing about the game that is open. */
+  onNewVersion(): void {
+    this.renewed = true;
+    if (this.pages.name === 'pause') this.pages.news(NEW_VERSION);
   }
 
   private lookForOthers(): void {
@@ -434,6 +454,7 @@ class Game {
       },
     });
     this.pages.note(note || this.pauseNote());
+    if (this.renewed) this.pages.news(NEW_VERSION);
     this.said = this.saves.trouble;
   }
 
@@ -823,5 +844,6 @@ const head = new Vector3();
 const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 
 const game = new Game(document.getElementById('app')!);
+void keepOffline(() => game.onNewVersion());
 
 if (__PREVIEW__) Object.assign(window, { __game: game });

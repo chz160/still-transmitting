@@ -1470,6 +1470,70 @@ button.tile {
 .page .dim {
   color: var(--dim);
 }
+/* The guide to the home screen, beside the title. */
+.title:has(.home) {
+  grid-template-columns: 1fr min(290px, 45%);
+  grid-template-rows: 1fr auto auto;
+  column-gap: 20px;
+}
+.title:has(.home) h1 {
+  align-self: end;
+}
+.title:has(.home) > :not(.home) {
+  grid-column: 1;
+}
+.home {
+  grid-area: 1 / 2 / span 3;
+  place-self: end stretch;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line);
+}
+.home h2 {
+  font-size: 20px;
+}
+.home p {
+  font-size: 16px;
+  color: var(--ink);
+}
+.home svg {
+  display: inline;
+  width: 20px;
+  height: 20px;
+  vertical-align: -3px;
+}
+.home .go {
+  min-height: 48px;
+  font-size: 18px;
+}
+/* A small old iPhone under the browser's bar. */
+@media (max-height: 300px) {
+  .title:has(.home) {
+    grid-template-columns: 1fr 54%;
+    gap: 8px 12px;
+    padding-top: calc(var(--st) + 8px);
+    padding-bottom: calc(var(--sb) + 8px);
+  }
+  .title:has(.home) h1 {
+    font-size: 32px;
+  }
+  .home {
+    gap: 4px;
+    padding: 8px 12px;
+  }
+  .home p {
+    line-height: 1.3;
+  }
+}
+.page .news {
+  position: absolute;
+  bottom: calc(var(--sb) + 10px);
+  justify-self: center;
+  color: var(--dim);
+}
 /* Something the player has to know about their game. */
 .page .note {
   max-width: 52ch;

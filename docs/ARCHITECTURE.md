@@ -153,6 +153,28 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
   the browser refuses a picture from the start. Never keep a reference to either.
 
+## Without a connection
+
+`src/platform/sw.js` is the service worker, `scripts/build-sw.mjs` writes it to `dist/sw.js` with the list of built files at the end of every build, and
+`src/platform/offline.ts` is the page's side.
+
+- **A version is stored whole or not at all.** Every file has its hash in the list, so a server that still answers with files of the version before cannot mix the
+  two. If one file fails, or the phone is full, the browser drops the new worker, and the old one goes on. The next start tries again. For the same reason nothing between
+  the Worker and the phone may change a file, such as a setting at Cloudflare that adds a script to pages: no version would ever be stored.
+- **The next start has the new version, the running game never changes.** A new worker takes over at once, but that means nothing to an open page: it has loaded
+  everything already, and what it might still ask for has a hash in its name. `sw.js` finds such a file also among those of older versions, which stay until a page of the
+  new one has started and no other page is open. So whatever the game loads later has to go through Vite into `/assets`, not into `public`.
+- **A start always shows what is on the phone.** Whoever opens the game after a deploy still sees the old version once, while the new one comes in. The pause page says when it is there.
+- `/api/` and everything else that is not a built file goes past the worker.
+- **Without service workers**, or if any step fails, the game plays online and says nothing.
+- **Tests:** Playwright blocks service workers, so that no test gets the files of another build. `tests/e2e/offline.spec.ts` allows them and has a server of its own
+  (`tests/helpers/site.ts`, which runs `worker/site.ts`) that can publish a second version, refuse, and break off in the middle.
+  To ask whether the worker has a file, use `fetch(…, { cache: 'reload' })`: the browser keeps everything under `/assets` itself as well, and would answer in its place.
+- To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
+
+The icons are drawn by `npx tsx scripts/draw-icons.ts`. The card about the home screen (`ui/homeGuide.ts`) stands on the title page if the page cannot ask for full screen
+(`canFullscreen`) and is not running from the home screen (`isInstalled`).
+
 ## Saves
 
 `src/sim/save.ts` knows what a save looks like, `src/platform/saves.ts` gets it onto the phone and back, `main.ts` says when.

@@ -243,6 +243,16 @@ Small choices made without asking. Newest last.
 - **Traps do nothing to the animals that walk about.** Spikes are for the Kept, and a snare has a hare of its own, so that where one is built does not matter.
 - **A game from before the animals gets them one by one** in the first half minute, out of sight, like those that take the place of killed ones (version 4 of the save).
 - **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.
+- **A new version is used at the next start, also if that is a reload.** The usual way, to wait until every tab is closed, can take weeks on a phone. A page keeps the files of
+  its own version for as long as it is open, so two tabs may have different versions.
+- **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone.
+- **The game does not offer to be installed.** Where the browser would lay such an offer over the page (Android), it is held back, because that can happen in the middle of play. Whoever
+  wants the game on the home screen finds it in the browser's menu. These browsers have full screen anyway.
+- **The guide to the home screen stands on the title page, beside Play, and nowhere else.** That is before the first game, which matters: on an iPhone the game on the home screen
+  has a storage of its own, so a game begun in Safari does not come along. The card says so. Someone who comes back to a game does not see the title page, and is not told to leave it behind.
+  A note about lost or unsaved games takes the place of the card, because there is no room for both.
+- **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
+- **The icon is a stouter mast than the one on the island**, which would be a hair at that size. The two arcs on each side stand for the signal.
 - **The recovery code has 24 characters**: 23 drawn at random from 31 (no 0, O, 1, I or L), which is 114 bits, and one that checks the others. It finds every single wrong character
   and every two that changed places, so most mistakes show without asking the server, where each try counts.
 - **The code goes in the `authorization` header**, because that is the one that servers and tools leave out of their logs.
