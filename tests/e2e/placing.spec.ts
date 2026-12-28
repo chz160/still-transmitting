@@ -304,14 +304,14 @@ test('taking down: through the bag, and only while the button is held', async ({
   await heard(page);
   await page.evaluate(() => (window.shaken = []));
   await press(page, 'place');
-  await frames(page, 40);
+  // Read at once, because messages go by the real clock.
+  expect(await page.evaluate(() => (window.__frames(40), document.querySelector('.toasts')!.textContent))).toBe('+2 Wood');
   await page.mouse.up();
   expect(await built(page)).toEqual([]);
   expect(await page.evaluate(() => window.__game.sim.state.player.pack)).toEqual([{ item: 'wood', n: 2 }]);
   // Heard and felt, and it needs no mark, because the player does it.
   const marks = () => page.locator('.cues i').count();
   expect([await heard(page), await page.evaluate(() => window.shaken), await marks()]).toEqual([['crack', 'pickup'], [20], 0]);
-  await expect(page.locator('.toast').last()).toHaveText('+2 Wood');
   // One that a Kept breaks is not the player's work: in the dark it is heard and marked, and the phone keeps still.
   await page.evaluate(() => {
     window.shaken = [];
