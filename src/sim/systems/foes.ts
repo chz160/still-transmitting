@@ -24,7 +24,7 @@ export function incoming(sim: Sim, seen = false): number | null {
   let ang: number | null = null;
   for (const k of sim.state.kept) {
     const d = Math.hypot(k.x - p.x, k.y - p.y);
-    if (k.area !== p.area || k.mode !== 'strike' || k.prey || d >= near || (seen && !sees(sim, k))) continue;
+    if (k.area !== p.area || (k.mode !== 'strike' && k.mode !== 'sweep') || k.prey || d >= near || (seen && !sees(sim, k))) continue;
     near = d;
     ang = Math.atan2(k.y - p.y, k.x - p.x);
   }
@@ -35,6 +35,12 @@ export function incoming(sim: Sim, seen = false): number | null {
   }
   return null;
 }
+
+/** Whether what is on its way is a blow that nothing but a dodge avoids, from somebody whom the player sees. */
+export const mustDodge = (sim: Sim): boolean => {
+  const p = sim.state.player;
+  return sim.state.kept.some((k) => k.mode === 'sweep' && k.area === p.area && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange && sees(sim, k));
+};
 
 /** On which side of a charge the player is best off, or null if none is coming at them. Only once it has chosen its line: before that it turns with them. */
 function offLine(an: Animal, sim: Sim): 1 | -1 | null {

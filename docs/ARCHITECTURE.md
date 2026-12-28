@@ -22,7 +22,8 @@ bot ───────────────┘                            
 ```
 
 - **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
-  the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act.
+  the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act. `view` says how the picture is turned, if it is as wide as
+  a phone's: a Kept that watches by day wants to stand in it, and clear of the controls (`COVERED` in `src/data/tuning.ts`). Nothing else in the sim knows of the camera, and a game without it works the same.
 - **While the bag is open** the game is paused, and its commands go through `applyNow` (`systems/commands.ts`): they take effect at once, no tick passes, and
   the result is the same as if they had come with the next tick. A test compares the two.
 - **Fixed step:** 30 ticks a second. The client accumulates real time, runs whole ticks, and interpolates `prevX/prevY` to

@@ -94,18 +94,19 @@ test('each type has a sound of its own for a raised arm', async ({ page }) => {
     let now = '';
     g.playAt = (name) => void (heard[now] = name);
     const p = g.sim.state.player;
-    for (const type of ['watcher', 'caller', 'breaker', 'hollow'] as const) {
-      now = type;
+    // The last of them is the blow that has to be dodged.
+    for (const [n, type] of (['watcher', 'caller', 'breaker', 'hollow', 'breaker'] as const).entries()) {
+      now = n < 4 ? type : `${type}, sweep`;
       g.sim.state.kept = [{ ...structuredClone(window.__model), id: 900, type, mode: 'recover', t: 0, until: 99, x: p.x + 2, y: p.y, prevX: p.x + 2, prevY: p.y }];
       const step = g.sim.step.bind(g.sim);
       g.sim.step = (input) => {
         step(input);
-        g.sim.emit({ type: 'keptWindup', id: 900, x: p.x + 2, y: p.y, seconds: 1 });
+        g.sim.emit({ type: 'keptWindup', id: 900, x: p.x + 2, y: p.y, seconds: 1, ...(n === 4 && { sweep: true }) });
         g.sim.step = step;
       };
       window.__frames(2);
     }
     return heard;
   });
-  expect(played).toEqual({ watcher: 'windup', caller: 'windup', breaker: 'heave', hollow: 'gasp' });
+  expect(played).toEqual({ watcher: 'windup', caller: 'windup', breaker: 'heave', hollow: 'gasp', 'breaker, sweep': 'sweep' });
 });

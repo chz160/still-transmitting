@@ -17,7 +17,7 @@ export function fighter(seed: number, { react = 0.3 as number, slips = 0.1 as nu
   return (sim) => {
     const p = sim.state.player;
     const near = sim.state.kept.filter((k) => k.mode !== 'down').map((k) => ({ k, d: Math.hypot(k.x - p.x, k.y - p.y) || 0.01 })).sort((a, b) => a.d - b.d);
-    const raised = near.filter(({ k, d }) => k.mode === 'strike' && !k.prey && d < 3.6).sort((a, b) => b.k.t - a.k.t);
+    const raised = near.filter(({ k, d }) => (k.mode === 'strike' || k.mode === 'sweep') && !k.prey && d < 3.6).sort((a, b) => b.k.t - a.k.t);
     for (const { k, d } of raised) {
       const key = `${k.id}/${Math.round(sim.state.tick - k.t * 30)}`;
       if (!notices.has(key)) notices.set(key, r.chance(slips) ? Infinity : react * r.range(0.8, 1.4));
@@ -93,7 +93,7 @@ export function bout(seed: number, types: KeptType[], play: (sim: Sim) => Partia
         if (k.feint) out.fakes++;
       }
     }
-    out.attackers = Math.max(out.attackers, sim.state.kept.filter((k) => ['charge', 'strike', 'hunt'].includes(k.mode)).length);
+    out.attackers = Math.max(out.attackers, sim.state.kept.filter((k) => ['charge', 'strike', 'sweep', 'hunt'].includes(k.mode)).length);
     out.seconds = i / 30;
     if (p.defeated) break;
     if (sim.state.kept.every((k) => k.mode === 'flee' || k.mode === 'down')) {
