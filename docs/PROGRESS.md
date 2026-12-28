@@ -24,7 +24,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. The pause page has three volumes.
   **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
-  Sounds for rain, fog and caves are there, but not heard in the game until #27 and #24.
+  Under the ground there is only the rock, with drops, an echo and music of its own. Sounds for rain and fog are there, but not heard in the game until #27.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
@@ -44,6 +44,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   game is as before, and the copy is renewed on a pause once there is one again.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
   to the light. That is the first place under the ground; "Under the ground" in `docs/ARCHITECTURE.md` says how to draw more. The second defeat is final and shows the page as before, until the legacy (#29).
+  A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -78,7 +79,10 @@ And ten days on seeds 31 to 40:
 |---|---:|---:|---:|---:|---:|
 | careful | 10 | 2 | 0.1 | 1.2 | 9.5 |
 | wakeful | 10 | 2 | 0 | 1.0 | 0 |
-| careless | 8, two died by the Kept | 123 | 2.6 | 6.7 | 8.2 |
+| careless | 8, two were taken alive | 131 | 2.4 | 8.0 | 9.0 |
+
+Both who were taken got out of the cave with their pack. One lived to the end of the ten days, the other was killed by a boar on the last. A game in which the bot is taken counts as not lived, whatever comes after it.
+The careful and the wakeful one have not been run for ten days again since they can be taken (#22): neither fell once in those games.
 
 An earlier run with slightly other Kept had a game that was stopped (careful, seed 34, day 3): a wall was finished on top of a crab that lay there beaten, and the check for bodies inside
 walls found it. It did not come up again in the games above, but nothing has been done about it.
@@ -125,6 +129,7 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?
 - Is half a day the right price? Did you mind coming back to a camp whose fire had gone out?
+- If a raid got you: what did you find at the base afterwards, and was that fair? Out of the cave, often at night: was there time to get your bearings before somebody came?
 - Watchers now stay away for longer by day, and stand farther out, mostly to the right in the picture, where no control covers them. Is that creepier, or did you stop minding them? Did you still see them? Were they too often in the same corner?
 - The Breaker has a blow that glows yellow, and that stepping aside does not avoid. Did you find out that you have to dodge, what told you, and how often were you hit before that? Was there time to get to the button?
 - A Kept that is badly hurt limps now. Did you see it, did you go after one, and was it too easy or too hard to catch?
