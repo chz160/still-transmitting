@@ -224,3 +224,13 @@ Small choices made without asking. Newest last.
   the player looks.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
   the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
+- **A new version is used at the next start, also if that is a reload.** The usual way, to wait until every tab is closed, can take weeks on a phone. A page keeps the files of
+  its own version for as long as it is open, so two tabs may have different versions.
+- **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone.
+- **The game does not offer to be installed.** Where the browser would lay such an offer over the page (Android), it is held back, because that can happen in the middle of play. Whoever
+  wants the game on the home screen finds it in the browser's menu. These browsers have full screen anyway.
+- **The guide to the home screen stands on the title page, beside Play, and nowhere else.** That is before the first game, which matters: on an iPhone the game on the home screen
+  has a storage of its own, so a game begun in Safari does not come along. The card says so. Someone who comes back to a game does not see the title page, and is not told to leave it behind.
+  A note about lost or unsaved games takes the place of the card, because there is no room for both.
+- **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
+- **The icon is a stouter mast than the one on the island**, which would be a hair at that size. The two arcs on each side stand for the signal.
