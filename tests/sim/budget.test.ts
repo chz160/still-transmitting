@@ -84,19 +84,24 @@ it.each(['shut', 'broken open'])('keeps simulation time per tick inside the budg
   let fighting = 0;
   let pieces = 0;
   let inside = 0;
+  let blows = 0;
   measure(`raid on a base, ${how}`, () => {
     const sim = bare(newGame({ seed: 3, peaceful: true }));
     const s = sim.state;
     const p = s.player;
     const base = camp(sim, 23, 14);
     pieces = base.length;
-    // Shut, no search for the player ever arrives, which is the dearest kind. Open, everyone comes in through one gap, at the foot of a ramp.
+    // Shut, no search for the player ever arrives, which is the dearest kind. Open, everyone comes in through one gap, at the foot of a ramp, and
+    // the Breakers make more of them. Every piece that breaks changes the ground for all.
     if (how !== 'shut') for (const b of base) if (b.y === 20 && (b.x === 27 || b.x === 28)) hurtStructure(sim, b, 999);
     const next = scriptedInputs(3);
     let n = 0;
     const each = () => {
       p.hp = 100;
       if (s.kept.some((k) => k.mode === 'charge' || k.mode === 'strike')) fighting++;
+      blows += sim.events.filter((e) => e.type === 'pieceHit').length;
+      // The Breakers would be inside before long.
+      if (how === 'shut') for (const b of base) b.hp = STRUCTURES[b.kind].hp;
       s.kept = s.kept.filter((k) => k.mode !== 'down' && !(k.mode === 'flee' && k.t > 2));
       for (; s.kept.length < RAID.length; n++) spawnKept(sim, RAID[n % RAID.length]!, 14.5 + (n % 5) * 4, 24.5 + (n % 3)).mode = 'circle';
       inside += s.kept.filter((k) => Math.abs(k.x - 23.5) < 6 && Math.abs(k.y - 14.5) < 6).length;
@@ -107,7 +112,9 @@ it.each(['shut', 'broken open'])('keeps simulation time per tick inside the budg
   });
   console.log(`base of ${pieces}: attacks under way in ${((100 * fighting) / (RUNS * TICKS)).toFixed(0)}% of ticks`);
   console.log(`${(inside / RUNS / TICKS).toFixed(2)} of them inside on average`);
+  console.log(`${blows / RUNS} blows against the base`);
   expect(pieces).toBeGreaterThanOrEqual(60);
+  expect(blows).toBeGreaterThan(RUNS * 20);
   if (how === 'shut') expect(inside).toBe(0);
   else expect(inside).toBeGreaterThan(RUNS * TICKS);
 });

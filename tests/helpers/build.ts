@@ -42,15 +42,22 @@ export function fill(sim: Sim, s: Structure, n = Infinity): Structure {
 /** A finished piece. */
 export const raise = (sim: Sim, kind: StructureKind, x: number, y: number, rot: Turn = 0): Structure => fill(sim, mark(sim, kind, x, y, rot));
 
+/** The same, or null where there is no room for it. */
+export function tryRaise(sim: Sim, kind: StructureKind, x: number, y: number, rot: Turn = 0): Structure | null {
+  try {
+    return raise(sim, kind, x, y, rot);
+  } catch {
+    return null;
+  }
+}
+
 /** A camp of about sixty pieces around a point: a ring of walls with gates and traps, and everything else inside. Leaves out what finds no room. */
 export function camp(sim: Sim, cx: number, cy: number): Structure[] {
   const out: Structure[] = [];
   const put = (kind: StructureKind, x: number, y: number, rot: Turn = 0) => {
-    try {
-      out.push(raise(sim, kind, x, y, rot));
-    } catch {
-      // A cliff or water is in the way there.
-    }
+    // Where a cliff or water is in the way, there is none.
+    const s = tryRaise(sim, kind, x, y, rot);
+    if (s) out.push(s);
   };
   const inside: [StructureKind, number, number][] = [
     ['shelter', -4, -4], ['campfire', 0, -1], ['campfire', 3, 3], ['storage', -1, -4], ['storage', 1, -4], ['workbench', 3, -4], ['dryingRack', 4, -2], ['collector', 4, 0],

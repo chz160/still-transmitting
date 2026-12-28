@@ -20,7 +20,7 @@ export function stepArrows(sim: Sim): void {
       const ty = Math.floor(ny);
       const n = sim.nodeOn(a, ty * a.w + tx);
       const inNode = n && Math.hypot(n.x - nx, n.y - ny) < NODES[n.kind].radius;
-      const wall = heightAt(a, tx, ty) > h + 2 || (solidGround(a, tx, ty) && a.ground[ty * a.w + tx] !== 0) || sim.base.tall(a, ty * a.w + tx);
+      const wall = heightAt(a, tx, ty) > h + 2 || (solidGround(a, tx, ty) && a.ground[ty * a.w + tx] !== 0) || sim.base.tall(a, ty * a.w + tx) || sim.base.pinched(a, arrow.x, arrow.y, nx, ny);
       if (inNode || wall) {
         land(sim, arrow.x, arrow.y);
         return false;

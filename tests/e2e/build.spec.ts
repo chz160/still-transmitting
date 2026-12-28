@@ -132,8 +132,11 @@ test('a gate swings open for the player and shut behind them', async ({ page }) 
 
 test('what is heard from pieces far away is marked at the edge of the screen', async ({ page }) => {
   await start(page);
-  /** Lets the game react to something at a piece, and tells what was heard, where the mark is from the middle of the screen, and how far the picture jumped. */
-  const after = (x: number, events: ('sprung' | 'pieceHit' | 'pieceGone' | 'takenDown')[], night = false) => page.evaluate(({ x, y, events, night }) => {
+  /**
+   * Lets the game react to something that far off, and tells what was heard, how many degrees each mark is away from where the piece is on the
+   * screen, how far the picture jumped and whether the phone shook.
+   */
+  const after = (dx: number, events: ('sprung' | 'pieceHit' | 'pieceGone' | 'takenDown' | 'trapped' | 'struck')[], night = false, dy = 0) => page.evaluate(({ dx, dy, events, night }) => {
     const g = window.__game;
     const { bump } = g.engine as unknown as { bump: { x: number; y: number } };
     const cues = document.querySelector('.cues')!;
@@ -141,27 +144,34 @@ test('what is heard from pieces far away is marked at the edge of the screen', a
     bump.x = bump.y = 0;
     g.sound.log.length = 0;
     g.sim.state.tick = (night ? 420 : 100) * 30;
-    const at = { id: 5, x: g.sim.state.player.x + x, y: y + 0.5 };
+    const shaken: unknown[] = [];
+    navigator.vibrate = (how) => shaken.push(how) > 0;
+    const at = { id: 5, x: g.sim.state.player.x + dx, y: g.sim.state.player.y + dy };
     const list = events.map((type): SimEvent => {
       if (type === 'sprung') return { type, ...at };
       if (type === 'pieceHit') return { type, ...at, kind: 'wall', dx: 1, dy: 0, damage: 22 };
+      if (type === 'trapped' || type === 'struck') return { type: 'keptHit', ...at, dx: 1, dy: 0, damage: 35, dead: false, ...(type === 'trapped' && { trap: true }) };
       return { type: 'pieceGone', ...at, kind: 'wall', broken: type === 'pieceGone' };
     });
     g.engine.onEvents(list);
     g.react(list);
     const marks = [...cues.children].map((el) => {
       const box = el.getBoundingClientRect();
-      return { right: box.x + box.width / 2 - innerWidth / 2, down: box.y + box.height / 2 - innerHeight / 2 };
+      const b = g.engine.bearing(at.x, at.y);
+      const turn = Math.atan2(innerHeight / 2 - (box.y + box.height / 2), box.x + box.width / 2 - innerWidth / 2) - Math.atan2(b.up, b.right);
+      return { off: Math.abs((Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI), far: Math.hypot(box.x + box.width / 2 - innerWidth / 2, box.y + box.height / 2 - innerHeight / 2) };
     });
-    return { heard: [...g.sound.log], marks, jump: Math.hypot(bump.x, bump.y) };
-  }, { x, y: AT.y, events, night });
+    return { heard: [...g.sound.log], marks, jump: Math.hypot(bump.x, bump.y), shaken: shaken.length };
+  }, { dx, dy, events, night });
 
   for (const type of ['sprung', 'pieceHit', 'pieceGone'] as const) {
-    const [east, west] = [await after(12, [type]), await after(-12, [type])];
-    expect(east.heard, type).toEqual([type === 'pieceHit' ? 'thud' : 'crack']);
-    expect([east.marks.length, west.marks.length], type).toEqual([1, 1]);
-    expect(Math.hypot(east.marks[0]!.right, east.marks[0]!.down), type).toBeGreaterThan(150);
-    expect(east.marks[0]!.right * west.marks[0]!.right + east.marks[0]!.down * west.marks[0]!.down, type).toBeLessThan(0);
+    for (const [dx, dy] of [[12, 0], [-12, 0], [0, 12], [0, -12], [8, 8], [-8, 8], [3, -11]] as const) {
+      const { heard, marks } = await after(dx, [type], false, dy);
+      expect(heard, type).toEqual([type === 'pieceHit' ? 'thud' : 'crack']);
+      expect(marks, type).toHaveLength(1);
+      expect(marks[0]!.far, `${type} at ${dx}, ${dy}`).toBeGreaterThan(150);
+      expect(marks[0]!.off, `${type} at ${dx}, ${dy}`).toBeLessThan(15);
+    }
     // In plain view it needs no mark, but in the dark it does. What cannot be heard has none either.
     expect((await after(4.7, [type])).marks, type).toEqual([]);
     expect((await after(4.7, [type], true)).marks, type).toHaveLength(1);
@@ -174,6 +184,11 @@ test('what is heard from pieces far away is marked at the edge of the screen', a
   // Only a blow nearby shakes the picture.
   expect((await after(2, ['pieceHit'])).jump).toBeGreaterThan(0.03);
   expect((await after(12, ['pieceHit'])).jump).toBe(0);
+  // So does a trap, and the phone shakes with it. What the player hits is always felt, also with an arrow.
+  for (const [type, away, felt] of [['trapped', 2, true], ['trapped', 12, false], ['struck', 2, true], ['struck', 10, true]] as const) {
+    const { heard, jump, shaken } = await after(away, [type], true);
+    expect([heard, jump > 0.03, shaken], `${type} ${away}`).toEqual([['hit'], felt, felt ? 1 : 0]);
+  }
 });
 
 test('a trap goes off under a Kept that has never been in the picture', async ({ page }) => {

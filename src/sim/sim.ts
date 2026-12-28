@@ -1,7 +1,7 @@
 import { NODES } from '../data/nodes.ts';
 import { DT } from '../data/tuning.ts';
 import { Rng } from './rng.ts';
-import type { AreaId, GameState, Input, NodeChange, SimEvent } from './types.ts';
+import type { AreaId, GameState, Input, NodeChange, SimEvent, Structure } from './types.ts';
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
 import { stepPlayer } from './systems/player.ts';
@@ -11,7 +11,6 @@ import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
 import { stepNoise } from './systems/noise.ts';
-import type { Breakable } from './systems/quarry.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
 import type { StationAt } from './systems/crafting.ts';
@@ -26,8 +25,8 @@ export class Sim {
   readonly paths = new Paths(this);
   /** Fires and torches that burn somewhere in the world. Rebuilt from the structures, so not saved. */
   lamps: Lamp[] = [];
-  /** What a Breaker goes for. Rebuilt from the structures, like the lamps. */
-  breakables: Breakable[] = [];
+  /** Finished pieces that stand in the way, which is what a Breaker goes for. Rebuilt like the lamps. */
+  breakables: Structure[] = [];
   /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
   stations: StationAt[] = [];
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */

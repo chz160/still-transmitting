@@ -2,7 +2,7 @@ import { NODES } from '../data/nodes.ts';
 import { blockedTile, type Walker } from './move.ts';
 import type { Sim } from './sim.ts';
 import type { AreaId } from './types.ts';
-import { G, type Area } from './world/area.ts';
+import { G, solidGround, type Area } from './world/area.ts';
 
 export interface Point {
   x: number;
@@ -22,6 +22,12 @@ export interface PathOptions {
   who?: Walker;
 }
 
+/** A number for each patch of ground that hangs together, 0 where nobody can stand, and which of them is the largest. */
+interface Patches {
+  of: Int32Array;
+  main: number;
+}
+
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]] as const;
 
 /** How far from the goal, in tiles, `accept` may still say yes. */
@@ -34,37 +40,44 @@ export class Paths {
   private seen = new Uint32Array(0);
   private stamp = 0;
   private closest = 0;
-  /** A search that was not even begun, because it could not arrive, and where it could have gone instead. */
+  /** A search that was not even begun, because it could not arrive. */
   private missed: { from: Point; to: Point; opts: PathOptions } | null = null;
   private heapT: number[] = [];
   private heapF: number[] = [];
-  /** For each area, a number for each patch of ground that the Kept can walk around in. 0 where they cannot stand. */
-  private patches = new Map<AreaId, Int32Array>();
+  /** The ground of each area that hangs together: as it is for the Kept, and as it would be if nothing were built. */
+  private patches = { kept: new Map<AreaId, Patches>(), bare: new Map<AreaId, Patches>() };
 
   constructor(private sim: Sim) {}
 
   /** Must be told when something begins or stops to be in the way. */
   changed(id: AreaId): void {
-    this.patches.delete(id);
+    this.patches.kept.delete(id);
+    this.patches.bare.delete(id);
   }
 
   /**
    * Without this, every search for someone behind closed walls would look at the whole island before it gave up. Steps to the side need both
    * neighbours clear, so whatever is joined at all is joined by straight steps.
    */
-  private patchesOf(a: Area): Int32Array {
-    let of = this.patches.get(a.id);
-    if (of) return of;
-    this.patches.set(a.id, (of = new Int32Array(a.w * a.h)));
+  private patchesOf(a: Area, as: 'kept' | 'bare' = 'kept'): Patches {
+    const known = this.patches[as].get(a.id);
+    if (known) return known;
+    const of = new Int32Array(a.w * a.h);
+    const open = (x: number, y: number) => (as === 'kept' ? this.open(a, x, y) : this.ground(a, x, y));
     const todo: number[] = [];
     let n = 0;
+    let size = 0;
+    let most = 0;
+    let main = 0;
     const visit = (x: number, y: number) => {
-      of![y * a.w + x] = n;
+      of[y * a.w + x] = n;
+      size++;
       todo.push(y * a.w + x);
     };
     for (let i = 0; i < of.length; i++) {
-      if (of[i] || !this.open(a, i % a.w, Math.floor(i / a.w))) continue;
+      if (of[i] || !open(i % a.w, Math.floor(i / a.w))) continue;
       n++;
+      size = 0;
       visit(i % a.w, Math.floor(i / a.w));
       while (todo.length) {
         const cur = todo.pop()!;
@@ -75,27 +88,52 @@ export class Paths {
           const ny = y + DIRS[d]![1];
           if (nx < 0 || ny < 0 || nx >= a.w || ny >= a.h) continue;
           const ni = ny * a.w + nx;
-          if (!of[ni] && Math.abs(a.height[ni]! - a.height[cur]!) <= 1 && this.open(a, nx, ny)) visit(nx, ny);
+          if (!of[ni] && Math.abs(a.height[ni]! - a.height[cur]!) <= 1 && open(nx, ny)) visit(nx, ny);
         }
       }
+      if (size > most) [most, main] = [size, n];
     }
-    return of;
+    const all = { of, main };
+    this.patches[as].set(a.id, all);
+    return all;
   }
 
-  /** Null if a search may arrive. Otherwise the tile nearest to the goal that can be reached. */
-  private outOfReach(a: Area, start: number, gx: number, gy: number, near: number, accept: PathOptions['accept']): Point | null {
-    const of = this.patchesOf(a);
-    const own = of[start];
+  /**
+   * Whether a Kept might get from one place to within `near` tiles of another, or to a tile that `accept` takes, going by the ground alone. Costs
+   * next to nothing. If the answer is no, that is certain.
+   */
+  mayReach(a: Area, from: Point, to: Point, { near = 0, accept }: Pick<PathOptions, 'near'> & { accept?: (tx: number, ty: number) => unknown }): boolean {
+    const { of } = this.patchesOf(a);
+    const own = of[Math.floor(from.y) * a.w + Math.floor(from.x)];
     // Someone who stands where nobody can walk may still step out to any side.
-    if (!own) return null;
-    const sx = start % a.w;
-    const sy = Math.floor(start / a.w);
+    if (!own) return true;
+    const gx = Math.floor(to.x);
+    const gy = Math.floor(to.y);
     const far = accept ? Math.max(near, ACCEPT_WITHIN) : near;
     for (let y = Math.max(0, gy - far); y <= Math.min(a.h - 1, gy + far); y++) {
       for (let x = Math.max(0, gx - far); x <= Math.min(a.w - 1, gx + far); x++) {
-        if (of[y * a.w + x] === own && (Math.max(Math.abs(x - gx), Math.abs(y - gy)) <= near || accept?.(x, y))) return null;
+        if (of[y * a.w + x] === own && (Math.max(Math.abs(x - gx), Math.abs(y - gy)) <= near || accept?.(x, y))) return true;
       }
     }
+    return false;
+  }
+
+  /** Whether nothing but what is built keeps someone out in the open from getting to a place: the player behind closed walls, for one. */
+  shutOff(a: Area, from: Point, to: Point): boolean {
+    const now = this.patchesOf(a);
+    const bare = this.patchesOf(a, 'bare');
+    const tile = (at: Point) => Math.floor(at.y) * a.w + Math.floor(at.x);
+    return now.of[tile(from)] === now.main && now.of[tile(to)] !== now.main && bare.of[tile(from)] === bare.main && bare.of[tile(to)] === bare.main;
+  }
+
+  /** The tile that can be walked to which is nearest to a goal that cannot. */
+  private nextTo(a: Area, from: Point, to: Point): Point {
+    const { of } = this.patchesOf(a);
+    const gx = Math.floor(to.x);
+    const gy = Math.floor(to.y);
+    const sx = Math.floor(from.x);
+    const sy = Math.floor(from.y);
+    const own = of[sy * a.w + sx];
     let best = { x: sx, y: sy };
     let least = Infinity;
     for (let i = 0; i < of.length; i++) {
@@ -111,10 +149,15 @@ export class Paths {
     return best;
   }
 
-  open(a: Area, tx: number, ty: number, who: Walker = 'kept'): boolean {
-    if (blockedTile(this.sim, a, tx, ty, who)) return false;
+  /** Whether a tile can be walked on, whatever is built there. */
+  private ground(a: Area, tx: number, ty: number): boolean {
+    if (solidGround(a, tx, ty)) return false;
     const n = this.sim.nodeOn(a, ty * a.w + tx);
     return !n || NODES[n.kind].radius === 0;
+  }
+
+  open(a: Area, tx: number, ty: number, who: Walker = 'kept'): boolean {
+    return this.ground(a, tx, ty) && !this.sim.base.blocks(a, ty * a.w + tx, who);
   }
 
   /** Whether a step from a tile to the one beside it, or across its corner, is possible. */
@@ -152,9 +195,8 @@ export class Paths {
     const sx = Math.floor(from.x);
     const sy = Math.floor(from.y);
     if (sx < 0 || sy < 0 || sx >= a.w || sy >= a.h) return null;
-    const instead = who === 'player' ? null : this.outOfReach(a, sy * a.w + sx, gx, gy, near, accept);
-    this.missed = instead && { from: { x: from.x, y: from.y }, to: instead, opts: { limit, ...(cost && { cost }) } };
-    if (instead) return null;
+    this.missed = who === 'player' || this.mayReach(a, from, to, { near, ...(accept && { accept }) }) ? null : { from: { x: from.x, y: from.y }, to: { x: gx, y: gy }, opts: { limit, ...(cost && { cost }) } };
+    if (this.missed) return null;
     // Two stamps per search: open, then closed.
     this.stamp += 2;
     const OPEN = this.stamp;
@@ -207,7 +249,8 @@ export class Paths {
   /** After a search that failed: the way to the nearest place to the goal that it did reach. */
   nearest(a: Area): Point[] {
     const m = this.missed;
-    if (m) return this.find(a, m.from, m.to, m.opts) ?? this.nearest(a);
+    // Which place that is takes a look at the whole area, and most of those who fail to find a way never ask.
+    if (m) return this.find(a, m.from, this.nextTo(a, m.from, m.to), m.opts) ?? this.nearest(a);
     return this.trace(a, this.closest);
   }
 
@@ -274,9 +317,12 @@ export function lineClear(sim: Sim, a: Area, from: Point, to: Point, blocks: 'si
   const steps = Math.ceil(d / 0.4);
   let last = a.height[Math.floor(from.y) * a.w + Math.floor(from.x)] ?? 0;
   const eye = last + 3;
-  for (let i = 1; i < steps; i++) {
+  for (let i = 1; i <= steps; i++) {
     const x = from.x + (dx * i) / steps;
     const y = from.y + (dy * i) / steps;
+    if (blocks === 'sight' && sim.base.pinched(a, x - dx / steps, y - dy / steps, x, y)) return false;
+    // Where the line ends does not matter: whoever is there is what it is about.
+    if (i === steps) break;
     const tx = Math.floor(x);
     const ty = Math.floor(y);
     const tile = ty * a.w + tx;

@@ -79,14 +79,14 @@ function startDodge(sim: Sim, input: Input): void {
   sim.emit({ type: 'dodge', x: p.x, y: p.y });
 }
 
-/** Direction of the nearest Kept that is about to strike, if one is close. */
+/** Direction of the nearest Kept that is about to strike the player, if one is close. */
 function threatAngle(sim: Sim): number | null {
   const p = sim.state.player;
   let near: number = DODGE.threatRange;
   let ang: number | null = null;
   for (const k of sim.state.kept) {
     const d = Math.hypot(k.x - p.x, k.y - p.y);
-    if (k.area !== p.area || k.mode !== 'strike' || d >= near) continue;
+    if (k.area !== p.area || k.mode !== 'strike' || k.prey || d >= near) continue;
     near = d;
     ang = Math.atan2(k.y - p.y, k.x - p.x);
   }
@@ -180,7 +180,11 @@ function grab(sim: Sim, t: Target | null): void {
 /** Returns whom a blow is meant for, if this starts one that has to come close. */
 function startAct(sim: Sim, t: Target | null): Kept | null {
   const p = sim.state.player;
-  if (!t) return null;
+  if (!t) {
+    // A press all the same. A thumb that then stays down does not finish off whoever it comes to.
+    p.pressed ??= { verb: 'nothing', id: 0 };
+    return null;
+  }
   if (t.obstacle) {
     // This was the press. What it could not do then is not done later by a thumb that has only stayed down.
     p.pressed ??= { verb: 'refused', id: 0 };

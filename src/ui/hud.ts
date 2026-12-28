@@ -196,7 +196,7 @@ export class Hud {
   /** The buttons themselves say when to use them: dodge while an arm is raised and a dodge is possible, attack while the Kept is open. */
   private showOpenings(sim: Sim, target: Target | null): void {
     const p = sim.state.player;
-    const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange);
+    const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && !k.prey && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange);
     const ready = canDodge(p);
     this.dodge.classList.toggle('now', raised && ready);
     this.dodge.classList.toggle('off', !ready);

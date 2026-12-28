@@ -350,6 +350,8 @@ class Game {
           break;
         case 'keptHit':
           at('hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
+          // A trap does this without the player, and perhaps far away in the dark.
+          if (e.trap && !this.engine.felt(e.x, e.y)) break;
           this.foe = { id: e.id, left: FOE_TIME };
           vibrate(20);
           break;

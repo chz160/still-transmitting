@@ -23,22 +23,25 @@ export function spawnKept(sim: Sim, type: KeptType, x: number, y: number): Kept 
   return k;
 }
 
-/** Room for a body on a tile, on dry land and out of any fire's light. In the middle, because that is where routes run. */
+/** Room for a body on a tile, on dry land, clear of anything built and out of any fire's light. In the middle, because that is where routes run. */
 function room(sim: Sim, x: number, y: number, radius: number): Point | null {
   const a = sim.area;
   const at = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
   // At its edge, a cliff or trunk beside it may leave the body no room.
-  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && groundAt(a, at.x, at.y) !== G.shallow && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
+  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && groundAt(a, at.x, at.y) !== G.shallow && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
 }
 
-/** Puts a new Kept somewhere out of sight from which it can walk to the player. Returns nothing if there is no such place. */
+/**
+ * Puts a new Kept somewhere out of sight from which it can walk to the player. Returns nothing if there is no such place. Closed walls around the
+ * player are no such reason: it comes as far as those.
+ */
 export function arrive(sim: Sim, type: KeptType): Kept | null {
   const p = sim.state.player;
   for (let i = 0; i < 80; i++) {
     const ang = sim.rng.range(-Math.PI, Math.PI);
     const r = sim.rng.range(AI.arriveAt[0], AI.arriveAt[1]);
     const at = room(sim, p.x + Math.cos(ang) * r, p.y + Math.sin(ang) * r, KEPT[type].radius);
-    if (at && sim.paths.find(sim.area, at, p, { near: 1 })) return spawnKept(sim, type, at.x, at.y);
+    if (at && (sim.paths.shutOff(sim.area, at, p) || sim.paths.find(sim.area, at, p, { near: 1 }))) return spawnKept(sim, type, at.x, at.y);
   }
   return null;
 }

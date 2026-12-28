@@ -31,6 +31,12 @@ export function nearestPoint(s: Structure, to: Point): Point {
   return { x: Math.max(x0, Math.min(x1, to.x)), y: Math.max(y0, Math.min(y1, to.y)) };
 }
 
+/** The same, but a hair inside, so that it is on the ground that the piece stands on. This is where a blow against it lands. */
+export function faceOf(s: Structure, from: Point): Point {
+  const { x0, y0, x1, y1 } = coveredBy(s);
+  return { x: Math.max(x0 + 0.01, Math.min(x1 - 0.01, from.x)), y: Math.max(y0 + 0.01, Math.min(y1 - 0.01, from.y)) };
+}
+
 /** Metres from a place to the edge of a piece. 0 inside. */
 export function gapTo(s: Structure, from: Point): number {
   const at = nearestPoint(s, from);
@@ -88,6 +94,7 @@ export class StructureMap {
     }
     sim.lamps = [];
     sim.stations = [];
+    sim.breakables = [];
     this.due = Infinity;
     for (const s of sim.state.structures) {
       const a = sim.areaOf(s.area);
@@ -103,6 +110,7 @@ export class StructureMap {
         t.solid[tile] = bits;
       }
       if (!s.done) continue;
+      if (blocks !== 'none') sim.breakables.push(s);
       const at = { id: s.id, area: s.area, ...middleOf(s) };
       if (s.kind === 'workbench' || s.kind === 'dryingRack') sim.stations.push({ kind: s.kind, ...at });
       if ((s.kind !== 'campfire' && s.kind !== 'standingTorch') || !burning(sim, s)) continue;
@@ -127,11 +135,17 @@ export class StructureMap {
     const s = t.at.get(tile)!;
     return s.kind !== 'gate' || !gateOpen(this.sim, s);
   }
+
+  /** Whether a short step leads from one tile across its corner to another, between two tall pieces that touch there. Nothing gets through such a gap. */
+  pinched(a: Area, fromX: number, fromY: number, toX: number, toY: number): boolean {
+    const [x0, y0, x1, y1] = [Math.floor(fromX), Math.floor(fromY), Math.floor(toX), Math.floor(toY)];
+    return x0 !== x1 && y0 !== y1 && this.tall(a, y0 * a.w + x1) && this.tall(a, y1 * a.w + x0);
+  }
 }
 
 export const pieceById = (sim: Sim, id: number): Structure | null => sim.state.structures.find((s) => s.id === id) ?? null;
 
-/** Everything here that can be attacked: finished pieces, whether they block or not. `middleOf`, `gapTo` and `STRUCTURES` tell the rest. */
+/** Everything here that can be attacked: finished pieces, whether they block or not. `sim.breakables` has those of them that a Breaker goes for. */
 export const breakable = (sim: Sim, area: AreaId = sim.state.player.area): Structure[] => sim.state.structures.filter((s) => s.done && s.area === area);
 
 /** A finished shelter this near to the player, or null. Sleeping starts here (#15). */
@@ -286,7 +300,7 @@ function spring(sim: Sim, s: Structure, k: Kept): void {
   s.hp = Math.max(1, s.hp - STRUCTURES[s.kind].hp / SPIKES.uses);
   s.ready = sim.state.tick + seconds(SPIKES.rearm);
   sim.emit({ type: 'sprung', id: s.id, ...at });
-  hurtKept(sim, k, SPIKES.damage, out.x / d, out.y / d);
+  hurtKept(sim, k, SPIKES.damage, out.x / d, out.y / d, 'trap');
 }
 
 /** Everything that structures do by themselves. Works from the clock alone, so it comes to the same after time was skipped. */

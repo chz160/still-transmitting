@@ -25,8 +25,9 @@ import { TerrainView, WATER_Y } from './terrain.ts';
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
 const DISTANCE = 60;
-/** From how far away, in metres, a blow against something built can still be felt in the picture. */
+/** From how far away, in metres, what others do can still be felt in the picture, and how near it is felt in full. */
 const JOLT = 8;
+const JOLT_FULL = 3;
 
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
@@ -310,7 +311,7 @@ export class Engine {
           break;
         case 'pieceHit':
           this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, CHIPS, 9);
-          this.nudge(e.dx, e.dy, 0.1 * Math.max(0, 1 - this.bearing(e.x, e.y).dist / JOLT));
+          this.nudge(e.dx, e.dy, 0.1 * this.felt(e.x, e.y));
           break;
         case 'sprung':
           this.chips(e.x, y(e.x, e.y) + 0.3, e.y, CHIPS, 10);
@@ -320,14 +321,14 @@ export class Engine {
           const figure = this.kept.get(e.id);
           if (figure) figure.pose.hurt = 0;
           this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: [0x7df0c8, 0xb9c8b4, 0x55665a] });
-          this.nudge(e.dx, e.dy, 0.16);
+          this.nudge(e.dx, e.dy, 0.16 * (e.trap ? this.felt(e.x, e.y) : 1));
           break;
         }
         case 'keptStrike':
           // The heavy ones hit the ground whether they hit anyone or not.
           if (this.kept.get(e.id)?.type !== 'breaker') break;
           this.particles.burst(e.x, y(e.x, e.y) + 0.2, e.y, { n: 18, speed: 2.6, up: 2.2, gravity: 7, life: 0.7, size: 0.12, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
-          this.nudge(0.6, 0.6, 0.3);
+          this.nudge(0.6, 0.6, 0.3 * this.felt(e.x, e.y));
           break;
         case 'keptCall':
           this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 12, speed: 1.4, up: 1.2, gravity: 0.6, life: e.seconds, size: 0.08, drag: 0.8, colors: [0xffb04a, 0xffe0a0] });
@@ -355,6 +356,12 @@ export class Engine {
 
   private chips(x: number, y: number, z: number, colors: number[], n: number): void {
     this.particles.burst(x, y, z, { n, speed: 1.8, up: 2.6, size: 0.08, colors });
+  }
+
+  /** How much of a blow that somebody else strikes there reaches the player: 1 nearby, 0 far away. */
+  felt(x: number, y: number): number {
+    const { dist } = this.bearing(x, y);
+    return Math.max(0, Math.min(1, (JOLT - dist) / (JOLT - JOLT_FULL)));
   }
 
   private nudge(dx: number, dy: number, by: number): void {

@@ -136,7 +136,7 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down, or `refused`. It does not go over to feeding a fire or opening a box by itself. */
+  /** What the button was first used for since it went down, or `refused` or `nothing`. It does not go over to feeding a fire or finishing off a Kept by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
@@ -205,8 +205,10 @@ export interface Kept extends Body {
   dead: boolean;
   /** The downed one that it is fetching or dragging, or 0. */
   ward: number;
-  /** The structure that it is about to hit, or 0 for the player. */
+  /** The structure that it is on its way to or about to hit, or 0 for the player. */
   prey: number;
+  /** Structures that it could not get to, and the tick until which it leaves them alone. */
+  spared?: { id: number; until: number }[];
   /** Where the last thing that it heard was. Only the blind go by this. */
   heard: { x: number; y: number } | null;
   /** Seconds since it heard anything. */
@@ -225,7 +227,7 @@ export interface Noise {
   y: number;
   /** How far it carries in metres. */
   radius: number;
-  /** The body that it came from. */
+  /** The body that it came from, or 0. */
   of: number;
 }
 
@@ -319,7 +321,7 @@ export type SimEvent =
   | { type: 'pieceGone'; id: number; kind: StructureKind; x: number; y: number; broken: boolean }
   /** A spike trap went off under someone. */
   | { type: 'sprung'; id: number; x: number; y: number }
-  | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean }
+  | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean; trap?: true }
   | { type: 'keptSpot'; id: number; x: number; y: number }
   | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number }
   | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean }

@@ -34,8 +34,9 @@ export type Target = Common &
  */
 const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, finish: 6, open: 7, build: 8, harvest: 9, tend: 10, water: 11, obstacle: 12 };
 
-/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire. */
+/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store']);
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const MATERIALS: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', 'feed']);
@@ -94,7 +95,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | nu
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
     if (p.striking && rank > RANK.noted) return;
-    if (p.pressed && DELIBERATE.has(target.verb) && (target.verb === 'store' || p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
+    if (p.pressed && isDeliberate(target) && (target.verb === 'store' || p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
     const score = first * 100 + dist + off * TARGET.facing - (kept ? TARGET.keep : 0);
@@ -223,15 +224,17 @@ function water(sim: Sim, offer: Offer): void {
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */
-function along(a: Area, from: Point, to: Point, ok: (x: number, y: number, rise: number) => boolean): boolean {
+function along(a: Area, from: Point, to: Point, ok: (x: number, y: number, rise: number, was: Point) => boolean): boolean {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.25));
   let last = heightAt(a, Math.floor(from.x), Math.floor(from.y));
+  let was = from;
   for (let i = 1; i <= steps; i++) {
     const x = from.x + ((to.x - from.x) * i) / steps;
     const y = from.y + ((to.y - from.y) * i) / steps;
     const h = heightAt(a, Math.floor(x), Math.floor(y));
-    if (!ok(x, y, h - last)) return false;
+    if (!ok(x, y, h - last, was)) return false;
     last = h;
+    was = { x, y };
   }
   return true;
 }
@@ -248,7 +251,7 @@ function hidden(sim: Sim, a: Area, x: number, y: number, own?: Structure): boole
 function inArmsWay(sim: Sim, a: Area, from: Point, to: Point, own?: Structure): boolean {
   const start = heightAt(a, Math.floor(from.x), Math.floor(from.y));
   let h = start;
-  return along(a, from, to, (x, y, rise) => Math.abs((h += rise) - start) <= HARVEST.rise && !wallAt(a, x, y) && !hidden(sim, a, x, y, own));
+  return along(a, from, to, (x, y, rise, was) => Math.abs((h += rise) - start) <= HARVEST.rise && !wallAt(a, x, y) && !hidden(sim, a, x, y, own) && !sim.base.pinched(a, was.x, was.y, x, y));
 }
 
 /** Whether something that lies there could be picked up from where the player stands. */
@@ -259,8 +262,8 @@ export function atHand(sim: Sim, x: number, y: number): boolean {
 
 /** Whether an arrow would get there. The rules are those of `stepArrows`: it clears a small rise, any drop, and nothing solid. */
 function canShoot(sim: Sim, a: Area, from: Point, to: Point): boolean {
-  return along(a, from, to, (x, y, rise) => {
+  return along(a, from, to, (x, y, rise, was) => {
     const n = sim.nodeOn(a, Math.floor(y) * a.w + Math.floor(x));
-    return rise <= 2 && !wallAt(a, x, y) && !hidden(sim, a, x, y) && !(n && Math.hypot(n.x - x, n.y - y) < NODES[n.kind].radius);
+    return rise <= 2 && !wallAt(a, x, y) && !hidden(sim, a, x, y) && !sim.base.pinched(a, was.x, was.y, x, y) && !(n && Math.hypot(n.x - x, n.y - y) < NODES[n.kind].radius);
   });
 }
