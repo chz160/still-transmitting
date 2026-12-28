@@ -1,4 +1,6 @@
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
+/** Newer than TypeScript's list of browser calls. */
+type WithCloseWatcher = typeof globalThis & { CloseWatcher: new () => { onclose: (() => void) | null; destroy(): void } };
 type OldElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
 
 /** Whether the browser can put a page in full screen. iPhone Safari cannot. */
@@ -39,6 +41,29 @@ export async function enterFullscreen(): Promise<boolean> {
 export function onLeaveFullscreen(left: () => void): void {
   const doc = document as Document & { webkitFullscreenElement?: Element | null };
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => (doc.fullscreenElement ?? doc.webkitFullscreenElement) || left());
+}
+
+/**
+ * Calls back when the player goes back, with the phone's gesture or button, while something is open that this should close. `back` returns whether it
+ * did close: a watcher counts only once, so if it did not, another one waits for the next time. Returns what to call once it is closed. In full screen
+ * many phones leave that first (`onLeaveFullscreen`). Browsers without this call go back a page, as before.
+ */
+export function onBack(back: () => boolean): () => void {
+  let watcher: InstanceType<WithCloseWatcher['CloseWatcher']> | null = null;
+  const watch = () => {
+    try {
+      watcher = new (globalThis as WithCloseWatcher).CloseWatcher();
+      watcher.onclose = () => back() || watch();
+    } catch {
+      watcher = null;
+    }
+  };
+  watch();
+  return () => {
+    if (!watcher) return;
+    watcher.onclose = null;
+    watcher.destroy();
+  };
 }
 
 export const isPortrait = (): boolean => window.innerHeight > window.innerWidth;

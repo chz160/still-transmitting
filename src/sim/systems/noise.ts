@@ -13,7 +13,7 @@ export function stepNoise(sim: Sim): void {
   if (p.noise > 0) noises.push({ kind: 'step', x: p.x, y: p.y, radius: p.noise, of: p.id });
   for (const e of sim.events) {
     const kind = kindOf(e);
-    if (kind && 'x' in e) noises.push({ kind, x: e.x, y: e.y, radius: NOISE[kind], of: e.type === 'keptHit' ? e.id : p.id });
+    if (kind && 'x' in e) noises.push({ kind, x: e.x, y: e.y, radius: NOISE[kind], of: e.type === 'keptHit' ? e.id : kind === 'wreck' || kind === 'collapse' ? 0 : p.id });
   }
   sim.state.noises = noises;
 }
@@ -29,8 +29,15 @@ function kindOf(e: SimEvent): keyof typeof NOISE | null {
     case 'nodeGone':
       return NODES[e.kind].harvest === 'chop' ? 'treeFall' : NODES[e.kind].harvest === 'mine' ? 'rockBreak' : null;
     case 'keptHit':
+      return e.trap ? 'trap' : 'fight';
     case 'playerHurt':
       return 'fight';
+    case 'worked':
+      return e.verb === 'build' || e.verb === 'repair' ? 'build' : 'rummage';
+    case 'pieceHit':
+      return 'wreck';
+    case 'pieceGone':
+      return e.broken ? 'collapse' : 'build';
     default:
       return null;
   }

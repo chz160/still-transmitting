@@ -53,7 +53,7 @@ export function enter(k: Kept, mode: KeptMode, until = 0): void {
   k.plan = 0;
   k.stuck = 0;
   if (mode !== 'drag') k.ward = 0;
-  if (mode !== 'strike' && mode !== 'recover') k.prey = 0;
+  if (mode !== 'strike' && mode !== 'recover' && mode !== 'wreck') k.prey = 0;
 }
 
 export const watchAgain = (sim: Sim, k: Kept) => enter(k, 'watch', sim.rng.range(AI.boldAfter[0], AI.boldAfter[1]));
@@ -109,9 +109,10 @@ export function windUp(sim: Sim, k: Kept): boolean {
 
 /** Whether the player has just begun a swing that it could step back from. Checked once per swing. */
 export function readsSwing(sim: Sim, s: Senses): boolean {
-  const { act, weapon } = sim.state.player;
+  const { act } = sim.state.player;
   if (act?.kind !== 'attack' || act.t > 0) return false;
-  const w = weaponStats(weapon);
+  // Not what is in the hand: a bow without arrows fights with fists.
+  const w = weaponStats(act.weapon);
   return !w.ranged && s.d < w.reach + COMBAT.aimSlack + 0.2 && sim.rng.chance(s.def.evade);
 }
 

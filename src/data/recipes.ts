@@ -15,6 +15,8 @@ export interface RecipeDef {
   needs: Partial<Record<ItemId, number>>;
   /** None means that hands are enough. */
   station?: Station;
+  /** The result is of no use without this. */
+  goesWith?: ItemId;
 }
 
 /**
@@ -28,7 +30,7 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
   stonePick: { makes: 'stonePick', n: 1, needs: { wood: 4, stone: 8, rope: 2 } },
   spear: { makes: 'spear', n: 1, needs: { wood: 6, stone: 3, rope: 2 } },
   bow: { makes: 'bow', n: 1, needs: { wood: 6, resin: 2, rope: 3 } },
-  arrows: { makes: 'arrow', n: 5, needs: { wood: 2, stone: 1, feather: 2 } },
+  arrows: { makes: 'arrow', n: 5, needs: { wood: 2, stone: 1, feather: 2 }, goesWith: 'bow' },
   torch: { makes: 'torch', n: 1, needs: { wood: 2, resin: 1 } },
   bandage: { makes: 'bandage', n: 1, needs: { fibre: 3, leaves: 2 } },
   waterskin: { makes: 'waterskin', n: 1, needs: { hide: 2, rope: 1 } },
@@ -58,6 +60,7 @@ export const STATION_REACH = 3;
  * animals or caves, adds it to `given` in tests/sim/crafting.test.ts as well.
  */
 export const AWAITED: Partial<Record<ItemId, { from: string; issue: number }>> = {
+  // A snare gives a little already, but only to someone who can wait for days.
   rawMeat: { from: 'crabs, hares, deer and boars', issue: 26 },
   hide: { from: 'deer and boars', issue: 26 },
   machete: { from: 'the Tidewell', issue: 24 },

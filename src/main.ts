@@ -5,17 +5,19 @@ import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
-import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen, vibrate } from './platform/screen.ts';
+import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
+import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
 import { sees } from './sim/systems/light.ts';
-import type { SimEvent } from './sim/types.ts';
+import type { SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
+import { Menu } from './ui/menu.ts';
 import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
@@ -26,6 +28,9 @@ const TURN_TIME = 1500;
 
 /** Seconds that the fall is shown before the defeat page. */
 const FALL_TIME = 1.4;
+
+/** What work at a structure sounds like. */
+const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open' };
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
@@ -40,6 +45,17 @@ class Game {
   /** Lies over whatever page is open while there is no picture, so that page is still there afterwards. */
   readonly dark = make(lostPage());
   readonly controls: Controls;
+  readonly menu = new Menu({
+    send: (commands) => {
+      this.react(applyNow(this.sim, commands));
+      // The hand and the ground may look different now.
+      this.engine.stale = true;
+    },
+    close: () => this.resume(),
+    sound: (name, rate) => this.sound.play(name, { rate }),
+  });
+  /** Stops waiting for the phone's back gesture. */
+  private forgetBack = () => {};
   readonly sound = new Sound();
   private signs = new Signs();
   private clock = new FixedClock();
@@ -88,14 +104,18 @@ class Game {
       this.hud.marks.turn(by);
     };
     this.controls.onPause = () => (this.mode === 'paused' ? this.resume() : this.pause());
-    this.controls.onBag = () => this.hud.toast('The bag comes in the next build');
+    this.controls.onBag = () => (this.pages.name === 'bag' ? this.resume() : this.openBag());
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
     onTap(this.hud.button('bag'), () => this.controls.onBag());
     onTap(this.turn, () => void this.turnScreen());
-    onLeaveFullscreen(() => this.pause());
+    onLeaveFullscreen(() => {
+      // The back gesture ends up here: it closes the bag, but only a tap can go back to full screen and to the game. A call or a turned phone keeps the bag.
+      if (this.pages.name === 'bag' && !document.hidden && !isPortrait()) this.openPause();
+      else this.pause();
+    });
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
-    document.addEventListener('touchend', () => this.mode === 'playing' && this.sound.unlock());
+    document.addEventListener('touchend', () => (this.mode === 'playing' || this.pages.name === 'bag') && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
@@ -124,6 +144,7 @@ class Game {
   private start(): void {
     void enterFullscreen();
     this.sound.unlock();
+    this.shutBag();
     this.pages.close();
     this.mode = 'playing';
     this.controls.enabled = !this.sim.state.player.defeated;
@@ -132,12 +153,40 @@ class Game {
   }
 
   pause(): void {
-    if (this.mode !== 'playing') return;
+    // Whatever stops the game also ends a press in the bag that is held down.
+    this.menu.release();
+    if (this.mode === 'playing') this.openPause();
+  }
+
+  private stop(): void {
     this.mode = 'paused';
     this.controls.enabled = false;
     this.controls.release();
     // Once more, without the marker on what the player could act on.
     this.engine.stale = true;
+  }
+
+  openBag(): void {
+    if (this.mode !== 'playing' || this.falling !== null) return;
+    this.stop();
+    this.pages.show('bag', this.menu.root);
+    this.menu.open(this.sim);
+    this.forgetBack = onBack(() => {
+      this.resume();
+      // Not while another page lies over the bag.
+      return this.pages.name !== 'bag';
+    });
+  }
+
+  private shutBag(): void {
+    this.forgetBack();
+    this.forgetBack = () => {};
+    this.menu.closed();
+  }
+
+  private openPause(): void {
+    this.stop();
+    this.shutBag();
     this.pages.open('pause', pausePage(), {
       resume: () => this.resume(),
       stats: () => {
@@ -276,7 +325,7 @@ class Game {
     if (loud < AUDIBLE) return;
     this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
     const cue = SOUND_CUES[name];
-    if ('mark' in cue && (('far' in cue && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
+    if ('mark' in cue && (('far' in cue && !own && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
   }
 
   /** Whether somebody who stands there is outside the picture or, if that is asked, out of the player's sight or behind something in the picture. */
@@ -291,7 +340,7 @@ class Game {
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     for (const e of events) {
-      const own = OWN_EVENTS.has(e.type);
+      const own = OWN_EVENTS.has(e.type) || (e.type === 'pieceGone' && !e.broken);
       const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own);
       switch (e.type) {
         case 'step':
@@ -316,6 +365,22 @@ class Game {
         case 'fill':
           at('splash', e.x, e.y, 0.7, 0.8);
           break;
+        case 'worked':
+          at(WORK_SOUNDS[e.verb], e.x, e.y, e.done ? 1 : 0.6, e.done ? 0.8 : 1.2);
+          vibrate(e.done ? 25 : 8);
+          break;
+        case 'placed':
+          at('rustle', e.x, e.y, 0.6);
+          break;
+        case 'pieceHit':
+          at('thud', e.x, e.y);
+          break;
+        case 'pieceGone':
+          at('crack', e.x, e.y);
+          break;
+        case 'sprung':
+          at('crack', e.x, e.y);
+          break;
         case 'crafted':
           this.sound.play('pickup');
           break;
@@ -324,6 +389,8 @@ class Game {
           break;
         case 'keptHit':
           at('hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
+          // A trap does this without the player, and perhaps far away in the dark.
+          if (e.trap && !this.engine.felt(e.x, e.y)) break;
           this.foe = { id: e.id, left: SIGHT.struck };
           vibrate(20);
           break;

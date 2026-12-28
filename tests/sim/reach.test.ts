@@ -6,10 +6,13 @@ import { newGame } from '../../src/sim/newGame.ts';
 import type { Point } from '../../src/sim/path.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
+import { gapTo } from '../../src/sim/systems/structures.ts';
+import type { StructureKind } from '../../src/data/structures.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { chase } from '../../src/sim/systems/keptMove.ts';
 import type { Kept, KeptMode } from '../../src/sim/types.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
+import { raise, tryRaise } from '../helpers/build.ts';
 import { run, until } from '../helpers/inputs.ts';
 
 /** That a Kept gets to where it can do what it came for, also between trees and at ledges, and never stands there short of it. */
@@ -181,26 +184,28 @@ describe('beside trees and ledges', () => {
   });
 
   it('a Breaker gets to a structure and hits it, wherever that stands', () => {
-    let tried = 0;
-    for (const [i, at] of some(TIGHT, 120).entries()) {
+    const tried = { wall: 0, shelter: 0, storage: 0 };
+    for (const [i, at] of some(TIGHT, 360).entries()) {
       const from = near(at, 5, i);
       if (!from) continue;
-      tried++;
       const sim = newGame({ seed: 1, peaceful: true });
+      const kind = (['wall', 'shelter', 'storage'] as const satisfies StructureKind[])[i % 3]!;
+      const piece = tryRaise(sim, kind, Math.floor(at.x), Math.floor(at.y));
+      if (!piece || gapTo(piece, from) < 1) continue;
+      tried[kind]++;
       const k = spawnKept(sim, 'breaker', from.x, from.y);
       // Out of its way, wherever that is.
       Object.assign(sim.state.player, at.x > 24 ? { x: 8.5, y: 17.5 } : { x: 40.5, y: 24.5 });
-      let hits = 0;
-      sim.breakables = [{ id: 5000, area: 'test', x: at.x, y: at.y, radius: 0.5, hurt: () => void hits++ }];
+      const { hp } = piece;
       k.mode = 'wreck';
       const halt = halts(k, 'wreck');
       let longest = 0;
-      until(sim, 12, () => ((longest = halt()), hits > 0));
-      const where = `structure at ${spot(at)}, Breaker from ${spot(from)}`;
+      until(sim, 12, () => ((longest = halt()), piece.hp < hp));
+      const where = `${kind} at ${spot(at)}, Breaker from ${spot(from)}`;
       expect(longest, where).toBeLessThan(1);
-      expect(hits, where).toBe(1);
+      expect(piece.hp, where).toBe(hp - KEPT.breaker.damage);
     }
-    expect(tried).toBeGreaterThan(60);
+    for (const kind of ['wall', 'shelter', 'storage'] as const) expect(tried[kind], kind).toBeGreaterThan(20);
   });
 
   // A body can slip round a trunk into the tile of a tree, or to one between trees that no route leads out of. A Watcher stood in such a
@@ -247,9 +252,8 @@ describe('a Breaker in a fight', () => {
     const k = spawnKept(sim, 'breaker', 25.5, 20.5);
     Object.assign(k, { mode: 'circle', until: 9 });
     Object.assign(sim.state.player, { x: 24.5, y: 44.5 });
-    let hits = 0;
-    sim.breakables = [{ id: 5000, area: 'test', x: 25.5, y: 26.5, radius: 0.5, hurt: () => void hits++ }];
-    expect(until(sim, 10, () => hits > 0)).toBeGreaterThan(0);
+    const wall = raise(sim, 'wall', 25, 26);
+    expect(until(sim, 10, () => wall.hp < 160)).toBeGreaterThan(0);
   });
 
   it('turns on a player who stands in its way, and goes on to the structure when they are gone', () => {
@@ -257,12 +261,11 @@ describe('a Breaker in a fight', () => {
     const p = Object.assign(sim.state.player, { x: 27.3, y: 16.3 });
     const k = spawnKept(sim, 'breaker', 23.5, 17.5);
     k.mode = 'wreck';
-    let hits = 0;
     // The way there leads past the player.
-    sim.breakables = [{ id: 5000, area: 'test', x: 18.5, y: 16.5, radius: 0.5, hurt: () => void hits++ }];
+    const wall = raise(sim, 'wall', 18, 16);
     expect(until(sim, 12, (s) => s.events.some((e) => e.type === 'keptWindup'), () => ((p.hp = 100), {}))).toBeGreaterThan(0);
     expect(k.prey).toBe(0);
     Object.assign(p, { x: 24.5, y: 44.5 });
-    expect(until(sim, 30, () => hits > 0)).toBeGreaterThan(0);
+    expect(until(sim, 30, () => wall.hp < 160)).toBeGreaterThan(0);
   });
 });

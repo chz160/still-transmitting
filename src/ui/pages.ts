@@ -17,6 +17,14 @@ export class Pages {
     this.root.append(this.current);
   }
 
+  /** Opens a page that keeps itself up to date and answers its own buttons. */
+  show(name: string, page: HTMLElement): void {
+    this.close();
+    this.name = name;
+    this.current = page;
+    this.root.append(page);
+  }
+
   close(): void {
     this.current?.remove();
     this.current = null;

@@ -41,7 +41,7 @@ export const MOST_MARKS = 5;
 
 /**
  * How each sound is shown, so that the game can be played on mute. `mark`: it comes from a place, and gets this mark at the edge of the
- * screen when its source cannot be seen. With `far`, also when it can but is some way off, because it matters. `told`: it has no direction,
+ * screen when its source cannot be seen. With `far`, also when it can but is some way off, because it matters. That does not go for what the player does. `told`: it has no direction,
  * and this is what says the same. A sound that is missing here does not compile.
  */
 export const SOUND_CUES = {
@@ -50,8 +50,8 @@ export const SOUND_CUES = {
   swing: { mark: 'call' },
   chop: { mark: 'call' },
   mine: { mark: 'call' },
-  crack: { mark: 'call' },
-  thud: { mark: 'call' },
+  crack: { mark: 'call', far: true },
+  thud: { mark: 'call', far: true },
   rustle: { mark: 'call' },
   open: { mark: 'call' },
   pickup: { mark: 'call' },
@@ -91,10 +91,10 @@ export const HEARING = {
 
 /**
  * What the player does themselves. Everything else that happens is somebody else's doing, and is marked at any distance if it cannot be seen,
- * so an event that is forgotten here gets a mark too many rather than one too few.
+ * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
-  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'fill', 'playerHurt', 'dodge', 'shoot',
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'worked',
 ]);
 
 export type SignName = 'brush' | 'tread' | 'murmur';

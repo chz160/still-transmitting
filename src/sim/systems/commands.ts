@@ -2,14 +2,25 @@ import { ITEMS, type ItemId } from '../../data/items.ts';
 import { RECIPES } from '../../data/recipes.ts';
 import { has, move, overflow, remove } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { Command, Input } from '../types.ts';
+import type { Command, Input, SimEvent } from '../types.ts';
+import { dismantle, isKind, place, transfer } from './build.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
 
 /** Applies menu actions. Anything impossible is ignored: the UI may be a frame out of date, so nothing that it sends is trusted. */
-export function runCommands(sim: Sim, input: Input): void {
+export function runCommands(sim: Sim, input: Pick<Input, 'commands'>): void {
   for (const c of input.commands as (Command | null | undefined)[]) if (c) run(sim, c);
   settle(sim);
+}
+
+/**
+ * Carries out menu actions while the game is paused, so that the bag answers at once and no time passes for it. The same as if they had come with
+ * the next tick. Returns what happened, because the next tick clears the events.
+ */
+export function applyNow(sim: Sim, commands: Command[]): SimEvent[] {
+  sim.events = [];
+  runCommands(sim, { commands });
+  return sim.events;
 }
 
 function run(sim: Sim, c: Command): void {
@@ -35,6 +46,18 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'craft':
       if (Object.hasOwn(RECIPES, c.recipe)) craft(sim, c.recipe);
+      break;
+    case 'place':
+      if (isKind(c.kind)) place(sim, c.kind, c.x, c.y, c.rot);
+      break;
+    case 'dismantle':
+      dismantle(sim, c.id);
+      break;
+    case 'stash':
+      transfer(sim, c.id, c.from, c.n, 'in');
+      break;
+    case 'fetch':
+      transfer(sim, c.id, c.from, c.n, 'out');
       break;
   }
 }

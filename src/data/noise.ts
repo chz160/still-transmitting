@@ -9,6 +9,13 @@ export const NOISE = {
   shoot: 4,
   /** A blow that lands, on either side. */
   fight: 10,
+  /** A trap that goes off under someone. */
+  trap: 10,
+  /** Hammering, and taking something down. */
+  build: 8,
+  /** A blow against something built, and what it sounds like when that breaks. */
+  wreck: 14,
+  collapse: 20,
 } as const;
 
 export type NoiseKind = keyof typeof NOISE | 'step';

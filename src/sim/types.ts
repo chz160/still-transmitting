@@ -4,6 +4,7 @@ import type { KeptType } from '../data/enemies.ts';
 import type { NoiseKind } from '../data/noise.ts';
 import type { Need } from '../data/needs.ts';
 import type { RecipeId } from '../data/recipes.ts';
+import type { StructureKind } from '../data/structures.ts';
 import type { RngState } from './rng.ts';
 
 export type AreaId = 'test' | 'island' | 'tidewell' | 'rootcellar' | 'sump' | 'choir';
@@ -16,7 +17,14 @@ export type Command =
   | { type: 'drop'; item: ItemId; count: number }
   /** Moves a stack onto another place in the bag. The two merge if they can, or else change places. Places count from 0. */
   | { type: 'move'; from: number; to: number }
-  | { type: 'craft'; recipe: RecipeId };
+  | { type: 'craft'; recipe: RecipeId }
+  /** Puts down a ghost, with its north-west corner on this tile. `canPlace` says beforehand whether that works. */
+  | { type: 'place'; kind: StructureKind; x: number; y: number; rot: Turn }
+  /** Takes a piece down, or a ghost away. */
+  | { type: 'dismantle'; id: number }
+  /** Moves a stack, or part of it, from the bag into a storage box, and back. Places count from 0. */
+  | { type: 'stash'; id: number; from: number; n?: number }
+  | { type: 'fetch'; id: number; from: number; n?: number };
 
 /** One frame of player intent. The only way anything outside the sim can affect it. */
 export interface Input {
@@ -53,22 +61,62 @@ export interface Stack {
   wear?: number;
 }
 
+/** Quarter turns. */
+export type Turn = 0 | 1 | 2 | 3;
+
+/** What the button does at a structure. */
+export type WorkVerb = 'build' | 'repair' | 'feed' | 'hang' | 'take' | 'store';
+
+/** Something that was built, or its ghost. Everything that runs on time is kept as ticks, so that it goes on while time is skipped. */
+export interface Structure {
+  id: number;
+  kind: StructureKind;
+  area: AreaId;
+  /** Tile of its north-west corner. */
+  x: number;
+  y: number;
+  rot: Turn;
+  /** Materials that are in it. */
+  put: Partial<Record<ItemId, number>>;
+  /** Until then it is a ghost: it does nothing and stops nobody. */
+  done: boolean;
+  /** Health. 0 for a ghost. */
+  hp: number;
+  /** It stands in the way now. That waits until nobody is inside it, so a piece can never close around someone. */
+  solid: boolean;
+  /** Campfire, standing torch: when it goes out. */
+  burns?: number;
+  /** Storage box. */
+  box?: Stack[];
+  /** Drying rack: when each piece of meat is dry. */
+  hung?: number[];
+  /** Water collector: how much is in it, and when that was worked out. */
+  water?: number;
+  since?: number;
+  /** Snare: when it may catch something next. */
+  next?: number;
+  caught?: true;
+  /** Spike trap: when it is ready again. */
+  ready?: number;
+}
+
 export type PlayerAct =
   | { kind: 'attack'; t: number; dur: number; done: boolean; weapon: ItemId | null }
   | { kind: Harvest; t: number; dur: number; done: boolean; node: number }
   | { kind: 'use'; t: number; dur: number; done: boolean; item: ItemId }
+  | { kind: 'work'; t: number; dur: number; done: boolean; verb: WorkVerb; piece: number }
   /** Drawing water. */
   | { kind: 'fill'; t: number; dur: number; done: boolean };
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'drop' | 'node' | 'water';
+  on: 'kept' | 'drop' | 'node' | 'water' | 'piece';
   /** An id, or the tile for a node. Water is all one, so it is always 0. */
   id: number;
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater';
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull';
 
 /** What brought the player down. */
 export type Cause = 'kept' | Need;
@@ -88,6 +136,8 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
+  /** What the button was first used for since it went down, or `refused` or `nothing`. It does not go over to feeding a fire or finishing off a Kept by itself. */
+  pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
   /** Seconds of protection left after taking a hit. */
@@ -155,8 +205,10 @@ export interface Kept extends Body {
   dead: boolean;
   /** The downed one that it is fetching or dragging, or 0. */
   ward: number;
-  /** The structure that it is about to hit, or 0 for the player. */
+  /** The structure that it is on its way to or about to hit, or 0 for the player. */
   prey: number;
+  /** Structures that it could not get to, and the tick until which it leaves them alone. */
+  spared?: { id: number; until: number }[];
   /** Where the last thing that it heard was. Only the blind go by this. */
   heard: { x: number; y: number } | null;
   /** Seconds since it heard anything. */
@@ -175,7 +227,7 @@ export interface Noise {
   y: number;
   /** How far it carries in metres. */
   radius: number;
-  /** The body that it came from. */
+  /** The body that it came from, or 0. */
   of: number;
 }
 
@@ -245,6 +297,7 @@ export interface GameState {
   visits: { lull: number } | null;
   drops: Drop[];
   arrows: Arrow[];
+  structures: Structure[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
 }
 
@@ -256,8 +309,19 @@ export type SimEvent =
   | { type: 'nodeHit'; node: number; kind: NodeKind; x: number; y: number; dx: number; dy: number; weak: boolean }
   | { type: 'nodeGone'; node: number; kind: NodeKind; x: number; y: number; dx: number; dy: number }
   | { type: 'pickup'; item: ItemId; n: number; x: number; y: number }
-  | { type: 'refused'; why: Obstacle }
-  | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean }
+  /** `item` is the material that is missing. */
+  | { type: 'refused'; why: Obstacle; item?: ItemId }
+  | { type: 'placed'; id: number; kind: StructureKind; x: number; y: number }
+  /** The button did its work at a structure. `done` means that this finished it. */
+  | { type: 'worked'; verb: WorkVerb; id: number; kind: StructureKind; x: number; y: number; done: boolean }
+  /** The screen of a storage box should open. */
+  | { type: 'openBox'; id: number }
+  | { type: 'pieceHit'; id: number; kind: StructureKind; x: number; y: number; dx: number; dy: number; damage: number }
+  /** Taken down by the player, or broken. */
+  | { type: 'pieceGone'; id: number; kind: StructureKind; x: number; y: number; broken: boolean }
+  /** A spike trap went off under someone. */
+  | { type: 'sprung'; id: number; x: number; y: number }
+  | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean; trap?: true }
   | { type: 'keptSpot'; id: number; x: number; y: number }
   | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number }
   | { type: 'keptStrike'; id: number; x: number; y: number; hit: boolean }

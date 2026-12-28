@@ -342,6 +342,47 @@ export function wholeGeometry(g: BufferGeometry): BufferGeometry {
   return all;
 }
 
+/** One geometry out of many standing models, each turned by quarter turns around its foot and put in its place. They cast no shadow. */
+export function mergeUpright(parts: { geometry: BufferGeometry; x: number; y: number; z: number; quarters: number }[]): BufferGeometry {
+  const sum = (of: (g: BufferGeometry) => number) => parts.reduce((n, p) => n + of(p.geometry), 0);
+  const verts = sum((g) => g.getAttribute('position').count);
+  const pos = new Float32Array(verts * 3);
+  const nor = new Int8Array(verts * 3);
+  const col = new Uint16Array(verts * 3);
+  const glow = new Uint8Array(verts);
+  const idx = new Uint32Array(sum((g) => rangesOf(g).main[1]));
+  let v = 0;
+  let i = 0;
+  for (const { geometry: g, x, y, z, quarters } of parts) {
+    const from = g.getAttribute('position').array;
+    const facing = g.getAttribute('normal').array;
+    const c = [1, 0, -1, 0][quarters & 3]!;
+    const s = [0, 1, 0, -1][quarters & 3]!;
+    for (let k = 0; k < from.length; k += 3) {
+      const to = v * 3 + k;
+      pos[to] = x + from[k]! * c - from[k + 2]! * s;
+      pos[to + 1] = y + from[k + 1]!;
+      pos[to + 2] = z + from[k]! * s + from[k + 2]! * c;
+      nor[to] = facing[k]! * c - facing[k + 2]! * s;
+      nor[to + 1] = facing[k + 1]!;
+      nor[to + 2] = facing[k]! * s + facing[k + 2]! * c;
+    }
+    col.set(g.getAttribute('color').array, v * 3);
+    glow.set(g.getAttribute('glow').array, v);
+    const index = g.index!.array;
+    for (let k = 0; k < rangesOf(g).main[1]; k++) idx[i++] = v + index[k]!;
+    v += from.length / 3;
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(pos, 3));
+  out.setAttribute('normal', new BufferAttribute(nor, 3, true));
+  out.setAttribute('color', new BufferAttribute(col, 3, true));
+  out.setAttribute('glow', new BufferAttribute(glow, 1, true));
+  out.setIndex(new BufferAttribute(idx, 1));
+  setRanges(out, { main: [0, idx.length], whole: [0, idx.length], shadow: [0, 0] });
+  return out;
+}
+
 /** Shifts a colour's brightness by a fraction, for hand-placed variation. */
 export function shade(hex: number, by: number): number {
   const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * (1 + by))));

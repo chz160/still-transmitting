@@ -1,6 +1,7 @@
 import { ITEMS, QUICK, WATER, type ItemId } from '../../data/items.ts';
 import { NEEDS } from '../../data/needs.ts';
 import { TIME } from '../../data/light.ts';
+import { BUILD } from '../../data/structures.ts';
 import { NODES } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
@@ -10,6 +11,7 @@ import type { Sim } from '../sim.ts';
 import type { Input, Kept, Player } from '../types.ts';
 import { G, groundAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
+import { work } from './build.ts';
 import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
 import { collect, spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
@@ -29,7 +31,10 @@ export function stepPlayer(sim: Sim, input: Input): void {
   // Not during a meal: a second tap by mistake would cost a second bandage.
   if (input.quick && p.act?.kind !== 'use') p.wants = quickItem(p);
   if (p.wants && !p.dodge) startUse(p, p.wants);
-  if (!input.action) p.striking = false;
+  if (!input.action) {
+    p.striking = false;
+    p.pressed = null;
+  }
   if (p.dodge) {
     if (input.action) grab(sim, pickTarget(sim));
     stepDodge(sim, p);
@@ -74,14 +79,14 @@ function startDodge(sim: Sim, input: Input): void {
   sim.emit({ type: 'dodge', x: p.x, y: p.y });
 }
 
-/** Direction of the nearest Kept that is about to strike, if one is close. */
+/** Direction of the nearest Kept that is about to strike the player, if one is close. */
 function threatAngle(sim: Sim): number | null {
   const p = sim.state.player;
   let near: number = DODGE.threatRange;
   let ang: number | null = null;
   for (const k of sim.state.kept) {
     const d = Math.hypot(k.x - p.x, k.y - p.y);
-    if (k.area !== p.area || k.mode !== 'strike' || d >= near) continue;
+    if (k.area !== p.area || k.mode !== 'strike' || k.prey || d >= near) continue;
     near = d;
     ang = Math.atan2(k.y - p.y, k.x - p.x);
   }
@@ -167,18 +172,36 @@ function note(t: Target | null): boolean {
   return true;
 }
 
-/** A hand is free for a loose item even in the middle of something else: the last stroke at a tree, a dodge or a meal. No press on it is lost. */
+/**
+ * Keeps what the thumb went down for, for as long as it stays down. A press on nothing, or on what cannot be done, is a press all the same: what
+ * needs one of its own is not done later by a thumb that has only stayed there.
+ */
+function heed(p: Player, t: Target | null): void {
+  p.pressed ??= t ? { verb: t.obstacle ? 'refused' : t.verb, id: t.obstacle ? 0 : aimAt(t)!.id } : { verb: 'nothing', id: 0 };
+}
+
+/**
+ * A press in the middle of something else: the last stroke at a tree, a dodge or a meal. A hand is free for a loose item even then, so no press on
+ * one is lost. Whatever else the button shows is what the thumb went down for, or it could go on to finish off a Kept that it never meant.
+ */
 function grab(sim: Sim, t: Target | null): void {
+  const p = sim.state.player;
+  // A box opens once the hands are free. Until then the press is not spent.
+  if (!p.pressed && t?.verb !== 'store') {
+    heed(p, t);
+    p.striking = t?.verb === 'attack' && t.foe.mode !== 'down';
+  }
   if (t?.verb === 'pickup' && !t.obstacle && !note(t)) collect(sim, t.drop);
 }
 
 /** Returns whom a blow is meant for, if this starts one that has to come close. */
 function startAct(sim: Sim, t: Target | null): Kept | null {
   const p = sim.state.player;
+  heed(p, t);
   if (!t) return null;
   if (t.obstacle) {
     if (t.verb === 'pickup') t.drop.left = true;
-    sim.emit({ type: 'refused', why: t.obstacle });
+    sim.emit({ type: 'refused', why: t.obstacle, ...('item' in t && t.item && { item: t.item }) });
     return null;
   }
   if (note(t)) return null;
@@ -210,6 +233,14 @@ function startAct(sim: Sim, t: Target | null): Kept | null {
       p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
+    case 'build':
+    case 'repair':
+    case 'feed':
+    case 'hang':
+    case 'take':
+    case 'store':
+      p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
+      break;
     case 'fill':
       p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };
       sim.emit({ type: 'fill', x: t.x, y: t.y });
@@ -238,6 +269,7 @@ function stepAct(sim: Sim, p: Player): Kept | null {
     if (act.kind === 'attack') strike(sim, p, act.weapon);
     else if (act.kind === 'use') finishUse(sim, p, act.item);
     else if (act.kind === 'fill') draw(sim, p);
+    else if (act.kind === 'work') work(sim, act.piece, act.verb);
     else hitNode(sim, act.node, act.kind);
   }
   if (act.t >= act.dur) p.act = null;
@@ -286,6 +318,7 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
   }
   delete change.hp;
   change.back = sim.state.tick + Math.round(def.regrowDays * TIME.day * TICK_RATE);
+  sim.paths.changed(a.id);
   sim.emit({ type: 'nodeGone', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir });
   for (const drop of def.drops) {
     if (drop.chance !== undefined && !sim.rng.chance(drop.chance)) continue;

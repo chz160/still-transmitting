@@ -217,6 +217,12 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   nodeGone: { type: 'nodeGone', node: -1, kind: 'pine', dx: 1, dy: 0 },
   pickup: { type: 'pickup', item: 'wood', n: 1 },
   refused: { type: 'refused', why: 'bagFull' },
+  placed: { type: 'placed', id: 5, kind: 'wall' },
+  worked: { type: 'worked', verb: 'build', id: 5, kind: 'wall', done: false },
+  openBox: { type: 'openBox', id: 5 },
+  pieceHit: { type: 'pieceHit', id: 5, kind: 'wall', dx: 1, dy: 0, damage: 22 },
+  pieceGone: { type: 'pieceGone', id: 5, kind: 'wall', broken: true },
+  sprung: { type: 'sprung', id: 5 },
   keptHit: { type: 'keptHit', id: 900, dx: 1, dy: 0, damage: 1, dead: false },
   keptSpot: { type: 'keptSpot', id: 900 },
   keptWindup: { type: 'keptWindup', id: 900, seconds: 1 },
@@ -239,8 +245,8 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   need: { type: 'need', need: 'thirst', level: 1 },
   defeat: { type: 'defeat' },
 };
-/** These make no sound: a message, a miss, and a fall that the blow before it is heard for. */
-const SILENT: SimEvent['type'][] = ['refused', 'keptDown', 'dodged'];
+/** These make no sound: a message, a page that opens, a miss, and a fall that the blow before it is heard for. */
+const SILENT: SimEvent['type'][] = ['refused', 'openBox', 'keptDown', 'dodged'];
 /** These are heard in the player's own head, without a direction. */
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat'];
 

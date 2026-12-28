@@ -152,6 +152,8 @@ svg {
 .btn.main[data-verb='attack'] {
   border-color: var(--bad);
   color: #ffd3cb;
+  /* Red all over, because an axe that strikes at someone looks much like one that fells a tree. */
+  background: #45201cd9;
 }
 .btn.main:not([data-verb='none'], [data-verb='attack']) {
   border-color: #fff1c4b0;
@@ -163,6 +165,7 @@ svg {
   border-style: dashed;
 }
 .btn.main.down {
+  background: #f4f6f1;
   color: #132024;
 }
 /* A small jump when the target changes, so that it is noticed from the corner of the eye. */
@@ -267,6 +270,9 @@ svg {
 
 /* Dimmed controls behind a menu only look like more buttons. */
 .hud:has(+ .layer > .veil) :is(.pad, .corner, .stick) {
+  visibility: hidden;
+}
+.hud:has(+ .layer > .menu) {
   visibility: hidden;
 }
 
@@ -582,6 +588,413 @@ svg {
   80% {
     opacity: 1;
   }
+}
+
+/* The bag: tabs on one side, the list in the middle, and what can be done under the other thumb */
+.menu {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) clamp(218px, 29vw, 280px);
+  gap: 10px;
+  /* The notch is deeper than the rounded corners, so the distance to the edge is one or the other and not both. */
+  padding: max(10px, var(--st)) max(var(--edge), calc(var(--sr) + 4px)) max(10px, calc(var(--sb) + 2px)) max(var(--edge), calc(var(--sl) + 4px));
+  background: #0c1518f0;
+}
+/* The panel stays under the thumb that presses the large button in play. */
+.lefty + .layer > .menu {
+  direction: rtl;
+}
+.lefty + .layer > .menu > * {
+  direction: ltr;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rail button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  height: 66px;
+  border-radius: 14px;
+  background: #ffffff12;
+  font-weight: 650;
+  line-height: 20px;
+}
+.rail svg {
+  width: 28px;
+  height: 28px;
+}
+.rail [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--panel-solid);
+}
+.rail .close {
+  margin-top: auto;
+}
+.menu button.down {
+  filter: brightness(1.35);
+}
+.side {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+}
+.caption {
+  margin: 0;
+  overflow: hidden;
+  color: var(--dim);
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.caption.said {
+  color: var(--good);
+  font-weight: 650;
+}
+.body {
+  container-type: size;
+}
+.tiles {
+  /* As large as fits both ways, but no larger than a thumb needs. */
+  --tile: min(92px, calc((100cqw - 24px) / 5), calc((100cqh - (var(--rows) - 1) * 6px) / var(--rows)));
+  display: grid;
+  grid-template-columns: repeat(5, var(--tile));
+  grid-auto-rows: var(--tile);
+  gap: 6px;
+  justify-content: center;
+}
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 2px solid #ffffff14;
+}
+button.tile {
+  background: #22343a;
+  border-color: #ffffff1f;
+}
+.tile > svg {
+  width: 64%;
+  height: 64%;
+}
+/* Clear of the number */
+.tile:has(b) > svg {
+  translate: -9% -9%;
+}
+.tile b {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  font-size: 17px;
+  line-height: 20px;
+  text-shadow: 0 0 3px #0c1518, 0 0 3px #0c1518, 0 0 3px #0c1518;
+}
+/* In the hand, or on the quick button */
+.tile span,
+.row .pic span {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #f2dc9a;
+  color: #24190a;
+}
+.tile u {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 5px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ffb03a calc(var(--left) * 100%), #0b1214 0);
+}
+.tile.fresh {
+  border-color: var(--good);
+  box-shadow: 0 0 10px #8fd69499;
+}
+.menu [aria-pressed='true']:is(.tile, .row) {
+  border-color: var(--signal);
+  background: #41352f;
+}
+.panel {
+  min-height: 0;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  background: var(--panel-solid);
+}
+.about {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.menu h2,
+.menu p {
+  margin: 0;
+}
+.menu h2 {
+  font-size: 19px;
+  line-height: 22px;
+}
+.menu p {
+  color: var(--dim);
+  line-height: 20px;
+}
+.head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.head .pic {
+  height: 48px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #22343a;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  line-height: 22px;
+}
+.facts span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* Two beside each other, unless the phone's font is too wide for that. */
+  min-width: calc(50% - 4px);
+  white-space: nowrap;
+}
+.facts svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.facts .wide,
+.facts span:not([role]) {
+  width: 100%;
+  white-space: normal;
+}
+.facts .better {
+  color: var(--good);
+}
+.facts .worse {
+  color: var(--bad);
+}
+.acts {
+  margin-top: auto;
+  display: grid;
+  gap: 8px;
+}
+.menu .go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 8px;
+  border-radius: 16px;
+  font-size: 19px;
+}
+.menu .go svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.menu .go.quiet {
+  min-height: 50px;
+  font-size: 17px;
+}
+.menu .go[aria-pressed='true'] {
+  background: #f2dc9a;
+  color: #24190a;
+}
+.menu .go.off {
+  background: #ffffff1c;
+  color: var(--dim);
+  border: 2px dashed var(--line);
+}
+.pair {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.gauge {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 7px;
+  line-height: 22px;
+}
+.gauge svg {
+  height: 22px;
+}
+.gauge i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, currentColor calc(var(--left) * 100%), #ffffff24 0);
+}
+.gauge[data-low] {
+  color: var(--bad);
+}
+/* Recipes: the only list that scrolls, up and down */
+.roll {
+  position: relative;
+  height: 100%;
+}
+.roll .scroll {
+  height: 100%;
+  padding-right: 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* What is scrolled into view must not end up under the fade. */
+  scroll-padding-bottom: 44px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.row[data-recipe] {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #ffffff0d;
+  text-align: left;
+  line-height: 22px;
+}
+.row .pic {
+  position: relative;
+  height: 44px;
+  opacity: 0.55;
+}
+.row > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+.row.ready {
+  background: #22343a;
+}
+.row.ready .pic {
+  opacity: 1;
+}
+.row .pic span {
+  background: var(--good);
+  color: #10231a;
+}
+.row b {
+  font-weight: 650;
+  color: var(--dim);
+}
+.row.ready b {
+  color: var(--ink);
+}
+.needs-row {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+}
+.row span:is(.short, .enough) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.row span svg {
+  width: 22px;
+  height: 22px;
+}
+.short {
+  color: #ff9d8f;
+}
+/* Not by colour alone */
+.row .needs-row .short {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lines {
+  display: grid;
+  gap: 2px;
+}
+.line {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 7px;
+  line-height: 24px;
+}
+.line svg {
+  height: 22px;
+}
+.recipe {
+  display: grid;
+  gap: 8px;
+}
+.menu .why {
+  color: #ffc9bf;
+  font-weight: 650;
+}
+/* That the list goes on, and where one is in it */
+.track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 2px;
+  width: 6px;
+  border-radius: 3px;
+  background: #ffffff1a;
+  pointer-events: none;
+}
+.track i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--from) * 100%);
+  height: calc(var(--part) * 100%);
+  border-radius: 3px;
+  background: var(--dim);
+}
+.more {
+  position: absolute;
+  left: 0;
+  right: 14px;
+  bottom: 0;
+  height: 44px;
+  padding-top: 18px;
+  background: linear-gradient(transparent, #0c1518 75%);
+  opacity: 0;
+  pointer-events: none;
+}
+.below .more {
+  opacity: 1;
+}
+.more svg {
+  width: 24px;
+  height: 24px;
+  margin: auto;
 }
 
 /* Full-screen pages */

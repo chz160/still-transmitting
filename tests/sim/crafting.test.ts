@@ -8,6 +8,8 @@ import { cloneState, hashState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { craft, recipeList, recipeState } from '../../src/sim/systems/crafting.ts';
 import type { Command } from '../../src/sim/types.ts';
+import { hurtStructure } from '../../src/sim/systems/structures.ts';
+import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { Forager } from '../helpers/forage.ts';
 import { run } from '../helpers/inputs.ts';
 
@@ -193,6 +195,45 @@ describe('crafting', () => {
     expect(ITEM_IDS.map(all)).toEqual(had);
     // Key gear stays, even from the last place.
     expect(count(p.pack, 'modulator')).toBe(1);
+  });
+
+  it('goes by the real pieces that stand nearby, for as long as they stand and burn', () => {
+    for (const [kind, recipe] of [['workbench', 'satchel'], ['campfire', 'cleanWater'], ['dryingRack', 'driedMeat']] as const) {
+      const sim = bare(peaceful());
+      pack(sim, { hide: 4, rope: 2, dirtyWater: 2, rawMeat: 2 });
+      standAt(sim, FIELD.x - 0.5, FIELD.y + 0.5);
+      const near = () => [recipeState(sim, recipe).near, recipeState(sim, recipe).ready];
+      expect(near(), kind).toEqual([false, false]);
+      const s = raise(sim, kind, FIELD.x, FIELD.y);
+      expect(near(), kind).toEqual([true, true]);
+      // One step too far, and back.
+      standAt(sim, FIELD.x + 0.5 - STATION_REACH - 0.1, FIELD.y + 0.5);
+      expect(near(), kind).toEqual([false, false]);
+      standAt(sim, FIELD.x - 0.5, FIELD.y + 0.5);
+      if (kind === 'campfire') {
+        run(sim, 89);
+        expect(near(), kind).toEqual([true, true]);
+        run(sim, 2);
+        expect(near(), 'burned out').toEqual([false, false]);
+        s.burns = sim.state.tick + 900;
+        sim.base.refresh();
+        expect(near(), 'lit again').toEqual([true, true]);
+      }
+      hurtStructure(sim, s, 9999);
+      expect(near(), `${kind} broken`).toEqual([false, false]);
+      const before = JSON.stringify(sim.state.player.pack);
+      expect(craft(sim, recipe)).toBe(false);
+      expect(JSON.stringify(sim.state.player.pack)).toBe(before);
+    }
+  });
+
+  it('knows how many there are already, and that arrows go with a bow', () => {
+    const sim = peaceful();
+    pack(sim, { rope: 7 });
+    expect([recipeState(sim, 'rope').owned, recipeState(sim, 'club').owned]).toEqual([7, 0]);
+    expect(recipeList(sim).filter((r) => r.early).map((r) => r.id)).toEqual(['arrows']);
+    pack(sim, { bow: 1 });
+    expect(recipeList(sim).filter((r) => r.early)).toEqual([]);
   });
 
   it('lists every recipe without changing anything', () => {
