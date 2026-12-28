@@ -1,7 +1,7 @@
 import { BUILD, PLACING, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
-import { inSight } from '../sim/systems/light.ts';
+import { sees } from '../sim/systems/light.ts';
 import { canPlace, contents, footprint, gapTo, type PlaceProblem } from '../sim/systems/structures.ts';
 import type { Command, KeptMode, SimEvent, Structure, Turn } from '../sim/types.ts';
 
@@ -30,13 +30,13 @@ export interface Thumb {
 /** Modes in which one that is near does not want to fight. A Hollow that listens has heard nothing yet. */
 const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'flee', 'down', 'listen']);
 
-/** Whether the player needs both thumbs for a fight. What is hidden in the dark must not give itself away by this, unless it is already coming. */
+/** Whether the player needs both thumbs for a fight. What is hidden must not give itself away by this, unless it is already coming. */
 export function hardPressed(sim: Sim): boolean {
   const p = sim.state.player;
   return sim.state.kept.some((k) => {
     if (k.area !== p.area || k.mode === 'down') return false;
     const d = Math.hypot(k.x - p.x, k.y - p.y);
-    return (!CALM.has(k.mode) && !k.prey && d < PLACING.fight) || (d < PLACING.near && inSight(sim, k.x, k.y));
+    return (!CALM.has(k.mode) && !k.prey && d < PLACING.fight) || (d < PLACING.near && sees(sim, k));
   });
 }
 

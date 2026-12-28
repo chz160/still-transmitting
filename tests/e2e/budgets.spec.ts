@@ -90,6 +90,21 @@ async function worstScene(page: Page, step = 2, region = -1) {
       };
     });
     sim.base.refresh();
+    // One behind a trunk or a wall would not be drawn: each goes on around the player, slowly closer, until it can be seen. Nobody looks at these
+    // frames, and painting one can take a second on a busy machine.
+    const paint = engine.renderer.render;
+    engine.renderer.render = () => {};
+    for (const k of sim.state.kept) {
+      for (let i = 1; i < 160; i++) {
+        engine.render(1, 10, null);
+        if (engine.shows(k.id)) break;
+        const a = Math.atan2(k.y - p.y, k.x - p.x) + 0.35;
+        const d = 3 - i * 0.012;
+        k.x = k.prevX = p.x + Math.cos(a) * d;
+        k.y = k.prevY = p.y + Math.sin(a) * d;
+      }
+    }
+    engine.renderer.render = paint;
     p.act = { kind: 'attack', t: 0.2, dur: 0.5, done: false, weapon: 'machete' };
     const items = ['wood', 'stone', 'fibre', 'leaves', 'scrap', 'arrow', 'rope', 'berries'] as const;
     sim.state.drops = Array.from({ length: 16 }, (_, i) => ({ id: 1000 + i, area: area.id, x: p.x + Math.cos(i * 2.4) * (1 + i * 0.25), y: p.y + Math.sin(i * 2.4) * (1 + i * 0.25), item: items[i % items.length]!, n: 1, delay: 0 }));
@@ -113,7 +128,8 @@ async function worstScene(page: Page, step = 2, region = -1) {
     });
     // Every piece casts a shadow except the unfinished ones, of which there are five.
     const { batches, worn } = engine.structures as unknown as { batches: Map<number, { n: number }>; worn: { geometry: { index: { count: number } } } };
-    return { views, best, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3 };
+    const raid = sim.state.kept.filter((k) => engine.shows(k.id)).length;
+    return { views, best, raid, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3 };
   }, { step, region, kinds: STRUCTURE_IDS });
 }
 
@@ -140,6 +156,7 @@ test('the heaviest scene stays inside the triangle budget', async ({ page }) => 
   expect(s.pieces).toBe(55);
   expect(s.worn).toBeGreaterThan(5000);
   expect(s.ring).toBeGreaterThan(1000);
+  expect(s.raid).toBe(7);
   expect(s.triangles).toBeGreaterThan(s.best.triangles);
   // The readout must tell the truth.
   expect(s.stats.triangles).toBe(s.triangles);
@@ -151,6 +168,7 @@ test('the heaviest scene stays inside the draw call budget', async ({ page }) =>
   const s = await worstScene(page);
   console.log(`${s.calls} draw calls`);
   expect(s.stats.calls).toBe(s.calls);
+  expect(s.raid).toBe(7);
   expect(s.calls).toBeGreaterThan(50);
   expect(s.calls).toBeLessThanOrEqual(budgets.drawCalls);
 });
@@ -174,6 +192,7 @@ test.describe('on the island', () => {
       })).toBeGreaterThan(0);
       const s = await worstScene(page, 5, REGION_IDS.indexOf(region));
       console.log(`${region}: ${s.views} views; heaviest at ${s.best.x}, ${s.best.y} turn ${s.best.turn}: ${s.best.triangles} triangles, ${s.triangles} and ${s.calls} draw calls with a raid on a base of ${s.pieces + 5}`);
+      expect(s.raid).toBe(7);
       expect(s.pieces).toBe(55);
       expect(s.worn).toBeGreaterThan(5000);
       expect(s.views).toBeGreaterThan(300);

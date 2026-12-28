@@ -312,7 +312,8 @@ test('a tree does not hide a Kept that is about to strike', async ({ page }) => 
         const py = y + 1.5 * Math.sin(yaw);
         const a = window.__game.sim.area;
         const h = (x: number, y: number) => a.height[Math.floor(y) * a.w + Math.floor(x)];
-        if (h(px, py) !== h(x, y)) return null;
+        // Nobody can stand inside another tree, and from in there they would not see the Kept.
+        if (h(px, py) !== h(x, y) || a.nodes.some((n) => Math.hypot(n.x - px, n.y - py) < 0.4)) return null;
         window.pose(px, py, turn);
         window.enemy(1.5, 0, 'circle');
         const before = window.look(true, 'kept');

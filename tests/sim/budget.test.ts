@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { Signs } from '../../src/audio/signs.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
@@ -78,6 +80,53 @@ it('keeps simulation time per tick inside the budget in a full raid', () => {
   // Otherwise this measured seven bystanders.
   expect(fighting).toBeGreaterThan(RUNS * TICKS * 0.25);
   expect(searches).toBeGreaterThan(RUNS * 1000);
+});
+
+/** Drawing asks at up to 60 frames a second and the signs once a tick. All of that together may take this part of the time for a tick. */
+const SIGHT_SHARE = 0.1;
+
+it.each(['wood', 'base', 'Pinewood'])('finds out who of a full raid can be seen in a small part of the time for a tick, in a %s', (where) => {
+  const sim = newGame({ seed: 5, peaceful: true, area: where === 'Pinewood' ? 'island' : 'test' });
+  const s = sim.state;
+  let far = 13;
+  if (where !== 'base') {
+    // The thickest part of it, because a blocked view takes the longest.
+    const pines = sim.area.nodes.filter((n) => n.kind === 'pine');
+    const thick = (n: (typeof pines)[number]) => pines.filter((o) => Math.hypot(o.x - n.x, o.y - n.y) < 10).length;
+    const middle = pines.reduce((a, b) => (thick(b) > thick(a) ? b : a));
+    Object.assign(s.player, { x: middle.x + 0.7, y: middle.y + 0.7 });
+  } else {
+    // Its ring of walls lies between the player and everyone.
+    expect(camp(bare(sim), 23, 14).length).toBeGreaterThanOrEqual(60);
+    Object.assign(s.player, { x: 22.5, y: 13.5 });
+    far = 9;
+  }
+  // Noon, because at night the distance alone answers for most of them.
+  s.tick = 150 * 30;
+  for (const type of RAID) spawnKept(sim, type, 0, 0);
+  const times = new Array<number>(TICKS).fill(Infinity);
+  let hidden = 0;
+  for (let run = 0; run < RUNS; run++) {
+    const signs = new Signs();
+    for (let i = 0; i < TICKS; i++) {
+      s.kept.forEach((k, n) => {
+        const a = n * 0.9 + i * 0.01;
+        Object.assign(k, { prevX: k.x, prevY: k.y, x: s.player.x + Math.cos(a) * far, y: s.player.y + Math.sin(a) * far });
+      });
+      const t = performance.now();
+      signs.step(sim, () => {});
+      for (let frame = 0; frame < 2; frame++) for (const k of s.kept) if (!sees(sim, k)) hidden++;
+      times[i] = Math.min(times[i]!, performance.now() - t);
+    }
+  }
+  times.sort((a, b) => a - b);
+  const mean = times.reduce((a, b) => a + b, 0) / TICKS;
+  const p99 = times[Math.floor(TICKS * 0.99)]!;
+  const share = hidden / (RUNS * TICKS * 2 * RAID.length);
+  console.log(`sight in a ${where}: mean ${mean.toFixed(3)} ms, p99 ${p99.toFixed(3)} ms a tick for ${RAID.length}, ${(share * 100).toFixed(0)}% of them hidden`);
+  expect(share).toBeGreaterThan(0.3);
+  expect(mean).toBeLessThan(budgets.simTickMeanMs * SIGHT_SHARE);
+  expect(p99).toBeLessThan(budgets.simTickP99Ms * SIGHT_SHARE);
 });
 
 /** The middle of each base, and how far west of that the raid begins: on the island a fallen tree lies farther west. */

@@ -30,7 +30,9 @@ export class Banner {
     }
   }
 
-  update(sim: Sim, dt: number): void {
+  /** Returns whether a name has just come up, which marks have to make room for. */
+  update(sim: Sim, dt: number): boolean {
+    let up = false;
     if (this.on) {
       this.t += dt;
       if (this.t >= STAYS) this.on = false;
@@ -42,10 +44,11 @@ export class Banner {
       this.root.children[0]!.textContent = note;
       this.root.children[1]!.textContent = name;
       this.t = 0;
-      this.on = true;
+      this.on = up = true;
     }
     this.root.hidden = !this.on;
     if (this.on) this.root.style.opacity = Math.min(1, (this.t + 0.05) / FADE, (STAYS - this.t) / FADE).toFixed(2);
+    return up;
   }
 
   clear(): void {

@@ -2,7 +2,8 @@ import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, 
 import { BEACON } from '../data/beacon.ts';
 import { heightAt, type Area, type Place } from '../sim/world/area.ts';
 import { toPlace } from '../sim/world/island.ts';
-import { isBuilt, landmarkGeometry, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
+import type { Bulk } from './cover.ts';
+import { isBuilt, LANDMARK_BLOCK, landmarkGeometry, landmarkModel, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
 import { castPart } from './voxel.ts';
 
 /** How brightly the beacon shines at a moment, 0 to 1. It swells and fades rather than switching. */
@@ -116,6 +117,13 @@ export class LandmarksView {
       h.quaternion.copy(camera.quaternion);
       h.position.set(0, MAST_LAMPS[i]!, 0).addScaledVector(ahead, -GLOW_FORWARD);
     });
+  }
+
+  /** What stands near a point and could cover somebody there. */
+  tall(x: number, y: number, within: number): Bulk[] {
+    if (!this.area) return [];
+    return this.area.places.filter((p) => this.shown.has(p.id) && toPlace(p, x, y) < within)
+      .map((p) => ({ x: p.x - p.half.x, y: this.shown.get(p.id)!.position.y, z: p.y - p.half.y, block: LANDMARK_BLOCK, vox: landmarkModel(p.id).vox }));
   }
 
   /** The meshes that are up now, by place. For tests. */

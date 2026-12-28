@@ -38,7 +38,8 @@ const MODES: Record<KeptMode, Mode> = {
     // Well outside the ring it is out of the picture, so nobody is really staring at it there.
     if (!s.watched || off > AI.watchSlack) {
       // One that was waiting to change its lookout must not wait when the player walks away.
-      if (off > 0) k.plan = Math.min(k.plan, AI.replan);
+      // Nor one that has lost sight of them: it is there to stare, and behind a trunk nobody would know that it does.
+      if (off > 0 || !s.see) k.plan = Math.min(k.plan, AI.replan);
       let going = isLookout(p, k.route.at(-1));
       if (!going && k.plan <= 0 && planLookout(sim, k)) {
         going = true;
@@ -50,7 +51,8 @@ const MODES: Record<KeptMode, Mode> = {
         else {
           still(k);
           k.route = [];
-          k.plan = Math.max(k.plan, AI.replan);
+          if (s.see) k.plan = Math.max(k.plan, AI.replan);
+          else if (k.plan <= 0) k.plan = AI.replan;
         }
       }
     } else still(k);

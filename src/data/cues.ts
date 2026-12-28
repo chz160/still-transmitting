@@ -1,0 +1,129 @@
+import type { SimEvent } from '../sim/types.ts';
+import type { NodeKind } from './nodes.ts';
+
+/** What the player sees of others, and what they get instead when they do not. Times are seconds, distances metres. */
+
+export const SIGHT = {
+  /**
+   * Somebody is hidden only if something covers all of them: both shoulders, this far to each side of the middle, also for a player who
+   * leans over a little. One thin trunk far away hides nobody, a trunk that the player stands behind does.
+   */
+  shoulder: 0.3,
+  lean: 0.15,
+  /** The picture keeps showing someone for this long after they went out of sight, or they would flicker behind every trunk that they pass. */
+  linger: 0.3,
+  /** Then they fade. Coming into sight is quicker, because it may matter at once. */
+  fadeOut: 0.3,
+  fadeIn: 0.14,
+  /** Whoever was hit shows a health bar for this long, and trees open in front of them so that there is somebody under the bar. */
+  struck: 4,
+};
+
+/**
+ * A dark shape, shown for a moment at the place of someone whom only the dark or fog hides. It is kept for the two moments that decide a
+ * night: one that has watched long enough and comes for the player, and one that calls others.
+ */
+export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
+
+/** Three looks, from the least to the most urgent. They differ in size and shape, not only in colour. */
+export const MARKS = {
+  /** Somebody is there. */
+  sign: { ms: 1000, size: 24 },
+  /** Something happened there. */
+  call: { ms: 900, size: 32 },
+  /** A blow or a charge is coming from there. */
+  threat: { ms: 900, size: 38 },
+} as const;
+export type MarkLook = keyof typeof MARKS;
+
+/** Of more marks than this the least urgent goes, then the oldest. */
+export const MOST_MARKS = 5;
+
+/**
+ * How each sound is shown, so that the game can be played on mute. `mark`: it comes from a place, and gets this mark at the edge of the
+ * screen when its source cannot be seen. With `far`, also when it can but is some way off, because it matters. That does not go for what the player does. `told`: it has no direction,
+ * and this is what says the same. A sound that is missing here does not compile.
+ */
+export const SOUND_CUES = {
+  step: { mark: 'call' },
+  splash: { mark: 'call' },
+  swing: { mark: 'call' },
+  chop: { mark: 'call' },
+  mine: { mark: 'call' },
+  crack: { mark: 'call', far: true },
+  thud: { mark: 'call', far: true },
+  rustle: { mark: 'call' },
+  open: { mark: 'call' },
+  pickup: { mark: 'call' },
+  hit: { mark: 'call' },
+  hurt: { mark: 'call' },
+  dodge: { mark: 'call' },
+  shoot: { mark: 'call' },
+  windup: { mark: 'threat', far: true },
+  heave: { mark: 'threat', far: true },
+  gasp: { mark: 'threat', far: true },
+  charge: { mark: 'threat' },
+  slam: { mark: 'threat' },
+  call: { mark: 'call', far: true },
+  prick: { mark: 'call', far: true },
+  radio: { mark: 'call', far: true },
+  lost: { mark: 'call', far: true },
+  scrape: { mark: 'call' },
+  brush: { mark: 'sign' },
+  tread: { mark: 'sign' },
+  murmur: { mark: 'sign' },
+  eat: { told: 'the item leaves the hand and its meter fills' },
+  warn: { told: 'a message and a label on the need' },
+  fizzle: { told: 'a message, and it gets darker' },
+  tap: { told: 'the button changes' },
+  defeat: { told: 'the fall and a page' },
+} as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string }>;
+export type SoundName = keyof typeof SOUND_CUES;
+
+export const HEARING = {
+  /** Nothing is heard from farther away. */
+  earshot: 24,
+  /** What the player does (`OWN_EVENTS`) happens within this distance and needs no mark, even if it is dark there. */
+  own: 5,
+  /** A sound that matters is marked beyond this distance even if its source can be seen. */
+  far: 5,
+};
+
+/**
+ * What the player does themselves. Everything else that happens is somebody else's doing, and is marked at any distance if it cannot be seen,
+ * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.
+ */
+export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'worked',
+]);
+
+export type SignName = 'brush' | 'tread' | 'murmur';
+
+/** The small sounds that give away someone who is near and cannot be seen. `every`: seconds until the same one is heard again. */
+export const SIGNS: Record<SignName, { within: number; every: number }> = {
+  /** Leaves move where it goes. */
+  brush: { within: 14, every: 2.5 },
+  /** Feet on open ground. */
+  tread: { within: 11, every: 3 },
+  /** It stands still: a breath of static. */
+  murmur: { within: 11, every: 7 },
+};
+export const SIGN = {
+  /** Someone who is hidden for less than this, by a trunk that they pass, is not announced. */
+  after: 0.4,
+  /** At least this long between two signs, whoever makes them, so that a group does not fill the screen. */
+  apart: 0.6,
+  /** Slower than this counts as standing, in m/s. */
+  moves: 0.6,
+  /** For how long after it touched a plant the sound is that of leaves. */
+  leaves: 0.5,
+};
+
+/** How near the middle of a plant somebody brushes against it. Only what has leaves to move is here. */
+export const BRUSHES: Partial<Record<NodeKind, number>> = { pine: 1, birch: 0.95, paleTree: 0.95, bush: 0.8, fern: 0.75, reeds: 0.75, herb: 0.55 };
+
+/** How a plant moves then: how far it leans in radians, for how long, and how often it goes to and fro. Trees move less and slower. */
+export const SWAY = {
+  tree: { lean: 0.055, time: 1.1, beats: 3 },
+  plant: { lean: 0.3, time: 0.9, beats: 3 },
+};

@@ -19,6 +19,10 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
   puts the materials in and repairs. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
   keep them out, and walls stop feet, sight, blows and arrows.
+- Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
+  a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
+  dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
+  covers on the screen has its mark. By day a Watcher at its post can be seen nearly all the time, also in the thick of the Pinewood.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
 **In the simulation and tested, but out of a player's reach:** what needs hide or meat (until #26). At night Breakers leave alone what stands in the light of a
@@ -32,7 +36,8 @@ Sleep and saves (#15), the automated player (#16).
   Emulated numbers say nothing about a phone.
 - There are no saves until #15. State fields may change shape without a migration until then, and not after
   (`docs/DECISIONS.md`).
-- Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`.
+- Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
+  a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
@@ -47,7 +52,11 @@ Sleep and saves (#15), the automated player (#16).
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
 - The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
-- Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
+- Nobody has listened to the new sounds yet: the warning of a low need, a torch going out, and the three of hidden Kept: a tread, leaves that are
+  brushed, and a murmur of static. Can they be told apart on the phone's speaker, and can one hear which side they come from?
+- The marks at the edge of the screen: is it clear without an explanation what the pale drop, the larger one and the red one with the exclamation
+  mark mean? Are there too many, and do they ever get in the way of the thumbs?
+- Kept that hide behind trees or in the dark: is that tense, or does it feel unfair? Did one ever hit you without a warning that you noticed?
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
   makes every offered blow land (#62). A player who stands still and does that while cold loses every time. Is a first fight still dangerous
   enough, and is being cold too hard on it?
