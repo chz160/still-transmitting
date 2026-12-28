@@ -13,6 +13,7 @@ import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { arrive } from '../../src/sim/systems/keptArrive.ts';
 import { canHit, offRing } from '../../src/sim/systems/keptMove.ts';
+import { dismantle } from '../../src/sim/systems/build.ts';
 import { inSight, sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure, seesPlace } from '../../src/sim/systems/structures.ts';
 import { G } from '../../src/sim/world/area.ts';
@@ -204,10 +205,37 @@ describe('what is built', () => {
     expect(sees(sim, k)).toBe(false);
     hurtStructure(sim, wall, 999);
     expect(sees(sim, k)).toBe(true);
+    // Taken down by hand. Until it is gone it is a wall like any other.
+    const other = raise(sim, 'wall', x, y);
+    expect(sees(sim, k)).toBe(false);
+    dismantle(sim, other.id);
+    expect(sees(sim, k)).toBe(true);
     raise(sim, 'gate', x, y);
     expect(sees(sim, k)).toBe(false);
     stand(sim, x + 0.2, y + 0.5);
     expect(sees(sim, k)).toBe(true);
+  });
+
+  it('gives light only once it is finished, and none after it was taken down', () => {
+    for (const kind of ['campfire', 'standingTorch'] as const) {
+      const sim = field(MIDNIGHT);
+      const at = { x: x + 1.5, y: y + 0.5 };
+      const lit = () => {
+        stand(sim, x - 7, y + 0.5);
+        return [sim.lamps.length, sees(sim, at)];
+      };
+      const dark = lit();
+      expect(dark, kind).toEqual([0, false]);
+      const s = mark(sim, kind, x, y);
+      expect(lit(), `${kind}, marked out`).toEqual(dark);
+      fill(sim, s, 1);
+      expect(lit(), `${kind}, begun`).toEqual(dark);
+      fill(sim, s);
+      expect(lit(), kind).toEqual([1, true]);
+      stand(sim, x - 1, y + 0.5);
+      dismantle(sim, s.id);
+      expect(lit(), `${kind}, taken down`).toEqual(dark);
+    }
   });
 
   it('is closed where two walls touch only at a corner', () => {

@@ -647,6 +647,116 @@ test('waking to an attack: it is said, and a mark at the edge points at them, al
   await expect(page.locator('.cues i')).toHaveCount(1);
 });
 
+/** With a storage box in reach. */
+async function withBox(page: Page): Promise<void> {
+  await start(page);
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    sim.state.kept = [];
+    sim.state.structures = [{ id: sim.state.nextId++, kind: 'storage', area: 'test', x: 21, y: 33, rot: 0, put: {}, done: true, hp: 60, solid: true, box: [{ item: 'rope', n: 2 }] }];
+    sim.base.refresh();
+    window.__frames(3);
+  });
+  await page.locator('[data-b=action]').tap();
+  await frames(page, 15);
+  await expect(page.locator('.menu.chest')).toBeVisible();
+}
+
+test('what was moved in a box is safe when the box is closed, when the page goes away, and after a minute', async ({ page }) => {
+  await withBox(page);
+  const moved = () => state(page).then((s) => JSON.parse(s) as { player: { pack: unknown }; structures: unknown });
+  const saved = async () => {
+    const { player, structures } = JSON.parse((await latest(page))!.text) as Awaited<ReturnType<typeof moved>>;
+    return { pack: player.pack, structures };
+  };
+  const now = async () => {
+    const { player, structures } = await moved();
+    return { pack: player.pack, structures };
+  };
+  await page.locator('[data-side=bag] [data-item=wood]').tap();
+  const first = await now();
+  expect(JSON.stringify(first.structures)).toContain('"wood"');
+  await page.locator('.menu [data-do=close]').tap();
+  await expect.poll(saved).toEqual(first);
+
+  await page.locator('[data-b=action]').tap();
+  await frames(page, 15);
+  await page.locator('[data-side=box] [data-item=rope]').tap();
+  const second = await now();
+  await frames(page, 62, 1000);
+  await expect(page.locator('.menu.chest')).toBeVisible();
+  await expect.poll(saved).toEqual(second);
+
+  await page.locator('[data-side=box] [data-item=wood]').tap();
+  await hide(page);
+  const before = await state(page);
+  expect(before).toContain('"box":[]');
+  await page.reload();
+  await expect(paused(page)).toBeVisible();
+  await expect(page.locator('.menu')).toHaveCount(0);
+  expect(await state(page)).toBe(before);
+});
+
+test('a shelter from the bag: marked out, built with the button, and slept in the same evening', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    sim.state.kept = [];
+    sim.state.structures = [];
+    // Level ground with nothing on it.
+    for (const n of sim.area.nodes) if (Math.hypot(n.x - 21, n.y - 33) < 8) sim.nodeChange('test', n.tile).back = 1e9;
+    sim.base.refresh();
+    sim.state.player.pack = [{ item: 'wood', n: 30 }, { item: 'leaves', n: 30 }, { item: 'fibre', n: 30 }, { item: 'rope', n: 5 }];
+    window.__frames(3);
+  });
+  await page.locator('[data-b=bag]').tap();
+  await page.locator('[data-tab=build]').tap();
+  await page.locator('[data-plan=shelter]').tap();
+  await frames(page, 25);
+  await page.locator('[data-b=place]').tap();
+  await frames(page, 25);
+  const action = page.locator('[data-b=action]');
+  await expect(action).toHaveAttribute('aria-label', /^Build/);
+  const box = (await action.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    for (let i = 0; i < 900 && !sim.state.structures[0]!.done; i++) window.__frames(1);
+  });
+  // The thumb that has built it does not lie down in it.
+  await frames(page, 60);
+  expect(await mode(page)).toBe('playing');
+  expect(await page.evaluate(() => window.__game.sim.state.structures.map((s) => [s.kind, s.done]))).toEqual([['shelter', true]]);
+  await page.mouse.up();
+  await frames(page, 3);
+  await expect(action).toHaveAttribute('aria-label', 'Sleep');
+  await action.tap();
+  await frames(page, 60);
+  await expect(page.getByRole('heading', { name: 'Day 3' })).toBeVisible();
+  const before = await state(page);
+  await page.reload();
+  await expect(paused(page)).toBeVisible();
+  expect(await state(page)).toBe(before);
+});
+
+test('a new game starts with nothing in hand to place', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => (window.__game.sim.state.kept = []));
+  await page.locator('[data-b=bag]').tap();
+  await page.locator('[data-tab=build]').tap();
+  await page.locator('[data-plan=wall]').tap();
+  await frames(page, 25);
+  await expect(page.locator('[data-b=place]')).toBeVisible();
+  await page.evaluate(() => window.__game.pause());
+  await button(page, 'New game').tap();
+  await button(page, 'Start over').tap();
+  await frames(page, 25);
+  expect(await mode(page)).toBe('playing');
+  await expect(page.locator('[data-b=place]')).toBeHidden();
+  await expect(page.locator('.tag')).toBeHidden();
+});
+
 test.describe('while the bag is open', () => {
   /** A bag with something made in it, on the page for crafting. */
   const make = async (page: Page) => {

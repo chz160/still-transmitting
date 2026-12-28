@@ -4,10 +4,12 @@ import type { Sim } from '../sim/sim.ts';
 import type { Command } from '../sim/types.ts';
 import { ItemsTab } from './bag.ts';
 import { CraftTab } from './craft.ts';
+import { BuildTab } from './blueprints.ts';
 import { make } from './hud.ts';
 import { icon, type IconName } from './icons.ts';
 import { onTap } from './input.ts';
 import { MapTab } from './map.ts';
+import type { Tool } from './placing.ts';
 
 /** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
 const SAID = 3000;
@@ -16,6 +18,8 @@ const SAID = 3000;
 export interface GameLink {
   send(commands: Command[]): void;
   close(): void;
+  /** Closes the menu and puts a tool in the player's hands. */
+  place(tool: Tool): void;
   sound(name: SoundName, rate?: number): void;
   /** Where the camera stands around the player, so that the map can be turned the same way. */
   yaw(): number;
@@ -32,6 +36,7 @@ export interface Shell {
   /** Takes back what was last said, because it is no longer the news. */
   unsay(): void;
   close(): void;
+  place(tool: Tool): void;
   sound(name: SoundName, rate?: number): void;
   yaw(): number;
 }
@@ -66,8 +71,7 @@ export class Menu implements Shell {
     </section>`);
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
-  /** Blueprints (#14) are one more entry. The buttons on the rail become a little lower to make room for it, but only a word as short as "Build" fits on one. */
-  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new MapTab(this)];
+  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new BuildTab(this), new MapTab(this)];
   private tab = this.tabs[0]!;
   private buttons: HTMLElement[];
   private line = this.root.querySelector<HTMLElement>('.caption')!;
@@ -149,6 +153,10 @@ export class Menu implements Shell {
 
   close(): void {
     this.game.close();
+  }
+
+  place(tool: Tool): void {
+    this.game.place(tool);
   }
 
   sound(name: SoundName, rate?: number): void {

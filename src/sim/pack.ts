@@ -96,6 +96,12 @@ export function fitsAfter(owner: { pack: Stack[] }, used: Partial<Record<ItemId,
   return stow({ pack }, item, n) === 0;
 }
 
+/** How many stacks would no longer fit if this one were gone: a satchel takes its room with it. Changes nothing. */
+export function excessWithout(owner: { pack: Stack[] }, gone: Stack): number {
+  const pack = owner.pack.filter((s) => s !== gone);
+  return Math.max(0, pack.length - packSize({ pack }));
+}
+
 /** Takes out whole stacks that are more than the pack holds: the last ones first, and key gear only if there is nothing else (index -1 is the last). */
 export function overflow(owner: { pack: Stack[] }): Stack[] {
   const out: Stack[] = [];

@@ -23,6 +23,8 @@ export type Command =
   | { type: 'place'; kind: StructureKind; x: number; y: number; rot: Turn }
   /** Takes a piece down, or a ghost away. */
   | { type: 'dismantle'; id: number }
+  /** Puts one material into a damaged piece. The screen of a box needs this, because the button opens the box. */
+  | { type: 'mend'; id: number }
   /** Moves a stack, or part of it, from the bag into a storage box, and back. Places count from 0. */
   | { type: 'stash'; id: number; from: number; n?: number }
   | { type: 'fetch'; id: number; from: number; n?: number };

@@ -1,0 +1,154 @@
+import { ITEMS } from '../data/items.ts';
+import { BOX, STRUCTURES } from '../data/structures.ts';
+import { vibrate } from '../platform/screen.ts';
+import { count, excessWithout, packSize } from '../sim/pack.ts';
+import type { Sim } from '../sim/sim.ts';
+import { repairNeeds } from '../sim/systems/build.ts';
+import { pieceById } from '../sim/systems/structures.ts';
+import type { Stack } from '../sim/types.ts';
+import { nudge } from './craft.ts';
+import { make } from './hud.ts';
+import { icon, itemIcon } from './icons.ts';
+import { onTap } from './input.ts';
+import { haveNeed, sayNeeds } from './materials.ts';
+import type { GameLink } from './menu.ts';
+import { picture } from './pictures.ts';
+
+type Side = 'bag' | 'box';
+const HINTS: Record<Side, string> = { bag: 'Tap to put in the box', box: 'Tap to take out' };
+const FULL: Record<Side, string> = { bag: 'Your bag is full', box: 'The box is full' };
+
+/** A box and the bag next to each other. One tap moves a stack to the other side. The game is paused while it is open. */
+export class BoxPage {
+  readonly root = make(`
+    <section class="menu chest" role="dialog" aria-label="Storage box">
+      <nav class="rail"><button data-do="mend" hidden></button><button data-do="close" class="close">${icon('close')}<span>Close</span></button></nav>
+      ${(['bag', 'box'] as const).map((side) => `<div class="hold ${side}" data-side="${side}"><header><i></i><h2>${side === 'bag' ? 'Your bag' : STRUCTURES.storage.name}</h2><b></b></header><p aria-live="polite"></p><div class="body"><div class="tiles"></div></div></div>`).join('')}
+    </section>`);
+  private sim!: Sim;
+  private id = 0;
+  private sides = Object.fromEntries((['bag', 'box'] as const).map((side) => [side, this.root.querySelector<HTMLElement>(`[data-side=${side}]`)!])) as Record<Side, HTMLElement>;
+  private mender = this.root.querySelector<HTMLElement>('[data-do=mend]')!;
+  /** The stacks that something was just put on, so that it can be found on the other side. */
+  private moved = new Set<Stack>();
+
+  constructor(private game: GameLink) {
+    this.sides.bag.querySelector('i')!.innerHTML = icon('bag');
+    onTap(this.root, (b) => {
+      if (b.dataset.do === 'close') this.game.close();
+      else if (b.dataset.do === 'mend') this.mend();
+      else if (b.dataset.tile) this.move(b.closest<HTMLElement>('[data-side]')!.dataset.side as Side, Number(b.dataset.tile), b);
+    });
+  }
+
+  /** Call once `root` is in the page. */
+  open(sim: Sim, id: number): void {
+    this.sim = sim;
+    this.id = id;
+    this.moved.clear();
+    const pic = this.sides.box.querySelector('i')!;
+    if (!pic.firstChild) pic.append(make(`<img src="${picture('storage')}" alt="">`));
+    for (const side of ['bag', 'box'] as const) this.tell(side, HINTS[side]);
+    this.update();
+  }
+
+  private stacks(side: Side): Stack[] {
+    return side === 'bag' ? this.sim.state.player.pack : pieceById(this.sim, this.id)?.box ?? [];
+  }
+
+  private room(side: Side): number {
+    return side === 'bag' ? packSize(this.sim.state.player) : BOX;
+  }
+
+  private update(): void {
+    for (const side of ['bag', 'box'] as const) {
+      const el = this.sides[side];
+      const stacks = this.stacks(side);
+      const size = Math.max(this.room(side), stacks.length);
+      const tiles = el.querySelector<HTMLElement>('.tiles')!;
+      // Four in a row are large enough for a thumb. A bag with a satchel then has too many rows for a small phone.
+      const across = size > 16 ? 5 : 4;
+      tiles.style.setProperty('--across', `${across}`);
+      tiles.style.setProperty('--rows', `${Math.ceil(size / across)}`);
+      tiles.innerHTML = stacks.map((s, i) => this.tile(side, s, i)).join('') + '<i class="tile"></i>'.repeat(size - stacks.length);
+      const full = stacks.length >= this.room(side);
+      el.classList.toggle('full', full);
+      el.querySelector('header b')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
+    }
+    const s = pieceById(this.sim, this.id);
+    const needs = s ? repairNeeds(s) : [];
+    const { pack } = this.sim.state.player;
+    this.mender.hidden = !needs.length;
+    if (!needs.length) return;
+    this.mender.innerHTML = `${icon('repair')}<span>Repair</span>${haveNeed(pack, needs)}`;
+    this.mender.setAttribute('aria-label', `Repair the box. You have ${sayNeeds(pack, needs)}`);
+    this.mender.classList.toggle('off', needs.every(({ item }) => !count(pack, item)));
+  }
+
+  private tile(side: Side, s: Stack, i: number): string {
+    const { name, stack, tool } = ITEMS[s.item];
+    const held = side === 'bag' && this.sim.state.player.weapon === s.item;
+    const left = s.wear !== undefined && tool?.burns ? s.wear / tool.burns : null;
+    return `<button class="tile${this.moved.has(s) ? ' fresh' : ''}" data-tile="${i}" data-item="${s.item}" aria-label="${[name, stack > 1 && s.n, held && 'in your hand'].filter(Boolean).join(', ')}">
+      ${itemIcon(s.item)}${held ? `<span>${icon('hand')}</span>` : ''}${stack > 1 ? `<b>${s.n}</b>` : ''}${left === null ? '' : `<u style="--left:${left.toFixed(3)}"></u>`}</button>`;
+  }
+
+  private tell(side: Side, text: string, how: 'said' | 'why' | '' = ''): void {
+    const line = this.sides[side].querySelector('p')!;
+    line.textContent = text;
+    line.className = how;
+  }
+
+  private move(from: Side, i: number, button: HTMLElement): void {
+    const s = this.stacks(from)[i];
+    if (!s) return;
+    const to: Side = from === 'bag' ? 'box' : 'bag';
+    // What does not fit without the satchel would lie on the ground behind this page. The player should choose what goes into the box instead.
+    const excess = from === 'bag' && this.stacks('box').length < BOX ? excessWithout(this.sim.state.player, s) : 0;
+    if (excess) {
+      this.tell('box', HINTS.box);
+      this.tell('bag', `${excess} would fall out without it`, 'why');
+      return this.refuse(button);
+    }
+    // Read before it goes: the sim empties the stack.
+    const { item, n } = s;
+    const before = count(this.stacks(from), item);
+    const had = new Map(this.stacks(to).map((o) => [o, o.n]));
+    this.game.send([{ type: from === 'bag' ? 'stash' : 'fetch', id: this.id, from: i }]);
+    const gone = before - count(this.stacks(from), item);
+    this.tell(from, HINTS[from]);
+    if (!gone) {
+      this.tell(to, FULL[to], 'why');
+      this.refuse(button);
+      return;
+    }
+    const what = `${gone > 1 ? `${gone} ` : ''}${ITEMS[item].name.toLowerCase()}`;
+    this.tell(to, gone < n ? `Full. Only ${what} fitted` : `${to === 'box' ? 'Put in' : 'Took'} ${what}`, gone < n ? 'why' : 'said');
+    this.moved = new Set(this.stacks(to).filter((o) => had.get(o) !== o.n));
+    this.game.sound(to === 'box' ? 'rustle' : 'pickup');
+    vibrate(8);
+    this.update();
+  }
+
+  /** One material at a time, like the button outside. The sim makes the sound. */
+  private mend(): void {
+    const s = pieceById(this.sim, this.id);
+    if (!s) return;
+    const was = s.hp;
+    const need = repairNeeds(s)[0]!;
+    this.game.send([{ type: 'mend', id: this.id }]);
+    if (s.hp === was) {
+      this.tell('box', `You need ${ITEMS[need.item].name.toLowerCase()}`, 'why');
+      return this.refuse(this.mender);
+    }
+    this.moved.clear();
+    this.tell('box', repairNeeds(s).length ? 'Repaired a little' : 'As good as new', 'said');
+    this.update();
+  }
+
+  private refuse(el: HTMLElement): void {
+    nudge(el, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
+    this.game.sound('tap', 0.55);
+    vibrate(25);
+  }
+}
