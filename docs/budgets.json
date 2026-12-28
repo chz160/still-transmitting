@@ -5,6 +5,7 @@
   "textureBytes": 75497472,
   "simTickMeanMs": 4,
   "simTickP99Ms": 12,
+  "searchGarbageBytes": 153600,
   "saveBytes": 409600,
   "saveMs": 5,
   "buildMapMs": 800,

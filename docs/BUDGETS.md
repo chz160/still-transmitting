@@ -8,7 +8,8 @@
 | Draw calls per frame | 180 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
-| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base among animals on both maps, and real raids at night on the island |
+| Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base among animals on both maps, real raids at night on the island, and nights with four and seven Kept who shun the fires |
+| Garbage of a search for a way | 150 KB in the mean | `tests/sim/budget.test.ts`, the same nights |
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
@@ -52,6 +53,10 @@ Pinewood the longest tick took 1.7 ms with the walls shut, 2.2 ms broken open, a
 
 **A real raid at night**, seven Kept against a base with six fires, 14 animals around it and somebody who fights or runs, takes 0.07 to 0.09 ms a tick in the mean on the test machine and 0.5 to 0.9 ms at
 the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls and 101,000 triangles from the player's place, with all 14 animals in the picture (`tests/e2e/attention.spec.ts`).
+
+**A night with fires.** Kept who are not on a raid go round firelight, so each search asks for every tile whether it is lit, and a whole group may search in the same tick. Four and seven of them
+around a base with three fires take 0.13 and 0.17 ms a tick in the mean on the test machine. The longest tick takes 3.7 and 7.6 ms (7.5 and 15.6 ms before the fires were worked out once for each search). A search leaves
+about 50 KB of garbage in the mean (380 to 510 KB before). How busy the machine is hardly changes the garbage, so it has the closer limit: whatever is made anew for every tile shows there first.
 
 **The two times** are the shortest of several tries on the test machine, and the limits leave a few times that, because CI is slow and busy. They catch
 something that got much slower. They say nothing about a phone.
