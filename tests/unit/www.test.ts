@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { expect, it } from 'vitest';
-import www, { LAST_WORKER } from '../../worker/www.ts';
+import www from '../../worker/www.ts';
 
 const ask = (url: string, headers = {}) => www.fetch(new Request(url, { headers }));
 
@@ -22,13 +22,13 @@ it('gives a browser that kept the game a worker that goes away with its files, a
   const answer = ask('https://still-transmitting.com/sw.js', { 'service-worker': 'script' });
   expect(answer.status).toBe(200);
   expect(answer.headers.get('content-type')).toContain('javascript');
-  expect(await answer.text()).toBe(LAST_WORKER);
+  const script = await answer.text();
 
   const on: Record<string, (e: object) => void> = {};
   const done: string[] = [];
   const kept = ['still-transmitting/1', 'something else', 'still-transmitting/2'];
   const self = { addEventListener: (type: string, f: (e: object) => void) => (on[type] = f), skipWaiting: () => done.push('at once'), registration: { unregister: () => done.push('gone') } };
-  runInNewContext(LAST_WORKER, { self, caches: { keys: () => kept, delete: (name: string) => done.push(name) } });
+  runInNewContext(script, { self, caches: { keys: () => kept, delete: (name: string) => done.push(name) } });
   expect(Object.keys(on)).toEqual(['install', 'activate']);
   on['install']!({});
   let end: unknown;

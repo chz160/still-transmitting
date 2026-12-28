@@ -1,12 +1,12 @@
 /** Sends every other address of the game to stilltransmitting.com. A Worker of its own, so that the game's Worker knows nothing about it. */
-export const HOME = 'stilltransmitting.com';
+const HOME = 'stilltransmitting.com';
 
 /**
  * still-transmitting.com was the game itself for some hours on 28 December 2026. A browser that was there keeps the game to play offline, and would go on
  * showing that copy for good: it asks for a new service worker, but takes none from a redirect. So it gets one that clears itself away. The next visit then
  * comes here. It does not reload the open page, and leaves the saved game alone.
  */
-export const LAST_WORKER = `self.addEventListener('install', () => self.skipWaiting());
+const LAST_WORKER = `self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(leave()));
 async function leave() {
   const names = await caches.keys();
