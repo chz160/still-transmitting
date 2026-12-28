@@ -2,7 +2,7 @@ import { expect as base, test, type Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
 import type { NodeKind } from '../../src/data/nodes.ts';
 import type { Animal, Kept } from '../../src/sim/types.ts';
-import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { compare, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 // Drawing in software can take seconds a frame on CI. Nothing here waits for real time: every frame is asked for.
 const expect = base.configure({ timeout: 60_000 });
@@ -14,7 +14,7 @@ interface Inside {
   react(events: object[]): void;
   sound: { log: string[] };
   engine: {
-    marker: { group: { visible: boolean }; line: { visible: boolean }; brackets: { visible: boolean } };
+    marker: { group: { visible: boolean }; line: { visible: boolean }; brackets: { visible: boolean; position: { x: number; z: number } } };
     player: { group: { visible: boolean } };
     particles: { mesh: { visible: boolean; removeFromParent(): void }; bits: object[] };
     actors: { visible: boolean };
@@ -314,6 +314,41 @@ test('at a pool with a bow in hand the button draws water, and shoots when the p
     window.__tick(3);
   });
   expect(await face(page)).toMatchObject({ verb: 'attack', off: false });
+});
+
+// The small map has no such corner.
+test.describe('on the island', () => {
+  test.use(ON_ISLAND);
+  test('in the corner of a pool the marker stays on one bank while the facing trembles, and goes to the other when the player turns', async ({ page }) => {
+    await start(page);
+    const seen = await page.evaluate(() => {
+      const { sim, engine } = window.__game;
+      const a = sim.area;
+      const p = sim.state.player;
+      // Where the marker is can be read without a picture.
+      engine.renderer.render = () => {};
+      sim.state.nodes = { [a.id]: Object.fromEntries(a.nodes.map((n) => [n.tile, { back: 1e9 }])) };
+      const step = (i: number, o: number) => Math.abs(a.height[i + o]! - a.height[i]!) < 2;
+      // Dry ground with water beside it on two sides that meet.
+      const [i, dx, dy] = [...a.fresh.keys()].flatMap((i) => [[i, 1, 1], [i, 1, -1], [i, -1, 1], [i, -1, -1]] as const)
+        .find(([i, dx, dy]) => !a.fresh[i] && a.fresh[i + dx] && a.fresh[i + dy * a.w] && step(i, dx) && step(i, dy * a.w)) ?? [-1, 0, 0];
+      if (i < 0) throw new Error('no corner');
+      const [x, y] = [(i % a.w) + 0.5, Math.floor(i / a.w) + 0.5];
+      Object.assign(p, { x, y, prevX: x, prevY: y, act: null, aim: null, facing: Math.atan2(dy, dx) });
+      window.__in.engine.focus.set(x, a.height[i]! / 2 + 0.7, y);
+      const { position } = window.__in.engine.marker.brackets;
+      const look = (off: number) => {
+        p.facing = Math.atan2(dy, dx) + off;
+        window.__still(1);
+        return `${position.x.toFixed(1)}, ${position.z.toFixed(1)}`;
+      };
+      look(0);
+      return { trembling: Array.from({ length: 12 }, (_, k) => look(k % 2 ? 0.05 : -0.05)), turned: [look(-0.4), look(0.4)] };
+    });
+    expect(new Set(seen.trembling).size).toBe(1);
+    expect(seen.turned[0]).not.toBe(seen.turned[1]);
+    expect(seen.turned).toContain(seen.trembling[0]);
+  });
 });
 
 test('an enemy stands in red brackets, also behind the player', async ({ page }) => {

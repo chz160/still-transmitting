@@ -208,6 +208,31 @@ describe('what they notice', () => {
     expect(at(() => ({ move: { x: 0.8, y: 0 } })).mode).not.toBe('feed');
   });
 
+  it('loses its nerve if somebody goes on moving about in its sight, though they come no nearer', () => {
+    const lasts = (kind: 'crab' | 'hare' | 'deer', far: number) => {
+      const sim = field();
+      const an = put(sim, kind, far, 0, Math.PI);
+      const { x, y } = sim.state.player;
+      expect(far).toBeGreaterThan(ANIMALS[kind].bolt);
+      expect(far).toBeLessThan(ANIMALS[kind].wary.walk);
+      let t = 0;
+      let alert = Infinity;
+      for (; t < 10 && an.mode !== 'flee'; t += 1 / 30) {
+        // On the spot, so that the distance has nothing to do with it.
+        run(sim, 1 / 30, { move: { x: 0, y: Math.floor(t * 4) % 2 ? 0.8 : -0.8 } });
+        Object.assign(sim.state.player, { x, y });
+        if (an.mode === 'alert') alert = Math.min(alert, t);
+      }
+      expect(an.fright).toBe('player');
+      return t - alert;
+    };
+    for (const [kind, far] of [['crab', 2.5], ['hare', 6], ['deer', 8]] as const) {
+      const t = lasts(kind, far);
+      expect(t, kind).toBeGreaterThan(ANIMALS[kind].nerve - 0.1);
+      expect(t, kind).toBeLessThan(ANIMALS[kind].nerve + 3 * ANIMAL_AI.look);
+    }
+  });
+
   it('hares and deer outrun the player, a crab does not', () => {
     for (const [kind, gets] of [['hare', true], ['deer', true], ['crab', false]] as const) {
       const sim = field();
