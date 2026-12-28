@@ -144,9 +144,14 @@ export class ItemsTab implements Tab {
       case 'drop': {
         // Read before it goes: the sim empties the stack.
         const { n } = s;
+        const before = p.pack.length;
+        // Not on to the next stack of the same: the button is still under the thumb, and a double tap would drop that too.
+        this.chosen = null;
         // Dropping takes from the end of the bag, so the chosen one goes there first. Two torches need not have burned equally long.
         shell.send({ type: 'move', from: p.pack.indexOf(s), to: p.pack.length }, { type: 'drop', item: s.item, count: n });
-        shell.say(`Dropped ${n > 1 ? `${n} ` : ''}${name.toLowerCase()}`);
+        // Without a satchel there is less room, and what does not fit goes too.
+        const more = before - 1 - p.pack.length;
+        shell.say(`Dropped ${n > 1 ? `${n} ` : ''}${name.toLowerCase()}${more ? `, ${more} fell out` : ''}`);
         break;
       }
     }

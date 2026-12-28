@@ -60,9 +60,17 @@ export class CraftTab implements Tab {
   open(): void {
     this.refused = false;
     this.sort();
-    this.scroller.scrollTop = 0;
     this.update();
+    this.showChosen();
     this.mark();
+  }
+
+  /** From the top, unless the chosen recipe is further down: the panel tells about it, so it must be seen in the list too. */
+  private showChosen(): void {
+    this.scroller.scrollTop = 0;
+    const box = this.scroller.getBoundingClientRect();
+    const r = this.rows.get(this.chosen!)!.getBoundingClientRect();
+    if (r.bottom > box.bottom) this.scroller.scrollTop = (r.top + r.bottom - box.top - box.bottom) / 2;
   }
 
   reset(): void {
@@ -156,11 +164,16 @@ export class CraftTab implements Tab {
     return `=${recipeList(this.shell.sim).filter((r) => r.ready).map((r) => r.id)}`;
   }
 
-  /** The list keeps still while something is being made, and only then brings to the top what has become possible. */
-  release(): void {
+  /** Makes no more, although the finger may still be on the button. */
+  private stop(): void {
     clearTimeout(this.timer);
     this.timer = 0;
     this.button.classList.remove('down');
+  }
+
+  /** The list keeps still while something is being made, and only then brings to the top what has become possible. */
+  release(): void {
+    this.stop();
     const before = this.ready;
     this.ready = '';
     if (!before || before === this.canMake()) return;
@@ -174,6 +187,8 @@ export class CraftTab implements Tab {
 
   press(b: HTMLElement): void {
     const { shell } = this;
+    // The other thumb can tap while this one holds Make. What is held was meant for the recipe that was chosen then, never for the next one.
+    this.stop();
     if (b.dataset.do === 'make') {
       // Only a keyboard or a screen reader gets here.
       this.make();

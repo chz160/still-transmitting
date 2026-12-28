@@ -163,7 +163,11 @@ class Game {
     this.stop();
     this.pages.show('bag', this.menu.root);
     this.menu.open(this.sim);
-    this.forgetBack = onBack(() => this.resume());
+    this.forgetBack = onBack(() => {
+      this.resume();
+      // Not while another page lies over the bag.
+      return this.pages.name !== 'bag';
+    });
   }
 
   private shutBag(): void {

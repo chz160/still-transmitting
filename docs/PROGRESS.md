@@ -28,6 +28,7 @@ The other Kept (#17) are being built early because they depend on nothing else.
 
 ## To ask at the next playtest
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
+- The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
 - Nobody has listened to the new sounds yet: the warning of a low need, and a torch going out.
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
   makes every offered blow land (#62). Is a first fight still dangerous enough?

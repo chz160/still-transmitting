@@ -72,7 +72,8 @@ Small choices made without asking. Newest last.
 - **Eating from the bag closes it.** Eating takes a moment of play in which one can be hit, so it cannot happen while the game is paused. For a second
   helping there is the quick button. Everything else in the bag happens at once and leaves it open.
 - **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
-  unwinnable. The simulation would still allow it, for a satchel that is lost.
+  unwinnable. The simulation would still allow it, for a satchel that is lost. Afterwards nothing is chosen, so that a double tap costs one stack.
 - **The recipe list is sorted again only when Make is let go** and something else has become possible. The panel stays on the same recipe, so nothing
   moves under the thumb. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
+  A tap on anything else ends the hold: what is held was meant for the recipe that was chosen when it began.
 - **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.

@@ -151,6 +151,30 @@ test('dropping puts down the very stack that was chosen, and never key gear', as
   await expect(does(page, 'drop')).toHaveCount(0);
 });
 
+test('a double tap on Drop costs one stack, not the next one of the same as well', async ({ page }) => {
+  await start(page);
+  await carry(page, [['wood', 30], ['wood', 30]]);
+  await open(page);
+  await tile(page, 'wood').first().tap();
+  const b = (await does(page, 'drop').boundingBox())!;
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  expect((await player(page)).pack).toEqual([{ item: 'wood', n: 30 }]);
+  await expect(page.locator('.caption')).toHaveText('Dropped 30 wood');
+});
+
+test('dropping the satchel says that more fell out', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await start(page);
+  await page.evaluate(() => (document.body.style.cssText = 'letter-spacing: 0.06em; font-family: "DejaVu Sans"'));
+  await carry(page, [['satchel', 1], ...Array.from({ length: 19 }, (): Carried => ['wood', 30])]);
+  await open(page);
+  await tile(page, 'satchel').tap();
+  await does(page, 'drop').tap();
+  expect((await player(page)).pack).toHaveLength(14);
+  await expect(page.locator('.caption')).toHaveText('Dropped satchel, 5 fell out');
+  expect(await faults(page, { left: 0, right: 0, top: 0, bottom: 0 })).toEqual([]);
+});
+
 test('recipes: what can be made comes first, and each shows its materials and its station', async ({ page }) => {
   await start(page);
   await carry(page, [['fibre', 9], ['wood', 4], ['stone', 6], ['rope', 1], ['dirtyWater', 2]]);
@@ -203,12 +227,23 @@ test('making something answers at once: a sound, the new number, and the thing s
   await expect(tile(page, 'fibre')).not.toHaveClass(/fresh/);
 });
 
-/** A finger on the button until told otherwise. */
-async function press(page: Page, button: Locator): Promise<() => Promise<void>> {
-  const b = (await button.boundingBox())!;
+/** A finger on the button until told otherwise. With `other`, a second finger taps something else meanwhile. */
+async function press(page: Page, button: Locator): Promise<(() => Promise<void>) & { other(b: Locator): Promise<void> }> {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
-  return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).then(() => {});
+  const middle = async (l: Locator, id: number) => {
+    const b = (await l.boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2, id };
+  };
+  const touch = (type: 'touchStart' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const first = await middle(button, 1);
+  await touch('touchStart', [first]);
+  return Object.assign(() => touch('touchEnd', []).then(() => {}), {
+    other: async (b: Locator) => {
+      const second = await middle(b, 2);
+      await touch('touchStart', [first, second]);
+      await touch('touchEnd', [second]);
+    },
+  });
 }
 const ropes = async (page: Page) => count((await player(page)).pack, 'rope');
 
@@ -237,6 +272,42 @@ test('holding the button makes more until it is let go or something runs out, bu
   await page.waitForTimeout(1200);
   await end();
   expect(count((await player(page)).pack, 'club')).toBe(1);
+});
+
+test('another recipe tapped while the button is held is only chosen, and never made by the old press', async ({ page }) => {
+  await start(page);
+  await carry(page, [['fibre', 30], ['fibre', 30], ['wood', 30], ['stone', 30]]);
+  await open(page, 'craft');
+  const letGo = await press(page, does(page, 'make'));
+  await expect.poll(() => ropes(page)).toBeGreaterThanOrEqual(1);
+  await letGo.other(row(page, 'club'));
+  await expect(page.locator('.recipe h2')).toHaveText('Driftwood club');
+  const { pack } = await player(page);
+  await page.waitForTimeout(1200);
+  expect((await player(page)).pack).toEqual(pack);
+  await letGo();
+  expect((await player(page)).pack).toEqual(pack);
+  // The next press counts for the new one, and once.
+  await does(page, 'make').tap();
+  expect(count((await player(page)).pack, 'club')).toBe(1);
+});
+
+test('the list opens where the chosen recipe is', async ({ page }) => {
+  await start(page);
+  await open(page, 'craft');
+  const seen = (recipe: string) =>
+    row(page, recipe).evaluate((e) => {
+      const [r, box] = [e, e.closest('.scroll')!].map((x) => x.getBoundingClientRect());
+      return r!.top >= box!.top - 1 && r!.bottom <= box!.bottom + 1;
+    });
+  const first = (await order(page))[0]!;
+  const last = (await order(page)).at(-1)!;
+  expect(await seen(first)).toBe(true);
+  await row(page, last).tap();
+  await does(page, 'close').tap();
+  await open(page, 'craft');
+  await expect(row(page, last)).toHaveAttribute('aria-pressed', 'true');
+  expect(await seen(last)).toBe(true);
 });
 
 test('when it cannot be made it says why: materials, station, full bag', async ({ page }) => {
@@ -340,6 +411,36 @@ test.describe('interruptions while the bag is open', () => {
       await page.evaluate(() => (window as unknown as { __loss: { restoreContext(): void } }).__loss.restoreContext());
       await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
     });
+  });
+
+  test('the back gesture still counts after one that came while the phone was turned', async ({ page }) => {
+    // Escape is the desktop's back gesture: the browser gives it to the same watcher.
+    await start(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { CloseWatcher: new () => { onclose: unknown }; __open: Set<object> };
+      const Real = w.CloseWatcher;
+      w.__open = new Set();
+      w.CloseWatcher = class extends Real {
+        constructor() {
+          super();
+          w.__open.add(this);
+          (this as unknown as EventTarget).addEventListener('close', () => w.__open.delete(this));
+        }
+      };
+    });
+    const watchers = () => page.evaluate(() => (window as unknown as { __open: Set<object> }).__open.size);
+    await open(page);
+    expect(await watchers()).toBe(1);
+    await page.setViewportSize({ width: 412, height: 915 });
+    await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('Escape');
+      expect(await watchers()).toBe(1);
+    }
+    await page.setViewportSize({ width: 915, height: 412 });
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
   });
 
   test('the back gesture closes the bag, and where it leaves full screen first the game waits', async ({ page }) => {
