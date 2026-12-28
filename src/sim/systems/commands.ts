@@ -58,9 +58,10 @@ function run(sim: Sim, c: Command): void {
  */
 export function settle(sim: Sim): void {
   const p = sim.state.player;
+  // First, because what falls out of a bag that got smaller may be what the hand holds.
+  const extra = overflow(p);
+  if (extra.length) shed(sim, extra);
   if (p.weapon && !has(p.pack, p.weapon)) p.weapon = null;
   const held = p.act?.kind === 'attack' ? p.act.weapon : p.act?.kind === 'use' ? p.act.item : null;
   if (held && !has(p.pack, held)) p.act = null;
-  const extra = overflow(p);
-  if (extra.length) shed(sim, extra);
 }

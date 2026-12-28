@@ -1,11 +1,12 @@
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { KeptView, PlayerView, type ActorView } from '../../src/render/actors.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { PACK } from '../../src/data/tuning.ts';
 import { add } from '../../src/sim/pack.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import { spawnKept } from '../../src/sim/systems/kept.ts';
-import { idleInput, type Input } from '../../src/sim/types.ts';
+import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
+import { idleInput, type Input, type Kept, type KeptMode } from '../../src/sim/types.ts';
 
 /** How one person stood in one frame, read from the bones, because those are what is drawn. */
 interface Look {
@@ -199,5 +200,127 @@ describe('what the game does reaches the figures', () => {
     const fall = film(won, 1.5, { action: true });
     expect(fall.at(-1)!.mode).toBe('down');
     expect(fall.at(-1)!.kept!.root).toBeCloseTo(-1.5);
+  });
+});
+
+describe('one that is down', () => {
+  const fallen = (over: Partial<Kept>) => {
+    const sim = duel();
+    const k = Object.assign(sim.state.kept[0]!, { mode: 'down', t: 0, hp: 0, dead: false } as Partial<Kept>, over);
+    return { sim, k };
+  };
+  /** How far it leans back in each frame after it has fallen over for the first time. */
+  const onceDown = (shots: ReturnType<typeof film>) => {
+    const lean = shots.map((s) => s.kept!.root);
+    const first = lean.findIndex((x) => x < -1.49);
+    expect(first).toBeGreaterThan(0);
+    return lean.slice(first);
+  };
+
+  it('stays on its back when it dies there by itself', () => {
+    const { sim, k } = fallen({});
+    const after = onceDown(film(sim, PACK.downTime + 2));
+    expect(k.dead).toBe(true);
+    expect(Math.max(...after)).toBeLessThan(-1.49);
+  });
+
+  it('stays on its back when the player finishes it, also in the middle of its fall', () => {
+    for (const at of [0.2, 3]) {
+      const { sim, k } = fallen({});
+      let last = 0;
+      let rises = 0;
+      const shots = film(sim, at + 2, () => {
+        if (!k.dead && k.t > at) hurtKept(sim, k, 5, 1, 0);
+        return {};
+      });
+      expect(k.dead).toBe(true);
+      for (const s of shots) {
+        rises = Math.max(rises, s.kept!.root - last);
+        last = s.kept!.root;
+      }
+      expect(rises, `finished after ${at} s`).toBeLessThan(0.001);
+      expect(last).toBeCloseTo(-1.5);
+    }
+  });
+
+  it('is already lying when it comes into view later on', () => {
+    const { sim } = fallen({ t: 4 });
+    expect(film(sim, 0.1)[0]!.kept!.root).toBeCloseTo(-1.5);
+  });
+});
+
+describe('the types of Kept', () => {
+  const TYPES = ['watcher', 'caller', 'breaker', 'hollow'] as const;
+  interface Outline {
+    /** Height above the ground and half the width of what is drawn while standing. */
+    top: number;
+    wide: number;
+  }
+  function outline(type: (typeof TYPES)[number]): Outline {
+    const v = new KeptView(type, new MeshBasicMaterial());
+    const sim = peaceful();
+    const k = spawnKept(sim, type, 20, 20);
+    v.sync(k, sim, sim.area, 1, 1 / 60);
+    v.group.updateMatrixWorld(true);
+    const g = v.figure.mesh.geometry;
+    const pos = g.getAttribute('position');
+    const bone = g.getAttribute('skinIndex');
+    const p = new Vector3();
+    let top = 0;
+    let wide = 0;
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(v.figure.bones[bone.getX(i)]!.matrixWorld);
+      const y = p.y - v.group.position.y;
+      top = Math.max(top, y);
+      wide = Math.max(wide, Math.hypot(p.x - v.group.position.x, p.z - v.group.position.z));
+    }
+    return { top, wide };
+  }
+
+  it('differ in outline, not only in colour', () => {
+    const [watcher, caller, breaker, hollow] = TYPES.map(outline) as [Outline, Outline, Outline, Outline];
+    // The aerial stands well above anyone's head, and the Breaker is a size bigger.
+    expect(caller.top).toBeGreaterThan(watcher.top + 0.45);
+    expect(caller.top).toBeGreaterThan(breaker.top + 0.1);
+    expect(breaker.top).toBeGreaterThan(watcher.top * 1.08);
+    expect(breaker.wide).toBeGreaterThan(watcher.wide * 1.3);
+    expect(hollow.top).toBeLessThan(breaker.top);
+  });
+
+  it('move in ways of their own: the call, the drag, the feeling hand, and one that is down but alive', () => {
+    const pose = (type: (typeof TYPES)[number], mode: KeptMode, over: Partial<Kept> = {}, seconds = 1) => {
+      const v = new KeptView(type, new MeshBasicMaterial());
+      const sim = peaceful();
+      const k = Object.assign(spawnKept(sim, type, 20, 20), { mode, t: 1, ...over } as Partial<Kept>);
+      const seen: Look[] = [];
+      for (let i = 0; i < seconds * 60; i++) {
+        v.sync(k, sim, sim.area, 1, 1 / 60);
+        seen.push(look(v));
+      }
+      return seen;
+    };
+    const at = (l: Look[]) => l.at(-1)!;
+    expect(at(pose('caller', 'call')).armL).toBeLessThan(-2);
+    expect(at(pose('caller', 'lead')).armL).toBeGreaterThan(-1);
+    expect(at(pose('watcher', 'drag')).body).toBeGreaterThan(0.4);
+    expect(at(pose('watcher', 'drag')).armL).toBeLessThan(-0.8);
+    expect(at(pose('hollow', 'listen')).armL).toBeLessThan(-0.6);
+    const stirs = pose('watcher', 'down', { t: 2 }, 4).map((l) => l.body);
+    expect(spread(stirs)).toBeGreaterThan(0.3);
+    expect(spread(pose('watcher', 'down', { t: 2, dead: true }, 4).map((l) => l.body))).toBe(0);
+  });
+
+  it('show the slow blow of the Breaker for as long as it takes, both arms up and then down to the ground', () => {
+    const sim = peaceful();
+    const p = sim.state.player;
+    Object.assign(spawnKept(sim, 'breaker', p.x, p.y - 1.5), { mode: 'charge', until: 5, next: 'charge' } as Partial<Kept>);
+    const shots = film(sim, 2.4);
+    const raised = shots.filter((s) => s.mode === 'strike');
+    expect(raised.length / 60).toBeGreaterThan(0.75);
+    expect(Math.min(...raised.map((s) => s.kept!.armR))).toBeLessThan(-2.2);
+    expect(Math.min(...raised.map((s) => s.kept!.armL))).toBeLessThan(-2);
+    const after = shots.filter((s) => s.mode === 'recover');
+    // Bent double for a good part of its recovery: this is the opening.
+    expect(after.filter((s) => s.kept!.body > 0.7).length / 60).toBeGreaterThan(0.5);
   });
 });

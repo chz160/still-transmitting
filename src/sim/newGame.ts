@@ -11,7 +11,7 @@ export const SAVE_VERSION = 1;
 export interface NewGameOptions {
   seed: number;
   area?: AreaId;
-  /** Starts with no enemies, for tests. */
+  /** Starts with no enemies, and none come. For tests. */
   peaceful?: boolean;
 }
 
@@ -31,12 +31,16 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
       sinceHurt: 99, noise: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null,
     },
     kept: [],
+    groups: {},
+    blowAt: 0,
+    noises: [],
+    visits: peaceful || area !== 'test' ? null : { lull: 0 },
     drops: [],
     arrows: [],
     structures: [],
     nodes: {},
   };
   const sim = new Sim(state);
-  if (!peaceful && area === 'test') spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
+  if (state.visits) spawnKept(sim, 'watcher', at.x - 2, at.y - 16);
   return sim;
 }

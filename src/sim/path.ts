@@ -117,6 +117,26 @@ export class Paths {
     return !n || NODES[n.kind].radius === 0;
   }
 
+  /** Whether a step from a tile to the one beside it, or across its corner, is possible. */
+  private joined(a: Area, cx: number, cy: number, dx: number, dy: number, who?: Walker): boolean {
+    const nx = cx + dx;
+    const ny = cy + dy;
+    const from = a.height[cy * a.w + cx]!;
+    const to = a.height[ny * a.w + nx]!;
+    if (Math.abs(to - from) > 1 || !this.open(a, nx, ny, who)) return false;
+    if (!dx || !dy) return true;
+    // A diagonal needs both sides clear, or bodies snag on corners.
+    const h1 = a.height[cy * a.w + nx]!;
+    const h2 = a.height[ny * a.w + cx]!;
+    if (!this.open(a, nx, cy, who) || !this.open(a, cx, ny, who)) return false;
+    return Math.abs(h1 - from) <= 1 && Math.abs(h2 - from) <= 1 && Math.abs(h1 - to) <= 1 && Math.abs(h2 - to) <= 1;
+  }
+
+  /** Whether a route of the Kept can lead out of a tile. */
+  canLeave(a: Area, tx: number, ty: number): boolean {
+    return this.open(a, tx, ty) && DIRS.some(([dx, dy]) => tx + dx >= 0 && ty + dy >= 0 && tx + dx < a.w && ty + dy < a.h && this.joined(a, tx, ty, dx, dy));
+  }
+
   /** Tile centres from just after the start to the goal, or null. */
   find(a: Area, from: Point, to: Point, opts: PathOptions = {}): Point[] | null {
     const size = a.w * a.h;
@@ -165,22 +185,12 @@ export class Paths {
         least = left;
         this.closest = cur;
       }
-      const ch = a.height[cur]!;
       for (const [dx, dy, step] of DIRS) {
         const nx = cx + dx;
         const ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= a.w || ny >= a.h) continue;
         const ni = ny * a.w + nx;
-        if (this.seen[ni] === CLOSED) continue;
-        if (Math.abs(a.height[ni]! - ch) > 1 || !this.open(a, nx, ny, who)) continue;
-        // A diagonal needs both sides clear, or bodies snag on corners.
-        if (dx && dy) {
-          const s1 = cy * a.w + nx;
-          const s2 = ny * a.w + cx;
-          if (!this.open(a, nx, cy, who) || !this.open(a, cx, ny, who)) continue;
-          if (Math.abs(a.height[s1]! - ch) > 1 || Math.abs(a.height[s2]! - ch) > 1) continue;
-          if (Math.abs(a.height[s1]! - a.height[ni]!) > 1 || Math.abs(a.height[s2]! - a.height[ni]!) > 1) continue;
-        }
+        if (this.seen[ni] === CLOSED || !this.joined(a, cx, cy, dx, dy, who)) continue;
         const extra = cost ? cost(nx, ny) : 0;
         if (extra === Infinity) continue;
         const ng = this.g[cur]! + step + extra;

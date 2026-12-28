@@ -8,7 +8,7 @@ export interface Pose {
   time: number;
   /** 0 to 1 through a swing, or -1. */
   swing: number;
-  swingKind: 'slash' | 'chop' | 'thrust' | 'shoot' | 'reach' | 'eat';
+  swingKind: 'slash' | 'slam' | 'chop' | 'thrust' | 'shoot' | 'reach' | 'eat';
   /** 0 to 1 raise before a strike, for enemies; -1 when not winding up. */
   windup: number;
   /** 0 to 1 through a dodge, or -1. */
@@ -17,6 +17,8 @@ export interface Pose {
   hurt: number;
   /** 0 to 1, falling over. */
   down: number;
+  /** Lying there, but not dead: it stirs. */
+  stirs: boolean;
   /** Bent forward: sneaking, prowling, wounded. */
   crouch: number;
   /** Seconds of stillness look different on the Kept: they do not breathe, they tilt. */
@@ -24,12 +26,16 @@ export interface Pose {
   /** Radians the head turns away from the body. */
   look: number;
   holding: boolean;
+  /** What it does with its hands besides fighting. */
+  busy: 'none' | 'call' | 'drag' | 'grope';
+  /** Something heavy is in its hands: it goes up slowly and with both arms. */
+  heavy: boolean;
   /** Set by `applyPose`: how far the hand tips a held tool toward the line of the arm, in radians. */
   wrist: number;
 }
 
 export const restPose = (): Pose => ({
-  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, dodge: -1, hurt: 9, down: 0, crouch: 0, kept: false, look: 0, holding: false, wrist: 0,
+  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, busy: 'none', heavy: false, wrist: 0,
 });
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -69,13 +75,37 @@ export function applyPose(f: Figure, p: Pose): void {
   }
   if (p.holding) armR!.rotation.x = armR!.rotation.x * 0.45 - 0.45;
 
+  switch (p.busy) {
+    case 'call':
+      // One hand presses the headset, the other holds the microphone. It stands bolt upright, unlike anyone else in a fight.
+      armL!.rotation.set(-2.55, 0, 0.35);
+      armR!.rotation.set(-1.9, 0, -0.55);
+      body!.rotation.set(-0.12, 0, 0);
+      head!.rotation.set(-0.2, 0, 0.22 + Math.sin(p.time * 7) * 0.05);
+      break;
+    case 'drag':
+      // Bent over backwards, both hands on the other one.
+      armL!.rotation.set(-1.15, 0, 0.12);
+      armR!.rotation.set(-1.15, 0, -0.12);
+      body!.rotation.x = 0.55 + Math.sin(p.stride) * 0.08;
+      break;
+    case 'grope':
+      // Feels its way with one hand while the head turns after sounds.
+      armL!.rotation.x = -0.95 + Math.sin(p.time * 1.7) * 0.25;
+      armL!.rotation.z = Math.sin(p.time * 1.1) * 0.3;
+      head!.rotation.z = Math.sin(p.time * 0.9) * 0.35;
+      break;
+    default:
+  }
+
   if (p.windup >= 0) {
     // Rises fast and hangs, so it reads as a threat from the first frame.
-    const t = ease(Math.min(1, p.windup * 1.8));
+    const t = ease(Math.min(1, p.windup * (p.heavy ? 1.5 : 1.8)));
     const shake = p.windup > 0.55 ? Math.sin(p.time * 60) * 0.04 : 0;
     armR!.rotation.x = lerp(armR!.rotation.x, -2.75, t) + shake;
     armL!.rotation.x = lerp(armL!.rotation.x, -2.3, t) + shake;
-    body!.rotation.x = lerp(body!.rotation.x, -0.28, t);
+    body!.rotation.x = lerp(body!.rotation.x, p.heavy ? -0.4 : -0.28, t);
+    head!.rotation.x = lerp(head!.rotation.x, 0.1, t);
     root!.position.y += 0.05 * t;
   }
   if (p.swing >= 0) {
@@ -90,6 +120,16 @@ export function applyPose(f: Figure, p: Pose): void {
         // The blade follows the arm, so that the arc of the cut is as wide as its reach.
         p.wrist = 1.35 * back;
         armL!.rotation.x = 0.5 * back;
+        break;
+      }
+      case 'slam': {
+        // Everything it has goes into the ground, and it takes a while to get up again.
+        const k = ease(Math.min(1, t / 0.16));
+        const back = t > 0.7 ? 1 - ease((t - 0.7) / 0.3) : 1;
+        armR!.rotation.set(lerp(-2.6, -0.5, k) * back, 0, 0);
+        armL!.rotation.set(lerp(-2.4, -0.6, k) * back, 0, 0.3 * back);
+        body!.rotation.x = lerp(body!.rotation.x, lerp(-0.4, 0.85, k), back);
+        legL!.rotation.x -= 0.5 * k * back;
         break;
       }
       case 'chop': {
@@ -167,5 +207,13 @@ export function applyPose(f: Figure, p: Pose): void {
     armR!.rotation.set(-0.5 * t, 0, 0.9 * t);
     legL!.rotation.x = 0.1;
     legR!.rotation.x = -0.25 * t;
+    if (p.stirs) {
+      // Tries to get up on one elbow and sinks back.
+      const k = Math.max(0, Math.sin(p.time * 2.1)) * t;
+      body!.rotation.x = 0.45 * k;
+      head!.rotation.x = 0.35 * k;
+      armR!.rotation.x = -1.5 * k;
+      legR!.rotation.x = -0.25 * t - 0.5 * k;
+    }
   }
 }

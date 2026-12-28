@@ -323,6 +323,18 @@ export class Engine {
           this.nudge(e.dx, e.dy, 0.16);
           break;
         }
+        case 'keptStrike':
+          // The heavy ones hit the ground whether they hit anyone or not.
+          if (this.kept.get(e.id)?.type !== 'breaker') break;
+          this.particles.burst(e.x, y(e.x, e.y) + 0.2, e.y, { n: 18, speed: 2.6, up: 2.2, gravity: 7, life: 0.7, size: 0.12, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+          this.nudge(0.6, 0.6, 0.3);
+          break;
+        case 'keptCall':
+          this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 12, speed: 1.4, up: 1.2, gravity: 0.6, life: e.seconds, size: 0.08, drag: 0.8, colors: [0xffb04a, 0xffe0a0] });
+          break;
+        case 'keptDrag':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 6, speed: 0.8, up: 0.8, gravity: 3, life: 0.6, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
+          break;
         case 'playerHurt':
           this.player.pose.hurt = 0;
           this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: 8, speed: 2.4, up: 2, dx: e.dx, dz: e.dy, spread: 0.5, colors: [0xb8323f, 0x8c2430] });
@@ -514,7 +526,7 @@ export class Engine {
       seen.add(k.id);
       let v = this.kept.get(k.id);
       if (!v) {
-        v = new KeptView(k.type, this.figures);
+        v = new KeptView(k.type, this.figures, k.id);
         this.kept.set(k.id, v);
         this.actors.add(v.group);
       }

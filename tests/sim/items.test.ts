@@ -201,6 +201,17 @@ describe('the bag', () => {
     expect(p.pack).toHaveLength(20);
   });
 
+  it('nothing is swung that fell out of a bag that got smaller in the same moment', () => {
+    const sim = peaceful(one('satchel'), ...Array.from({ length: 14 }, (): Stack => ({ item: 'stone', n: 30 })), one('club'));
+    const p = sim.state.player;
+    p.weapon = 'club';
+    spawnKept(sim, 'watcher', p.x + 1.3, p.y);
+    run(sim, 1 / 30, { action: true, commands: [{ type: 'drop', item: 'satchel', count: 1 }] });
+    expect(count(p.pack, 'club')).toBe(0);
+    expect(p.weapon).toBe(null);
+    expect(p.act?.kind === 'attack' ? p.act.weapon : null).toBe(null);
+  });
+
   it('drops up to what there is, loses nothing, and does not pick it up again by itself', () => {
     const sim = peaceful({ item: 'wood', n: 30 }, { item: 'wood', n: 10 });
     const p = sim.state.player;

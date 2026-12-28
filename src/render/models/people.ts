@@ -1,6 +1,7 @@
 import { Bone, Matrix4, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import type { KeptType } from '../../data/enemies.ts';
 import { hash2, noise2 } from '../../sim/world/noise.ts';
+import { addGear, type Gear } from './keptGear.ts';
 import { emptyMesh, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
 
 /** Bones shared by every two-legged figure. */
@@ -24,6 +25,8 @@ export interface Outfit {
   /** Overall size. */
   scale?: number;
   bulk?: number;
+  /** Large things worn or carried, which set its outline. */
+  gear?: Gear;
 }
 
 const S = 1 / 12;
@@ -126,6 +129,7 @@ export function personGeometry(o: Outfit): BufferGeometry {
     grow(leg, g * 0.5, seed + 7 + side);
     meshVox(m, leg, { size: S, origin: [lw / 2, 8, 2.5], bone: side < 0 ? B.legL : B.legR });
   }
+  if (o.gear) addGear(m, o.gear, { main: o.overColor, trim: o.coatTrim }, S, B);
   return toGeometry(m, true);
 }
 
@@ -147,8 +151,10 @@ export class Figure {
     const root = make(null, 0, 8, 0);
     const body = make(root, 0, 0, 0);
     const head = make(body, 0, 9, 0);
-    const armL = make(body, -(tw / 2 + 1.6), 8, 0);
-    const armR = make(body, tw / 2 + 1.6, 8, 0);
+    // Close to the body under a cape, or the hands would come through the cloth.
+    const out = tw / 2 + (o.gear === 'cape' ? -0.1 : 1.6);
+    const armL = make(body, -out, 8, 0);
+    const armR = make(body, out, 8, 0);
     const legL = make(root, -(tw / 4 + 0.05), 0, 0);
     const legR = make(root, tw / 4 + 0.05, 0, 0);
     this.bones = [root, body, head, armL, armR, legL, legR];
@@ -175,9 +181,15 @@ export const PLAYER_OUTFIT: Outfit = {
 };
 
 export const KEPT_OUTFIT: Record<KeptType, Outfit> = {
-  watcher: { skin: 0xb4b9a6, hair: 0x6b6f63, hairStyle: 'hood', coat: 0x77725a, coatTrim: 0x55513d, over: 'poncho', overColor: 0x968c66, legs: 0x4a463c, boots: 0x33302a, growth: 0.8, scale: 1.04 },
-  caller: { skin: 0xbcbfae, hair: 0x8b8f84, hairStyle: 'short', coat: 0x8b7a55, coatTrim: 0x5f543c, over: 'straps', overColor: 0x57503f, legs: 0x45423b, boots: 0x33302a, headset: true, growth: 0.9 },
-  breaker: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x5a5560, coatTrim: 0x3f3b45, over: 'harness', overColor: 0xb08a35, legs: 0x3e3b40, boots: 0x2a2829, beard: true, growth: 0.9, scale: 1.22, bulk: 2 },
-  hollow: { skin: 0xc9cdbd, hair: 0xb8beb0, hairStyle: 'long', coat: 0x7b8078, coatTrim: 0x5f645d, over: 'none', overColor: 0, legs: 0x63665f, boots: 0x55574f, growth: 1.6 },
+  watcher: { skin: 0xb4b9a6, hair: 0x6b6f63, hairStyle: 'hood', coat: 0x968c66, coatTrim: 0x6b6446, over: 'none', overColor: 0x968c66, legs: 0x4a463c, boots: 0x33302a, growth: 0.8, scale: 1.04, gear: 'cape' },
+  caller: { skin: 0xbcbfae, hair: 0x8b8f84, hairStyle: 'short', coat: 0x7f5747, coatTrim: 0x4d3a32, over: 'none', overColor: 0x59614c, legs: 0x45423b, boots: 0x33302a, growth: 0.6, gear: 'radio' },
+  breaker: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x5a5560, coatTrim: 0xa08a5c, over: 'harness', overColor: 0xb08a35, legs: 0x3e3b40, boots: 0x2a2829, beard: true, growth: 0.7, scale: 1.22, bulk: 2, gear: 'maul' },
+  hollow: { skin: 0xc9cdbd, hair: 0xb8beb0, hairStyle: 'bald', coat: 0x5d7072, coatTrim: 0x46585b, over: 'none', overColor: 0, legs: 0x4c5c5f, boots: 0x55574f, growth: 0.3, gear: 'overgrown' },
   warden: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x3f4a4d, coatTrim: 0x2c3436, over: 'harness', overColor: 0xb08a35, legs: 0x32383a, boots: 0x24282a, beard: true, growth: 1.8, scale: 1.9, bulk: 2 },
 };
+
+/** Sailors stand among the surveyors: the same cape, but in faded yellow oilskin. */
+const SAILOR: Outfit = { ...KEPT_OUTFIT.watcher, coat: 0xa8924a, coatTrim: 0x6f6237, overColor: 0xa8924a, legs: 0x3d4650, boots: 0x2c3138 };
+
+/** Who this one used to be. Goes by its id, so that it looks the same after a reload. */
+export const outfitOf = (type: KeptType, id = 0): Outfit => (type === 'watcher' && id % 3 === 2 ? SAILOR : KEPT_OUTFIT[type]);

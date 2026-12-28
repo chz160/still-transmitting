@@ -29,7 +29,7 @@ const FOE_TIME = 4;
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open' };
 
-/** Sounds carry this far, in metres. What is nearer than `IN_VIEW` is well inside the picture and needs no mark at the edge. Marks stay for `CUE_TIME` ms. */
+/** Sounds carry this far, in metres. What is nearer than `IN_VIEW` can be seen for what it is, unless it is dark there. Marks at the edge stay for `CUE_TIME` ms. */
 const EARSHOT = 24;
 const IN_VIEW = 5;
 const CUE_TIME = 900;
@@ -272,20 +272,34 @@ class Game {
     this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / EARSHOT) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
   }
 
+  /**
+   * Plays a sound that the player should act on. Whoever plays on mute sees where it came from: it is marked at the edge of the screen if it comes
+   * from far off, from outside the picture or out of the dark. `near` leaves out the first of these, for things that happen all the time in a
+   * fight. Returns whether there is a mark.
+   */
+  private announce(name: SoundName, { x, y }: { x: number; y: number }, near = false): boolean {
+    this.playAt(name, x, y);
+    const b = this.engine.bearing(x, y);
+    if (b.dist >= EARSHOT || ((near || b.dist <= IN_VIEW) && !this.unseen(x, y))) return false;
+    this.hud.cue(b.right, b.up, CUE_TIME);
+    return true;
+  }
+
+  /** Whether what is there is outside the picture or in the dark. */
+  private unseen(x: number, y: number): boolean {
+    if (!inSight(this.sim, x, y)) return true;
+    head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
+    return Math.max(Math.abs(head.x), Math.abs(head.y)) > 0.96;
+  }
+
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     const at = this.playAt.bind(this);
+    /** One mark is enough for a blow that also breaks something. */
     const marked = new Set<number>();
-    /**
-     * A sound that the player did not make. Whoever plays on mute sees where it came from, unless it is in plain view. One mark is enough for
-     * a blow that also breaks something.
-     */
     const alarm = (name: SoundName, e: { id: number; x: number; y: number }) => {
-      at(name, e.x, e.y);
-      const b = this.engine.bearing(e.x, e.y);
-      if (marked.has(e.id) || b.dist >= EARSHOT || (b.dist <= IN_VIEW && inSight(this.sim, e.x, e.y))) return;
-      marked.add(e.id);
-      this.hud.cue(b.right, b.up, CUE_TIME);
+      if (marked.has(e.id)) at(name, e.x, e.y);
+      else if (this.announce(name, e)) marked.add(e.id);
     };
     for (const e of events) {
       switch (e.type) {
@@ -341,14 +355,31 @@ class Game {
           break;
         case 'keptSpot':
         case 'keptFlee':
+          this.announce('call', e);
+          break;
         case 'keptWindup': {
-          at(e.type === 'keptWindup' ? 'windup' : 'call', e.x, e.y);
-          const b = this.engine.bearing(e.x, e.y);
-          if (b.dist > IN_VIEW) this.hud.cue(b.right, b.up, CUE_TIME);
+          const type = this.sim.state.kept.find((k) => k.id === e.id)?.type;
+          this.announce(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e);
           break;
         }
+        case 'keptCharge':
+          this.announce('charge', e, true);
+          break;
+        case 'keptHear':
+          this.announce('prick', e);
+          break;
+        case 'keptCall':
+          this.announce('radio', e);
+          break;
+        case 'keptBreak':
+          this.announce('lost', e);
+          break;
+        case 'keptDrag':
+          this.announce('scrape', e, true);
+          break;
         case 'keptStrike':
-          at('swing', e.x, e.y, 1.2, 0.7);
+          if (this.sim.state.kept.find((k) => k.id === e.id)?.type === 'breaker') at('slam', e.x, e.y);
+          else at('swing', e.x, e.y, 1.2, 0.7);
           break;
         case 'playerHurt':
           at('hurt', e.x, e.y);

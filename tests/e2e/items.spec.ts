@@ -139,7 +139,7 @@ test('with a bow in the dark neither the button, the marker nor the health bar s
       if (!sim.state.kept.length) {
         sim.state.kept.push({
           id: 900, area: 'test', x: 0, y: 0, prevX: 0, prevY: 0, facing: 0, vx: 0, vy: 0, type: 'watcher', hp: 40, mode: 'recover', t: 0, until: 1e6, next: 'circle', spin: 1, feint: false, bold: 0, chased: 0,
-          route: [], plan: 0, stuck: 0,
+          route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 9, calls: 0, callIn: 0, grudge: 0,
         });
       }
       Object.assign(sim.state.kept[0]!, { x: p.x + away, y: p.y, prevX: p.x + away, prevY: p.y, mode: 'recover', t: 0 });

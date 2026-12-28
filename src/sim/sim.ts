@@ -10,6 +10,8 @@ import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
+import { stepNoise } from './systems/noise.ts';
+import type { Breakable } from './systems/quarry.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { runCommands } from './systems/commands.ts';
 import type { StationAt } from './systems/crafting.ts';
@@ -24,9 +26,11 @@ export class Sim {
   readonly paths = new Paths(this);
   /** Fires and torches that burn somewhere in the world. Rebuilt from the structures, so not saved. */
   lamps: Lamp[] = [];
+  /** What a Breaker goes for. Rebuilt from the structures, like the lamps. */
+  breakables: Breakable[] = [];
   /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
   stations: StationAt[] = [];
-  /** What is built where. Fills the two lists above. Call `refresh` after any change to `state.structures`. */
+  /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */
   readonly base = new StructureMap(this);
 
   constructor(public readonly state: GameState) {
@@ -61,6 +65,7 @@ export class Sim {
     stepKept(this);
     stepArrows(this);
     stepDrops(this);
+    stepNoise(this);
   }
 
   emit(e: SimEvent): void {

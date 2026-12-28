@@ -28,11 +28,11 @@ export type Target = Common &
  * Lower goes first (GAME_DESIGN section 4). `job` is work already begun: only a threat interrupts it. Story and building have their place
  * here before they exist. `landing` is a loose item that cannot be taken for another moment: it holds the button, or a thumb that stays down
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
- * press is for the next one. Water comes after everything that can be used up, because it never is: before the reeds beside it, a held thumb
- * would never get to them. Things that cannot be done come last. `tend` is what can
- * wait, such as more wood for a fire that burns well.
+ * press is for the next one. `finish` is a Kept that is down but alive: it comes after all loose items. Water comes after everything that can be
+ * used up, because it never is: before the reeds beside it, a held thumb would never get to them. Things that cannot be done come last. `tend`
+ * is what can wait, such as more wood for a fire that burns well.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, open: 6, build: 7, harvest: 8, tend: 9, water: 10, obstacle: 11 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, finish: 6, open: 7, build: 8, harvest: 9, tend: 10, water: 11, obstacle: 12 };
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store']);
@@ -113,9 +113,10 @@ function threats(sim: Sim, offer: Offer): void {
   const reach = w.reach + (w.ranged ? COMBAT.aimSlack : COMBAT.touch + COMBAT.lunge - TARGET.lingerFoe);
   for (const foe of sim.state.kept) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
+    if (foe.area !== p.area || (foe.mode === 'down' && (foe.dead || w.ranged)) || d > reach + TARGET.lingerFoe) continue;
     // A bow reaches farther than the eye does at night. Offering the shot would give away a Kept that nobody has seen.
-    if (foe.area !== p.area || foe.mode === 'down' || d > reach + TARGET.lingerFoe || !(w.ranged ? inSight(sim, foe.x, foe.y) && canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
-    offer(RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
+    if (!(w.ranged ? inSight(sim, foe.x, foe.y) && canShoot(sim, sim.area, p, foe) : lands(sim, p, foe, w))) continue;
+    offer(foe.mode === 'down' ? RANK.finish : RANK.attack, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }
 

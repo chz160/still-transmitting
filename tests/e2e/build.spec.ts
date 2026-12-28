@@ -187,7 +187,7 @@ test('a trap goes off under a Kept that has never been in the picture', async ({
     const at = { x: s.x + 0.5, y: y + 0.5 };
     g.sim.state.kept.push({
       id: 77, area: g.sim.area.id, ...at, prevX: at.x, prevY: at.y, facing: 0, vx: 0, vy: 0, type: 'watcher', hp: 60, mode: 'watch', t: 0, until: 99, next: 'circle',
-      spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0,
+      spin: 1, feint: false, bold: 0, chased: 0, route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 99, calls: 0, callIn: 0, grudge: 0,
     });
     g.sound.log.length = 0;
     // One slow frame with several ticks in it: the trap goes off before the Kept is drawn.
