@@ -1,4 +1,4 @@
-import { isSaved, openSave, SAVE_VERSION, seal, type Saved } from '../sim/save.ts';
+import { isSaved, MOST, openSave, SAVE_VERSION, seal, type Saved } from '../sim/save.ts';
 import type { GameState } from '../sim/types.ts';
 
 /** Keeps the game in the browser. What a save looks like is up to `sim/save.ts`. This is about getting it onto the phone and back in one piece. */
@@ -146,7 +146,7 @@ export type Trouble =
 
 export interface Found {
   state?: GameState;
-  /** Why there is none although there may have been a game. `silent`: the browser does not answer. */
+  /** Why there is none although there may have been a game. `silent`: there is one, or a later one than `state`, but the browser does not hand it over now. */
   problem?: 'damaged' | 'newer' | 'silent';
   /** A copy was damaged that may have been the latest. */
   older?: true;
@@ -162,6 +162,8 @@ export class Saves {
   /** Number of the latest save that this page knows of. */
   private n = 0;
   private bad = new Map<Shelf, Set<number>>();
+  /** Places that could not be read when the game was opened, and have not been written to since. */
+  private unread = new Set<Shelf>();
   private ready = false;
   /** The last state that was sent off, and the last that has arrived. */
   private sent = '';
@@ -179,18 +181,22 @@ export class Saves {
     this.ready = this.wrote = false;
     this.next = null;
     this.sent = this.kept = '';
+    this.unread.clear();
     const errors: unknown[] = [];
     const all = await Promise.all([this.main, this.quick].map(async (shelf) => {
       try {
         return (await shelf.read()).filter((o) => o !== null).map((saved) => ({ shelf, saved, n: isSaved(saved) ? saved.n : -1 }));
       } catch (e) {
         errors.push(e);
+        this.unread.add(shelf);
         return [];
       }
     }));
     this.bad.clear();
     const copies = all.flat().sort((a, b) => b.n - a.n);
-    this.n = Math.max(0, ...copies.map((c) => c.n));
+    const last = this.last();
+    // Counts on from what cannot be read as well. Once it can, what is played from here on is still the latest.
+    this.n = Math.max(0, last ?? 0, ...copies.map((c) => c.n));
     this.trouble = errors.length === 2 ? 'blocked' : null;
     this.ready = true;
     let found: Found = {};
@@ -212,11 +218,34 @@ export class Saves {
     }
     // One that is past telling its number counts as well. Those behind the one that was opened do not matter.
     const garbage = copies.some((c) => c.n < 0);
-    // A place that does not answer may have a later one as well.
-    const silent = errors.some((e) => isNamed(e, 'TimeoutError'));
-    if (found.state) return damaged.some((c) => c.n > at) || garbage || silent ? { ...found, older: true } : found;
-    if (copies.length) return { problem: 'damaged' };
-    return silent ? { problem: 'silent' } : {};
+    // Without the number of the last save, a place that fails may have a later one. If both fail at once, the browser just keeps nothing.
+    const later = last === null ? errors.length === 1 || errors.some((e) => isNamed(e, 'TimeoutError')) : last > Math.max(0, at);
+    if (this.unread.has(this.main) && later) return { ...found, problem: 'silent' };
+    if (found.state) return damaged.some((c) => c.n > at) || garbage ? { ...found, older: true } : found;
+    return copies.length ? { problem: 'damaged' } : {};
+  }
+
+  /**
+   * Number of the last save that was tried here, by any page. It is kept apart from the saves, so that it is known what is missing if the database
+   * cannot be read. 0 if there was none, null if there is no telling.
+   */
+  private last(): number | null {
+    try {
+      const n = Number(localStorage.getItem(`${NAME}/last`) ?? 0);
+      return Number.isInteger(n) && n >= 0 && n < MOST ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Before the save itself, so that it is never behind. */
+  private count(): void {
+    this.n++;
+    try {
+      localStorage.setItem(`${NAME}/last`, `${Math.max(this.n, this.last() ?? 0)}`);
+    } catch {
+      // Then a failing database is taken to have a later game.
+    }
   }
 
   /**
@@ -228,7 +257,7 @@ export class Saves {
     const saved = seal(state, this.n + 1, this.by, this.build);
     if (saved.text === this.kept || (saved.text === this.sent && !last)) return;
     this.sent = saved.text;
-    this.n++;
+    this.count();
     this.wrote = true;
     if (last) void this.put(this.quick, saved).catch(() => {});
     // If the phone is slow, only the latest one waits.
@@ -247,8 +276,13 @@ export class Saves {
   }
 
   private async put(shelf: Shelf, saved: Saved): Promise<void> {
-    if (await shelf.write(saved, (there) => slotFor(there, saved, this.bad.get(shelf)))) this.kept = saved.text;
-    else this.tell('taken');
+    if (await shelf.write(saved, (there) => slotFor(there, saved, this.bad.get(shelf)))) {
+      this.kept = saved.text;
+      this.unread.delete(shelf);
+    } else if (this.unread.has(shelf)) {
+      // Not another tab, but a game that was there all the time. The player does not know of it, so it stays, and this one has to go elsewhere.
+      throw new Error('there is a game here that could not be read before');
+    } else this.tell('taken');
   }
 
   private async keep(saved: Saved): Promise<void> {
@@ -274,7 +308,7 @@ export class Saves {
   /** Looks whether the game has gone on in another tab. For a page that comes back to the front. */
   async check(): Promise<void> {
     if (!this.ready) return;
-    for (const shelf of [this.main, this.quick]) {
+    for (const shelf of [this.main, this.quick].filter((o) => !this.unread.has(o))) {
       const there = await shelf.read().catch(() => []);
       if (there.some((o) => isSaved(o) && !this.bad.get(shelf)?.has(o.n) && o.by !== this.by && (this.wrote ? o.n >= this.n : o.n > this.n))) this.tell('taken');
     }

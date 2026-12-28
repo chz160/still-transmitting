@@ -19,6 +19,12 @@ export class Pages {
     this.root.append(this.current);
   }
 
+  /** Puts a note above the buttons of the open page, in place of the one that was there. Empty takes it away. */
+  note(text: string): void {
+    this.current?.querySelector('.note')?.remove();
+    if (text) this.current?.querySelector('.row, .go')?.before(make(`<p class="note">${text}</p>`));
+  }
+
   close(): void {
     this.current?.remove();
     this.current = null;
@@ -26,20 +32,16 @@ export class Pages {
   }
 }
 
-/** `wait` while it is not known yet whether there is a game to go on with. */
+/** `wait` while it is not known yet whether there is a game to go on with. A note takes the place of the story: both do not fit on a small phone. */
 export const titlePage = (wait = false, note = '') => `
   <section class="page title">
     <h1><span>Still</span><span>Transmitting</span></h1>
-    <p>Her beacon never stopped. You followed it, and the sea took your boat.</p>
-    ${note && `<p class="note">${note}</p>`}
+    ${note ? `<p class="note">${note}</p>` : '<p>Her beacon never stopped. You followed it, and the sea took your boat.</p>'}
     ${wait ? '<p class="late">Looking for your game…</p>' : '<button class="go" data-act="play">Play</button>'}
   </section>`;
 
-/** Said on the title page if there may have been a game, but it cannot be had. */
-export const LOST_GAME = {
-  damaged: 'Your last game was damaged and cannot be opened. You can start a new one.',
-  silent: 'Your browser does not answer, so your last game cannot be opened now. Closing the browser and starting it again may help.',
-};
+/** Said on the title page. */
+export const DAMAGED = 'Your last game was damaged and cannot be opened. You can start a new one.';
 
 /** Why the game is not being kept, first in a few words. */
 export const NOT_SAVED: Record<Exclude<Trouble, 'taken'>, [string, string]> = {
@@ -53,19 +55,28 @@ export const OLDER = 'The latest copy of your game was damaged. This is the one 
 const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
 
 /** Also what a player sees who comes back. `day` is then where they were. */
-export const pausePage = (note = '', day = '') => `
+export const pausePage = (day = '') => `
   <section class="page veil">
     <h2>Paused</h2>
     ${day && `<p>${day}</p>`}
-    ${note && `<p class="note">${note}</p>`}
     <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}</div>
     ${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}
   </section>`;
 
-export const surePage = (day: number) => `
+/** There is a game that the browser does not hand over now. `day` is that of an older copy, if there is one. */
+export const silentPage = (day = '') => `
+  <section class="page solid">
+    <h2>Your game does not open</h2>
+    <p>Your browser cannot get at ${day ? 'the latest copy' : 'it'} right now, but it is probably still there. Closing the browser and opening it again may help.</p>
+    ${day && `<p>There is an older copy, from ${day}. If you go on from that one, it takes the place of the latest.</p>`}
+    <div class="row"><button class="go" data-act="retry">Try again</button>${day ? '<button class="go quiet" data-act="older">Play the older one</button>' : NEW_GAME}</div>
+  </section>`;
+
+/** `day` is that of the game that would be lost, if it is known. */
+export const surePage = (day: number | null) => `
   <section class="page veil">
     <h2>Start over?</h2>
-    <p>Your game is on day ${day}. A new game takes its place, and it is gone for good.</p>
+    <p>${day ? `Your game is on day ${day}.` : 'Your last game is probably still there.'} A new game takes its place, and it is gone for good.</p>
     <div class="row"><button class="go" data-act="keep">Keep my game</button><button class="go quiet" data-act="over">Start over</button></div>
   </section>`;
 

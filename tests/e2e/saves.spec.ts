@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
+import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
@@ -20,13 +21,13 @@ async function open(page: Page): Promise<void> {
   await page.goto('/');
 }
 
-/** What the phone does with a page that is put away. */
-const hide = (page: Page) =>
-  page.evaluate(() => {
-    window.__hidden = true;
+/** What the phone does with a page that is put away, and one that comes back. */
+const hide = (page: Page, hidden = true) =>
+  page.evaluate((hidden) => {
+    window.__hidden = hidden;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hidden });
     document.dispatchEvent(new Event('visibilitychange'));
-  });
+  }, hidden);
 
 /** Starts a game with a wound, a bag, a camp and somebody in the middle of a blow. */
 async function start(page: Page): Promise<void> {
@@ -63,6 +64,26 @@ const copies = (page: Page) =>
     db.close();
     return both;
   }, NAME) as Promise<(Saved | undefined)[]>;
+
+/** From here on the phone has no room, until `__room` is set. */
+const fill = (page: Page) =>
+  page.evaluate(() => {
+    const full = () => {
+      if (!(window as unknown as { __room?: boolean }).__room) throw new DOMException('full', 'QuotaExceededError');
+    };
+    const { put } = IDBObjectStore.prototype;
+    const { setItem } = Storage.prototype;
+    IDBObjectStore.prototype.put = function (...a) {
+      full();
+      return put.apply(this, a);
+    };
+    Storage.prototype.setItem = function (...a) {
+      full();
+      return setItem.apply(this, a);
+    };
+  });
+
+const trouble = (page: Page) => page.evaluate(() => window.__game.saves.trouble);
 
 const latest = async (page: Page) => (await copies(page)).filter((c) => c !== undefined).sort((a, b) => b.n - a.n)[0];
 
@@ -108,10 +129,7 @@ test('a game that was put away and comes back without a reload is paused too', a
   await frames(page, 4);
   await hide(page);
   const before = await state(page);
-  await page.evaluate(() => {
-    window.__hidden = false;
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await hide(page, false);
   await frames(page, 30);
   await expect(paused(page)).toBeVisible();
   expect(await state(page)).toBe(before);
@@ -120,12 +138,12 @@ test('a game that was put away and comes back without a reload is paused too', a
   expect(await mode(page)).toBe('playing');
 });
 
-for (const [what, event] of [['put away', 'visibilitychange'], ['closed', 'pagehide']] as const) {
+for (const [what, event] of [['put away', 'visibilitychange'], ['closed', 'pagehide'], ['left for another window', 'blur']] as const) {
   test(`when the page is ${what}, the game is safe before the browser goes on`, async ({ page }) => {
     await start(page);
     await frames(page, 4);
     const [saved, now] = await page.evaluate(([event, name]) => {
-      if (event === 'pagehide') window.dispatchEvent(new Event(event));
+      if (event !== 'visibilitychange') window.dispatchEvent(new Event(event));
       else {
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
         document.dispatchEvent(new Event(event));
@@ -248,22 +266,10 @@ test('where the browser keeps nothing, the player is told before and can play', 
 test('a phone that is full says so during play, and saving goes on once there is room', async ({ page }) => {
   await start(page);
   await expect.poll(async () => (await latest(page)) !== undefined).toBe(true);
-  await page.evaluate(() => {
-    const full = () => {
-      if (!(window as unknown as { __room?: boolean }).__room) throw new DOMException('full', 'QuotaExceededError');
-    };
-    const { put } = IDBObjectStore.prototype;
-    const { setItem } = Storage.prototype;
-    IDBObjectStore.prototype.put = function (...a) {
-      full();
-      return put.apply(this, a);
-    };
-    Storage.prototype.setItem = function (...a) {
-      full();
-      return setItem.apply(this, a);
-    };
-    window.__frames(61, 1000);
-  });
+  await fill(page);
+  await frames(page, 61, 1000);
+  await expect.poll(() => trouble(page)).toBe('full');
+  await frames(page, 1);
   await expect(page.locator('.toast', { hasText: 'No room to save your game' })).toBeVisible();
   await page.evaluate(() => window.__game.pause());
   await expect(page.locator('.note')).toContainText('Your phone is full');
@@ -276,6 +282,167 @@ test('a phone that is full says so during play, and saving goes on once there is
   await expect.poll(async () => (await latest(page))!.n).toBeGreaterThan(n);
   await page.evaluate(() => window.__game.pause());
   await expect(page.locator('.note')).toHaveCount(0);
+});
+
+test('a first save that fails as the page is put away is said when the player comes back, and taken back once there is room', async ({ page }) => {
+  await start(page);
+  await expect.poll(async () => (await latest(page)) !== undefined).toBe(true);
+  await frames(page, 3);
+  await fill(page);
+  await hide(page);
+  await expect.poll(() => trouble(page)).toBe('full');
+  await hide(page, false);
+  await frames(page, 1);
+  await expect(paused(page)).toBeVisible();
+  await expect(page.locator('.note')).toContainText('Your phone is full');
+
+  // Room is made while the game waits. The next save is the one for the next pause, and its page must not still say otherwise.
+  await button(page, 'Resume').tap();
+  await frames(page, 3);
+  await page.evaluate(() => {
+    Object.assign(window, { __room: true });
+    window.__game.pause();
+  });
+  await expect.poll(() => trouble(page)).toBeNull();
+  await frames(page, 1);
+  await expect(page.locator('.note')).toHaveCount(0);
+});
+
+test('a first save that fails after the pause page was left at once is said in play', async ({ page }) => {
+  await start(page);
+  await expect.poll(async () => (await latest(page)) !== undefined).toBe(true);
+  await frames(page, 3);
+  await fill(page);
+  // All in one go, so that the answer comes after the game has gone on.
+  await page.evaluate(() => {
+    window.__game.pause();
+    window.__game.resume();
+  });
+  await expect.poll(() => trouble(page)).toBe('full');
+  await frames(page, 1);
+  await expect(page.locator('.toast', { hasText: 'No room to save your game' })).toBeVisible();
+});
+
+test('a first save that fails after sleep is said on the page of the new day', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => (window.__game.sim.state.kept = []));
+  await frames(page, 3);
+  await expect.poll(async () => (await latest(page)) !== undefined).toBe(true);
+  await fill(page);
+  await page.locator('[data-b="action"]').tap();
+  await frames(page, 45);
+  await expect(page.getByRole('heading', { name: 'Day 3' })).toBeVisible();
+  await expect.poll(() => trouble(page)).toBe('full');
+  await frames(page, 1);
+  await expect(page.locator('.note')).toContainText('No room to save your game');
+  await expect(button(page, 'Get up')).toBeVisible();
+});
+
+test('a database that runs out of room by itself is noticed', async ({ page, baseURL }) => {
+  // The browser's own limit: the write is taken, and then undone. It only heeds a limit that is there before the database is.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(baseURL!).origin, quotaSize: 1 });
+  await page.addInitScript(() => {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (key, value) {
+      // Not about room, so that only the database can be the one to say so.
+      if (key.includes('/save/')) throw new DOMException('no', 'SecurityError');
+      setItem.call(this, key, value);
+    };
+  });
+  await open(page);
+  await button(page, 'Play').tap();
+  await expect.poll(() => trouble(page), { timeout: 20_000 }).not.toBeNull();
+  expect(await trouble(page)).toBe('full');
+});
+
+test.describe('a database that fails when the game is opened', () => {
+  /** No attempt to open it works before `mend`. */
+  const failing = (page: Page) =>
+    page.addInitScript(() => {
+      const { open } = IDBFactory.prototype;
+      IDBFactory.prototype.open = function (...a) {
+        if (!sessionStorage.getItem('mended')) throw new DOMException('Connection to Indexed Database server lost', 'UnknownError');
+        return open.apply(this, a);
+      };
+    });
+  const mend = (page: Page) => page.evaluate(() => sessionStorage.setItem('mended', 'yes'));
+
+  /** A game that only the database has the latest of. With `older`, localStorage has one from day 2. */
+  async function leave(page: Page, older: boolean): Promise<number> {
+    await start(page);
+    await frames(page, 3);
+    if (older) {
+      await hide(page);
+      await hide(page, false);
+      await button(page, 'Resume').tap();
+    }
+    await page.evaluate(() => {
+      window.__game.sim.state.kept = [];
+      window.__game.sim.state.tick += 480 * 30;
+      window.__game.pause();
+    });
+    const at = await tick(page);
+    await expect.poll(async () => (JSON.parse((await latest(page))?.text ?? '{}') as { tick?: number }).tick).toBe(at);
+    return at;
+  }
+
+  test('says so and does not start over by itself. One more try finds the game', async ({ page, context }) => {
+    const at = await leave(page, false);
+    const other = await context.newPage();
+    await failing(other);
+    await open(other);
+    await expect(other.getByRole('heading', { name: 'Your game does not open' })).toBeVisible();
+    await expect(button(other, 'Play')).toHaveCount(0);
+    await button(other, 'New game').tap();
+    await expect(other.getByText('Your last game is probably still there')).toBeVisible();
+    await button(other, 'Keep my game').tap();
+    await button(other, 'Try again').tap();
+    await expect(other.getByRole('heading', { name: 'Your game does not open' })).toBeVisible();
+    await mend(other);
+    await button(other, 'Try again').tap();
+    await expect(paused(other)).toBeVisible();
+    expect(await tick(other)).toBe(at);
+  });
+
+  test('a new game after a second word stays the one that is played, also once the database works again', async ({ page, context }) => {
+    await leave(page, false);
+    const other = await context.newPage();
+    await failing(other);
+    await open(other);
+    await button(other, 'New game').tap();
+    await button(other, 'Start over').tap();
+    await frames(other, 10);
+    await mend(other);
+    await other.evaluate(() => window.__game.pause());
+    const now = await state(other);
+    await expect.poll(async () => (await latest(other))!.text).toBe(now);
+    await frames(other, 1);
+    await expect(paused(other)).toBeVisible();
+    await expect(other.locator('.note')).toHaveCount(0);
+    await other.reload();
+    await expect(paused(other)).toBeVisible();
+    expect(await state(other)).toBe(now);
+  });
+
+  test('offers an older copy as what it is', async ({ page, context }) => {
+    await leave(page, true);
+    const other = await context.newPage();
+    await failing(other);
+    await open(other);
+    await expect(other.getByText('There is an older copy, from day 2, dusk')).toBeVisible();
+    await button(other, 'Play the older one').tap();
+    await expect(paused(other)).toBeVisible();
+    await expect(other.getByText('Day 2, dusk')).toBeVisible();
+    // Playing on from it lasts, also once the database works.
+    await button(other, 'Continue').tap();
+    await frames(other, 3);
+    await mend(other);
+    await other.evaluate(() => window.__game.pause());
+    const now = await state(other);
+    await expect.poll(async () => (await latest(other))!.text).toBe(now);
+    await expect(paused(other)).toBeVisible();
+  });
 });
 
 test('two tabs do not play the same game: the one that was left stops, and can take it back', async ({ page, context }) => {
@@ -334,6 +501,21 @@ test('a defeat cannot be undone by closing the game', async ({ page }) => {
   await expect(paused(page)).toBeHidden();
 });
 
+test('a damaged game is not passed over in silence because the one before it had ended', async ({ page }) => {
+  await start(page);
+  await frames(page, 3);
+  await page.evaluate(() => window.__game.pause());
+  await expect.poll(async () => (await copies(page)).every(Boolean)).toBe(true);
+  const [old, last] = ((await copies(page)) as Saved[]).sort((a, b) => a.n - b.n) as [Saved, Saved];
+  const ended = JSON.parse(old.text) as { player: { defeated: boolean } };
+  ended.player.defeated = true;
+  const over = { ...old, text: JSON.stringify(ended) };
+  await plant(page, { 0: { ...over, sum: sumOf(over) }, 1: { ...last, sum: '0' } });
+  await page.reload();
+  await expect(page.getByText('Your last game was damaged')).toBeVisible();
+  await expect(button(page, 'Play')).toBeVisible();
+});
+
 test('sleeping: the picture fades, a page tells about the night, and the game is saved in the morning', async ({ page }) => {
   await start(page);
   await page.evaluate(() => (window.__game.sim.state.kept = []));
@@ -384,53 +566,86 @@ test('waking to an attack: it is said, and a mark at the edge points at them, al
   await expect(page.locator('.cues i')).toHaveCount(1);
 });
 
-test('every page fits a small phone, with buttons that can be hit and text that can be read', async ({ page }, info) => {
-  // The browser under test cannot resize a page that is in full screen.
-  await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
-  await start(page);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
-  await page.setViewportSize({ width: 740, height: 360 });
-  // Each is opened the way that the game does it.
-  const pages: Record<string, () => void> = {
-    pause: () => window.__game.pause(),
-    trouble: () => {
-      window.__game.resume();
-      window.__game.saves.trouble = 'full';
-      window.__game.pause();
-    },
-    sure: () => document.querySelector<HTMLElement>('[data-act="new"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })),
-    woke: () => window.__game.react([{ type: 'woke', by: 'need', need: 'hunger', x: 0, y: 0, night: { fires: 2, water: 3, meat: 3, hares: 2 } }]),
-    attack: () => window.__game.react([{ type: 'woke', by: 'kept', x: 0, y: 0, night: { fires: 2, water: 3, meat: 3, hares: 2 } }]),
-    older: () => (window.__game as unknown as { offer(s: unknown, older: true): void }).offer(window.__game.sim.state, true),
-    newer: () => (window.__game as unknown as { showNewer(): void }).showNewer(),
-    taken: () => {
-      const game = window.__game as unknown as { begun: boolean; onTrouble(t: string): void };
-      game.begun = true;
-      game.onTrouble('taken');
-    },
-    title: () => (window.__game as unknown as { showTitle(wait: boolean, note: string): void }).showTitle(false, 'Your browser does not answer, so your last game cannot be opened now. Closing the browser and starting it again may help.'),
-  };
-  for (const [name, show] of Object.entries(pages)) {
-    if (name === 'sure') await button(page, 'New game').tap();
-    else await page.evaluate(show);
-    await page.screenshot({ path: info.outputPath(`${name}.png`) });
-    const problems = await page.evaluate(() => {
-      const out: string[] = [];
-      const inner = [...document.querySelectorAll<HTMLElement>('.page')].filter((p) => p.checkVisibility()).flatMap((p) => [...p.querySelectorAll<HTMLElement>('h1, h2, p, button')]);
-      if (inner.length < 2) out.push('nothing there');
-      const rects = inner.map((e) => ({ e, r: e.getBoundingClientRect() }));
-      for (const { e, r } of rects) {
-        const what = e.textContent!.trim().slice(0, 30);
-        if (r.left < 47 || r.right > innerWidth - 47 || r.top < 0 || r.bottom > innerHeight - 21) out.push(`${what} leaves the screen: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
-        if (e.matches('button') && (r.width < 48 || r.height < 48)) out.push(`${what} is small`);
-        if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`${what} is hard to read`);
+// The first is the smallest that is played on, with a notch and a home bar. The second is lower, but has room at the sides: an old iPhone with the browser's bar.
+for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0]] as const) {
+  test(`every page fits ${width}x${height}, with buttons that can be hit and text that can be read`, async ({ page }, info) => {
+    // The browser under test cannot resize a page that is in full screen.
+    await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
+    await start(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom } });
+    await page.setViewportSize({ width, height });
+    interface Inside {
+      begun: boolean;
+      offer(s: unknown, older: true): void;
+      showNewer(): void;
+      showSilent(older?: unknown): void;
+      showTitle(wait: boolean, note?: string): void;
+      onTrouble(t: string): void;
+    }
+    const inside = <T,>(f: (game: Inside, more: T) => void, more?: T) => page.evaluate(`((f, more) => f(window.__game, more))(${f.toString()}, ${JSON.stringify(more ?? null)})`);
+    const night = { fires: 2, water: 3, meat: 3, hares: 2 };
+    const woke = (e: Partial<SimEvent>) => page.evaluate((e) => window.__game.react([e]), { type: 'woke', x: 0, y: 0, night, ...e } as Partial<SimEvent>);
+    // Each is opened the way that the game does it.
+    const pages: Record<string, () => Promise<unknown>> = {
+      pause: () => page.evaluate(() => window.__game.pause()),
+      ...Object.fromEntries(['full', 'blocked', 'newer'].map((t) => [`trouble-${t}`, () => page.evaluate((t) => {
+        window.__game.resume();
+        window.__game.saves.trouble = t;
+        window.__game.pause();
+      }, t)])),
+      sure: () => button(page, 'New game').tap(),
+      woke: async () => {
+        await page.evaluate(() => (window.__game.saves.trouble = null));
+        await woke({ by: 'need', need: 'hunger' } as Partial<SimEvent>);
+      },
+      attack: () => woke({ by: 'kept' } as Partial<SimEvent>),
+      // Sleep, and then the save fails. Its page is there already.
+      ...Object.fromEntries(['need', 'kept'].map((by) => [`woke-${by}-trouble`, async () => {
+        await woke({ by, need: 'hunger' } as Partial<SimEvent>);
+        await page.evaluate(() => {
+          window.__game.saves.trouble = 'blocked';
+          window.__frames(1);
+        });
+        await expect(page.locator('.note')).toBeVisible();
+      }])),
+      older: () => page.evaluate(() => (window.__game as unknown as Inside).offer(window.__game.sim.state, true)),
+      newer: () => inside((game) => game.showNewer()),
+      silent: () => inside((game) => game.showSilent()),
+      'silent-sure': () => button(page, 'New game').tap(),
+      'silent-older': () => page.evaluate(() => (window.__game as unknown as Inside).showSilent(window.__game.sim.state)),
+      taken: () => inside((game) => {
+        game.begun = true;
+        game.onTrouble('taken');
+      }),
+      title: () => inside((game) => game.showTitle(false)),
+      'title-damaged': () => inside((game, note) => game.showTitle(false, note), DAMAGED),
+      'title-blocked': () => inside((game, note) => game.showTitle(false, note), NOT_SAVED.blocked[1]),
+    };
+    for (const [name, show] of Object.entries(pages)) {
+      await show();
+      for (const wide of [false, true]) {
+        // Some phones have a wider font than this machine, and so has the machine that runs CI.
+        await page.evaluate((on) => (document.body.style.cssText = on ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : ''), wide);
+        await page.screenshot({ path: info.outputPath(`${name}${wide ? '-wide' : ''}.png`) });
+        const problems = await page.evaluate(([side, bottom]) => {
+          const out: string[] = [];
+          const inner = [...document.querySelectorAll<HTMLElement>('.page')].filter((p) => p.checkVisibility()).flatMap((p) => [...p.querySelectorAll<HTMLElement>('h1, h2, p, button')]);
+          if (inner.length < 2) out.push('nothing there');
+          const rects = inner.map((e) => ({ e, r: e.getBoundingClientRect() }));
+          for (const { e, r } of rects) {
+            const what = e.textContent!.trim().slice(0, 30);
+            if (r.left < side || r.right > innerWidth - side || r.top < 0 || r.bottom > innerHeight - bottom) out.push(`${what} leaves the screen: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+            if (e.matches('button') && (r.width < 48 || r.height < 48)) out.push(`${what} is small`);
+            if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`${what} is hard to read`);
+          }
+          rects.forEach((a, i) => {
+            for (const b of rects.slice(i + 1)) if (a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom) out.push(`${a.e.textContent!.trim()} overlaps ${b.e.textContent!.trim()}`);
+          });
+          return out;
+        }, [side, bottom] as const);
+        expect.soft(problems, `${name}${wide ? ', wide font' : ''}`).toEqual([]);
       }
-      rects.forEach((a, i) => {
-        for (const b of rects.slice(i + 1)) if (a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom) out.push(`${a.e.textContent!.trim()} overlaps ${b.e.textContent!.trim()}`);
-      });
-      return out;
-    });
-    expect(problems, name).toEqual([]);
-  }
-});
+    }
+  });
+}

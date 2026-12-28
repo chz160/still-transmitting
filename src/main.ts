@@ -18,7 +18,7 @@ import type { GameState, SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
-import { defeatPage, LOST_GAME, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
+import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
 const RETRY_PICTURE = 5000;
@@ -68,6 +68,8 @@ class Game {
   private begun = false;
   /** Seconds of play since the last save. */
   private unsaved = 0;
+  /** What the player has been told about why the game is not being kept. */
+  private said: Trouble | null = null;
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
   private last = 0;
@@ -133,6 +135,8 @@ class Game {
       this.sound.suspend();
     });
     window.addEventListener('pagehide', () => this.autosave(true));
+    // With two windows side by side, the other one may be about to go on with this game.
+    window.addEventListener('blur', () => this.autosave(true));
     window.addEventListener('pageshow', () => this.lookForOthers());
     window.addEventListener('storage', (e) => this.begun && this.saves.heard(e.key, e.newValue));
     this.saves.onTrouble = (t) => this.onTrouble(t);
@@ -153,16 +157,18 @@ class Game {
   private async look(): Promise<void> {
     const found = await this.saves.load();
     if (found.problem === 'newer') return this.showNewer();
-    if (found.state && !found.state.player.defeated) return this.offer(found.state, found.older);
+    // A game that has ended is nothing to go on with.
+    const state = found.state?.player.defeated ? undefined : found.state;
+    if (found.problem === 'silent') return this.showSilent(state);
+    if (state) return this.offer(state, found.older);
     // They have not waited for this.
-    const { trouble } = this.saves;
-    if (this.begun) return trouble ? this.onTrouble(trouble) : this.autosave();
-    const note = found.problem ? LOST_GAME[found.problem] : trouble === 'blocked' ? NOT_SAVED[trouble][1] : '';
+    if (this.begun) return this.autosave();
+    const note = found.problem || found.older ? DAMAGED : this.saves.trouble === 'blocked' ? NOT_SAVED.blocked[1] : '';
     if (note || this.pages.name !== 'title' || !this.pages.root.querySelector('button')) this.showTitle(false, note);
   }
 
   /** The game as it was left, standing still, for the player to go on when they are ready. */
-  private offer(state: GameState, older: Found['older']): void {
+  private offer(state: GameState, older?: Found['older']): void {
     this.show(new Sim(state));
     this.begun = false;
     this.mode = 'paused';
@@ -170,7 +176,20 @@ class Game {
     this.controls.release();
     this.hud.root.hidden = false;
     this.hud.update(this.sim, null, 0);
-    this.openPause(older ? OLDER : '', `Day ${dayNumber(this.sim)}, ${PHASES[phase(this.sim)]}`);
+    this.openPause(older ? OLDER : '', dayOf(this.sim));
+  }
+
+  /** The latest game cannot be read now. Nothing takes its place before the player has agreed to that. */
+  private showSilent(older?: GameState): void {
+    this.stop();
+    this.pages.open('silent', silentPage(older && dayOf(new Sim(older)).toLowerCase()), {
+      retry: () => {
+        this.showTitle(true);
+        void this.look();
+      },
+      older: () => this.offer(older!),
+      new: () => this.pages.open('sure', surePage(null), { keep: () => this.showSilent(), over: () => this.restart() }),
+    });
   }
 
   private showNewer(): void {
@@ -198,14 +217,27 @@ class Game {
   }
 
   private onTrouble(t: Trouble): void {
-    if (t === 'taken') {
-      if (!this.begun) return;
-      this.stop();
-      this.sound.suspend();
-      return this.pages.open('taken', takenPage(), { here: () => this.look() });
-    }
-    // What can be done about it is on the pause page.
-    if (this.mode === 'playing') this.hud.toast(NOT_SAVED[t][0]);
+    if (t !== 'taken' || !this.begun) return;
+    this.stop();
+    this.sound.suspend();
+    this.pages.open('taken', takenPage(), { here: () => this.look() });
+  }
+
+  /**
+   * Says that the game is not being kept, wherever the player is once that is known, and takes it back when it is over. This looks in every frame
+   * instead of waiting for `onTrouble`, because a save that fails is found out after the page for a pause or a new day has opened, and often while
+   * nobody sees it. A hidden page has no frames. What can be done about it is on the pause page.
+   */
+  private sayTrouble(): void {
+    const { trouble } = this.saves;
+    if (trouble === this.said || trouble === 'taken') return;
+    if (this.mode === 'playing') {
+      if (trouble) this.hud.toast(NOT_SAVED[trouble][0]);
+    } else if (this.pages.name === 'pause') this.pages.note(trouble ? NOT_SAVED[trouble][1] : '');
+    // The news of the night leaves no room for all of it.
+    else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
+    else return;
+    this.said = trouble;
   }
 
   private lookForOthers(): void {
@@ -253,7 +285,7 @@ class Game {
   private openPause(note = '', day = ''): void {
     const { trouble } = this.saves;
     const again = () => this.openPause(note, day);
-    this.pages.open('pause', pausePage(note || (trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : ''), day), {
+    this.pages.open('pause', pausePage(day), {
       resume: () => this.resume(),
       new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: () => this.restart() }),
       stats: () => {
@@ -262,6 +294,8 @@ class Game {
         this.hud.showStats(this.statsOn ? this.engine.stats : null);
       },
     });
+    this.pages.note(note || (trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : ''));
+    this.said = trouble;
   }
 
   resume(): void {
@@ -306,6 +340,8 @@ class Game {
     this.controls.release();
     this.engine.stale = true;
     this.pages.open('woke', wokePage(e, dayNumber(this.sim)), { up: () => this.resume() });
+    // Also if it has been said before: another day is not being kept.
+    this.said = null;
   }
 
   private async turnScreen(): Promise<void> {
@@ -358,6 +394,7 @@ class Game {
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
+    this.sayTrouble();
     this.measure(ms, performance.now() - start);
   };
 
@@ -564,6 +601,8 @@ class Game {
 }
 
 const head = new Vector3();
+
+const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 
 const game = new Game(document.getElementById('app')!);
 

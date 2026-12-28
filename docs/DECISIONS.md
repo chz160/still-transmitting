@@ -120,7 +120,7 @@ Small choices made without asking. Newest last.
 - **One tab plays, the last one that was told to.** The others stop and say so. Two that save in turn would destroy each other's game.
 - **Lasting storage is asked for only where the browser decides by itself.** Firefox would put a question to the player, so it is not asked.
 - **Sleep has its own page with a few words about the night and a button.** The world waits until it is pressed, so whoever is woken by an attack can read first.
-- **Attackers at night come from 18 to 26 m away and hold off for at least 4 seconds**, and marks point at them. They come once in a night at most, so the player can lie
+- **Attackers at night come from about 18 to 26 m away and hold off for at least 4 seconds**, and marks point at them. They come once in a night at most, so the player can lie
   down again after a fight. Kept that were farther than 14 m when the player lay down are gone in the morning.
 - **Nobody dies in their sleep.** A need that has taken 20 health, or half of what there was, wakes the player.
 - **Lying down needs a press of its own**, takes 1.2 seconds, and is broken off by walking, a dodge or a blow. From dusk on it is offered before repairs to the
@@ -129,3 +129,7 @@ Small choices made without asking. Newest last.
 - **A shelter counts as walled in** if someone could walk from the open to it without what has been built, and cannot with it.
 - **Time that a save may take: 5 ms** in the middle of 30 tries on the CI machine, for a base of 60 and a raid of 7 (`saveMs`). It took 0.4 ms when it was set. The rest
   is room for slow machines.
+- **A game that the browser cannot open right now is not given up.** There is a page of its own with "Try again". A new game, or going on from an older copy, needs a
+  press that says what it replaces. Before, a passing error of the database looked like an empty phone, and later like another tab.
+- **A note on the title page takes the place of the story.** Both together do not fit on a small phone with a wide font.
+- **Each night has its own luck**, from the seed and the day, so that getting up and lying down again is not another chance to be attacked.

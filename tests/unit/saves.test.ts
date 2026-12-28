@@ -288,13 +288,101 @@ describe('a browser that does not play along', () => {
   });
 });
 
+const storage = () => {
+  const map = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) });
+  return map;
+};
+
+describe('a database that fails when the game is opened, and works again later', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** What a page leaves behind that saved at these ticks. After the first ones it was hidden, so that they are in localStorage too. */
+  async function played(hidden: number[], after: number[]) {
+    const map = storage();
+    const [main, quick] = [new Fake(), new QuickShelf()];
+    const { saves } = await page(main, quick);
+    for (const t of [...hidden, ...after]) {
+      saves.save(at(t), hidden.includes(t));
+      await settle();
+    }
+    return { map, main, quick };
+  }
+
+  for (const error of ['UnknownError', 'TimeoutError']) {
+    it(`is not taken for an empty one, nor for another tab: ${error}`, async () => {
+      const { main, quick } = await played([], [800, 900]);
+      main.fails = error;
+      const { saves, found, troubles } = await page(main, quick);
+      expect(found).toEqual({ problem: 'silent' });
+      // One more try, now that it works, finds everything.
+      main.fails = null;
+      expect((await saves.load()).state?.tick).toBe(900);
+
+      main.fails = error;
+      await saves.load();
+      saves.save(at(5));
+      await settle();
+      main.fails = null;
+      await saves.check();
+      for (const t of [6, 7]) {
+        saves.save(at(t));
+        await settle();
+      }
+      expect(troubles).toEqual([]);
+      expect(main.ticks).toContain(7);
+      expect((await page(main, quick)).found).toMatchObject({ state: { tick: 7 } });
+    });
+
+    it(`and leaves an older copy: that one is offered as such, and going on from it lasts: ${error}`, async () => {
+      const { main, quick } = await played([50], [800, 900]);
+      main.fails = error;
+      const { saves, found, troubles } = await page(main, quick);
+      expect(found).toMatchObject({ state: { tick: 50 }, problem: 'silent' });
+      saves.save(at(1100));
+      await settle();
+      main.fails = null;
+      saves.save(at(1200));
+      await settle();
+      expect(troubles).toEqual([]);
+      expect((await page(main, quick)).found.state?.tick).toBe(1200);
+    });
+  }
+
+  it('is no reason for a word if nothing is missing', async () => {
+    const { map, main, quick } = await played([], [800, 900]);
+    // The usual end of a visit: the page is hidden, and the last save is in both places.
+    const { saves } = await page(main, quick);
+    saves.save(at(950), true);
+    await settle();
+    main.fails = 'UnknownError';
+    const { found } = await page(main, quick);
+    expect(found.state?.tick).toBe(950);
+    expect(found.problem ?? found.older).toBeUndefined();
+
+    map.clear();
+    main.fails = 'TimeoutError';
+    expect((await page(main, quick)).found, 'nobody was ever here').toEqual({});
+  });
+
+  it('keeps a game that nobody knew of, if even localStorage cannot tell', async () => {
+    const { main } = await played([], [800, 900]);
+    vi.unstubAllGlobals();
+    vi.stubGlobal('localStorage', undefined);
+    main.fails = 'UnknownError';
+    const { saves, troubles } = await page(main, new QuickShelf());
+    expect(saves.trouble).toBe('blocked');
+    main.fails = null;
+    saves.save(at(5));
+    await settle();
+    expect(saves.trouble).toBe('blocked');
+    expect(troubles).toEqual([]);
+    expect([...main.ticks].sort()).toEqual([800, 900]);
+  });
+});
+
 describe('the place in localStorage', () => {
   afterEach(() => vi.unstubAllGlobals());
-  const storage = () => {
-    const map = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) });
-    return map;
-  };
 
   it('gives back exactly what was put in, also after damage to the text around it', async () => {
     const map = storage();

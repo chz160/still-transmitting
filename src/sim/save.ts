@@ -88,7 +88,7 @@ export function seal(state: GameState, n: number, by: string, build: string): Sa
 export type Opened = { state: GameState } | { problem: 'damaged' | 'newer' };
 
 /** More saves than anyone makes. A number above this is damage, and counting on from it would soon run out of whole numbers. */
-const MOST = 2 ** 48;
+export const MOST = 2 ** 48;
 
 export function isSaved(o: unknown): o is Saved {
   const s = o as Partial<Saved> | null | undefined;

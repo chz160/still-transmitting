@@ -272,6 +272,29 @@ describe('being attacked at night', () => {
     }
   });
 
+  it('is no likelier for somebody whom hunger wakes and who lies down again', () => {
+    const N = 200;
+    let came = 0;
+    let woken = 0;
+    for (let seed = 1; seed <= N; seed++) {
+      const { sim, shelter } = home(TIME.nightStarts + 1, seed);
+      const p = sim.state.player;
+      for (let i = 0; i < 3; i++) {
+        Object.assign(p, { hp: 100 });
+        p.needs.hunger = 0;
+        sleep(sim, shelter, 'probe');
+        const { by } = wokeIn(sim.events)!;
+        sim.events.length = 0;
+        if (by === 'kept') came++;
+        if (by !== 'need') break;
+        woken++;
+      }
+    }
+    expect(woken).toBeGreaterThan(N);
+    const p = attackChance('probe', false);
+    expect(Math.abs(came / N - p), `${came} of ${N}`).toBeLessThanOrEqual(3.5 * Math.sqrt((p * (1 - p)) / N));
+  });
+
   it('counts a shelter as walled in only if there is no gap', () => {
     const { sim, shelter } = home();
     expect(enclosed(sim, shelter)).toBe(false);

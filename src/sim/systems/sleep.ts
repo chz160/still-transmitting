@@ -2,6 +2,7 @@ import type { Need } from '../../data/needs.ts';
 import { NIGHT_ATTACK, SLEEP, type Stage } from '../../data/sleep.ts';
 import { TIME } from '../../data/light.ts';
 import { KEPT_AI, TICK_RATE } from '../../data/tuning.ts';
+import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, Night, Structure } from '../types.ts';
 import { arriveTogether } from './keptArrive.ts';
@@ -22,6 +23,9 @@ export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
 export const stageNow = (_sim: Sim): Stage => 'watch';
 
 export const attackChance = (stage: Stage, enclosed: boolean): number => NIGHT_ATTACK[stage].chance * (enclosed ? SLEEP.enclosed : 1);
+
+/** The luck of this night, from 0 to 1. Whoever gets up and lies down again has the same, or every try would add to the chance that somebody comes. */
+const luckOf = (sim: Sim): number => Rng.seeded(sim.state.seed ^ Math.imul(dayNumber(sim), 0x9e3779b1)).next();
 
 /** Whether walls and gates keep everyone away from a shelter, on all sides. */
 export const enclosed = (sim: Sim, shelter: Structure): boolean => sim.paths.closedIn(sim.areaOf(shelter.area), tilesAround(sim, shelter));
@@ -53,7 +57,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   const dawn = s.tick + Math.round(untilDawn(sim) * TICK_RATE);
   const before = household(sim);
   // They come once in a night at most. Otherwise whoever has fought them off could not dare to lie down again.
-  const attacked = s.woken !== dayNumber(sim) && sim.rng.chance(attackChance(stage, enclosed(sim, shelter)));
+  const attacked = s.woken !== dayNumber(sim) && luckOf(sim) < attackChance(stage, enclosed(sim, shelter));
   const dark = Math.max(s.tick, dawn - (TIME.day - TIME.nightStarts) * TICK_RATE);
   const attack = attacked ? Math.round(dark + (dawn - dark) * sim.rng.range(SLEEP.when[0], SLEEP.when[1])) : -1;
 
