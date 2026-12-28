@@ -16,7 +16,7 @@ import { STYLES, type StyleId } from '../src/data/bot.ts';
 const HELP = `npm run bot -- [options]
   --seeds 20         how many games, from seed 1 on (or --from)
   --from 1           the first seed
-  --days 3           days to live through
+  --days 3           days to live through, at most 1000
   --style careful    careful, careless, wakeful (never sleeps, to see what a night is like), or all
   --map island       island or test
   --need 0.9         part of the games in which a careful bot has to do everything and live, rounded up; 0 to look only for a broken game
@@ -36,23 +36,42 @@ function refuse(why: string): never {
   process.exit(2);
 }
 
+/** `--need -1` as `--need=-1`, or what is said about it would be about dashes and not about the number. */
+function joined(args: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const arg of args) {
+    if (/^-[\d.]/.test(arg) && Object.hasOwn(options, out.at(-1)?.slice(2) ?? '')) out.push(`${out.pop()}=${arg}`);
+    else out.push(arg);
+  }
+  return out;
+}
+
 /** What was asked for. An option that does not exist, or one without its value, is an error of the person and not of the program. */
 function read() {
   try {
-    return parseArgs({ options }).values;
+    return parseArgs({ options, args: joined(process.argv.slice(2)) }).values;
   } catch (e) {
     return refuse((e as Error).message);
   }
 }
 const values = read();
 
+/** More would take hours for each game. */
+const MOST_DAYS = 1000;
+/** Seconds. Node takes no longer time for a timer than 2^31 ms, and one that is asked for more goes off at once. */
+const MOST_PATIENCE = 2_000_000;
+
 type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'style'>;
 const start = (task: Task, log?: (line: string) => void): Result => play({ ...task, ears: [new Signs(), new AnimalSigns()], ...(log && { log }) });
 
-function number(name: 'seeds' | 'from' | 'days' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true): number {
-  const n = Number(values[name]);
-  if (Number.isFinite(n) && n >= least && (!whole || Number.isInteger(n))) return n;
-  return refuse(`--${name} has to be ${whole ? 'a whole number' : 'a number'} from ${least} on, not ${values[name]}`);
+function number(name: 'seeds' | 'from' | 'days' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true, most = Infinity): number {
+  const given = values[name]!.trim();
+  const range = `${whole ? 'a whole number' : 'a number'} from ${least} ${most < Infinity ? `to ${most}` : 'on'}`;
+  // It would count as 0.
+  if (!given) return refuse(`--${name} needs a value: ${range}`);
+  const n = Number(given);
+  if (Number.isFinite(n) && n >= least && n <= most && (!whole || Number.isInteger(n))) return n;
+  return refuse(`--${name} has to be ${range}, not ${given}`);
 }
 
 /** Plays all of them, a few at a time. A process that dies or does not answer counts as a broken game. */
@@ -96,12 +115,12 @@ async function main(): Promise<void> {
   const styles = (values.style === 'all' ? Object.keys(STYLES) : [values.style]) as StyleId[];
   if (area !== 'island' && area !== 'test') return refuse(`there is no map ${area}`);
   if (styles.some((s) => !Object.hasOwn(STYLES, s))) return refuse(`there is no style ${values.style}`);
-  const days = number('days', 1);
+  const days = number('days', 1, true, MOST_DAYS);
   const need = number('need', 0, false);
   const one = values.seed === undefined ? null : number('seed', 0);
   const [seeds, from] = one === null ? [number('seeds', 1), number('from', 0)] : [1, one];
   const jobs = one !== null ? 1 : Math.min(seeds, values.jobs === undefined ? availableParallelism() : number('jobs', 1));
-  const patience = values.patience === undefined ? 60 * days : number('patience', 1);
+  const patience = values.patience === undefined ? 60 * days : number('patience', 1, true, MOST_PATIENCE);
   const wrong: string[] = [];
   for (const style of styles) {
     const began = Date.now();

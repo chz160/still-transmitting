@@ -275,6 +275,65 @@ test('a call, the pause page or a turned phone puts nothing down and keeps the p
   expect(await page.evaluate(() => window.__game.placing.tool)).toBeNull();
 });
 
+test('taking down a full box says in one line what has come into the bag, clear of the words at the player', async ({ page }, info) => {
+  await start(page);
+  await page.setViewportSize({ width: 740, height: 360 });
+  const items = ['wood', 'stone', 'fibre', 'berries', 'rawMeat', 'cookedMeat', 'torch', 'dirtyWater', 'cleanWater', 'spear', 'stoneAxe', 'bandage', 'herbs', 'arrow', 'stew', 'ration'] as const;
+  for (const wide of [false, true]) {
+    await page.evaluate((wide) => {
+      // Some phones have a wider font than this machine.
+      document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
+      document.querySelector('.toasts')!.replaceChildren();
+      window.__game.sim.state.structures = [];
+      window.__game.sim.state.drops = [];
+    }, wide);
+    // Room for most of it. The rest lies on the ground.
+    await carry(page, ['club', 1]);
+    await raise(page, 'storage', { rot: 0, box: items.map((item) => ({ item, n: 1 })) });
+    await button(page, 'bag').tap();
+    await page.locator('[data-tab=build]').tap();
+    await does(page, 'clear').tap();
+    await frames(page, 20);
+    await expect(page.locator('.tag')).toContainText('and 16 stacks');
+    await press(page, 'place');
+    const said = await page.evaluate(() => {
+      for (let i = 0; i < 90 && window.__game.sim.state.structures.length; i++) window.__frames(1);
+      window.__frames(2);
+      // All that can be read at once, also the words at the player.
+      return [...document.querySelectorAll<HTMLElement>('.toast, .tag')].filter((e) => e.checkVisibility()).map((e) => {
+        const { offsetHeight: h } = e;
+        const r = e.getBoundingClientRect();
+        // Where it comes to rest after it has slid in.
+        return { text: e.textContent!, lines: Math.round((h - 10) / 20), top: e.matches('.tag') ? r.top : e.offsetParent!.getBoundingClientRect().top + e.offsetTop };
+      }).sort((a, b) => a.top - b.top);
+    });
+    await page.mouse.up();
+    // Said once more for the picture, because the first may be over before a slow machine has drawn the world.
+    await page.evaluate((text) => {
+      window.blind(false);
+      window.__frames(1);
+      window.blind(true);
+      document.querySelector('.toasts')!.replaceChildren();
+      window.__game.hud.toast(text);
+      for (const a of document.querySelector('.toast')!.getAnimations()) Object.assign(a, { currentTime: 600 }).pause();
+    }, said[0]!.text);
+    await page.screenshot({ path: info.outputPath(`taken-down${wide ? '-wide' : ''}.png`) });
+    expect(await built(page)).toHaveLength(0);
+    expect(said.map((s) => s.text)).toEqual([expect.stringMatching(/^\+5 Wood and \d+ other things$/), 'Walk up to a piece']);
+    expect(said[0]!.lines).toBe(1);
+    expect(said[0]!.top + 30).toBeLessThan(said[1]!.top);
+    await button(page, 'cancel').tap();
+    await frames(page, 20);
+  }
+  // Up to two things are still said one by one, and those of a kind together.
+  const each = await page.evaluate(() => {
+    document.querySelector('.toasts')!.replaceChildren();
+    window.__game.hud.onEvents([['wood', 2], ['stone', 1], ['wood', 3]].map(([item, n]) => ({ type: 'pickup', item, n, x: 0, y: 0 })) as never);
+    return [...document.querySelectorAll('.toast')].map((e) => e.textContent);
+  });
+  expect(each).toEqual(['+5 Wood', '+1 Stone']);
+});
+
 test('taking down: through the bag, and only while the button is held', async ({ page }) => {
   await start(page);
   await button(page, 'bag').tap();

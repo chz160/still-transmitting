@@ -17,6 +17,8 @@ import { picture } from './pictures.ts';
 type Side = 'bag' | 'box';
 const HINTS: Record<Side, string> = { bag: 'Tap to put in the box', box: 'Tap to take out' };
 const FULL: Record<Side, string> = { bag: 'Your bag is full', box: 'The box is full' };
+/** How long, in ms, the place of a stack that has just been moved sleeps. The next stack slides into it, and the second half of a double tap would take that too. */
+const AGAIN = 350;
 
 /** A box and the bag next to each other. One tap moves a stack to the other side. The game is paused while it is open. */
 export class BoxPage {
@@ -31,6 +33,7 @@ export class BoxPage {
   private mender = this.root.querySelector<HTMLElement>('[data-do=mend]')!;
   /** The stacks that something was just put on, so that it can be found on the other side. */
   private moved = new Set<Stack>();
+  private last = { side: 'bag' as Side, i: -1, at: 0 };
 
   constructor(private game: GameLink) {
     this.sides.bag.querySelector('i')!.innerHTML = icon('bag');
@@ -103,7 +106,8 @@ export class BoxPage {
 
   private move(from: Side, i: number, button: HTMLElement): void {
     const s = this.stacks(from)[i];
-    if (!s) return;
+    const { last } = this;
+    if (!s || (last.side === from && last.i === i && performance.now() - last.at < AGAIN)) return;
     const to: Side = from === 'bag' ? 'box' : 'bag';
     // What does not fit without the satchel would lie on the ground behind this page. The player should choose what goes into the box instead.
     const excess = from === 'bag' && this.stacks('box').length < BOX ? excessWithout(this.sim.state.player, s) : 0;
@@ -124,6 +128,8 @@ export class BoxPage {
       this.refuse(button);
       return;
     }
+    // What is left of a stack keeps its place, and nothing slides in.
+    if (gone === n) this.last = { side: from, i, at: performance.now() };
     const what = `${gone > 1 ? `${gone} ` : ''}${ITEMS[item].name.toLowerCase()}`;
     this.tell(to, gone < n ? `Full. Only ${what} fitted` : `${to === 'box' ? 'Put in' : 'Took'} ${what}`, gone < n ? 'why' : 'said');
     this.moved = new Set(this.stacks(to).filter((o) => had.get(o) !== o.n));

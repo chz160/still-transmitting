@@ -121,7 +121,7 @@ bot ───────────────┘                            
   leaves it alone. Distances go to the nearest edge (`gapTo`), because a piece can be two tiles wide. Raids (#21) can choose differently in `preyFor`.
 - **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
-  that two things about as near do not take turns. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.
+  that two things about as near do not take turns. Water is all one there, so the marker keeps to its bank by itself: `main.ts` hands the last one back as `bank`. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
 
 ## Areas

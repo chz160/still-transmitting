@@ -72,7 +72,8 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
   that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → an animal that is only about → nothing. Then nearest, weighted
   toward facing. An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
   (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
-  straight behind that thing: then both are in front, whichever way the player looks.
+  straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
+  wood, a rock without a pick), a tap at it says why, and an animal that the player does not look at is left alone.
   Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
   a thumb that went down for anything else goes on with harmless things and stops short of these. One that went down for work does not go on to shoot
   at an animal either.

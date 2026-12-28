@@ -18,6 +18,7 @@ import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { regionAt, type Area } from '../../src/sim/world/area.ts';
 import { atStage } from '../helpers/attention.ts';
 import { settle } from '../helpers/build.ts';
+import { busyMs } from '../helpers/busy.ts';
 import { Forager } from '../helpers/forage.ts';
 import { run } from '../helpers/inputs.ts';
 
@@ -253,9 +254,7 @@ describe('what it costs', () => {
         sim.state.player.hp = 100;
         if (i % 60 === 0) sim.state.kept = [];
         for (let k = sim.state.kept.length; k < 7; k++) spawnKept(sim, (['watcher', 'caller', 'breaker'] as const)[k % 3]!, x + 0.5 + Math.cos(k) * 11, y + 0.5 + Math.sin(k) * 11).mode = 'charge';
-        const t = performance.now();
-        sim.step(idleInput());
-        times[i] = Math.min(times[i]!, performance.now() - t);
+        times[i] = Math.min(times[i]!, busyMs(() => sim.step(idleInput())));
       }
     }
     times.sort((p, q) => p - q);
@@ -290,11 +289,7 @@ describe('what it costs', () => {
     expect(sim.paths.find(sim.area, at('coast'), at('orchard'), { limit: KEPT_AI.arriveSearch, cost })).toBeNull();
     expect(looked).toBeGreaterThan(KEPT_AI.arriveSearch);
     expect(looked).toBeLessThan((KEPT_AI.arriveSearch + 1) * 8);
-    const times = Array.from({ length: 5 }, () => {
-      const t = performance.now();
-      sim.paths.find(sim.area, at('coast'), { x: 5, y: 5 }, { who: 'player' });
-      return performance.now() - t;
-    });
+    const times = Array.from({ length: 5 }, () => busyMs(() => void sim.paths.find(sim.area, at('coast'), { x: 5, y: 5 }, { who: 'player' })));
     console.log(`longest search: ${Math.min(...times).toFixed(1)} ms`);
     expect(Math.min(...times)).toBeLessThan(budgets.simTickP99Ms);
   });
@@ -306,12 +301,10 @@ describe('what it costs', () => {
     const wrong = [...of.keys()].filter((i) => of[i]! > 0 !== sim.paths.open(sim.area, i % 208, Math.floor(i / 208)));
     expect(wrong).toEqual([]);
     const [from, to] = [at('coast'), { x: SITES[0]!.x + 0.5, y: SITES[0]!.y + 0.5 }];
-    const times = Array.from({ length: 40 }, () => {
-      const t = performance.now();
+    const times = Array.from({ length: 40 }, () => busyMs(() => {
       sim.base.refresh();
       sim.paths.shutOff(sim.area, from, to);
-      return performance.now() - t;
-    });
+    }));
     console.log(`all 208 by 208 tiles after a wall broke: ${Math.min(...times).toFixed(2)} ms at best, ${times.sort((p, q) => p - q)[20]!.toFixed(2)} ms in the middle`);
     expect(times[20]).toBeLessThan(budgets.simTickP99Ms);
   });

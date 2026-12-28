@@ -317,3 +317,8 @@ Small choices made without asking. Newest last.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
   new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
 - **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
+- **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.
+  Keeping it in `player.aim` would tie the two together, but would change what is saved.
+- **More than two kinds of things that come into the bag at once are one message**: the one there is most of, and how many others. The bag shows the rest.
+- **In a box, the place of a stack that has just moved sleeps for 0.35 s.** Other places answer at once, so a box can still be emptied quickly.
+- **The bot's command takes at most 1000 days**, which is more than anybody has waited for. Node's timers cannot wait longer than 24 days, and one that is asked for more goes off at once.

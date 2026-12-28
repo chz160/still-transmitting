@@ -145,6 +145,8 @@ class Game {
   /** Seconds of play left until the defeat page, or null while standing. */
   private falling: number | null = null;
   private foe = { id: -1, left: 0 };
+  /** The tile of water that the marker is on, or -1. */
+  private bank = -1;
   private statsOn = false;
   private times: number[] = [];
   private workSum = 0;
@@ -501,6 +503,9 @@ class Game {
     this.sim = sim;
     this.engine.setSim(sim);
     this.banner.clear();
+    // What told of the evening in the other game. The next frame of play shows and sounds what belongs to this one.
+    this.gathering.update(null, 0, 0);
+    this.omens = new Omens();
     this.placing.stop();
     this.falling = null;
     this.foe.left = this.shade = this.unsaved = 0;
@@ -568,7 +573,8 @@ class Game {
     // The bag and a box change the game as well, and some stay in them for long.
     if ((this.mode === 'playing' || this.inMenu) && (this.unsaved += Math.min(ms, 1000) / 1000) >= SAVE_EVERY) this.autosave();
     this.closeEyes(dt);
-    const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
+    const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim, undefined, this.bank) : null;
+    this.bank = target?.verb === 'fill' ? target.tile : -1;
     this.outline();
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);

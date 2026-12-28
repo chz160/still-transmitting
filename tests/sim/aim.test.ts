@@ -198,6 +198,59 @@ describe('at the shores of the island', () => {
     expect(shoots).toBeGreaterThan(drinks / 2);
   });
 
+  it('somebody who has all the water they can carry is told so by a tap at the pool, and shoots at nothing behind them', () => {
+    const p = sim.state.player;
+    for (const side of [Math.PI, Math.PI / 2, -Math.PI / 2]) {
+      const n = each(7, side, (s, deer, name) => {
+        const { pack } = p;
+        p.pack = [...pack, { item: 'dirtyWater', n: 10 }];
+        turn(sim, s.to);
+        expect(pickTarget(sim), `${name}, deer at ${side}`).toMatchObject({ verb: 'fill', obstacle: 'enoughWater' });
+        turn(sim, s.to + side);
+        expect(pickTarget(sim), `${name}, facing the deer at ${side}`).toMatchObject({ verb: 'attack', foe: { id: deer.id } });
+        p.pack = pack;
+      });
+      expect(n, `deer at ${side}`).toBeGreaterThan(100);
+    }
+  });
+
+  it('the marker stays on one of two banks that are about as much in front, and goes to the other when the player turns there', () => {
+    const { area: a, state: { player: p } } = sim;
+    let n = 0;
+    for (let i = 0; i < a.fresh.length; i++) {
+      const [x, y] = [(i % a.w) + 0.5, Math.floor(i / a.w) + 0.5];
+      if (a.fresh[i] || !canStand(sim, a, x, y, PLAYER.radius, heightAt(a, Math.floor(x), Math.floor(y)))) continue;
+      sim.state.animals = [];
+      for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+        if (!a.fresh[i + dx] || !a.fresh[i + dy * a.w]) continue;
+        const between = Math.atan2(dy, dx);
+        /** Where the marker is as the facing goes through these, one frame each. */
+        const film = (facings: number[]) => {
+          let bank = -1;
+          return facings.map((facing) => {
+            turn(sim, facing);
+            const t = pickTarget(sim, undefined, bank);
+            bank = t?.verb === 'fill' ? t.tile : -1;
+            return bank;
+          });
+        };
+        standAt(sim, x, y, between);
+        if (verb(sim) !== 'fill') continue;
+        const trembling = film(Array.from({ length: 20 }, (_, k) => between + (k % 2 ? 0.05 : -0.05)));
+        expect(new Set(trembling).size, `${x}, ${y}`).toBe(1);
+        const [first, last] = film([between - 0.3, between + 0.3]);
+        // Up a ledge, one of them may be out of reach.
+        if (first === last) continue;
+        n++;
+        expect(new Set([first, last])).toEqual(new Set([i + dx, i + dy * a.w]));
+        // Without its memory it would hop.
+        expect(new Set([-0.05, 0.05].map((o) => (turn(sim, between + o), (pickTarget(sim) as { tile: number }).tile))).size).toBe(2);
+      }
+    }
+    expect(p.pack).toHaveLength(2);
+    expect(n).toBeGreaterThan(5);
+  });
+
   it('taps fill the bag and never shoot, with a deer across the pool or behind', () => {
     for (const side of [0, 0.4, Math.PI]) {
       let n = 0;
@@ -300,6 +353,56 @@ describe('beside other things', () => {
     sim.state.player.aim = null;
     sim.state.drops.push({ id: sim.id(), area: 'test', x: X + 0.5, y: Y + 1.7, item: 'stone', n: 1, delay: 0 });
     expect(verb(sim)).toBe('pickup');
+  });
+
+  /** Each with something at the left that the player faces, and why it cannot be done. */
+  const refused: [string, string, (sim: Sim) => void][] = [
+    ['a fire without wood', 'noMaterial', (sim) => { raise(sim, 'campfire', X - 1, Y).burns = 0; }],
+    ['a wall without wood', 'noMaterial', (sim) => { mark(sim, 'wall', X - 1, Y); }],
+    ['a loose item with a full bag', 'bagFull', (sim) => {
+      const { pack } = sim.state.player;
+      while (pack.length < 24) pack.push({ item: 'club', n: 1 });
+      sim.state.drops.push({ id: sim.id(), area: 'test', x: X - 0.5, y: Y + 0.5, item: 'stone', n: 1, delay: 0, left: true });
+    }],
+  ];
+  it.each(refused)('%s says why it cannot be done, and a tap there shoots at no deer beside or behind the player', (_name, why, build) => {
+    const sim = field();
+    build(sim);
+    const p = sim.state.player;
+    const deer = at(sim, 'deer', 6, 0);
+    for (const ang of [0, Math.PI / 2, -Math.PI / 2]) {
+      place(sim, deer, 6, ang);
+      // Also if the button was on the deer a moment ago.
+      for (const aim of [null, { on: 'animal' as const, id: deer.id }]) {
+        turn(sim, Math.PI, aim);
+        expect(pickTarget(sim), `deer at ${ang}`).toMatchObject({ obstacle: why });
+      }
+      turn(sim, Math.PI);
+      run(sim, 1, (o) => ({ action: o.state.tick % 3 === 0 }));
+      expect([sim.state.arrows.length, count(p.pack, 'arrow')], `deer at ${ang}`).toEqual([0, 10]);
+      // Whoever looks at the deer, or at nothing, has the shot as before.
+      place(sim, deer, 6, ang);
+      Object.assign(deer, { mode: 'feed', until: 999 });
+      turn(sim, ang);
+      expect(verb(sim), `facing the deer at ${ang}`).toBe('attack');
+    }
+  });
+
+  it('a rock without a pick does the same', () => {
+    const sim = armed(newGame({ seed: 1, peaceful: true }));
+    let n = 0;
+    for (const o of sim.area.nodes.filter((o) => o.kind === 'boulder')) {
+      bare(sim);
+      delete sim.state.nodes[sim.area.id]![o.tile];
+      standAt(sim, o.x + 1.1, o.y, Math.PI);
+      if (pickTarget(sim)?.obstacle !== 'noPick') continue;
+      const deer = at(sim, 'deer', 6, 0);
+      expect(pickTarget(sim)).toMatchObject({ verb: 'mine', obstacle: 'noPick' });
+      turn(sim, 0);
+      if (verb(sim) === 'attack') n++;
+      sim.state.animals.splice(sim.state.animals.indexOf(deer), 1);
+    }
+    expect(n).toBeGreaterThan(0);
   });
 
   it('one that is nearer than the thing has the button: with a spear or a club, and between the player and a box', () => {

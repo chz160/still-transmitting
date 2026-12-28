@@ -17,6 +17,7 @@ test.describe.configure({ timeout: 240_000 });
 
 interface Inner {
   show(sim: object): void;
+  offer(state: object): void;
   react(events: Partial<SimEvent>[]): void;
   playAt(name: string, x: number, y: number): void;
   hearOmens(): void;
@@ -151,6 +152,46 @@ test('before a raid there is a glow on the side that they come from, together wi
   expect(seen.came).toBe(true);
   expect(seen.marks).toContain('threat');
   expect(seen.after).toBe(0);
+});
+
+test('a game that is loaded over the evening of a raid takes nothing of it along: neither the glow, nor the birds and the hum', async ({ page }) => {
+  await open(page, false);
+  const raid = plain(untilThen(evening('raid', { value: 92, fires: 2 }), (s) => dayTime(s) > 325));
+  const day = evening('watch', { from: 150 });
+  day.state.visits = null;
+  const seen = await page.evaluate(({ raid, day }) => {
+    const g = window.__game;
+    const inner = g as unknown as Inner;
+    const glow = () => Number(document.querySelector<HTMLElement>('.gathering')!.style.opacity);
+    /** Goes on with the loaded game for some seconds, and tells what is heard in each. */
+    const goOn = (seconds: number) => {
+      inner.sound.log.length = 0;
+      g.resume();
+      return Array.from({ length: seconds }, () => {
+        window.__frames(30, 1000 / 30);
+        return inner.sound.log.splice(0).filter((s) => ['chirp', 'flutter', 'hum'].includes(s));
+      });
+    };
+    window.load(raid, 60);
+    const before = glow();
+    g.pause();
+    // As the pages for the backup do it. The player has not pressed Continue yet.
+    inner.offer(structuredClone(day));
+    const at = { mode: g.mode, glow: glow() };
+    const calm = goOn(30);
+    // The other way round, with a bird that was just singing.
+    g.pause();
+    inner.offer(structuredClone(raid));
+    return { before, at, calm, hum: goOn(4), after: glow() };
+  }, { raid, day: plain(day) });
+  expect(seen.before).toBeGreaterThan(0.3);
+  expect(seen.at).toEqual({ mode: 'paused', glow: 0 });
+  expect(seen.calm.flat()).toContain('chirp');
+  expect(new Set(seen.calm.flat())).toEqual(new Set(['chirp']));
+  // It begins at once, and no bird of the other game flies up.
+  expect(seen.hum[0]).toEqual(['hum']);
+  expect(seen.hum.flat()).not.toContain('flutter');
+  expect(seen.after).toBeGreaterThan(0.3);
 });
 
 for (const [width, height] of [[740, 360], [915, 412]] as const) {
