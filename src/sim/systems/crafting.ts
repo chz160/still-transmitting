@@ -1,8 +1,11 @@
 import type { ItemId } from '../../data/items.ts';
+import { RACK } from '../../data/structures.ts';
 import { RECIPE_IDS, RECIPES, STATION_REACH, type RecipeDef, type RecipeId, type Station } from '../../data/recipes.ts';
 import { count, fitsAfter, stow, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { AreaId } from '../types.ts';
+import type { AreaId, Structure } from '../types.ts';
+import { hang } from './build.ts';
+import { middleOf, pieceById } from './structures.ts';
 
 /** A finished structure that recipes can need. Fires are not here: whether one burns is what `sim.lamps` says. */
 export interface StationAt {
@@ -10,14 +13,22 @@ export interface StationAt {
   area: AreaId;
   x: number;
   y: number;
+  /** The structure itself. */
+  id?: number;
 }
 
 /** The one question that crafting asks about structures. */
 export function stationNear(sim: Sim, kind: Station): boolean {
   const p = sim.state.player;
   const all = kind === 'fire' ? sim.lamps.filter((l) => l.kind === 'campfire') : sim.stations.filter((s) => s.kind === kind);
-  return all.some((s) => s.area === p.area && Math.hypot(s.x - p.x, s.y - p.y) <= STATION_REACH);
+  return all.some((s) => near(p, s));
 }
+const near = (p: { area: AreaId; x: number; y: number }, s: { area: AreaId; x: number; y: number }) => s.area === p.area && Math.hypot(s.x - p.x, s.y - p.y) <= STATION_REACH;
+
+/** The drying racks in reach. Meat is hung on them and taken down when it is dry, so this recipe does not end in the bag. */
+const racksNear = (sim: Sim): Structure[] =>
+  sim.stations.filter((s) => s.kind === 'dryingRack' && near(sim.state.player, s)).flatMap((s) => (s.id === undefined ? [] : (pieceById(sim, s.id) ?? [])));
+const hasRoom = (rack: Structure) => rack.hung!.length < RACK.holds;
 
 /** A recipe as it stands right now, for the bag screen and the automated player. */
 export interface RecipeState {
@@ -29,7 +40,7 @@ export interface RecipeState {
   station: Station | null;
   /** True if it needs no station. */
   near: boolean;
-  /** The bag has no place for the result, even with the materials gone from it. */
+  /** The bag has no place for the result, even with the materials gone from it. For drying: there is no place on the rack. */
   full: boolean;
   /** Whether the command would do it. */
   ready: boolean;
@@ -41,22 +52,30 @@ export function recipeState(sim: Sim, id: RecipeId): RecipeState {
   const needs = (Object.entries(recipe.needs) as [ItemId, number][]).map(([item, need]) => ({ item, need, have: count(p.pack, item) }));
   const missing = needs.filter((n) => n.have < n.need);
   const near = !recipe.station || stationNear(sim, recipe.station);
-  const full = !fitsAfter(p, recipe.needs, recipe.makes, recipe.n);
+  const racks = recipe.station === 'dryingRack' ? racksNear(sim) : [];
+  const full = racks.length ? !racks.some(hasRoom) : !fitsAfter(p, recipe.needs, recipe.makes, recipe.n);
   return { id, recipe, needs, missing, station: recipe.station ?? null, near, full, ready: !missing.length && near && !full };
 }
 
 /** Every recipe in the order of the design. Only reads. */
 export const recipeList = (sim: Sim): RecipeState[] => RECIPE_IDS.map((id) => recipeState(sim, id));
 
-/** Turns materials into the result at once, or changes nothing at all. */
+/** Turns materials into the result at once, or changes nothing at all. Meat to be dried is hung up instead. */
 export function craft(sim: Sim, id: RecipeId): boolean {
   const s = recipeState(sim, id);
+  const racks = s.station === 'dryingRack' ? racksNear(sim) : [];
   if (!s.ready) {
-    if (s.full && s.near && !s.missing.length) sim.emit({ type: 'refused', why: 'bagFull' });
+    if (s.full && s.near && !s.missing.length) sim.emit({ type: 'refused', why: racks.length ? 'rackFull' : 'bagFull' });
     return false;
   }
   const p = sim.state.player;
   for (const { item, need } of s.needs) take(p.pack, item, need);
+  const rack = racks.find(hasRoom);
+  if (rack) {
+    hang(sim, rack);
+    sim.emit({ type: 'worked', verb: 'hang', id: rack.id, kind: rack.kind, ...middleOf(rack), done: false });
+    return true;
+  }
   stow(p, s.recipe.makes, s.recipe.n);
   sim.emit({ type: 'crafted', item: s.recipe.makes, n: s.recipe.n });
   return true;

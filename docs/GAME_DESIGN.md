@@ -69,8 +69,9 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → finish a Kept
-  that is down → use/open → needs materials (build) → harvest → water → nothing. Then nearest, weighted toward facing. Holding repeats, but
-  finishing one that is down always needs a press of its own.
+  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → nothing. Then nearest, weighted
+  toward facing. Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
+  a thumb that went down for anything else goes on with harmless things and stops short of these.
 - **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes last
   because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
   gives 40 and costs nothing.
@@ -154,7 +155,8 @@ Going up a stage takes effect at the next dusk or dawn, so there is always warni
 ## 8. Building
 
 Snap to a 1-tile grid, 4 rotations. Place a ghost for free, then hold the context button to add one material at a time. The
-model shows 3 build stages. A ghost does not block movement; a finished piece does. Damaged pieces show 3 damage states
+model shows 3 build stages. A ghost does not block movement; a finished piece does, except spike traps and
+snares, which work by being stepped on. Damaged pieces show 3 damage states
 and can be repaired for materials in proportion. A piece can be taken down for 50% back.
 
 | Blueprint | Size | Cost | Health | Effect |

@@ -19,7 +19,7 @@ const scl = new Vector3();
 const axis = new Vector3();
 
 /** One instanced mesh that grows when it runs out of room. */
-class Batch {
+export class Batch {
   mesh: InstancedMesh;
   n = 0;
   /** How many of them the camera sees. The rest come after and only cast shadows. */
@@ -187,8 +187,8 @@ export class PropsView {
             this.byTile.set(it.node.tile, it);
             const standing = sim.nodeOn(area, it.node.tile) !== null;
             if (standing !== it.standing) this.dress(it, standing);
-            if (!standing && !REMAINS[NODES[it.node.kind].harvest]) continue;
-          } else if (it.rank >= this.density) continue;
+            if (!standing && (!REMAINS[NODES[it.node.kind].harvest] || sim.base.at(area, it.node.tile))) continue;
+          } else if (it.rank >= this.density || sim.base.at(area, Math.floor(it.z) * area.w + Math.floor(it.x))) continue;
           this.items.push(it);
         }
       }

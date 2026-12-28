@@ -11,7 +11,10 @@ import { Sim } from '../../src/sim/sim.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { offRing } from '../../src/sim/systems/keptMove.ts';
+import { dismantle } from '../../src/sim/systems/build.ts';
+import { gapTo, hurtStructure } from '../../src/sim/systems/structures.ts';
 import type { Input, Kept, KeptMode } from '../../src/sim/types.ts';
+import { raise } from '../helpers/build.ts';
 import { bout, fighter } from '../helpers/fighter.ts';
 import { run, scriptedInputs, until } from '../helpers/inputs.ts';
 
@@ -364,35 +367,43 @@ describe('the Breaker', () => {
   it('goes for a structure when there is one, and for the player only if they hit it or stand in the way', () => {
     const { sim, p, foes } = meet(1, [['breaker', 4, -8]]);
     const k = foes[0]!;
-    let health = 160;
-    const wall = { id: 5000, area: 'test' as const, x: p.x - 3, y: p.y - 7, radius: 0.5, hurt: (n: number) => void (health -= n) };
-    sim.breakables = [wall];
+    const wall = raise(sim, 'stoneWall', Math.floor(p.x) - 3, Math.floor(p.y) - 7);
     p.x += 6;
     run(sim, 12);
-    expect(health).toBeLessThan(160 - KEPT.breaker.damage);
-    expect(gap(k, wall)).toBeLessThan(KEPT.breaker.reach + 0.6);
+    expect(wall.hp).toBeLessThan(380 - KEPT.breaker.damage);
+    expect(gapTo(wall, k)).toBeLessThan(KEPT.breaker.reach);
     expect(p.hp).toBe(100);
     hurtKept(sim, k, 5, 0, -1);
     expect(until(sim, 3, () => k.mode === 'circle' || k.mode === 'charge')).toBeGreaterThanOrEqual(0);
     // It has cooled down again.
     expect(until(sim, 20, () => k.mode === 'wreck', () => ((p.hp = 100), {}))).toBeGreaterThan(0);
     // Without anything to break it is after the player like the rest.
-    sim.breakables = [];
+    hurtStructure(sim, wall, 999);
     expect(until(sim, 20, () => p.hp < 100)).toBeGreaterThan(0);
   });
 });
 
-describe('a blow of the Breaker at a structure that is gone when it lands', () => {
-  it('hits nobody, not even a player who stands where it comes down', () => {
-    const { sim, p, foes } = meet(1, [['breaker', 0, -1.6]]);
-    const k = foes[0]!;
-    sim.breakables = [{ id: 5000, area: 'test', x: p.x, y: p.y, radius: 0.5, hurt: () => {} }];
-    Object.assign(k, { mode: 'strike', t: 0, prey: 5000, facing: Math.PI / 2 });
-    run(sim, 0.3);
-    sim.breakables = [];
-    expect(until(sim, 2, (s) => s.events.some((e) => e.type === 'keptStrike' && !e.hit))).toBeGreaterThan(0.3);
-    expect(k.mode).toBe('recover');
-    expect(p.hp).toBe(100);
+describe('a blow of the Breaker at a structure that is gone before it lands', () => {
+  it('never falls, so it cannot hit a player who stands where it would have come down', () => {
+    for (const [late, gone] of [[0.1, 'broken'], [0.8, 'broken'], [0.8, 'taken down']] as const) {
+      const { sim, p, foes } = meet(1, [['breaker', 0, -2]]);
+      const k = foes[0]!;
+      const wall = raise(sim, 'wall', Math.floor(p.x), Math.floor(p.y) - 1);
+      Object.assign(p, { x: wall.x + 0.5, y: wall.y + 1.31 });
+      Object.assign(k, { x: wall.x + 0.5, y: wall.y - 0.6, mode: 'strike', t: 0, prey: wall.id, facing: Math.PI / 2 });
+      run(sim, late);
+      expect([k.mode, wall.hp]).toEqual(['strike', 160]);
+      if (gone === 'broken') hurtStructure(sim, wall, 999);
+      else dismantle(sim, wall.id);
+      let blows = 0;
+      run(sim, 0.7, () => {
+        blows += sim.events.filter((e) => e.type === 'keptStrike').length;
+        return {};
+      });
+      expect([blows, p.hp], `${gone} after ${late}`).toEqual([0, 100]);
+      // It goes for the player now, with an arm raised anew.
+      expect(until(sim, 20, () => p.hp < 100)).toBeGreaterThan(0.5);
+    }
   });
 });
 

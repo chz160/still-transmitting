@@ -15,11 +15,15 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack (until #13 and #14), and what
-needs hide or meat (until #26).
+**In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
+yet (#14), and what needs hide or meat (until #26).
+
+**In the simulation, drawn and tested, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
+repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
+blows and arrows. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
 
 ## What comes next
-Building (#13, #14), sleep and saves (#15), the automated player (#16).
+Controls for building (#14), sleep and saves (#15), the automated player (#16).
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
