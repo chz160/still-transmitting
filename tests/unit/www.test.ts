@@ -22,6 +22,8 @@ it('gives a browser that kept the game a worker that goes away with its files, a
   const answer = ask('https://still-transmitting.com/sw.js', { 'service-worker': 'script' });
   expect(answer.status).toBe(200);
   expect(answer.headers.get('content-type')).toContain('javascript');
+  expect(answer.headers.get('cache-control')).toBe('no-store');
+  expect(ask('https://still-transmitting.com/', { 'service-worker': 'script' }).status).toBe(301);
   const script = await answer.text();
 
   const on: Record<string, (e: object) => void> = {};
