@@ -14,6 +14,7 @@ import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun } from './environment.ts';
+import { GhostView, type GhostLook } from './ghost.ts';
 import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { dropGeometry } from './models/tools.ts';
@@ -101,6 +102,9 @@ export class Engine {
   private arrows = new Map<number, Mesh>();
   private actors = new Group();
   private marker = new TargetMarker();
+  private ghost = new GhostView();
+  /** What is about to be placed, or the piece with this id that is about to be taken down. */
+  outline: { look: GhostLook; id?: number } | null = null;
   private sun = new DirectionalLight(0xffffff, 2);
   private hemi = new HemisphereLight(0xffffff, 0x888888, 1.5);
   private dirty = true;
@@ -124,7 +128,7 @@ export class Engine {
   };
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.scene.add(this.terrain.group, this.props.group, this.structures.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group);
+    this.scene.add(this.terrain.group, this.props.group, this.structures.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group);
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.03;
@@ -426,6 +430,8 @@ export class Engine {
     this.structures.update(sim, this.view, this.time);
     this.particles.update(dt);
     this.placeMarker(target, dt);
+    const o = this.outline;
+    this.ghost.show(o?.look ?? null, a, o?.id === undefined ? null : this.structures.modelOf(o.id), this.time);
     this.light(at, dt);
 
     this.renderer.info.reset();
@@ -608,6 +614,21 @@ export class Engine {
       }
     } else if (t && t.verb !== 'fill') around = 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
+  }
+
+  /** Where something stands on the screen, in CSS px, `up` metres above the ground there. */
+  onScreen(x: number, y: number, up: number): { x: number; y: number } {
+    const at = this.point.set(x, groundY(this.sim!.area, x, y) + up, y).project(this.camera);
+    return { x: ((at.x + 1) / 2) * window.innerWidth, y: ((1 - at.y) / 2) * window.innerHeight };
+  }
+  private point = new Vector3();
+
+  /** How tall a piece is that is built, marked out or about to be, in metres. */
+  heightOf(id: number | null): number {
+    const g = id === null ? null : this.structures.modelOf(id)?.geometry;
+    if (!g) return this.ghost.height;
+    if (!g.boundingBox) g.computeBoundingBox();
+    return g.boundingBox!.max.y;
   }
 
   /** Screen direction of a map point from the player, for edge cues and stereo. */

@@ -97,6 +97,8 @@ async function worstScene(page: Page) {
     // Enough bursts to fill every particle slot.
     engine.onEvents(Array.from({ length: 40 }, () => ({ type: 'keptHit' as const, id: 900, x: p.x + 1, y: p.y, dx: 1, dy: 0, damage: 1, dead: true })));
 
+    // Somebody marks out the largest piece in the middle of it all, where there is no room for it.
+    engine.outline = { look: { kind: 'shelter', x: Math.floor(p.x) + 1, y: Math.floor(p.y), rot: 1, ok: false } };
     // The mark under an enemy is a few boxes. The line around a tree is that tree many times over.
     const pine = area.nodes.filter((n) => n.kind === 'pine' && !near.includes(n)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]!;
     const [foe, tree] = ([target, { verb: 'chop', node: pine.tile, kind: 'pine', x: pine.x, y: pine.y }] as Target[]).map((t) => {

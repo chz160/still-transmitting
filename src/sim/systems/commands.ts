@@ -3,7 +3,7 @@ import { RECIPES } from '../../data/recipes.ts';
 import { has, move, overflow, remove } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Command, Input, SimEvent } from '../types.ts';
-import { dismantle, isKind, place, transfer } from './build.ts';
+import { dismantle, isKind, mend, place, transfer } from './build.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
 
@@ -52,6 +52,9 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'dismantle':
       dismantle(sim, c.id);
+      break;
+    case 'mend':
+      mend(sim, c.id);
       break;
     case 'stash':
       transfer(sim, c.id, c.from, c.n, 'in');

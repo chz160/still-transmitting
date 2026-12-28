@@ -128,3 +128,13 @@ Small choices made without asking. Newest last.
 - **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
 - **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
 - **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.
+- **Marking out ends after one piece, except for walls, stone walls and spike traps**, which are built in rows. For those the button may stay down while the player
+  walks, and lays one after the other.
+- **Placing makes room for a fight.** As soon as a Kept in a fight is within 8 m, or any that can be seen within 5 m, dodge, quick item and bag are back and the
+  outline is gone. The piece stays in hand and returns after 2.5 quiet seconds. A Kept that is hidden in the dark and not attacking is not given away by this.
+- **Buttons that have just changed under a thumb wait half a second**, except Dodge, so that a tap for one never does the work of the other.
+- **Taking down is a tool of its own**, behind a button in the Build tab, and never on the large button. Empty lines on the ground go at a tap, a piece with materials in it
+  after half a second, a finished one after a second. A thumb that stays down does not go on to the next piece.
+- **A damaged storage box opens before it is repaired.** Otherwise whoever carries wood could not get at their things. Its page has the button for the repair.
+- **What cannot be placed is crossed out and striped**, with a broken frame, a cross on the button and the reason in words, so that it does not hang on the colour.
+- **The pictures of the blueprints are drawn from the models**, so they can never show something else than what will stand there.

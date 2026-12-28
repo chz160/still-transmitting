@@ -43,8 +43,13 @@ bot ───────────────┘                            
 - **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
   near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
   and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
-- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things and `ui/craft.ts` for recipes. A tab gives a list and a panel, reads the
-  sim and only acts through `Shell.send`. Blueprints are one more entry in `Menu.tabs`. What the list says and its order are in `ui/recipes.ts`.
+- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things, `ui/craft.ts` for recipes and `ui/blueprints.ts` for what can be built. A tab
+  gives a list and a panel, reads the sim and only acts through `Shell.send`. `ui/roll.ts` is the list that scrolls. What the recipes say and their order are in
+  `ui/recipes.ts`. The page of a storage box (`ui/box.ts`) is a page of its own that uses the same link to the game.
+- **Placing and taking down** (`ui/placing.ts`, numbers in `PLACING` in `data/structures.ts`) is a small machine without any DOM, so it is tested headless. `main.ts` asks
+  it before each tick what the thumb wants (`step` gives a command or nothing) and lets it aim after the tick, so a press does what the outline showed.
+  `hardPressed` decides when it makes room for a fight. `ui/tag.ts` has the words that stand next to the outline: a new `PlaceProblem` needs a text there. The
+  outline is drawn by `render/ghost.ts` from `engine.outline`, over everything else and with its own light. None of this is in the save.
 - **Items without a source yet** are listed in `AWAITED` (`data/recipes.ts`) with the issue that brings one. A test fails if an item has neither or both.
   It knows nodes, water and recipes. A new kind of source (animals, caves) has to be added to that test too.
 - **Events** (`sim.events`) are cleared at the start of each step. They are the only way that the view learns that something happened
@@ -52,7 +57,8 @@ bot ───────────────┘                            
 - **Structures** (`systems/structures.ts`, numbers in `data/structures.ts`) are plain records in `state.structures`; whatever runs in them is kept as ticks, so
   skipping time needs no extra work. `sim.base` answers what stands on a tile and fills `sim.lamps`, `sim.stations` and `sim.breakables`. It is rebuilt from the state: call
   `sim.base.refresh()` after changing `state.structures` by hand. `canPlace` only reads and says yes or why not, for screens, bot and command alike.
-  `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `stash`, `fetch`. The event `openBox` asks for the screen of a box.
+  `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `mend`, `stash`, `fetch`. The event `openBox` asks for the screen of a box.
+  How a piece looks in each stage and state is in `render/models/structures.ts`, which also gives the blueprints their pictures (`ui/pictures.ts`).
   For attackers: `breakable` lists the pieces, `hurtStructure` does damage. For sleep: `shelterNear`.
 - **Who is walking matters**: `blockedTile`, `canStand` and `Paths` take `'player'` or `'kept'` (the default), because of gates. `Paths` numbers the patches of ground
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is

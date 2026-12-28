@@ -32,6 +32,27 @@ function patchWith(s: Structure): ItemId {
   return all[Math.min(all.length - 1, Math.floor((s.hp / STRUCTURES[s.kind].hp) * all.length))]!;
 }
 
+/** The health of a piece after one more bit of repair. */
+function mended(s: Structure): number {
+  const { hp } = STRUCTURES[s.kind];
+  // What is left of a worn-out trap is no part of its health.
+  const next = (s.kind === 'spikeTrap' && !armed(s) ? 0 : s.hp) + hp / materials(s.kind).length;
+  // Adding thirds up again must not leave a sliver to repair.
+  return hp - next < 1e-6 ? hp : next;
+}
+
+/** Everything that it would take to make a piece whole again. */
+export function repairNeeds(s: Structure): { item: ItemId; n: number }[] {
+  const out: { item: ItemId; n: number }[] = [];
+  for (let at = s; at.done && at.hp < STRUCTURES[s.kind].hp; at = { ...at, hp: mended(at) }) {
+    const item = patchWith(at);
+    const known = out.find((o) => o.item === item);
+    if (known) known.n++;
+    else out.push({ item, n: 1 });
+  }
+  return out;
+}
+
 const seconds = (n: number) => Math.round(n * TICK_RATE);
 const fuelLeft = (sim: Sim, s: Structure) => Math.max(0, (s.burns ?? 0) - sim.state.tick);
 
@@ -63,16 +84,20 @@ function jobs(sim: Sim, s: Structure): Job[] {
   if (s.kind === 'campfire' && left <= seconds(FIRE.low)) put('feed', FIRE.fuel);
   // By day it is not worth the wood, and a thumb that is held down would light one torch after the other.
   if (s.kind === 'standingTorch' && !burning(sim, s) && ['dusk', 'night'].includes(phase(sim))) put('feed', POLE.fuel);
+  // Before any repair, or whoever carries wood could not get at their things. The box can be repaired from its screen.
+  if (s.kind === 'storage') out.push({ verb: 'store' });
   if (s.hp < STRUCTURES[s.kind].hp) put('repair', patchWith(s));
   if (s.kind === 'dryingRack' && s.hung!.length < RACK.holds && has(pack, RACK.from)) put('hang', RACK.from);
-  if (s.kind === 'storage') out.push({ verb: 'store' });
   if (s.kind === 'campfire' && left > seconds(FIRE.low) && left <= seconds(FIRE.burns * (FIRE.holds - 1)) && has(pack, FIRE.fuel)) put('feed', FIRE.fuel, { idle: true });
   return out;
 }
 
-/** The one thing that the button offers at a piece, or null. What cannot be done is offered only if there is nothing else, to say why. */
-export function jobAt(sim: Sim, s: Structure): Job | null {
-  const all = jobs(sim, s);
+/**
+ * The one thing that the button offers at a piece, or null. What cannot be done is offered only if there is nothing else, to say why. Opening a box
+ * takes a press of its own, so for one that is `spent` on something else a damaged box is there to be repaired.
+ */
+export function jobAt(sim: Sim, s: Structure, spent = false): Job | null {
+  const all = jobs(sim, s).filter((j) => !spent || j.verb !== 'store');
   return all.find((j) => !j.obstacle) ?? all[0] ?? null;
 }
 
@@ -90,16 +115,10 @@ export function work(sim: Sim, id: number, verb: WorkVerb): void {
       s.put[item!] = (s.put[item!] ?? 0) + 1;
       if (!missing(s).length) finish(sim, s);
       break;
-    case 'repair': {
-      const { hp } = STRUCTURES[s.kind];
+    case 'repair':
       take(p.pack, item!, 1);
-      // What is left of a worn-out trap is no part of its health.
-      const now = s.kind === 'spikeTrap' && !armed(s) ? 0 : s.hp;
-      s.hp = Math.min(hp, now + hp / materials(s.kind).length);
-      // Adding thirds up again must not leave a sliver to repair.
-      if (hp - s.hp < 1e-6) s.hp = hp;
+      s.hp = mended(s);
       break;
-    }
     case 'feed':
       take(p.pack, item!, 1);
       s.burns = s.kind === 'campfire' ? Math.max(tick, s.burns ?? 0) + seconds(FIRE.burns) : tick + seconds(untilDawn(sim));
@@ -198,6 +217,11 @@ export function dismantle(sim: Sim, id: number): boolean {
   removePiece(sim, s, false);
   for (const o of back) receive(sim, o, middleOf(s));
   return true;
+}
+
+/** One bit of repair at a piece that is near enough, as the button does it. */
+export function mend(sim: Sim, id: number): void {
+  if (within(sim, pieceById(sim, id), BUILD.placeReach)) work(sim, id, 'repair');
 }
 
 /** Moves up to n from one place of the bag into a box, or from the box into the bag. What does not fit stays where it was. */

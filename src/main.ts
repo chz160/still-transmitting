@@ -9,14 +9,17 @@ import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { applyNow } from './sim/systems/commands.ts';
-import { pickTarget } from './sim/systems/context.ts';
+import { pickTarget, type Target } from './sim/systems/context.ts';
 import { inSight } from './sim/systems/light.ts';
 import type { SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
+import { BoxPage } from './ui/box.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
-import { Menu } from './ui/menu.ts';
+import { Menu, type GameLink } from './ui/menu.ts';
 import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
+import { Placing, type Tool } from './ui/placing.ts';
+import { tagFor } from './ui/tag.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
 const RETRY_PICTURE = 5000;
@@ -49,15 +52,19 @@ class Game {
   /** Lies over whatever page is open while there is no picture, so that page is still there afterwards. */
   readonly dark = make(lostPage());
   readonly controls: Controls;
-  readonly menu = new Menu({
+  readonly placing = new Placing();
+  private link: GameLink = {
     send: (commands) => {
       this.react(applyNow(this.sim, commands));
       // The hand and the ground may look different now.
       this.engine.stale = true;
     },
     close: () => this.resume(),
+    place: (tool) => this.startPlacing(tool),
     sound: (name, rate) => this.sound.play(name, { rate }),
-  });
+  };
+  readonly menu = new Menu(this.link);
+  readonly box = new BoxPage(this.link);
   /** Stops waiting for the phone's back gesture. */
   private forgetBack = () => {};
   readonly sound = new Sound();
@@ -101,21 +108,34 @@ class Game {
     this.controls = new Controls(this.hud.stickZone, this.hud.stick);
     this.controls.bind(this.hud.button('action'), 'action');
     this.controls.bind(this.hud.button('dodge'), 'dodge');
-    this.controls.bind(this.hud.button('quick'), 'quick');
+    this.controls.bind(this.hud.button('quick'), 'quick', () => this.placing.settled);
+    this.controls.bind(this.hud.button('place'), 'place');
+    this.controls.onTurn = () => {
+      if (!this.placing.on || this.placing.tool === 'clear') return;
+      this.placing.turn(this.sim);
+      this.sound.play('tap');
+    };
+    this.controls.onCancel = () => {
+      if (!this.placing.on) return;
+      this.placing.stop();
+      this.sound.play('tap', { rate: 0.8 });
+    };
     this.controls.onRotate = (by) => this.engine.rotate(by);
     this.controls.onPause = () => (this.mode === 'paused' ? this.resume() : this.pause());
-    this.controls.onBag = () => (this.pages.name === 'bag' ? this.resume() : this.openBag());
+    this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
-    onTap(this.hud.button('bag'), () => this.controls.onBag());
+    onTap(this.hud.button('bag'), () => this.placing.settled && this.controls.onBag());
+    onTap(this.hud.button('turn'), () => this.placing.settled && this.controls.onTurn());
+    onTap(this.hud.button('cancel'), () => this.placing.settled && this.controls.onCancel());
     onTap(this.turn, () => void this.turnScreen());
     onLeaveFullscreen(() => {
       // The back gesture ends up here: it closes the bag, but only a tap can go back to full screen and to the game. A call or a turned phone keeps the bag.
-      if (this.pages.name === 'bag' && !document.hidden && !isPortrait()) this.openPause();
+      if (this.inMenu && !document.hidden && !isPortrait()) this.openPause();
       else this.pause();
     });
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
-    document.addEventListener('touchend', () => (this.mode === 'playing' || this.pages.name === 'bag') && this.sound.unlock());
+    document.addEventListener('touchend', () => (this.mode === 'playing' || this.inMenu) && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
@@ -162,20 +182,39 @@ class Game {
     this.mode = 'paused';
     this.controls.enabled = false;
     this.controls.release();
+    this.placing.release();
     // Once more, without the marker on what the player could act on.
     this.engine.stale = true;
   }
 
   openBag(): void {
+    this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim));
+  }
+
+  private openBox(id: number): void {
+    this.openMenu('box', this.box.root, () => this.box.open(this.sim, id));
+  }
+
+  /** The bag or a box is open, and a tap on it can lead back to the game. */
+  private get inMenu(): boolean {
+    return this.pages.name === 'bag' || this.pages.name === 'box';
+  }
+
+  private openMenu(name: 'bag' | 'box', page: HTMLElement, fill: () => void): void {
     if (this.mode !== 'playing' || this.falling !== null) return;
     this.stop();
-    this.pages.show('bag', this.menu.root);
-    this.menu.open(this.sim);
+    this.pages.show(name, page);
+    fill();
     this.forgetBack = onBack(() => {
       this.resume();
-      // Not while another page lies over the bag.
-      return this.pages.name !== 'bag';
+      // Not while another page lies over this one.
+      return this.pages.name !== name;
     });
+  }
+
+  private startPlacing(tool: Tool): void {
+    this.resume();
+    this.placing.start(this.sim, tool);
   }
 
   private shutBag(): void {
@@ -222,6 +261,7 @@ class Game {
     this.engine.setSim(this.sim);
     this.falling = null;
     this.foe.left = 0;
+    this.placing.stop();
     this.play();
   }
 
@@ -254,19 +294,26 @@ class Game {
     // Not the frame of the last blow: a slow one would use up the whole fall before any of it is drawn.
     const wasFalling = this.falling !== null;
     if (this.mode === 'playing') {
-      for (let n = this.clock.advance(ms / 1000); n > 0; n--) {
+      // Opening a box pauses the game in the middle of a slow frame.
+      for (let n = this.clock.advance(ms / 1000); n > 0 && this.mode === 'playing'; n--) {
+        const command = this.placing.step(this.sim, this.controls.thumb('place'));
+        if (command) this.controls.send(command);
         this.sim.step(this.controls.take(this.engine.cameraYaw));
+        this.placing.onEvents(this.sim.events);
+        this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
         this.hud.onEvents(this.sim.events);
         this.react(this.sim.events);
       }
     }
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
+    this.outline();
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
-    if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, target);
+    if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
     if (this.mode === 'playing') {
       this.hud.update(this.sim, target, dt);
       this.showFoe(dt);
+      this.showTag(target);
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
@@ -279,6 +326,35 @@ class Game {
     this.mode = 'defeat';
     this.hud.root.hidden = true;
     this.pages.open('defeat', defeatPage(this.sim.state.player.cause ?? 'kept'), { again: () => this.restart() });
+  }
+
+  /** Hands the engine what is about to be placed or taken down. */
+  private outline(): void {
+    const { spot, piece } = this.placing;
+    if (spot) this.engine.outline = spot.fresh ? null : { look: { ...spot, ok: !spot.problem } };
+    else this.engine.outline = piece && { look: { ...piece, ok: false }, id: piece.id };
+  }
+
+  /** The buttons for placing, and a few words next to the outline or to what is being built. */
+  private showTag(target: Target | null): void {
+    this.hud.showPlacing(this.placing);
+    const tag = tagFor(this.sim, this.placing, target);
+    if (!tag) return this.hud.showTag(null);
+    const p = this.sim.state.player;
+    // On the side that is away from the player, so that it covers neither them nor the piece.
+    const { up } = this.engine.bearing(tag.x, tag.y);
+    const below = up < -0.05 && tag.half >= 0.5;
+    const high = tag.half < 0.5 ? 2 : Math.max(0.6, this.engine.heightOf(tag.id));
+    // Half of the piece reaches this far down the screen, in metres of height.
+    const at = below ? this.engine.onScreen(tag.x, tag.y, -tag.half * 1.15 - 0.2) : this.engine.onScreen(tag.x, tag.y, high + tag.half * 0.8);
+    // Nor the head of a player who stands next to something low.
+    if (!below) at.y = Math.min(at.y, this.engine.onScreen(p.x, p.y, 2.1).y);
+    this.hud.showTag(tag, at, below);
+    if (!this.placing.refused || p.defeated) return;
+    this.placing.refused = false;
+    this.hud.shakeTag();
+    this.sound.play('tap', { rate: 0.55 });
+    vibrate(25);
   }
 
   /** Keeps the health bar of the last Kept that was hit above its head for a while. */
@@ -377,13 +453,20 @@ class Game {
           break;
         case 'placed':
           at('rustle', e.x, e.y, 0.6);
+          vibrate(12);
+          break;
+        case 'openBox':
+          this.openBox(e.id);
           break;
         case 'pieceHit':
           alarm('thud', e);
           break;
         case 'pieceGone':
           if (e.broken) alarm('crack', e);
-          else at('crack', e.x, e.y);
+          else {
+            at('crack', e.x, e.y);
+            vibrate(20);
+          }
           break;
         case 'sprung':
           alarm('crack', e);
@@ -451,6 +534,7 @@ class Game {
           break;
         case 'defeat':
           this.sound.play('defeat');
+          this.placing.stop();
           this.controls.enabled = false;
           this.controls.release();
           this.falling = FALL_TIME;

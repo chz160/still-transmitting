@@ -10,7 +10,7 @@ import { add, count } from '../../src/sim/pack.ts';
 import { lineClear } from '../../src/sim/path.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
-import { dismantle, materials, salvage } from '../../src/sim/systems/build.ts';
+import { dismantle, materials, repairNeeds, salvage } from '../../src/sim/systems/build.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { recipeState } from '../../src/sim/systems/crafting.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
@@ -817,6 +817,44 @@ describe('damage, repair and taking down', () => {
     sim.state.player.pack = [];
     raise(sim, 'storage', X, Y).hp = 10;
     expect(pickTarget(sim)).toMatchObject({ verb: 'store' });
+  });
+
+  it('opens a damaged box also for a player who carries wood, and is repaired from its screen instead', () => {
+    const sim = field();
+    const box = raise(sim, 'storage', X, Y);
+    box.hp = 30;
+    carry(sim, { wood: 9 });
+    expect(pickTarget(sim)).toMatchObject({ verb: 'store' });
+    expect(until(sim, 2, () => sim.events.some((e) => e.type === 'openBox' && e.id === box.id), () => ({ action: true }))).toBeGreaterThanOrEqual(0);
+    expect([box.hp, have(sim, 'wood')]).toEqual([30, 9]);
+    const needs = repairNeeds(box);
+    expect(needs).toEqual([{ item: 'wood', n: 6 }]);
+    send(sim, { type: 'mend', id: box.id });
+    expect([box.hp, have(sim, 'wood')]).toEqual([42.5, 8]);
+    for (let i = 0; i < 9; i++) send(sim, { type: 'mend', id: box.id });
+    // No more than it takes.
+    expect([box.hp, have(sim, 'wood')]).toEqual([100, 3]);
+    box.hp = 50;
+    sim.state.player.pack = [];
+    send(sim, { type: 'mend', id: box.id }, { type: 'mend', id: 999 });
+    expect(box.hp).toBe(50);
+    carry(sim, { wood: 9 });
+    standAt(sim, X - 6, Y + 0.5);
+    send(sim, { type: 'mend', id: box.id });
+    expect([box.hp, have(sim, 'wood')]).toEqual([50, 9]);
+  });
+
+  it.each(DESIGN)('%s: what a repair is said to need is what it takes', (kind) => {
+    for (const part of [0.05, 0.4, 0.8, 0.99]) {
+      const sim = field();
+      const s = raise(sim, kind, X, Y);
+      s.hp = STRUCTURES[kind].hp * part;
+      const needs = repairNeeds(s);
+      expect(needs.length).toBeGreaterThan(0);
+      sim.state.player.pack = needs.map((o) => ({ ...o }));
+      for (let i = 0; i < 30; i++) send(sim, { type: 'mend', id: s.id });
+      expect([s.hp, sim.state.player.pack, repairNeeds(s)], `${part}`).toEqual([STRUCTURES[kind].hp, [], []]);
+    }
   });
 
   it('taking down gives half of the materials back, a ghost all that is in it', () => {

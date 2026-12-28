@@ -13,17 +13,16 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
+- Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
+  puts the materials in and repairs. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
+  keep them out, and walls stop feet, sight, blows and arrows.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
-**In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
-yet (#14), and what needs hide or meat (until #26). The craft tab already works with the real pieces.
-
-**In the simulation, drawn and tested, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
-repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
-blows and arrows. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
+**In the simulation and tested, but out of a player's reach:** what needs hide or meat (until #26). At night Breakers leave alone what stands in the light of a
+fire, until raids exist (#21).
 
 ## What comes next
-Controls for building (#14), sleep and saves (#15), the automated player (#16).
+Sleep and saves (#15), the automated player (#16).
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -33,6 +32,10 @@ Controls for building (#14), sleep and saves (#15), the automated player (#16).
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`.
 
 ## To ask at the next playtest
+- Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
+- Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
+- Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?
+- The storage box: did you always know which side is the bag?
 - The bag: is everything in reach of the thumbs, and are the pictures clear without their names?
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
 - The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?

@@ -193,7 +193,7 @@ function pieces(sim: Sim, offer: Offer): void {
     const at = nearestPoint(s, p);
     const d = Math.hypot(at.x - p.x, at.y - p.y);
     if (d > BUILD.reach + TARGET.linger || !inArmsWay(sim, sim.area, p, at, s)) continue;
-    const job = jobAt(sim, s);
+    const job = jobAt(sim, s, p.pressed !== null && !(p.pressed.verb === 'store' && p.pressed.id === s.id));
     if (!job) continue;
     const { verb, item, obstacle, idle } = job;
     offer(idle ? RANK.tend : MATERIALS.has(verb) ? RANK.build : RANK.open, d, d - BUILD.reach, {

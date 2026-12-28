@@ -7,7 +7,7 @@ const STICK_RADIUS = 50;
 const SQUASH = Math.sin(0.66);
 /** How far outside a button, in CSS px, a thumb may lift and still press it. */
 const SLACK = 12;
-type HoldButton = 'action' | 'dodge' | 'quick';
+type HoldButton = 'action' | 'dodge' | 'quick' | 'place';
 
 /**
  * Gathers touch, mouse and keyboard into one Input per tick. Presses are latched, so a tap shorter than a tick still counts.
@@ -27,6 +27,9 @@ export class Controls {
   onRotate: (by: 1 | -1) => void = () => {};
   onBag: () => void = () => {};
   onPause: () => void = () => {};
+  /** Turns the piece that is being placed, or puts it away. */
+  onTurn: () => void = () => {};
+  onCancel: () => void = () => {};
 
   constructor(private zone: HTMLElement, private ring: HTMLElement) {
     this.knob = ring.firstElementChild as HTMLElement;
@@ -38,13 +41,13 @@ export class Controls {
     window.addEventListener('blur', () => this.release());
   }
 
-  /** Wires a button that acts while held. */
-  bind(el: HTMLElement, name: HoldButton): void {
+  /** Wires a button that acts while held. `ready` can turn a press away, for a button that has only just appeared under the thumb. */
+  bind(el: HTMLElement, name: HoldButton, ready: () => boolean = () => true): void {
     const b = { el, ids: new Set<number>() };
     this.buttons.push(b);
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (!this.enabled || e.button !== 0) return;
+      if (!this.enabled || e.button !== 0 || !ready()) return;
       // Capture means the release arrives here even if the thumb has slid off the button.
       el.setPointerCapture(e.pointerId);
       b.ids.add(e.pointerId);
@@ -59,6 +62,11 @@ export class Controls {
       this.held.delete(name);
     };
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.addEventListener(t, end);
+  }
+
+  /** How the thumb is on a button that the sim knows nothing about. Read before `take`, which clears the presses. */
+  thumb(name: HoldButton): { pressed: boolean; held: boolean } {
+    return { pressed: this.pressed.has(name), held: this.held.has(name) || this.pressed.has(name) };
   }
 
   send(c: Command): void {
@@ -142,6 +150,8 @@ export class Controls {
       if (e.code === 'KeyE') this.onRotate(1);
       if (e.code === 'KeyR') this.onRotate(-1);
       if (e.code === 'Tab') this.onBag();
+      if (e.code === 'KeyT') this.onTurn();
+      if (e.code === 'KeyG') this.onCancel();
     }
     // Also closes it again.
     if (isDown && !e.repeat && e.code === 'KeyI') this.onBag();
@@ -149,7 +159,7 @@ export class Controls {
     if (e.code === 'Tab' && this.enabled) e.preventDefault();
     if (isDown) this.keys.add(e.code);
     else this.keys.delete(e.code);
-    const map: Record<string, HoldButton> = { Space: 'action', ShiftLeft: 'dodge', KeyQ: 'quick' };
+    const map: Record<string, HoldButton> = { Space: 'action', ShiftLeft: 'dodge', KeyQ: 'quick', KeyF: 'place' };
     const b = map[e.code];
     if (!b) return;
     if (!isDown) this.held.delete(b);

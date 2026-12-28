@@ -11,6 +11,8 @@ import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
+import type { Placing } from './placing.ts';
+import { clearLabel, type Tag } from './tag.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
@@ -53,6 +55,7 @@ export class Hud {
       <div class="stick"><i></i></div>
       <div class="layer cues"></div>
       <div class="foe" hidden><b></b><i></i></div>
+      <div class="tag" aria-live="polite" hidden></div>
       <div class="top">
       <div class="vitals">
         <div class="bar health" role="meter" aria-label="Health">${icon('heart')}<div><b></b><i></i></div></div>
@@ -72,6 +75,9 @@ export class Hud {
         <button class="btn small bag" data-b="bag" aria-label="Bag">${icon('bag')}</button>
         <button class="btn small quick" data-b="quick" aria-label="Quick item" hidden></button>
         <button class="btn small dodge" data-b="dodge" aria-label="Dodge">${icon('dodge')}</button>
+        <button class="btn small place" data-b="place" aria-label="Place here"></button>
+        <button class="btn small turn-piece" data-b="turn" aria-label="Turn the piece">${icon('turnPiece')}</button>
+        <button class="btn small cancel" data-b="cancel" aria-label="Stop placing">${icon('close')}</button>
         <button class="btn main" data-b="action" data-verb="none" aria-label="Nothing nearby">${icon('none')}</button>
       </div>
       <div class="readout" hidden></div>
@@ -85,6 +91,12 @@ export class Hud {
   private quick = this.button('quick');
   private lost = this.q('.health b');
   private foe = this.q('.foe');
+  private pad = this.q('.pad');
+  private placer = this.button('place');
+  private tag = this.q('.tag');
+  private vitals = this.q('.vitals');
+  private tagged = { html: '', width: 0, height: 0 };
+  private waited = false;
   private bars = [this.q('.health i'), this.q('.stamina i')];
   private shown = [1, 1];
   private needs = NEED_IDS.map((need) => ({ need, el: this.q(`[data-need="${need}"]`), value: -1, level: 0 }));
@@ -216,6 +228,51 @@ export class Hud {
     if (!at) return;
     this.foe.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     for (const el of this.foe.children) (el as HTMLElement).style.transform = `scaleX(${Math.max(0, health).toFixed(3)})`;
+  }
+
+  /** Puts the three buttons for placing where dodge, the quick item and the bag are, or gives those back. */
+  showPlacing(placing: Placing): void {
+    const { on, tool, spot, piece, progress } = placing;
+    const clear = tool === 'clear';
+    const mode = !on ? '' : clear ? 'clear' : 'plan';
+    if (this.pad.dataset.placing !== mode) {
+      this.pad.dataset.placing = mode;
+      if (on) this.placer.innerHTML = `${icon(clear ? 'clear' : 'place')}<u>${icon('close')}</u>`;
+    }
+    // The outline goes away without having been cancelled, which has to be said.
+    if (placing.waiting && !this.waited) this.toast('Placing waits: danger');
+    this.waited = placing.waiting;
+    if (!on) return;
+    this.placer.classList.toggle('off', clear ? !piece : spot === null || spot.problem !== null);
+    // What was just marked out is no mistake.
+    this.placer.classList.toggle('done', !clear && spot?.fresh === true);
+    this.placer.style.setProperty('--held', progress.toFixed(3));
+    const label = clear ? clearLabel(piece) : spot?.problem ? 'Cannot be placed here' : 'Place here';
+    if (this.placer.getAttribute('aria-label') !== label) this.placer.setAttribute('aria-label', label);
+  }
+
+  /** Shows a few words next to something in the world. `at` is in CSS px, and they stand above it, or below. */
+  showTag(tag: Tag | null, at = { x: 0, y: 0 }, below = false): void {
+    this.tag.hidden = !tag;
+    if (!tag) return;
+    this.tag.className = `tag ${tag.look}`;
+    if (this.tagged.html !== tag.html) {
+      this.tag.innerHTML = tag.html;
+      this.tagged = { html: tag.html, width: this.tag.offsetWidth, height: this.tag.offsetHeight };
+    }
+    // Not under the thumb, on whichever side that is.
+    const pad = this.pad.getBoundingClientRect();
+    const half = this.tagged.width / 2 + 6;
+    let x = pad.left < window.innerWidth / 2 ? Math.max(at.x, pad.right + half) : Math.min(at.x, pad.left - half);
+    // Nor on the bars, which matter more.
+    const bars = this.vitals.getBoundingClientRect();
+    if ((below ? at.y : at.y - this.tagged.height) < bars.bottom + 4) x = Math.max(x, bars.right + half);
+    this.tag.style.transform = `translate(${x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
+  }
+
+  /** A press that did nothing: the reason is already there, so it only has to be noticed. */
+  shakeTag(): void {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.tag.animate([0, -7, 7, -4, 0].map((x) => ({ marginLeft: `${x}px` })), { duration: 220, easing: 'ease-out' });
   }
 
   onEvents(events: readonly SimEvent[]): void {
