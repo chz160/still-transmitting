@@ -501,6 +501,8 @@ class Game {
   private openPause(note = '', day = ''): void {
     const again = () => this.openPause(note, day);
     this.halt();
+    // It is there only while it sounds.
+    this.wire.clear();
     this.shutBag();
     this.pages.open('pause', pausePage(day), {
       resume: () => this.resume(),
@@ -704,7 +706,9 @@ class Game {
       const mast = lit && playing && this.sim.area.places.find((p) => p.id === 'mast');
       if (mast) this.playAt('ping', mast.x, mast.y);
     }
-    if (playing || setting || this.inMenu) this.score.step(this.scape.mood, playing ? this.scape.stage : 'watch', dt, this.players, this.scape.hums);
+    // Without effects there is no hum to wait for.
+    const hums = this.scape.hums && this.volumes.effects > 0;
+    if (playing || setting || this.inMenu) this.score.step(this.scape.mood, playing ? this.scape.stage : 'watch', dt, this.players, hums);
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
   }
 

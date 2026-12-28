@@ -1,5 +1,5 @@
 import { expect as strict, test, type Page } from '@playwright/test';
-import { DUCK, ECHO, GROUND_STEPS, type Bed } from '../../src/data/sounds.ts';
+import { DUCK, ECHO, GROUND_STEPS, QUIET, VOICES, type Bed } from '../../src/data/sounds.ts';
 import { HEARING } from '../../src/data/cues.ts';
 import { TIME } from '../../src/data/light.ts';
 import { MOODS, type Mood } from '../../src/data/music.ts';
@@ -10,6 +10,7 @@ import { dayTime } from '../../src/sim/systems/time.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { G } from '../../src/sim/world/area.ts';
 import { heard, openAndListen, playOn, type Heard, type HeardWindow } from '../helpers/heard.ts';
+import { bare, standAt, tryRaise } from '../helpers/build.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { beside } from '../helpers/place.ts';
 
@@ -24,7 +25,8 @@ test.describe.configure({ timeout: 240_000 });
 
 const plain = (sim: Sim) => JSON.parse(JSON.stringify(sim.state)) as GameState;
 const names = (all: readonly Heard[], prefix = '') => [...new Set(all.map((h) => h.name))].filter((n) => n.startsWith(prefix)).sort();
-const bed = (page: Page, name: Bed) => page.evaluate((name) => window.__bed(name), name);
+const told = (page: Page) => page.evaluate(() => window.__told);
+const bed = (page: Page, name: Bed) => page.evaluate((name) => window.__bed(name).gain, name);
 
 test('what happens farther away reaches the speaker quieter, and nothing from out of earshot', async ({ page }) => {
   await openAndListen(page);
@@ -45,10 +47,133 @@ test('what happens farther away reaches the speaker quieter, and nothing from ou
     expect(rest.map((h) => h.map((o) => o.name)), name).toEqual(rest.map(() => [name]));
     for (const [k, [h]] of rest.entries()) expect(h!.gain, `${name} at ${away[k + 1]} m`).toBeCloseTo((1 - away[k + 1]! / HEARING.earshot) ** 1.5, 2);
   }
+  await heard(page);
+  await page.evaluate(() => window.__game.playAt('knock', window.__game.sim.state.player.x + 2, window.__game.sim.state.player.y, 1, 0.5));
+  expect(Math.abs((await heard(page))[0]!.rate / 0.5 - 1)).toBeLessThanOrEqual(VOICES.vary);
+});
+
+test('the sea, a fire, the beacon and a raid that comes are heard on the side where they are, and go over to the other when the camera turns', async ({ page }) => {
+  // By the water, with a fire a few steps away.
+  const sim = bare(newGame({ seed: 3, area: 'island', peaceful: true }));
+  const { x, y } = sim.area.spawn;
+  standAt(sim, x, y);
+  const around = Array.from({ length: 121 }, (_, i) => ({ x: Math.floor(x) + (i % 11) - 5, y: Math.floor(y) + Math.floor(i / 11) - 5 })).filter((t) => Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) > 2.5);
+  let fire: ReturnType<typeof tryRaise> = null;
+  for (const t of around) fire ??= tryRaise(sim, 'campfire', t.x, t.y);
+  if (!fire) throw new Error('no room for a fire');
+  fire.burns = 1e9;
+  await openAndListen(page, plain(sim));
+  const froms = await page.evaluate((fire) => {
+    const { area, state: { player: p } } = window.__game.sim;
+    // The real one stands on the summit, far from any water.
+    const mast = area.places.find((o) => o.id === 'mast')!;
+    Object.assign(mast, { x: p.x + 6, y: p.y + 4 });
+    let [sx, sy, n] = [0, 0, 0];
+    for (let ty = 0; ty < area.h; ty++) {
+      for (let tx = 0; tx < area.w; tx++) {
+        const i = ty * area.w + tx;
+        if (area.ground[i]! > 1 || area.fresh[i] || Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) > 12) continue;
+        sx += tx + 0.5;
+        sy += ty + 0.5;
+        n++;
+      }
+    }
+    return { sea: { x: sx / n, y: sy / n }, fire, mast: { x: mast.x, y: mast.y }, raid: { x: p.x - 60, y: p.y + 30 } };
+  }, { x: fire.x + 0.5, y: fire.y + 0.5 });
+
+  /** How far to the right of the player each place is in the picture, by the camera's own matrices. */
+  const inPicture = () => page.evaluate((froms) => {
+    const { engine, sim: { state: { player: p } } } = window.__game;
+    const { camera } = engine;
+    camera.updateMatrixWorld();
+    const at = (o: { x: number; y: number }) => camera.position.clone().set(o.x, 0, o.y).project(camera).x;
+    return Object.fromEntries(Object.entries(froms).map(([k, o]) => [k, at(o) - at(p)])) as Record<keyof typeof froms, number>;
+  }, froms);
+  // Twice halfway round, so each side is heard after the other one, and nothing passes that has stayed where it was.
+  const seen: Awaited<ReturnType<typeof inPicture>>[] = [];
+  const sides: Record<string, number>[] = [];
+  for (const by of [0, 2, 1, 2]) {
+    await page.evaluate((by) => {
+      for (let i = 0; i < by; i++) window.__game.controls.onRotate(1);
+    }, by);
+    await playOn(page, 30);
+    // Until nothing moves any longer.
+    let was = '';
+    let now: { gain: number; pan: number }[] = [];
+    await expect.poll(async () => {
+      const last = was;
+      await page.waitForTimeout(300);
+      await playOn(page, 5);
+      now = await page.evaluate(() => (['sea', 'fire', 'mast'] as const).map((b) => window.__bed(b)));
+      was = now.map((b) => b.pan.toFixed(2)).join();
+      return was === last && now.every((b) => b.gain > 0.05);
+    }).toBe(true);
+    await heard(page);
+    await playOn(page, 100);
+    await page.evaluate((e) => window.__game.react([{ type: 'raid', ...e }]), froms.raid);
+    const got = await heard(page);
+    const of = (name: string) => got.find((h) => h.name === name)?.pan ?? NaN;
+    seen.push(await inPicture());
+    sides.push({ sea: now[0]!.pan, fire: now[1]!.pan, mast: now[2]!.pan, raid: of('surge'), ping: of('ping') });
+  }
+  for (const [name, from] of [['sea', 'sea'], ['fire', 'fire'], ['mast', 'mast'], ['ping', 'mast'], ['raid', 'raid']] as const) {
+    const most = Math.max(...seen.map((s) => Math.abs(s[from])));
+    // What is straight ahead or behind is on neither side.
+    const clear = seen.flatMap((s, i) => (Math.abs(s[from]) > most / 2 ? [i] : []));
+    expect(clear.length, name).toBeGreaterThanOrEqual(2);
+    for (const i of clear) expect(sides[i]![name]! * Math.sign(seen[i]![from]), `${name}, camera position ${i + 1}: ${JSON.stringify([seen[i], sides[i]])}`).toBeGreaterThan(0.25);
+  }
+});
+
+test('music and surroundings are quieter in the bag and silent on the pause page, the phone then rests, and the page with the volumes is heard', async ({ page }) => {
+  await openAndListen(page, plain(newGame({ seed: 1, peaceful: true })));
+  await page.evaluate(() => void (window.__game.scape.pretend.stage = 'raid'));
+  const level = async () => (await told(page)).slice(-2);
+  const audio = () => page.evaluate(() => window.__game.sound.ctx!.state);
+  const traces = page.locator('.wire svg');
+  await playOn(page, 150);
+  expect(names(await heard(page), 'figure')).toEqual(['figure/carrier']);
+  await expect(traces).toHaveCount(1);
+
+  await page.evaluate(() => window.__game.openBag());
+  await playOn(page, 5);
+  expect(await level()).toEqual([QUIET.bag, QUIET.bag]);
+  await heard(page);
+  await playOn(page, 30 * 10);
+  const inBag = await heard(page);
+  expect(names(inBag, 'play').length).toBeGreaterThan(0);
+  expect(names(inBag, 'figure')).toEqual([]);
+
+  await page.evaluate(() => window.__game.resume());
+  await playOn(page, 100);
+  expect(await level()).toEqual([1, 1]);
+  expect(names(await heard(page), 'figure')).toEqual(['figure/carrier']);
+
+  await page.evaluate(() => window.__game.pause());
+  await playOn(page, 5);
+  expect(await level()).toEqual([0, 0]);
+  // What is drawn is what sounds.
+  await expect(traces).toHaveCount(0);
+  await heard(page);
+  await playOn(page, 30 * 10);
+  expect(names(await heard(page)).filter((n) => /^(play|figure)/.test(n))).toEqual([]);
+  expect(await audio()).toBe('running');
+  await playOn(page, QUIET.rest * 10, 100);
+  await expect.poll(audio).toBe('suspended');
+
+  await page.getByRole('button', { name: 'Sound', exact: true }).tap();
+  await expect.poll(audio).toBe('running');
+  await heard(page);
+  await playOn(page, 30 * 10);
+  expect(await level()).toEqual([1, 1]);
+  const set = await heard(page);
+  expect(names(set, 'play').length).toBeGreaterThan(0);
+  expect(names(set, 'figure')).toEqual([]);
 });
 
 test('feet sound of the ground that they are on', async ({ page }) => {
-  await openAndListen(page);
+  // Nobody whose signs everything steps back for.
+  await openAndListen(page, plain(newGame({ seed: 1, peaceful: true })));
   const on: Record<string, string[]> = {};
   for (const ground of ['sand', 'rock', 'plank', 'grass'] as const) {
     await page.evaluate((ground) => {
@@ -64,6 +189,8 @@ test('feet sound of the ground that they are on', async ({ page }) => {
     await page.evaluate(() => (window.__input = { move: { x: -Math.SQRT1_2, y: -Math.SQRT1_2 } }));
     await playOn(page, 24);
   }
+  // Music and surroundings do not step back for them.
+  expect(await told(page)).toEqual([]);
   expect(on).toEqual(Object.fromEntries(Object.keys(on).map((g) => [g, [GROUND_STEPS[g as keyof typeof G]]])));
 });
 
@@ -97,6 +224,8 @@ test('a stroke sounds of the tool and of what it meets', async ({ page }) => {
     'boulder with stonePick': ['on/rock', 'with/stone'],
     'boulder with steelPick': ['on/rock', 'with/steel'],
   });
+  // The player's own work is no reason to step back.
+  expect(await told(page)).toEqual([]);
 });
 
 test('sea, wind and music play by the hour, and in a cave there are drops, an echo and nothing of the rest', async ({ page }) => {
@@ -135,6 +264,17 @@ test('sea, wind and music play by the hour, and in a cave there are drops, an ec
   await page.evaluate(() => void (window.__game.scape.pretend.under = null));
   await playOn(page, 5);
   await expect.poll(echo).toBeLessThan(0.05);
+});
+
+test('with the effects turned off there is no hum, so the radio says all evening that a raid is on its way', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('still-transmitting/volumes', '{"effects":0,"music":7,"ambience":7}'));
+  await openAndListen(page, plain(evening('raid', { value: 92, fires: 2 })));
+  await playOn(page, 200);
+  const all = await heard(page);
+  expect(names(all, 'figure')).toEqual(['figure/carrier']);
+  expect(names(all)).not.toContain('hum');
+  await expect(page.locator('.wire svg')).toHaveCount(1);
+  expect(await told(page)).toEqual([]);
 });
 
 test('while a raid is on its way the hum is alone: music and surroundings step back, and the radio waits until they are there', async ({ page }) => {

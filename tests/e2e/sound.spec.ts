@@ -1,9 +1,9 @@
 import { expect as strict, test, type Page } from '@playwright/test';
 import type { Scape } from '../../src/audio/scape.ts';
-import type { PlayOptions, Volumes } from '../../src/audio/mixer.ts';
+import { loudness, type PlayOptions, type Volumes } from '../../src/audio/mixer.ts';
 import type { Stage } from '../../src/data/attention.ts';
 import { STAGE_SOUNDS } from '../../src/data/music.ts';
-import { VOLUME } from '../../src/data/sounds.ts';
+import { BUSES, VOLUME, type Bus } from '../../src/data/sounds.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 /** Sound in the running game: when there is any, from which side, how loud the player wants it, and what is seen instead. How it sounds is in listen.spec.ts. */
@@ -15,7 +15,7 @@ interface Inner {
   onTrouble(t: string): void;
   onNewVersion(): void;
   saves: { trouble: string | null };
-  sound: { log: string[]; ctx: AudioContext | null; play(name: string, o?: PlayOptions): void; mixer: { counts: { effects: number; music: number; beds: number } } | null };
+  sound: { log: string[]; ctx: AudioContext | null; play(name: string, o?: PlayOptions): void; mixer: { counts: { effects: number; music: number; beds: number }; bus: Record<Bus, GainNode> } | null };
 }
 declare const window: Window & typeof globalThis & TestWindow & { __begun: number; __made: number; __hidden: boolean; __game: Inner };
 
@@ -154,14 +154,28 @@ test('the volumes are set with a thumb, heard at once, and kept on this phone', 
   await button(page, 'Sound').tap();
   const slider = (name: string) => page.getByRole('slider', { name, exact: true });
   await expect(slider('Effects')).toHaveAttribute('aria-valuenow', `${VOLUME.first.effects}`);
+  /** All three where the sound itself passes, so this also says that the other two are left alone. */
+  const passes = async (v: Partial<Volumes>) => {
+    const want = { ...VOLUME.first, ...v };
+    await expect.poll(async () => {
+      const got = await page.evaluate(() => {
+        const { bus } = window.__game.sound.mixer!;
+        return { effects: bus.effects.gain.value, music: bus.music.gain.value, ambience: bus.ambience.gain.value };
+      });
+      return BUSES.filter((b) => Math.abs(got[b] - loudness(want[b])) > 0.005);
+    }, JSON.stringify(want)).toEqual([]);
+  };
+  await passes({});
 
   const heard = await plays();
   await button(page, 'Effects louder').tap();
   expect((await now()).effects).toBe(VOLUME.first.effects + 1);
   expect(await plays()).toBe(heard + 1);
+  await passes({ effects: VOLUME.first.effects + 1 });
   // It stops at the ends.
   for (let i = 0; i < 12; i++) await button(page, 'Music quieter').tap();
   await expect(slider('Music')).toHaveAttribute('aria-valuetext', 'off');
+  await passes({ effects: VOLUME.first.effects + 1, music: 0 });
   // A finger pulls along the bar, also past its ends.
   const box = (await slider('Ambience').boundingBox())!;
   const y = box.y + box.height / 2;
@@ -170,12 +184,14 @@ test('the volumes are set with a thumb, heard at once, and kept on this phone', 
   expect((await now()).ambience).toBe(5);
   await page.mouse.move(box.x + box.width * 0.25, y + 30);
   expect((await now()).ambience).toBe(3);
+  await passes({ effects: VOLUME.first.effects + 1, music: 0, ambience: 3 });
   await page.mouse.move(box.x + box.width + 60, y);
   expect((await now()).ambience).toBe(10);
   await page.mouse.up();
   await page.mouse.move(box.x + 5, y);
   const set = { effects: VOLUME.first.effects + 1, music: 0, ambience: 10 };
   expect(await now()).toEqual(set);
+  await passes(set);
   await button(page, 'Back').tap();
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
 
@@ -187,6 +203,9 @@ test('the volumes are set with a thumb, heard at once, and kept on this phone', 
 
   await page.reload();
   expect(await now()).toEqual(set);
+  await button(page, 'Continue').tap();
+  await expect.poll(() => audio(page)).toBe('running');
+  await passes(set);
   // They are not in the save, and a new game leaves them alone.
   expect(await page.evaluate(() => JSON.stringify(window.__game.sim.state).includes('ambience'))).toBe(false);
 });

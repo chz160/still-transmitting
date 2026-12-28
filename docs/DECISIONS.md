@@ -328,6 +328,7 @@ Small choices made without asking. Newest last.
 - **Music and surroundings fall by 16 dB for a cue**, within a few hundredths of a second, and come back over about a second. Every cue, from 14 m or the farthest from which it is played, still stands 6 dB above them in some part of what a phone gives, also in the rain beside
   the sea and a fire. That is the mean of two moments: a note that begins just then can leave as little as 3. With the effects turned off nothing steps back.
 - **While a raid is on its way the hum is the sound of the stage.** The radio's figure for a raid lies at the same pitches and drowned it, so it waits until they are there. The hum has no mark, but counts as a sign (`like` in `SOUND_CUES`), so everything else steps back for it, which
-  makes the whole evening quieter. It begins at half of its loudness, no longer at a quarter, and has more above 500 Hz. Muted, the glow in the trees says the same; the trace comes with the figure, once they are there.
+  makes the whole evening quieter. It begins at half of its loudness, no longer at a quarter, and has more above 500 Hz. Muted, the glow in the trees says the same.
+  With the effects turned off there is no hum to wait for, so the figure and its trace are there from dusk on.
 - **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
 - **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
