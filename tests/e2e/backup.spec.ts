@@ -163,8 +163,9 @@ test('once it is on, the copy is renewed by itself: on a pause and after sleep',
   await pause(page);
   await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(first);
 
-  // Five minutes later.
+  // Five minutes later. The server has the copy a moment before the game has the answer, and the game then writes down when it was.
   const second = n.server.rows()[0]!.sum;
+  await expect.poll(() => page.evaluate(() => window.__game.backup.link!.sum)).toBe(second);
   await page.evaluate(() => {
     const key = 'still-transmitting/test/backup';
     localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(localStorage.getItem(key)!) as object), tried: Date.now() - 301_000 }));
@@ -273,6 +274,9 @@ test('a copy from a newer version is refused in plain words, and stays', async (
   await button(page, 'Load a game').tap();
   await button(page, 'Load').tap();
   await expect(said(page)).toContainText('from a newer version of the game. It is safe.');
+  // The new version asks for it again on a phone that has no backup of its own.
+  await expect(said(page)).toContainText('then load the copy again. Keep the recovery code at hand for that.');
+  await expect(button(page, 'Reload')).toBeVisible();
   expect(await state(page)).toBe(at);
   expect(JSON.stringify(n.server.rows())).toBe(there);
 });
@@ -528,7 +532,7 @@ test('typing mistakes are noticed without asking the server, and the keys of the
 });
 
 /** Notes and lines on the pause page, in the order of what is at stake. There is only ever room for one. */
-for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0], [568, 260, 0, 0]] as const) {
+for (const [width, height, side, bottom] of [[740, 360, 47, 21], [640, 360, 0, 0], [568, 336, 0, 0], [667, 375, 0, 0], [568, 320, 0, 0], [568, 310, 0, 0], [568, 301, 0, 0], [640, 301, 0, 0], [568, 260, 0, 0]] as const) {
   test(`the pause page tells the worst first and always fits ${width}×${height}, for either hand`, async ({ page }, info) => {
     await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
     await page.setViewportSize({ width, height });
@@ -581,8 +585,8 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0
   });
 }
 
-for (const [width, height] of [[740, 360], [667, 375], [667, 331], [568, 260]] as const) {
-  test(`everything fits, can be read and be hit on a phone of ${width}×${height}, and the keyboard hides neither field nor answer`, async ({ page }) => {
+for (const [width, height] of [[740, 360], [640, 360], [600, 340], [568, 336], [667, 375], [667, 331], [568, 320], [568, 310], [568, 301], [640, 301], [568, 260]] as const) {
+  test(`everything fits, can be read and be hit on a phone of ${width}×${height}, and the keyboard hides neither field nor answer`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     const n = net();
     await open(page, n);
@@ -590,20 +594,24 @@ for (const [width, height] of [[740, 360], [667, 375], [667, 331], [568, 260]] a
     const WIDE = ':root { --sl: 30px !important; font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
     await page.addStyleTag({ content: WIDE });
     const look = async (what: string) => {
-      const bad = await page.evaluate(() => {
+      const bad = await page.evaluate(() => [false, true].flatMap((spaced) => {
         const out: string[] = [];
+        // The same as in the test above, and the widest that is allowed for.
+        document.body.style.letterSpacing = spaced ? '0.12em' : '';
         for (const el of document.querySelectorAll('.page :is(button, p, h1, h2, input, .code)')) {
           const r = el.getBoundingClientRect();
-          const name = el.textContent!.slice(0, 30);
+          const name = `${spaced ? 'spaced: ' : ''}${el.textContent!.slice(0, 30)}`;
           if (!r.width) continue;
           if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} leaves the screen: ${JSON.stringify(r)}`);
           if (el.scrollWidth > el.clientWidth + 1 && el.tagName !== 'INPUT') out.push(`${name} is cut off`);
           if (parseFloat(getComputedStyle(el).fontSize) < 16) out.push(`${name} is small`);
           if (el.matches('button, input') && (r.height < 48 || r.width < 48)) out.push(`${name} is hard to hit`);
         }
+        document.body.style.letterSpacing = '';
         return out;
-      });
-      expect(bad, what).toEqual([]);
+      }));
+      await page.screenshot({ path: info.outputPath(`${what}.png`) });
+      expect.soft(bad, what).toEqual([]);
     };
     await look('title');
     await button(page, 'Load a backup').tap();

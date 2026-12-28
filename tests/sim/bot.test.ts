@@ -395,7 +395,7 @@ describe('animals', () => {
   });
 
   it('walks around a boar that means no harm, unless it is careless', () => {
-    const walk = (style: StyleId) => {
+    const walk = (style: StyleId, wary = true) => {
       const sim = field();
       standAt(sim, X - 9, Y);
       const boar = spawnAnimal(sim, 'boar', X, Y);
@@ -405,7 +405,7 @@ describe('animals', () => {
       let near = Infinity;
       const to = { x: X + 9, y: Y };
       const there = () => Math.hypot(sim.state.player.x - to.x, sim.state.player.y - to.y) < 1.5;
-      letPlay(sim, [new Fight(), { name: 'way', think: () => ({ why: 'goes there', move: m.legs.toward('there', to, 1) ?? { x: 0, y: 0 } }) }], 40, { mind: m, done: () => {
+      letPlay(sim, [...(wary ? [new Fight()] : []), { name: 'way', think: () => ({ why: 'goes there', move: m.legs.toward('there', to, 1) ?? { x: 0, y: 0 } }) }], 40, { mind: m, done: () => {
         near = Math.min(near, Math.hypot(boar.x - sim.state.player.x, boar.y - sim.state.player.y));
         return there() || boar.angry > 0;
       } });
@@ -414,6 +414,10 @@ describe('animals', () => {
     const careful = walk('careful');
     expect(careful).toMatchObject({ there: true, angry: false });
     expect(careful.near).toBeGreaterThan(ANIMALS.boar.fights!.within);
+    // Its way alone leads around the boar, without the layer that backs off from one.
+    const planned = walk('careful', false);
+    expect(planned).toMatchObject({ there: true, angry: false });
+    expect(planned.near).toBeGreaterThan(BOT.berth - 1);
     expect(walk('careless').angry).toBe(true);
   });
 

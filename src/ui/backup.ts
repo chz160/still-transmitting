@@ -31,7 +31,7 @@ const FAILED: Record<Failure, string> = {
   other: 'The copy is of another game, or a later one from another phone.',
   full: 'There is no room for new backups right now. Try again another day.',
   refused: 'The backup did not take this game.',
-  newer: 'This copy is from a newer version of the game. It is safe. Reload to get that version, with a connection to the internet, then load the copy again.',
+  newer: 'This copy is from a newer version of the game. It is safe. Reload to get that version, with a connection to the internet, then load the copy again. Keep the recovery code at hand for that.',
   damaged: 'This copy cannot be opened.',
 };
 /** What a failed copy means for the player. */

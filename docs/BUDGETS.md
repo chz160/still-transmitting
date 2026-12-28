@@ -88,6 +88,7 @@ visible to the page and not counted; phones that resolve antialiasing on the fly
 | high | 2 | 51.8 MB | 18 MB | 69.8 MB |
 
 **Sim time** takes the shortest of three identical runs for each tick, so that other programs on the machine do not count.
+On the island, for the night that passes in one tick, and for saving, the tests count processor time (`tests/helpers/busy.ts`), which goes on only while the code itself runs.
 
 Frame rate is not in this table on purpose. Headless browsers render in software, so their frame rate says nothing about a phone.
 Real frame rates come from the playtest phone with the on-screen readout in preview builds.

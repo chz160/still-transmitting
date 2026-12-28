@@ -335,6 +335,14 @@ Small choices made without asking. Newest last.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
+- **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.
+  Keeping it in `player.aim` would tie the two together, but would change what is saved.
+- **More than two kinds of things that come into the bag at once are one message**: the one there is most of, and how many others. The bag shows the rest.
+- **In a box, the place of a stack that has just moved sleeps for 0.35 s.** Other places answer at once, so a box can still be emptied quickly.
+- **The bot's command takes at most 1000 days**, which is more than anybody has waited for. Node's timers cannot wait longer than 24 days, and one that is asked for more goes off at once.
+- **A thumb that was told why something cannot be done shoots only at an animal that the player looks at**, until it is lifted. Not only while the thing is still in front of them: wood may
+  come to hand meanwhile, and a fire needs a press of its own even then.
+- **The tighter layout of the small pages also goes by width**: up to 660 px wide the lines and buttons of the backup pages wrap, and at 640x360 they no longer fitted.
 - **Watchers take twice as long by day, but only in the watch stage (#67).** Before, it took 21 s until the first one came in, by day and by night. Now it is 40 s by day. From the scout stage on, and in the dark, it is as it
   was, so that watching longer does not keep a player safe from Kept that have come for more. Somebody who takes no notice at all gets into as many fights in a day as before.
 - **How the picture is turned is part of `Input` (`view`).** The picture of a phone reaches 10 m to the sides, but only 7 m up and down. A Watcher that does not know how it is turned can only use what is in the picture from all four sides, and that was
