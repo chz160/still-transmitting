@@ -33,6 +33,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
+- Backup, if the player wants it: "Backup" on the pause page makes a recovery code and keeps a second copy on the internet, which renews itself after sleep and on a pause.
+  After a defeat and a new game the pause page says that the copy is still of the old one.
+  "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
+  game is as before, and the copy is renewed on a pause once there is one again.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -93,6 +97,7 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - The sounds of attention are first versions. #20 goes over all sounds.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
+- The backup's pages have only been tried in Chromium with a keyboard that was thought of, not a real one.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
@@ -104,8 +109,9 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?
 - Nobody has listened to these yet: birds, a twig, radio clicks, two notes, knocks and the hum. Can the hum be heard on the phone's speaker?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
-- With a bow in hand, a deer that you face takes the large button from the water, also at a pool. So does one within range that you do not face, because water comes last of all.
-  Did you ever shoot when you meant to fill up, or was the shot what you wanted?
+- With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
+  back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?
+  And while wading in the Fen, where there is no bank to step back from: could you still shoot when you wanted to? The button is for water more often there than it was.
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
   Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
 - The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
@@ -140,6 +146,8 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - In flight mode: does the game start from the home screen and from the browser, and is the saved game there?
 - On an iPhone, if one is at hand: do the words of the card on the title page match what Safari shows? Does everything fit between Safari's bars? Does a game begun in
   Safari really not come along to the home screen?
+- Backup: did you find it, and is it clear what the code is for? Can you copy it, and also mark it with a long press? Type it in on another phone or in another browser: does the
+  keyboard leave the field and the buttons free, and does the long press for "Paste" work?
 - Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance?
 
 ## How to work here
@@ -147,5 +155,7 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
   agent check the exact result, then merge the pull requests in that order with merge commits.
 - Browser tests must pass at about one frame a second: hold and step frames (`tests/helpers/page.ts`) rather than wait for real time.
 - The built site is embedded in the Worker (`scripts/embed-site.mjs`), because uploading static assets failed from the build environment.
-- After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`.
+- For about a minute after a deploy, Cloudflare still answers some requests with the version before. Wait for that before any check of the live address.
+- After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`,
+  and `BASE_URL=… npm run check:backup` for the backup. It ends by using up the requests of a minute, so wait that long before trying the backup by hand.
 - `tests/e2e/offline.spec.ts` always tests the build in `dist` on a server of its own, also when `BASE_URL` is set.

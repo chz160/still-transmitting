@@ -69,10 +69,14 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
-  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → nothing. Then nearest, weighted
-  toward facing. Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
-  a thumb that went down for anything else goes on with harmless things and stops short of these.
-- **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes last
+  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → an animal that is only about → nothing. Then nearest, weighted
+  toward facing. An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
+  (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
+  straight behind that thing: then both are in front, whichever way the player looks.
+  Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
+  a thumb that went down for anything else goes on with harmless things and stops short of these. One that went down for work does not go on to shoot
+  at an animal either.
+- **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes after all other work
   because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
   gives 40 and costs nothing.
 
