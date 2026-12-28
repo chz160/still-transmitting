@@ -1,3 +1,4 @@
+import { ANIMALS } from '../../data/animals.ts';
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
 import { BUILD } from '../../data/structures.ts';
@@ -7,7 +8,7 @@ import { count, fits, has } from '../pack.ts';
 import { PLACES, type PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Aim, Drop, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
+import type { Aim, Animal, Drop, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { jobAt } from './build.ts';
 import { roomFor } from './capture.ts';
@@ -38,10 +39,10 @@ export type Target = Common &
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
  * press is for the next one. `finish` is a Kept that is down but alive: it comes after all loose items. Water comes after everything that can be
  * used up, because it never is: before the reeds beside it, a held thumb would never get to them. Things that cannot be done come last. `tend`
- * is what can wait, such as more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player looks at. One that only
- * happens to be about comes after the trees, or nobody with a bow in hand could fell one with a deer in view.
+ * is what can wait, such as more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
+ * that only happens to be about is `game`: after everything in reach, also water, or nobody with a bow in hand could drink with a deer in view.
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, obstacle: 13 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, game: 13, obstacle: 14 };
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store', 'sleep']);
@@ -52,6 +53,15 @@ const SIDE_BY_SIDE: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair'
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
+
+/** `off` is how far the player would have to turn to look straight at it. `kept` means that the button is on it already. */
+interface Choice {
+  rank: number;
+  dist: number;
+  off: number;
+  kept: boolean;
+  target: Target;
+}
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
 const SOURCES: ((sim: Sim, offer: Offer) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths];
@@ -99,23 +109,48 @@ export const jobOf = (p: Player): number | null => (p.act && 'node' in p.act ? p
  */
 export function pickTarget(sim: Sim, job = jobOf(sim.state.player)): Target | null {
   const p = sim.state.player;
-  let best: Target | null = null;
-  let bestScore = Infinity;
+  const all: Choice[] = [];
   const offer: Offer = (rank, dist, past, target) => {
     const now = aimAt(target)!;
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
     if (p.striking && rank > RANK.hunt) return;
     if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
+    if (rank === RANK.hunt && busyThumb(p)) return;
     const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
-    const off = Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)) / Math.PI;
-    const score = first * 100 + dist + off * TARGET.facing - (kept ? TARGET.keep : 0);
-    if (score >= bestScore) return;
-    bestScore = score;
-    best = target;
+    all.push({ rank: first, dist, off: Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)), kept, target });
   };
   for (const source of SOURCES) source(sim, offer);
+  let best: Target | null = null;
+  let bestScore = Infinity;
+  for (const c of all) {
+    const rank = c.rank === RANK.hunt && !means(p, c, all) ? RANK.game : c.rank;
+    const score = rank * 100 + c.dist + (c.off / Math.PI) * TARGET.facing - (c.kept ? TARGET.keep : 0);
+    if (score >= bestScore) continue;
+    bestScore = score;
+    best = c.target;
+  }
   return best;
+}
+
+/** Whether the thumb went down for some work and is still there. It does not go on to shoot at an animal that the player never meant. */
+const busyThumb = (p: Player) => p.pressed !== null && !['attack', 'nothing', 'refused'].includes(p.pressed.verb);
+
+/** How far off the player looks. What the button is on gets a little for free, so that a thumb that trembles or a deer that walks changes nothing. */
+const aside = (c: Choice) => c.off - (c.kept ? TARGET.steady : 0);
+
+/**
+ * Whether the player means a harmless animal: they look at it, and not at least as much at something in reach that is nearer. Whoever has begun to
+ * shoot or strike, or is after one that runs from them wounded, has made that clear already.
+ */
+function means(p: Player, c: Choice, all: Choice[]): boolean {
+  const an = (c.target as Extract<Target, { verb: 'attack' }>).foe as Animal;
+  if (p.striking || (c.kept && p.act?.kind === 'attack')) return true;
+  if (aside(c) >= TARGET.meant) return false;
+  if (an.hp < ANIMALS[an.kind].hp && (an.mode === 'stagger' || an.mode === 'flee')) return true;
+  const near = (o: Choice, dist: number) => dist - (o.kept ? TARGET.linger : 0);
+  return !all.some((o) => o.rank >= RANK.open && o.rank <= RANK.water && aside(o) < TARGET.meant && aside(o) < aside(c) + TARGET.square
+    && near(o, o.dist) < near(c, c.dist - ANIMALS[an.kind].radius));
 }
 
 /** How far a blow or an arrow gets, up to where the button lights up. */
@@ -138,15 +173,14 @@ function threats(sim: Sim, offer: Offer): void {
   }
 }
 
-/** Animals. An angry one is a threat like any other. */
+/** Animals. An angry one is a threat like any other. Whether the player means one of the others is decided when everything else is known. */
 function game(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   const { w, reach } = strikeReach(p);
   for (const foe of sim.state.animals) {
     const d = Math.hypot(foe.x - p.x, foe.y - p.y);
     if (foe.area !== p.area || foe.mode === 'down' || d > reach + TARGET.lingerFoe || !canStrike(sim, w, foe)) continue;
-    const meant = p.striking || Math.abs(angleDiff(Math.atan2(foe.y - p.y, foe.x - p.x), p.facing)) < TARGET.meant;
-    offer(isAngry(foe) ? RANK.attack : meant ? RANK.hunt : RANK.tend, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
+    offer(isAngry(foe) ? RANK.attack : RANK.hunt, d, d - reach, { verb: 'attack', x: foe.x, y: foe.y, foe });
   }
 }
 
@@ -231,25 +265,40 @@ function pieces(sim: Sim, offer: Offer): void {
   }
 }
 
-/** Fresh water within reach, at the point of it that is nearest. The sea is salt, and is not offered. */
+/**
+ * Fresh water within reach. Its point is a little way in, which is where the hands go: straight over the bank that is most in front of the player or,
+ * if they stand in the water, wherever that is most in front of them. So whoever draws some stays turned the way they were. The sea is salt, and is not offered.
+ */
 function water(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
   const a = sim.area;
-  let best: { x: number; y: number; d: number } | null = null;
-  for (let ty = Math.max(0, Math.floor(p.y) - 2); ty <= Math.min(a.h - 1, Math.floor(p.y) + 2); ty++) {
-    for (let tx = Math.max(0, Math.floor(p.x) - 2); tx <= Math.min(a.w - 1, Math.floor(p.x) + 2); tx++) {
+  const [px, py] = [Math.floor(p.x), Math.floor(p.y)];
+  const wading = a.fresh[py * a.w + px] === 1;
+  let near: (Point & { d: number }) | null = null;
+  let front: (Point & { off: number }) | null = null;
+  for (let ty = Math.max(0, py - 2); ty <= Math.min(a.h - 1, py + 2); ty++) {
+    for (let tx = Math.max(0, px - 2); tx <= Math.min(a.w - 1, px + 2); tx++) {
       if (!a.fresh[ty * a.w + tx]) continue;
-      const x = Math.max(tx, Math.min(tx + 1, p.x));
-      const y = Math.max(ty, Math.min(ty + 1, p.y));
+      // Just short of the far edges, which belong to the next tile.
+      const x = Math.max(tx, Math.min(tx + 0.99, p.x));
+      const y = Math.max(ty, Math.min(ty + 0.99, p.y));
       const d = Math.hypot(x - p.x, y - p.y);
-      // A little way in from the bank, which is where the hands go.
-      const at = { x: Math.max(tx + 0.3, Math.min(tx + 0.7, x)), y: Math.max(ty + 0.3, Math.min(ty + 0.7, y)), d };
-      if ((!best || d < best.d) && inArmsWay(sim, a, p, at)) best = at;
+      if (d >= WATER.reach + TARGET.linger) continue;
+      const at = wading ? { x: Math.max(tx + WATER.hands, Math.min(tx + 1 - WATER.hands, x)), y: Math.max(ty + WATER.hands, Math.min(ty + 1 - WATER.hands, y)) }
+        : { x: x + ((x - p.x) / d) * WATER.hands, y: y + ((y - p.y) / d) * WATER.hands };
+      if (!inArmsWay(sim, a, p, at)) continue;
+      if (!near || d < near.d) near = { ...at, d };
+      // Of a bank that runs past the player, only the part right beside them counts. Farther along it would be in front of anyone who looks along the shore.
+      const [sameX, sameY] = [tx === px, ty === py];
+      if (d >= WATER.reach || (wading ? sameX && sameY : !sameX && !sameY)) continue;
+      const off = Math.abs(angleDiff(Math.atan2(at.y - p.y, at.x - p.x), p.facing));
+      if (!front || off < front.off) front = { ...at, off };
     }
   }
-  if (!best) return;
+  if (!near) return;
+  const { x, y } = front ?? near;
   const obstacle: Obstacle | null = count(p.pack, WATER.item) >= ITEMS[WATER.item].stack ? 'enoughWater' : fits(p, WATER.item) ? null : 'bagFull';
-  offer(RANK.water, best.d, best.d - WATER.reach, { verb: 'fill', x: best.x, y: best.y, ...(obstacle && { obstacle }) });
+  offer(RANK.water, near.d, near.d - WATER.reach, { verb: 'fill', x, y, ...(obstacle && { obstacle }) });
 }
 
 /** What was lost with a defeat. All of it is one thing, however much it is. */

@@ -237,7 +237,15 @@ Small choices made without asking. Newest last.
   looks up gets one within 40 s every time (`tests/sim/animals.test.ts`). A deer gives 2 hide, so three make a coat.
 - **A deer that was hit limps.** At full speed it would outrun the player for good, and an arrow that does not kill would be a wasted arrow.
 - **Animals are aimed at like enemies only when they are dangerous.** A boar that means to charge takes the context button like a Kept in reach. One that means no harm and that the player looks at
-  comes after what lies there to be picked up. One that only happens to be about comes after the trees, or nobody with a bow in hand could fell one with a deer in view.
+  comes after what lies there to be picked up. One that only happens to be about comes last, after water, or nobody with a bow in hand could fell a tree or drink with a deer in view.
+- **What is at hand goes before an animal farther away** (#80). With water, a plant, a box, a fire or a full snare in reach and in front, the button is for that, also if a deer stands
+  behind it: a mistaken shot costs an arrow and the deer, and the hunter only has to step back, or turn if the deer is not straight behind it. The animal has the button if the player looks more than 20 degrees straighter at it, so
+  it can be shot along the bank and slantwise over a pool. It also has it if it is the nearer one, if it runs off wounded, and until a shot that has begun is over. What is on the
+  button keeps it for another 7 degrees, so neither a trembling thumb nor a walking deer makes it flicker. A box or a fire without anything to do there does not count.
+- **Facing the water means facing the bank beside you**, not any water in the picture, or nobody could shoot along the shore. Whoever stands in the water faces what lies ahead, water or bank. The hands go
+  in there too, so drawing some does not turn the player round, and the next tap is for water again.
+- **A thumb that stays down after work does not start to shoot.** With ten waters in the bag or the last fern gone, a held thumb would otherwise send an arrow after a deer that nobody aimed at. Walking up with the
+  thumb down on nothing still shoots.
 - **One dodge at a time.** A boar waits with its charge if a blow of the Kept lands at about the same moment. For a charge the Dodge button without a direction goes sideways, out of the line.
   It is lit only once the boar has chosen its line, because a dodge before that would be followed.
 - **A boar that hit somebody gives them time to get away.** Its next charge comes only if they stay near.

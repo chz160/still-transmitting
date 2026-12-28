@@ -54,8 +54,12 @@ export const TARGET = {
   linger: 0.5,
   /** The same for an enemy: less, because this comes off the distance at which the button first lights up. */
   lingerFoe: 0.15,
-  /** An animal that means no harm is meant if the player faces it to within this angle. */
+  /** What the player looks at is within this angle of where they face, in radians. This decides about animals that mean no harm. */
   meant: 0.7,
+  /** Something in reach goes before such an animal farther away, unless the player looks past it by this much more than past the animal. */
+  square: 0.35,
+  /** What the button is on may be this much farther to the side, so that it does not change with every small turn. */
+  steady: 0.12,
 };
 
 /** The landmarks and cave mouths, in metres. */
