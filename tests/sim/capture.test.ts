@@ -428,8 +428,17 @@ describe('getting out with nothing', () => {
     console.log(`out of the cell in ${seconds[0]!.toFixed(0)} to ${seconds.at(-1)!.toFixed(0)} s, ${seconds[10]!.toFixed(0)} in the middle`);
   });
 
-  it('works for one who was taken with nothing, and looks for a pack that is not there', () => {
-    for (let seed = 1; seed <= 6; seed++) expect(breakOut(captive({ seed, pack: false }), seed, { ears: EARS(), max: LONG }).seconds, `seed ${seed}`).toBeGreaterThan(0);
+  it('works in 20 games for one with empty hands to the end, who looks for a pack that is not there', () => {
+    const seconds: number[] = [];
+    for (let seed = 1; seed <= 20; seed++) {
+      const sim = captive({ seed, pack: false });
+      const out = breakOut(sim, seed, { ears: EARS(), max: LONG });
+      expect(out.seconds, `seed ${seed}: ${out.bot.doing.why}`).toBeGreaterThan(0);
+      expect(sim.state.player).toMatchObject({ area: 'island', defeated: false, weapon: null });
+      seconds.push(out.seconds);
+    }
+    seconds.sort((a, b) => a - b);
+    console.log(`with empty hands out in ${seconds[0]!.toFixed(0)} to ${seconds.at(-1)!.toFixed(0)} s, ${seconds[10]!.toFixed(0)} in the middle`);
   });
 
   it('works for one who has been caught in the middle of the room, by running', () => {
