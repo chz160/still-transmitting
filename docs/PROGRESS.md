@@ -16,6 +16,9 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
+- The game saves by itself, also what was done in the bag, and comes back paused where it was left, after the phone has closed the page too. What is known of the
+  island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
+  A preview page with `?map=test` has a game of its own and does not touch the one on the island.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -28,15 +31,18 @@ yet (#14), and what needs hide or meat (until #26). The craft tab already works 
 **In the simulation, drawn and tested on both maps, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
 blows and arrows. Blows against them are heard and marked, also when nobody can be seen. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
+Sleeping in a shelter works with the button too, but there is no shelter to reach before #14. Nobody attacks sleepers until attention exists (#18), and a night
+that is slept through brings none of those who come by region and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## What comes next
-Controls for building (#14), sleep and saves (#15), the automated player (#16).
+Controls for building (#14), the automated player (#16).
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
   Emulated numbers say nothing about a phone.
-- There are no saves until #15. State fields may change shape without a migration until then, and not after
-  (`docs/DECISIONS.md`).
+- Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
+- Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- When #18 brings attention, look at the marks after waking to an attack in a real game. Until then only tests bring attackers.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
@@ -57,6 +63,8 @@ Controls for building (#14), sleep and saves (#15), the automated player (#16).
   enough, and is being cold too hard on it?
 - With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
   health. Is that a fair price, or should it fail more often?
+- After a phone call, or closing the browser and coming back: is everything as you left it?
+- Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance? (Needs #14.)
 
 ## How to work here
 - One worktree and branch per issue. When approved branches overlap, merge them into one another in merge order, let CI and a different

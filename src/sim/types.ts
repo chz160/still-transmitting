@@ -66,7 +66,7 @@ export interface Stack {
 export type Turn = 0 | 1 | 2 | 3;
 
 /** What the button does at a structure. */
-export type WorkVerb = 'build' | 'repair' | 'feed' | 'hang' | 'take' | 'store';
+export type WorkVerb = 'build' | 'repair' | 'feed' | 'hang' | 'take' | 'store' | 'sleep';
 
 /** Something that was built, or its ghost. Everything that runs on time is kept as ticks, so that it goes on while time is skipped. */
 export interface Structure {
@@ -117,7 +117,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | Need;
@@ -137,7 +137,7 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box. It does not go over to feeding a fire or finishing off a Kept by itself. */
+  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box and `slept` after a night. It does not go over to feeding a fire or finishing off a Kept by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
@@ -281,6 +281,14 @@ export interface NodeChange {
   back?: number;
 }
 
+/** What went on around someone who slept: fires that went out, water that ran together, meat that got dry, hares that were caught. */
+export interface Night {
+  fires: number;
+  water: number;
+  meat: number;
+  hares: number;
+}
+
 /** What the survivors have seen of the island. */
 export interface Known {
   /** The region that the player was last told they are in. Null before the first time. */
@@ -291,7 +299,10 @@ export interface Known {
   found: PlaceId[];
 }
 
-/** The whole save. Plain JSON only. */
+/**
+ * The whole save. Plain JSON only. Any change to a field, here or in a type that is used here, needs a new `SAVE_VERSION`: see "Saves" in
+ * docs/ARCHITECTURE.md. A test fails otherwise.
+ */
 export interface GameState {
   v: number;
   seed: number;
@@ -311,6 +322,8 @@ export interface GameState {
   arrows: Arrow[];
   structures: Structure[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
+  /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
+  woken: number;
 }
 
 /** Things that just happened, for sound, particles and the HUD. Cleared every tick. */
@@ -357,6 +370,8 @@ export type SimEvent =
   /** `next` is what the hand holds now. */
   | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
   | { type: 'need'; need: Need; level: 1 | 2 }
+  /** The player has slept. `x`, `y` is where the first of those who came stands. `need` is what hurt too much to sleep on. */
+  | { type: 'woke'; by: 'dawn' | 'kept' | 'need'; need?: Need; x: number; y: number; night: Night }
   /** The player has come into another part of the island. */
   | { type: 'region'; region: Region }
   /** A landmark has been reached for the first time. */

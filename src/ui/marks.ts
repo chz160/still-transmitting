@@ -7,7 +7,7 @@ const POINT = Math.SQRT2;
 /** Kept free around a mark, in CSS px. */
 const GAP = 3;
 /** What a mark must not cover. The joystick counts only where it shows. */
-const TAKEN = '.bar, .clock, .need, .toast, .banner, .btn, .btn b, .stick.on, .stick.hint, .foe, .readout';
+const TAKEN = '.bar, .clock, .need, .toast, .banner, .btn, .btn b, .stick.on, .stick.hint, .foe, .readout, .unsaved';
 
 /** Around the middle of the screen, in CSS px: the player's own figure. */
 const FIGURE = { left: 15, top: 46, right: 15, bottom: 26 };
@@ -44,15 +44,18 @@ export class Marks {
   constructor(private layer: HTMLElement, private hud: HTMLElement) {}
 
   /** Points from the middle of the screen in a direction, given as right and up. */
-  add(right: number, up: number, look: MarkLook): void {
-    const { ms, size } = MARKS[look];
+  add(right: number, up: number, look: MarkLook, ms: number = MARKS[look].ms): void {
+    const { size } = MARKS[look];
+    const now = performance.now();
+    let until = now + ms;
     const taken = this.taken();
     const at = this.place(right, up, size, taken);
     let shown = look;
-    // Two on top of each other are one, and it keeps the more urgent look.
+    // Two on top of each other are one, and it keeps the more urgent look and the later end.
     this.live = this.live.filter((m) => {
       if (Math.hypot(m.x - at.x, m.y - at.y) >= (MARKS[m.look].size + size) / 2) return true;
       if (URGENCY[m.look] > URGENCY[shown]) shown = m.look;
+      until = Math.max(until, m.until);
       m.el.remove();
       return false;
     });
@@ -64,8 +67,8 @@ export class Marks {
     const el = document.createElement('i');
     el.dataset.look = shown;
     el.style.setProperty('--size', `${MARKS[shown].size}px`);
-    el.style.setProperty('--ms', `${ms}ms`);
-    const m: Mark = { el, look: shown, right, up, until: performance.now() + ms, ...at };
+    el.style.setProperty('--ms', `${until - now}ms`);
+    const m: Mark = { el, look: shown, right, up, until, ...at };
     this.live.push(m);
     this.put(m, shown === look ? at : this.place(right, up, MARKS[shown].size, taken));
     this.layer.append(el);

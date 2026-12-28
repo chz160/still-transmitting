@@ -39,11 +39,11 @@ export type Target = Common &
 const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, finish: 6, open: 7, build: 8, harvest: 9, tend: 10, water: 11, obstacle: 12 };
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, or finish off a Kept. */
-const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store']);
+const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store', 'sleep']);
 const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
-const MATERIALS: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', 'feed']);
+const SIDE_BY_SIDE: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
@@ -201,7 +201,7 @@ function pieces(sim: Sim, offer: Offer): void {
     const job = jobAt(sim, s);
     if (!job) continue;
     const { verb, item, obstacle, idle } = job;
-    offer(idle ? RANK.tend : MATERIALS.has(verb) ? RANK.build : RANK.open, d, d - BUILD.reach, {
+    offer(idle ? RANK.tend : SIDE_BY_SIDE.has(verb) ? RANK.build : RANK.open, d, d - BUILD.reach, {
       verb, ...middleOf(s), piece: s, ...(item && { item }), ...(obstacle && { obstacle }),
     });
   }

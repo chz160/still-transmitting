@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LANDINGS } from '../../src/data/island.ts';
 import type { Region } from '../../src/data/needs.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState } from '../../src/sim/save.ts';
@@ -207,6 +208,19 @@ describe('warmth', () => {
     expect(surroundings(wade(sim)).wet).toBe(true);
     sim.lamps = [{ kind: 'campfire', area: 'test', x: p.x + 3, y: p.y }, { kind: 'campfire', area: 'tidewell', x: p.x, y: p.y }];
     expect(surroundings(sim).heat).toEqual([{ kind: 'campfire', dist: 3 }]);
+  });
+
+  it('knows the region that the player stands in, and Cinder Ridge is colder than all the others', () => {
+    const settled = (region: keyof typeof LANDINGS) => {
+      const sim = at(newGame({ seed: 1, area: 'island', peaceful: true }), NOON);
+      const { x, y } = LANDINGS[region];
+      Object.assign(sim.state.player, { x: x + 0.5, y: y + 0.5 });
+      expect(surroundings(sim).region).toBe(region);
+      hold(sim, 60, { hunger: 100, thirst: 100 });
+      return sim.state.player.needs.warmth;
+    };
+    for (const region of ['coast', 'pinewood', 'fen', 'orchard'] as const) expect(settled(region), region).toBe(80);
+    expect(settled('ridge')).toBe(55);
   });
 
   it('cools at 1.2 a second and warms at 5, and stops at the target', () => {

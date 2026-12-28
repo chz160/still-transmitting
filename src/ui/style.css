@@ -244,8 +244,22 @@ svg {
   align-items: start;
 }
 .corner {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  gap: 6px 12px;
+}
+.unsaved {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: #ffd3cb;
+  font-weight: 650;
+  line-height: 24px;
+  white-space: nowrap;
 }
 .corner .btn {
   position: static;
@@ -590,6 +604,11 @@ svg {
   }
 }
 
+/* Eyes closed. Over the world and under the controls. */
+.night {
+  background: #05090b;
+  opacity: 0;
+}
 /* The flash of the beacon beyond the edge of the screen: large, soft and slow, so that nobody takes it for a warning. */
 .beacon {
   position: absolute;
@@ -1173,6 +1192,24 @@ button.tile {
 }
 .page .dim {
   color: var(--dim);
+}
+/* Something the player has to know about their game. */
+.page .note {
+  max-width: 52ch;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #f2dc9a;
+  color: #24190a;
+}
+/* Only if it takes so long that somebody would wonder. */
+.page .late {
+  min-height: 60px;
+  animation: late 0.3s 0.7s both;
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
 }
 .go {
   min-width: 168px;
