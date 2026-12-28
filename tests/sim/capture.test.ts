@@ -137,6 +137,10 @@ describe('the first defeat', () => {
   it('is the same whatever the player was doing and wherever they were', () => {
     const island = getArea('island');
     const water = island.ground.findIndex((g, i) => g === G.shallow && island.nodeAt[i]! < 0);
+    // One that nobody can get to on foot, from below or from above.
+    const lone = newGame({ seed: 4, area: 'island', peaceful: true });
+    const ledge = island.ground.findIndex((g, i) => g > G.shallow && !island.solid[i] && lone.paths.open(island, i % island.w, Math.floor(i / island.w)) && !lone.paths.mayReach(island, island.spawn, { x: i % island.w, y: Math.floor(i / island.w) }, {}));
+    expect(ledge).toBeGreaterThan(0);
     const busy: ((sim: Sim) => void)[] = [
       ({ state: { player: p } }) => (p.act = { kind: 'work', t: 1, dur: 3, done: false, verb: 'sleep', piece: 1 }),
       ({ state: { player: p } }) => (p.act = { kind: 'attack', t: 0.1, dur: 0.6, done: false, weapon: 'spear' }),
@@ -144,6 +148,7 @@ describe('the first defeat', () => {
       ({ state: { player: p } }) => (p.wants = 'berries'),
       ({ state: { player: p } }) => (p.pressed = { verb: 'chop', id: 12 }),
       (sim) => put(sim, { x: (water % island.w) + 0.5, y: Math.floor(water / island.w) + 0.5 }),
+      (sim) => put(sim, { x: (ledge % island.w) + 0.5, y: Math.floor(ledge / island.w) + 0.5 }),
       ({ state: s }) => (s.noises = [{ kind: 'treeFall', x: s.player.x, y: s.player.y, radius: 20, of: 1 }]),
     ];
     for (const [i, start] of busy.entries()) {
@@ -307,6 +312,33 @@ describe('the way out', () => {
     expect(sim.state.packs).toHaveLength(1);
   });
 
+  it('never puts more into the bag than it holds, also if two heaps have become one', () => {
+    for (const satchel of [false, true]) {
+      const sim = captive();
+      const { state: s } = sim;
+      const p = s.player;
+      if (satchel) s.packs[0]!.pack.push({ item: 'satchel', n: 1 });
+      Object.assign(p, { captured: false, pack: [{ item: 'machete', n: 1 }, ...structuredClone(FULL_PACK)], weapon: 'spear' });
+      defeat(sim, 'kept');
+      untilCell(sim);
+      const heap = s.packs[0]!;
+      const all = (stacks: typeof heap.pack) => stacks.reduce<Record<string, number>>((n, o) => ({ ...n, [o.item]: (n[o.item] ?? 0) + o.n }), {});
+      const before = all(heap.pack);
+      expect(heap.pack.length).toBeGreaterThan(packSize({ pack: [] }));
+      put(sim, { x: cells.heap!.x - 0.8, y: cells.heap!.y });
+      run(sim, 0.1);
+      sim.step({ ...idleInput(), ...press });
+      expect(p.pack.length).toBe(packSize({ pack: p.pack }));
+      expect(p.weapon).toBe('spear');
+      // What the story needs is not what stays behind.
+      expect(p.pack.map((o) => o.item)).toContain('machete');
+      expect(all([...p.pack, ...(s.packs[0]?.pack ?? [])])).toEqual(before);
+      expect(s.packs[0]!.pack.length).toBeGreaterThan(0);
+      expect(sim.events).toContainEqual({ type: 'packBack', ...cells.heap, left: s.packs[0]!.pack.length });
+      expect(wrongWith(sim, true)).toBeNull();
+    }
+  });
+
   it('ends at the mouth of the cave on the island, where nobody follows, and the tide keeps it shut after that', () => {
     const sim = captive({ pack: false });
     sim.state.kept.forEach((k) => Object.assign(k, { mode: 'hunt', heard: { x: cave.spawn.x, y: cave.spawn.y }, x: cave.spawn.x, y: cave.spawn.y - 3 }));
@@ -373,6 +405,16 @@ describe('the second defeat', () => {
 });
 
 describe('closing the game', () => {
+  it('before they have got up keeps what brought them down, for the page that explains it. After that it is gone', () => {
+    const sim = captive({ cause: 'thirst' });
+    const { player: p } = sim.state;
+    expect(p.waking).toBe('thirst');
+    const open = openSave(seal(sim.state, 1, 'a', 'b'), 'b');
+    expect(open).toMatchObject({ state: { player: { waking: 'thirst', area: 'tidewell' } } });
+    sim.step(idleInput());
+    expect(p.waking).toBeNull();
+  });
+
   it('at any moment between the fall and the island changes nothing', () => {
     const sim = armed(newGame({ seed: 4, area: 'island', peaceful: true }));
     let other = new Game(structuredClone(sim.state));

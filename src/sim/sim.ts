@@ -70,6 +70,8 @@ export class Sim {
       b.prevY = b.y;
     }
     if (s.player.defeated) return stepFallen(this);
+    // The world stands still until they get up.
+    s.player.waking = null;
     if (s.tick % 30 === 0) this.regrow();
     runCommands(this, input);
     stepPlayer(this, input);

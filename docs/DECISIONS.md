@@ -384,5 +384,14 @@ Small choices made without asking. Newest last.
 - **The way out is lit from outside,** and the light also lies on the floor, because from two of the four sides the camera looks at the back of the wall that the opening is in.
 - **A pack that was left behind keeps the Tidewell open** until it has been fetched. Otherwise the tide keeps it shut until #24.
 - **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
+- **A raid ends when it takes the player,** and attention is 30 afterwards. They came for the survivor and have one. If it went on without them, the base would lose five or so pieces that nobody could defend; if it left without a trace, falling
+  would be the best way to save a base. So the base gets what a night leaves that the player slept through or spent elsewhere: tracks, flags, at most two blows and perhaps a robbed box, on top of what the raid had done already. It is the same code (`unseen.ts`).
+- **The half day counts as time far from the base for attention** (−28), without the 8 points off for sleep: nobody has rested. With the raid's own 30 that means about two calm nights after a defeat.
+- **Nothing that happens in a cave raises attention on the island.** Rock is above it, the Hollows in there belong to no group outside, and the only door is one that a captive has to break. #24 can change that for a cave
+  with another way in, in `stepAttention`.
+- **A raid that finds nobody costs nobody anything:** it is over for the night, attention stays as it is, and the base has the signs of an unseen night. A cave is a way out of a raid, but not a way to be rid of it, and it does not save the base from those signs.
+- **A quiet minute after coming out of a cave** (`QUIET_OUT`): 60 s in which nobody new comes, day or night. In one game that was tried, one of the Kept stood there 13 s after the first step out, at night, with the next defeat
+  the last. Whoever is due comes at the end of the minute and is not cancelled, so a cave gives time and not a free night. A new game has a quiet time for the same reason. It holds for every way out, because one rule is easier to keep than two.
+- **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
 - **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
 - **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.

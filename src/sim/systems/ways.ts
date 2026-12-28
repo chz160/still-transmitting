@@ -1,8 +1,12 @@
 import type { PlaceId } from '../../data/places.ts';
+import { QUIET_OUT } from '../../data/regions.ts';
+import { TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId } from '../types.ts';
-import { getArea } from '../world/world.ts';
+import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
+import { sendOff } from './keptArrive.ts';
+import { loseSight, nearness, putOff } from './raid.ts';
 
 /** How the player gets from one map to another. */
 
@@ -30,9 +34,22 @@ export const leftInside = (sim: Sim, id: PlaceId): boolean => sim.state.packs.so
 
 /** Through the mouth of a cave, in or out. */
 export function goThrough(sim: Sim, id: PlaceId): void {
-  if (sim.area.cave) {
-    const { mouth } = getArea('island').places.find((o) => o.id === id)!;
-    putDown(sim, 'island', { x: mouth!.x, y: mouth!.y + OUTSIDE }, Math.PI / 2);
-  } else putDown(sim, id as AreaId, getArea(id as AreaId).spawn, -Math.PI / 2);
+  if (sim.area.cave) comeOut(sim, mouthOf(sim.area.id));
+  else {
+    loseSight(sim, false);
+    sendOff(sim, sim.area.id);
+    putDown(sim, id as AreaId, getArea(id as AreaId).spawn, -Math.PI / 2);
+    // Guards who had come as far as the way out are not waiting there: they have gone back.
+    for (const k of sim.state.kept) if (k.post && k.area === id && k.mode !== 'down') Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, vx: 0, vy: 0, mode: 'listen', t: 0, until: 0, heard: null, quiet: 99, route: [] });
+  }
   sim.emit({ type: 'entered', area: sim.state.player.area, ...(!sim.area.cave && leftInside(sim, id) && { left: true }) });
+}
+
+/** Nobody comes for a moment, and a raid that is on its way takes that long as well: they have only just seen where the player is, and its signs have to be noticed first. */
+function comeOut(sim: Sim, mouth: { x: number; y: number }): void {
+  const s = sim.state;
+  putDown(sim, 'island', { x: mouth.x, y: mouth.y + OUTSIDE }, Math.PI / 2);
+  s.quiet = s.tick + QUIET_OUT * TICK_RATE;
+  const { raid } = s.attention;
+  if (raid && !raid.group && !raid.over && raid.at < s.quiet) putOff(sim, raid, s.quiet, nearness(sim, raid));
 }

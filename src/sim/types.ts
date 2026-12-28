@@ -175,6 +175,8 @@ export interface Player extends Body {
   cause: Cause | null;
   /** This survivor has been taken to the cells once, so the next defeat is the last. */
   captured: boolean;
+  /** They lie in the cell and have not got up yet, and this is what brought them down. The page that explains it all goes by it, also after the game was closed. */
+  waking: Cause | null;
 }
 
 export type KeptMode =
@@ -435,6 +437,8 @@ export interface GameState {
   noises: Noise[];
   /** Seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
   visits: { lull: number } | null;
+  /** The tick until which nobody new comes, because the player has just come out from under the ground. Of no meaning once it has passed. */
+  quiet: number;
   attention: Attention;
   traces: Trace[];
   known: Known;

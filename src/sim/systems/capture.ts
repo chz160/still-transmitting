@@ -2,13 +2,15 @@ import { CAPTURE } from '../../data/caves.ts';
 import { ITEMS } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
-import { has, stow } from '../pack.ts';
+import { has, packSize, stow } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { LostPack } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { passNight } from './animals.ts';
-import { spawnKept } from './keptArrive.ts';
+import { passTime, turnStage } from './attention.ts';
+import { sendOff, spawnKept } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
+import { loseSight } from './raid.ts';
 import { stepStructures } from './structures.ts';
 import { putDown } from './ways.ts';
 
@@ -26,8 +28,9 @@ export function stepFallen(sim: Sim): void {
 }
 
 /**
- * All in one tick, as with a night that is slept through, and by the same rules: fires burn down, water and meat go on, plants and animals come back, and
- * nobody comes to the camp. This only ever takes the player somewhere, wherever they fell and whatever they were doing, so no place on the map can spoil it.
+ * All in one tick, as with a night that is slept through, and by the same rules: fires burn down, water and meat go on, plants and animals come back, the Kept
+ * grow more or less interested, and if a dawn falls into it the camp has what a night leaves behind that nobody saw. This only ever takes the player somewhere,
+ * wherever they fell and whatever they were doing, so no place on the map can spoil it.
  */
 function takeAway(sim: Sim): void {
   const s = sim.state;
@@ -36,27 +39,31 @@ function takeAway(sim: Sim): void {
   const cell = getArea(CAPTURE.cave);
   const { wake, heap, guards, doors } = cell.cave!;
 
+  // For a game whose clock was moved by hand, as in `sleep`.
+  turnStage(sim);
+  loseSight(sim, true);
   // Whoever stood around them has gone, and so has everybody in the cave: other guards are there now.
-  s.kept = s.kept.filter((k) => k.area !== p.area && k.area !== cell.id);
-  for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
+  for (const id of [p.area, cell.id]) sendOff(sim, id);
   s.blowAt = 0;
   passNight(sim);
-  for (const until = s.tick + Math.round(TIME.day * CAPTURE.away * TICK_RATE); s.tick < until; ) {
-    s.tick += Math.min(TICK_RATE, until - s.tick);
-    stepStructures(sim);
-  }
 
   if (p.pack.length) throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick });
   for (const tile of doors) delete s.nodes[cell.id]?.[tile];
   sim.paths.changed(cell.id);
-
-  Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true });
+  Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true, waking: cause });
   for (const need of NEED_IDS) {
     p.needs[need] = Math.max(CAPTURE.needs, p.needs[need]);
     p.warned[need] = needLevel(p, need);
   }
   p.stamina = staminaCap(p);
+  // First, because they are far from everything for all of that time.
   putDown(sim, cell.id, wake!, 0);
+  for (const until = s.tick + Math.round(TIME.day * CAPTURE.away * TICK_RATE); s.tick < until; ) {
+    const ticks = Math.min(TICK_RATE, until - s.tick);
+    s.tick += ticks;
+    stepStructures(sim);
+    passTime(sim, ticks / TICK_RATE);
+  }
   for (const at of guards.slice(0, CAPTURE.guards)) spawnKept(sim, 'hollow', at.x, at.y).post = { x: at.x, y: at.y };
   sim.regrow();
   sim.emit({ type: 'captured', cause });
@@ -78,7 +85,8 @@ export const roomFor = (sim: Sim, lost: LostPack): boolean => {
 /** Takes back as much as fits, all at once, and what was in the hand is in the hand again. */
 export function takeBack(sim: Sim, lost: LostPack): void {
   const p = sim.state.player;
-  if (!p.pack.length) p.pack = lost.pack.splice(0);
+  // As it was, unless two heaps have become one that is more than a bag holds.
+  if (!p.pack.length && lost.pack.length <= packSize(lost)) p.pack = lost.pack.splice(0);
   else {
     // A satchel first, because it brings its own room, and then what must not be lost.
     const worth = (o: LostPack['pack'][number]) => (o.item === 'satchel' ? 0 : ITEMS[o.item].required ? 1 : 2);

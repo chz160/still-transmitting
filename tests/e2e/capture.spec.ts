@@ -126,11 +126,27 @@ test('closing the browser at any moment on the way: it goes on from there', asyn
   await goOn();
   await frames(page, 50);
   await expect(taken(page)).toBeVisible();
-  // Between the page and getting up.
-  await page.reload();
-  await expect(page.getByText('You are in a cave')).toBeVisible();
-  await button(page, 'Continue').tap();
+  // On the page, which is the only thing that explains quiet steps and that the next defeat is the last. It comes back, as often as it takes, and nothing has gone on.
+  const { tick } = await page.evaluate(() => ({ tick: window.__game.sim.state.tick }));
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await expect(page.getByText('You are in a cave')).toBeVisible();
+    await button(page, 'Continue').tap();
+    await frames(page, 30);
+    await expect(taken(page)).toBeVisible();
+    await expect(page.getByText('You collapsed from thirst')).toBeVisible();
+    await expect(page.getByText('Fall again, and it is over')).toBeVisible();
+    expect(await dark(page)).toBe(1);
+    expect(await page.evaluate(() => window.__game.sim.state.tick)).toBe(tick);
+  }
+  await button(page, 'Get up').tap();
   await frames(page, 5);
+  await expect(taken(page)).toBeHidden();
+  // Once they are up it has been read.
+  await page.evaluate(() => window.__game.pause());
+  await goOn();
+  await frames(page, 5);
+  await expect(taken(page)).toBeHidden();
   expect(await player(page)).toMatchObject({ area: 'tidewell', pack: [] });
   expect((await player(page)).hp).toBeCloseTo(40, 0);
   expect(await page.evaluate(() => window.__game.controls.enabled)).toBe(true);
@@ -190,6 +206,9 @@ test('the map page shows nothing of the island in there', async ({ page }) => {
   await expect(page.locator('.menu')).toContainText('There is no map of this place');
 });
 
+/** Pixels of the coat that have to be in the picture. Nearly everywhere there are about 100. */
+const SEEN = 16;
+
 test('from every place in the cave and from all four sides the player can be seen, inside the budgets', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 458, height: 206 });
@@ -197,14 +216,25 @@ test('from every place in the cave and from all four sides the player can be see
   await frames(page, 50);
   await button(page, 'Get up').tap();
   await frames(page, 40);
-  const { hidden, views, calls, triangles } = await page.evaluate(() => {
+  const { views, calls, triangles } = await page.evaluate(() => {
     const { sim, engine } = window.__game;
     const { area, state } = sim;
     const gl = engine.renderer.getContext();
+    // Whatever is nearer to the camera than this place is cut away around it. In front of everything, it leaves all of it whole.
+    const { mat } = engine as unknown as { mat: Parameters<typeof engine.renderer.properties.get>[0] };
+    const cut = (engine.renderer.properties.get(mat) as { uniforms: { uCut: { value: { set(...at: number[]): unknown } } } }).uniforms.uCut.value;
+    const { set } = cut;
     const p = state.player;
-    const out = { hidden: [] as string[], views: 0, calls: 0, triangles: 0 };
+    const out = { views: [] as { at: string; open: number; shut: number }[], calls: 0, triangles: 0 };
     const w = 60;
     const pixels = new Uint8Array(w * w * 4);
+    const coat = () => {
+      engine.render(1, 10, null);
+      gl.readPixels((gl.drawingBufferWidth - w) / 2, (gl.drawingBufferHeight - w) / 2, w, w, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let n = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 60 && pixels[i]! > pixels[i + 1]! * 1.5 && pixels[i + 1]! > pixels[i + 2]! * 1.2) n++;
+      return n;
+    };
     for (let y = 0; y < area.h; y++) for (let x = 0; x < area.w; x++) {
       const tile = y * area.w + x;
       if (area.ground[tile] === 13 || area.solid[tile] || area.nodeAt[tile]! >= 0) continue;
@@ -214,21 +244,25 @@ test('from every place in the cave and from all four sides the player can be see
       Object.assign(p, { x: x + 0.5, y: y + 0.5, prevX: x + 0.5, prevY: y + 0.5 });
       for (let turn = 0; turn < 4; turn++) {
         engine.rotate(1);
-        for (let i = 0; i < 3; i++) engine.render(1, 10, null);
-        out.views++;
+        for (let i = 0; i < 2; i++) engine.render(1, 10, null);
+        const open = coat();
         out.calls = Math.max(out.calls, engine.stats.calls);
         out.triangles = Math.max(out.triangles, engine.stats.triangles);
-        gl.readPixels((gl.drawingBufferWidth - w) / 2, (gl.drawingBufferHeight - w) / 2, w, w, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-        let vest = 0;
-        for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 60 && pixels[i]! > pixels[i + 1]! * 1.5 && pixels[i + 1]! > pixels[i + 2]! * 1.2) vest++;
-        if (vest < 12) out.hidden.push(`${x},${y} turn ${turn}: ${vest}`);
+        cut.set = () => set.call(cut, 0, 0, 1e6, 0);
+        const shut = coat();
+        cut.set = set;
+        out.views.push({ at: `${x},${y} turn ${turn}`, open, shut });
       }
     }
     return out;
   });
-  console.log(`${views} views, ${calls} draw calls and ${triangles} triangles at most`);
-  expect(views).toBeGreaterThan(150);
+  const hidden = views.filter((v) => v.open < SEEN).map((v) => `${v.at}: ${v.open}`);
+  const opened = views.filter((v) => v.shut < v.open * 0.8);
+  console.log(`${views.length} views, ${calls} draw calls and ${triangles} triangles at most. Walls would cover more than a fifth of the player in ${opened.length} of them, and leave ${Math.min(...views.map((v) => v.shut))} pixels in the worst`);
+  expect(views.length).toBeGreaterThan(150);
   expect(hidden).toEqual([]);
+  // Few walls hide all of somebody, so the check above would hardly notice it if they were no longer cut away. This does: where they cover a part, it is opened.
+  expect(opened.length).toBeGreaterThan(20);
   expect(calls).toBeLessThan(budgets.drawCalls);
   expect(triangles).toBeLessThan(budgets.triangles);
 });

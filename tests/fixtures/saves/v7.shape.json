@@ -359,6 +359,12 @@
    "striking": "boolean",
    "vx": "number",
    "vy": "number",
+   "waking": {
+    "or": [
+     "#9",
+     "null"
+    ]
+   },
    "wants": {
     "or": [
      "#2",
@@ -379,6 +385,7 @@
    "x": "number",
    "y": "number"
   },
+  "quiet": "number",
   "rng": {
    "tuple": [
     "number",

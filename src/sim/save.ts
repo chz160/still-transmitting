@@ -51,7 +51,9 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   // #22. The first defeat is not the end. Nobody has been taken yet, so whoever was defeated before this wakes in the cell as well.
   6: (s) => {
     s.player.captured = false;
+    s.player.waking = null;
     s.packs = [];
+    s.quiet = 0;
   },
 };
 

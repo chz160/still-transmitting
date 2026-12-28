@@ -34,7 +34,7 @@ import { besiegers } from './sim/systems/sleep.ts';
 import { seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { Sim } from './sim/sim.ts';
-import type { AreaId, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
+import type { AreaId, Cause, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
@@ -411,6 +411,9 @@ class Game {
     void enterFullscreen();
     this.sound.unlock();
     this.shutBag();
+    // Also after the game was closed on that page: nothing else says how to get out, and that the next defeat is the last.
+    const { waking } = this.sim.state.player;
+    if (waking && this.pages.name !== 'captured') return this.wakeInCell(waking);
     this.pages.close();
     this.mode = 'playing';
     this.controls.enabled = !this.sim.state.player.defeated;
@@ -578,12 +581,11 @@ class Game {
     this.sim = sim;
     this.engine.setSim(sim);
     this.banner.clear();
-    // What told of the evening in the other game. The next frame of play shows and sounds what belongs to this one.
-    this.gathering.update(null, 0, 0);
+    // The next frame of play shows and sounds what belongs to this game.
+    this.leaveMap();
     this.omens = new Omens();
     this.placing.stop();
     this.falling = null;
-    this.wire.clear();
     this.foe.left = this.shade = this.unsaved = 0;
     this.stepping = false;
   }
@@ -598,11 +600,20 @@ class Game {
   }
 
   /** The same after the first defeat, but for where they are. */
-  private wakeInCell(e: Extract<SimEvent, { type: 'captured' }>): void {
+  private wakeInCell(cause: Cause): void {
     this.halt();
     this.shade = 1;
-    this.pages.open('captured', capturedPage(e.cause), { up: () => this.resume() });
+    this.leaveMap();
+    this.pages.open('captured', capturedPage(cause), { up: () => this.resume() });
     this.said = null;
+  }
+
+  /** Whatever told of the other map or game: the glow of its beacon and in its trees, a trace of its radio, marks for its sounds. */
+  private leaveMap(): void {
+    this.glow.update(null, 0, 0);
+    this.gathering.update(null, 0, 0);
+    this.wire.clear();
+    this.hud.marks.clear();
   }
 
   private async turnScreen(): Promise<void> {
@@ -1000,11 +1011,12 @@ class Game {
           this.copyAway();
           break;
         case 'captured':
-          this.wakeInCell(e);
+          this.wakeInCell(e.cause);
           this.autosave();
           this.copyAway();
           break;
         case 'entered':
+          this.leaveMap();
           this.sound.play('open');
           this.autosave();
           break;

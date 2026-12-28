@@ -18,3 +18,6 @@ export function getArea(id: AreaId): Area {
   }
   return a;
 }
+
+/** Where one comes out of a cave: its mouth on the island. */
+export const mouthOf = (cave: AreaId): { x: number; y: number } => getArea('island').places.find((o) => o.id === cave)!.mouth!;

@@ -282,7 +282,8 @@ export function removePiece(sim: Sim, s: Structure, broken: boolean): void {
 export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy = 0, knock = false): boolean {
   if (!s.done || s.hp <= 0) return false;
   s.hp -= damage;
-  sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
+  // Under the ground nobody hears what goes on above.
+  if (s.area === sim.state.player.area) sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
   if (s.hp > 0) return false;
   s.hp = 0;
   const at = middleOf(s);

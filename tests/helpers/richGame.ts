@@ -80,6 +80,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
     { id: sim.id(), area: 'tidewell', x: 33.5, y: 21.5, pack: [{ item: 'spear', n: 1 }, { item: 'torch', n: 1, wear: 30.5 }, { item: 'feather', n: 3 }], weapon: 'spear', quick: 'torch' },
     { id: sim.id(), area, x: X + 2.5, y: Y + 1.5, pack: [{ item: 'rope', n: 1 }], weapon: null, quick: null },
   ];
+  s.quiet = s.tick + 300;
   s.noises = [{ kind: 'chop', x: X - 3, y: Y + 6, radius: 14, of: 1 }];
   s.blowAt = s.tick + 12;
   // They came to look round before they came for the camp, and one has been in the box.
