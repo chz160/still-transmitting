@@ -6,7 +6,7 @@ import type { Placing } from '../../src/ui/placing.ts';
 import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & {
-  __game: { sound: { log: string[] }; placing: Placing };
+  __game: { sound: { log: string[] }; placing: Placing; outline(): void };
   blind(on: boolean): void;
   shaken: unknown[];
 };
@@ -158,6 +158,16 @@ test('walls follow one another, and cancel gives the buttons back without placin
   expect(await built(page)).toHaveLength(walls.length);
 });
 
+/** What is drawn at the outline. Everything else holds still. */
+async function picture(page: Page): Promise<Buffer> {
+  await page.evaluate(() => {
+    window.blind(false);
+    window.__game.engine.render(1, 0, null);
+    window.blind(true);
+  });
+  return page.screenshot({ clip: { x: 357, y: 106, width: 200, height: 200 } });
+}
+
 test('where it cannot go is seen without colour, by day and by night, at every turn of the camera', async ({ page }) => {
   test.slow();
   await start(page);
@@ -173,14 +183,12 @@ test('where it cannot go is seen without colour, by day and by night, at every t
         await page.evaluate(({ ok, night }) => {
           const g = window.__game;
           g.sim.state.tick = (night ? 420 : 150) * 30;
-          const { spot } = g.placing;
-          g.engine.outline = ok === null ? null : { look: { ...spot!, ok } };
-          window.blind(false);
-          // Everything holds still but the outline.
-          g.engine.render(1, 0, null);
-          window.blind(true);
+          // From what is known about the place to the picture, the way the game does it.
+          g.placing.spot!.problem = ok ? null : 'taken';
+          g.outline();
+          if (ok === null) g.engine.outline = null;
         }, { ok, night });
-        looks.push(await page.screenshot({ clip: { x: 357, y: 106, width: 200, height: 200 } }));
+        looks.push(await picture(page));
       }
       const says = `${night ? 'night' : 'day'}, turn ${turn}`;
       const [good, bad, none] = looks as [Buffer, Buffer, Buffer];
@@ -193,11 +201,17 @@ test('where it cannot go is seen without colour, by day and by night, at every t
       });
     }
   }
+  // The same with something that really is in the way, and with nothing of this set by the test.
+  await raise(page, 'storage');
+  await frames(page, 2);
+  expect(await page.evaluate(() => window.__game.engine.outline!.look)).toMatchObject({ kind: 'wall', ...AT, ok: false });
+  const real = await picture(page);
+  await page.evaluate(() => (window.__game.engine.outline!.look.ok = true));
+  expect((await compare(page, real, await picture(page))).changed, 'a storage box in the way').toBeGreaterThan(0.02);
   await grey.evaluate((e) => (e as Element).remove());
   await page.evaluate(() => (document.querySelector<HTMLElement>('.hud')!.style.visibility = ''));
   // The button and the words say it as well: a cross, a broken edge and the reason.
-  await raise(page, 'storage');
-  await frames(page, 2);
+  await frames(page, 1);
   await expect(page.locator('.tag')).toHaveText('Something is here');
   await expect(page.locator('.tag')).toHaveClass(/bad/);
   await expect(button(page, 'place').locator('u')).toBeVisible();
@@ -272,6 +286,8 @@ test('taking down: through the bag, and only while the button is held', async ({
   await frames(page, 20);
   expect(await small(page)).toEqual(['cancel', 'place']);
   await expect(page.locator('.tag')).toHaveText('Wall gives back2');
+  // Crossed out, like all that will not be there.
+  expect(await page.evaluate(() => window.__game.engine.outline)).toMatchObject({ look: { kind: 'wall', ...AT, ok: false }, id: 700 });
   await button(page, 'place').tap();
   await frames(page, 3);
   expect(await built(page)).toHaveLength(1);
@@ -340,6 +356,34 @@ test('storage: one tap moves a stack, each side says what happened and when it i
   await frames(page, 3);
   await expect(page.locator('.menu')).toHaveCount(0);
   expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan(tick);
+});
+
+test('storage: the satchel stays in the bag while more is carried than fits without it', async ({ page }) => {
+  await start(page);
+  await carry(page, ['satchel', 1], ['wood', 30], ['wood', 30], ...Array.from({ length: 13 }, (): [ItemId, number] => ['stone', 30]));
+  await raise(page, 'storage', { box: [] });
+  await press(page, 'action');
+  await frames(page, 30);
+  await page.mouse.up();
+  await expect(page.locator('.menu.chest')).toBeVisible();
+  const side = (name: 'bag' | 'box') => page.locator(`[data-side=${name}]`);
+  const all = () => page.evaluate(() => {
+    const { player, structures, drops } = window.__game.sim.state;
+    return [player.pack.length, structures[0]!.box!.length, drops.length];
+  });
+  expect(await all()).toEqual([16, 0, 0]);
+  await heard(page);
+  await side('bag').locator('[data-item=satchel]').tap();
+  await expect(side('bag').locator('p')).toHaveText('1 would fall out without it');
+  await expect(side('bag').locator('p')).toHaveClass('why');
+  expect([await all(), await heard(page)]).toEqual([[16, 0, 0], ['tap']]);
+  // One less, and it goes.
+  await side('bag').locator('[data-item=wood]').first().tap();
+  await side('bag').locator('[data-item=satchel]').tap();
+  await expect(side('box').locator('p')).toHaveText('Put in satchel');
+  await expect(side('bag').locator('p')).toHaveText('Tap to put in the box');
+  await expect(side('bag').locator('header b')).toHaveText('Full');
+  expect(await all()).toEqual([14, 2, 0]);
 });
 
 test('storage: a damaged box opens for a player who carries wood, and is repaired on its page', async ({ page }) => {
@@ -457,6 +501,10 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         await page.locator('[data-side=bag] button').first().tap();
         await expect(page.locator('[data-side=box] p')).toHaveText('The box is full');
         expect(await faults(page, '.menu', '.hold', inset), `${how}, storage says that it is full`).toEqual([]);
+        await page.evaluate(() => void window.__game.sim.state.structures[0]!.box!.pop());
+        await page.locator('[data-side=bag] [data-item=satchel]').tap();
+        await expect(page.locator('[data-side=bag] p')).toHaveText('5 would fall out without it');
+        expect(await faults(page, '.menu', '.hold', inset), `${how}, storage keeps the satchel out`).toEqual([]);
         await does(page, 'close').tap();
         await frames(page, 20);
 
@@ -464,8 +512,17 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         await page.locator('[data-tab=build]').tap();
         await does(page, 'clear').tap();
         await frames(page, 20);
-        await expect(page.locator('.tag')).toContainText('Storage box gives back');
+        await expect(page.locator('.tag')).toHaveText('Gives back4 and 15 stacks');
         expect(await faults(page, '.hud', '.tag', inset), `${how}, taking down`).toEqual([]);
+        // The most different things that one piece can give back.
+        await page.evaluate(() => {
+          const { sim } = window.__game;
+          sim.state.structures = [];
+          sim.base.refresh();
+        });
+        await raise(page, 'dryingRack', { hung: [-1e6, 1e6] });
+        await expect(page.locator('.tag span')).toHaveCount(3);
+        expect(await faults(page, '.hud', '.tag', inset), `${how}, taking down a full rack`).toEqual([]);
         await button(page, 'cancel').tap();
         await frames(page, 20);
       }

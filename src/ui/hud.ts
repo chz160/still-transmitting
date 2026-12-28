@@ -237,7 +237,7 @@ export class Hud {
   }
 
   /** Puts the three buttons for placing where dodge, the quick item and the bag are, or gives those back. */
-  showPlacing(placing: Placing): void {
+  showPlacing(sim: Sim, placing: Placing): void {
     const { on, tool, spot, piece, progress } = placing;
     const clear = tool === 'clear';
     const mode = !on ? '' : clear ? 'clear' : 'plan';
@@ -253,7 +253,7 @@ export class Hud {
     // What was just marked out is no mistake.
     this.placer.classList.toggle('done', !clear && spot?.fresh === true);
     this.placer.style.setProperty('--held', progress.toFixed(3));
-    const label = clear ? clearLabel(piece) : spot?.problem ? 'Cannot be placed here' : 'Place here';
+    const label = clear ? clearLabel(sim, piece) : spot?.problem ? 'Cannot be placed here' : 'Place here';
     if (this.placer.getAttribute('aria-label') !== label) this.placer.setAttribute('aria-label', label);
   }
 

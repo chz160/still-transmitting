@@ -1,7 +1,7 @@
 import { ITEMS } from '../data/items.ts';
 import { BOX, STRUCTURES } from '../data/structures.ts';
 import { vibrate } from '../platform/screen.ts';
-import { count, packSize } from '../sim/pack.ts';
+import { count, excessWithout, packSize } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { repairNeeds } from '../sim/systems/build.ts';
 import { pieceById } from '../sim/systems/structures.ts';
@@ -103,6 +103,13 @@ export class BoxPage {
     const s = this.stacks(from)[i];
     if (!s) return;
     const to: Side = from === 'bag' ? 'box' : 'bag';
+    // What does not fit without the satchel would lie on the ground behind this page. The player should choose what goes into the box instead.
+    const excess = from === 'bag' && this.stacks('box').length < BOX ? excessWithout(this.sim.state.player, s) : 0;
+    if (excess) {
+      this.tell('box', HINTS.box);
+      this.tell('bag', `${excess} would fall out without it`, 'why');
+      return this.refuse(button);
+    }
     // Read before it goes: the sim empties the stack.
     const { item, n } = s;
     const before = count(this.stacks(from), item);

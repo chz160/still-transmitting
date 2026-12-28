@@ -38,6 +38,8 @@ Sleep and saves (#15), the automated player (#16).
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
 - Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
 - Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?
+- A wall marked out by mistake has to be taken down through the bag. Does that happen, and is it a nuisance?
+- Does the game hang for a moment when the Build tab is opened for the first time? It draws the twelve pictures then.
 - The storage box: did you always know which side is the bag?
 - The island: can you tell at a glance which region you are in, do you find your way back, and is any walk too long or too empty?
 - The beacon's glow at the edge of the screen at night: does it help, or does it distract?

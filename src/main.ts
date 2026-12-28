@@ -363,7 +363,7 @@ class Game {
 
   /** The buttons for placing, and a few words next to the outline or to what is being built. */
   private showTag(target: Target | null): void {
-    this.hud.showPlacing(this.placing);
+    this.hud.showPlacing(this.sim, this.placing);
     const tag = tagFor(this.sim, this.placing, target);
     if (!tag) return this.hud.showTag(null);
     const p = this.sim.state.player;

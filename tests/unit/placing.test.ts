@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { KeptType } from '../../src/data/enemies.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import { PLACING, STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -6,10 +7,10 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { canPlace, footprint } from '../../src/sim/systems/structures.ts';
-import { idleInput, type Command, type Input, type Turn } from '../../src/sim/types.ts';
+import { idleInput, type Command, type Input, type KeptMode, type Turn } from '../../src/sim/types.ts';
 import { openNeeds } from '../../src/ui/blueprints.ts';
 import { hardPressed, Placing, type Tool } from '../../src/ui/placing.ts';
-import { tagFor } from '../../src/ui/tag.ts';
+import { clearLabel, tagFor } from '../../src/ui/tag.ts';
 import { bare, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
 
 const { x: X, y: Y } = FIELD;
@@ -60,9 +61,9 @@ function field(): Play {
 const carry = (sim: Sim, ...pack: [ItemId, number][]) => (sim.state.player.pack = pack.map(([item, n]) => ({ item, n })));
 
 /** A Kept that far to the east, doing what it is told for as long as nobody hits it. */
-function kept(sim: Sim, far: number, mode: 'watch' | 'charge') {
+function kept(sim: Sim, far: number, mode: KeptMode, type: KeptType = 'watcher') {
   const { x, y } = sim.state.player;
-  const k = spawnKept(sim, 'watcher', x + far, y);
+  const k = spawnKept(sim, type, x + far, y);
   Object.assign(k, { mode, until: 99, t: 0 });
   return k;
 }
@@ -267,6 +268,24 @@ describe('when a Kept comes', () => {
     expect(hardPressed(sim)).toBe(false);
   });
 
+  it('does not give away a Hollow in the dark that has heard nothing', () => {
+    const { sim } = field();
+    sim.state.tick = NIGHT;
+    sim.base.refresh();
+    for (const far of [7, 4]) {
+      sim.state.kept = [];
+      const k = kept(sim, far, 'listen', 'hollow');
+      expect(hardPressed(sim), `${far} m`).toBe(false);
+      k.mode = 'hunt';
+      expect(hardPressed(sim), `${far} m, coming`).toBe(true);
+    }
+    // By day it can be seen.
+    sim.state.tick = 0;
+    kept(sim, 4, 'listen', 'hollow');
+    sim.state.kept.shift();
+    expect(hardPressed(sim)).toBe(true);
+  });
+
   it('is in the way of no fight with its words', () => {
     const { sim, placing } = field();
     carry(sim, ['wood', 4]);
@@ -315,6 +334,25 @@ describe('taking down', () => {
     play.tick();
     expect([play.placing.progress, play.placing.refused, play.kinds]).toEqual([0, true, ['wall']]);
     expect(tagFor(play.sim, play.placing, null)!.html).toBe('Hold the button');
+  });
+
+  it('says what is in a piece as well, because that comes out too', () => {
+    const play = field();
+    const box = raise(play.sim, 'storage', X, Y);
+    play.take('clear');
+    const says = () => tagFor(play.sim, play.placing, null)!.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    expect([says(), clearLabel(play.sim, box)]).toEqual(['Storage box gives back 4', 'Hold to take down the storage box. 4 wood back']);
+    box.box = [{ item: 'stone', n: 3 }];
+    expect([says(), clearLabel(play.sim, box)]).toEqual(['Gives back 4 and 1 stack', 'Hold to take down the storage box. 4 wood and 1 stack back']);
+    box.box.push({ item: 'wood', n: 30 });
+    expect(says()).toBe('Gives back 4 and 2 stacks');
+    play.sim.state.structures = [];
+    play.sim.base.refresh();
+    // Its one piece of wood has not burned, and counts with the rest.
+    const fire = raise(play.sim, 'campfire', X, Y);
+    play.placing.aim(play.sim);
+    const put = STRUCTURES.campfire.cost;
+    expect(clearLabel(play.sim, fire)).toBe(`Hold to take down the campfire. ${Math.floor(put.wood! / 2) + 1} wood, ${Math.floor(put.stone! / 2)} stone back`);
   });
 
   it('never goes on to the next piece under a thumb that stays down', () => {

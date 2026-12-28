@@ -158,5 +158,7 @@ Small choices made without asking. Newest last.
 - **Taking down is a tool of its own**, behind a button in the Build tab, and never on the large button. Empty lines on the ground go at a tap, a piece with materials in it
   after half a second, a finished one after a second. A thumb that stays down does not go on to the next piece.
 - **A damaged storage box opens before it is repaired.** Otherwise whoever carries wood could not get at their things. Its page has the button for the repair.
+- **The satchel does not go into a box while more is carried than fits without it.** The page says how many would fall out. Otherwise they would lie on the ground
+  behind the page. In the bag page it can still be dropped, which says the same afterwards.
 - **What cannot be placed is crossed out and striped**, with a broken frame, a cross on the button and the reason in words, so that it does not hang on the colour.
 - **The pictures of the blueprints are drawn from the models**, so they can never show something else than what will stand there.

@@ -4,8 +4,8 @@ import { STRUCTURES } from '../data/structures.ts';
 import type { Sim } from '../sim/sim.ts';
 import { missing, repairNeeds, salvage } from '../sim/systems/build.ts';
 import type { Target } from '../sim/systems/context.ts';
-import { middleOf, type PlaceProblem } from '../sim/systems/structures.ts';
-import type { Structure } from '../sim/types.ts';
+import { contents, middleOf, type PlaceProblem } from '../sim/systems/structures.ts';
+import type { Stack, Structure } from '../sim/types.ts';
 import { icon, itemIcon } from './icons.ts';
 import { haveNeed } from './materials.ts';
 import { hardPressed, type Placing } from './placing.ts';
@@ -28,7 +28,18 @@ export interface Tag {
 }
 
 const by = (s: Structure) => ({ ...middleOf(s), half: STRUCTURES[s.kind].size[0] / 2, id: s.id });
-const got = (list: { item: ItemId; n: number }[]) => list.map(({ item, n }) => `<span>${itemIcon(item)}${n}</span>`).join('');
+
+/** What taking a piece down gives back. The stacks in a box are only counted: there can be sixteen, and their owner knows them. */
+function comesBack(sim: Sim, piece: Structure): { list: Stack[]; stacks: string } {
+  const n = piece.box?.length ?? 0;
+  const list: Stack[] = [];
+  for (const o of [...salvage(piece), ...(piece.box ? [] : contents(sim, piece))]) {
+    const same = list.find((s) => s.item === o.item);
+    if (same) same.n += o.n;
+    else list.push({ item: o.item, n: o.n });
+  }
+  return { list, stacks: n ? `${n} stack${n > 1 ? 's' : ''}` : '' };
+}
 
 /** What there is to say about the outline, or about the piece that the button would build or repair. Nothing in a fight, which it could cover. */
 export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag | null {
@@ -47,8 +58,11 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
     if (tool !== 'clear') return null;
     if (!piece) return { x: p.x, y: p.y, half: 0.3, id: null, look: '', html: 'Walk up to a piece' };
     if (placing.hasty) return { ...by(piece), look: 'away', html: 'Hold the button' };
-    const back = salvage(piece);
-    return { ...by(piece), look: 'away', html: `<b>${STRUCTURES[piece.kind].name}</b> ${back.length ? `gives back${got(back)}` : 'only marked out'}` };
+    const { list, stacks } = comesBack(sim, piece);
+    const back = list.map(({ item, n }) => `<span>${itemIcon(item)}${n}</span>`).join('') + (stacks && ` and ${stacks}`);
+    // With all that is in it there is no room for the name. The piece is crossed out, so it is clear which one is meant.
+    if (contents(sim, piece).length) return { ...by(piece), look: 'away', html: `Gives back${back}` };
+    return { ...by(piece), look: 'away', html: `<b>${STRUCTURES[piece.kind].name}</b> ${back ? `gives back${back}` : 'only marked out'}` };
   }
   if (!target || (target.verb !== 'build' && target.verb !== 'repair') || hardPressed(sim)) return null;
   const { piece } = target;
@@ -57,4 +71,9 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
 }
 
 /** What a press on the button for taking down does, for a screen reader. */
-export const clearLabel = (piece: Structure | null): string => (piece ? `Hold to take down the ${STRUCTURES[piece.kind].name.toLowerCase()}. ${salvage(piece).map(({ item, n }) => `${n} ${ITEMS[item].name.toLowerCase()}`).join(', ') || 'Nothing'} back` : 'Take down: nothing near');
+export function clearLabel(sim: Sim, piece: Structure | null): string {
+  if (!piece) return 'Take down: nothing near';
+  const { list, stacks } = comesBack(sim, piece);
+  const back = list.map(({ item, n }) => `${n} ${ITEMS[item].name.toLowerCase()}`).join(', ');
+  return `Hold to take down the ${STRUCTURES[piece.kind].name.toLowerCase()}. ${[back, stacks].filter(Boolean).join(' and ') || 'Nothing'} back`;
+}
