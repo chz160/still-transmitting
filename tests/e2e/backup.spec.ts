@@ -163,8 +163,9 @@ test('once it is on, the copy is renewed by itself: on a pause and after sleep',
   await pause(page);
   await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(first);
 
-  // Five minutes later.
+  // Five minutes later. The server has the copy a moment before the game has the answer, and the game then writes down when it was.
   const second = n.server.rows()[0]!.sum;
+  await expect.poll(() => page.evaluate(() => window.__game.backup.link!.sum)).toBe(second);
   await page.evaluate(() => {
     const key = 'still-transmitting/test/backup';
     localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(localStorage.getItem(key)!) as object), tried: Date.now() - 301_000 }));

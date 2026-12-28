@@ -43,6 +43,13 @@ body {
   position: absolute;
   inset: 0;
 }
+/*
+ * What hangs over the edge, as the glow before a raid does, must not give the page something to scroll: a browser moves the whole game up to show a field
+ * above the keyboard, also with `overflow: hidden`, and nothing would bring it back.
+ */
+#app {
+  contain: paint;
+}
 #view {
   width: 100%;
   height: 100%;
