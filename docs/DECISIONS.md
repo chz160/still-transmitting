@@ -285,3 +285,13 @@ Small choices made without asking. Newest last.
   A note about lost or unsaved games takes the place of the card, because there is no room for both.
 - **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
 - **The icon is a stouter mast than the one on the island**, which would be a hair at that size. The two arcs on each side stand for the signal.
+- **The stage of attention is heard in the music, and drawn as a small trace while it is.** The prompt wants the stage read from sound without a meter, and everything that is heard to be seen as well. So each stage has a figure on the radio and the trace is that
+  figure, for as long as it plays, without a word or a number. It does tell the stage to whoever has learnt the three. Whether that gives away too much is a question for the playtest; without `ui/wire.ts` it is gone from the screen.
+- **The surroundings have no living things in them.** A cricket that sang on beside one of the Kept would lie, and one that fell silent would be a sign that nobody can see. Birds and animals are cues with marks instead.
+- **The beacon's glow shows by day as well, but only as near as its hum is heard** (24 m), so that nobody hears what others do not see.
+- **Sounds are made ahead of time, right after the first tap**, about a second of work for the browser's own audio thread on a computer, and 12 MB. Playing one is then the same work whatever it is made of. The start of the game does not wait for them.
+- **How loud a sound is was measured, not listened to.** The measure is loudness as broadcasters use it, with everything below 500 Hz taken away as a phone's speaker does. Two cues count as different if turning one into the other changes at least 30% of what is heard; the same cue a
+  twentieth faster or slower stays below 24%.
+- **Music and surroundings fall by 12 dB for a cue**, within a few hundredths of a second, and come back over about a second. A tread at the farthest from which it is played still stands 6 dB above them in some part of what a phone gives, also in the rain beside the sea and a fire.
+- **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
+- **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.

@@ -12,6 +12,8 @@
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
+| Memory for sounds | 16 MB, now 11.4 | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
+| Sounds at once | 14 effects, 12 notes, 3 or 4 nodes each | `tests/unit/sound.test.ts`, a minute with three sounds a frame, after which no node may be left |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the

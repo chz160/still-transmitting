@@ -20,6 +20,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
   open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
   A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against five.
+- Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
+  plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. The pause page has three volumes.
+  **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
+  Sounds for rain, fog and caves are there, but not heard in the game until #27 and #24.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
@@ -91,7 +95,8 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
 - Birds are heard and marked, but only a few specks are seen when they fly up.
-- The sounds of attention are first versions. #20 goes over all sounds.
+- Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
+- Sound after a phone call, a locked screen or headphones that are pulled out has only been tried with a stand-in for the browser's audio, not on a phone.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
@@ -102,13 +107,15 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - The raid itself: was it tense or unfair? Did you fight, run or hide, and was the base worth repairing afterwards?
 - Did you see footprints, flags or an open box without looking for them? Did you mind what was taken?
 - The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?
-- Nobody has listened to these yet: birds, a twig, radio clicks, two notes, knocks and the hum. Can the hum be heard on the phone's speaker?
+- **Sound, which nobody has listened to yet.** Play ten minutes with the phone's own speaker, and then with headphones:
+  1. Is anything unpleasant, too loud or too quiet, or tiring after a while? Say which: steps, tools, blows, music, sea and wind.
+  2. With your eyes off the screen, could you tell what a sound was and from which side it came: one of the Kept behind you, an animal, a blow that is coming? What did you mix up?
+  3. Did you notice that the music changed as the Kept got more interested, and that a small trace is drawn at the lower edge with it? Does the trace help, or does it give away too much?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand, a deer that you face takes the large button from the water, also at a pool. So does one within range that you do not face, because water comes last of all.
   Did you ever shoot when you meant to fill up, or was the shot what you wanted?
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
   Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
-- The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
 - When deer or hares ran from something that was not you, did you take it as a warning? Are the marks with a paw clear: green for harmless, amber for take care?
 - Are Watchers in the Pinewood easy enough to notice by day?
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
@@ -123,8 +130,6 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 - Was it clear that an axe or a pick works from the bag, but a weapon has to be taken in hand?
 - The attack button shows the weapon only while a Kept is in reach. Is that soon enough to notice a wrong one?
 - The phone's back gesture with the bag open: it should close the bag or show the pause page. Only a real phone can tell.
-- Nobody has listened to the new sounds yet: the warning of a low need, a torch going out, and the three of hidden Kept: a tread, leaves that are
-  brushed, and a murmur of static. Can they be told apart on the phone's speaker, and can one hear which side they come from?
 - The marks at the edge of the screen: is it clear without an explanation what the pale drop, the larger one and the red one with the exclamation
   mark mean? Are there too many, and do they ever get in the way of the thumbs?
 - Kept that hide behind trees or in the dark: is that tense, or does it feel unfair? Did one ever hit you without a warning that you noticed?

@@ -13,12 +13,17 @@ export class Pages {
   /** The line of `news` on the open page, also while a note is in its place. */
   private line = '';
   name = '';
+  /** Any button of a page that was opened here. */
+  onPress = () => {};
 
   open(name: string, html: string, actions: Record<string, () => void> = {}): void {
     this.close();
     this.name = name;
     this.current = make(html);
-    onTap(this.current, (b) => actions[b.dataset.act ?? '']?.());
+    onTap(this.current, (b) => {
+      this.onPress();
+      actions[b.dataset.act ?? '']?.();
+    });
     this.root.append(this.current);
   }
 
@@ -84,7 +89,7 @@ export const pausePage = (day = '') => `
     <h2>Paused</h2>
     ${day && `<p>${day}</p>`}
     <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}</div>
-    ${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}
+    <div class="row"><button class="go quiet" data-act="sound">Sound</button>${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}</div>
   </section>`;
 
 /** There is a game that the browser does not hand over now. `day` is that of an older copy, if there is one. */

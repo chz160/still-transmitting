@@ -87,6 +87,7 @@ export const SOUND_CUES = {
   knock: { mark: 'call', far: true },
   surge: { mark: 'threat', far: true },
   hum: { told: 'a glow at the edge of the picture on the side that they will come from' },
+  ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },
   grunt: { mark: 'alarm' },

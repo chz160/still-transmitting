@@ -1,0 +1,122 @@
+import type { Stage } from '../data/attention.ts';
+import { BEACON } from '../data/beacon.ts';
+import type { Mood } from '../data/music.ts';
+import { REGION_IDS } from '../data/regions.ts';
+import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Weather } from '../data/sounds.ts';
+import { worldToScreen } from '../render/direction.ts';
+import type { Sim } from '../sim/sim.ts';
+import { darkness, phase } from '../sim/systems/time.ts';
+import type { AreaId } from '../sim/types.ts';
+import { G, type Area } from '../sim/world/area.ts';
+import { silence, type Levels } from './mixer.ts';
+
+const OPEN_AIR: ReadonlySet<AreaId> = new Set<AreaId>(['test', 'island']);
+
+/** Near is loud, and it is gone at the end of its reach. */
+const fall = (away: number, within: number) => Math.max(0, 1 - away / within) ** 1.5;
+const swell = (t: number, [a, b, part]: readonly [number, number, number]) => 1 - part * (0.5 - 0.25 * (Math.sin((t * 2 * Math.PI) / a) + Math.sin((t * 2 * Math.PI) / b)));
+
+/**
+ * What is around the player: water, fires, wind and the hour. It only reads the game. Everything that it finds comes from something that is on the screen as
+ * well (`BEDS`).
+ */
+export class Scape {
+  readonly levels: Levels = silence();
+  mood: Mood = 'day';
+  stage: Stage = 'watch';
+  under = false;
+  /** #27 sets this from the game. Until then only tests and the debug hook of preview builds do. */
+  weather: Weather = 'clear';
+  /** The debug hook of preview builds. `null` asks the game, which is what happens in caves (#24) without any change here. */
+  pretend: { under: boolean | null; stage: Stage | null } = { under: null, stage: null };
+  private t = 0;
+  private since: number = FOLLOW.every;
+  private flash = -1;
+
+  /** Whether the beacon has just lit up near the player. */
+  step(sim: Sim, yaw: number, dt: number): boolean {
+    this.t += dt;
+    this.since += dt;
+    this.under = this.pretend.under ?? !OPEN_AIR.has(sim.area.id);
+    this.mood = this.under ? 'cave' : phase(sim);
+    const { stage, raid } = sim.state.attention;
+    // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.
+    this.stage = this.pretend.stage ?? (this.under || raid?.over ? 'watch' : stage);
+    if (this.since >= FOLLOW.every) {
+      this.since = 0;
+      this.look(sim, yaw);
+    }
+    const flash = Math.floor(sim.seconds / BEACON.every);
+    const lit = this.flash >= 0 && flash !== this.flash;
+    this.flash = flash;
+    return lit && this.levels.mast.gain > 0;
+  }
+
+  private look(sim: Sim, yaw: number): void {
+    const { levels, t } = this;
+    for (const b of BED_NAMES) levels[b].gain = 0;
+    if (this.under) {
+      levels.cave.gain = BEDS.cave.gain;
+      this.fires(sim, yaw);
+      return;
+    }
+    const p = sim.state.player;
+    const { bed, rest } = WEATHER[this.weather];
+    if (bed) levels[bed].gain = BEDS[bed].gain;
+    const dark = darkness(sim);
+    const region = REGION_IDS[sim.area.region[Math.floor(p.y) * sim.area.w + Math.floor(p.x)] ?? 0]!;
+    const wind = WINDY[region] * swell(t, SWELL.wind) * rest;
+    levels.breeze.gain = BEDS.breeze.gain * wind * (1 - dark);
+    levels.dark.gain = BEDS.dark.gain * wind * dark;
+    this.sea(sim.area, p.x, p.y, yaw, rest * swell(t, SWELL.sea));
+    this.fires(sim, yaw);
+    const mast = sim.area.places.find((o) => o.id === 'mast');
+    if (mast) this.place('mast', mast.x - p.x, mast.y - p.y, yaw, fall(Math.hypot(mast.x - p.x, mast.y - p.y), BEDS.mast.within!) * rest);
+  }
+
+  private place(bed: 'sea' | 'fire' | 'mast', dx: number, dy: number, yaw: number, gain: number): void {
+    const l = this.levels[bed];
+    l.gain = gain * BEDS[bed].gain;
+    const d = Math.hypot(dx, dy);
+    // Something at the player's feet is on neither side.
+    if (gain) l.pan = d < 0.01 ? 0 : (worldToScreen(dx, dy, yaw).right / d) * Math.min(1, d / 5);
+  }
+
+  /** The sea is on the side where most of it is near. Only salt water: a pond lies still. */
+  private sea(a: Area, px: number, py: number, yaw: number, share: number): void {
+    const within = BEDS.sea.within!;
+    let nearest = Infinity;
+    let [dx, dy, all] = [0, 0, 0];
+    // Every second tile will do.
+    for (let y = Math.max(0, Math.floor(py - within)); y < Math.min(a.h, py + within); y += 2) {
+      for (let x = Math.max(0, Math.floor(px - within)); x < Math.min(a.w, px + within); x += 2) {
+        const i = y * a.w + x;
+        if (a.ground[i]! > G.shallow || a.fresh[i]) continue;
+        const [ox, oy] = [x + 0.5 - px, y + 0.5 - py];
+        const d = Math.hypot(ox, oy) + 0.5;
+        nearest = Math.min(nearest, d);
+        const w = 1 / d ** 3;
+        dx += ox * w;
+        dy += oy * w;
+        all += d * w;
+      }
+    }
+    if (nearest >= within) return;
+    this.place('sea', (dx / all) * within, (dy / all) * within, yaw, fall(nearest, within) * share);
+  }
+
+  /** All fires in reach are one, from the middle of them. A louder one pulls it to its side, so nothing jumps when another becomes the nearest. */
+  private fires(sim: Sim, yaw: number): void {
+    const p = sim.state.player;
+    let [dx, dy, all, power] = [0, 0, 0, 0];
+    for (const l of sim.lamps) {
+      const g = l.area === p.area ? fall(Math.hypot(l.x - p.x, l.y - p.y), BEDS.fire.within!) * (l.kind === 'campfire' ? 1 : TORCH_FIRE) : 0;
+      if (!g) continue;
+      dx += (l.x - p.x) * g;
+      dy += (l.y - p.y) * g;
+      all += g;
+      power += g * g;
+    }
+    if (all) this.place('fire', dx / all, dy / all, yaw, Math.min(1, Math.sqrt(power)));
+  }
+}
