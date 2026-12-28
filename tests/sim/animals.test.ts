@@ -12,6 +12,7 @@ import { findHome, hurtAnimal, notices, populate, spawnAnimal } from '../../src/
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { incoming } from '../../src/sim/systems/foes.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { sleep, sleepProblem } from '../../src/sim/systems/sleep.ts';
 import { gapTo } from '../../src/sim/systems/structures.ts';
 import type { Animal, Input, SimEvent } from '../../src/sim/types.ts';
 import { G, groundAt, regionAt } from '../../src/sim/world/area.ts';
@@ -464,6 +465,26 @@ describe('the boar', () => {
     expect(during(sim, 12, 'animalWindup', (s) => ({ move: { x: s.state.player.x > boar.x ? 1 : -1, y: 0 } }))).toEqual([]);
     // Some of it has healed since.
     expect(sim.state.player.hp).toBeGreaterThanOrEqual(84);
+  });
+
+  it('keeps the player from lying down while it is after them, and has forgotten it by the morning', () => {
+    const sim = field();
+    const shelter = raise(sim, 'shelter', FIELD.x + 2, FIELD.y - 1);
+    sim.state.tick = Math.round((TIME.nightStarts - TIME.start) * 30);
+    const boar = put(sim, 'boar', -9);
+    const hare = put(sim, 'hare', -9, 4);
+    expect(sleepProblem(sim)).toBeNull();
+    hurtAnimal(sim, boar, 5, 1, 0);
+    expect(sleepProblem(sim)).toBe('enemyNear');
+    sleep(sim, shelter);
+    expect(heard(sim, 'refused')).toHaveLength(1);
+    // One that has lost interest is no reason to stay awake.
+    Object.assign(boar, { angry: 0, mode: 'alert', nerve: 1 });
+    hurtAnimal(sim, hare, 99, 1, 0);
+    sleep(sim, shelter);
+    expect(heard(sim, 'woke')).toHaveLength(1);
+    expect(sim.state.animals).toEqual([boar]);
+    expect(boar).toMatchObject({ mode: 'feed', angry: 0, nerve: 0 });
   });
 
   it('a player who dies of it is told so', () => {

@@ -1,13 +1,12 @@
 import { NEEDS, WARMTH } from '../data/needs.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { Rng } from './rng.ts';
+import { SAVE_VERSION } from './save.ts';
 import { Sim } from './sim.ts';
 import type { AreaId, GameState } from './types.ts';
 import { getArea } from './world/world.ts';
 import { populate } from './systems/animals.ts';
 import { spawnKept } from './systems/kept.ts';
-
-export const SAVE_VERSION = 1;
 
 export interface NewGameOptions {
   seed: number;
@@ -43,6 +42,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     arrows: [],
     structures: [],
     nodes: {},
+    woken: 0,
   };
   const sim = new Sim(state);
   if (state.visits && area === 'island') populate(sim);

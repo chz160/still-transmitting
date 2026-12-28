@@ -350,10 +350,11 @@ test('opened again, the list begins with what is useful now and not with what ca
     expect([(await order(page))[0], await inView(page, recipe)]).toEqual([recipe, true]);
   };
   // The axe takes the last of the materials.
-  await carry(page, [['wood', 4], ['stone', 6], ['rope', 1]]);
+  await carry(page, [['wood', 4], ['stone', 6], ['rope', 2]]);
   await open(page, 'craft');
   await row(page, 'stoneAxe').tap();
   await does(page, 'make').tap();
+  expect(count((await player(page)).pack, 'stoneAxe')).toBe(1);
   await expect(chosen).toHaveAttribute('data-recipe', 'stoneAxe');
   await does(page, 'close').tap();
   await carry(page, [['stoneAxe', 1], ['fibre', 30], ['wood', 30], ['leaves', 30]]);

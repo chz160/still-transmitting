@@ -1,0 +1,361 @@
+import { isSaved, MOST, openSave, SAVE_VERSION, seal, type Saved } from '../sim/save.ts';
+import type { GameState } from '../sim/types.ts';
+
+/** Keeps the game in the browser. What a save looks like is up to `sim/save.ts`. This is about getting it onto the phone and back in one piece. */
+
+/**
+ * A place with room for two copies, which are written in turn: if one is damaged, there is still the one before. Whatever lies there may be
+ * anything, or from any version.
+ */
+export interface Shelf {
+  /** Both copies, or null for each that is missing. Fails if the place cannot be used. */
+  read(): Promise<unknown[]>;
+  /** Puts a copy where `choose` says, given what is there. Nobody else gets to write in between. Returns false if it said null. */
+  write(saved: Saved, choose: (there: unknown[]) => number | null): Promise<boolean>;
+}
+
+/** Of the database, and in front of every key in localStorage. */
+export const NAME = 'still-transmitting';
+const SLOTS = [0, 1];
+/** How long the browser may take to answer, in ms. Some never do. */
+const PATIENCE = 8000;
+
+function within<T>(work: Promise<T>, ms = PATIENCE): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, fail) => (timer = setTimeout(() => fail(new DOMException('no answer', 'TimeoutError')), ms)));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+const isNamed = (e: unknown, name: string) => (e as { name?: string } | null)?.name === name;
+
+/** IndexedDB. Large, does not hold up the game, and a write that is cut off leaves the old copy as it was. */
+export class DatabaseShelf implements Shelf {
+  private db: Promise<IDBDatabase> | null = null;
+
+  constructor(private name = NAME) {}
+
+  private open(): Promise<IDBDatabase> {
+    return (this.db ??= new Promise((done, fail) => {
+      // Throws, or is missing altogether, in some private modes.
+      const r = indexedDB.open(this.name, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('saves');
+      r.onerror = () => fail(r.error);
+      r.onsuccess = () => {
+        const db = r.result;
+        // The browser may shut it at any time, for example when iOS has had the page in the background, or another tab may need it changed.
+        db.onclose = db.onversionchange = () => {
+          db.close();
+          this.db = null;
+        };
+        done(db);
+      };
+    }));
+  }
+
+  private async once<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T): Promise<T> {
+    const db = await this.open();
+    return new Promise((done, fail) => {
+      const t = db.transaction('saves', mode);
+      const store = t.objectStore('saves');
+      let out: T;
+      const asked = SLOTS.map((slot) => store.get(slot));
+      asked.at(-1)!.onsuccess = () => {
+        out = work(store, asked.map((r) => (r.result as unknown) ?? null));
+        // Saves the wait for this page to come round again, which it may not.
+        if (mode === 'readwrite') t.commit?.();
+      };
+      t.oncomplete = () => done(out);
+      t.onabort = () => fail(t.error);
+    });
+  }
+
+  private async run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T): Promise<T> {
+    try {
+      return await within(this.once(mode, work));
+    } catch (e) {
+      this.db = null;
+      // Neither gets better by asking again. A connection that was lost does.
+      if (isNamed(e, 'QuotaExceededError') || isNamed(e, 'TimeoutError')) throw e;
+      return within(this.once(mode, work));
+    }
+  }
+
+  read(): Promise<unknown[]> {
+    return this.run('readonly', (_, there) => there);
+  }
+
+  write(saved: Saved, choose: (there: unknown[]) => number | null): Promise<boolean> {
+    return this.run('readwrite', (store, there) => {
+      const slot = choose(there);
+      if (slot !== null) store.put(saved, slot);
+      return slot !== null;
+    });
+  }
+}
+
+/**
+ * localStorage. Small, but it writes at once, so it is done before a page that is being closed is gone. Also stands in for a database that does not
+ * work.
+ */
+export class QuickShelf implements Shelf {
+  constructor(private name = NAME) {}
+
+  private key = (slot: number) => `${this.name}/save/${slot}`;
+
+  private there(): unknown[] {
+    return SLOTS.map((slot) => {
+      const raw = localStorage.getItem(this.key(slot));
+      if (raw === null) return null;
+      try {
+        // The state is JSON already. Wrapped up once more it would grow by a fifth.
+        const end = raw.indexOf('\n');
+        return { ...(JSON.parse(raw.slice(0, end)) as object), text: raw.slice(end + 1) };
+      } catch {
+        return 'damaged';
+      }
+    });
+  }
+
+  // Both do all their work before they return, which is the point.
+  async read(): Promise<unknown[]> {
+    return this.there();
+  }
+
+  async write({ text, ...head }: Saved, choose: (there: unknown[]) => number | null): Promise<boolean> {
+    const slot = choose(this.there());
+    if (slot !== null) localStorage.setItem(this.key(slot), `${JSON.stringify(head)}\n${text}`);
+    return slot !== null;
+  }
+}
+
+/**
+ * Which copy to write over: never the best one there is. Null if there is one that this page must not overtake, because a newer version of the game
+ * wrote it, or another page that has gone on since this one last looked. `bad` has the numbers of those that turned out to be damaged.
+ */
+export function slotFor(there: readonly unknown[], next: Saved, bad: ReadonlySet<number> = new Set()): number | null {
+  const good = there.map((o) => (isSaved(o) && !bad.has(o.n) ? o : null));
+  if (good.some((o) => o && (o.v > SAVE_VERSION || (o.by !== next.by && o.n >= next.n)))) return null;
+  // A second try at the same copy.
+  const same = good.findIndex((o) => o?.by === next.by && o.n === next.n);
+  if (same >= 0) return same;
+  const [a, b] = good.map((o) => o?.n ?? -1) as [number, number];
+  return a <= b ? 0 : 1;
+}
+
+/** Why the game is not being saved. */
+export type Trouble =
+  | 'blocked' // the browser keeps nothing
+  | 'full'
+  | 'taken' // the game went on in another tab
+  | 'newer'; // there is a save from a newer version, which must not be lost
+
+export interface Found {
+  state?: GameState;
+  /** Why there is none although there may have been a game. `silent`: there is one, or a later one than `state`, but the browser does not hand it over now. */
+  problem?: 'damaged' | 'newer' | 'silent';
+  /** A copy was damaged that may have been the latest. */
+  older?: true;
+}
+
+export const randomWord = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
+
+export class Saves {
+  trouble: Trouble | null = null;
+  onTrouble: (t: Trouble) => void = () => {};
+  /** Only to tell pages apart. It is made anew each time. */
+  private readonly by = randomWord().toString(36);
+  /** Number of the latest save that this page knows of. */
+  private n = 0;
+  private bad = new Map<Shelf, Set<number>>();
+  /** Places that could not be read when the game was opened, and have not been written to since. */
+  private unread = new Set<Shelf>();
+  private ready = false;
+  /** The last state that was sent off, and the last that has arrived. */
+  private sent = '';
+  private kept = '';
+  private next: Saved | null = null;
+  private busy = false;
+  /** Whether this page has saved since it last looked. Before that, the latest copy is naturally by another one. */
+  private wrote = false;
+
+  /**
+   * `quick` has to write before it returns. It gets what must be safe at once, and everything if `main` fails. Games under different names know
+   * nothing of each other.
+   */
+  constructor(private build: string, private name = NAME, private main: Shelf = new DatabaseShelf(name), private quick: Shelf = new QuickShelf(name)) {}
+
+  /** Finds the latest game that can be read. Also makes this the page that the game goes on in, if it saves. */
+  async load(): Promise<Found> {
+    this.ready = this.wrote = false;
+    this.next = null;
+    this.sent = this.kept = '';
+    this.unread.clear();
+    const errors: unknown[] = [];
+    const all = await Promise.all([this.main, this.quick].map(async (shelf) => {
+      try {
+        return (await shelf.read()).filter((o) => o !== null).map((saved) => ({ shelf, saved, n: isSaved(saved) ? saved.n : -1 }));
+      } catch (e) {
+        errors.push(e);
+        this.unread.add(shelf);
+        return [];
+      }
+    }));
+    this.bad.clear();
+    const copies = all.flat().sort((a, b) => b.n - a.n);
+    const last = this.last();
+    // Counts on from what cannot be read as well. Once it can, what is played from here on is still the latest.
+    this.n = Math.max(0, last ?? 0, ...copies.map((c) => c.n));
+    this.trouble = errors.length === 2 ? 'blocked' : null;
+    this.ready = true;
+    let found: Found = {};
+    let at = -1;
+    const damaged: typeof copies = [];
+    for (const c of copies) {
+      const o = openSave(c.saved, this.build);
+      if ('state' in o) {
+        found = { state: o.state };
+        at = c.n;
+        break;
+      }
+      if (o.problem === 'newer') {
+        this.trouble = 'newer';
+        return { problem: 'newer' };
+      }
+      damaged.push(c);
+      this.bad.set(c.shelf, (this.bad.get(c.shelf) ?? new Set()).add(c.n));
+    }
+    // One that is past telling its number counts as well. Those behind the one that was opened do not matter.
+    const garbage = copies.some((c) => c.n < 0);
+    // Without the number of the last save, a place that fails may have a later one. If both fail at once, the browser just keeps nothing.
+    const later = last === null ? errors.length === 1 || errors.some((e) => isNamed(e, 'TimeoutError')) : last > Math.max(0, at);
+    if (this.unread.has(this.main) && later) return { ...found, problem: 'silent' };
+    if (found.state) return damaged.some((c) => c.n > at) || garbage ? { ...found, older: true } : found;
+    return copies.length ? { problem: 'damaged' } : {};
+  }
+
+  /**
+   * Number of the last save that was tried here, by any page. It is kept apart from the saves, so that it is known what is missing if the database
+   * cannot be read. 0 if there was none, null if there is no telling.
+   */
+  private last(): number | null {
+    try {
+      const n = Number(localStorage.getItem(`${this.name}/last`) ?? 0);
+      return Number.isInteger(n) && n >= 0 && n < MOST ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Before the save itself, so that it is never behind. */
+  private count(): void {
+    this.n++;
+    try {
+      localStorage.setItem(`${this.name}/last`, `${Math.max(this.n, this.last() ?? 0)}`);
+    } catch {
+      // Then a failing database is taken to have a later game.
+    }
+  }
+
+  /**
+   * Keeps the game as it is now. Takes a moment of this frame to write it out as text. The rest goes on by itself. `last` is for a page that may be
+   * gone right after this.
+   */
+  save(state: GameState, last = false): void {
+    if (!this.ready || this.trouble === 'taken' || this.trouble === 'newer') return;
+    const saved = seal(state, this.n + 1, this.by, this.build);
+    if (saved.text === this.kept || (saved.text === this.sent && !last)) return;
+    this.sent = saved.text;
+    this.count();
+    this.wrote = true;
+    if (last) void this.put(this.quick, saved).catch(() => {});
+    // If the phone is slow, only the latest one waits.
+    this.next = saved;
+    if (!this.busy) void this.drain();
+  }
+
+  private async drain(): Promise<void> {
+    this.busy = true;
+    while (this.next) {
+      const saved = this.next;
+      this.next = null;
+      await this.keep(saved);
+    }
+    this.busy = false;
+  }
+
+  private async put(shelf: Shelf, saved: Saved): Promise<void> {
+    if (await shelf.write(saved, (there) => slotFor(there, saved, this.bad.get(shelf)))) {
+      this.kept = saved.text;
+      this.unread.delete(shelf);
+    } else if (this.unread.has(shelf)) {
+      // Not another tab, but a game that was there all the time. The player does not know of it, so it stays, and this one has to go elsewhere.
+      throw new Error('there is a game here that could not be read before');
+    } else this.tell('taken');
+  }
+
+  private async keep(saved: Saved): Promise<void> {
+    let full = false;
+    for (const shelf of [this.main, this.quick]) {
+      try {
+        await this.put(shelf, saved);
+        if (this.trouble !== 'taken') this.trouble = null;
+        return;
+      } catch (e) {
+        full ||= isNamed(e, 'QuotaExceededError');
+      }
+    }
+    this.tell(full ? 'full' : 'blocked');
+  }
+
+  private tell(t: Trouble): void {
+    if (this.trouble === t || this.trouble === 'taken') return;
+    this.trouble = t;
+    this.onTrouble(t);
+  }
+
+  /** Looks whether the game has gone on in another tab. For a page that comes back to the front. */
+  async check(): Promise<void> {
+    if (!this.ready) return;
+    for (const shelf of [this.main, this.quick].filter((o) => !this.unread.has(o))) {
+      const there = await shelf.read().catch(() => []);
+      if (there.some((o) => isSaved(o) && !this.bad.get(shelf)?.has(o.n) && o.by !== this.by && (this.wrote ? o.n >= this.n : o.n > this.n))) this.tell('taken');
+    }
+  }
+
+  /** Whether a game was ever played here, as far as that can be told at once. Null if the browser does not say. */
+  played(): boolean | null {
+    try {
+      return localStorage.getItem(`${this.name}/open`) !== null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Tells the other tabs that the game goes on in this one. They stop at once. */
+  claim(): void {
+    try {
+      localStorage.setItem(`${this.name}/open`, this.by);
+    } catch {
+      // They find out when they next save.
+    }
+  }
+
+  /** What another tab has just written to localStorage. */
+  heard(key: string | null, value: string | null): void {
+    if (key === `${this.name}/open` && value !== null && value !== this.by) this.tell('taken');
+  }
+}
+
+/**
+ * Asks the browser not to clear the saves when the phone runs short of room. Most decide that by themselves. Firefox would put a question to the
+ * player, and there is no way to find out beforehand except by which browser it is.
+ */
+export async function askToStay(): Promise<void> {
+  try {
+    if (!navigator.storage?.persist || (await navigator.storage.persisted())) return;
+    const answer = await navigator.permissions.query({ name: 'persistent-storage' }).then((p) => p.state, () => 'prompt');
+    if (answer === 'granted' || (answer === 'prompt' && !CSS.supports('-moz-appearance', 'none'))) await navigator.storage.persist();
+  } catch {
+    // Then they stay as long as the browser likes.
+  }
+}

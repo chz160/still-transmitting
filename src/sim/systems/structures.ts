@@ -175,7 +175,22 @@ export const pieceById = (sim: Sim, id: number): Structure | null => sim.state.s
 /** Everything here that can be attacked: finished pieces, whether they block or not. `sim.breakables` has those of them that a Breaker goes for. */
 export const breakable = (sim: Sim, area: AreaId = sim.state.player.area): Structure[] => sim.state.structures.filter((s) => s.done && s.area === area);
 
-/** A finished shelter this near to the player, or null. Sleeping starts here (#15). */
+/** The tiles that a piece stands on. */
+export const tilesUnder = (sim: Sim, s: Structure): number[] => tilesOf(sim.areaOf(s.area), coveredBy(s));
+
+/**
+ * The tiles along the sides of a piece from which it is one step away. One that only touches a corner can lie outside of the walls that the piece
+ * stands against, and one at the foot or the top of a cliff is no way to it either.
+ */
+export function tilesAround(sim: Sim, s: Structure): number[] {
+  const a = sim.areaOf(s.area);
+  const { x0, y0, x1, y1 } = coveredBy(s);
+  const h = heightAt(a, x0, y0);
+  const under = new Set(tilesUnder(sim, s));
+  return [{ x0: x0 - 1, y0, x1: x1 + 1, y1 }, { x0, y0: y0 - 1, x1, y1: y1 + 1 }].flatMap((r) => tilesOf(a, r)).filter((t) => !under.has(t) && Math.abs(a.height[t]! - h) <= 1);
+}
+
+/** A finished shelter this near to the player, or null. */
 export const shelterNear = (sim: Sim, within: number = BUILD.reach): Structure | null =>
   sim.state.structures.find((s) => s.kind === 'shelter' && s.done && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
 

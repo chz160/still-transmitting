@@ -242,7 +242,7 @@ function heed(sim: Sim, an: Animal, def: AnimalDef): void {
 
 /* Fighting back */
 
-const isAngryMode = (an: Animal) => an.angry > 0 || an.mode === 'strike' || an.mode === 'charge' || an.mode === 'recover';
+export const isAngryMode = (an: Animal) => an.angry > 0 || an.mode === 'strike' || an.mode === 'charge' || an.mode === 'recover';
 
 function provoke(an: Animal, def: AnimalDef): void {
   if (!def.fights) return;
@@ -403,9 +403,7 @@ export function stepAnimals(sim: Sim): void {
     if (dist(an, p) > AI.awake) {
       if (an.mode === 'feed') continue;
       // Whatever it was doing is over by the time that anybody comes back.
-      stand(an);
-      an.angry = an.nerve = 0;
-      enter(an, 'feed');
+      calm(an);
       continue;
     }
     const def = ANIMALS[an.kind];
@@ -417,6 +415,20 @@ export function stepAnimals(sim: Sim): void {
     giveWay(sim, a, an, def);
   }
   if (lie) state.animals = state.animals.filter((an) => an.mode !== 'down' || an.t <= AI.lies);
+}
+
+function calm(an: Animal): void {
+  stand(an);
+  an.from = null;
+  an.angry = an.nerve = 0;
+  enter(an, 'feed');
+}
+
+/** After a night that the player slept through, none of them is still doing what it did in the evening. */
+export function passNight(sim: Sim): void {
+  const { state } = sim;
+  state.animals = state.animals.filter((an) => an.area !== state.player.area || an.mode !== 'down');
+  for (const an of state.animals) if (an.area === state.player.area) calm(an);
 }
 
 /** Nobody stands inside the player. */

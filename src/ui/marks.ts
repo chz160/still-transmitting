@@ -7,7 +7,7 @@ const POINT = Math.SQRT2;
 /** Kept free around a mark, in CSS px. */
 const GAP = 3;
 /** What a mark must not cover. The joystick counts only where it shows. */
-const TAKEN = '.bar, .clock, .need, .toast, .banner, .btn, .btn b, .stick.on, .stick.hint, .foe, .readout';
+const TAKEN = '.bar, .clock, .need, .toast, .banner, .btn, .btn b, .stick.on, .stick.hint, .foe, .readout, .unsaved';
 
 /** Around the middle of the screen, in CSS px: the player's own figure. */
 const FIGURE = { left: 15, top: 46, right: 15, bottom: 26 };
@@ -21,6 +21,8 @@ interface Mark {
   look: MarkLook;
   right: number;
   up: number;
+  /** When it began, and when it is gone. It fades in between. */
+  since: number;
   until: number;
   x: number;
   y: number;
@@ -44,11 +46,10 @@ export class Marks {
   constructor(private layer: HTMLElement, private hud: HTMLElement) {}
 
   /** Points from the middle of the screen in a direction, given as right and up. */
-  add(right: number, up: number, look: MarkLook): void {
-    const { ms } = MARKS[look];
+  add(right: number, up: number, look: MarkLook, ms: number = MARKS[look].ms): void {
     const el = document.createElement('i');
-    el.style.setProperty('--ms', `${ms}ms`);
-    this.settleIn({ el, look, right, up, until: performance.now() + ms, x: 0, y: 0 }, this.taken());
+    const now = performance.now();
+    this.settleIn({ el, look, right, up, since: now, until: now + ms, x: 0, y: 0 }, this.taken());
     while (this.live.length > MOST_MARKS) {
       // The new one is the last of them, and stays whatever it is.
       const least = this.live.slice(0, -1).reduce((a, b) => (URGENCY[b.look] < URGENCY[a.look] ? b : a));
@@ -58,7 +59,7 @@ export class Marks {
     this.layer.append(el);
   }
 
-  /** Finds a place for a mark. Two on top of each other are one: the later one stays, and takes on the look and the direction of a more urgent one. */
+  /** Finds a place for a mark. Two on top of each other are one: the later one stays, takes on the look and the direction of a more urgent one, and lasts as long as either. */
   private settleIn(m: Mark, taken: Box[]): void {
     for (;;) {
       const at = this.place(m.right, m.up, MARKS[m.look].size, taken);
@@ -69,6 +70,7 @@ export class Marks {
       }
       under.el.remove();
       this.live.splice(this.live.indexOf(under), 1);
+      m.until = Math.max(m.until, under.until);
       // It may be larger now or point elsewhere, and need another place.
       if (URGENCY[under.look] > URGENCY[m.look]) Object.assign(m, { look: under.look, right: under.right, up: under.up });
     }
@@ -104,6 +106,7 @@ export class Marks {
     Object.assign(m, { x, y });
     m.el.dataset.look = m.look;
     m.el.style.setProperty('--size', `${MARKS[m.look].size}px`);
+    m.el.style.setProperty('--ms', `${m.until - m.since}ms`);
     m.el.style.left = `${x}px`;
     m.el.style.top = `${y}px`;
     m.el.style.setProperty('--turn', `${Math.atan2(-m.up * SQUASH, m.right)}rad`);

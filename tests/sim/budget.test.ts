@@ -8,17 +8,19 @@ import { REGION_IDS } from '../../src/data/regions.ts';
 import { BOX, STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import type { KeptType } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { seal } from '../../src/sim/save.ts';
 import { populate, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
+import { mapWidth } from '../../src/sim/systems/places.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, camp, clear } from '../helpers/build.ts';
 import { scriptedInputs } from '../helpers/inputs.ts';
 
-const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes', number>;
+const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'simTickMeanMs' | 'simTickP99Ms' | 'saveBytes' | 'saveMs', number>;
 
 /** GAME_DESIGN section 5: a raid is at most seven, with Breakers. */
 const RAID: KeptType[] = ['breaker', 'breaker', 'caller', 'watcher', 'watcher', 'watcher', 'watcher'];
@@ -220,31 +222,67 @@ it.each([
   if (how === 'changing all the time') expect(changes).toBe((RUNS * TICKS) / 10);
 });
 
-it('keeps the save inside the budget when everything on the map has changed', () => {
-  const sim = newGame({ seed: 4 });
-  for (const n of sim.area.nodes) Object.assign(sim.nodeChange('test', n.tile), { hp: 12.345678, back: 1e6 });
+/** Everything on the map has been changed, and on the island everything seen and found. */
+function changeAll(sim: Sim): void {
+  const { area, state: s } = sim;
+  for (const n of area.nodes) Object.assign(sim.nodeChange(area.id, n.tile), { hp: 12.345678, back: 1e6 });
+  if (area.id !== 'island') return;
+  Object.assign(s.known, { region: 'pinewood', seen: 'f'.repeat(Math.ceil(mapWidth(area) ** 2 / 4)), found: area.places.map((p) => p.id) });
+}
+
+it.each(['test', 'island'] as const)('keeps the save inside the budget when everything on the %s map has changed', (map) => {
+  const sim = newGame({ seed: 4, area: map });
+  changeAll(sim);
   for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789);
-  for (let i = 0; i < 200; i++) spill(sim, 'test', 28, 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
+  for (let i = 0; i < 200; i++) spill(sim, map, 28, 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
   for (const item of ITEM_IDS) sim.state.player.pack.push({ item, n: 1, wear: 123.456789 });
   // Sixty pieces, and every box full of things that wear.
   for (let i = 0; i < 60; i++) {
     const kind = STRUCTURE_IDS[i % STRUCTURE_IDS.length]!;
     sim.state.structures.push({
-      id: sim.id(), kind, area: 'test', x: 12 + (i % 12) * 2, y: 14 + Math.floor(i / 12) * 3, rot: 1, put: { ...STRUCTURES[kind].cost }, done: true, hp: 33.333333333, solid: true,
+      id: sim.id(), kind, area: map, x: 12 + (i % 12) * 2, y: 14 + Math.floor(i / 12) * 3, rot: 1, put: { ...STRUCTURES[kind].cost }, done: true, hp: 33.333333333, solid: true,
       burns: 123456, box: Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 })), hung: [123456, 123456, 123456], water: 3.123456789, since: 123456, next: 123456, ready: 123456,
     });
   }
-  // Every animal there is, each running for its life along a way of its own, and as many that are to come back.
+  // Every animal there is, each running for its life, and as many that are to come back.
   for (const kind of ANIMAL_KINDS) {
     for (let i = 0; i < LIVES[kind].n; i++) {
-      Object.assign(spawnAnimal(sim, kind, 28.123456789, 30.123456789), { from: { x: 28.123456789, y: 30.123456789 }, way: Array.from({ length: 24 }, (_, n) => ({ x: n + 0.123456789, y: n + 0.123456789 })) });
+      Object.assign(spawnAnimal(sim, kind, 28.123456789, 30.123456789), { from: { x: 28.123456789, y: 30.123456789 }, way: 0.123456789 });
       sim.state.gone.push({ kind, back: 123456 });
     }
   }
   sim.base.refresh();
   for (let i = 0; i < 30; i++) sim.step(idleInput());
-  const bytes = new TextEncoder().encode(JSON.stringify(sim.state)).length;
-  console.log(`save: ${(bytes / 1024).toFixed(0)} KB with ${sim.area.nodes.length} nodes changed`);
-  expect(Object.keys(sim.state.nodes.test!)).toHaveLength(sim.area.nodes.length);
+  // As it is stored, wrapper and all.
+  const bytes = new TextEncoder().encode(JSON.stringify(seal(sim.state, 123456, 'abcdefg', '2026-12-01 10:00'))).length;
+  console.log(`save on the ${map} map: ${(bytes / 1024).toFixed(0)} KB with ${sim.area.nodes.length} nodes changed`);
+  expect(Object.keys(sim.state.nodes[map]!)).toHaveLength(sim.area.nodes.length);
   expect(bytes).toBeLessThan(budgets.saveBytes);
+});
+
+it.each(['test', 'island'] as const)('keeps the time that a save takes out of a frame inside the budget on the %s map, with a base of sixty pieces and a raid of seven', (map) => {
+  const sim = newGame({ seed: 5, area: map });
+  changeAll(sim);
+  const base = camp(sim, GROUNDS[map].x, GROUNDS[map].y);
+  expect(base.length).toBeGreaterThanOrEqual(60);
+  for (const b of base) if (b.box) b.box = Array.from({ length: BOX }, () => ({ item: 'machete' as const, n: 1, wear: 123.456789 }));
+  for (const type of RAID) spawnKept(sim, type, 28.123456789, 30.123456789).route = Array.from({ length: 40 }, (_, i) => ({ x: i + 0.5, y: i + 0.5 }));
+  for (let i = 0; i < 60; i++) spill(sim, map, 28, 40, ITEM_IDS[i % ITEM_IDS.length]!, 1);
+  sim.step(idleInput());
+  const times: number[] = [];
+  let size = 0;
+  // The first one also takes the fingerprint of the map, which is kept from then on.
+  const began = performance.now();
+  seal(sim.state, 0, 'abcdefg', '2026-12-01 10:00');
+  const first = performance.now() - began;
+  for (let i = 0; i < 30; i++) {
+    // Never the same text twice, or the second time would be cheaper than in a game.
+    sim.state.tick++;
+    const t = performance.now();
+    size = seal(sim.state, i, 'abcdefg', '2026-12-01 10:00').text.length;
+    times.push(performance.now() - t);
+  }
+  times.sort((a, b) => a - b);
+  console.log(`saving on the ${map} map, ${(size / 1024).toFixed(0)} KB: median ${times[15]!.toFixed(2)} ms, longest ${times.at(-1)!.toFixed(2)} ms, the first ${first.toFixed(2)} ms`);
+  expect(times[15]!).toBeLessThan(budgets.saveMs);
 });

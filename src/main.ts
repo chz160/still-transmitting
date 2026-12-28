@@ -7,6 +7,7 @@ import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
+import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
@@ -15,16 +16,18 @@ import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
+import { besiegers } from './sim/systems/sleep.ts';
 import { seesPlace } from './sim/systems/structures.ts';
-import { darkness } from './sim/systems/time.ts';
-import type { AreaId, SimEvent, WorkVerb } from './sim/types.ts';
+import { darkness, dayNumber, phase } from './sim/systems/time.ts';
+import { Sim } from './sim/sim.ts';
+import type { AreaId, GameState, SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
-import { Hud, make } from './ui/hud.ts';
+import { Hud, make, PHASES } from './ui/hud.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu } from './ui/menu.ts';
-import { defeatPage, lostPage, lostText, Pages, pausePage, titlePage, turnPage } from './ui/pages.ts';
+import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
 const RETRY_PICTURE = 5000;
@@ -46,13 +49,21 @@ function startMap(): AreaId {
   }
   return asked === 'test' ? 'test' : 'island';
 }
-const firstGame = () => newGame({ seed: (Date.now() / 1000) | 0, area: startMap() });
+const MAP = startMap();
+const firstGame = () => newGame({ seed: randomWord(), area: MAP });
 
 /** The voices of animals, as a pitch. */
 const PITCH: Record<AnimalKind, number> = { crab: 1.8, hare: 1.4, deer: 1, boar: 0.6 };
 
 /** What work at a structure sounds like. */
-const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open' };
+const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
+
+/** Seconds between two saves, in play or with the bag open. */
+const SAVE_EVERY = 60;
+
+/** Seconds until the world can be seen again after sleep, and ms that the marks stay toward those who come in the night. */
+const WAKE_TIME = 0.8;
+const NIGHT_CUE = 4000;
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
@@ -85,6 +96,19 @@ class Game {
   private signs = new Signs();
   private animalSigns = new AnimalSigns();
   private clock = new FixedClock();
+  /** Games on the small map are kept apart, or a look at it would put an end to the one on the island. */
+  readonly saves = new Saves(__BUILD__, MAP === 'island' ? NAME : `${NAME}/${MAP}`);
+  /** Goes over the picture while the player sleeps. */
+  private night = make('<div class="layer night"></div>');
+  private shade = 0;
+  /** The game that is open has been played, so there is something to save. */
+  private begun = false;
+  /** Seconds since the last save, in play or with the bag open. */
+  private unsaved = 0;
+  /** What the player has been told about why the game is not being kept. */
+  private said: Trouble | null = null;
+  /** A step has not come to its end, or failed: the state may be half done. */
+  private stepping = false;
   private last = 0;
   /** Seconds of play left until the defeat page, or null while standing. */
   private falling: number | null = null;
@@ -102,7 +126,7 @@ class Game {
     // Behind everything that can be read or pressed.
     this.hud.root.prepend(this.glow.root);
     this.hud.root.append(this.banner.root);
-    app.append(canvas, this.hud.root, this.pages.root, this.dark, this.turn);
+    app.append(canvas, this.night, this.hud.root, this.pages.root, this.dark, this.turn);
     blockGestures(app);
     this.engine = new Engine(canvas);
     this.engine.setSim(this.sim);
@@ -148,19 +172,121 @@ class Game {
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
-      if (!document.hidden) return void (this.engine.stale = true);
-      this.pause();
+      if (!document.hidden) {
+        this.engine.stale = true;
+        return this.lookForOthers();
+      }
+      // Phones close a hidden page without another word, so this may be the last chance.
+      this.pause(true);
       this.sound.suspend();
     });
-    this.showTitle();
+    window.addEventListener('pagehide', () => this.autosave(true));
+    // With two windows side by side, the other one may be about to go on with this game.
+    window.addEventListener('blur', () => this.autosave(true));
+    window.addEventListener('pageshow', () => this.lookForOthers());
+    window.addEventListener('storage', (e) => this.begun && this.saves.heard(e.key, e.newValue));
+    this.saves.onTrouble = (t) => this.onTrouble(t);
+    // Whoever was never here can start at once.
+    this.showTitle(this.saves.played() !== false);
+    void this.look();
     this.layout();
     requestAnimationFrame(this.frame);
   }
 
-  private showTitle(): void {
+  private showTitle(wait = false, note = ''): void {
     this.mode = 'title';
     this.hud.root.hidden = true;
-    this.pages.open('title', titlePage(), { play: () => this.play() });
+    this.pages.open('title', titlePage(wait, note), { play: () => this.play() });
+  }
+
+  /** Looks for a game to go on with, and offers it. */
+  private async look(): Promise<void> {
+    const found = await this.saves.load();
+    if (found.problem === 'newer') return this.showNewer();
+    // A game that has ended is nothing to go on with.
+    const state = found.state?.player.defeated ? undefined : found.state;
+    if (found.problem === 'silent') return this.showSilent(state);
+    if (state) return this.offer(state, found.older);
+    // They have not waited for this.
+    if (this.begun) return this.autosave();
+    const note = found.problem || found.older ? DAMAGED : this.saves.trouble === 'blocked' ? NOT_SAVED.blocked[1] : '';
+    if (note || this.pages.name !== 'title' || !this.pages.root.querySelector('button')) this.showTitle(false, note);
+  }
+
+  /** The game as it was left, standing still, for the player to go on when they are ready. */
+  private offer(state: GameState, older?: Found['older']): void {
+    this.show(new Sim(state));
+    this.begun = false;
+    this.hud.root.hidden = false;
+    this.hud.update(this.sim, null, 0);
+    this.openPause(older ? OLDER : '', dayOf(this.sim));
+  }
+
+  /** The latest game cannot be read now. Nothing takes its place before the player has agreed to that. */
+  private showSilent(older?: GameState): void {
+    this.leave();
+    this.pages.open('silent', silentPage(older && dayOf(new Sim(older)).toLowerCase()), {
+      retry: () => {
+        this.showTitle(true);
+        void this.look();
+      },
+      older: () => this.offer(older!),
+      new: () => this.pages.open('sure', surePage(null), { keep: () => this.showSilent(), over: () => this.restart() }),
+    });
+  }
+
+  private showNewer(): void {
+    this.leave();
+    this.pages.open('newer', newerPage(), { reload: () => location.reload(), unsaved: () => this.play() });
+  }
+
+  /** Leaves the game. What is open then decides how it goes on. */
+  private leave(): void {
+    this.begun = false;
+    this.shutBag();
+    this.mode = 'title';
+    this.hud.root.hidden = true;
+    this.controls.enabled = false;
+    this.controls.release();
+  }
+
+  /**
+   * Keeps the game. Everything that is worth a save of its own calls this: sleep, and later on the way in or out of a cave (#22). `last` if the
+   * page may be gone at any moment.
+   */
+  autosave(last = false): void {
+    if (!this.begun || this.stepping) return;
+    this.unsaved = 0;
+    this.saves.save(this.sim.state, last);
+  }
+
+  private onTrouble(t: Trouble): void {
+    if (t !== 'taken' || !this.begun) return;
+    this.leave();
+    this.sound.suspend();
+    this.pages.open('taken', takenPage(), { here: () => this.look() });
+  }
+
+  /**
+   * Says that the game is not being kept, wherever the player is once that is known, and takes it back when it is over. In play the message goes
+   * by, and a small sign stays. This looks in every frame instead of waiting for `onTrouble`, because a save that fails is found out after the page
+   * for a pause or a new day has opened, and often while nobody sees it. A hidden page has no frames. What can be done about it is on the pause page.
+   */
+  private sayTrouble(): void {
+    const { trouble } = this.saves;
+    this.hud.showUnsaved(trouble !== null);
+    if (trouble === this.said || trouble === 'taken') return;
+    if (this.mode === 'playing') {
+      if (trouble) this.hud.toast(NOT_SAVED[trouble][0]);
+    } else if (this.pages.name === 'pause') this.pages.note(trouble ? NOT_SAVED[trouble][1] : '');
+    // The news of the night leaves no room for all of it.
+    else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
+    else return;
+    this.said = trouble;
+  }
+
+  private lookForOthers(): void {
+    if (this.begun) void this.saves.check();
   }
 
   play(): void {
@@ -179,15 +305,28 @@ class Game {
     this.controls.enabled = !this.sim.state.player.defeated;
     this.clock.reset();
     this.engine.quality.settle();
+    if (!this.begun) {
+      this.begun = true;
+      if (this.saves.trouble !== 'newer') this.saves.claim();
+      this.autosave();
+      void askToStay();
+    }
+    // Whoever has just been woken by them must know where to look, also after closing the game at that moment. Not through `playAt`: they may still be
+    // farther off than anything is heard.
+    const foes = besiegers(this.sim).map((k) => this.engine.bearing(k.x, k.y));
+    for (const b of foes) this.hud.cue(b.right, b.up, 'threat', NIGHT_CUE);
+    if (foes[0]) this.sound.play('call', { pan: foes[0].right / foes[0].dist });
   }
 
-  pause(): void {
+  /** `last` if the page may be gone at any moment. */
+  pause(last = false): void {
     // Whatever stops the game also ends a press in the bag that is held down.
     this.menu.release();
     if (this.mode === 'playing') this.openPause();
+    this.autosave(last);
   }
 
-  private stop(): void {
+  private halt(): void {
     this.mode = 'paused';
     this.controls.enabled = false;
     this.controls.release();
@@ -197,7 +336,7 @@ class Game {
 
   openBag(): void {
     if (this.mode !== 'playing' || this.falling !== null) return;
-    this.stop();
+    this.halt();
     this.pages.show('bag', this.menu.root);
     this.menu.open(this.sim);
     this.forgetBack = onBack(() => {
@@ -205,25 +344,33 @@ class Game {
       // Not while another page lies over the bag.
       return this.pages.name !== 'bag';
     });
+    this.autosave();
   }
 
   private shutBag(): void {
     this.forgetBack();
     this.forgetBack = () => {};
     this.menu.closed();
+    // What was made, used or put down in it happened while the world stood still, so no other save has it.
+    if (this.pages.name === 'bag') this.autosave();
   }
 
-  private openPause(): void {
-    this.stop();
+  private openPause(note = '', day = ''): void {
+    const { trouble } = this.saves;
+    const again = () => this.openPause(note, day);
+    this.halt();
     this.shutBag();
-    this.pages.open('pause', pausePage(), {
+    this.pages.open('pause', pausePage(day), {
       resume: () => this.resume(),
+      new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: () => this.restart() }),
       stats: () => {
         this.statsOn = !this.statsOn;
         this.engine.readMemory();
         this.hud.showStats(this.statsOn ? this.engine.stats : null);
       },
     });
+    this.pages.note(note || (trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : ''));
+    this.said = trouble;
   }
 
   resume(): void {
@@ -247,12 +394,27 @@ class Game {
 
   private restart(): void {
     if (this.engine.lost) return;
-    this.sim = firstGame();
-    this.banner.clear();
-    this.engine.setSim(this.sim);
-    this.falling = null;
-    this.foe.left = 0;
+    this.show(firstGame());
+    this.begun = false;
     this.play();
+  }
+
+  private show(sim: Sim): void {
+    this.sim = sim;
+    this.engine.setSim(sim);
+    this.banner.clear();
+    this.falling = null;
+    this.foe.left = this.shade = this.unsaved = 0;
+    this.stepping = false;
+  }
+
+  /** The night is over, one way or another. The world waits until the player has read what happened. */
+  private wake(e: Extract<SimEvent, { type: 'woke' }>): void {
+    this.halt();
+    this.shade = 1;
+    this.pages.open('woke', wokePage(e, dayNumber(this.sim)), { up: () => this.resume() });
+    // Also if it has been said before: another day is not being kept.
+    this.said = null;
   }
 
   private async turnScreen(): Promise<void> {
@@ -284,8 +446,11 @@ class Game {
     // Not the frame of the last blow: a slow one would use up the whole fall before any of it is drawn.
     const wasFalling = this.falling !== null;
     if (this.mode === 'playing') {
-      for (let n = this.clock.advance(ms / 1000); n > 0; n--) {
+      // A night ends in the middle of these: nothing may happen before the player has got up.
+      for (let n = this.clock.advance(ms / 1000); n > 0 && this.mode === 'playing'; n--) {
+        this.stepping = true;
         this.sim.step(this.controls.take(this.engine.cameraYaw));
+        this.stepping = false;
         this.engine.onEvents(this.sim.events);
         this.hud.onEvents(this.sim.events);
         this.banner.onEvents(this.sim.events);
@@ -296,6 +461,9 @@ class Game {
         if (beast) this.playAt(beast.sound, beast.x, beast.y, 0.8, beast.rate);
       }
     }
+    // The bag changes the game as well, and some stay in it for long.
+    if ((this.mode === 'playing' || this.pages.name === 'bag') && (this.unsaved += Math.min(ms, 1000) / 1000) >= SAVE_EVERY) this.autosave();
+    this.closeEyes(dt);
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     if (this.mode !== 'paused' || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, target);
@@ -308,8 +476,17 @@ class Game {
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
+    this.sayTrouble();
     this.measure(ms, performance.now() - start);
   };
+
+  /** The picture goes dark while the player lies down, and comes back once they get up. */
+  private closeEyes(dt: number): void {
+    const { act } = this.sim.state.player;
+    if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / WAKE_TIME);
+    const now = this.shade.toFixed(2);
+    if (this.night.style.opacity !== now) this.night.style.opacity = now;
+  }
 
   /** Counted in play time, so that pausing or turning the phone during the fall cannot lose or double the page. */
   private defeat(): void {
@@ -507,7 +684,13 @@ class Game {
           this.sound.play('warn', { rate: e.level === 2 ? 0.75 : 1 });
           vibrate(e.level === 2 ? [40, 60, 40] : 25);
           break;
+        case 'woke':
+          this.wake(e);
+          this.autosave();
+          break;
         case 'defeat':
+          // At once, so that closing the game does not undo it.
+          this.autosave();
           this.sound.play('defeat');
           this.controls.enabled = false;
           this.controls.release();
@@ -520,6 +703,8 @@ class Game {
 }
 
 const head = new Vector3();
+
+const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 
 const game = new Game(document.getElementById('app')!);
 

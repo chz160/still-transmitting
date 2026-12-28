@@ -92,7 +92,7 @@ export class Sim {
   }
 
   /** Brings back what is due, but never on top of someone or something built: a boulder returning around the player could trap them. */
-  private regrow(): void {
+  regrow(): void {
     const { tick, player, kept, animals, nodes } = this.state;
     for (const [id, map] of Object.entries(nodes) as [AreaId, Record<number, NodeChange>][]) {
       const area = getArea(id);
