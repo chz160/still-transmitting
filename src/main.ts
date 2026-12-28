@@ -120,6 +120,8 @@ class Game {
       this.offer(state);
       this.begin();
     },
+    unsaved: () => this.saves.trouble !== null,
+    reload: () => void reloadNewest(),
   });
   /** Goes over the picture while the player sleeps. */
   private night = make('<div class="layer night"></div>');

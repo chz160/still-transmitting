@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import { backup, type BackupEnv } from '../../worker/backup.ts';
 
 const MIGRATIONS = 'worker/migrations';
@@ -36,3 +37,10 @@ export function backupServer(limit = Infinity) {
   };
 }
 export type BackupServer = ReturnType<typeof backupServer>;
+
+/** The save of a game version that does not exist yet. The server would not take it, so it has to be put into the table by hand. */
+export function newerCopy(): string {
+  const v = SAVE_VERSION + 1;
+  const saved: Omit<Saved, 'sum'> = { n: 0, by: '', v, build: '2099-01-01 00:00', land: {}, text: JSON.stringify({ v, new: 'shape' }) };
+  return JSON.stringify({ ...saved, sum: sumOf(saved) });
+}

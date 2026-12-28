@@ -243,14 +243,17 @@ UI puts parts of the state into HTML. Text that a player can type, such as a nam
 
 **In D1**: hash of the code, packed save, its checksum, and the day. Nothing else. Each `PUT` clears up to 20 copies that were not renewed for 183 days.
 
-**By itself** a copy is renewed after sleep and on a pause (`Game.copyAway`), five minutes apart at least, and only while the copy is of the same game (`seed`) and by this
-phone (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing waits for a copy, and a request that
-fails is only told on the page for the backup. The service worker (#38) must let `/api/` through untouched.
+**By itself** a copy is renewed after sleep and on a pause (`Game.copyAway`), five minutes apart at least, or one after a try that got no answer, and only while the copy is of
+the same game (`seed`) and by this phone (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing
+waits for a copy, and a request that fails is only told on the page for the backup. The service worker lets `/api/` through untouched.
+
+Nothing is ever asked of the API before the player has turned the backup on or loads a game by its code. `tests/e2e/offline.spec.ts` holds this, with the real worker in place.
 
 **One code only:** `start()` never makes a second code while there is one, because the first may be written down already. A request cannot be called off: whoever leaves the
 page meanwhile finds "One moment…" on the first page of the backup and is told there how it went (`BackupPages.change`).
 
-**Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed.
+**Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. A copy from a newer
+version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
 
 **Checking a deployment:** `BASE_URL=https://… npm run check:backup` goes through all of it with a made-up game and deletes it again. The unit tests run the server's code on
 real SQLite (`tests/helpers/backupServer.ts`), and the browser tests answer the page with the same. To try the Worker itself without an account: `npm run build:preview && npm run embed`, then

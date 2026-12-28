@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Backup, EVERY } from '../../src/platform/backup.ts';
+import { Backup, EVERY, EVERY_AWAY } from '../../src/platform/backup.ts';
 import { pack } from '../../src/platform/backupBody.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
@@ -184,6 +184,30 @@ describe('by itself', () => {
     way = null;
     expect(await b.now(at(30))).toBeNull();
     expect(b.link).toMatchObject({ failed: null });
+  });
+
+  it('tries again sooner when the last try got no answer, but not at every pause', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const b = phone();
+    await b.start(at(10));
+    way = down;
+    b.auto(at(20));
+    await settle();
+    const n = requests.length;
+    way = null;
+    vi.setSystemTime(Date.now() + EVERY_AWAY - 1);
+    b.auto(at(30));
+    await settle();
+    expect(requests).toHaveLength(n);
+    vi.setSystemTime(Date.now() + 1);
+    b.auto(at(40));
+    await settle();
+    expect(await tickThere(b)).toBe(40);
+    // And then as seldom as ever.
+    vi.setSystemTime(Date.now() + EVERY_AWAY);
+    b.auto(at(50));
+    await settle();
+    expect(await tickThere(b)).toBe(40);
   });
 
   it('never puts another game in the place of the copy', async () => {

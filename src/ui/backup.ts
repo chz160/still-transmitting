@@ -14,6 +14,10 @@ export interface BackupHost {
   dayOf(state: GameState): string;
   /** Goes on with this game, and keeps it. */
   load(state: GameState): void;
+  /** Whether the open game would be gone with the page. */
+  unsaved(): boolean;
+  /** Gets the newest version of the game, and starts that. */
+  reload(): void;
 }
 
 /** How long, in ms, the buttons that cannot be undone sleep on a new page. The second half of a double tap would else hit the one that is now under the finger. */
@@ -27,7 +31,7 @@ const FAILED: Record<Failure, string> = {
   other: 'The copy is of another game, or a later one from another phone.',
   full: 'There is no room for new backups right now. Try again another day.',
   refused: 'The backup did not take this game.',
-  newer: 'This copy is from a newer version of the game. It is safe. Reload this page to get that version, then load it again.',
+  newer: 'This copy is from a newer version of the game. It is safe. Reload to get that version, with a connection to the internet, then load the copy again.',
   damaged: 'This copy cannot be opened.',
 };
 /** What a failed copy means for the player. */
@@ -247,7 +251,7 @@ export class BackupPages {
   }
 
   /** The field is at the very top: a keyboard leaves little more than that on a phone that lies on its side. */
-  private typing(): void {
+  private typing(typed?: string): void {
     const { backup, dayOf } = this.host;
     const aside = backup.aside();
     const root = this.show(
@@ -288,7 +292,7 @@ export class BackupPages {
       e.preventDefault();
       field.value = text.trim();
     });
-    field.value = backup.link ? showCode(backup.link.code) : '';
+    field.value = typed ?? (backup.link ? showCode(backup.link.code) : '');
     this.say('Small letters are fine, and so are missing dashes.');
   }
 
@@ -299,9 +303,32 @@ export class BackupPages {
     (document.activeElement as HTMLElement | null)?.blur();
     void this.wait(this.host.backup.fetch(read.code)).then((r) => {
       if (!r) return;
-      if ('failed' in r) this.say(FAILED[r.failed]);
+      if ('failed' in r) {
+        if (r.failed === 'newer') this.askReload(typed);
+        else this.say(FAILED[r.failed]);
+      }
       else this.askLoad(r.state, { code: read.code, sum: r.sum });
     });
+  }
+
+  /** A game on the home screen has no button of the browser to reload it, and a plain reload would only start what is stored on the phone. */
+  private askReload(typed: string): void {
+    const { here, unsaved, reload } = this.host;
+    const lost = here() !== null && unsaved();
+    const root = this.show(
+      'newer',
+      page('This is an old version', lost ? '<p>Your present game is not being saved. If you reload, it is gone.</p>' : '', button('reload', 'Reload', lost) + button('back', 'Back', !lost)),
+      {
+        reload: () => {
+          // Nobody may be back in play by the time that the page goes.
+          for (const b of root.querySelectorAll('button')) b.disabled = true;
+          this.say('Getting the new version…');
+          reload();
+        },
+        back: () => this.typing(typed),
+      },
+    );
+    this.say(FAILED.newer);
   }
 
   /** Says first what becomes of the game that is open. `from` is null for the one that was put aside. */

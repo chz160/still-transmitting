@@ -42,6 +42,8 @@ export interface Link {
 const PATIENCE = 20_000;
 /** The least time between two copies that are made without being asked for. */
 export const EVERY = 5 * 60_000;
+/** The same after one that got no answer. Whoever has played without a connection should not wait long for a copy once there is one. */
+export const EVERY_AWAY = 60_000;
 
 type Answer = { bytes: Uint8Array<ArrayBuffer> } | { failed: Failure; sum?: string };
 
@@ -138,7 +140,7 @@ export class Backup {
   /** Makes a copy if there is a backup and the last one is a while ago. Goes on by itself and says nothing. */
   auto(state: GameState): void {
     const link = this.link;
-    if (!link || link.failed === 'other' || Math.abs(Date.now() - link.tried) < EVERY) return;
+    if (!link || link.failed === 'other' || Math.abs(Date.now() - link.tried) < (link.failed === 'away' ? EVERY_AWAY : EVERY)) return;
     void this.now(state).catch(() => {});
   }
 
