@@ -67,12 +67,15 @@ const MODES: Record<KeptMode, Mode> = {
   /** In a fight, going round the player and waiting for an opening. */
   circle(sim, k, s) {
     if (s.def.calls) return enter(k, 'lead');
-    if (s.d > AI.sightRange + 4) {
+    const gone = s.d > AI.sightRange + 4;
+    if (gone) k.grudge = 0;
+    // First of all, because the player may be far from what it came for.
+    if (s.def.wrecks && k.grudge <= 0 && s.d > BREAKER.inTheWay && preyFor(sim, k, BREAKER.notices)) return enter(k, 'wreck');
+    if (gone) {
       k.bold = 0;
       return watchAgain(sim, k);
     }
     if (readsSwing(sim, s)) return evade(k, 'charge');
-    if (s.def.wrecks && k.grudge <= 0 && s.d > BREAKER.inTheWay && preyFor(sim, k, BREAKER.notices)) return enter(k, 'wreck');
     if (keepsToTheDark(sim, k, s, 0.5)) {
       if (k.t > PACK.edgeTime) {
         k.bold = 0;

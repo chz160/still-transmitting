@@ -157,6 +157,7 @@ export function keepsToTheDark(sim: Sim, k: Kept, s: Senses, part: number): bool
 /** Finds a way to another part of the ring when trees or a cliff bar it here, by either side. Returns false if there is none. */
 function planRing(sim: Sim, k: Kept, out: number, near: number, far: number, p: Point): boolean {
   const a = getArea(k.area);
+  const from = wayOut(sim, a, k);
   for (let i = 0; i < 16; i++) {
     // The second half of the tries go farther round, and will do with wet feet: below a ledge there may be no dry part of the ring at all.
     const last = i >= 8;
@@ -165,15 +166,15 @@ function planRing(sim: Sim, k: Kept, out: number, near: number, far: number, p: 
     const r = sim.rng.range(near, far);
     const at = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
     if (!sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || (!last && wet(a, at.x, at.y))) continue;
-    const route = sim.paths.find(a, k, at, { limit: AI.ringSearch, cost: dryCost(sim, a, k) });
+    const route = sim.paths.find(a, from.at(-1)!, at, { limit: AI.ringSearch, cost: dryCost(sim, a, k) });
     if (!route?.length) continue;
-    setOut(sim, k, route);
+    setOut(sim, k, route, from);
     k.spin = side === 1 ? 1 : -1;
     return true;
   }
   // Then closer in, along the way to the player, as far as the ring goes.
-  const inward = sim.paths.find(a, k, p, { limit: AI.ringSearch, near: 1, cost: dryCost(sim, a, k) }) ?? [];
-  setOut(sim, k, inward.filter((at) => Math.hypot(at.x - p.x, at.y - p.y) > near));
+  const inward = sim.paths.find(a, from.at(-1)!, p, { limit: AI.ringSearch, near: 1, cost: dryCost(sim, a, k) }) ?? [];
+  setOut(sim, k, inward.filter((at) => Math.hypot(at.x - p.x, at.y - p.y) > near), from);
   return k.route.length > 0;
 }
 
@@ -191,18 +192,21 @@ export function hop(sim: Sim, k: Kept): boolean {
 /** Follows the current route. Returns false when there is none left. */
 export function follow(sim: Sim, k: Kept, speed: number): boolean {
   const a = getArea(k.area);
-  // Pushed off its way, with a ledge now between: a new route from here is needed, or it would push against the ledge for good.
-  if (k.stuck >= AI.stuckFor) {
+  // Pushed off its way, with a ledge now between: a new route from here is needed, or it would push against the ledge for good. One that
+  // is only held up by another waits a little longer for that.
+  const ahead = k.route[0];
+  if (k.stuck >= AI.stuckFor || (k.stuck >= AI.offItsWay && ahead && !canWalk(sim, a, k, ahead))) {
     k.stuck = 0;
     k.route = [];
   }
   // Skips ahead whenever the way is clear, which turns tile steps into smooth lines. In a tight corner it goes to the point itself:
   // turning off early would leave its shoulder caught on a ledge.
   let clear = true;
+  const feels = !sim.paths.canLeave(a, Math.floor(k.x), Math.floor(k.y));
   for (;;) {
     const [here, next] = k.route;
     if (!here) return false;
-    if (next && canWalk(sim, a, k, next) && !litBetween(sim, k, next)) k.route.shift();
+    if (next && !feels && canWalk(sim, a, k, next) && !litBetween(sim, k, next)) k.route.shift();
     else if (Math.hypot(here.x - k.x, here.y - k.y) < ON_THE_SPOT) k.route.shift();
     else {
       clear = !next && Math.hypot(here.x - k.x, here.y - k.y) > 1;
@@ -212,15 +216,60 @@ export function follow(sim: Sim, k: Kept, speed: number): boolean {
   const to = k.route[0]!;
   const ang = Math.atan2(to.y - k.y, to.x - k.x);
   k.facing = turnToward(k.facing, ang, 10 * DT);
+  if (feels && Math.hypot(to.x - k.x, to.y - k.y) <= FEEL.step + ON_THE_SPOT) {
+    // The same steps that `wayOut` found, in full. It hopped in here, and at walking pace a corner of the ledge would stop it.
+    k.vx = (to.x - k.x) / DT;
+    k.vy = (to.y - k.y) / DT;
+    k.stuck = moveBody(sim, a, k, to.x - k.x, to.y - k.y, KEPT[k.type].radius) < 0.01 ? k.stuck + DT : 0;
+    return true;
+  }
   // Slows down for the last step to such a point, or it would overshoot and turn back.
   go(sim, k, ang, clear ? speed : Math.min(speed, 0.5 + Math.hypot(to.x - k.x, to.y - k.y) * 8));
   return true;
 }
 
-/** Sets out on a route. One that stands at the edge of its tile may have to step to the middle of it first. */
-function setOut(sim: Sim, k: Kept, route: Point[]): void {
-  const own = { x: Math.floor(k.x) + 0.5, y: Math.floor(k.y) + 0.5 };
+/** How it feels its way out of a corner: the length of a step, how fine the places are that it tells apart, and how many it tries. */
+const FEEL = { step: 0.15, grain: 0.1, most: 900 };
+
+/**
+ * Where a route has to begin: usually just where it stands. But a body can slip round a trunk to a place that the grid of tiles knows no way
+ * out of, the tile of a tree for one, and every route from there would fail or lead straight through the trunk. Then it feels its way back,
+ * step by step, to the nearest place that a route can begin at. Returns the whole way there, where it stands now included.
+ */
+export function wayOut(sim: Sim, a: Area, k: Kept): Point[] {
+  if (sim.paths.canLeave(a, Math.floor(k.x), Math.floor(k.y))) return [k];
+  const r = KEPT[k.type].radius;
+  const been = new Set<string>();
+  const queue: { at: Point; from: number }[] = [{ at: k, from: -1 }];
+  for (let i = 0; i < queue.length && i < FEEL.most; i++) {
+    const { at } = queue[i]!;
+    const tile = { x: Math.floor(at.x) + 0.5, y: Math.floor(at.y) + 0.5 };
+    if (i && sim.paths.canLeave(a, Math.floor(at.x), Math.floor(at.y)) && canWalk(sim, a, k, tile, at)) {
+      const way = [tile];
+      for (let b = i; b > 0; b = queue[b]!.from) way.push(queue[b]!.at);
+      return [...way, k].reverse();
+    }
+    for (let n = 0; n < 8; n++) {
+      // Moved like the body itself, because the gap that it came through may be no wider than that.
+      const to = { ...k, x: at.x, y: at.y };
+      moveBody(sim, a, to, Math.cos((n * Math.PI) / 4) * FEEL.step, Math.sin((n * Math.PI) / 4) * FEEL.step, r);
+      const cell = `${Math.round(to.x / FEEL.grain)},${Math.round(to.y / FEEL.grain)}`;
+      if (been.has(cell)) continue;
+      been.add(cell);
+      queue.push({ at: { x: to.x, y: to.y }, from: i });
+    }
+  }
+  return [k];
+}
+
+/** Sets out on a route, which began where `out` ends. One that stands at the edge of its tile may have to step to the middle of it first. */
+export function setOut(sim: Sim, k: Kept, route: Point[], out: Point[]): void {
+  if (out.length > 1 && route.length) {
+    k.route = [...out.slice(1), ...route];
+    return;
+  }
   const a = getArea(k.area);
+  const own = { x: Math.floor(k.x) + 0.5, y: Math.floor(k.y) + 0.5 };
   const [next] = route;
   k.route = next && !canWalk(sim, a, k, next) && canWalk(sim, a, k, own) && canWalk(sim, a, k, next, own) ? [own, ...route] : route;
 }
@@ -241,11 +290,10 @@ const PLACES = [-0.4, -0.2, 0, 0.2, 0.4].flatMap((y) => [-0.4, -0.2, 0, 0.2, 0.4
 const NUDGES = [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
 
 /**
- * Where in a tile it could stand to hit the target, or null. The target may be in a nook between trees or on a ledge that a route cannot
- * enter, but that an arm can: nobody is safe there.
+ * Where in a tile it could stand to get its hands on the target, or null. The target may be in a nook between trees or on a ledge that a
+ * route cannot enter, but that an arm can: nobody is safe there.
  */
-function strikeFrom(sim: Sim, a: Area, k: Kept, to: Point, tx: number, ty: number): Point | null {
-  const far = strikeRange(k);
+function reachFrom(sim: Sim, a: Area, k: Kept, to: Point, far: number, tx: number, ty: number): Point | null {
   if (Math.hypot(tx + 0.5 - to.x, ty + 0.5 - to.y) > far + 0.5) return null;
   const { radius } = KEPT[k.type];
   for (const { x, y } of PLACES) {
@@ -257,8 +305,11 @@ function strikeFrom(sim: Sim, a: Area, k: Kept, to: Point, tx: number, ty: numbe
   return null;
 }
 
-/** Heads for a moving target: straight when nothing is in the way, otherwise by a route. Returns false when it cannot get there. */
-export function chase(sim: Sim, k: Kept, to: Point, speed: number): boolean {
+/**
+ * Heads for a moving target: straight when nothing is in the way, otherwise by a route. Returns false when it cannot get there.
+ * `within` is how near the caller needs it to be. The route ends there and no sooner, or it would stand and wait just out of reach.
+ */
+export function chase(sim: Sim, k: Kept, to: Point, speed: number, within = strikeRange(k)): boolean {
   const a = getArea(k.area);
   if (canWalk(sim, a, k, to) && !litBetween(sim, k, to)) {
     // Kept as a route of one step, so that one on its way in to the ring still knows it in the next moment.
@@ -272,15 +323,16 @@ export function chase(sim: Sim, k: Kept, to: Point, speed: number): boolean {
   }
   if (k.plan <= 0) {
     k.plan = AI.replan;
-    const route = sim.paths.find(a, k, to, { limit: AI.searchLimit, accept: (tx, ty) => strikeFrom(sim, a, k, to, tx, ty), cost: dryCost(sim, a, k) });
+    const out = wayOut(sim, a, k);
+    const route = sim.paths.find(a, out.at(-1)!, to, { limit: AI.searchLimit, accept: (tx, ty) => reachFrom(sim, a, k, to, within, tx, ty), cost: dryCost(sim, a, k) });
     if (!route) {
       // As near as it can get, rather than standing wherever it happens to be.
-      setOut(sim, k, sim.paths.nearest(a));
+      setOut(sim, k, sim.paths.nearest(a), out);
       if (!follow(sim, k, speed)) still(k);
       return false;
     }
     // Already beside the target with only a tree between them: go straight and slide round it.
-    setOut(sim, k, route.length ? route : [{ x: to.x, y: to.y }]);
+    setOut(sim, k, route.length ? route : [{ x: to.x, y: to.y }], out);
   }
   if (!follow(sim, k, speed)) still(k);
   return true;
@@ -314,9 +366,10 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
     return dry(tx, ty) + (d < near && d < AI.circleMin ? 12 : 0);
   };
   let way: Point[] = [];
+  const from = wayOut(sim, a, k);
   let best = -Infinity;
   for (const { at, score } of spots.slice(0, 5)) {
-    const route = sim.paths.find(a, k, at, { limit: 400, cost });
+    const route = sim.paths.find(a, from.at(-1)!, at, { limit: 400, cost });
     if (!route?.length) continue;
     // A long way round is probably up a dead end, so open ground wins over a spot behind a cliff.
     const detour = Math.max(0, route.length - Math.hypot(at.x - k.x, at.y - k.y));
@@ -324,7 +377,7 @@ export function planEscape(sim: Sim, k: Kept, distance: number): boolean {
     best = score - detour * 1.5;
     way = route;
   }
-  setOut(sim, k, way);
+  setOut(sim, k, way, from);
   return k.route.length > 0;
 }
 
@@ -383,7 +436,8 @@ export function planLookout(sim: Sim, k: Kept): boolean {
   // Not past the player on the way there.
   const dry = dryCost(sim, a, k);
   const cost = (tx: number, ty: number) => dry(tx, ty) + (Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) < AI.retreatAt + 0.5 ? 12 : 0);
-  setOut(sim, k, (best && sim.paths.find(a, k, best, { limit: 500, cost })) ?? []);
+  const out = wayOut(sim, a, k);
+  setOut(sim, k, (best && sim.paths.find(a, out.at(-1)!, best, { limit: 500, cost })) ?? [], out);
   return k.route.length > 0;
 }
 
@@ -441,7 +495,8 @@ const claim = (k: Kept) => (FIRM.has(k.mode) ? 3 : !underWay(k) ? 0 : URGENT.has
 
 /**
  * Keeps bodies from standing inside each other or the player. Of two Kept, one that only stands there makes way for one that is on its way
- * somewhere, and one that only circles for one in a hurry, or they would shut a narrow gap for as long as they like.
+ * somewhere, and one that only circles for one in a hurry, or they would shut a narrow gap for as long as they like. Of two
+ * equals that are both on their way, always the same one goes first. Pushing alike, or taking turns, they would hold each other up head on.
  */
 export function separate(sim: Sim): void {
   const p = sim.state.player;
@@ -468,7 +523,7 @@ export function separate(sim: Sim): void {
       const ang = Math.atan2(dy, dx);
       const push = (apart - d) * 0.8;
       // How much of it falls to the first of the two.
-      const more = claim(k) - claim(o);
+      const more = claim(k) - claim(o) || (underWay(k) && underWay(o) ? o.id - k.id : 0);
       const mine = more === 0 ? 0.5 : more > 0 ? 0.1 : 0.9;
       shove(sim, a, k, ang, push * mine, r);
       shove(sim, a, o, ang + Math.PI, push * (1 - mine), KEPT[o.type].radius);

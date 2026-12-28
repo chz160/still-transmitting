@@ -81,7 +81,7 @@ export const playerGuards = (sim: Sim, o: Kept) => Math.hypot(o.x - sim.state.pl
 export function sendHelp(sim: Sim): void {
   const { kept } = sim.state;
   for (const o of kept) {
-    if (!canBeSaved(o) || playerGuards(sim, o) || kept.some((k) => k.ward === o.id)) continue;
+    if (!canBeSaved(o) || o.plan > 0 || playerGuards(sim, o) || kept.some((k) => k.ward === o.id)) continue;
     let best: Kept | null = null;
     let least = Infinity;
     for (const k of kept) {

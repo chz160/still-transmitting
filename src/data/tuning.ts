@@ -156,6 +156,8 @@ export const KEPT_AI = {
   replan: 0.4,
   /** Seconds of getting nowhere before it drops its route, or, with the player close, turns and fights. */
   stuckFor: 0.6,
+  /** The same when a ledge or trunk is between it and the next point of its route. */
+  offItsWay: 0.2,
   searchLimit: 1500,
   /** A way round to another part of the ring is short, or not worth it. */
   ringSearch: 150,
@@ -249,7 +251,7 @@ export const HOLLOW = {
 export const BREAKER = {
   /** How far away it notices a structure. */
   notices: 16,
-  /** Seconds that it goes after whoever hit it. */
+  /** Seconds that it goes after whoever hit it or stood in its way. */
   grudge: 6,
   /** It also turns on a player who stands this close. */
   inTheWay: 2.6,

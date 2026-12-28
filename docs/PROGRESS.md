@@ -28,6 +28,8 @@ The other Kept (#17) are being built early because they depend on nothing else.
 ## To ask at the next playtest
 - Holding Attack with bare hands and never dodging costs about 60 of 100 health against one Watcher. It was about 86 before the step in that
   makes every offered blow land (#62). Is a first fight still dangerous enough?
+- With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
+  health. Is that a fair price, or should it fail more often?
 
 ## How to work here
 - One worktree and branch per issue. When approved branches overlap, merge them into one another in merge order, let CI and a different

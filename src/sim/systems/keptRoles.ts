@@ -6,8 +6,8 @@ import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { reinforce } from './keptArrive.ts';
 import { circle, cornered, enter, evade, flee, mayAttack, readsSwing, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
-import { ally, canBeSaved, groupOf, playerGuards } from './keptGroup.ts';
-import { canHit, chase, escape, fearsLight, fireAt, follow, keepsToTheDark, orbit, still, strikeRange } from './keptMove.ts';
+import { canBeSaved, groupOf, playerGuards } from './keptGroup.ts';
+import { canHit, chase, escape, fearsLight, fireAt, follow, keepsToTheDark, orbit, setOut, still, strikeRange, wayOut } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
 import { preyFor } from './quarry.ts';
 
@@ -72,11 +72,15 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
   /** On its way to one that is down. It waits at a distance while the player stands over it. */
   fetch(sim, k) {
     const o = downed(sim, k);
-    if (!o || playerGuards(sim, o) || !ally(o, k)) return letGo(sim, k);
+    if (!o || playerGuards(sim, o)) return letGo(sim, k);
     if (Math.hypot(o.x - k.x, o.y - k.y) < PACK.grabAt) {
       enter(k, 'drag');
       sim.emit({ type: 'keptDrag', id: k.id, x: k.x, y: k.y });
-    } else if (!chase(sim, k, o, KEPT[k.type].speed * 0.8) || k.t > PACK.downTime) letGo(sim, k);
+    } else if (!chase(sim, k, o, KEPT[k.type].speed * 0.8, PACK.grabAt) || k.t > PACK.downTime) {
+      // There is no way to it. Nobody is sent again, or they would stand there looking for one instead of fighting on.
+      o.plan = PACK.downTime;
+      letGo(sim, k);
+    }
   },
 
   /** Backs away, pulling the other one along. */
@@ -116,7 +120,8 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
       const ang = sim.rng.range(-Math.PI, Math.PI);
       const to = { x: k.x + Math.cos(ang) * HOLLOW.wander, y: k.y + Math.sin(ang) * HOLLOW.wander };
       enter(k, 'listen', sim.rng.range(HOLLOW.wanderAfter[0], HOLLOW.wanderAfter[1]));
-      k.route = sim.paths.find(getArea(k.area), k, to, { limit: AI.ringSearch }) ?? [];
+      const out = wayOut(sim, getArea(k.area), k);
+      setOut(sim, k, sim.paths.find(getArea(k.area), out.at(-1)!, to, { limit: AI.ringSearch }) ?? [], out);
     }
     if (!follow(sim, k, s.def.speed * HOLLOW.shuffle)) still(k);
   },
@@ -130,21 +135,25 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
     const ang = Math.atan2(at.y - k.y, at.x - k.x);
     k.facing = turnToward(k.facing, ang, 9 * DT);
     if (k.t < k.until) return still(k);
-    if (Math.hypot(at.x - k.x, at.y - k.y) < strikeRange(k) * HOLLOW.strikeAt) {
+    const near = strikeRange(k) * HOLLOW.strikeAt;
+    if (Math.hypot(at.x - k.x, at.y - k.y) < near) {
       // It holds back while another blow is on its way.
       if (!windUp(sim, k)) still(k);
       return;
     }
-    if (!chase(sim, k, at, s.def.speed)) k.quiet += DT * 2;
+    if (!chase(sim, k, at, s.def.speed, near)) k.quiet += DT * 2;
   },
 
   /** Walks up to a structure and hits it until it breaks or somebody hits the Breaker. */
   wreck(sim, k, s) {
     const b = preyFor(sim, k, BREAKER.notices);
-    if (!b || k.grudge > 0 || s.d < BREAKER.inTheWay) return circle(sim, k, AI.waitShort);
+    // It stays with someone in its way for a while, or it would be of two minds for as long as they stand there.
+    if (s.d < BREAKER.inTheWay) k.grudge = BREAKER.grudge;
+    if (!b || k.grudge > 0) return circle(sim, k, AI.waitShort);
     const d = Math.hypot(b.x - k.x, b.y - k.y);
-    if (d > b.radius + s.def.reach * 0.8) {
-      chase(sim, k, b, s.def.speed * 0.75);
+    const near = b.radius + s.def.reach * 0.8;
+    if (d > near) {
+      chase(sim, k, b, s.def.speed * 0.75, near);
       return;
     }
     still(k);
