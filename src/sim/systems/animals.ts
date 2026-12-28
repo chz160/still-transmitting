@@ -33,6 +33,11 @@ function habitat(a: Area, kind: AnimalKind): number[] {
   }));
 }
 
+/** Looks all of them up, while a game is loading and not in the middle of a tick. */
+export function prepareAnimals(a: Area): void {
+  for (const kind of ANIMAL_KINDS) habitat(a, kind);
+}
+
 function nearShore(a: Area, tx: number, ty: number): boolean {
   const r = ARRIVAL.shore;
   for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (groundAt(a, x, y) === G.shallow) return true;
@@ -51,7 +56,7 @@ export function spawnAnimal(sim: Sim, kind: AnimalKind, x: number, y: number, rn
   const an: Animal = {
     id: sim.id(), area: sim.state.player.area, x, y, prevX: x, prevY: y, facing: rng.range(-Math.PI, Math.PI), vx: 0, vy: 0,
     kind, hp: ANIMALS[kind].hp, mode: 'feed', t: 0, until: rng.range(AI.feeds[0], AI.feeds[1]), home: { x, y }, from: null, fright: 'player',
-    way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, struck: false,
+    way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, spares: 0, struck: false,
   };
   sim.state.animals.push(an);
   return an;
@@ -211,33 +216,34 @@ function bolt(sim: Sim, an: Animal, from: Point, why: Fright): void {
   run(an);
 }
 
-/** Looks and listens. Whatever frightens it most decides what it does next. */
+/** Looks and listens. Whatever frightens it most decides what it does next. One of the Kept that it only stares at never makes it blind to the player. */
 function heed(sim: Sim, an: Animal, def: AnimalDef): void {
   if (isAngryMode(an)) return;
+  const p = sim.state.player;
   const fleeing = an.mode === 'flee';
-  const looks = (sim.state.tick + an.id) % Math.round(AI.look * TICK_RATE) === 0;
+  const noise = hearFrom(sim, an);
+  const startled = noise !== null && noise.radius - dist(noise, an) > AI.startle;
+  // A loud noise makes it look up at once.
+  const looks = startled || (sim.state.tick + an.id) % Math.round(AI.look * TICK_RATE) === 0;
   const kept = looks ? nearestKept(sim, an, def.stares) : null;
   if (kept && dist(kept, an) < def.fears) {
     if (fleeing) an.from = { x: kept.x, y: kept.y };
     else bolt(sim, an, kept, 'kept');
     return;
   }
-  const noise = hearFrom(sim, an);
-  if (noise && !fleeing && noise.radius - dist(noise, an) > AI.startle) return bolt(sim, an, noise, 'noise');
-  if (kept) return fleeing ? undefined : alert(sim, an, kept, 'kept');
-  const p = sim.state.player;
-  if (looks && !p.defeated && notices(sim, an)) {
-    const d = dist(p, an);
-    if (def.fights && d < def.fights.within) return provoke(an, def);
-    if (fleeing) {
-      if (an.fright !== 'kept') an.from = { x: p.x, y: p.y };
-      return;
-    }
-    if (an.mode === 'alert' && an.fright === 'player') an.nerve += AI.look;
-    if (d < def.bolt || an.nerve > def.nerve) return bolt(sim, an, p, 'player');
-    return alert(sim, an, p, 'player');
+  const seen = looks && !p.defeated && notices(sim, an) ? dist(p, an) : Infinity;
+  // Someone whom it has given up on has to come to where it can charge at them.
+  if (def.fights && seen < def.fights.within && (an.spares <= 0 || wayOpen(sim, an))) return provoke(an, def);
+  if (fleeing) {
+    if (seen < (an.fright === 'kept' ? def.bolt : Infinity)) an.from = { x: p.x, y: p.y };
+    return;
   }
-  if (noise && !fleeing) alert(sim, an, noise, 'noise');
+  if (startled) return bolt(sim, an, noise, 'noise');
+  if (seen < Infinity && an.mode === 'alert') an.nerve += AI.look;
+  if (seen < def.bolt || an.nerve > def.nerve) return bolt(sim, an, p, 'player');
+  if (kept && dist(kept, an) < seen) alert(sim, an, kept, 'kept');
+  else if (seen < Infinity) alert(sim, an, p, 'player');
+  else if (noise) alert(sim, an, noise, 'noise');
 }
 
 /* Fighting back */
@@ -247,7 +253,16 @@ export const isAngryMode = (an: Animal) => an.angry > 0 || an.mode === 'strike' 
 function provoke(an: Animal, def: AnimalDef): void {
   if (!def.fights) return;
   an.angry = def.fights.angry;
-  if (an.mode !== 'strike' && an.mode !== 'charge' && an.mode !== 'recover') enter(an, 'hunt');
+  if (an.mode === 'strike' || an.mode === 'charge' || an.mode === 'recover') return;
+  if (an.mode !== 'hunt') an.nerve = 0;
+  enter(an, 'hunt');
+}
+
+/** Whether it could run straight at the player: nothing between them that it would have to go round, and no ledge. */
+function wayOpen(sim: Sim, an: Animal): boolean {
+  const a = getArea(an.area);
+  const p = sim.state.player;
+  return canHit(sim, a, an, p) && lineClear(sim, a, an, p, 'walk');
 }
 
 /** Scrapes the ground, if the charge would leave the player room to dodge it: the same rule that keeps the blows of the Kept apart. */
@@ -315,14 +330,15 @@ const MODES: Record<AnimalMode, (sim: Sim, an: Animal, def: AnimalDef, a: Area) 
     const p = sim.state.player;
     const d = dist(an, p);
     const to = Math.atan2(p.y - an.y, p.x - an.x);
-    // What it cannot get to, behind a wall or up on a ledge, it leaves alone. So it never stands in front of a base for long.
-    if (an.angry <= 0 || d > f.givesUp || p.defeated || an.stuck > AI.stuck) {
-      an.angry = 0;
+    // What it cannot get to, behind a wall or up on a ledge, it leaves alone, and for a while. So it never stands in front of a base for long.
+    if (an.angry <= 0 || d > f.givesUp || p.defeated || an.stuck > AI.stuck || an.nerve > f.seeks) {
+      an.angry = an.nerve = 0;
+      an.spares = f.spares;
       an.from = { x: p.x, y: p.y };
       an.fright = 'player';
       return enter(an, 'flee');
     }
-    if (d < f.from && canHit(sim, a, an, p) && lineClear(sim, a, an, p, 'walk')) {
+    if (d < f.from && wayOpen(sim, an)) {
       an.facing = turnToward(an.facing, to, 8 * DT);
       if (begin(sim, an, d, f)) return;
       // Waits for its turn.
@@ -331,12 +347,10 @@ const MODES: Record<AnimalMode, (sim: Sim, an: Animal, def: AnimalDef, a: Area) 
     }
     an.steer -= DT;
     if (an.steer <= 0 || an.way === null) {
-      const straight = lineClear(sim, a, an, p, 'walk');
-      const was = an.way;
-      an.way = straight ? to : pickWay(sim, a, an, to);
+      const open = wayOpen(sim, an);
+      an.way = open ? to : pickWay(sim, a, an, to);
+      an.nerve = Math.max(0, an.nerve + (open ? -AI.steer : AI.steer));
       an.steer = AI.steer;
-      // Turning round and round in front of something counts as getting nowhere.
-      if (!straight && was !== null && Math.abs(angleDiff(an.way, to)) > Math.PI / 2) an.stuck += AI.steer;
     }
     const stuck = an.stuck;
     go(sim, a, an, f.trot);
@@ -410,6 +424,7 @@ export function stepAnimals(sim: Sim): void {
     const a = getArea(an.area);
     an.t += DT;
     an.angry = Math.max(0, an.angry - DT);
+    an.spares = Math.max(0, an.spares - DT);
     heed(sim, an, def);
     MODES[an.mode](sim, an, def, a);
     giveWay(sim, a, an, def);
@@ -420,7 +435,7 @@ export function stepAnimals(sim: Sim): void {
 function calm(an: Animal): void {
   stand(an);
   an.from = null;
-  an.angry = an.nerve = 0;
+  an.angry = an.spares = an.nerve = 0;
   enter(an, 'feed');
 }
 

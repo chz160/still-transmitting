@@ -141,7 +141,7 @@ async function hold(page: Page, draw = true): Promise<void> {
       const at = window.spot(right, up);
       const an: Animal = {
         id: 950, area: sim.area.id, ...at, prevX: at.x, prevY: at.y, facing: Math.atan2(y - at.y, x - at.x), vx: 0, vy: 0, kind, hp: 10, mode: 'feed', t: 0, until: 999, home: at,
-        from: null, fright: 'player', way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, struck: false, ...more,
+        from: null, fright: 'player', way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, spares: 0, struck: false, ...more,
       };
       sim.state.animals = [an];
       e.setSim(sim);

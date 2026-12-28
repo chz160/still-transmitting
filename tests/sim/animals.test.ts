@@ -260,6 +260,71 @@ describe('what they notice', () => {
     expect(Math.hypot(deer.x - k.x, deer.y - k.y)).toBeGreaterThan(ANIMALS.deer.fears);
   });
 
+  it('one of the Kept that they only stare at does not make them blind to the player', () => {
+    // From the review: with a Watcher about, one could walk up to any of them and touch it.
+    const walkUp = (kind: AnimalKind, seed: number, keptAt: number | null, tilt: number) => {
+      const sim = field(seed);
+      const p = sim.state.player;
+      const an = put(sim, kind, 8, 0, Math.PI);
+      const k = keptAt === null ? null : spawnKept(sim, 'watcher', an.x, an.y + keptAt);
+      const t = until(sim, 8, (s) => heard(s, 'animalBolt').length + heard(s, 'animalWindup').length > 0 || away(s, an) < 1.2, () => {
+        if (k) Object.assign(k, { x: an.x, y: an.y + keptAt!, vx: 0, vy: 0, mode: 'recover', t: 0, until: 99 });
+        return { move: { x: ((an.x - p.x) / away(sim, an)) * tilt, y: ((an.y - p.y) / away(sim, an)) * tilt } };
+      });
+      expect(t).toBeGreaterThan(0);
+      return { d: away(sim, an), event: sim.events.find((e) => e.type === 'animalBolt' || e.type === 'animalWindup') };
+    };
+    for (const kind of ANIMAL_KINDS) {
+      const { fears, stares, bolt } = ANIMALS[kind];
+      for (const tilt of [0.45, 0.8, 1]) {
+        const alone = walkUp(kind, 1, null, tilt);
+        for (const keptAt of [fears + 0.3, (fears + stares) / 2, stares - 0.3]) {
+          const { d, event } = walkUp(kind, 1, keptAt, tilt);
+          const what = `${kind}, a Kept at ${keptAt} m, stick at ${tilt}`;
+          expect(event, what).toMatchObject({ type: kind === 'boar' ? 'animalWindup' : 'animalBolt' });
+          // Not from the Kept, but from the player or the sound of their feet.
+          expect(event, what).not.toMatchObject({ why: 'kept' });
+          // It may be sooner than without the Kept, and never later.
+          expect(d, what).toBeGreaterThan(Math.min(alone.d, bolt || 5) - 0.3);
+        }
+      }
+    }
+  });
+
+  it('nor does a Watcher that keeps near the player by itself', () => {
+    for (const kind of ['hare', 'deer', 'boar'] as const) {
+      for (let seed = 1; seed <= 15; seed++) {
+        const sim = field(seed);
+        const p = sim.state.player;
+        sim.state.tick = 4500;
+        const an = put(sim, kind, 10, (seed % 5) - 2, Math.PI);
+        spawnKept(sim, 'watcher', p.x - 4 + (seed % 3) * 3, p.y + (seed % 2 ? 7 : -7));
+        until(sim, 12, (s) => heard(s, 'animalBolt').length + heard(s, 'animalWindup').length > 0 || away(s, an) < 1.3, () => {
+          p.hp = 100;
+          return { move: { x: ((an.x - p.x) / away(sim, an)) * 0.8, y: ((an.y - p.y) / away(sim, an)) * 0.8 } };
+        });
+        expect(away(sim, an), `${kind} in game ${seed}`).toBeGreaterThan(kind === 'hare' ? 2 : 3);
+      }
+    }
+  });
+
+  it('they stare at whichever is nearer, a Kept or the player', () => {
+    for (const [keptAt, playerAt, nearer] of [[12, 8, 'player'], [9.5, 9.9, 'kept']] as const) {
+      const sim = field();
+      const p = sim.state.player;
+      const deer = put(sim, 'deer', -playerAt, 0, Math.PI / 4);
+      const k = spawnKept(sim, 'watcher', deer.x, deer.y - keptAt);
+      // The player walks to and fro, so that it notices them all the time.
+      run(sim, 1, (s) => {
+        Object.assign(k, { x: deer.x, y: deer.y - keptAt, vx: 0, vy: 0, mode: 'recover', t: 0, until: 99 });
+        return { move: { x: 0, y: s.state.tick % 10 < 5 ? 0.8 : -0.8 } };
+      });
+      expect(deer).toMatchObject({ mode: 'alert', fright: nearer });
+      const at = nearer === 'player' ? p : k;
+      expect(Math.abs(angleDiff(deer.facing, Math.atan2(at.y - deer.y, at.x - deer.x)))).toBeLessThan(0.2);
+    }
+  });
+
   it('every kind runs from the Kept, also a boar', () => {
     for (const kind of ANIMAL_KINDS) {
       const sim = field();
@@ -295,6 +360,35 @@ describe('the boar', () => {
     expect(during(shot, 1, 'animalWindup')).toEqual([]);
     hurtAnimal(shot, far, 10, -1, 0);
     expect(during(shot, 3, 'animalCharge')).not.toEqual([]);
+  });
+
+  it('charges somebody who comes running as well, without running off first', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const sim = field(seed);
+      const boar = put(sim, 'boar', -9, (seed % 5) - 2, 0);
+      const p = sim.state.player;
+      const bolts: SimEvent[] = [];
+      const t = until(sim, 4, (s) => heard(s, 'animalWindup').length > 0, (s) => {
+        bolts.push(...heard(s, 'animalBolt'));
+        return { move: { x: (boar.x - p.x) / away(s, boar), y: (boar.y - p.y) / away(s, boar) } };
+      });
+      expect(t, `game ${seed}`).toBeGreaterThan(0);
+      expect(bolts).toEqual([]);
+    }
+  });
+
+  it('pants for as long as the design says after a hit, and after a miss', () => {
+    for (const dodge of [false, true]) {
+      const sim = field();
+      const boar = put(sim, 'boar', -4.5, 0, 0);
+      until(sim, 3, () => boar.mode === 'charge');
+      if (dodge) sim.state.player.y += 3;
+      const stops = during(sim, 1.2, 'animalStop');
+      expect(stops.map((e) => e.at)).toEqual([dodge ? null : 'player']);
+      expect(boar).toMatchObject({ mode: 'recover', until: f.recover });
+      expect(until(sim, 3, () => boar.mode !== 'recover') + boar.t).toBeLessThanOrEqual(f.recover + 0.05);
+    }
+    expect(f.recover).toBe(1.05);
   });
 
   it('winds up, runs in a straight line, hits once, and then stands there open', () => {
@@ -402,6 +496,96 @@ describe('the boar', () => {
     run(sim, f.angry / 2);
     expect(boar.angry).toBe(0);
     expect(heard(sim, 'animalWindup')).toEqual([]);
+  });
+
+  describe('gives up on somebody whom it sees and cannot get to', () => {
+    /** What it does in a minute while the player just stands there. */
+    const minute = (sim: Sim, boar: Animal) => {
+      let changes = 0;
+      let angry = 0;
+      let near = 0;
+      let was = boar.mode;
+      const p = sim.state.player;
+      run(sim, 60, () => {
+        Object.assign(p, { hp: 100, needs: { thirst: 100, warmth: 100, hunger: 100 } });
+        if (boar.mode !== was) changes++;
+        was = boar.mode;
+        if (boar.angry > 0) angry += 1 / 30;
+        if (away(sim, boar) < f.within) near += 1 / 30;
+        expect(heard(sim, 'animalWindup')).toEqual([]);
+        return {};
+      });
+      return { changes, angry, near };
+    };
+
+    it('up on a ledge', () => {
+      // From the review: it went back and forth between hunting and fleeing 198 times in a minute, on one spot.
+      const sim = newGame({ seed: 1, area: 'island', peaceful: true });
+      sim.state.tick = 4500;
+      standAt(sim, 179.5, 79.5);
+      const boar = Object.assign(spawnAnimal(sim, 'boar', 179.5, 82.5), { until: 999 });
+      expect(notices(sim, boar), 'it has a clear view').toBe(true);
+      expect(until(sim, 1, () => boar.angry > 0), 'it is provoked').toBeGreaterThanOrEqual(0);
+      const { changes, angry, near } = minute(sim, boar);
+      expect(changes).toBeLessThan(15);
+      expect(angry).toBeLessThan(3 * (f.seeks + 0.5));
+      expect(near).toBeLessThan(15);
+    });
+
+    it('behind things that one can see over', () => {
+      const sim = field();
+      for (let i = -2; i <= 2; i++) for (const [x, y] of [[i, -2], [i, 2], [-2, i], [2, i]] as const) tryRaise(sim, 'workbench', FIELD.x + x, FIELD.y + y);
+      expect(sim.paths.mayReach(sim.area, { x: FIELD.x - 4, y: FIELD.y + 0.5 }, sim.state.player, {}), 'the ring is closed').toBe(false);
+      const boar = put(sim, 'boar', -4.5);
+      expect(notices(sim, boar), 'it has a clear view').toBe(true);
+      expect(until(sim, 1, () => boar.angry > 0), 'it is provoked').toBeGreaterThanOrEqual(0);
+      const { changes, angry, near } = minute(sim, boar);
+      expect(changes).toBeLessThan(15);
+      expect(angry).toBeLessThan(3 * (f.seeks + 0.5));
+      expect(near).toBeLessThan(15);
+    });
+
+    it('but only until they come to where it can charge, or hurt it', () => {
+      const given = () => {
+        const sim = field();
+        for (let y = -2; y <= 2; y++) raise(sim, 'workbench', FIELD.x - 2, FIELD.y + y);
+        const boar = put(sim, 'boar', -4.5);
+        Object.assign(boar, { spares: f.spares });
+        run(sim, 2);
+        expect(boar.angry, 'it leaves them alone').toBe(0);
+        return { sim, boar };
+      };
+      const { sim, boar } = given();
+      Object.assign(sim.state.player, { x: boar.x, y: boar.y + 4 });
+      expect(during(sim, 1.5, 'animalWindup')).toHaveLength(1);
+      const hurt = given();
+      hurtAnimal(hurt.sim, hurt.boar, 1, 0, 0);
+      expect(hurt.boar.angry).toBe(f.angry);
+      // In the open it begins at once when somebody comes near, as if nothing had been.
+      expect(hurt.boar.mode).toBe('hunt');
+    });
+
+    it('and still finds its way round a few trunks', () => {
+      const sim = newGame({ seed: 1, area: 'island', peaceful: true });
+      const { area } = sim;
+      const p = sim.state.player;
+      const all = area.nodes.filter((n) => n.kind === 'pine' && regionAt(area, n.x, n.y) === 'pinewood').filter((n, i) => {
+        const free = (x: number) => sim.paths.open(area, Math.floor(x), Math.floor(n.y)) && !sim.nodeOn(area, Math.floor(n.y) * area.w + Math.floor(x));
+        return i % 7 === 0 && [-3, -2, -1, 1, 2, 3].every((d) => free(n.x + d));
+      }).slice(0, 30);
+      expect(all.length).toBeGreaterThan(20);
+      let got = 0;
+      for (const n of all) {
+        sim.state.animals = [];
+        sim.state.blowAt = 0;
+        standAt(sim, n.x - 2.5, n.y);
+        const boar = spawnAnimal(sim, 'boar', n.x + 2.5, n.y);
+        hurtAnimal(sim, boar, 1, 0, 0);
+        if (until(sim, 6, (s) => heard(s, 'animalWindup').length > 0) >= 0) got++;
+        p.hp = 100;
+      }
+      expect(got / all.length).toBeGreaterThan(0.8);
+    });
   });
 
   it('runs into a wall between it and the player, and pants for longer there', () => {

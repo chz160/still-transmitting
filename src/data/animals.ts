@@ -58,6 +58,9 @@ export interface Charge {
   trot: number;
   angry: number;
   givesUp: number;
+  /** Seconds that it looks for a way to somebody it cannot run straight at, and how long it leaves them alone when it has found none. */
+  seeks: number;
+  spares: number;
   /** Seconds that it stays angry after the pause that follows a hit, so that whoever runs away then gets away. */
   sated: number;
 }
@@ -86,7 +89,7 @@ export const ANIMALS: Record<AnimalKind, AnimalDef> = {
     name: 'Boar', hp: 60, radius: 0.42, walk: 0.9, run: 5.4, lame: 0.9,
     wary: { still: 5, quiet: 6, walk: 9, run: 11 }, nerve: 99, bolt: 0, fears: 7, stares: 11, safe: 14,
     drops: [{ item: 'hide', n: 2 }, { item: 'rawMeat', n: 3 }],
-    fights: { within: 5, damage: 16, windup: 0.8, aims: 0.4, speed: 9, from: 7, distance: 8.5, touch: 0.12, recover: 1.05, stunned: 1.8, trot: 5.2, angry: 12, givesUp: 16, sated: 0.5 },
+    fights: { within: 5, damage: 16, windup: 0.8, aims: 0.4, speed: 9, from: 7, distance: 8.5, touch: 0.12, recover: 1.05, stunned: 1.8, trot: 5.2, angry: 12, givesUp: 16, seeks: 2, spares: 20, sated: 0.5 },
   },
 };
 export const ANIMAL_KINDS = Object.keys(ANIMALS) as AnimalKind[];

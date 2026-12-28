@@ -6,7 +6,7 @@ import type { AreaId, GameState, Input, NodeChange, SimEvent, Structure } from '
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
 import { stepPlayer } from './systems/player.ts';
-import { stepAnimals } from './systems/animals.ts';
+import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
@@ -41,6 +41,7 @@ export class Sim {
     this.rng = new Rng(state.rng);
     this.base.refresh();
     this.paths.prepare(this.area);
+    prepareAnimals(this.area);
   }
 
   /** The area the player is in. Only this one is simulated. */

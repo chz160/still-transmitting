@@ -51,6 +51,7 @@ Controls for building (#14), the automated player (#16).
 ## To ask at the next playtest
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - The boar: did you see its charge coming, and was there time to dodge? Is it clear that the pause afterwards is the time to hit it?
+  Its charge misses whoever just keeps walking past at 3 or 4 m: too easy, or fair?
 - The new sounds, which nobody has listened to yet: nibbling, small feet that run off, the barking alarm, and the boar's grunt, snort and gallop. Can they be told from those of the Kept?
 - When deer or hares ran from something that was not you, did you take it as a warning? Are the marks with a paw clear: green for harmless, amber for take care?
 - Are Watchers in the Pinewood easy enough to notice by day?

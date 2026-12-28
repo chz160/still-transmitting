@@ -15,7 +15,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,6 +37,10 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     s.gone = [];
     if (!s.visits || s.player.area !== 'island') return;
     for (const [kind, n] of Object.entries({ crab: 14, hare: 8, deer: 6, boar: 4 })) for (let i = 0; i < n; i++) s.gone.push({ kind, back: s.tick });
+  },
+  // #26. How long a boar still leaves the player alone.
+  4: (s) => {
+    for (const an of s.animals) an.spares = 0;
   },
 };
 

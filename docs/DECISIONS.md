@@ -218,6 +218,8 @@ Small choices made without asking. Newest last.
 - **One dodge at a time.** A boar waits with its charge if a blow of the Kept lands at about the same moment. For a charge the Dodge button without a direction goes sideways, out of the line.
   It is lit only once the boar has chosen its line, because a dodge before that would be followed.
 - **A boar that hit somebody gives them time to get away.** Its next charge comes only if they stay near.
+- **A ledge or a ring of workbenches is safe from a boar, and a boar does not wait below.** It looks for a way for 2 s, then runs off for a while. Whoever climbs down in front of it is charged at once,
+  so standing up there does not tame it. Somebody who runs at a boar is charged like somebody who walks: within 5 m the sound of feet does not drive it off.
 - **A perfect archer can kill a boar unhurt** with three arrows in under three seconds. That is what a bow is for. With a club it takes dodging: in 12 seeded fights somebody who dodges lost 7 health on average, somebody who does not 48.
 - **Animals run past each other's borders** but only settle in their own region.
 - **Two new marks, both with a paw:** a small green one for animals that do no harm, the least urgent of all, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the

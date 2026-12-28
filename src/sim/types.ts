@@ -255,10 +255,12 @@ export interface Animal extends Body {
   steer: number;
   /** Seconds that something has kept it from moving. */
   stuck: number;
-  /** Seconds that it has stared at the player. */
+  /** Seconds that it has stared at the player, or gone after them without an open way to them. */
   nerve: number;
   /** Seconds that it goes on after the player. */
   angry: number;
+  /** Seconds that it still leaves the player alone after giving up on them, unless they hurt it or come to where it can charge. */
+  spares: number;
   /** A charge can hit only once, dodged or not. */
   struck: boolean;
 }

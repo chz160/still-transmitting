@@ -92,7 +92,7 @@ async function worstScene(page: Page, step = 2, region = -1) {
       const at = { x: p.x + Math.cos(a) * 3.6, y: p.y + Math.sin(a) * 3.6 };
       return {
         id: 700 + i, area: area.id, ...at, prevX: at.x, prevY: at.y, facing: a, vx: 0, vy: 0, kind, hp: 1, mode: 'flee', t: 0.3, until: 9, home: at, from: null, fright: 'kept', way: null, steer: 0, stuck: 0,
-        nerve: 0, angry: 0, struck: false,
+        nerve: 0, angry: 0, spares: 0, struck: false,
       };
     });
     // A base of sixty pieces after a raid: every kind in several states, all of it close enough to be drawn.
@@ -259,7 +259,7 @@ test('texture memory does not grow as the Kept and animals come and go', async (
       const { x, y } = sim.state.player;
       sim.state.animals = (['crab', 'hare', 'deer', 'boar'] as const).map((kind, i): Animal => ({
         id: 200 + n * 4 + i, area: model.area, x: x + i, y: y + 1, prevX: x + i, prevY: y + 1, facing: 0, vx: 0, vy: 0, kind, hp: 1, mode: 'feed', t: 0, until: 9, home: { x, y }, from: null, fright: 'player',
-        way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, struck: false,
+        way: null, steer: 0, stuck: 0, nerve: 0, angry: 0, spares: 0, struck: false,
       }));
       engine.render(1, 0.03, null);
     }

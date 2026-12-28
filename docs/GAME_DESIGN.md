@@ -268,9 +268,11 @@ within 5 m or hurt). Numbers in `src/data/animals.ts`:
   health, and then it limps, slower than the player runs. Snares catch hares without any of this.
 - **They run from the Kept** (a deer at 9 m, and stares at one from 14), and take others of their kind with them. This is a warning that the player can read: animals feed
   audibly and fall silent when something is there; those that run from a Kept give a barking alarm with an amber mark, those that run from the player only patter away.
+  While they only stare at a Kept they notice the player as at any other time, and look at whoever is nearer.
 - **The boar** stares at whoever comes near and grunts. Within 5 m, or once hurt, it stands still, lowers its head, scrapes and glows for 0.8 s with a snort and a red mark or a lit Dodge
   button. It turns with the player for the first half of that only, then runs 8.5 m in a straight line. After that it stands and pants for 1.05 s, 1.8 s if it ran into
-  something: that is the time to hit it (damage as for the Kept). It lets go of somebody who runs after a hit, gives up on whom it cannot reach, and never damages what is built.
+  something: that is the time to hit it (damage as for the Kept). It lets go of somebody who runs after a hit, and never damages what is built.
+  On whom it cannot reach (behind walls, up on a ledge) it gives up within about 2 s, runs off, and leaves them alone for 20 s, unless they hurt it or come to where it can charge at them.
 - **New ones** never come within 30 m of the player or 9 m of anything built, in water, or where they could not leave.
 
 **Weather:** clear 60%, rain 25%, fog 15%, lasting 90–240 s. The Fen has twice the fog. Rain puts out torches held in the open
