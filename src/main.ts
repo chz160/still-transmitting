@@ -12,7 +12,7 @@ import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
-import { sees } from './sim/systems/light.ts';
+import { seesPlace } from './sim/systems/structures.ts';
 import type { SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Hud, make } from './ui/hud.ts';
@@ -293,6 +293,8 @@ class Game {
     const a = this.clock.alpha;
     const x = k.prevX + (k.x - k.prevX) * a;
     const y = k.prevY + (k.y - k.prevY) * a;
+    // Nor over bare rock: the blow behind a cliff has got its mark.
+    if (this.engine.buried(x, y)) return this.hud.showFoe(null, 0);
     head.set(x, groundY(this.sim.area, x, y) + 2.15, y).project(this.engine.camera);
     this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / KEPT[k.type].hp);
   }
@@ -328,9 +330,9 @@ class Game {
     if ('mark' in cue && (('far' in cue && !own && b.dist > HEARING.far) || this.unseen(x, y, !own || b.dist > HEARING.own))) this.hud.cue(b.right, b.up, cue.mark);
   }
 
-  /** Whether somebody who stands there is outside the picture or, if that is asked, out of the player's sight or behind something in the picture. */
+  /** Whether what happens there is outside the picture or, if that is asked, out of the player's sight or behind something in the picture. */
   private unseen(x: number, y: number, hidden: boolean): boolean {
-    if (hidden && (!sees(this.sim, { x, y }) || this.engine.covered(x, y))) return true;
+    if (hidden && (!seesPlace(this.sim, { x, y }) || this.engine.covered(x, y))) return true;
     head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
     return Math.max(Math.abs(head.x), Math.abs(head.y)) > 0.96;
   }

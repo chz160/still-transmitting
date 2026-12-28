@@ -10,6 +10,7 @@ import type { AreaId, Kept, Stack, Structure, Turn } from '../types.ts';
 import { G, heightAt, type Area, type MapNode } from '../world/area.ts';
 import { spill } from './drops.ts';
 import { hurtKept } from './kept.ts';
+import { sees } from './light.ts';
 import { raining } from './needs.ts';
 
 /** The ground that a piece covers, in tiles. */
@@ -142,6 +143,25 @@ export class StructureMap {
     return x0 !== x1 && y0 !== y1 && this.tall(a, y0 * a.w + x1) && this.tall(a, y1 * a.w + x0);
   }
 }
+
+/**
+ * Whether the player sees what happens at a place, be it to somebody or to something built. Whatever is tall hides its own middle, so any side of
+ * it will do.
+ */
+export function seesPlace(sim: Sim, at: Point): boolean {
+  const a = sim.area;
+  const tile = Math.floor(at.y) * a.w + Math.floor(at.x);
+  if (!sim.base.tall(a, tile)) return sees(sim, at);
+  const { x0, y0, x1, y1 } = coveredBy(sim.base.at(a, tile)!);
+  const p = sim.state.player;
+  const beside = p.x < x0 ? x0 - SKIN : p.x > x1 ? x1 + SKIN : null;
+  const before = p.y < y0 ? y0 - SKIN : p.y > y1 ? y1 + SKIN : null;
+  for (let x = x0; before !== null && x < x1; x++) if (sees(sim, { x: x + 0.5, y: before })) return true;
+  for (let y = y0; beside !== null && y < y1; y++) if (sees(sim, { x: beside, y: y + 0.5 })) return true;
+  return false;
+}
+/** Just outside the side of a piece, in metres. */
+const SKIN = 0.05;
 
 export const pieceById = (sim: Sim, id: number): Structure | null => sim.state.structures.find((s) => s.id === id) ?? null;
 

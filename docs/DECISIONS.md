@@ -115,8 +115,10 @@ Small choices made without asking. Newest last.
 - **Feeding a fire, hanging up meat, opening a box and finishing off a Kept need a press of their own.** A thumb held down for chopping or building would otherwise throw
   the wood into the nearest fire. Holding on after such a press adds more. A press on nothing, or one that was refused for lack of wood, counts as spent too, so
   walking up with the thumb down does nothing. A press in the middle of a stroke, a dodge or a meal is for what the button shows at that moment. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
-- **Traps and blows against buildings are marked at the edge of the screen** like the calls of the Kept, as far as they can be heard: beyond 5 m, or nearer if it is too
-  dark to see there. What others do, blows and traps alike, shakes the picture and the phone only within 8 m. What the player hits is always felt.
+- **Traps and blows against buildings are marked at the edge of the screen** like the calls of the Kept, as far as they can be heard: beyond 5 m, or nearer if the
+  place cannot be seen. What others do, blows and traps alike, shakes the picture and the phone only within 8 m. What the player hits is always felt.
+- **Splinters and the jolt of a piece that is hit show only if a side of it can be seen.** Otherwise they would give away in the dark where the Breaker stands, more
+  exactly than the mark does. Its slam on the ground is still felt within 8 m, seen or not.
 - **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
   trap also does not count as the player's doing: it does not turn a Breaker on them or tell a Hollow where they are.
 - **Building can be heard.** Hammering carries 8 m, a trap 10, a blow against a wall 14 and one that breaks 20 (`data/noise.ts`). Hollows go there, and attention
@@ -129,6 +131,8 @@ Small choices made without asking. Newest last.
 - **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.
 - **Someone is hidden only if both shoulders and the middle are covered, and sight is mutual.** So a thin trunk far off hides nobody, and no Kept can
   strike from where it cannot be seen. At its post by day a Watcher is in sight 97% of the time (six seeded runs of 50 s, `tests/sim/sight.test.ts`).
+- **Eyes go where arrows go in a base.** Walls, gates and shelters hide whoever is behind them, by day and close by too. One sees and shoots over everything
+  else: campfires, boxes, workbenches, racks, collectors, standing torches and traps. Unfinished pieces and open gates hide nobody.
 - **What the player gets instead of a hidden Kept:** while it moves, a tread or leaves about every 3 seconds, and the plant that it goes through
   sways; while it stands, a murmur of static every 7. The 0.6 s silhouette is kept for the two moments that decide a night: a Kept that has made up its
   mind, and a call for others. It shows only where the dark or fog hides the Kept, never through a tree.
@@ -138,5 +142,7 @@ Small choices made without asking. Newest last.
   figure if messages fill the top. They always point the right way.
 - **A tree between the camera and a Kept does not hide it, but its sounds are marked.** The player still sees it: it can be aimed at, and trees open while
   it strikes and for 4 s after it was hit, so that its health bar has a body under it. They stay closed for one that only comes near, which would
-  otherwise be announced by the trees themselves; its charge gets the red mark.
+  otherwise be announced by the trees themselves; its charge gets the red mark. Walls and slopes count the same, but on level ground a wall does not
+  cover anyone from the camera, because about half of the body still shows above it.
+- **No health bar over bare rock.** Trees and walls open in front of a Kept that was hit, the ground does not. Behind a slope the blow gets its mark instead.
 - **The picture bridges 0.3 s behind a trunk, but nothing in the dark.** A trunk's edge comes and goes with each step. The end of the light does not.

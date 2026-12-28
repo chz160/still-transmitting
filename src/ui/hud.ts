@@ -205,7 +205,10 @@ export class Hud {
     const p = sim.state.player;
     const raised = sim.state.kept.some((k) => k.area === p.area && k.mode === 'strike' && !k.prey && Math.hypot(k.x - p.x, k.y - p.y) < DODGE.threatRange && sees(sim, k));
     const ready = canDodge(p);
-    this.dodge.classList.toggle('now', raised && ready);
+    const lit = raised && ready;
+    // A lit button is larger.
+    if (lit !== this.dodge.classList.contains('now')) this.marks.stale = true;
+    this.dodge.classList.toggle('now', lit);
     this.dodge.classList.toggle('off', !ready);
     this.main.classList.toggle('now', target?.verb === 'attack' && target.foe.mode === 'recover');
   }

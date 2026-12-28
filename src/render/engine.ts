@@ -7,6 +7,7 @@ import { GUTTER, LIGHTS } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
+import { seesPlace } from '../sim/systems/structures.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -310,14 +311,16 @@ export class Engine {
           break;
         case 'pieceGone':
           this.dirty = true;
-          this.chips(e.x, y(e.x, e.y) + 0.6, e.y, CHIPS, e.broken ? 30 : 12);
+          if (seesPlace(this.sim!, e)) this.chips(e.x, y(e.x, e.y) + 0.6, e.y, CHIPS, e.broken ? 30 : 12);
           break;
         case 'pieceHit':
+          // In the dark it is only heard. The slam on the ground that comes with it can still be felt.
+          if (!seesPlace(this.sim!, e)) break;
           this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, CHIPS, 9);
           this.nudge(e.dx, e.dy, 0.1 * this.felt(e.x, e.y));
           break;
         case 'sprung':
-          this.chips(e.x, y(e.x, e.y) + 0.3, e.y, CHIPS, 10);
+          if (seesPlace(this.sim!, e)) this.chips(e.x, y(e.x, e.y) + 0.3, e.y, CHIPS, 10);
           break;
         case 'keptHit': {
           // A trap can hit one in the same frame in which it arrives, before it has a figure.
@@ -363,12 +366,19 @@ export class Engine {
   }
 
   /**
-   * Whether a tree or a slope covers somebody who stands there on the screen, although the player may have a clear view of them. The camera
+   * Whether a tree, a slope or something built covers somebody who stands there on the screen, although the player may have a clear view of them. The camera
    * looks from another side than the player.
    */
   covered(x: number, y: number): boolean {
     const { area } = this.sim!;
-    return coveredFromCamera(area, this.props.tall(x, y, COVER_REACH), x, y, groundY(area, x, y), this.cameraYaw);
+    const things = [...this.props.tall(x, y, COVER_REACH), ...this.structures.tall(x, y, COVER_REACH)];
+    return coveredFromCamera(area, things, x, y, groundY(area, x, y), this.cameraYaw);
+  }
+
+  /** Whether the ground covers somebody who stands there on the screen. Unlike everything else it does not open in front of one that was hit. */
+  buried(x: number, y: number): boolean {
+    const { area } = this.sim!;
+    return coveredFromCamera(area, [], x, y, groundY(area, x, y), this.cameraYaw);
   }
 
   /** The dark shape of one that only the dark hides. Behind a tree there is nothing to see of it. */

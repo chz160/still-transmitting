@@ -3,6 +3,7 @@ import { SIGHT } from '../../src/data/cues.ts';
 import { DAY_SIGHT } from '../../src/data/light.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import { NODES } from '../../src/data/nodes.ts';
+import { STRUCTURE_IDS, STRUCTURES } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { lineClear } from '../../src/sim/path.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -11,7 +12,9 @@ import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { canHit } from '../../src/sim/systems/keptMove.ts';
 import { inSight, sees } from '../../src/sim/systems/light.ts';
+import { hurtStructure, seesPlace } from '../../src/sim/systems/structures.ts';
 import { G } from '../../src/sim/world/area.ts';
+import { bare, camp, FIELD, fill, mark, raise } from '../helpers/build.ts';
 import { until } from '../helpers/inputs.ts';
 
 const NOON = 190;
@@ -159,6 +162,128 @@ describe('what the player sees of others', () => {
     expect([sees(sim, { x, y: y - 10.9 }), sees(sim, { x, y: y - 11.1 })]).toEqual([true, false]);
     sim.state.tick = (MIDNIGHT - 40) * 30;
     expect([sees(sim, { x, y: y - 3.9 }), sees(sim, { x, y: y - 4.1 })]).toEqual([true, false]);
+  });
+});
+
+describe('what is built', () => {
+  /** Level ground with nothing on it, by day. The pieces of these tests stand on `x`, `y`. */
+  const field = (seconds = NOON) => bare(at(seconds));
+  const { x, y } = FIELD;
+
+  it.each(STRUCTURE_IDS)('%s: the player sees a Kept behind it exactly if an arrow would get there', (kind) => {
+    const sim = field();
+    const s = raise(sim, kind, x, y);
+    const [w, d] = STRUCTURES[kind].size;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const from = (far: number) => ({ x: x + w / 2 + dx * (w / 2 + far), y: y + d / 2 + dy * (d / 2 + far) });
+      const p = from(-w - 1.2);
+      stand(sim, p.x, p.y);
+      const k = spawnKept(sim, 'watcher', from(1).x, from(1).y);
+      expect(sees(sim, k), `toward ${dx}, ${dy}`).toBe(!STRUCTURES[kind].tall);
+      sim.state.arrows.push({ id: sim.id(), area: 'test', x: p.x, y: p.y, prevX: p.x, prevY: p.y, vx: dx * 18, vy: dy * 18, left: 0.4, damage: 5 });
+      const hp = k.hp;
+      until(sim, 0.4, () => {
+        Object.assign(k, from(1));
+        return false;
+      });
+      expect(k.hp < hp, `arrow toward ${dx}, ${dy}`).toBe(!STRUCTURES[kind].tall);
+      sim.state.kept.length = 0;
+      expect(sim.state.structures).toContain(s);
+    }
+  });
+
+  it('hides nobody before it is finished or after it is broken, nor a gate that stands open', () => {
+    const sim = field();
+    stand(sim, x - 1.5, y + 0.5);
+    const k = { x: x + 2, y: y + 0.5 };
+    const wall = mark(sim, 'wall', x, y);
+    expect(sees(sim, k)).toBe(true);
+    fill(sim, wall);
+    expect(sees(sim, k)).toBe(false);
+    hurtStructure(sim, wall, 999);
+    expect(sees(sim, k)).toBe(true);
+    raise(sim, 'gate', x, y);
+    expect(sees(sim, k)).toBe(false);
+    stand(sim, x + 0.2, y + 0.5);
+    expect(sees(sim, k)).toBe(true);
+  });
+
+  it('is closed where two walls touch only at a corner', () => {
+    const sim = field();
+    raise(sim, 'wall', x, y);
+    raise(sim, 'stoneWall', x + 1, y + 1);
+    for (let i = -4; i <= 4; i++) {
+      const off = i * 0.05;
+      stand(sim, x + 2 + off, y + off);
+      expect(sees(sim, { x: x + off, y: y + 2 + off }), `${off} m aside`).toBe(false);
+      // Along the other diagonal the walls themselves are in the way.
+      stand(sim, x - 0.7 + off, y - 0.7);
+      expect(sees(sim, { x: x + 2.7, y: y + 2.7 + off })).toBe(false);
+    }
+  });
+
+  it('gives light to see by for as long as it burns, but not through a wall', () => {
+    const sim = field(MIDNIGHT);
+    stand(sim, x - 7, y + 0.5);
+    const k = { x: x + 1.5, y: y + 0.5 };
+    expect(sees(sim, k)).toBe(false);
+    raise(sim, 'campfire', x, y);
+    expect(sees(sim, k)).toBe(true);
+    const wall = raise(sim, 'wall', x - 2, y);
+    expect(sees(sim, k)).toBe(false);
+    hurtStructure(sim, wall, 999);
+    expect(sees(sim, k)).toBe(true);
+    sim.state.structures[0]!.burns = sim.state.tick;
+    sim.base.refresh();
+    expect(sees(sim, k)).toBe(false);
+  });
+
+  it('can itself be seen from every side that light and an open view reach', () => {
+    const sim = field();
+    for (let i = -2; i <= 2; i++) raise(sim, 'wall', x, y + i);
+    const wall = { x: x + 0.5, y: y + 0.5 };
+    // Its middle is inside it, where nobody could be seen.
+    for (const px of [x - 3, x + 4]) {
+      stand(sim, px, y + 0.5);
+      expect([sees(sim, wall), seesPlace(sim, wall)]).toEqual([false, true]);
+    }
+    // From the end of the row only the last one shows.
+    stand(sim, x + 0.5, y + 6);
+    expect([0, 2].map((i) => seesPlace(sim, { x: wall.x, y: wall.y + i }))).toEqual([false, true]);
+    // Behind another wall, and in the dark.
+    stand(sim, x + 4, y + 0.5);
+    for (let i = -1; i <= 1; i++) raise(sim, 'wall', x + 2, y + i);
+    expect(seesPlace(sim, wall)).toBe(false);
+    sim.state.tick = (MIDNIGHT - 40) * 30;
+    stand(sim, x - 5, y + 0.5);
+    expect(seesPlace(sim, wall)).toBe(false);
+    raise(sim, 'campfire', x - 2, y);
+    expect(seesPlace(sim, wall)).toBe(true);
+    // A low piece is like open ground.
+    expect(seesPlace(sim, { x: x - 1.5, y: y + 0.5 })).toBe(true);
+  });
+
+  it('keeps sight mutual: nobody in or around a base strikes from where they cannot be seen', () => {
+    const sim = field();
+    const a = sim.area;
+    camp(sim, 23, 14);
+    const r = Rng.seeded(11);
+    const free = (at: { x: number; y: number }) => !sim.base.blocks(a, Math.floor(at.y) * a.w + Math.floor(at.x), 'kept');
+    let hidden = 0;
+    let blows = 0;
+    for (let i = 0; i < 20_000; i++) {
+      const p = { x: r.range(14, 32), y: r.range(5, 23) };
+      const [turn, d] = [r.range(0, 6.28), r.range(0.6, 3.9)];
+      const k = { x: p.x + Math.cos(turn) * d, y: p.y + Math.sin(turn) * d };
+      if (!free(p) || !free(k)) continue;
+      stand(sim, p.x, p.y);
+      const seen = sees(sim, k);
+      if (!seen) hidden++;
+      if (canHit(sim, a, k, p)) blows++;
+      if (canHit(sim, a, k, p) || lineClear(sim, a, k, p, 'sight')) expect(seen, `${p.x}, ${p.y} from ${k.x}, ${k.y}`).toBe(true);
+    }
+    expect(blows).toBeGreaterThan(2000);
+    expect(hidden).toBeGreaterThan(1000);
   });
 });
 

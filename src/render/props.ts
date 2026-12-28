@@ -3,7 +3,7 @@ import { NODES, type Harvest, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
-import type { Standing } from './cover.ts';
+import { outlineOf, type Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
@@ -357,7 +357,7 @@ export class PropsView {
   animate(dt: number, landed: (x: number, y: number, z: number, dx: number, dz: number) => void): void {
     // Building a model takes a few milliseconds, so the ones not yet seen are made ahead of time, one a frame.
     const next = this.toWarm.pop();
-    if (next) propGeometry(...next);
+    if (next) outlineOf(propGeometry(...next));
     for (const [tile, s] of this.shakes) {
       s.t += dt;
       const it = this.byTile.get(tile);
