@@ -29,12 +29,37 @@ export interface KeptDef {
   steady?: true;
   /** Sees nothing and has no group. It goes by what it hears. */
   blind?: true;
+  /** A second kind of blow, with a wind-up of its own. */
+  sweep?: Sweep;
+}
+
+/**
+ * A blow all round, at the height of the hips. While it winds up, the Kept strides along with the player's feet, so stepping aside or back is no
+ * answer. A dodge is: the Kept loses them then, and stays where it is.
+ */
+export interface Sweep {
+  /** Part of its blows that are one. */
+  chance: number;
+  /** Seconds until it lands. Never below 0.45. */
+  windup: number;
+  /** How fast it goes along, in m/s. */
+  stride: number;
+  /** As near as it comes, from middle to middle: farther than for its other blow, or it would stand in front of the player with its whole back. */
+  apart: number;
+  /** How far it reaches, on every side. Less than a dodge carries, or an early one would be punished. */
+  reach: number;
+  /** Seconds that it is open afterwards. */
+  recover: number;
+  /** Never against somebody who could not dodge it: with less stamina than this, or with this many seconds to go until the next dodge. */
+  stamina: number;
+  ready: number;
 }
 
 export const KEPT: Record<KeptType, KeptDef> = {
   watcher: { name: 'Watcher', hp: 45, damage: 9, speed: 5.0, radius: 0.32, reach: 1.45, windup: 0.55, leap: 1.1, recover: 0.95, knock: 0.7, evade: 0.85 },
   caller: { name: 'Caller', hp: 35, damage: 6, speed: 4.4, radius: 0.32, reach: 1.35, windup: 0.55, leap: 0.8, recover: 1, knock: 0.8, evade: 0.5, leads: true, calls: 2 },
-  breaker: { name: 'Breaker', hp: 130, damage: 22, speed: 3.2, radius: 0.48, reach: 1.9, windup: 0.85, leap: 0.5, recover: 1.3, knock: 0.2, evade: 0, leads: true, wrecks: true, steady: true },
+  breaker: { name: 'Breaker', hp: 130, damage: 22, speed: 3.2, radius: 0.48, reach: 1.9, windup: 0.85, leap: 0.5, recover: 1.3, knock: 0.2, evade: 0, leads: true, wrecks: true, steady: true,
+    sweep: { chance: 0.45, windup: 0.95, stride: 5, apart: 1.35, reach: 2.2, recover: 1.6, stamina: 10, ready: 0.3 } },
   hollow: { name: 'Hollow', hp: 55, damage: 14, speed: 4.8, radius: 0.34, reach: 1.4, windup: 0.5, leap: 1.2, recover: 0.9, knock: 0.6, evade: 0.2, blind: true },
   warden: { name: 'The Warden', hp: 420, damage: 24, speed: 3.8, radius: 0.8, reach: 2.6, windup: 0.8, leap: 1, recover: 1.2, knock: 0, evade: 0 },
 };

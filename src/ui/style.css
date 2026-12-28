@@ -194,6 +194,22 @@ svg {
   color: #24190a;
   transform: scale(1.12);
 }
+/* A ring that closes in on it, twice in the time that such a blow takes. It stays inside the space that no other button is in. */
+.btn.dodge.must::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  pointer-events: none;
+  animation: closein 0.45s linear infinite;
+}
+@keyframes closein {
+  from {
+    scale: 1.3;
+    opacity: 0;
+  }
+}
 .btn.main.now {
   background: var(--bad);
   border-color: #fff;
@@ -1595,8 +1611,8 @@ button.tile {
 .go.down {
   filter: brightness(1.2);
 }
-/* Pressed, and waiting for the game to be ready. */
-.page .go.busy {
+/* Pressed, and waiting for the game to be ready. It keeps its width, so the words need all of it, whatever the rules for small phones say. */
+.page .go.go.go.busy {
   padding: 0;
   opacity: 0.75;
 }
@@ -1811,6 +1827,7 @@ button.tile {
     animation-duration: 0s;
     animation-iteration-count: 1;
   }
+  .btn.dodge.must::after,
   .need,
   .need svg {
     animation: none !important;

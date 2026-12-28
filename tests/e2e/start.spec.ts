@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { expect as strict, test, type Page } from '@playwright/test';
+import { expect as strict, test, type Locator, type Page } from '@playwright/test';
 import { ANIMAL_KINDS } from '../../src/data/animals.ts';
 import { KEPT, type KeptType } from '../../src/data/enemies.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
@@ -60,6 +60,14 @@ const NO_FULLSCREEN = () => {
 };
 const PLAYED = () => localStorage.setItem('still-transmitting/test/open', '1');
 
+const offCentre = (b: Locator) =>
+  b.evaluate((e) => {
+    const words = document.createRange();
+    words.selectNodeContents(e);
+    const [w, r] = [words.getBoundingClientRect(), e.getBoundingClientRect()];
+    return Math.abs(w.left + w.right - r.left - r.right) / 2;
+  });
+
 test.describe('the title is there before the game', () => {
   const looks: [string, (() => void) | null, { width: number; height: number }][] = [
     ['somebody new', null, { width: 915, height: 412 }],
@@ -107,6 +115,7 @@ test.describe('the title is there before the game', () => {
     await expect(button(page, 'Starting…')).toBeVisible();
     // Nothing jumps, and the word fits.
     expect(await button(page, 'Starting…').boundingBox()).toEqual(play);
+    expect(await offCentre(button(page, 'Starting…')), 'px that the words are off the middle').toBeLessThan(1);
     expect(await button(page, 'Load a backup').boundingBox()).toEqual(load);
     expect(await pageProblems(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('pressed.png') });
@@ -123,6 +132,7 @@ test.describe('the title is there before the game', () => {
     await button(page, 'Play').tap();
     await expect(button(page, 'Wait…')).toBeVisible();
     expect(await button(page, 'Wait…').boundingBox()).toEqual(play);
+    expect(await offCentre(button(page, 'Wait…')), 'px that the words are off the middle').toBeLessThan(1);
     expect(await pageProblems(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('pressed.png') });
 

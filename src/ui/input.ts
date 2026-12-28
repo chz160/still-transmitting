@@ -7,6 +7,8 @@ export { onTap } from './tap.ts';
 const STICK_RADIUS = 50;
 /** The camera looks down at a slant, so a metre of ground is drawn this much shorter up the screen than across it (engine ELEVATION). */
 const SQUASH = Math.sin(0.66);
+/** From this many times as wide as high on, the picture counts as wide. The narrowest phone has 2.05. */
+const WIDE = 2;
 type HoldButton = 'action' | 'dodge' | 'quick' | 'place';
 
 /**
@@ -204,6 +206,7 @@ export class Controls {
       dodge: on('dodge'),
       quick: on('quick'),
       commands: this.commands,
+      ...(window.innerWidth >= WIDE * window.innerHeight && { view: yaw }),
     };
     this.commands = [];
     this.pressed.clear();

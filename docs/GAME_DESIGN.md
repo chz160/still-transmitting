@@ -86,7 +86,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 |---|---|---|---|---|---|
 | Watcher | surveyors in ponchos | 45 | 9 | 5.0 | Watches, scouts, flanks, feints |
 | Caller | radio operator, headset | 35 | 6 | 4.4 | Calls others, drags wounded away |
-| Breaker | engineer in a harness | 130 | 22 | 3.2 | Goes for structures, slow heavy swing |
+| Breaker | engineer in a harness | 130 | 22 | 3.2 | Goes for structures, slow heavy swing, and a sweep that has to be dodged |
 | Hollow | sleepers grown into the caves | 55 | 14 | 4.8 | Blind; hunts by noise only, caves only |
 | **The Warden** (final) | Tobias Renn, Vale's second | 420 | 24 | 3.8 | 3 phases, see section 11 |
 
@@ -94,8 +94,10 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
 
 ### Behaviour
 
-- **Watch:** stand 7–9 m away, near the edge of the picture, beside trees rather than behind them. Hold still while looked at. Follow when the
+- **Watch:** stand 7–9 m away, by day up to 10 m to the left or right in the picture, near the edge of it, beside trees rather than behind them, and
+  where neither hand's controls cover them. Hold still while looked at, but step out from under a control. Follow when the
   player walks off. Retreat when the player gets within 6 m. Leave for good if chased for more than 6 s.
+  They make up their mind after 14 to 26 s, more slowly while stared at. By day in the watch stage it takes twice as long; from the scout stage on, and in the dark, it does not.
 - **Fight:** at most 2 attack at once; the rest circle at 4–6 m and try to get behind the player. 35% of charges are
   fakes that stop 2.5 m short. After landing a hit they back off. One that cannot reach the player comes as near as it can and keeps moving.
 - **The exchange:** a raised arm always means a blow; fakes never raise it. Its last moment is a lunge of about a metre, so
@@ -103,7 +105,12 @@ Every attack has a visible wind-up of at least 0.45 s with a sound and pose.
   a miss it is open for about a second, and hits then count ×1.5. The same goes for a player hit in the middle of a swing: ×1.5 and
   the swing is lost. A Watcher steps back from most swings that it sees coming and charges into the gap. After any hit it
   breaks away, so nobody can be stunned over and over.
-- **Wounded:** under 30% health a Kept falls back. If downed (0 health, 60% chance if an ally is within 12 m) it lies
+- **The sweep:** nearly half of a Breaker's blows at the player go all round, at the height of the hips. For 0.95 s it bends low with its tool drawn back to one side, glows yellow instead of
+  red, and strides along with the player's feet. Walking or running aside or back does not get away from it. A dodge does, begun at any moment and in any direction: then it loses them and stays where it is. It is
+  open for longer afterwards. It never comes from a wounded Breaker, at a structure, or at somebody who has no breath to dodge or has only just done so. All other blows can be side-stepped.
+- **A blow of the player** stays with the one that it was begun for. If they go down before it lands, it does not finish them, nor anybody who lies beside them.
+- **Wounded:** under 30% health a Kept falls back. It limps, at 65% of its speed, which is slower than the player walks. Whoever goes after it at once catches it;
+  whoever hesitates for four seconds may lose it, and whoever stays has lost it after about five. One that leaves for any other reason runs as fast as ever. If downed (0 health, 60% chance if an ally is within 12 m) it lies
   for 10 s; an ally tries to drag it away. Being dragged off costs the player no attention; finishing one does.
 - **Flee:** the group's nerve breaks when half are down or the leader (Caller, Breaker) is down.
 - **Light:** they hesitate at the edge of a fire's light and do not stand in it unless raiding.

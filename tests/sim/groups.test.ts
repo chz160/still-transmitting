@@ -66,7 +66,7 @@ describe('a group', () => {
       for (let i = 0; i < 30 * 40; i++) {
         p.hp = 100;
         run(sim, 1 / 30);
-        most = Math.max(most, foes.filter((k) => k.mode === 'charge' || k.mode === 'strike').length);
+        most = Math.max(most, foes.filter((k) => k.mode === 'charge' || k.mode === 'strike' || k.mode === 'sweep').length);
         for (const e of sim.events) {
           if (e.type === 'keptCharge') {
             charges++;
@@ -352,7 +352,10 @@ describe('the Breaker', () => {
     const strike = (move: Partial<Input>, after = 0.3) => {
       const { sim, p, foes } = meet(1, [['breaker', 0, -2]]);
       Object.assign(foes[0]!, { mode: 'charge', until: 5, next: 'charge' });
+      // Somebody who could not roll never gets the blow that has to be dodged, only this one.
+      p.dodgeCd = 9;
       until(sim, 3, (s) => s.events.some((e) => e.type === 'keptWindup'));
+      expect(foes[0]!.mode).toBe('strike');
       const seconds = until(sim, 3, (s) => s.events.some((e) => e.type === 'keptStrike'), () => (foes[0]!.t > after ? move : {}));
       return { seconds, lost: 100 - p.hp };
     };
