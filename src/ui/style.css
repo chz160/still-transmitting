@@ -232,6 +232,116 @@ svg {
   right: calc(34px * var(--button));
   bottom: calc(118px * var(--button));
 }
+/* Placing: three buttons in the places of dodge, the quick item and the bag */
+.pad[data-placing=''] :is(.place, .turn-piece, .cancel),
+.pad:not([data-placing]) :is(.place, .turn-piece, .cancel),
+.pad:is([data-placing='plan'], [data-placing='clear']) :is(.dodge, .quick, .bag),
+.pad[data-placing='clear'] .turn-piece {
+  display: none;
+}
+/* They are not mistaken for the ones that they replace. */
+.pad :is(.place, .turn-piece, .cancel) {
+  border-radius: 20px;
+}
+/* Only the picture: marks at the edge make room for the button as large as it is going to be. */
+.pad :is(.place, .turn-piece, .cancel) > svg {
+  animation: pop 0.16s ease-out;
+}
+.btn.place {
+  right: calc(120px * var(--button));
+  bottom: 0;
+  width: calc(72px * var(--button));
+  height: calc(72px * var(--button));
+  border-color: #fff;
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+.btn.place u {
+  display: none;
+}
+/* Nothing can be placed here. */
+.btn.place.off {
+  background: var(--panel);
+  border: 2px dashed var(--line);
+  color: #ffffff80;
+}
+.btn.place.off:not(.done) u {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  display: block;
+  width: 24px;
+  height: 24px;
+  color: var(--bad);
+}
+.btn.place.off u svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 3.5;
+}
+/* Fills up while it is held for taking down. */
+.btn.place::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 20px;
+  background: linear-gradient(0deg, #fff3dc calc(var(--held, 0) * 100%), transparent 0);
+}
+.btn.place > svg {
+  position: relative;
+}
+[data-placing='clear'] .btn.place:not(.off).down {
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+.btn.turn-piece {
+  right: calc(110px * var(--button));
+  bottom: calc(80px * var(--button));
+}
+.btn.cancel {
+  right: calc(34px * var(--button));
+  bottom: calc(118px * var(--button));
+}
+/* A few words in the world, next to an outline or to what is being built */
+.tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 330px;
+  padding: 3px 10px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #0f191ce0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.tag svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.tag span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.tag .short {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tag.bad {
+  border: 2px dashed var(--bad);
+  color: #ffd3cb;
+}
+.tag.away {
+  border-color: var(--signal);
+}
+
 /* Condition, messages and corner buttons share one row, so that messages take the room that is left whatever the phone's font. */
 .top {
   position: absolute;
@@ -676,6 +786,7 @@ svg {
   /* The notch is deeper than the rounded corners, so the distance to the edge is one or the other and not both. */
   padding: max(10px, var(--st)) max(var(--edge), calc(var(--sr) + 4px)) max(10px, calc(var(--sb) + 2px)) max(var(--edge), calc(var(--sl) + 4px));
   background: #0c1518f0;
+  grid-template-rows: minmax(0, 1fr);
 }
 /* The panel stays under the thumb that presses the large button in play. */
 .lefty + .layer > .menu {
@@ -1074,6 +1185,154 @@ button.tile {
   margin: auto;
 }
 
+/* Blueprints: as wide as a thumb needs, two beside each other where there is room */
+.plans .scroll {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+}
+.row.plan {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 6px 6px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #1a282c;
+  text-align: left;
+  line-height: 21px;
+}
+.row.plan.ready {
+  background: #22343a;
+  border-color: #8fd69470;
+}
+.plan img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.row.plan > div:last-child {
+  gap: 1px 8px;
+}
+.row.plan b {
+  color: var(--ink);
+}
+.plan .size {
+  color: var(--dim);
+}
+.plan .needs-row {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.menu .plan p {
+  width: 100%;
+  line-height: 19px;
+}
+.needs-row .enough,
+.needs-row .short {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 24px;
+}
+.needs-row svg {
+  width: 22px;
+  height: 22px;
+}
+.needs-row.wrap {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+/* A storage box and the bag. They look different, because everything else about them is the same. */
+.menu.chest {
+  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr);
+}
+.hold {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  padding: 5px 6px 6px;
+  border-radius: 14px;
+  background: var(--panel-solid);
+}
+.hold.box {
+  background: repeating-linear-gradient(0deg, #3a2b1c 0 38px, #2a1f15 38px 40px);
+}
+.hold header {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+.hold header i {
+  display: block;
+  height: 24px;
+}
+.hold header img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.menu .hold h2 {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hold.full header b {
+  padding: 0 7px;
+  border-radius: 7px;
+  background: #f2dc9a;
+  color: #24190a;
+}
+.menu .hold p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.menu .hold p.said {
+  color: var(--good);
+  font-weight: 650;
+}
+.menu .hold p.why {
+  color: #ffc9bf;
+  font-weight: 650;
+}
+.hold .body {
+  margin-top: 4px;
+}
+.hold .tiles {
+  --tile: min(84px, calc((100cqw - (var(--across) - 1) * 4px) / var(--across)), calc((100cqh - (var(--rows) - 1) * 4px) / var(--rows)));
+  grid-template-columns: repeat(var(--across), var(--tile));
+  gap: 4px;
+}
+.hold.box button.tile {
+  background: #4d3a26;
+}
+.hold i.tile {
+  border: 2px dashed #ffffff24;
+}
+.rail [data-do='mend'] {
+  flex: 0 0 auto;
+  padding: 6px 0;
+  background: #f2dc9a;
+  color: #24190a;
+}
+.rail [data-do='mend'].off {
+  background: #ffffff12;
+  color: var(--ink);
+}
+.rail [data-do='mend'] span:not(:first-of-type) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rail [data-do='mend'] span svg {
+  width: 20px;
+  height: 20px;
+}
+
 /* The map: turned like the picture in the game, dark where nobody has been */
 .map {
   position: relative;
@@ -1286,7 +1545,7 @@ button.tile {
 }
 @media (prefers-reduced-motion: reduce) {
   .turn div,
-  .btn.main svg {
+  .pad .btn > svg {
     animation-duration: 0s;
     animation-iteration-count: 1;
   }

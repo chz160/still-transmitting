@@ -3,7 +3,7 @@ import { ITEM_IDS, ITEMS, WATER, type ItemId } from '../../src/data/items.ts';
 import { LIGHTS } from '../../src/data/light.ts';
 import { DODGE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
-import { add, count, fits, stow } from '../../src/sim/pack.ts';
+import { add, count, excessWithout, fits, stow } from '../../src/sim/pack.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { bestTool, pickTarget } from '../../src/sim/systems/context.ts';
 import { quickItem } from '../../src/sim/systems/player.ts';
@@ -199,6 +199,16 @@ describe('the bag', () => {
     expect(stow(p, 'satchel', 1)).toBe(0);
     expect(stow(p, 'wood', 1000)).toBe(1000 - 6 * 30);
     expect(p.pack).toHaveLength(20);
+  });
+
+  it('knows what would fall out without the satchel, unless there is another one', () => {
+    const full = Array.from({ length: 16 }, (): Stack => ({ item: 'stone', n: 30 }));
+    const satchel = one('satchel');
+    const p = peaceful(satchel, ...full).state.player;
+    expect([excessWithout(p, satchel), excessWithout(p, p.pack[1]!)]).toEqual([2, 0]);
+    expect(p.pack).toHaveLength(17);
+    p.pack.push(one('satchel'));
+    expect(excessWithout(p, satchel)).toBe(0);
   });
 
   it('nothing is swung that fell out of a bag that got smaller in the same moment', () => {

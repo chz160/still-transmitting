@@ -159,6 +159,9 @@ model shows 3 build stages. A ghost does not block movement; a finished piece do
 snares, which work by being stepped on. Damaged pieces show 3 damage states
 and can be repaired for materials in proportion. A piece can be taken down for 50% back.
 
+Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
+come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.
+
 **Where:** on dry ground within 3.5 m, and all of a piece on one level. Trails, planks over water and the floors inside landmarks will do. Not in water,
 on a landmark, or where something grows or lies: that has to be gathered first, and stays away for as long as the piece stands. Nothing may be built
 within 4 m of a cave mouth or a landing point, so whoever comes out there always has room. Any other way may be walled up, but never for good: all that is

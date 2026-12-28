@@ -1,11 +1,15 @@
 import { InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
+import { ELEVATION } from '../../src/render/direction.ts';
+import { structureGeometry } from '../../src/render/models/structures.ts';
 import type { View } from '../../src/render/props.ts';
 import { StructuresView } from '../../src/render/structures.ts';
 import { rangesOf } from '../../src/render/voxel.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { materials } from '../../src/sim/systems/build.ts';
+import { buildStage, damageState } from '../../src/sim/systems/structures.ts';
 import type { Structure, Turn } from '../../src/sim/types.ts';
 import { bare, FIELD, mark, raise, standAt } from '../helpers/build.ts';
 
@@ -55,6 +59,35 @@ function picture(kind: StructureKind, rot: Turn, change: (s: Structure) => void,
   return out;
 }
 
+/** How near to the camera the surface is at each point of a picture of the piece, seen as in the game. -10 where it is not. */
+function silhouette(g: BufferGeometry, yaw: number): number[] {
+  const N = 48;
+  const out = new Array<number>(N * N).fill(-10);
+  const p = g.getAttribute('position');
+  const look = new Matrix4().makeRotationX(ELEVATION).multiply(new Matrix4().makeRotationY(yaw));
+  const at = Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i).applyMatrix4(look));
+  const [from, to] = rangesOf(g).main;
+  const to2 = (v: Vector3) => [((v.x + 1.6) / 3.2) * N, ((v.y + 0.9) / 3.2) * N] as const;
+  for (let i = from; i < from + to; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => at[g.index!.array[i + k]!]!) as [Vector3, Vector3, Vector3];
+    const [[ax, ay], [bx, by], [cx, cy]] = [to2(a), to2(b), to2(c)];
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (area <= 1e-9) continue;
+    for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y < Math.min(N, Math.max(ay, by, cy)); y++) {
+      for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x < Math.min(N, Math.max(ax, bx, cx)); x++) {
+        const [px, py] = [x + 0.5, y + 0.5];
+        const u = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / area;
+        const v = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) / area;
+        const w = 1 - u - v;
+        if (u < 0 || v < 0 || w < 0) continue;
+        // v belongs to a, w to b and u to c.
+        out[y * N + x] = Math.max(out[y * N + x]!, a.z * v + b.z * w + c.z * u);
+      }
+    }
+  }
+  return out;
+}
+
 /** A quarter turn clockwise on the map: what looked south looks west. */
 const quarter = (of: string[]): string[] => of.map((c) => {
   const [x, y, z, nx, ny, nz] = c.split(',').map(Number) as [number, number, number, number, number, number];
@@ -78,6 +111,35 @@ describe('pieces in the picture', () => {
       }
       // A pole looks the same from everywhere, and a rack from behind. Everything else shows which way it was turned.
       if (name === 'whole') expect(new Set(turns.map((t) => t.join(' '))).size).toBe({ standingTorch: 1, dryingRack: 2 }[kind as string] ?? 4);
+    }
+  });
+
+  it.each(STRUCTURE_IDS)('%s looks different in each of its three build stages and three states of damage, from every side', (kind) => {
+    const n = materials(kind).length;
+    const some = (k: number) => materials(kind).slice(0, k).reduce<Structure['put']>((put, item) => ({ ...put, [item]: (put[item] ?? 0) + 1 }), {});
+    const built = (k: number) => (s: Structure) => void Object.assign(s, { done: false, solid: false, put: some(k) });
+    const hurt = (left: number) => (s: Structure) => void (s.hp = STRUCTURES[kind].hp * left);
+    // Only marked out, begun, nearly there and finished; then lightly, badly and almost broken.
+    const states = [built(0), built(1), built(n - 1), () => {}, hurt(0.75), hurt(0.45), hurt(0.1)];
+    const { sim } = field();
+    const s = raise(sim, kind, X, Y);
+    const seen = states.map((change) => {
+      Object.assign(s, { done: true, solid: true, hp: STRUCTURES[kind].hp });
+      change(s);
+      return structureGeometry({ kind, stage: buildStage(s), damage: damageState(s), open: false });
+    });
+    expect(new Set(seen).size).toBe(7);
+    // What of the piece shows against the ground behind it: by how much two states differ in the shape itself, not only in a colour.
+    for (const yaw of [0, 1, 2, 3]) {
+      const shapes = seen.map((g) => silhouette(g, (yaw * Math.PI) / 2 + Math.PI / 4));
+      for (let i = 1; i < shapes.length; i++) {
+        for (const j of i < 4 ? Array.from({ length: i }, (_, k) => k) : Array.from({ length: i - 3 }, (_, k) => k + 3)) {
+          const [a, b] = [shapes[i]!, shapes[j]!];
+          const differ = a.reduce((sum, v, k) => sum + (Math.abs(v - b[k]!) > 0.04 ? 1 : 0), 0);
+          const covered = Math.max(a.filter((v) => v > -9).length, b.filter((v) => v > -9).length);
+          expect(differ / covered, `${kind}: ${j} and ${i} from side ${yaw}`).toBeGreaterThan(0.06);
+        }
+      }
     }
   });
 

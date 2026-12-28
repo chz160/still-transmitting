@@ -19,16 +19,18 @@ export interface StructureDef {
   blocks: 'all' | 'kept' | 'none';
   /** Too tall to see, shoot or strike over. */
   tall: boolean;
+  /** Built in rows, so whoever has marked one out goes on with the next. */
+  row?: true;
 }
 
 export const STRUCTURES: Record<StructureKind, StructureDef> = {
   campfire: { name: 'Campfire', about: 'Light, warmth and cooking. Burns wood.', size: [1, 1], cost: { wood: 4, stone: 3 }, hp: 40, blocks: 'all', tall: false },
   shelter: { name: 'Shelter', about: 'A dry place to sleep.', size: [2, 2], cost: { wood: 10, leaves: 6, rope: 2 }, hp: 120, blocks: 'all', tall: true },
-  wall: { name: 'Wall', about: 'Keeps them out for a while.', size: [1, 1], cost: { wood: 4 }, hp: 160, blocks: 'all', tall: true },
-  stoneWall: { name: 'Stone wall', about: 'Keeps them out for longer.', size: [1, 1], cost: { wood: 3, stone: 6 }, hp: 380, blocks: 'all', tall: true },
+  wall: { name: 'Wall', about: 'Keeps them out for a while.', size: [1, 1], cost: { wood: 4 }, hp: 160, blocks: 'all', tall: true, row: true },
+  stoneWall: { name: 'Stone wall', about: 'Keeps them out for longer.', size: [1, 1], cost: { wood: 3, stone: 6 }, hp: 380, blocks: 'all', tall: true, row: true },
   gate: { name: 'Gate', about: 'Opens for you and nobody else.', size: [1, 1], cost: { wood: 5, rope: 1 }, hp: 180, blocks: 'kept', tall: true },
   storage: { name: 'Storage box', about: 'Room for sixteen stacks.', size: [1, 1], cost: { wood: 8 }, hp: 100, blocks: 'all', tall: false },
-  spikeTrap: { name: 'Spike trap', about: 'Hurts what steps on it, five times.', size: [1, 1], cost: { wood: 4, rope: 2 }, hp: 60, blocks: 'none', tall: false },
+  spikeTrap: { name: 'Spike trap', about: 'Hurts what steps on it, five times.', size: [1, 1], cost: { wood: 4, rope: 2 }, hp: 60, blocks: 'none', tall: false, row: true },
   snare: { name: 'Snare', about: 'Catches a hare if you give it time.', size: [1, 1], cost: { wood: 2, rope: 1 }, hp: 30, blocks: 'none', tall: false },
   collector: { name: 'Water collector', about: 'Clean water, drop by drop.', size: [1, 1], cost: { wood: 5, leaves: 3 }, hp: 60, blocks: 'all', tall: false },
   dryingRack: { name: 'Drying rack', about: 'Dries three pieces of meat.', size: [1, 1], cost: { wood: 5, rope: 1 }, hp: 60, blocks: 'all', tall: false },
@@ -53,6 +55,23 @@ export const BUILD = {
   keepFree: 4,
   /** Trees do not grow back within this many metres of a finished piece. */
   clearing: 6,
+};
+
+/** Marking out and taking down, with the outline that goes ahead of the player. Metres and seconds. */
+export const PLACING = {
+  /** How far past the edge of a tile the player has to aim before the outline moves on. Keeps it still while a thumb wavers. */
+  steady: 0.12,
+  /** It makes room for a fight when a Kept in a fight is this near, or any other. It comes back after so long without either. */
+  fight: 8,
+  near: 5,
+  calm: 2.5,
+  /** Buttons that have just changed under a thumb wait this long, except Dodge. */
+  settle: 0.5,
+  /** What is to be taken down is no farther than this from where the player looks. */
+  clearWithin: 0.9,
+  /** How long to hold the button for taking down something that has materials in it, and something finished. */
+  hold: 0.5,
+  holdDone: 1,
 };
 
 /** Seconds that a piece of wood burns in a campfire, how many it holds, and how many are in it when it is finished. It is offered more below `low`. */
