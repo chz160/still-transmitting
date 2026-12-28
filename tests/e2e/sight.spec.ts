@@ -264,7 +264,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   crafted: { type: 'crafted', item: 'rope', n: 1 },
   burnedOut: { type: 'burnedOut', item: 'torch', next: null },
   need: { type: 'need', need: 'thirst', level: 1 },
-  region: { type: 'region', region: 0 },
+  region: { type: 'region', region: 'coast' },
   found: { type: 'found', place: 'wreck' },
   defeat: { type: 'defeat' },
 };
