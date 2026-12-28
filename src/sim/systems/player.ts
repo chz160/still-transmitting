@@ -3,7 +3,7 @@ import { NEEDS } from '../../data/needs.ts';
 import { TIME } from '../../data/light.ts';
 import { SLEEP } from '../../data/sleep.ts';
 import { BUILD } from '../../data/structures.ts';
-import { NODES } from '../../data/nodes.ts';
+import { NODES, type Harvest } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import { has, stow, take } from '../pack.ts';
@@ -15,11 +15,13 @@ import { getArea } from '../world/world.ts';
 import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
 import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
+import { takeBack } from './capture.ts';
 import { collect, spill } from './drops.ts';
 import { incoming, isAnimal, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
+import { goThrough } from './ways.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
   const p = sim.state.player;
@@ -187,6 +189,8 @@ function grab(sim: Sim, t: Target | null): void {
 /** Returns whom a blow is meant for, if this starts one that has to come close. */
 function startAct(sim: Sim, t: Target | null): Foe | null {
   const p = sim.state.player;
+  // The thumb was still down when they came to another place. Whatever there is here needs a press of its own.
+  if (p.pressed?.verb === 'moved') return null;
   heed(p, t);
   if (!t) return null;
   if (t.obstacle) {
@@ -212,8 +216,12 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'pickup':
       collect(sim, t.drop);
       break;
+    case 'recover':
+      takeBack(sim, t.lost);
+      break;
     case 'chop':
     case 'mine':
+    case 'force':
       p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * slow, done: false, node: t.node };
       spend(p, STAMINA.chop);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
@@ -236,8 +244,8 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'take':
       p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
       break;
-    // The caves are not there yet, so there is always something in the way and nothing gets here.
     case 'enter':
+      goThrough(sim, t.place);
       break;
     case 'fill':
       p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };
@@ -261,7 +269,7 @@ function stepAct(sim: Sim, p: Player): Foe | null {
   const act = p.act!;
   act.t += DT;
   const foe = act.kind === 'attack' && !act.done ? trackFoe(sim, p, weaponStats(act.weapon).ranged === true) : null;
-  const at = act.kind === 'attack' ? COMBAT.hitAt : act.kind === 'chop' || act.kind === 'mine' ? HARVEST.hitAt : 1;
+  const at = act.kind === 'attack' ? COMBAT.hitAt : act.kind === 'chop' || act.kind === 'mine' || act.kind === 'force' ? HARVEST.hitAt : 1;
   if (!act.done && act.t >= act.dur * at) {
     act.done = true;
     if (act.kind === 'attack') strike(sim, p, act.weapon);
@@ -300,7 +308,7 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
   }
 }
 
-function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open'): void {
+function hitNode(sim: Sim, tile: number, job: Harvest): void {
   const p = sim.state.player;
   const a = getArea(p.area);
   const n = sim.nodeOn(a, tile);
@@ -309,10 +317,11 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
   const d = Math.hypot(n.x - p.x, n.y - p.y) || 1;
   const dir = { dx: (n.x - p.x) / d, dy: (n.y - p.y) / d };
   const change = sim.nodeChange(a.id, tile);
-  if (job === 'chop' || job === 'mine') {
-    const { power } = bestTool(p, job);
+  if (job === 'chop' || job === 'mine' || job === 'force') {
+    // Bare hands open a door as fast as anything else, so that nobody can be shut in by what they do not carry.
+    const power = job === 'force' ? 1 : bestTool(p, job).power;
     change.hp = (change.hp ?? def.hp) - power;
-    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: power < HARVEST.weakBelow });
+    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: job !== 'force' && power < HARVEST.weakBelow });
     if (change.hp > 0) return;
   }
   delete change.hp;

@@ -2,6 +2,7 @@ import type { BufferGeometry } from 'three';
 import type { NodeKind } from '../../data/nodes.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
+import { doorGeometry } from './caves.ts';
 
 const PINE = [0x2f5a3c, 0x376746, 0x2a5036];
 const BIRCH = [0x7f9a45, 0x8fa94e, 0x6f8a3d];
@@ -197,6 +198,7 @@ const MAKERS: Record<NodeKind, (seed: number) => BufferGeometry> = {
   birch: (s) => leafy(s, 0xd9d6cb, 0x4a4843, BIRCH),
   paleTree: (s) => leafy(s, 0xb9b3a2, 0x8a8576, PALE),
   deadTree, driftwood, boulder, stones, bush, fern, reeds, herb, crate, wreckage,
+  cellDoor: doorGeometry,
 };
 
 /** Three variants of each kind; built on first use. */

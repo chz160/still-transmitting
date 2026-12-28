@@ -262,3 +262,14 @@ Small choices made without asking. Newest last.
   A note about lost or unsaved games takes the place of the card, because there is no room for both.
 - **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
 - **The icon is a stouter mast than the one on the island**, which would be a hair at that size. The two arcs on each side stand for the signal.
+- **Every first defeat ends in the cell, whatever the cause.** Whoever falls to thirst or a boar is found by them. One rule is easier to understand than five.
+- **Nothing is left where the survivor fell.** The whole pack is in the next room, in one heap that takes one press, also from the sea or a ledge where it could not be reached again.
+- **Needs are lifted to 60 and not to 50**, because wounds only begin to close above 50. Whoever wakes at 40 health should not have to stay there.
+- **The cell door gives way to bare hands as fast as to an axe,** and its noise does not reach the guards. A door that could wake them would punish the only thing that a captive can do.
+- **Guards go back to their posts.** Elsewhere a Hollow stays where its hunt ended. Here that could be in the narrow way out.
+- **Only one page explains the escape,** the one between the fall and the cell: that they are blind, how to walk quietly, and that the next defeat is the last. After that the button says what it does.
+- **The way out is lit from outside,** and the light also lies on the floor, because from two of the four sides the camera looks at the back of the wall that the opening is in.
+- **A pack that was left behind keeps the Tidewell open** until it has been fetched. Otherwise the tide keeps it shut until #24.
+- **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
+- **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 6 of the save).
+- **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.

@@ -187,8 +187,8 @@ describe('what the game does reaches the figures', () => {
 
   it('the defeated fall over and stay down', () => {
     const sim = duel();
-    sim.state.player.hp = 5;
-    sim.state.player.weapon = 'club';
+    // The second time. After the first one they are carried off before this is over.
+    Object.assign(sim.state.player, { hp: 5, weapon: 'club', captured: true });
     const shots = film(sim, 2.5);
     expect(sim.state.player.defeated).toBe(true);
     expect(shots[0]!.player.root).toBe(0);

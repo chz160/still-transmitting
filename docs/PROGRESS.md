@@ -29,6 +29,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
+- The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
+  to the light. That is the first place under the ground; "Under the ground" in `docs/ARCHITECTURE.md` says how to draw more. The second defeat is final and shows the page as before, until the legacy (#29).
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -71,6 +73,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: attention (#18) is being built, and raids (#21) build on it.
+The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (#29) go on from it.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -83,6 +86,10 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun: 
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
+- Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
+- The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?
+- Is half a day the right price? Did you mind coming back to a camp whose fire had gone out?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand, a deer that you face takes the large button from the water, also at a pool. So does one within range that you do not face, because water comes last of all.
   Did you ever shoot when you meant to fill up, or was the shot what you wanted?

@@ -105,6 +105,16 @@ export class SteadySun {
   }
 }
 
+const CAVE = look(0x8fb0e0, 0, 0x8ea6c0, 0x4a4540, 0.62, 0x030405);
+/** The same under the ground, where no hour of the day makes a difference. */
+export function underGround(out: Environment): Environment {
+  out.sun.copy(CAVE.sun);
+  out.sky.copy(CAVE.sky);
+  out.ground.copy(CAVE.ground);
+  out.fog.copy(CAVE.fog);
+  return Object.assign(out, { sunPower: CAVE.sunPower, ambient: CAVE.ambient, sunHeight: HIGH, sunTurn: EAST });
+}
+
 export const blankEnvironment = (): Environment => ({
   sun: new Color(), sunPower: 0, sunHeight: 1, sunTurn: 0, sky: new Color(), ground: new Color(), ambient: 0, fog: new Color(),
 });

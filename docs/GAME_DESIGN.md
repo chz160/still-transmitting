@@ -133,13 +133,14 @@ Going up a stage takes effect at the next dusk or dawn, so there is always warni
 - Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
-- Cave rooms are black until entered, then stay dim.
+- Cave rooms are black until entered, then stay dim. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
 ## 7. Death and legacy
 
 1. **First defeat: capture.** Screen goes dark; the survivor wakes in the holding cell in the Tidewell cave with
-   40 health and needs at 50 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
-   past two Hollows, leave. Half a day passes.
+   40 health and needs at 60 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
+   past two Hollows, leave. Half a day passes. This is so for any cause: blows, a boar, thirst, hunger and cold. Everything that was carried is
+   in the pack, nothing is left where the survivor fell. The door takes about four seconds, with or without a tool, and does not wake the guards.
 2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause.
 3. **New survivor** with a generated name and look lands in a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).

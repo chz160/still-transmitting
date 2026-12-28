@@ -56,7 +56,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(caller, { mode: 'call', t: 0.5, until: 2, callIn: 12.5 });
   Object.assign(lying, { mode: 'down', t: 1, until: 30, hp: 0 });
   Object.assign(other, { mode: 'fetch', ward: lying.id, hp: KEPT.watcher.hp - 11 });
-  Object.assign(blind, { mode: 'hunt', heard: { x: X - 2.5, y: Y + 6.5 }, quiet: 1, until: 1 });
+  Object.assign(blind, { mode: 'hunt', heard: { x: X - 2.5, y: Y + 6.5 }, quiet: 1, until: 1, post: { x: X - 1, y: Y + 9 } });
   s.groups[breaker.group]!.down = 1;
 
   // On the island these are there besides those that live on it.
@@ -74,6 +74,11 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(s.drops[1]!, { wanted: true });
   Object.assign(s.drops[2]!, { shed: true, left: true });
   s.arrows = [{ id: sim.id(), area, x: X - 3, y: Y + 6, prevX: X - 3.6, prevY: Y + 6, vx: 18, vy: 0, left: 8, damage: 22 }];
+  // Somebody has been to the cells before, and came away without all of their things.
+  s.packs = [
+    { id: sim.id(), area: 'tidewell', x: 33.5, y: 21.5, pack: [{ item: 'spear', n: 1 }, { item: 'torch', n: 1, wear: 30.5 }, { item: 'feather', n: 3 }], weapon: 'spear', quick: 'torch' },
+    { id: sim.id(), area, x: X + 2.5, y: Y + 1.5, pack: [{ item: 'rope', n: 1 }], weapon: null, quick: null },
+  ];
   s.noises = [{ kind: 'chop', x: X - 3, y: Y + 6, radius: 14, of: 1 }];
   s.blowAt = s.tick + 12;
 
@@ -89,7 +94,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
     fill: { kind: 'fill', ...rest },
   };
   Object.assign(p, {
-    hp: 63.5, stamina: 41.25, act: acts[act], aim: { on: 'piece', id: ghost.id }, pressed: { verb: 'build', id: ghost.id }, wants: 'bandage', dodge: { t: 0.1, dx: 1, dy: 0 }, dodgeCd: 0.5, sinceHurt: 3,
+    hp: 63.5, stamina: 41.25, act: acts[act], aim: { on: 'piece', id: ghost.id }, pressed: { verb: 'build', id: ghost.id }, wants: 'bandage', dodge: { t: 0.1, dx: 1, dy: 0 }, dodgeCd: 0.5, sinceHurt: 3, captured: true,
     needs: { thirst: 21.5, warmth: 55.5, hunger: 67.25 }, warned: { thirst: 1, warmth: 0, hunger: 0 },
   });
   return sim;

@@ -4,6 +4,7 @@ import { AnimalSigns } from './audio/animalSigns.ts';
 import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
+import { CAPTURE } from './data/caves.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
@@ -15,6 +16,7 @@ import { HEAD_ROOM } from './render/animals.ts';
 import { Engine } from './render/engine.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
+import { isFinal } from './sim/systems/capture.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { besiegers } from './sim/systems/sleep.ts';
@@ -30,6 +32,7 @@ import { BoxPage } from './ui/box.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
+import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
@@ -41,7 +44,7 @@ const RETRY_PICTURE = 5000;
 const TURN_TIME = 1500;
 
 /** Seconds that the fall is shown before the defeat page. */
-const FALL_TIME = 1.4;
+const FALL_TIME = CAPTURE.fall;
 
 /** The game takes place on the island. In preview builds a test can ask for the small map that it was written for: `?map=test`, or the same in storage. */
 function startMap(): AreaId {
@@ -227,8 +230,9 @@ class Game {
   private async look(): Promise<void> {
     const found = await this.saves.load();
     if (found.problem === 'newer') return this.showNewer();
-    // A game that has ended is nothing to go on with.
-    const state = found.state?.player.defeated ? undefined : found.state;
+    // A game that has ended is nothing to go on with. One in which they have only fallen for the first time is.
+    const { player } = found.state ?? {};
+    const state = player?.defeated && player.captured ? undefined : found.state;
     if (found.problem === 'silent') return this.showSilent(state);
     if (state) return this.offer(state, found.older);
     // They have not waited for this.
@@ -243,7 +247,7 @@ class Game {
     this.begun = false;
     this.hud.root.hidden = false;
     this.hud.update(this.sim, null, 0);
-    this.openPause(older ? OLDER : '', dayOf(this.sim));
+    this.openPause(older ? OLDER : '', dayOf(this.sim) + (this.sim.area.cave ? '. You are in a cave' : ''));
   }
 
   /** The latest game cannot be read now. Nothing takes its place before the player has agreed to that. */
@@ -281,7 +285,7 @@ class Game {
   }
 
   /**
-   * Keeps the game. Everything that is worth a save of its own calls this: sleep, and later on the way in or out of a cave (#22). `last` if the
+   * Keeps the game. Everything that is worth a save of its own calls this: sleep, a defeat, and the way in or out of a cave. `last` if the
    * page may be gone at any moment.
    */
   autosave(last = false): void {
@@ -310,7 +314,7 @@ class Game {
       if (trouble) this.hud.toast(NOT_SAVED[trouble][0]);
     } else if (this.pages.name === 'pause') this.pages.note(trouble ? NOT_SAVED[trouble][1] : '');
     // The news of the night leaves no room for all of it.
-    else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
+    else if (this.pages.name === 'woke' || this.pages.name === 'captured') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
     else return;
     this.said = trouble;
   }
@@ -385,7 +389,7 @@ class Game {
   }
 
   private openMenu(name: 'bag' | 'box', page: HTMLElement, fill: () => void): void {
-    if (this.mode !== 'playing' || this.falling !== null) return;
+    if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
     this.halt();
     this.pages.show(name, page);
     fill();
@@ -474,6 +478,14 @@ class Game {
     this.said = null;
   }
 
+  /** The same after the first defeat, but for where they are. */
+  private wakeInCell(e: Extract<SimEvent, { type: 'captured' }>): void {
+    this.halt();
+    this.shade = 1;
+    this.pages.open('captured', capturedPage(e.cause), { up: () => this.resume() });
+    this.said = null;
+  }
+
   private async turnScreen(): Promise<void> {
     const late = new Promise((done) => setTimeout(done, TURN_TIME));
     // Only a refusal ends the wait early. Chrome answers a lock once the screen has turned, so on a phone that stays upright it never does.
@@ -546,8 +558,9 @@ class Game {
 
   /** The picture goes dark while the player lies down, and comes back once they get up. */
   private closeEyes(dt: number): void {
-    const { act } = this.sim.state.player;
-    if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / WAKE_TIME);
+    const { act, defeated, captured, sinceHurt } = this.sim.state.player;
+    if (this.mode === 'playing' && defeated && !captured) this.shade = Math.min(1, sinceHurt / FALL_TIME);
+    else if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / WAKE_TIME);
     const now = this.shade.toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
   }
@@ -674,8 +687,8 @@ class Game {
           break;
         case 'nodeGone': {
           const h = NODES[e.kind].harvest;
-          at(h === 'chop' || h === 'mine' ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
-          vibrate(h === 'chop' || h === 'mine' ? 20 : 10);
+          at(h === 'chop' || h === 'mine' || h === 'force' ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
+          vibrate(h === 'chop' || h === 'mine' || h === 'force' ? 20 : 10);
           break;
         }
         case 'fill':
@@ -788,6 +801,18 @@ class Game {
           this.wake(e);
           this.autosave();
           break;
+        case 'captured':
+          this.wakeInCell(e);
+          this.autosave();
+          break;
+        case 'entered':
+          this.sound.play('open');
+          this.autosave();
+          break;
+        case 'packBack':
+          at('pickup', e.x, e.y);
+          vibrate(20);
+          break;
         case 'defeat':
           // At once, so that closing the game does not undo it.
           this.autosave();
@@ -795,7 +820,8 @@ class Game {
           this.placing.stop();
           this.controls.enabled = false;
           this.controls.release();
-          this.falling = FALL_TIME;
+          // Only the last one ends the game. After the first, the simulation goes on by itself.
+          if (isFinal(this.sim)) this.falling = FALL_TIME;
           break;
         default:
       }

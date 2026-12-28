@@ -14,7 +14,7 @@ const HERE = 12;
 /** Says where one has come to: the name of a region on entering it, and of a landmark when it is found. */
 export class Banner {
   readonly root = make('<div class="banner" role="status" hidden><span></span><b></b></div>');
-  /** `here` tells whether the player is still there when its turn comes. */
+  /** `here` tells whether the player is still there when its turn comes. Without a name it is that of wherever they are then. */
   private next: { note: string; name: string; here: (sim: Sim) => boolean }[] = [];
   private t = 0;
   private on = false;
@@ -23,6 +23,8 @@ export class Banner {
     for (const e of events) {
       // The latest region is the only one that is still true.
       if (e.type === 'region') this.next = [...this.next.filter((n) => n.note), { note: '', name: REGIONS[e.region].name, here: (sim) => sim.state.known.region === e.region }];
+      // On the way out, the region is the one that was left, so nothing else would say its name.
+      if (e.type === 'captured' || e.type === 'entered') this.next = [{ note: '', name: '', here: () => true }];
       if (e.type === 'found') {
         const here = ({ area, state: { player: p } }: Sim) => area.places.some((o) => o.id === e.place && toPlace(o, p.x, p.y) < HERE);
         this.next.push({ note: 'Found', name: PLACES[e.place].name, here });
@@ -41,8 +43,9 @@ export class Banner {
     while (!this.on && this.next.length && !this.next[0]!.here(sim)) this.next.shift();
     if (!this.on && this.next.length) {
       const { note, name } = this.next.shift()!;
+      const { cave } = sim.area;
       this.root.children[0]!.textContent = note;
-      this.root.children[1]!.textContent = name;
+      this.root.children[1]!.textContent = name || (cave ? PLACES[cave.id].name : REGIONS[sim.state.known.region ?? 'coast'].name);
       this.t = 0;
       this.on = up = true;
     }

@@ -33,6 +33,8 @@ const COLUMNS: readonly [string, (r: Result) => string | number][] = [
   ['beaten', (r) => r.beaten],
   ['charged', (r) => r.charged],
   ['gored', (r) => r.gored],
+  ['taken', (r) => r.captured],
+  ['got out', (r) => r.escaped],
   ['missed', (r) => missed(r).join(' ') || '-'],
 ];
 
