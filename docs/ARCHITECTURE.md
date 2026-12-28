@@ -36,6 +36,23 @@ bot ───────────────┘                            
   `isLit` asks about daylight, fires and torches; `inSight` adds how far the player sees without them. Standing lights go in `sim.lamps`,
   a cache that structures fill. There may be any number of them: `LampMaps` (`render/lighting.ts`) draws them all into two small maps of the
   ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
+- **Sight** (`sees` in `systems/light.ts`): the one answer to whether the player sees somebody at a point: enough light, or near enough (`inSight`),
+  and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge and the marks all ask it, so none gives away
+  what another hides. Animals (#26) need nothing but a position. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
+  Only the picture softens the answer: `ActorView.show` bridges short gaps and fades, and `engine.shows(id)` says what it came to.
+  Walls, gates and roofs take part through `sim.base.tall` and `sim.base.pinched`, which arrows ask too. `seesPlace` (`systems/structures.ts`) is
+  the same question about a place where a tall piece may stand, which hides its own middle: any side of it will do.
+  Landmarks take part by the letters of their plan (`Area.solid`): `#` hides, `o` is looked over. `tests/unit/landmark-sight.test.ts` compares that with
+  the blocks that are drawn, so run it after every change to a plan or a model.
+- **Cover from the camera** (`render/cover.ts`): the camera stands elsewhere than the player, so a tree, a slope or a wall can cover on the screen what the
+  player has in plain view. `engine.covered` answers that for the marks. Whatever new thing is tall enough to cover a person has to be handed to it, as
+  `PropsView.tall` and `StructuresView.tall` do, and its outline made while models are warmed up. Landmarks are too large and too open for an outline:
+  `LandmarksView.tall` hands over their blocks. Dead trees and reeds are left out, because one sees a body through them. `engine.buried` asks about the ground alone, for the
+  health bar.
+- **Cues** (`data/cues.ts`): every sound has an entry in `SOUND_CUES`, either the look of its mark or what says the same on the screen. A sound
+  without one does not compile. Those with `far` get a mark even in plain view when they are some way off. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). An event is taken for somebody
+  else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. `audio/signs.ts`
+  finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
@@ -96,7 +113,7 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
 - Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only. Equal tops are merged.
 - Water with no shore beside it is merged into large pieces too, because most of the island's map is sea.
-- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture and walls agree. `LandmarksView` makes one a frame ahead of time.
+- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture, walls and sight agree. `LandmarksView` makes one a frame ahead of time.
 - Each region tints the light a little (`render/air.ts`), blended while walking from one into the next.
 - Darkness hides everything beyond the player's light. The beacon must be seen from afar, so its lamps are drawn without the shared shader, and
   `ui/beacon.ts` puts its glow on the edge of the screen on the side where the mast stands.

@@ -360,15 +360,16 @@ const MAKERS: Record<PlaceId, () => Vox> = {
 
 export const landmarkVox = (id: PlaceId): Vox => MAKERS[id]();
 
-const cache = new Map<PlaceId, BufferGeometry>();
-/** Built on first use, and only once. */
-export function landmarkGeometry(id: PlaceId): BufferGeometry {
-  let g = cache.get(id);
-  if (!g) {
-    const v = landmarkVox(id);
-    const o = { size: LANDMARK_BLOCK, origin: [v.w / 2, 0, v.d / 2] as [number, number, number], upright: true };
-    cache.set(id, (g = toGeometry(meshShadow(meshVox(emptyMesh(), v, o), v, o))));
+const cache = new Map<PlaceId, { geometry: BufferGeometry; vox: Vox }>();
+/** Built on first use, and only once. The blocks are kept for `coveredFromCamera`: 0.8 MB for all sixteen. */
+export function landmarkModel(id: PlaceId): { geometry: BufferGeometry; vox: Vox } {
+  let m = cache.get(id);
+  if (!m) {
+    const vox = landmarkVox(id);
+    const o = { size: LANDMARK_BLOCK, origin: [vox.w / 2, 0, vox.d / 2] as [number, number, number], upright: true };
+    cache.set(id, (m = { geometry: toGeometry(meshShadow(meshVox(emptyMesh(), vox, o), vox, o)), vox }));
   }
-  return g;
+  return m;
 }
+export const landmarkGeometry = (id: PlaceId): BufferGeometry => landmarkModel(id).geometry;
 export const isBuilt = (id: PlaceId): boolean => cache.has(id);

@@ -1,7 +1,9 @@
 import { ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
-import { DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
+import { SIGHT } from '../../data/cues.ts';
+import { LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
 import { DT } from '../../data/tuning.ts';
 import { has, secondsLeft } from '../pack.ts';
+import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
 import { darkness } from './time.ts';
@@ -79,11 +81,34 @@ export function isLit(sim: Sim, x: number, y: number): boolean {
 /** How far the player sees where no other light falls. */
 export function sightRadius(sim: Sim): number {
   // By ratio, not by metres, so that the world closes in at an even pace through dusk.
-  return DAY_SIGHT * (LIGHTS[ownLight(sim.state.player)].radius / DAY_SIGHT) ** darkness(sim);
+  return sim.clearFor * (LIGHTS[ownLight(sim.state.player)].radius / sim.clearFor) ** darkness(sim);
 }
 
-/** Whether the player could make out something at this point. Says nothing about what stands in between. */
+/** Whether there is light enough for the player to make out something at this point. Says nothing about what stands in between: see `sees`. */
 export function inSight(sim: Sim, x: number, y: number): boolean {
   const p = sim.state.player;
   return Math.hypot(x - p.x, y - p.y) < sightRadius(sim) || reached(sim, { x, y });
 }
+
+/**
+ * Whether nothing covers somebody who stands there from the player. Sight is mutual: whoever has a clear view of the player can be seen, and a
+ * ledge hides only what is lower than it on both sides.
+ */
+export function inTheOpen(sim: Sim, at: Point): boolean {
+  const p = sim.state.player;
+  const d = Math.hypot(at.x - p.x, at.y - p.y);
+  if (d < 0.5) return true;
+  const [sx, sy] = [-(at.y - p.y) / d, (at.x - p.x) / d];
+  for (const side of [0, 1, -1]) {
+    const eye = { x: p.x + sx * side * SIGHT.lean, y: p.y + sy * side * SIGHT.lean };
+    const body = { x: at.x + sx * side * SIGHT.shoulder, y: at.y + sy * side * SIGHT.shoulder };
+    if (lineClear(sim, sim.area, body, eye, 'sight') || lineClear(sim, sim.area, eye, body, 'sight')) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the player sees somebody (a Kept, an animal) who stands there. This is the one answer for everything that could give them away: what
+ * is drawn, the context button, health bars, and the marks at the edge of the screen.
+ */
+export const sees = (sim: Sim, at: Point): boolean => inSight(sim, at.x, at.y) && inTheOpen(sim, at);

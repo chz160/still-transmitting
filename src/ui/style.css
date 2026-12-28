@@ -532,14 +532,62 @@ svg {
   background: radial-gradient(ellipse at center, transparent 45%, #a01e1ecc 130%);
   opacity: 0;
 }
+/* Marks at the edge where something is heard and not seen: a small pale drop for a sign, a full one for a call, an outlined one with a sign for danger. */
+.cues {
+  inset: var(--st) var(--sr) var(--sb) var(--sl);
+}
 .cues i {
   position: absolute;
-  width: 34px;
-  height: 34px;
-  margin: -17px;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
   border-radius: 50% 50% 50% 0;
-  background: #ff7a5ccc;
-  border: 2px solid #ffe3da;
+  rotate: calc(var(--turn) + 225deg);
+  background: #ffb09ae0;
+  border: 2px solid #3a160c;
+  box-shadow: 0 0 0 1.5px #ffe9e2;
+  animation: mark var(--ms) both;
+}
+.cues i[data-look='sign'] {
+  background: #dfe8e2c4;
+  border-color: #132024;
+  box-shadow: none;
+}
+.cues i[data-look='threat'] {
+  background: #ff5a3c;
+}
+.cues i[data-look='threat']::after {
+  content: '!';
+  rotate: calc(-225deg - var(--turn));
+  color: #fff;
+  font: 900 24px/1 system-ui, sans-serif;
+}
+@keyframes mark {
+  0% {
+    opacity: 0;
+    scale: 0.5;
+  }
+  12%,
+  80% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* With reduced motion: the same time to read, without the jump. */
+@keyframes mark-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
 }
 
 /* The flash of the beacon beyond the edge of the screen: large, soft and slow, so that nobody takes it for a warning. */
@@ -558,7 +606,8 @@ svg {
   left: 50%;
   bottom: calc(var(--sb) + 26px);
   width: max-content;
-  max-width: min(46%, 340px);
+  /* Between the Dodge button and its place for the other hand. */
+  max-width: min(340px, 100% - 2 * (max(var(--sl), var(--sr)) + var(--edge) + 182px * var(--button) + 10px));
   translate: -50%;
   color: #fff8e6;
   text-align: center;
@@ -1192,5 +1241,8 @@ button.tile {
   }
   .toast {
     animation-name: toast-still;
+  }
+  .cues i {
+    animation-name: mark-still;
   }
 }
