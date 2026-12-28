@@ -378,5 +378,7 @@ Small choices made without asking. Newest last.
 
 ## Addresses
 
-- **`www.stilltransmitting.com` leads to `stilltransmitting.com`** through a Worker of its own, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). A redirect rule of Cloudflare would do the same,
-  but the project's token may not make one. It is apart from the game so that the game can be deployed without touching it.
+- **The game has one address, `stilltransmitting.com`.** `www.stilltransmitting.com`, `still-transmitting.com` and `www.still-transmitting.com` lead there, because every address has saves of its own and a player who used two would seem to lose a game.
+- **A Worker of its own does it**, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). Redirect rules of Cloudflare would do the same, but the project's token may not make them.
+  It is apart from the game so that the game can be deployed without touching it.
+- **It also answers `/sw.js`**, with a service worker that clears itself away. Without it, whoever had opened the game at the address with the hyphen would see that old copy for good.

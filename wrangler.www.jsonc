@@ -1,11 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Only the redirect in worker/www.ts. The game is in wrangler.jsonc.
+  // Only the redirects in worker/www.ts. The game is in wrangler.jsonc.
   "name": "still-transmitting-www",
   "account_id": "765fe493d4dc5a1969d2daf9a186bb71",
   "main": "worker/www.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "www.stilltransmitting.com", "custom_domain": true }]
+  "routes": [
+    { "pattern": "www.stilltransmitting.com", "custom_domain": true },
+    { "pattern": "still-transmitting.com", "custom_domain": true },
+    { "pattern": "www.still-transmitting.com", "custom_domain": true }
+  ]
 }
