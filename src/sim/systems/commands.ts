@@ -1,42 +1,53 @@
-import { ITEMS } from '../../data/items.ts';
-import { count, has } from '../pack.ts';
+import { ITEMS, type ItemId } from '../../data/items.ts';
+import { RECIPES } from '../../data/recipes.ts';
+import { has, move, overflow, remove } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Command, Input } from '../types.ts';
-import { spill } from './drops.ts';
-import { startUse } from './player.ts';
+import { craft } from './crafting.ts';
+import { shed } from './drops.ts';
 
-/** Applies menu actions. Anything impossible is ignored: the UI may be a frame out of date. */
+/** Applies menu actions. Anything impossible is ignored: the UI may be a frame out of date, so nothing that it sends is trusted. */
 export function runCommands(sim: Sim, input: Input): void {
-  for (const c of input.commands) run(sim, c);
+  for (const c of input.commands as (Command | null | undefined)[]) if (c) run(sim, c);
+  settle(sim);
 }
 
 function run(sim: Sim, c: Command): void {
   const p = sim.state.player;
+  // What names an item has to be about one that exists and is carried. Null empties the hand or the quick button.
+  const carried = (item: ItemId) => Object.hasOwn(ITEMS, item) && has(p.pack, item);
   switch (c.type) {
     case 'equip':
-      if (c.item === null || (has(p.pack, c.item) && ITEMS[c.item].tool?.damage)) p.weapon = c.item;
+      if (c.item === null || (carried(c.item) && ITEMS[c.item].tool?.damage)) p.weapon = c.item;
       break;
     case 'setQuick':
-      if (c.item === null || ITEMS[c.item].use) p.quick = c.item;
+      if (c.item === null || (carried(c.item) && ITEMS[c.item].use)) p.quick = c.item;
       break;
     case 'use':
-      startUse(sim, c.item);
+      // One that is already being used does not count again, or a double tap would cost two. Anything else waits its turn.
+      if (carried(c.item) && ITEMS[c.item].use && !(p.act?.kind === 'use' && p.act.item === c.item)) p.wants = c.item;
       break;
-    case 'drop': {
-      let n = Math.min(Math.floor(c.count), count(p.pack, c.item));
-      if (n > 0) {
-        // Stack by stack, so that each torch keeps its own wear.
-        while (n > 0) {
-          const stack = p.pack.findLast((s) => s.item === c.item)!;
-          const k = Math.min(n, stack.n);
-          stack.n -= k;
-          n -= k;
-          if (!stack.n) p.pack.splice(p.pack.indexOf(stack), 1);
-          spill(sim, p.area, p.x + Math.cos(p.facing) * 1.2, p.y + Math.sin(p.facing) * 1.2, c.item, k, 1.2, stack.wear);
-        }
-        if (p.weapon === c.item && !has(p.pack, c.item)) p.weapon = null;
-      }
+    case 'drop':
+      if (carried(c.item)) shed(sim, remove(p.pack, c.item, Math.floor(c.count)));
       break;
-    }
+    case 'move':
+      move(p.pack, c.from, c.to);
+      break;
+    case 'craft':
+      if (Object.hasOwn(RECIPES, c.recipe)) craft(sim, c.recipe);
+      break;
   }
+}
+
+/**
+ * Makes the hands and the bag agree with what is still carried, whatever took something away: a command, a burned-out torch, or later a thief
+ * or a defeat. Runs before the player acts, so nothing is ever swung, eaten or worn that is not there.
+ */
+export function settle(sim: Sim): void {
+  const p = sim.state.player;
+  if (p.weapon && !has(p.pack, p.weapon)) p.weapon = null;
+  const held = p.act?.kind === 'attack' ? p.act.weapon : p.act?.kind === 'use' ? p.act.item : null;
+  if (held && !has(p.pack, held)) p.act = null;
+  const extra = overflow(p);
+  if (extra.length) shed(sim, extra);
 }
