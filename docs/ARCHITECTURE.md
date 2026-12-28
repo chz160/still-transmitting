@@ -90,6 +90,7 @@ bot ───────────────┘                            
   that hang together, so a search for someone behind closed walls ends at once. `mayReach` asks only that, and costs next to nothing. `shutOff` says whether it is
   what is built, and not the ground, that keeps someone out. Whatever opens or shuts a tile must call `sim.paths.changed`; structures and nodes do.
   All 208×208 tiles are then numbered anew at the next question, in about a millisecond (`BUDGETS.md`).
+  A search calls `cost` and `accept` for up to thousands of tiles: work out beforehand what is the same for all of them, but keep nothing for the next search, because fires change within a tick.
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
