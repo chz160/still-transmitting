@@ -80,7 +80,8 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('sawtooth', 70, 190, 0.62, 0.12, 0, 0.12);
     v.tone('square', 610, 640, 0.3, 0.05, 0.02, 0.15, 0.25);
     v.noise('bandpass', 620, 900, 3, 0.35, 0.7, 0, 0.16, 0.3);
-    v.noise('bandpass', 2900, 3300, 3, 0.2, 0.35, 0.3, 0.12, 0.12);
+    // It catches three times on the way up.
+    for (const at of [0.16, 0.36, 0.56]) v.noise('bandpass', 3300, 3000, 3, 0.07, 0.8, at, 0.003);
   },
   slam: (v) => {
     v.tone('sine', 120, 34, 0.32, 0.35);
@@ -94,8 +95,8 @@ export const SOUNDS: Record<SoundName, Recipe> = {
   /** Clicks of a head that turns after a sound. */
   prick: (v) => {
     for (const at of [0, 0.07, 0.17]) {
-      v.noise('bandpass', 2600, 1900, 5, 0.06, 1, at);
-      v.tone('triangle', 2350, 2100, 0.05, 0.16, at, 0.002);
+      v.noise('bandpass', 2700, 2200, 2.5, 0.06, 1, at);
+      v.tone('triangle', 2500, 2450, 0.05, 0.16, at, 0.002);
     }
   },
   /** Two notes, over and over, on an open channel: somebody is being called. */
@@ -278,13 +279,14 @@ export const PART_SOUNDS: Record<Part, Recipe> = {
     v.noise('bandpass', 700, 1500, 5, 0.05, 0.9, 0.095, 0.02);
   },
   'step/rock': (v) => {
-    v.tone('triangle', 1150, 760, 0.03, 0.2, 0, 0.002);
-    v.noise('bandpass', 2300, 1200, 1.4, 0.035, 0.5, 0, 0.002);
+    v.tone('triangle', 1450, 1150, 0.03, 0.2, 0, 0.002);
+    v.noise('bandpass', 3000, 2100, 1.8, 0.035, 0.5, 0, 0.002);
   },
   'step/ash': (v) => v.noise('lowpass', 950, 420, 0.5, 0.15, 0.34, 0, 0.035),
   'step/earth': (v) => {
     v.tone('sine', 150, 80, 0.06, 0.12);
-    v.noise('bandpass', 1050, 620, 0.8, 0.08, 0.6, 0, 0.005);
+    v.noise('bandpass', 850, 560, 2.5, 0.05, 0.8, 0, 0.004);
+    v.noise('bandpass', 1500, 1100, 2, 0.03, 0.3, 0.06, 0.004);
   },
   'step/wood': (v) => {
     v.tone('triangle', 330, 240, 0.08, 0.16, 0, 0.003);

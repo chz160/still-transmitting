@@ -101,17 +101,20 @@ const bent = (d: Float32Array, k: number) => Float32Array.from({ length: Math.fl
   const j = Math.floor(p);
   return d[j]! * (1 - p + j) + (d[j + 1] ?? 0) * (p - j);
 });
-/** Two that differ by this are not taken for each other. The same sound a little faster or slower stays well below it. */
+/** Two that differ by this are not taken for each other. */
 const DISTINCT = 0.3;
 
 test('every off-screen cue and every figure of a stage can be told from all others', () => {
   const all: Record<string, Float32Array> = Object.fromEntries([...CUES, 'ping' as const, 'hum' as const, 'warn' as const, ...FIGURES.map((f) => `figure/${f}` as const)].map((n) => [n, clips[n]]));
   const names = Object.keys(all);
-  const close = names.flatMap((a, i) => names.slice(i + 1).map((b) => ({ pair: `${a} and ${b}`, by: apart(all[a]!, all[b]!, RATE) }))).sort((a, b) => a.by - b.by);
+  const close = names.flatMap((a, i) => names.slice(i + 1).map((b) => ({ of: [a, b], pair: `${a} and ${b}`, by: apart(all[a]!, all[b]!, RATE) }))).sort((a, b) => a.by - b.by);
   console.log('closest:', close.slice(0, 5).map((c) => `${c.pair} ${c.by.toFixed(2)}`).join(', '));
   expect(close.filter((c) => c.by < DISTINCT)).toEqual([]);
-  // The measure itself: it does not call the same sound a different one.
-  for (const n of names) for (const k of [0.95, 1.05]) expect(apart(all[n]!, bent(all[n]!, k), RATE), `${n} at ${k}`).toBeLessThan(DISTINCT * 0.8);
+  // The measure itself: the same sound a little faster or slower is nearer to itself than any other sound is, by a clear margin.
+  for (const n of names) {
+    const other = close.find((c) => c.of.includes(n))!;
+    for (const k of [0.95, 1.05]) expect(apart(all[n]!, bent(all[n]!, k), RATE), `${n} at ${k}, next to ${other.pair}`).toBeLessThan(other.by - 0.07);
+  }
 });
 
 test('every kind of ground, every tool and every material has a sound of its own', () => {

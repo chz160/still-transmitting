@@ -33,6 +33,7 @@ const BED_RATE = 24000;
 /** So many sounds are made in one go. More would hold up a frame of the game. */
 const BATCH = 4;
 const GAP = 0.02;
+const GRID = 128 / RATE;
 /** A bed runs in before its loop begins, and its end goes over into its beginning. */
 const RUN_IN = 0.1;
 const SEAM = 0.35;
@@ -103,10 +104,11 @@ export class Bank {
   }
 
   private async batch(names: ClipName[]): Promise<void> {
-    let end = GAP;
+    let end = GRID * 4;
     const places = names.map((name) => {
       const from = end;
-      end += secondsOf(name) + GAP;
+      // On the grid in which the browser works, so that a sound comes out the same whatever is made beside it.
+      end = Math.ceil((end + secondsOf(name) + GAP) / GRID) * GRID;
       return { name, from };
     });
     const ctx = new OfflineAudioContext(1, Math.ceil(end * RATE), RATE);

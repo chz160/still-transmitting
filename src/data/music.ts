@@ -24,7 +24,7 @@ export const MOODS: Record<Mood, readonly Part[]> = {
   dawn: [
     { plays: 'warm', notes: [5, 7, 12], with: [7], every: [4.5, 6], gain: 0.8, wide: 0.3 },
     { plays: 'pluck', notes: [12, 17, 19, 21, 24, 28], every: [1.6, 3.6], gain: 0.8, wide: 0.6 },
-    { plays: 'glass', notes: [24, 29, 31], every: [7, 12], gain: 0.5, wide: 0.8 },
+    { plays: 'glass', notes: [24, 29, 31], every: [4, 7], gain: 0.8, wide: 0.8 },
   ],
   /** Sparse and plain. Most of the day is work. */
   day: [
