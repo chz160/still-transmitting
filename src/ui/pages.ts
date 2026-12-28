@@ -62,7 +62,7 @@ export const titlePage = (wait = false, note = '') => `
   <section class="page title">
     <h1><span>Still</span><span>Transmitting</span></h1>
     ${note ? `<p class="note">${note}</p>` : '<p>Her beacon never stopped. You followed it, and the sea took your boat.</p>'}
-    ${wait ? '<p class="late">Looking for your game…</p>' : '<button class="go" data-act="play">Play</button>'}
+    ${wait ? '<p class="late">Looking for your game…</p>' : '<div class="row"><button class="go" data-act="play">Play</button><button class="go quiet" data-act="load">Load a backup</button></div>'}
     ${wait || note ? '' : homeGuide()}
   </section>`;
 
@@ -88,7 +88,7 @@ export const pausePage = (day = '') => `
   <section class="page veil">
     <h2>Paused</h2>
     ${day && `<p>${day}</p>`}
-    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}</div>
+    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button></div>
     <div class="row"><button class="go quiet" data-act="sound">Sound</button>${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}</div>
   </section>`;
 

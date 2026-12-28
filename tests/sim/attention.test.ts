@@ -613,9 +613,11 @@ describe('what they leave behind', () => {
       const there = sim.state.kept.length;
       const bed = home.find((s) => s.kind === 'shelter')!;
       sim.events.length = 0;
+      // Those who have only just come have left footprints on their way already.
+      const before = new Set(sim.state.traces);
       sleep(sim, bed, 'watch');
       const woke = sim.events.some((e) => e.type === 'woke');
-      return { came, there, woke, signs: sim.state.traces.length };
+      return { came, there, woke, signs: sim.state.traces.filter((t) => !before.has(t)).length };
     };
     for (const stage of ['scout', 'probe'] as const) {
       let fresh = 0;
@@ -628,10 +630,15 @@ describe('what they leave behind', () => {
         expect(after.there).toBeGreaterThan(0);
         // Nobody can lie down with one of them too near.
         if (!after.woke) continue;
+        // From some sites they are at the base within these two seconds. Then nothing is added to what they have done themselves.
+        if (after.came) {
+          expect(after.signs, `${stage} ${seed}, already at the base`).toBe(0);
+          continue;
+        }
         fresh++;
         expect(after.signs, `${stage} ${seed}, just after`).toBeGreaterThan(0);
       }
-      expect(fresh).toBeGreaterThan(5);
+      expect(fresh, `${stage}: nights in which they were still on their way`).toBeGreaterThan(5);
     }
   });
 

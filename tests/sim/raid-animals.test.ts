@@ -93,6 +93,47 @@ describe('the hush before and during a raid', () => {
     expect(until(sim, 6, (s) => s.events.some((e) => e.type === 'animalWindup'))).toBeGreaterThanOrEqual(0);
   });
 
+  it('also leaves them the grunt of a boar that something else has made look up before, and only one', () => {
+    const chop = 12;
+    for (const stage of ['raid', 'watch'] as const) {
+      for (const first of ['noise', 'kept'] as const) {
+        const what = `${stage}, ${first} first`;
+        const sim = evening(stage);
+        untilThen(sim, (s) => dayTime(s) > TIME.duskStarts + 1);
+        expect(sim.state.attention.raid !== null).toBe(stage === 'raid');
+        const p = sim.state.player;
+        const home = { x: p.x, y: p.y };
+        Object.assign(sim.state, { structures: [], kept: [] });
+        sim.base.refresh();
+        // Farther off than it notices somebody who stands still, and nearer than it notices somebody who walks.
+        const boar = Object.assign(spawnAnimal(sim, 'boar', p.x + 7.5, p.y), { until: 1e9 });
+        sim.state.animals = [boar];
+        const told: string[] = [];
+        const go = (seconds: number, x: number, each = () => {}) => {
+          for (let i = 0; i < seconds * TICK_RATE; i++) {
+            each();
+            // To and fro, so that they come no nearer.
+            sim.step({ move: { x: 0, y: x * (i % 20 < 10 ? 1 : -1) }, action: false, dodge: false, quick: false, commands: [] });
+            for (const e of sim.events) if (e.type === 'animalAlert') told.push(e.why);
+          }
+        };
+        /** Somebody chops a tree that is just near enough for it to hear. */
+        const noise = () => sim.state.noises.push({ kind: 'chop', x: boar.x, y: boar.y + chop - 1, radius: chop, of: 0 });
+        if (first === 'kept') Object.assign(spawnKept(sim, 'watcher', boar.x, boar.y - ANIMALS.boar.fears - 0.4), { mode: 'recover', until: 1e9 });
+        go(0.5, 0, first === 'noise' ? noise : undefined);
+        expect(boar, what).toMatchObject({ mode: 'alert', fright: first });
+        expect(told, what).toEqual(stage === 'raid' ? [] : [first]);
+        told.length = 0;
+        // Nearer to it than the other one.
+        if (first === 'kept') Object.assign(p, { x: home.x + 0.8 });
+        // It goes on hearing them and the tree while it looks at them, and says so once.
+        go(2, 0.6, noise);
+        expect(told, what).toEqual(['player']);
+        expect(boar, what).toMatchObject({ mode: 'alert', fright: 'player' });
+      }
+    }
+  });
+
   it('is there by day as well while one of the Kept is about, and ends a while after it has gone', () => {
     const sim = evening('watch', { from: 150 });
     const p = sim.state.player;

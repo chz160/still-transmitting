@@ -120,5 +120,8 @@ export const QUICK = {
   least: 5,
 };
 
-/** Drawing water where it is fresh. One handful at a time, and no more than one stack: the water does not run out, but the bag would fill with it. */
-export const WATER = { item: 'dirtyWater', time: 0.8, reach: 0.9 } as const;
+/**
+ * Drawing water where it is fresh. One handful at a time, and no more than one stack: the water does not run out, but the bag would fill with it. `hands` is how
+ * far in from the bank they reach.
+ */
+export const WATER = { item: 'dirtyWater', time: 0.8, reach: 0.9, hands: 0.3 } as const;

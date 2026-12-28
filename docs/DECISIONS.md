@@ -260,7 +260,15 @@ Small choices made without asking. Newest last.
   looks up gets one within 40 s every time (`tests/sim/animals.test.ts`). A deer gives 2 hide, so three make a coat.
 - **A deer that was hit limps.** At full speed it would outrun the player for good, and an arrow that does not kill would be a wasted arrow.
 - **Animals are aimed at like enemies only when they are dangerous.** A boar that means to charge takes the context button like a Kept in reach. One that means no harm and that the player looks at
-  comes after what lies there to be picked up. One that only happens to be about comes after the trees, or nobody with a bow in hand could fell one with a deer in view.
+  comes after what lies there to be picked up. One that only happens to be about comes last, after water, or nobody with a bow in hand could fell a tree or drink with a deer in view.
+- **What is at hand goes before an animal farther away** (#80). With water, a plant, a box, a fire or a full snare in reach and in front, the button is for that, also if a deer stands
+  behind it: a mistaken shot costs an arrow and the deer, and the hunter only has to step back, or turn if the deer is not straight behind it. The animal has the button if the player looks more than 20 degrees straighter at it, so
+  it can be shot along the bank and slantwise over a pool. It also has it if it is the nearer one, if it runs off wounded, and until a shot that has begun is over. What is on the
+  button keeps it for another 7 degrees, so neither a trembling thumb nor a walking deer makes it flicker. A box or a fire without anything to do there does not count.
+- **Facing the water means facing the bank beside you**, not any water in the picture, or nobody could shoot along the shore. Whoever stands in the water faces what lies ahead, water or bank. The hands go
+  in there too, so drawing some does not turn the player round, and the next tap is for water again.
+- **A thumb that stays down after work does not start to shoot.** With ten waters in the bag or the last fern gone, a held thumb would otherwise send an arrow after a deer that nobody aimed at. Walking up with the
+  thumb down on nothing still shoots.
 - **One dodge at a time.** A boar waits with its charge if a blow of the Kept lands at about the same moment. For a charge the Dodge button without a direction goes sideways, out of the line.
   It is lit only once the boar has chosen its line, because a dodge before that would be followed.
 - **A boar that hit somebody gives them time to get away.** Its next charge comes only if they stay near.
@@ -271,7 +279,8 @@ Small choices made without asking. Newest last.
 - **Two new marks, both with a paw:** a small green one for animals that do no harm, less urgent than all but the ring of a bird, and a larger amber one for a boar nearby and for animals that run from a Kept. A charge has the
   red one of every blow. At most one animal is heard feeding every 3 seconds, so they never fill the edge.
 - **Two marks that meet become one**, also when they make room for something. The more urgent one keeps its look and its direction.
-- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts.
+- **Falling silent is a sign as well.** An animal that has noticed something makes no sound until it is calm again. Only a boar grunts, because walking into one hurts. If a noise or a
+  Kept has made it look up, it grunts once more when it notices the player.
 - **Traps do nothing to the animals that walk about.** Spikes are for the Kept, and a snare has a hare of its own, so that where one is built does not matter.
 - **A game from before the animals gets them one by one** in the first half minute, out of sight, like those that take the place of killed ones (version 4 of the save).
 - **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.
@@ -285,11 +294,35 @@ Small choices made without asking. Newest last.
   A note about lost or unsaved games takes the place of the card, because there is no room for both.
 - **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
 - **The icon is a stouter mast than the one on the island**, which would be a hair at that size. The two arcs on each side stand for the signal.
+- **The recovery code has 24 characters**: 23 drawn at random from 31 (no 0, O, 1, I or L), which is 114 bits, and one that checks the others. It finds every single wrong character
+  and every two that changed places, so most mistakes show without asking the server, where each try counts.
+- **The code goes in the `authorization` header**, because that is the one that servers and tools leave out of their logs.
+- **The backup renews itself once it is on**, after sleep and on a pause, at most every five minutes, or a minute after a try that got no answer. A usual copy has about 3 KB.
+  Whoever has to think of it has no backup on the day that they need one.
+- **A copy is never replaced by another game without asking.** After a lost or damaged save the player first starts a new game, and that must not put an end to the copy. Each game has a
+  seed of its own, and that tells them apart. The same goes for a copy that has come from another phone in the meantime: this phone then stops.
+  Either way the pause page says so until the player decides. A run usually ends in a defeat and a new game, so staying quiet would leave most players without a backup.
+- **If one phone deletes the copy and another one still has the code**, that one makes the copy again at its next turn. Its player has turned the backup on and still wants it.
+- **On the pages that ask before something is gone for good, the button for it sleeps for half a second**, because a double tap on "Forget code" ended on "Delete copy too".
+- **Loading puts the present game aside** instead of only saving over it: the two copies on the phone are written in turn, so after two minutes it would have been gone. There is room for one.
+- **"Load a backup" is on the title page as well.** On a new phone nobody would look for it in the pause menu of a game they have not started.
+- **A copy that was not renewed for half a year is deleted**, and the page says so. Each backup clears away a few old ones, so there is no schedule to run.
+- **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of
+  the hash, so 5,120 of at most 96 KB, which stays under D1's 500 MB. When it is full, new codes are refused, and copies that exist can still be renewed. So a flood can keep new players from
+  turning the backup on, but takes nothing from anybody. Cleaning up after one is by hand: `DELETE FROM backups WHERE updated_at = <day of the flood>` would also hit real copies of that day, so look first.
+- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The address is not stored or logged by us.
+- **Only the day of a backup is stored, not the time**, because the cleaning needs no more. The phone itself remembers when its last copy was made.
+- **A copy can undo a defeat.** Preventing it would mean that the server follows the game. It is the player's own game.
+- **Browsers that cannot compress (Safari before 16.4) get no backup**, and are told so. The game itself is the same there.
+- **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
+  new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
+- **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
 - **The stage of attention is heard in the music, and drawn as a small trace while it is.** The prompt wants the stage read from sound without a meter, and everything that is heard to be seen as well. So each stage has a figure on the radio and the trace is that
   figure, for as long as it plays, without a word or a number. It does tell the stage to whoever has learnt the three. Whether that gives away too much is a question for the playtest; without `ui/wire.ts` it is gone from the screen.
 - **The surroundings have no living things in them.** A cricket that sang on beside one of the Kept would lie, and one that fell silent would be a sign that nobody can see. Birds and animals are cues with marks instead.
 - **The beacon's glow shows by day as well, but only as near as its hum is heard** (24 m), so that nobody hears what others do not see.
 - **Sounds are made ahead of time, right after the first tap**, about a second of work for the browser's own audio thread on a computer, and 12 MB. Playing one is then the same work whatever it is made of. The start of the game does not wait for them.
+  Getting each batch of four ready holds up the page for 5 to 9 ms there, and for up to 28 ms with the processor slowed down four times.
 - **How loud a sound is was measured, not listened to.** The measure is loudness as broadcasters use it, with everything below 500 Hz taken away as a phone's speaker does. Two cues count as different if turning one into the other changes at least 30% of what is heard; the same cue a
   twentieth faster or slower stays below 24%.
 - **Music and surroundings fall by 12 dB for a cue**, within a few hundredths of a second, and come back over about a second. A tread at the farthest from which it is played still stands 6 dB above them in some part of what a phone gives, also in the rain beside the sea and a fire.

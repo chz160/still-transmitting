@@ -288,7 +288,7 @@ it.each(['test', 'island'] as const)('keeps the save inside the budget when ever
   // As many signs as can lie about, and a raid that has come to the base and still has something to do there.
   const s = sim.state;
   for (const [kind, { most }] of Object.entries(TRACES) as [TraceKind, { most: number }][]) {
-    for (let i = 0; i < most; i++) s.traces.push({ kind, area: map, x: 28.123456789, y: 30.123456789, facing: 1.123456789, until: 1e9, ...(kind === 'print' && { glows: true }) });
+    for (let i = 0; i < most; i++) s.traces.push({ kind, area: map, x: 28.123456789, y: 30.123456789, facing: 1.123456789, until: 1e9 });
   }
   s.attention = { value: 98.123456789, stage: 'raid', turned: 1, loud: { area: map, x: 28.123456789, y: 30.123456789 }, raid: { since: 123456, at: 123456, from: 1.123456789, group: s.kept[0]!.group, over: false }, came: true };
   for (const g of Object.values(s.groups)) g.errand = { do: 'probe', x: 28.123456789, y: 30.123456789, r: 9.123456789, until: 1e9, left: 3 };

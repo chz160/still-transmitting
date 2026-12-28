@@ -191,17 +191,21 @@ function nearestKept(sim: Sim, an: Animal, within: number): Point | null {
 
 function alert(sim: Sim, an: Animal, from: Point, why: Fright): void {
   an.from = { x: from.x, y: from.y };
+  const warns = ANIMALS[an.kind].fights !== undefined;
   if (an.mode === 'alert') {
     an.t = 0;
+    // A boar says that it has noticed the player also if something else made it look up. Once: what it hears between two looks does not make it forget them.
+    if (warns && an.fright === 'player') return;
     an.fright = why;
-    return;
+    if (!warns || why !== 'player') return;
+  } else {
+    an.fright = why;
+    an.nerve = 0;
+    stand(an);
+    enter(an, 'alert');
   }
-  an.fright = why;
-  an.nerve = 0;
-  stand(an);
-  enter(an, 'alert');
-  // A boar that has noticed the player still says so on the night of a raid, because it may hurt them.
-  if (!raidNight(sim) || (ANIMALS[an.kind].fights && why === 'player')) sim.emit({ type: 'animalAlert', id: an.id, kind: an.kind, x: an.x, y: an.y, why });
+  // Also on the night of a raid, when all others are silent, because it may hurt them.
+  if (!raidNight(sim) || (warns && why === 'player')) sim.emit({ type: 'animalAlert', id: an.id, kind: an.kind, x: an.x, y: an.y, why });
 }
 
 function bolt(sim: Sim, an: Animal, from: Point, why: Fright): void {
