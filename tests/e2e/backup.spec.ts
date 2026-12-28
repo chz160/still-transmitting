@@ -1,13 +1,12 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
-import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack } from '../../src/platform/backupBody.ts';
 import { makeCode, showCode } from '../../src/platform/backupCode.ts';
-import { backupServer, type BackupServer } from '../helpers/backupServer.ts';
-import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { backupServer, newerCopy, type BackupServer } from '../helpers/backupServer.ts';
+import { countGl, holdFrames, pageProblems, type TestWindow } from '../helpers/page.ts';
 
-declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; backup: Backup }; __said: string[] };
+declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; backup: Backup; onNewVersion(): void }; __said: string[] };
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
@@ -268,9 +267,7 @@ test('a copy from a newer version is refused in plain words, and stays', async (
   const n = net();
   await start(page, n);
   await turnOn(page);
-  const text = JSON.stringify({ v: SAVE_VERSION + 1, new: 'shape' });
-  const saved: Omit<Saved, 'sum'> = { n: 0, by: '', v: SAVE_VERSION + 1, build: '2099-01-01 00:00', land: {}, text };
-  n.server.db.prepare('UPDATE backups SET data = ?').run(await pack(JSON.stringify({ ...saved, sum: sumOf(saved) })));
+  n.server.db.prepare('UPDATE backups SET data = ?').run(await pack(newerCopy()));
   const there = JSON.stringify(n.server.rows());
   const at = await state(page);
   await button(page, 'Load a game').tap();
@@ -530,7 +527,61 @@ test('typing mistakes are noticed without asking the server, and the keys of the
   expect(n.asked).toBe(asked);
 });
 
-for (const [width, height] of [[740, 360], [667, 375]] as const) {
+/** Notes and lines on the pause page, in the order of what is at stake. There is only ever room for one. */
+for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0], [568, 260, 0, 0]] as const) {
+  test(`the pause page tells the worst first and always fits ${width}×${height}, for either hand`, async ({ page }, info) => {
+    await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
+    await page.setViewportSize({ width, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom } });
+    const n = net();
+    await start(page, n);
+    await turnOn(page);
+    await button(page, 'Back').tap();
+    // Everything at once: a game to come back to, whose copy is of another one, a new version, and nothing can be saved.
+    await page.evaluate(() => {
+      const key = 'still-transmitting/test/backup';
+      localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(localStorage.getItem(key)!) as object), seed: 1 }));
+    });
+    await page.reload();
+    await expect(button(page, 'Continue')).toBeVisible();
+    const trouble = (t: string | null) =>
+      page.evaluate((t) => {
+        window.__game.saves.trouble = t;
+        window.__frames(1);
+      }, t);
+    await page.evaluate(() => window.__game.onNewVersion());
+    const lines = page.locator('.page:visible p:not(:first-of-type)');
+    const look = async (what: string, words: string) => {
+      await expect(lines).toHaveText([new RegExp(words)]);
+      for (const name of ['Continue', 'New game', 'Backup', 'Performance readout']) await expect(button(page, name)).toBeVisible();
+      for (const [lefty, wide] of [[false, false], [false, true], [true, false], [true, true]] as const) {
+        await page.evaluate(([lefty, wide]) => {
+          window.__game.hud.root.classList.toggle('lefty', lefty);
+          // Some phones have a wider font than this machine.
+          document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
+        }, [lefty, wide] as const);
+        const how = `${what}${lefty ? '-left' : ''}${wide ? '-wide' : ''}`;
+        await page.screenshot({ path: info.outputPath(`${how}.png`) });
+        expect.soft(await pageProblems(page, side, bottom), how).toEqual([]);
+      }
+    };
+    await trouble('newer');
+    await look('unsaved', '^There is a game from a newer version here');
+    await trouble('blocked');
+    await look('blocked', '^This browser does not let the game keep anything');
+    await trouble(null);
+    await look('no-backup', '^Your backup is of another game');
+    await button(page, 'Backup').tap();
+    await button(page, 'Back up now').tap();
+    await button(page, 'Replace it').tap();
+    await expect(said(page)).toHaveText('Your game has been copied.');
+    await button(page, 'Back').tap();
+    await look('new-version', '^A new version is ready');
+  });
+}
+
+for (const [width, height] of [[740, 360], [667, 375], [667, 331], [568, 260]] as const) {
   test(`everything fits, can be read and be hit on a phone of ${width}×${height}, and the keyboard hides neither field nor answer`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const n = net();
@@ -576,6 +627,19 @@ for (const [width, height] of [[740, 360], [667, 375]] as const) {
     await expect(said(page)).toContainText('The last try failed');
     await look('failed before');
     n.way = null;
+    // A copy that this version cannot read, with the most to say about it.
+    const { data } = n.server.rows()[0]!;
+    const put = (data: Uint8Array) => n.server.db.prepare('UPDATE backups SET data = ?').run(data);
+    put(await pack(newerCopy()));
+    await page.evaluate(() => (window.__game.saves.trouble = 'blocked'));
+    await button(page, 'Load a game').tap();
+    await button(page, 'Load').tap();
+    await expect(button(page, 'Reload')).toBeVisible();
+    await look('newer');
+    await page.evaluate(() => (window.__game.saves.trouble = null));
+    put(data);
+    await button(page, 'Back').tap();
+    await button(page, 'Back').tap();
     await button(page, 'Forget code').tap();
     await look('forget');
     await button(page, 'Cancel').tap();

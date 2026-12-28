@@ -256,8 +256,8 @@ Small choices made without asking. Newest last.
 - **The recovery code has 24 characters**: 23 drawn at random from 31 (no 0, O, 1, I or L), which is 114 bits, and one that checks the others. It finds every single wrong character
   and every two that changed places, so most mistakes show without asking the server, where each try counts.
 - **The code goes in the `authorization` header**, because that is the one that servers and tools leave out of their logs.
-- **The backup renews itself once it is on**, after sleep and on a pause, at most every five minutes. A usual copy has about 3 KB. Whoever has to think of it has no backup on the day
-  that they need one.
+- **The backup renews itself once it is on**, after sleep and on a pause, at most every five minutes, or a minute after a try that got no answer. A usual copy has about 3 KB.
+  Whoever has to think of it has no backup on the day that they need one.
 - **A copy is never replaced by another game without asking.** After a lost or damaged save the player first starts a new game, and that must not put an end to the copy. Each game has a
   seed of its own, and that tells them apart. The same goes for a copy that has come from another phone in the meantime: this phone then stops.
   Either way the pause page says so until the player decides. A run usually ends in a defeat and a new game, so staying quiet would leave most players without a backup.
@@ -273,3 +273,6 @@ Small choices made without asking. Newest last.
 - **Only the day of a backup is stored, not the time**, because the cleaning needs no more. The phone itself remembers when its last copy was made.
 - **A copy can undo a defeat.** Preventing it would mean that the server follows the game. It is the player's own game.
 - **Browsers that cannot compress (Safari before 16.4) get no backup**, and are told so. The game itself is the same there.
+- **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
+  new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
+- **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.

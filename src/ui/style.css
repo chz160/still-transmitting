@@ -1482,6 +1482,14 @@ button.tile {
 .title:has(.home) > :not(.home) {
   grid-column: 1;
 }
+/* Play stays as it is when the guide goes. The other one gives way, on two lines if need be. */
+.title .go:first-child {
+  flex: none;
+}
+.title .go.quiet {
+  min-width: 0;
+  padding: 0 18px;
+}
 .home {
   grid-area: 1 / 2 / span 3;
   place-self: end stretch;
@@ -1620,6 +1628,8 @@ button.tile {
 }
 /* On a phone that lies on its side, a keyboard leaves about 150 px. Field, buttons and the first line below them have to be in there. */
 .page.typing {
+  /* The field gives way, not the buttons beside it. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   padding-top: calc(var(--st) + 10px);
   gap: 8px;
@@ -1630,6 +1640,9 @@ button.tile {
 .backup.typing form {
   flex-wrap: nowrap;
   width: 100%;
+}
+.typing form .go {
+  flex: none;
 }
 .typing input {
   flex: 0 1 26em;
@@ -1645,6 +1658,53 @@ button.tile {
 .typing input:focus {
   outline: none;
   border-color: var(--signal);
+}
+/* Old small phones under the browser's bar. The fullest pause page has to fit. */
+@media (max-height: 300px) {
+  .page {
+    gap: 6px;
+    padding-top: calc(var(--st) + 8px);
+    padding-bottom: calc(var(--sb) + 8px);
+  }
+  .page > h2 {
+    font-size: 22px;
+  }
+  .page p {
+    line-height: 1.3;
+  }
+  .page .note {
+    padding: 4px 14px;
+  }
+  .page .go {
+    min-height: 48px;
+    font-size: 18px;
+  }
+  .veil .row .go {
+    min-width: 144px;
+    padding: 0 16px;
+  }
+  .page.backup {
+    gap: 5px;
+    padding-left: calc(var(--sl) + 10px);
+    padding-right: calc(var(--sr) + 10px);
+  }
+  .backup p {
+    max-width: none;
+  }
+  .backup .row {
+    gap: 6px 8px;
+  }
+  .backup .go {
+    padding: 0 10px;
+    font-size: 16px;
+  }
+  .title .go:first-child {
+    min-width: 88px;
+    padding: 0 20px;
+  }
+  .title .go.quiet {
+    padding: 0 12px;
+  }
 }
 .turn {
   z-index: 50;

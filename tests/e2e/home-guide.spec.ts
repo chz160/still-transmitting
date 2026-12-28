@@ -102,7 +102,7 @@ for (const [width, height, side, bottom] of [[844, 340, 47, 21], [740, 360, 47, 
       await page.screenshot({ path: info.outputPath(`guide${wide ? '-wide' : ''}.png`) });
       const problems = await page.evaluate(([side, bottom]) => {
         const out: string[] = [];
-        const all = [...document.querySelectorAll<HTMLElement>('.title > :is(h1, p, button), .home, .home > *')].map((e) => ({ e, r: e.getBoundingClientRect(), what: `${e.tagName} ${e.textContent!.trim().slice(0, 20)}` }));
+        const all = [...document.querySelectorAll<HTMLElement>('.title > :is(h1, p), .title > .row > button, .home, .home > *')].map((e) => ({ e, r: e.getBoundingClientRect(), what: `${e.tagName} ${e.textContent!.trim().slice(0, 20)}` }));
         for (const { e, r, what } of all) {
           if (r.left < side || r.right > innerWidth - side || r.top < 0 || r.bottom > innerHeight - bottom) out.push(`${what} leaves the screen`);
           if (e.scrollWidth > e.clientWidth + 1) out.push(`${what} is too wide`);
@@ -112,7 +112,7 @@ for (const [width, height, side, bottom] of [[844, 340, 47, 21], [740, 360, 47, 
         all.forEach((a, i) => {
           for (const b of all.slice(i + 1)) if (!a.e.contains(b.e) && a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom) out.push(`${a.what} overlaps ${b.what}`);
         });
-        return all.length < 7 ? ['something is missing'] : out;
+        return all.length < 9 ? ['something is missing'] : out;
       }, [side, bottom] as const);
       expect.soft(problems, wide ? 'wide font' : 'font of this machine').toEqual([]);
     }
