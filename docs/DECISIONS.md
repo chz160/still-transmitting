@@ -384,3 +384,10 @@ Small choices made without asking. Newest last.
 - **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
 - **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
   are heard in the same moment.
+
+## Addresses
+
+- **The game has one address, `stilltransmitting.com`.** `www.stilltransmitting.com`, `still-transmitting.com` and `www.still-transmitting.com` lead there, because every address has saves of its own and a player who used two would seem to lose a game.
+- **A Worker of its own does it**, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). Redirect rules of Cloudflare would do the same, but the project's token may not make them.
+  It is apart from the game so that the game can be deployed without touching it.
+- **It also answers `/sw.js`**, with a service worker that clears itself away. Without it, whoever had opened the game at the address with the hyphen would see that old copy for good.
