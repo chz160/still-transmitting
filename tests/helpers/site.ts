@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { serveSite, type SiteFile } from '../../worker/site.ts';
+import type { BackupServer } from './backupServer.ts';
 
 type Files = Record<string, SiteFile>;
 /** What goes wrong with a file: the server says no, or the connection breaks in the middle of it. */
@@ -37,11 +38,14 @@ export class Site {
   readonly faults = new Map<string, Fault>();
   /** What was asked for, with the method in front. */
   readonly asked: string[] = [];
+  /** Answers for /api/backup. */
+  backup: BackupServer | null = null;
   private files: Files = {};
   private server = createServer((req, res) => {
     const { pathname } = new URL(req.url!, 'http://site');
     this.asked.push(`${req.method} ${pathname}`);
     const fault = this.faults.get('*') ?? this.faults.get(pathname);
+    if (pathname === '/api/backup' && this.backup && !fault) return void this.toBackup(this.backup, req, res);
     if (pathname.startsWith('/api/')) return void res.end(`${this.asked.length}`);
     if (fault === 'refuse') return void res.writeHead(500).end();
     const answer = serveSite(new Request(`http://site${req.url}`, { method: req.method, headers: req.headers as Record<string, string> }), this.files);
@@ -59,6 +63,14 @@ export class Site {
     await new Promise<void>((done) => site.server.listen(0, 'localhost', done));
     site.url = `http://localhost:${(site.server.address() as AddressInfo).port}`;
     return site;
+  }
+
+  private async toBackup(server: BackupServer, req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const parts: Buffer[] = [];
+    for await (const part of req) parts.push(part as Buffer);
+    const answer = await server.call({ method: req.method, headers: req.headers as Record<string, string>, ...(parts.length && { body: new Uint8Array(Buffer.concat(parts)) }) });
+    res.writeHead(answer.status, Object.fromEntries(answer.headers));
+    res.end(Buffer.from(await answer.arrayBuffer()));
   }
 
   /** From now on this version is online, and only this one. `but` are files that still come from another version. */
