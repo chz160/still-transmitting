@@ -325,8 +325,8 @@ Small choices made without asking. Newest last.
   Getting each batch of four ready holds up the page for 5 to 9 ms there, and for up to 28 ms with the processor slowed down four times.
 - **How loud a sound is was measured, not listened to.** The measure is loudness as broadcasters use it, with everything below 500 Hz taken away as a phone's speaker does. Two cues count as different if turning one into the other changes at least 30% of what is heard, and
   the same cue a twentieth faster or slower, as in play, must be clearly nearer to itself than to any other.
-- **Music and surroundings fall by 16 dB for a cue**, within a few hundredths of a second, and come back over about a second. Every cue, from 14 m or the farthest from which it is played, still stands 6 dB above them in some part of what a phone gives, also in the rain beside
-  the sea and a fire. That is the mean of two moments: a note that begins just then can leave as little as 3. With the effects turned off nothing steps back.
+- **Music and surroundings fall by 16 dB for a cue**, most of it within two hundredths of a second, and come back over about a second. Every cue, from 14 m or the farthest from which it is played, still stands 6 dB above them in some part of what a phone gives, also in the rain beside
+  the sea and a fire. That is the mean of two moments: a note that begins just then can leave as little as 5. They have to go down that fast for the shortest cues: with twice the time a knock was left with 2.5. With the effects turned off nothing steps back.
 - **While a raid is on its way the hum is the sound of the stage.** The radio's figure for a raid lies at the same pitches and drowned it, so it waits until they are there. The hum has no mark, but counts as a sign (`like` in `SOUND_CUES`), so everything else steps back for it, which
   makes the whole evening quieter. It begins at half of its loudness, no longer at a quarter, and has more above 500 Hz. Muted, the glow in the trees says the same.
   With the effects turned off there is no hum to wait for, so the figure and its trace are there from dusk on.
