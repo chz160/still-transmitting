@@ -960,11 +960,12 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0
     await page.setViewportSize({ width, height });
     interface Inside {
       begun: boolean;
-      offer(s: unknown, older: true): void;
+      offer(s: unknown, older: boolean): void;
       showNewer(): void;
       showSilent(older?: unknown): void;
       showTitle(wait: boolean, note?: string): void;
       onTrouble(t: string): void;
+      onNewVersion(): void;
     }
     const inside = <T,>(f: (game: Inside, more: T) => void, more?: T) => page.evaluate(`((f, more) => f(window.__game, more))(${f.toString()}, ${JSON.stringify(more ?? null)})`);
     const night = { fires: 2, water: 3, meat: 3, hares: 2 };
@@ -972,6 +973,13 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0
     // Each is opened the way that the game does it.
     const pages: Record<string, () => Promise<unknown>> = {
       pause: () => page.evaluate(() => window.__game.pause()),
+      // Stays for all that follow.
+      'pause-news': async () => {
+        await inside((game) => game.offer((game as unknown as typeof window.__game).sim.state, false));
+        await inside((game) => game.onNewVersion());
+        await expect(page.locator('.news')).toBeVisible();
+        await inside((game) => (game.begun = true));
+      },
       ...Object.fromEntries(['full', 'blocked', 'newer'].map((t) => [`trouble-${t}`, () => page.evaluate((t) => {
         window.__game.resume();
         window.__game.saves.trouble = t;
