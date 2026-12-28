@@ -23,13 +23,13 @@ more footprints, flags and lids than there usually are, a raid and the animals i
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 146,000 | 162 |
-| Pinewood | 178,000 | 147 |
-| Drowned Fen | 131,000 | 152 |
-| Pale Orchard | 153,000 | 155 |
-| Cinder Ridge | 138,000 | 151 |
+| Wreck Coast | 153,000 | 168 |
+| Pinewood | 185,000 | 153 |
+| Drowned Fen | 138,000 | 158 |
+| Pale Orchard | 161,000 | 161 |
+| Cinder Ridge | 145,000 | 157 |
 
-The heaviest scene on the test map has 166 draw calls. Crabs and hares cast no shadow, because each shadow is one more draw call.
+The heaviest scene on the test map has 172 draw calls, which leaves 8. Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
