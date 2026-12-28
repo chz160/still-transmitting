@@ -1,10 +1,13 @@
 import { KEPT } from '../data/enemies.ts';
 import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
+import { PLACES } from '../data/places.ts';
+import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { canStand, obstacleDepth } from './move.ts';
 import { Sim } from './sim.ts';
+import { mapWidth } from './systems/places.ts';
 import { tilesUnder } from './systems/structures.ts';
 import { idleInput, type AreaId, type GameState } from './types.ts';
 import { heightAt, type Area } from './world/area.ts';
@@ -78,7 +81,7 @@ const prints = new WeakMap<Area, string>();
 function printOf(id: AreaId): string {
   const a = getArea(id);
   let print = prints.get(a);
-  if (!print) prints.set(a, (print = checksum(`${a.w}x${a.h} ${a.height.join('')} ${a.ground.join('')} ${a.nodes.map((n) => n.kind + n.tile).join('')}`)));
+  if (!print) prints.set(a, (print = checksum(`${a.w}x${a.h} ${a.height.join('')} ${a.ground.join('')} ${a.solid.join('')} ${a.nodes.map((n) => n.kind + n.tile).join('')}`)));
   return print;
 }
 
@@ -134,6 +137,8 @@ function isKnown(s: GameState): boolean {
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
     s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
+    s.known.found.every((id) => Object.hasOwn(PLACES, id)) &&
+    (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
   );
 }
@@ -149,6 +154,8 @@ function fitToMap(s: GameState, id: AreaId): void {
   for (const tile of Object.keys(changes ?? {}).map(Number)) if (!((a.nodeAt[tile] ?? -1) >= 0)) delete changes![tile];
   s.kept = s.kept.filter((k) => k.area !== id);
   s.arrows = s.arrows.filter((o) => o.area !== id);
+  // On a map of another size the same squares lie elsewhere.
+  if (id === 'island' && s.known.seen.length !== Math.ceil(mapWidth(a) ** 2 / 4)) s.known.seen = '';
   const sim = new Sim(s);
   // What grows there now makes way for what was built, and comes back when that is gone.
   for (const o of s.structures) if (o.area === id) for (const tile of tilesUnder(sim, o)) if (sim.nodeOn(a, tile)) sim.nodeChange(id, tile).back = s.tick;

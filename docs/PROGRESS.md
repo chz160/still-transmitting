@@ -16,8 +16,9 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
-- The game saves by itself and comes back paused where it was left, also after the phone has closed the page. Damaged, full or missing storage is handled and
-  said in plain words.
+- The game saves by itself, also what was done in the bag, and comes back paused where it was left, after the phone has closed the page too. What is known of the
+  island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
+  A preview page with `?map=test` has a game of its own and does not touch the one on the island.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 
 **In the simulation and tested, but out of a player's reach:** what needs a fire, a workbench or a drying rack, because nothing can be built
@@ -26,7 +27,8 @@ yet (#14), and what needs hide or meat (until #26). The craft tab already works 
 **In the simulation, drawn and tested on both maps, but without controls until #14:** building. All twelve pieces can be marked out, built with the context button,
 repaired, used and taken down, but only a test can place one. Breakers break them, traps hurt the Kept, fires keep them out, and walls stop feet, sight,
 blows and arrows. At night Breakers leave alone what stands in the light of a fire, until raids exist (#21).
-Sleeping in a shelter works with the button too, but there is no shelter to reach before #14. Nobody attacks sleepers until attention exists (#18).
+Sleeping in a shelter works with the button too, but there is no shelter to reach before #14. Nobody attacks sleepers until attention exists (#18), and a night
+that is slept through brings none of those who come by region and hour. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## What comes next
 Controls for building (#14), the automated player (#16).
@@ -53,7 +55,7 @@ Controls for building (#14), the automated player (#16).
 - With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
   health. Is that a fair price, or should it fail more often?
 - After a phone call, or closing the browser and coming back: is everything as you left it?
-- On the test island a Watcher is almost always within 14 m, so it has to be chased off before sleep. Is that fair, or a nuisance?
+- Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance? (Needs #14.)
 
 ## How to work here
 - One worktree and branch per issue. When approved branches overlap, merge them into one another in merge order, let CI and a different

@@ -84,6 +84,9 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     foe = all[0];
   }
   if (foe) s.woken = dayNumber(sim);
+  // Whoever comes by day has not been waiting at the door. What has grown back is there before the player looks.
+  if (s.visits) s.visits.lull = 0;
+  sim.regrow();
   p.stamina = staminaCap(p);
   const after = household(sim);
   const news = (what: keyof Night) => Math.max(0, after[what] - before[what]);

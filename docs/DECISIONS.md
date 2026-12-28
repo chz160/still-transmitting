@@ -164,10 +164,18 @@ Small choices made without asking. Newest last.
 - **Lying down needs a press of its own**, takes 1.2 seconds, and is broken off by walking, a dodge or a blow. From dusk on it is offered before repairs to the
   shelter, or a scratch would have to be mended first.
 - **A torch in the hand does not burn while its owner sleeps**, and does not warm them either.
-- **A shelter counts as walled in** if someone could walk from the open to it without what has been built, and cannot with it.
+- **A shelter counts as walled in** if someone could walk from the open to it without what has been built, and cannot with it. Only its four sides count: a shelter in
+  a corner of the walls touches the ground outside with its corner, and still nobody gets to it.
 - **Time that a save may take: 5 ms** in the middle of 30 tries on the CI machine, for a base of 60 and a raid of 7 (`saveMs`). It took 0.4 ms when it was set. The rest
   is room for slow machines.
 - **A game that the browser cannot open right now is not given up.** There is a page of its own with "Try again". A new game, or going on from an older copy, needs a
   press that says what it replaces. Before, a passing error of the database looked like an empty phone, and later like another tab.
 - **A note on the title page takes the place of the story.** Both together do not fit on a small phone with a wide font.
 - **Each night has its own luck**, from the seed and the day, so that getting up and lying down again is not another chance to be attacked.
+- **The first game that players keep is version 3 of the save.** `state.known` could have joined version 2, which nobody has played either, but then the first use of
+  the rule would have been an exception to it.
+- **The test map has a saved game of its own.** One look at `?map=test` would otherwise have ended a game on the island.
+- **"Not saved" stays in the corner while it is true.** The message before it lasts two seconds, and could be missed for a whole evening.
+- **After a night nobody is at the door at once.** The time until the next visit by day starts over on waking, and what was due to grow back has grown back before
+  the player looks.
+- **A name on the map never covers a mark if there is room beside it.** It may stand up to 72 px beside or 54 px above or below the middle of its region.

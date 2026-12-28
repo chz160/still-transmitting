@@ -2,11 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
-import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
 
-const NAME = 'still-transmitting';
+/** Games on the small map have a place of their own. */
+const NAME = 'still-transmitting/test';
 const paused = (page: Page) => page.getByRole('heading', { name: 'Paused' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
@@ -271,6 +272,12 @@ test('a phone that is full says so during play, and saving goes on once there is
   await expect.poll(() => trouble(page)).toBe('full');
   await frames(page, 1);
   await expect(page.locator('.toast', { hasText: 'No room to save your game' })).toBeVisible();
+  // The message goes by. A small sign stays for as long as it is true.
+  const sign = page.locator('.unsaved');
+  await expect(sign).toHaveText('Not saved');
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await frames(page, 200, 1000);
+  await expect(sign).toBeVisible();
   await page.evaluate(() => window.__game.pause());
   await expect(page.locator('.note')).toContainText('Your phone is full');
   const n = (await latest(page))!.n;
@@ -280,9 +287,52 @@ test('a phone that is full says so during play, and saving goes on once there is
     window.__frames(61, 1000);
   });
   await expect.poll(async () => (await latest(page))!.n).toBeGreaterThan(n);
+  await frames(page, 1);
+  await expect(sign).toBeHidden();
   await page.evaluate(() => window.__game.pause());
   await expect(page.locator('.note')).toHaveCount(0);
 });
+
+for (const [width, height, inset] of [[740, 360, 0], [740, 360, 47], [915, 412, 0]] as const) {
+  test(`the sign that nothing is saved is clear of everything at ${width}x${height}${inset ? ' with a notch' : ''}, for either hand, with every need low`, async ({ page }, info) => {
+    await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
+    await start(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: inset, right: inset, bottom: inset ? 21 : 0 } });
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => {
+      const { sim, saves } = window.__game;
+      sim.state.kept = [];
+      Object.assign(sim.state.player.needs, { hunger: 9, thirst: 8, warmth: 7 });
+      sim.state.player.pack.push({ item: 'berries', n: 3 });
+      window.__frames(3);
+      saves.trouble = 'full';
+      window.__frames(1);
+    });
+    await expect(page.locator('.unsaved')).toBeVisible();
+    for (const lefty of [false, true]) {
+      for (const wide of [false, true]) {
+        await page.evaluate(([lefty, wide]) => {
+          window.__game.hud.root.classList.toggle('lefty', lefty);
+          document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
+        }, [lefty, wide] as const);
+        await page.screenshot({ path: info.outputPath(`unsaved${lefty ? '-left' : ''}${wide ? '-wide' : ''}.png`) });
+        const wrong = await page.evaluate((inset) => {
+          const sign = document.querySelector('.unsaved')!;
+          const r = sign.getBoundingClientRect();
+          const out = parseFloat(getComputedStyle(sign).fontSize) < 16 ? ['too small to read'] : [];
+          if (r.left < inset || r.right > innerWidth - inset) out.push('leaves the screen');
+          for (const o of document.querySelectorAll<HTMLElement>('.hud .btn, .vitals, .vitals *, .toast, .stick.hint')) {
+            const b = o.getBoundingClientRect();
+            if (o.checkVisibility() && b.width && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom) out.push(`covers ${o.className} ${o.getAttribute('aria-label') ?? ''}`);
+          }
+          return out;
+        }, inset);
+        expect(wrong, `${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
+      }
+    }
+  });
+}
 
 test('a first save that fails as the page is put away is said when the player comes back, and taken back once there is room', async ({ page }) => {
   await start(page);
@@ -564,6 +614,198 @@ test('waking to an attack: it is said, and a mark at the edge points at them, al
   await page.reload();
   await button(page, 'Continue').tap();
   await expect(page.locator('.cues i')).toHaveCount(1);
+});
+
+test.describe('while the bag is open', () => {
+  /** A bag with something made in it, on the page for crafting. */
+  const make = async (page: Page) => {
+    await start(page);
+    await page.evaluate(() => {
+      window.__game.sim.state.kept = [];
+      window.__frames(2);
+      window.__game.sim.state.player.pack.push({ item: 'fibre', n: 9 }, { item: 'berries', n: 2 });
+    });
+    await page.locator('[data-b=bag]').tap();
+    await page.locator('[data-tab=craft]').tap();
+    await page.locator('.row[data-recipe=rope]').tap();
+    await page.locator('.menu [data-do=make]').tap();
+    await expect.poll(async () => await state(page)).toContain('"rope"');
+  };
+
+  for (const tab of ['bag', 'craft', 'map'] as const) {
+    test(`a call and then a closed browser lose nothing that was done on the ${tab} page, and end at the pause page`, async ({ page }) => {
+      await make(page);
+      await page.locator(`[data-tab=${tab}]`).tap();
+      await hide(page);
+      const before = await state(page);
+      await page.reload();
+      await expect(paused(page)).toBeVisible();
+      await expect(page.locator('.menu')).toHaveCount(0);
+      expect(await state(page)).toBe(before);
+      await frames(page, 30);
+      expect(await state(page)).toBe(before);
+      await button(page, 'Continue').tap();
+      await frames(page, 5);
+      expect(await mode(page)).toBe('playing');
+    });
+  }
+
+  test('a turned phone, and closing the bag, are moments to save too', async ({ page }) => {
+    // The browser under test cannot turn a page that is in full screen.
+    await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
+    await make(page);
+    await page.setViewportSize({ width: 412, height: 915 });
+    await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
+    await expect.poll(async () => (await latest(page))!.text).toContain('"rope"');
+    await page.setViewportSize({ width: 915, height: 412 });
+    await page.locator('.menu [data-do=make]').tap();
+    await page.locator('.menu [data-do=close]').tap();
+    const pack = await page.evaluate(() => window.__game.sim.state.player.pack);
+    await expect.poll(async () => (JSON.parse((await latest(page))!.text) as { player: { pack: unknown } }).player.pack).toEqual(pack);
+  });
+
+  test('somebody who stays in it for long loses a minute at most', async ({ page }) => {
+    await make(page);
+    const n = async () => (await latest(page))?.n ?? 0;
+    await frames(page, 30, 1000);
+    await page.waitForTimeout(300);
+    const first = await n();
+    expect((await latest(page))?.text ?? '').not.toContain('"rope"');
+    await frames(page, 32, 1000);
+    await expect.poll(n).toBeGreaterThan(first);
+    expect((await latest(page))!.text).toContain('"rope"');
+    await expect(page.locator('.menu')).toBeVisible();
+  });
+
+  test('another tab that goes on with the game closes it', async ({ page, context }) => {
+    await make(page);
+    await hide(page);
+    const other = await context.newPage();
+    await open(other);
+    await button(other, 'Continue').tap();
+    await frames(other, 3);
+    await expect(page.getByRole('heading', { name: 'Playing somewhere else' })).toBeVisible();
+    await expect(page.locator('.menu')).toHaveCount(0);
+    expect(await state(other)).toContain('"rope"');
+  });
+
+  test('what stands next to the player and what the quick button does are the same after a reload', async ({ page }) => {
+    await start(page);
+    await page.evaluate(() => {
+      const { sim } = window.__game;
+      const p = sim.state.player;
+      sim.state.kept = [];
+      sim.state.structures.push({ id: sim.state.nextId++, kind: 'workbench', area: 'test', x: 22, y: 35, rot: 0, put: {}, done: true, hp: 30, solid: true });
+      sim.base.refresh();
+      p.pack.push({ item: 'berries', n: 2 }, { item: 'cookedMeat', n: 1 }, { item: 'hide', n: 4 }, { item: 'rope', n: 2 }, { item: 'dirtyWater', n: 1 });
+      p.quick = 'cookedMeat';
+      window.__frames(2);
+    });
+    const quick = await page.locator('[data-b=quick]').getAttribute('aria-label');
+    expect(quick).toContain('cooked meat');
+    await hide(page);
+    await page.reload();
+    await button(page, 'Continue').tap();
+    await frames(page, 1);
+    expect(await page.locator('[data-b=quick]').getAttribute('aria-label')).toBe(quick);
+    await page.locator('[data-b=bag]').tap();
+    await page.locator('[data-tab=craft]').tap();
+    for (const recipe of ['satchel', 'cleanWater']) await expect(page.locator(`.row[data-recipe=${recipe}] .place`)).toHaveClass(/enough/);
+  });
+});
+
+test.describe('the game on the island', () => {
+  test.use(ON_ISLAND);
+  const area = (page: Page) => page.evaluate(() => window.__game.sim.area.id);
+  /** Walks to the cabin in the evening, so that a region and a landmark are known. */
+  const evening = async (page: Page) => {
+    await open(page);
+    await button(page, 'Play').tap();
+    await page.evaluate(() => {
+      const { sim } = window.__game;
+      const s = sim.state;
+      s.visits = null;
+      s.kept = [];
+      // Two seconds before a flash of the mast, at night
+      s.tick = 360 * 30;
+      const cabin = sim.area.places.find((p) => p.id === 'cabin')!;
+      Object.assign(s.player, { x: cabin.x, y: cabin.y + 6, prevX: cabin.x, prevY: cabin.y + 6 });
+      window.__frames(12);
+    });
+  };
+
+  test('goes on where it was, and says nothing that was known, while the map and the beacon are there at once', async ({ page }) => {
+    await evening(page);
+    await expect(page.locator('.banner')).toHaveText('Pinewood');
+    await hide(page);
+    const before = await state(page);
+    expect(JSON.parse(before)).toMatchObject({ known: { region: 'pinewood', found: ['cabin'] }, player: { area: 'island' } });
+    await page.reload();
+    await expect(paused(page)).toBeVisible();
+    expect(await state(page)).toBe(before);
+    await button(page, 'Continue').tap();
+    const seen = await page.evaluate(() => {
+      const names = new Set<string>();
+      let glow = 0;
+      for (let i = 0; i < 200; i++) {
+        window.__frames(1);
+        const e = document.querySelector<HTMLElement>('.banner')!;
+        if (!e.hidden) names.add(e.textContent);
+        glow = Math.max(glow, Number(getComputedStyle(document.querySelector('.beacon')!).opacity));
+      }
+      return { names: [...names], glow };
+    });
+    expect(seen.names).toEqual([]);
+    expect(seen.glow).toBeGreaterThan(0.1);
+    await page.locator('[data-b=bag]').tap();
+    await page.locator('[data-tab=map]').tap();
+    await expect(page.locator('.map .pin')).toHaveCount(1);
+    await expect(page.getByRole('img', { name: 'You are here' })).toBeVisible();
+  });
+
+  test('is neither offered nor overwritten by a look at the small map, nor the other way round', async ({ page }) => {
+    await evening(page);
+    await hide(page);
+    const island = await state(page);
+
+    await page.goto('/?map=test');
+    await expect(button(page, 'Play')).toBeVisible();
+    await expect(paused(page)).toHaveCount(0);
+    expect(await area(page)).toBe('test');
+    await button(page, 'Play').tap();
+    await frames(page, 61, 1000);
+    await hide(page);
+    const small = await state(page);
+    await page.reload();
+    await expect(paused(page)).toBeVisible();
+    expect(await state(page)).toBe(small);
+
+    await page.goto('/');
+    await expect(paused(page)).toBeVisible();
+    expect(await state(page)).toBe(island);
+    // A new one starts on the island, with nothing known, and leaves the small map alone.
+    await button(page, 'New game').tap();
+    await button(page, 'Start over').tap();
+    expect(await area(page)).toBe('island');
+    expect(await page.evaluate(() => window.__game.sim.state.known)).toEqual({ region: null, seen: '', found: [] });
+    await frames(page, 12);
+    await hide(page);
+    await page.goto('/?map=test');
+    await expect(paused(page)).toBeVisible();
+    expect(await state(page)).toBe(small);
+  });
+
+  test('played in one tab does not stop the small map in another', async ({ page, context }) => {
+    await evening(page);
+    const other = await context.newPage();
+    await countGl(other, false);
+    await holdFrames(other);
+    await other.goto('/?map=test');
+    await button(other, 'Play').tap();
+    await frames(other, 61, 1000);
+    await frames(page, 5);
+    expect([await mode(page), await mode(other)]).toEqual(['playing', 'playing']);
+  });
 });
 
 // The first is the smallest that is played on, with a notch and a home bar. The second is lower, but has room at the sides: an old iPhone with the browser's bar.

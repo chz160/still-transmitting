@@ -41,7 +41,7 @@ class Fake implements Shelf {
 
 const settle = () => new Promise((done) => setTimeout(done, 15));
 async function page(main: Shelf, quick: Shelf, build = BUILD) {
-  const saves = new Saves(build, main, quick);
+  const saves = new Saves(build, undefined, main, quick);
   const troubles: Trouble[] = [];
   saves.onTrouble = (t) => troubles.push(t);
   return { saves, troubles, found: await saves.load() };

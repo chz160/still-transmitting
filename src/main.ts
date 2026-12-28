@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { Sound, type SoundName } from './audio/sound.ts';
 import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
-import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
+import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { groundY } from './render/actors.ts';
 import { Engine } from './render/engine.ts';
@@ -45,7 +45,8 @@ function startMap(): AreaId {
   }
   return asked === 'test' ? 'test' : 'island';
 }
-const firstGame = () => newGame({ seed: randomWord(), area: startMap() });
+const MAP = startMap();
+const firstGame = () => newGame({ seed: randomWord(), area: MAP });
 
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
@@ -55,7 +56,7 @@ const EARSHOT = 24;
 const IN_VIEW = 5;
 const CUE_TIME = 900;
 
-/** Seconds of play between two saves. */
+/** Seconds between two saves, in play or with the bag open. */
 const SAVE_EVERY = 60;
 
 /** Seconds until the world can be seen again after sleep, and ms that the marks stay toward those who come in the night. */
@@ -91,13 +92,14 @@ class Game {
   private forgetBack = () => {};
   readonly sound = new Sound();
   private clock = new FixedClock();
-  readonly saves = new Saves(__BUILD__);
+  /** Games on the small map are kept apart, or a look at it would put an end to the one on the island. */
+  readonly saves = new Saves(__BUILD__, MAP === 'island' ? NAME : `${NAME}/${MAP}`);
   /** Goes over the picture while the player sleeps. */
   private night = make('<div class="layer night"></div>');
   private shade = 0;
   /** The game that is open has been played, so there is something to save. */
   private begun = false;
-  /** Seconds of play since the last save. */
+  /** Seconds since the last save, in play or with the bag open. */
   private unsaved = 0;
   /** What the player has been told about why the game is not being kept. */
   private said: Trouble | null = null;
@@ -178,7 +180,7 @@ class Game {
     window.addEventListener('storage', (e) => this.begun && this.saves.heard(e.key, e.newValue));
     this.saves.onTrouble = (t) => this.onTrouble(t);
     // Whoever was never here can start at once.
-    this.showTitle(Saves.played() !== false);
+    this.showTitle(this.saves.played() !== false);
     void this.look();
     this.layout();
     requestAnimationFrame(this.frame);
@@ -259,12 +261,13 @@ class Game {
   }
 
   /**
-   * Says that the game is not being kept, wherever the player is once that is known, and takes it back when it is over. This looks in every frame
-   * instead of waiting for `onTrouble`, because a save that fails is found out after the page for a pause or a new day has opened, and often while
-   * nobody sees it. A hidden page has no frames. What can be done about it is on the pause page.
+   * Says that the game is not being kept, wherever the player is once that is known, and takes it back when it is over. In play the message goes
+   * by, and a small sign stays. This looks in every frame instead of waiting for `onTrouble`, because a save that fails is found out after the page
+   * for a pause or a new day has opened, and often while nobody sees it. A hidden page has no frames. What can be done about it is on the pause page.
    */
   private sayTrouble(): void {
     const { trouble } = this.saves;
+    this.hud.showUnsaved(trouble !== null);
     if (trouble === this.said || trouble === 'taken') return;
     if (this.mode === 'playing') {
       if (trouble) this.hud.toast(NOT_SAVED[trouble][0]);
@@ -445,8 +448,9 @@ class Game {
         this.banner.onEvents(this.sim.events);
         this.react(this.sim.events);
       }
-      if ((this.unsaved += Math.min(ms, 1000) / 1000) >= SAVE_EVERY) this.autosave();
     }
+    // The bag changes the game as well, and some stay in it for long.
+    if ((this.mode === 'playing' || this.pages.name === 'bag') && (this.unsaved += Math.min(ms, 1000) / 1000) >= SAVE_EVERY) this.autosave();
     this.closeEyes(dt);
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.

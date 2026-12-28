@@ -125,23 +125,24 @@ In Three.js: `x → x`, `y → z`, `height/2 → y`.
 
 `src/sim/save.ts` knows what a save looks like, `src/platform/saves.ts` gets it onto the phone and back, `main.ts` says when.
 
-**When.** `Game.autosave()` is the one function to call. It runs after sleep, every minute of play, on every pause, when the bag opens and closes, when the page is hidden, closed or left for another window, when a
-game starts, and at defeat. The way in and out of a cave (#22) has to call it too. With `last` it also writes to localStorage before it returns, because
-a phone may kill the page right afterwards.
+**When.** `Game.autosave()` is the one function to call. It runs after sleep, every minute of play or with the bag open, on every pause, when the bag opens and closes, when the page is
+hidden, closed or left for another window, when a game starts, and at defeat. The way in and out of a cave (#22) has to call it too. With `last` it also writes to
+localStorage before it returns, because a phone may kill the page right afterwards.
 
 **What.** A stored copy (`Saved`) is the state as text in a wrapper with a counter, the random name of the open page, the version, the build, a fingerprint of the
 maps and a checksum. The wrapper itself must never change, or older versions could no longer tell a newer save from a damaged one. There is no time and nothing
 personal in it. Which copy is the latest goes by the counter, because clocks get set.
 
 **Where.** IndexedDB, or localStorage where that does not work. Each has two copies. `slotFor` picks the one to write over: never the best one there is, and none
-at all if a newer version of the game or another tab has written since. `load` takes the latest readable copy of all four.
+at all if a newer version of the game or another tab has written since. `load` takes the latest readable copy of all four. All of it goes by a name:
+`still-transmitting` for the game on the island, and `still-transmitting/test` for a preview page opened with `?map=test`. The two know nothing of each other.
 
 **What cannot be read.** The number of the last save also lies in localStorage by itself (`still-transmitting/last`), written before each save. So when the database
 fails, `load` knows whether a later game is in there (`silent`). The player can then try again, and nothing takes the place of that game before they have agreed.
 New saves count on from that number, so they stay the latest once the database works again.
 
 **When saving fails.** `Saves.trouble` says why. `Game.sayTrouble` compares it in every frame with what the player has been told, and says it wherever they are: in play,
-on the pause page or on the page after sleep. A failed save is known only later, so do not decide what to show at the moment of saving.
+on the pause page or on the page after sleep. In play the message goes by, and a small sign stays in the corner for as long as it is true. A failed save is known only later, so do not decide what to show at the moment of saving.
 
 **Opening** migrates, checks that everything named in the state exists, fits it to the map if the map has changed since (`fitToMap`), and tries one step on a
 copy. A save from a newer version is left alone. A game goes on exactly like one that was never closed: `tests/sim/saves.test.ts` compares the two.

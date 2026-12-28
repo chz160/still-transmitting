@@ -156,11 +156,11 @@ export const breakable = (sim: Sim, area: AreaId = sim.state.player.area): Struc
 /** The tiles that a piece stands on. */
 export const tilesUnder = (sim: Sim, s: Structure): number[] => tilesOf(sim.areaOf(s.area), coveredBy(s));
 
-/** The tiles that touch a piece, corners included. */
+/** The tiles along the sides of a piece. One that only touches a corner can lie outside of the walls that the piece stands against. */
 export function tilesAround(sim: Sim, s: Structure): number[] {
   const { x0, y0, x1, y1 } = coveredBy(s);
   const under = new Set(tilesUnder(sim, s));
-  return tilesOf(sim.areaOf(s.area), { x0: x0 - 1, y0: y0 - 1, x1: x1 + 1, y1: y1 + 1 }).filter((t) => !under.has(t));
+  return [{ x0: x0 - 1, y0, x1: x1 + 1, y1 }, { x0, y0: y0 - 1, x1, y1: y1 + 1 }].flatMap((r) => tilesOf(sim.areaOf(s.area), r)).filter((t) => !under.has(t));
 }
 
 /** A finished shelter this near to the player, or null. */

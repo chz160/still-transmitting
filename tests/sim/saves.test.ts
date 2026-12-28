@@ -164,6 +164,18 @@ describe('a map that has changed since', () => {
     }
   });
 
+  it('begins the map page anew if the island has another size, because the same squares would lie elsewhere', () => {
+    const { state } = richGame('work', 'island');
+    const seen = (known: string, land: string) => {
+      const saved = seal({ ...state, known: { ...state.known, seen: known } }, 5, 'a', BUILD);
+      const changed = { ...saved, land: { island: land } };
+      return opened({ ...changed, sum: sumOf(changed) }).known;
+    };
+    expect(seen(state.known.seen, 'another')).toEqual(state.known);
+    expect(state.known.seen).toHaveLength(676);
+    expect(seen('f'.repeat(700), 'another')).toEqual({ ...state.known, seen: '' });
+  });
+
   it('changes nothing at all if the map is the same', () => {
     const sim = richGame();
     sim.state.player.x = 1.5;

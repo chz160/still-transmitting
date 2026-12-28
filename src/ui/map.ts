@@ -14,9 +14,11 @@ const LEAST = 36;
 /** Half the height of a name, and of the mark that it must not cover, in CSS px. */
 const LINE = 9;
 const MARK = 13;
-/** How far a name moves aside for a mark, in CSS px: so many for each mark that it would cover. Farther away it would name another region. */
-const ASIDE = 40;
-const [STEP_X, STEP_Y] = [18, 9];
+/** A name is tried at every so many CSS px around the middle of its region, up to so many steps away. Farther off it would name another region. */
+const [STEP_X, STEP_Y] = [9, 9];
+const [STEPS_X, STEPS_Y] = [8, 6];
+/** More than the way to any of those: a name covers a mark only if there is no room beside it at all. */
+const ASIDE = 100;
 /** A region gets its name on the map once so many of its squares are known. With one or two, the name would be larger than the place. */
 const NAMED_FROM = 6;
 
@@ -134,8 +136,8 @@ export class MapTab implements Tab {
       const half = el.offsetWidth / 2;
       const s = this.spot(at.x, at.y);
       let best = { x: s.x, y: s.y, cost: Infinity };
-      for (let i = -3; i <= 3; i++) {
-        for (let j = -5; j <= 5; j++) {
+      for (let i = -STEPS_X; i <= STEPS_X; i++) {
+        for (let j = -STEPS_Y; j <= STEPS_Y; j++) {
           const x = Math.min(w - half - 4, Math.max(half + 4, s.x + i * STEP_X));
           const y = Math.min(h - LINE - 4, Math.max(LINE + 4, s.y + j * STEP_Y));
           const covers = taken.filter((t) => Math.abs(t.x - x) < half + MARK && Math.abs(t.y - y) < LINE + MARK).length;

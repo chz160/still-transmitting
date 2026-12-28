@@ -73,6 +73,7 @@ export class Hud {
       <div class="corner">
         <button class="btn" data-b="rotate" aria-label="Turn camera">${icon('rotate')}</button>
         <button class="btn" data-b="pause" aria-label="Pause">${icon('pause')}</button>
+        <p class="unsaved" role="status" hidden>Not saved</p>
       </div>
       </div>
       <div class="pad">
@@ -99,6 +100,7 @@ export class Hud {
   private closed = this.q('.stamina u');
   private toasts = this.q('.toasts');
   private readout = this.q('.readout');
+  private unsaved = this.q('.unsaved');
   private cues = this.q('.cues');
   private live: { el: HTMLElement; until: number }[] = [];
   private clock = this.q('.clock');
@@ -254,6 +256,11 @@ export class Hud {
     const { children } = this.toasts;
     while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > MESSAGE_ROOM)) children[0]!.remove();
     setTimeout(() => el.remove(), 1900);
+  }
+
+  /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */
+  showUnsaved(on: boolean): void {
+    if (this.unsaved.hidden === on) this.unsaved.hidden = !on;
   }
 
   /** Points at something off screen. Screen directions are right and up. */

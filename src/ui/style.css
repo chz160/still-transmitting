@@ -244,8 +244,22 @@ svg {
   align-items: start;
 }
 .corner {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  gap: 6px 12px;
+}
+.unsaved {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: #ffd3cb;
+  font-weight: 650;
+  line-height: 24px;
+  white-space: nowrap;
 }
 .corner .btn {
   position: static;

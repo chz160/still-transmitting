@@ -194,7 +194,7 @@ describe('the night', () => {
     expect(night.water).toBe(waterIn(collector) - water);
     expect(waterIn(collector)).toBeGreaterThan(water);
     expect(night.hares).toBe(snare.caught ? 1 : 0);
-    run(sim, 1.1);
+    // Before the player looks around, and not under their eyes a moment later.
     expect(sim.nodeOn(sim.area, node.tile)).toBe(node);
   });
 
@@ -213,7 +213,7 @@ describe('the night', () => {
 
   it('never kills: a need that hurts too much wakes the player, with health left', () => {
     for (const hp of [100, 30, 6, 0.8]) {
-      // Cold alone never gets that far: a night under a roof is 15 at the worst.
+      // Cold alone never gets that far here: a night under a roof is 15 at the worst. On Cinder Ridge it does (island-sleep.test.ts).
       for (const need of ['hunger', 'thirst'] as const) {
         const { sim, shelter } = home(TIME.duskStarts + 1);
         const p = sim.state.player;

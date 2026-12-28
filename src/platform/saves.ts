@@ -14,7 +14,8 @@ export interface Shelf {
   write(saved: Saved, choose: (there: unknown[]) => number | null): Promise<boolean>;
 }
 
-const NAME = 'still-transmitting';
+/** Of the database, and in front of every key in localStorage. */
+export const NAME = 'still-transmitting';
 const SLOTS = [0, 1];
 /** How long the browser may take to answer, in ms. Some never do. */
 const PATIENCE = 8000;
@@ -31,10 +32,12 @@ const isNamed = (e: unknown, name: string) => (e as { name?: string } | null)?.n
 export class DatabaseShelf implements Shelf {
   private db: Promise<IDBDatabase> | null = null;
 
+  constructor(private name = NAME) {}
+
   private open(): Promise<IDBDatabase> {
     return (this.db ??= new Promise((done, fail) => {
       // Throws, or is missing altogether, in some private modes.
-      const r = indexedDB.open(NAME, 1);
+      const r = indexedDB.open(this.name, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('saves');
       r.onerror = () => fail(r.error);
       r.onsuccess = () => {
@@ -95,7 +98,9 @@ export class DatabaseShelf implements Shelf {
  * work.
  */
 export class QuickShelf implements Shelf {
-  private key = (slot: number) => `${NAME}/save/${slot}`;
+  constructor(private name = NAME) {}
+
+  private key = (slot: number) => `${this.name}/save/${slot}`;
 
   private there(): unknown[] {
     return SLOTS.map((slot) => {
@@ -173,8 +178,11 @@ export class Saves {
   /** Whether this page has saved since it last looked. Before that, the latest copy is naturally by another one. */
   private wrote = false;
 
-  /** `quick` has to write before it returns. It gets what must be safe at once, and everything if `main` fails. */
-  constructor(private build: string, private main: Shelf = new DatabaseShelf(), private quick: Shelf = new QuickShelf()) {}
+  /**
+   * `quick` has to write before it returns. It gets what must be safe at once, and everything if `main` fails. Games under different names know
+   * nothing of each other.
+   */
+  constructor(private build: string, private name = NAME, private main: Shelf = new DatabaseShelf(name), private quick: Shelf = new QuickShelf(name)) {}
 
   /** Finds the latest game that can be read. Also makes this the page that the game goes on in, if it saves. */
   async load(): Promise<Found> {
@@ -231,7 +239,7 @@ export class Saves {
    */
   private last(): number | null {
     try {
-      const n = Number(localStorage.getItem(`${NAME}/last`) ?? 0);
+      const n = Number(localStorage.getItem(`${this.name}/last`) ?? 0);
       return Number.isInteger(n) && n >= 0 && n < MOST ? n : null;
     } catch {
       return null;
@@ -242,7 +250,7 @@ export class Saves {
   private count(): void {
     this.n++;
     try {
-      localStorage.setItem(`${NAME}/last`, `${Math.max(this.n, this.last() ?? 0)}`);
+      localStorage.setItem(`${this.name}/last`, `${Math.max(this.n, this.last() ?? 0)}`);
     } catch {
       // Then a failing database is taken to have a later game.
     }
@@ -315,9 +323,9 @@ export class Saves {
   }
 
   /** Whether a game was ever played here, as far as that can be told at once. Null if the browser does not say. */
-  static played(): boolean | null {
+  played(): boolean | null {
     try {
-      return localStorage.getItem(`${NAME}/open`) !== null;
+      return localStorage.getItem(`${this.name}/open`) !== null;
     } catch {
       return null;
     }
@@ -326,7 +334,7 @@ export class Saves {
   /** Tells the other tabs that the game goes on in this one. They stop at once. */
   claim(): void {
     try {
-      localStorage.setItem(`${NAME}/open`, this.by);
+      localStorage.setItem(`${this.name}/open`, this.by);
     } catch {
       // They find out when they next save.
     }
@@ -334,7 +342,7 @@ export class Saves {
 
   /** What another tab has just written to localStorage. */
   heard(key: string | null, value: string | null): void {
-    if (key === `${NAME}/open` && value !== null && value !== this.by) this.tell('taken');
+    if (key === `${this.name}/open` && value !== null && value !== this.by) this.tell('taken');
   }
 }
 

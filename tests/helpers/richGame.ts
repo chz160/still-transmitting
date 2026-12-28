@@ -68,7 +68,8 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   s.noises = [{ kind: 'chop', x: X - 3, y: Y + 6, radius: 14, of: 1 }];
   s.blowAt = s.tick + 12;
 
-  if (area === 'island') s.known.found.push('giant', 'tower');
+  // The fallen tree next to the camp has been found by walking about.
+  if (area === 'island') s.known.found.push('tower');
 
   const rest = { t: 0.1, dur: 0.6, done: false };
   const acts: Record<string, PlayerAct> = {
