@@ -97,6 +97,8 @@ export class Engine {
   onLost: () => void = () => {};
   /** There is a picture again. */
   onBack: () => void = () => {};
+  /** There has been a picture since the game was opened. */
+  drawn = false;
   private returning = false;
   /** The world is ready for the first picture, but its programs are not. */
   private laid = false;
@@ -187,18 +189,19 @@ export class Engine {
     const all: Mesh[] = [];
     const seen = new Set<Object3D>();
     this.scene.traverse((o) => o instanceof Mesh && all.push(o));
-    this.scene.traverseVisible((o) => seen.add(o));
+    // Nothing flies about yet.
+    this.scene.traverseVisible((o) => !(o instanceof InstancedMesh && !o.count) && seen.add(o));
     const b = block();
     const first = [
       ...all.filter((o) => seen.has(o)),
       ...this.terrain.looks,
-      // Trees and all that is built, and what lies on the ground: a `Batch` with one material or the other.
-      new InstancedMesh(b, this.mat, 1), new InstancedMesh(b, this.plain, 1),
+      // Trees and all that is built.
+      new InstancedMesh(b, this.mat, 1),
       // Landmarks, loose things and falling trees, and what is in the player's hand.
       new Mesh(b, this.mat), new Mesh(b, this.plain),
     ];
-    // The Kept and the animals. One that lights up has a material of its own but the same program.
-    const later = [...all.filter((o) => !seen.has(o)), new SkinnedMesh(b, this.figures), new Mesh(arrowShape, arrowMaterial)];
+    // What lies on the ground, the Kept and the animals. One that lights up has a material of its own but the same program.
+    const later = [...all.filter((o) => !seen.has(o)), new InstancedMesh(b, this.plain, 1), new SkinnedMesh(b, this.figures), new Mesh(arrowShape, arrowMaterial)];
     return { first, later };
   }
 
@@ -610,6 +613,7 @@ export class Engine {
     this.laid = !this.programs.drawable;
     if (this.laid) return;
     this.renderer.render(this.scene, this.camera);
+    this.drawn = true;
     if (this.returning) {
       this.returning = false;
       this.onBack();

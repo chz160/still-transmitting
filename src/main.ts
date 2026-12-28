@@ -624,6 +624,7 @@ class Game {
     this.closeEyes(dt);
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim) : null;
     this.outline();
+    const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     // Nor behind the title until the game is ready, which it is sooner that way.
     if ((this.mode !== 'paused' && this.engine.ready) || this.engine.stale) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
@@ -640,7 +641,8 @@ class Game {
       // Real time, not the capped step: a slow phone must not wait longer for the page.
       if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
     }
-    this.getReady();
+    // The first picture is only seen when this frame ends, so nothing more goes into it.
+    if (drawn || !this.engine.drawn) this.getReady();
     this.measure(ms, performance.now() - start);
   };
 

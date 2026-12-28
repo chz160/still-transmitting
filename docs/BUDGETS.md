@@ -92,6 +92,22 @@ visible to the page and not counted; phones that resolve antialiasing on the fly
 Frame rate is not in this table on purpose. Headless browsers render in software, so their frame rate says nothing about a phone.
 Real frame rates come from the playtest phone with the on-screen readout in preview builds.
 
+## Start
+
+Measured for #87 in Chromium on the test machine, **emulated**: processor slowed down four times, nothing really drawn, both versions in turns, and other work on the machine. They compare two versions and say nothing about a phone.
+
+| From opening the page, shortest / middle | Before | After |
+|---|---|---|
+| Title to be seen (8 runs) | 2.5 / 3.4 s | 0.2 / 0.3 s |
+| First picture of the world, nobody taps (14 runs) | 3.6 / 4.7 s | 3.5 / 4.8 s |
+| World moves, for a tap as soon as Play is there (8 runs) | 2.9 / 3.9 s | 2.8 / 3.5 s |
+| First picture of the world, for that same tap (8 runs) | 2.4 / 3.3 s | 3.0 / 3.6 s |
+
+The rows were measured at different times and cannot be compared with each other. The last one got slower: whoever taps at once waits for all programs in one go, behind "Starting…", and before they came later, in play.
+What does not depend on the machine: there are 33 programs, 15 for each setting of shadows and 3 for the shadow map. The first picture needs 9 of them, as many as before, and the other 24 come after it.
+The longest piece of work is still the map of the island, about 0.9 s there in the shortest run, and a tap waits for its answer meanwhile.
+The 142 models of `ModelQueue` take 3.9 MB, those of the Kept 0.5 MB of it. Those of the Kept, of damaged pieces and of the open gate were made when they were first seen before, the others ahead of time already.
+
 ## Automatic quality
 
 `src/render/quality.ts` picks one of four levels from measured frame times. It aims for 60 fps: two late seconds drop a level, eight good
