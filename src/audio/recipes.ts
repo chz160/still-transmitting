@@ -28,9 +28,9 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     for (let i = 0; i < 5; i++) v.noise('bandpass', 2300 - i * 280, 800, 2, 0.07, 0.7, i * 0.08);
   },
   thud: (v) => {
-    v.tone('sine', 95, 38, 0.3, 0.4);
-    v.noise('lowpass', 900, 120, 0.6, 0.35, 0.4);
-    v.noise('bandpass', 1300, 650, 0.9, 0.16, 1, 0.005, 0.01);
+    v.tone('sine', 95, 38, 0.3, 0.3);
+    v.noise('lowpass', 900, 120, 0.6, 0.35, 0.3);
+    v.noise('bandpass', 1300, 750, 1.2, 0.18, 1.1, 0.005, 0.01);
     // It comes to rest, and what hangs on it after that.
     v.noise('bandpass', 1000, 600, 1, 0.12, 0.6, 0.2, 0.01);
     v.noise('bandpass', 3200, 2200, 0.8, 0.3, 0.22, 0.12, 0.08);
@@ -170,10 +170,10 @@ export const SOUNDS: Record<SoundName, Recipe> = {
       v.noise('lowpass', 1200, 300, 0.9, 0.06, 0.4, at);
     }
   },
-  /** The carrier, felt more than heard: two low tones a little apart, so that they beat. The octaves above are for the speaker of a phone. */
+  /** The carrier: a low tone, which the speaker of a phone does not give, and those that belong to it higher up, in pairs that beat. From them the ear makes up the low one. */
   hum: (v) => {
     v.tone('sine', 82, 80, 2.6, 0.2, 0, 1.1);
-    for (const [pitch, gain] of [[165, 0.1], [169, 0.08], [660, 0.14], [676, 0.14], [990, 0.07]] as const) v.tone('triangle', pitch, pitch * 0.985, 2.4, gain, 0, 1.2);
+    for (const [pitch, gain] of [[165, 0.07], [169, 0.05], [660, 0.16], [676, 0.16], [990, 0.13], [1006, 0.09]] as const) v.tone('triangle', pitch, pitch * 0.985, 2.4, gain, 0, 1.2);
   },
   /** It swells and breaks off. They are here. */
   surge: (v) => {

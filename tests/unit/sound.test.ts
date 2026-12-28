@@ -6,7 +6,7 @@ import { lengthOf } from '../../src/audio/voice.ts';
 import { STAGES, type Stage } from '../../src/data/attention.ts';
 import { SOUND_CUES, type SoundName } from '../../src/data/cues.ts';
 import { FIGURE_SECONDS, type Figure } from '../../src/data/music.ts';
-import { BEDS, BED_NAMES, DUCK, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
+import { BEDS, BED_NAMES, DUCK, ECHO, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
 import { keepVolumes, readVolumes } from '../../src/platform/volumes.ts';
 import { FakeContext, fullBank } from '../helpers/fakeAudio.ts';
 
@@ -86,6 +86,12 @@ describe('the mixer', () => {
     mix.play('chop', { own: true });
     mix.play('chirp');
     expect(levels()).toEqual([]);
+    // Nor for one that the player has turned off.
+    mix.setVolumes({ ...all, effects: 0 });
+    mix.play('tread');
+    expect(levels()).not.toContain(DUCK.music);
+    mix.setVolumes(all);
+    for (const n of ctx.nodes) n.gain.targets = 0;
     mix.play('tread');
     expect(levels()).toEqual([DUCK.music, DUCK.ambience]);
     // It comes back once the cue is over, and not before.
@@ -97,6 +103,28 @@ describe('the mixer', () => {
     mix.step(silence(), FRAME);
     expect(levels()).toEqual([1, 1]);
   });
+});
+
+it.each(['hum', 'warn'] as const)('music and surroundings step back for the %s as well, which has no mark, and no work of the player cuts it off', (name) => {
+  const { ctx, mix } = mixer();
+  mix.play(name, { gain: 0.3 });
+  expect([...ctx.nodes].filter((n) => n.kind === 'gain' && n.gain.targets).map((n) => n.gain.value)).toEqual([DUCK.music, DUCK.ambience]);
+  const own = (Object.keys(SOUND_CUES) as SoundName[]).filter((n) => n !== name).slice(0, VOICES.effects + 5);
+  const [first] = [...ctx.sources];
+  for (const n of own) mix.play(n, { own: true });
+  expect(mix.counts.effects).toBe(VOICES.effects);
+  expect(first!.end).toBe(0.5);
+});
+
+it('plays what is struck with what in the place of the plain sound', () => {
+  const ctx = new FakeContext();
+  const asked: string[] = [];
+  const bank = fullBank();
+  bank.clips.get = ((n: string) => (asked.push(n), { buffer: { duration: 4 }, from: 0, seconds: 0.5 })) as typeof bank.clips.get;
+  const mix = new Mixer(ctx as unknown as BaseAudioContext, bank as unknown as Bank);
+  mix.play('chop');
+  mix.play('chop', { as: ['with/steel', 'on/rock'] });
+  expect(asked).toEqual(['chop', 'with/steel', 'on/rock']);
 });
 
 describe('sound on a phone', () => {
@@ -196,6 +224,20 @@ describe('sound on a phone', () => {
     expect(FakeContext.made[1]!.state).toBe('closed');
     sound.play('hit');
     expect(ctx().begun).toBe(1);
+  });
+
+  it('still gives an echo in a cave after it had to start anew', () => {
+    const { sound, ctx } = start();
+    const echo = () => [...ctx().nodes].filter((n) => n.kind === 'gain' && n.gain.targets).map((n) => n.gain.value);
+    sound.unlock();
+    sound.setUnder(true);
+    ctx().become('closed');
+    sound.unlock();
+    expect(echo()).toContain(ECHO.send);
+    sound.setUnder(false);
+    ctx().become('closed');
+    sound.unlock();
+    expect(echo()).not.toContain(ECHO.send);
   });
 
   it('lets the phone rest with all volumes at nothing, and on a page that is left open', () => {

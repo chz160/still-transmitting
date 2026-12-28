@@ -21,7 +21,8 @@ export class Score {
 
   constructor(private random: () => number = Math.random) {}
 
-  step(mood: Mood, stage: Stage, dt: number, to: Players): void {
+  /** With `held` the stage has another voice for now, so its figure waits, and begins anew after that. */
+  step(mood: Mood, stage: Stage, dt: number, to: Players, held = false): void {
     const parts = MOODS[mood];
     const sound = STAGE_SOUNDS[stage];
     if (mood !== this.mood || stage !== this.stage) {
@@ -34,7 +35,8 @@ export class Score {
     }
     for (let i = 0; i < parts.length; i++) this.play(i, parts[i]!, sound.mood, dt, to);
     if (sound.part) this.play(parts.length, sound.part, 1, dt, to);
-    if (!sound.figure || (this.figure -= dt) > 0) return;
+    if (held) this.figure = FIRST.figure;
+    if (held || !sound.figure || (this.figure -= dt) > 0) return;
     this.figure += sound.every;
     to.figure(sound.figure, sound.gain);
   }

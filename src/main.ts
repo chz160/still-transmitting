@@ -704,7 +704,7 @@ class Game {
       const mast = lit && playing && this.sim.area.places.find((p) => p.id === 'mast');
       if (mast) this.playAt('ping', mast.x, mast.y);
     }
-    if (playing || setting || this.inMenu) this.score.step(this.scape.mood, playing ? this.scape.stage : 'watch', dt, this.players);
+    if (playing || setting || this.inMenu) this.score.step(this.scape.mood, playing ? this.scape.stage : 'watch', dt, this.players, this.scape.hums);
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
   }
 

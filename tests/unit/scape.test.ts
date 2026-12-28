@@ -118,6 +118,18 @@ describe('what is around the player', () => {
     sim.state.attention.raid = { over: true } as typeof sim.state.attention.raid;
     expect(hear(sim).stage).toBe('watch');
   });
+
+  it('knows that a raid is on its way and hums, until they are there', () => {
+    const sim = island();
+    atStage(sim, 'raid');
+    expect(hear(sim).hums).toBe(false);
+    const raid = { over: false, group: null, from: 0, since: 0, at: 1e6 } as unknown as NonNullable<typeof sim.state.attention.raid>;
+    sim.state.attention.raid = raid;
+    expect(hear(sim).hums).toBe(true);
+    expect(hear(sim, YAW, (s) => (s.pretend.under = true)).hums).toBe(false);
+    raid.group = 1 as unknown as typeof raid.group;
+    expect(hear(sim).hums).toBe(false);
+  });
 });
 
 /** Plays so many seconds, and writes down what comes when. */
@@ -139,6 +151,20 @@ describe('the music', () => {
     }
     expect(play('night', 'watch', 30).figures).toEqual([]);
     expect(new Set(Object.values(STAGE_SOUNDS).map((s) => s.figure)).size).toBe(4);
+  });
+
+  it('leaves the stage to the hum of a raid that is on its way, and begins with the figure once they are there', () => {
+    const score = new Score(() => 0.4);
+    const got: Figure[] = [];
+    let notes = 0;
+    const go = (seconds: number, held: boolean) => {
+      for (let t = 0; t < seconds; t += 1 / 30) score.step('night', 'raid', 1 / 30, { note: () => notes++, figure: (f) => got.push(f) }, held);
+    };
+    go(30, true);
+    expect(got).toEqual([]);
+    expect(notes).toBeGreaterThan(5);
+    go(FIRST.figure + 0.1, false);
+    expect(got).toEqual(['carrier']);
   });
 
   it('is another one at each hour, and starts softly after a change', () => {

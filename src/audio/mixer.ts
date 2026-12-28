@@ -125,10 +125,10 @@ export class Mixer {
   play(name: SoundName, { gain = 1, pan = 0, rate = 1, as, own = false }: PlayOptions = {}): void {
     if (gain < AUDIBLE) return;
     const cue = SOUND_CUES[name];
-    const look = 'mark' in cue ? cue.mark : null;
-    // Also if it cannot be heard itself: its mark is on the screen.
-    if (look && !own && DUCK.for.includes(look)) this.duck(secondsOf(name));
+    const look = 'mark' in cue ? cue.mark : 'like' in cue ? cue.like : null;
+    // Nor does anything step back for what cannot be heard.
     if (!this.volumes.effects) return;
+    if (look && !own && DUCK.for.includes(look)) this.duck(secondsOf(name));
     const urgency = look && !own ? URGENCY[look] : OWN_URGENCY;
     const alike = this.effects.filter((p) => p.name === name);
     if (alike.length >= VOICES.alike && !this.makeRoom(alike, urgency, gain)) return;

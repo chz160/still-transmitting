@@ -1,7 +1,7 @@
 import { expect as strict, test, type Browser, type Page } from '@playwright/test';
 import type { Lab, Take } from '../../src/audio/lab.ts';
-import { STAGES, type Stage } from '../../src/data/attention.ts';
-import { MARKS, SOUND_CUES, type MarkLook, type SoundName } from '../../src/data/cues.ts';
+import { OMENS, STAGES, type Stage } from '../../src/data/attention.ts';
+import { HEARING, MARKS, SIGNS, SOUND_CUES, type MarkLook, type SignName, type SoundName } from '../../src/data/cues.ts';
 import { LEVELS, LOUD, type Levelled } from '../../src/data/levels.ts';
 import { MOODS, type Figure, type Mood } from '../../src/data/music.ts';
 import { BED_NAMES, GROUND_STEPS, VOLUME, type Bed, type Part } from '../../src/data/sounds.ts';
@@ -47,10 +47,10 @@ async function take(t: Take, rate = RATE): Promise<[Float32Array, Float32Array]>
 }
 
 const LOOKS: readonly MarkLook[] = ['sign', 'alarm', 'call', 'threat'];
-const lookOf = (n: SoundName): MarkLook | null => ((c) => ('mark' in c ? c.mark : null))(SOUND_CUES[n]);
+const lookOf = (n: SoundName): MarkLook | null => ((c) => ('mark' in c ? c.mark : 'like' in c ? c.like : null))(SOUND_CUES[n]);
 /** What the player makes as well: these sounds are known by where they come from. */
 const COMMON: readonly SoundName[] = ['step', 'splash', 'swing', 'chop', 'mine', 'rustle', 'open', 'pickup', 'dodge', 'shoot'];
-/** What tells that somebody is there or that something comes. */
+/** What tells that somebody is there or that something comes, also if it has no mark. */
 const CUES = (Object.keys(SOUND_CUES) as SoundName[]).filter((n) => LOOKS.includes(lookOf(n)!) && !COMMON.includes(n));
 const FIGURES: Figure[] = ['ticks', 'answer', 'carrier'];
 
@@ -105,7 +105,7 @@ const bent = (d: Float32Array, k: number) => Float32Array.from({ length: Math.fl
 const DISTINCT = 0.3;
 
 test('every off-screen cue and every figure of a stage can be told from all others', () => {
-  const all: Record<string, Float32Array> = Object.fromEntries([...CUES, 'ping' as const, 'hum' as const, 'warn' as const, ...FIGURES.map((f) => `figure/${f}` as const)].map((n) => [n, clips[n]]));
+  const all: Record<string, Float32Array> = Object.fromEntries([...CUES, 'ping' as const, ...FIGURES.map((f) => `figure/${f}` as const)].map((n) => [n, clips[n]]));
   const names = Object.keys(all);
   const close = names.flatMap((a, i) => names.slice(i + 1).map((b) => ({ of: [a, b], pair: `${a} and ${b}`, by: apart(all[a]!, all[b]!, RATE) }))).sort((a, b) => a.by - b.by);
   console.log('closest:', close.slice(0, 5).map((c) => `${c.pair} ${c.by.toFixed(2)}`).join(', '));
@@ -162,28 +162,78 @@ for (const hour of ['night', 'day'] as const) {
   });
 }
 
-test('a cue is heard over music, sea, fire and wind, also where it can only just be heard', async () => {
-  // As loud as all of it gets, and the phone set as it comes.
-  const beds = { sea: { gain: 1, pan: -0.5 }, fire: { gain: 1, pan: 0 }, breeze: { gain: 1, pan: 0 }, rain: { gain: 1, pan: 0 } };
-  // The farthest from which a tread is played, and what is left of it there.
-  const gain = (1 - 11 / 24) ** 1.5;
-  const at = 8;
-  for (const [mood, stage] of [['day', 'watch'], ['night', 'raid'], ['dawn', 'watch'], ['cave', 'watch']] as const) {
-    for (const name of ['tread', 'brush', 'murmur', 'windup'] as const) {
-      const scene: Take = { seconds: 12, music: { mood, stage, seed: 3 }, beds, effects: [{ at, name, options: { gain: name === 'windup' ? 1 : gain, pan: 0 } }] };
-      const [rest] = await take({ ...scene, only: 'rest' });
-      const [cue] = await take({ seconds: 12, effects: scene.effects });
-      const long = clips[name].length / RATE;
-      const cut = (d: Float32Array, from: number, to: number) => bands(d.subarray(Math.round(from * RATE), Math.round(to * RATE)), RATE);
-      const [c, r, before] = [cut(cue, at, at + long + 0.05), cut(rest, at, at + long + 0.05), cut(rest, at - 1.5, at - 0.1)];
-      const power = (b: number[][], k: number) => b.reduce((n, f) => n + f[k]!, 0) / b.length;
-      const total = (b: number[][]) => db(BANDS.reduce((n, _, k) => n + power(b, k), 0));
-      // It stands out by 6 dB or more in some band, for as long as it lasts, or for a tenth of it at least.
-      const best = Math.max(...BANDS.map((_, k) => db(power(c, k)) - db(power(r, k))));
-      const label = `${name} in ${mood} ${stage}`;
-      expect(best, label).toBeGreaterThan(6);
-      // And that is because the rest steps back.
-      expect(total(before) - total(r), label).toBeGreaterThan(5);
+/** What is left at this distance, as in `Game.playAt`. */
+const from = (away: number) => (1 - away / HEARING.earshot) ** 1.5;
+
+/** By how many dB each of these stands out of the rest in its best band while it lasts, and by how many the rest has stepped back for it. The phone is set as it comes. */
+async function standOut(scene: Pick<Take, 'music' | 'beds'>, cues: readonly { name: SoundName; gain: number }[], gap: number): Promise<{ name: SoundName; by: number; back: number }[]> {
+  let end = 2;
+  const effects = cues.map(({ name, gain }) => {
+    // On a step of the lab, or the measured time would begin before the sound does.
+    const at = Math.ceil((end + gap) * 20) / 20;
+    end = at + clips[name].length / RATE;
+    return { at, name, options: { gain, pan: 0 } };
+  });
+  const seconds = end + 0.5;
+  const [rest] = await take({ seconds, ...scene, effects, only: 'rest' });
+  const [cue] = await take({ seconds, effects });
+  const power = (d: Float32Array, from: number, to: number) => {
+    const b = bands(d.subarray(Math.round(from * RATE), Math.round(to * RATE)), RATE);
+    return BANDS.map((_, k) => b.reduce((n, f) => n + f[k]!, 0) / b.length);
+  };
+  const total = (p: number[]) => db(p.reduce((n, v) => n + v, 0));
+  return effects.map(({ at, name }) => {
+    const long = clips[name].length / RATE;
+    const [c, r, before] = [power(cue, at, at + long + 0.05), power(rest, at, at + long + 0.05), power(rest, at - 1.5, at - 0.1)];
+    return { name, by: Math.max(...c.map((v, k) => db(v) - db(r[k]!))), back: total(before) - total(r) };
+  });
+}
+
+// As loud as all of it gets.
+const LOUD_BEDS = { sea: { gain: 1, pan: -0.5 }, fire: { gain: 1, pan: 0 }, rain: { gain: 1, pan: 0 } };
+
+for (const [mood, stage] of [['day', 'watch'], ['night', 'raid'], ['dawn', 'watch'], ['cave', 'watch']] as const) {
+  test(`every cue is heard over the music of ${mood} and ${stage}, sea, fire, wind and rain, also where it can only just be heard`, async () => {
+    test.slow();
+    const beds = { ...LOUD_BEDS, [mood === 'night' ? 'dark' : 'breeze']: { gain: 1, pan: 0 } };
+    // The farthest from which the small signs are played. The others are heard from as far, though that is not all the way.
+    const all = CUES.filter((n) => n !== 'hum').map((name) => ({ name, gain: 'mark' in SOUND_CUES[name] ? from(SIGNS[name as SignName]?.within ?? 14) : 1 }));
+    // Each at two moments, because by chance a note that has just begun may lie in the same place.
+    const got: Record<string, { by: number[]; back: number[] }> = {};
+    for (const seed of [3, 11]) {
+      for (let i = 0; i < all.length; i += 6) {
+        for (const g of await standOut({ music: { mood, stage, seed: seed + i }, beds }, all.slice(i, i + 6), 4)) {
+          const o = (got[g.name] ??= { by: [], back: [] });
+          o.by.push(g.by);
+          o.back.push(g.back);
+        }
+      }
+    }
+    const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
+    const list = Object.entries(got).sort(([, a], [, b]) => mean(a.by) - mean(b.by));
+    const line = list.map(([n, { by }]) => `${n} ${by.map((v) => v.toFixed(1)).join(' and ')}`).join(', ');
+    console.log(line);
+    expect(list).toHaveLength(CUES.length - 1);
+    expect(mean(list[0]![1].by), line).toBeGreaterThan(6);
+    expect(Math.min(...list.flatMap(([, g]) => g.by)), line).toBeGreaterThan(3);
+    // And that is because the rest steps back.
+    expect(mean(list.flatMap(([, g]) => g.back))).toBeGreaterThan(10);
+  });
+}
+
+test('the hum before a raid is heard over all else from dusk on, and louder until they come', async () => {
+  test.slow();
+  // One swell after the other, as in play, from the first at dusk to the last.
+  const gap = OMENS.hum - clips.hum.length / RATE;
+  const [least, most] = OMENS.humGain;
+  const swells = [0, 0, 0.5, 1].map((near) => ({ name: 'hum' as const, gain: (least + (most - least) * near) * from(OMENS.humAt) }));
+  for (const mood of ['dusk', 'night'] as const) {
+    for (const [place, beds] of Object.entries({ inland: {}, 'by the shore and a fire in the rain': LOUD_BEDS })) {
+      const got = (await standOut({ music: { mood, stage: 'raid', seed: 3, hums: true }, beds: { ...beds, dark: { gain: 1, pan: 0 } } }, swells, gap)).map((g) => g.by);
+      const label = `${mood}, ${place}: ${got.map((n) => n.toFixed(1)).join(', ')} dB`;
+      console.log(label);
+      expect(Math.min(...got), label).toBeGreaterThan(6);
+      expect(got.at(-1)! - got[0]!, label).toBeGreaterThan(3);
     }
   }
 });
@@ -202,6 +252,16 @@ test('everything at once does not clip, and left is left', async () => {
     expect(Math.sign(loudest([r], RATE) - loudest([l], RATE))).toBe(pan);
     expect(Math.abs(loudest([r], RATE) - loudest([l], RATE))).toBeGreaterThan(20);
   }
+});
+
+test('under ground a sound comes back from the rock, and in the open it does not', async () => {
+  const after = async (under: boolean) => {
+    const [l] = await take({ seconds: 3, under, effects: [{ at: 1.5, name: 'click' }] });
+    const end = 1.5 + clips.click.length / RATE;
+    return peak(l.subarray(Math.round((end + 0.05) * RATE), Math.round((end + 0.35) * RATE)));
+  };
+  expect(await after(false)).toBeLessThan(0.0005);
+  expect(await after(true)).toBeGreaterThan(0.005);
 });
 
 test('music and surroundings are quieter in the bag, silent on a page, and each volume is only for its own', async () => {

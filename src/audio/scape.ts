@@ -5,6 +5,7 @@ import { REGION_IDS } from '../data/regions.ts';
 import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Weather } from '../data/sounds.ts';
 import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
+import { gathering } from '../sim/systems/attention.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
 import type { AreaId } from '../sim/types.ts';
 import { G, type Area } from '../sim/world/area.ts';
@@ -25,6 +26,8 @@ export class Scape {
   mood: Mood = 'day';
   stage: Stage = 'watch';
   under = false;
+  /** A raid is on its way and hums. That is the voice of the stage until they are there: the figure on the radio would cover it. */
+  hums = false;
   /** #27 sets this from the game. Until then only tests and the debug hook of preview builds do. */
   weather: Weather = 'clear';
   /** The debug hook of preview builds. `null` asks the game, which is what happens in caves (#24) without any change here. */
@@ -42,6 +45,7 @@ export class Scape {
     const { stage, raid } = sim.state.attention;
     // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.
     this.stage = this.pretend.stage ?? (this.under || raid?.over ? 'watch' : stage);
+    this.hums = !this.under && gathering(sim) !== null;
     if (this.since >= FOLLOW.every) {
       this.since = 0;
       this.look(sim, yaw);

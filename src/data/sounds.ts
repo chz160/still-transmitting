@@ -76,7 +76,7 @@ export const URGENCY: Record<MarkLook, number> = { bird: 1, beast: 1, sign: 3, a
 export const OWN_URGENCY = 2;
 
 /** Music and surroundings step back for whatever the player has to notice. A part of their loudness, and seconds. */
-export const DUCK = { for: ['sign', 'alarm', 'call', 'threat'] as readonly MarkLook[], music: 0.25, ambience: 0.25, down: 0.02, up: 0.6, after: 0.35 };
+export const DUCK = { for: ['sign', 'alarm', 'call', 'threat'] as readonly MarkLook[], music: 0.16, ambience: 0.16, down: 0.02, up: 0.6, after: 0.35 };
 
 /** With the bag open music and surroundings are quieter, and any other page is silent. It takes this long to get there. */
 export const QUIET = { bag: 0.5, fade: 0.5, /** Then the phone may rest. */ rest: 20 };

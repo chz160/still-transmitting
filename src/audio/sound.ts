@@ -23,6 +23,7 @@ export class Sound {
   /** The game wants to be heard. */
   private awake = false;
   private quiet = 1;
+  private under = false;
   private idle = 0;
   private stood = 0;
   private clock = -1;
@@ -43,6 +44,7 @@ export class Sound {
       this.mixer = new Mixer(this.ctx, this.bank);
       this.mixer.setVolumes(this.volumes);
       this.mixer.setQuiet(this.quiet);
+      if (this.under) this.mixer.setUnder(true);
       // Safari says 'interrupted' for a call, and some phones only suspend. When that is over it may go on without another tap, and if not, the next one does it.
       this.ctx.onstatechange = () => {
         if (this.awake && this.ctx?.state === 'suspended') this.resume();
@@ -105,6 +107,7 @@ export class Sound {
   }
 
   setUnder(under: boolean): void {
+    this.under = under;
     this.mixer?.setUnder(under);
   }
 

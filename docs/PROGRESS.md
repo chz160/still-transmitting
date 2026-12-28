@@ -108,7 +108,7 @@ Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun w
 
 ## To ask at the next playtest
 - Did you notice that the Kept got more interested, and could you say why? What told you first?
-- Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where?
+- Before a raid there is a hum and a green glow from dusk on. Was that a clear warning, and did you know what it meant and from where? Could you hear the hum on the phone's own speaker, from its first swell on, and is it unpleasant for a whole evening?
 - The raid itself: was it tense or unfair? Did you fight, run or hide, and was the base worth repairing afterwards?
 - Did you see footprints, flags or an open box without looking for them? Did you mind what was taken?
 - The quiet stage must stay tense too: was a Watcher by day still easy to notice, and did it still bother you?

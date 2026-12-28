@@ -10,7 +10,7 @@ import { dice } from './voice.ts';
 /** What happens in a rendering, second by second. */
 export interface Take {
   seconds: number;
-  music?: { mood: Mood; stage: Stage; seed?: number };
+  music?: { mood: Mood; stage: Stage; seed?: number; /** As while a raid is on its way. */ hums?: boolean };
   beds?: Partial<Record<Bed, { gain: number; pan: number }>>;
   effects?: { at: number; name: SoundName; options?: PlayOptions }[];
   volumes?: Volumes;
@@ -64,7 +64,7 @@ export class Lab {
         const { name, options } = due.shift()!;
         mixer.play(name, options);
       }
-      if (music) score.step(music.mood, music.stage, STEP, mixer);
+      if (music) score.step(music.mood, music.stage, STEP, mixer, music.hums);
       mixer.step(levels, STEP);
     };
     step();
