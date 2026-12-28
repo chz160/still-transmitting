@@ -49,7 +49,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   the running game never changes. So **after a deploy the first start still shows the old version**, and the pause page says when the new one is ready.
   Browsers without full screen show the way to the home screen on the title page.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
-- At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84).
+- At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84, done and merged).
+  The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
 **In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
 during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
@@ -92,7 +93,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18). Raids (#21) build on it.
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids (#21) build on both.
+The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.

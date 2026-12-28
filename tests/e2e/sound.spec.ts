@@ -98,6 +98,47 @@ test('there is no sound before a tap, none while nobody looks, and nothing that 
   expect(errors).toEqual([]);
 });
 
+test('any touch brings back the sound that the phone has taken away in play, in the bag and beside the volumes', async ({ page }) => {
+  await open(page);
+  await button(page, 'Play').tap();
+  await expect.poll(() => audio(page)).toBe('running');
+  /** As with a call: it stops, asking for it is refused, and when the call is over nobody says so. */
+  const call = async () => {
+    await page.evaluate(async () => {
+      const ctx = window.__game.sound.ctx!;
+      ctx.resume = () => Promise.reject(new DOMException('a call', 'InvalidStateError'));
+      await ctx.suspend();
+      // The browser reports the change by itself, and the game has tried by then.
+      await new Promise((done) => setTimeout(done, 50));
+      delete (ctx as Partial<AudioContext>).resume;
+    });
+    await frames(page, 30);
+    expect(await audio(page)).toBe('suspended');
+  };
+  /** Not on any button. */
+  const touch = () => page.touchscreen.tap(400, 6);
+  await call();
+  await touch();
+  await expect.poll(() => audio(page)).toBe('running');
+
+  await page.evaluate(() => (window.__game as unknown as { openBag(): void }).openBag());
+  await call();
+  await touch();
+  await expect.poll(() => audio(page)).toBe('running');
+
+  await page.evaluate(() => (window.__game.resume(), window.__game.pause()));
+  await call();
+  // The pause page is silent anyway.
+  await touch();
+  await frames(page, 5);
+  expect(await audio(page)).toBe('suspended');
+  await button(page, 'Sound').tap();
+  await expect.poll(() => audio(page)).toBe('running');
+  await call();
+  await touch();
+  await expect.poll(() => audio(page)).toBe('running');
+});
+
 test('after some noise all voices are gone again', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();

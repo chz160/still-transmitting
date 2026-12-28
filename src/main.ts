@@ -113,7 +113,8 @@ class Game {
     },
     close: () => this.resume(),
     place: (tool) => this.startPlacing(tool),
-    sound: (name, options) => this.sound.play(name, options),
+    // Whatever is heard in the bag or at a box is the player's own doing.
+    sound: (name, options) => this.sound.play(name, { ...options, own: true }),
     yaw: () => this.engine.cameraYaw,
   };
   readonly menu = new Menu(this.link);
@@ -142,8 +143,8 @@ class Game {
       this.volumes = v;
       keepVolumes(v);
       this.sound.setVolumes(v);
-      // The other two can be heard by themselves.
-      if (bus === 'effects') this.sound.play('pickup');
+      // The other two can be heard by themselves, and must stay as loud as they are while the three are compared.
+      if (bus === 'effects') this.sound.play('pickup', { own: true });
     },
     () => this.shutVolumes(),
   );
@@ -712,6 +713,9 @@ class Game {
   /**
    * Music and surroundings. The world is quiet in the bag, where no figure is played because nobody could see it, and silent on other pages. On the page with
    * the volumes one hears what one sets.
+   *
+   * Only calls with a picture come here, and `dt` is the time since the last of them, so everything runs as fast with the cap of 60 as without. Each sound of the game is played
+   * right after the tick that made it, and ticks are only run in such calls too, so a call that is skipped has none to lose.
    */
   private listen(dt: number): void {
     const setting = this.pages.name === 'volumes';
@@ -869,7 +873,7 @@ class Game {
           at('crack', e.x, e.y);
           break;
         case 'crafted':
-          this.sound.play('pickup', { as });
+          this.sound.play('pickup', { as, own: true });
           break;
         case 'pickup':
           at('pickup', e.x, e.y);

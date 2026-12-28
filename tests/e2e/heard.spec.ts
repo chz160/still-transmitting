@@ -228,6 +228,129 @@ test('a stroke sounds of the tool and of what it meets', async ({ page }) => {
   expect(await told(page)).toEqual([]);
 });
 
+test('music and surroundings stay as they are while the player makes something, moves things to a box and back, and compares the volumes', async ({ page }) => {
+  const sim = bare(newGame({ seed: 1, peaceful: true }));
+  const { x, y } = sim.state.player;
+  let box: ReturnType<typeof tryRaise> = null;
+  // In reach of the hand.
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) box ??= tryRaise(sim, 'storage', Math.floor(x) + dx, Math.floor(y) + dy);
+  if (!box) throw new Error('no room for a box');
+  sim.state.player.pack = [{ item: 'wood', n: 12 }, { item: 'fibre', n: 4 }] as typeof sim.state.player.pack;
+  await openAndListen(page, plain(sim));
+  /** What is heard, and where music and surroundings were told to go meanwhile. */
+  const during = async (act: () => Promise<void>) => {
+    await playOn(page, 5);
+    await heard(page);
+    const from = (await told(page)).length;
+    await act();
+    await playOn(page, 5);
+    return { heard: names(await heard(page)).filter((n) => !/^(play|bed|figure|ui)/.test(n)), told: (await told(page)).slice(from) };
+  };
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+  await page.evaluate(() => window.__game.openBag());
+  await page.locator('[data-tab=craft]').tap();
+  await page.locator('[data-recipe=rope]').tap();
+  const made = await during(() => page.locator('.menu [data-do=make]').tap());
+  expect(made.told).toEqual([]);
+  expect(made.heard.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.__game.sim.state.player.pack.some((s) => s.item === 'rope'))).toBe(true);
+
+  await page.evaluate((id) => {
+    window.__game.resume();
+    window.__game.react([{ type: 'openBox', id }]);
+  }, box.id);
+  const wood = () => page.locator('.tile[data-item=wood]').first();
+  for (const way of ['into the box', 'out of it']) {
+    const moved = await during(() => wood().tap());
+    expect(moved.told, way).toEqual([]);
+    expect(moved.heard.length, way).toBeGreaterThan(0);
+  }
+
+  await page.evaluate(() => (window.__game.resume(), window.__game.pause()));
+  await button('Sound').tap();
+  for (const name of ['Effects louder', 'Effects quieter']) {
+    const set = await during(() => button(name).tap());
+    expect(set, name).toEqual({ heard: ['pickup'], told: [] });
+  }
+});
+
+for (const hz of [60, 90, 120, 144]) {
+  test(`with the cap of 60 pictures and without, every sound comes once and at the same time on a screen of ${hz} Hz`, async ({ page }) => {
+    // An evening whose hum goes over into a raid, with a player who runs about and jumps aside, and a Breaker at the wall.
+    const state = evening('raid', { value: 92, fires: 2 });
+    const come = untilThen(evening('raid', { value: 92, fires: 2 }), (s) => s.events.some((e) => e.type === 'raid')).state.tick;
+    untilThen(state, (s) => s.state.tick >= come - 8 * TICK_RATE);
+    // Both stop the game when the button meets them.
+    state.state.structures = state.state.structures.filter((s) => s.kind !== 'storage' && s.kind !== 'shelter');
+    await openAndListen(page, plain(state));
+    const play = (capped: boolean) => page.evaluate(async ([capped, hz, state, ticks]) => {
+      type New<T> = new (...a: unknown[]) => T;
+      const g = window.__game as unknown as Record<string, { constructor: New<object> }> & { show(sim: object): void; pause(): void; play(): void; pace: { capped: boolean } };
+      const { sound, wire } = g as unknown as Record<'sound' | 'wire', Record<string, (...a: unknown[]) => unknown>>;
+      const ms = 1000 / hz;
+      g.pause();
+      g.show(new (g.sim!.constructor as New<Sim>)(structuredClone(state)));
+      g.pace.capped = capped;
+      // Both rounds begin with the same, and chance has no part in it.
+      for (const part of ['scape', 'signs', 'omens', 'animalSigns'] as const) (g as Record<string, object>)[part] = new g[part]!.constructor();
+      (g as Record<string, object>).score = new g.score!.constructor(() => 0.4);
+      const omens = g.omens as unknown as { step(sim: Sim, random?: () => number): unknown };
+      const birds = omens.step.bind(omens);
+      omens.step = (sim) => birds(sim, () => 0.4);
+      // The rate of the screen is known before it begins.
+      window.__frames(48, ms);
+
+      const out = { sounds: [] as { name: string; t: number; gain: number }[], music: [] as { name: string; t: number }[], traces: [] as { name: string; t: number }[], given: 0, steps: 0 };
+      let t = 0;
+      const { play, note, figure, step } = sound;
+      const { show } = wire;
+      sound.play = (name, o) => (out.sounds.push({ name: `${name as string} ${((o as { as?: string[] } | undefined)?.as ?? []).join()}`, t, gain: (o as { gain?: number } | undefined)?.gain ?? 1 }), play!.call(sound, name, o));
+      sound.note = (...a) => (out.music.push({ name: `${a[0] as string} ${a[1] as number}`, t }), note!.apply(sound, a));
+      sound.figure = (...a) => (out.music.push({ name: a[0] as string, t }), figure!.apply(sound, a));
+      sound.step = (...a) => (out.steps++, (out.given += a[2] as number), step!.apply(sound, a));
+      wire.show = (...a) => (out.traces.push({ name: a[0] as string, t }), show!.apply(wire, a));
+      g.play();
+      const { sim } = window.__game;
+      const from = sim.state.tick;
+      while (sim.state.tick - from < ticks) {
+        const n = sim.state.tick - from;
+        const way = (Math.floor(n / 25) * Math.PI) / 2;
+        window.__input = { move: { x: Math.cos(way), y: Math.sin(way) }, action: n % 40 < 20, dodge: n % 110 === 60 };
+        sim.state.player.hp = 100;
+        if (window.__game.mode !== 'playing') throw new Error(`the game stopped after ${n} ticks`);
+        t += ms / 1000;
+        window.__frames(1, ms);
+      }
+      Object.assign(sound, { play, note, figure, step });
+      wire.show = show!;
+      return { ...out, seconds: t, state: JSON.stringify(sim.state) };
+    }, [capped, hz, plain(state), 20 * TICK_RATE] as const);
+    const [on, off] = [await play(true), await play(false)];
+    expect(on.steps / on.seconds).toBeLessThan(61);
+    expect(off.steps / off.seconds).toBeGreaterThan(hz - 1);
+    expect(on.state).toBe(off.state);
+
+    const picture = Math.max(1 / hz, on.seconds / on.steps) + 0.001;
+    // The figure waits for the end of the hum, and is then counted from the picture that saw it. More than that never comes together.
+    const twice = 2 * picture;
+    for (const round of [on, off]) expect(Math.abs(round.given - 20)).toBeLessThan(2 * picture);
+    // The last notes may be due just after the last picture of one of them.
+    const early = (all: typeof on.music) => all.filter((o) => o.t < 19.9);
+    for (const [what, a, b, most] of [['sounds', on.sounds, off.sounds, picture], ['music', early(on.music), early(off.music), twice], ['traces', early(on.traces), early(off.traces), twice]] as const) {
+      expect(a.map((o) => o.name), what).toEqual(b.map((o) => o.name));
+      a.forEach((o, i) => expect(Math.abs(o.t - b[i]!.t), `${what}: ${o.name}`).toBeLessThan(most));
+    }
+    on.sounds.forEach((o, i) => expect(o.gain, o.name).toBeCloseTo(off.sounds[i]!.gain, 1));
+    // What is drawn is what is played, and there was something of everything.
+    const figures = on.music.filter((o) => o.name === 'carrier');
+    expect(on.traces).toEqual(figures);
+    expect(figures.length).toBeGreaterThan(1);
+    expect(on.sounds.length).toBeGreaterThan(40);
+    for (const name of ['hum', 'surge', 'step', 'dodge', 'tread', 'slam']) expect(on.sounds.some((o) => o.name.startsWith(name)), name).toBe(true);
+  });
+}
+
 test('sea, wind and music play by the hour, and in a cave there are drops, an echo and nothing of the rest', async ({ page }) => {
   const sim = newGame({ seed: 3, area: 'island', peaceful: true });
   await openAndListen(page, plain(sim));
