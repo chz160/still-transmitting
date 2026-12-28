@@ -29,6 +29,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
+- Backup, if the player wants it: "Backup" on the pause page makes a recovery code and keeps a second copy on the internet, which renews itself after sleep and on a pause.
+  After a defeat and a new game the pause page says that the copy is still of the old one.
+  "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
+  game is as before, and the copy is renewed on a pause once there is one again.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
   to the light. That is the first place under the ground; "Under the ground" in `docs/ARCHITECTURE.md` says how to draw more. The second defeat is final and shows the page as before, until the legacy (#29).
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
@@ -81,6 +85,7 @@ The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
+- The backup's pages have only been tried in Chromium with a keyboard that was thought of, not a real one.
 - When #18 brings attention, look at the marks after waking to an attack in a real game. Until then only tests bring attackers.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
@@ -127,6 +132,8 @@ The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (
 - In flight mode: does the game start from the home screen and from the browser, and is the saved game there?
 - On an iPhone, if one is at hand: do the words of the card on the title page match what Safari shows? Does everything fit between Safari's bars? Does a game begun in
   Safari really not come along to the home screen?
+- Backup: did you find it, and is it clear what the code is for? Can you copy it, and also mark it with a long press? Type it in on another phone or in another browser: does the
+  keyboard leave the field and the buttons free, and does the long press for "Paste" work?
 - Nobody can lie down with a Kept within 14 m: it has to be chased off or lost first. Is that fair, or a nuisance?
 
 ## How to work here
@@ -134,5 +141,6 @@ The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (
   agent check the exact result, then merge the pull requests in that order with merge commits.
 - Browser tests must pass at about one frame a second: hold and step frames (`tests/helpers/page.ts`) rather than wait for real time.
 - The built site is embedded in the Worker (`scripts/embed-site.mjs`), because uploading static assets failed from the build environment.
-- After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`.
+- After `npm run deploy:preview`: `BASE_URL=https://still-transmitting-preview.chz160.workers.dev npx playwright test smoke --trace off --workers=1`,
+  and `BASE_URL=… npm run check:backup` for the backup. It ends by using up the requests of a minute, so wait that long before trying the backup by hand.
 - `tests/e2e/offline.spec.ts` always tests the build in `dist` on a server of its own, also when `BASE_URL` is set.

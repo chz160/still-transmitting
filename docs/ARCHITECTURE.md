@@ -280,4 +280,41 @@ exceptions, however small the change and however new the version.
 the script again. This also goes for branches that were open when saves were merged (#14). A change to a map needs no version.
 Whatever changes the state while the game is paused, as the bag does, has to call `autosave()` when it closes.
 
-Cloud backup is optional: `PUT/GET /api/backup` keyed by a random recovery code; D1 stores only the SHA-256 of the code.
+## Cloud backup
+
+An optional second copy of the game, reached from the pause page. `src/platform/backup.ts` is the phone's side, `src/ui/backup.ts` the pages,
+`worker/backup.ts` the server. `backupCode.ts` (the code) and `backupBody.ts` (packing and sizes) in `src/platform` belong to both. The reasons are in `docs/DECISIONS.md`.
+
+**The code** is made on the phone: 23 random characters out of 31 without look-alikes (114 bits), and one that shows a typing mistake. It travels in the
+`authorization` header only. Never put it into an address, a log or a message.
+
+**`/api/backup`**, the code always as `Bearer`. Errors are `{ "error": word }` with one of the words that `Failure` in `src/platform/backup.ts` knows.
+
+| | |
+|---|---|
+| `GET` | the packed save (gzip). 404 `unknown` if there is none, and just the same for a code that cannot be one |
+| `PUT` | keeps a packed save. `x-replaces` has the checksum of the copy that the phone knows. If another one is there: 409 `other` with its checksum. Also 413 `large`, 415 `type`, 400 `save`, 507 `full` |
+| `DELETE` | deletes the copy |
+| all | 405 `method`, 429 `busy` after 10 requests a minute from one line, 503 `away` if the limiter or D1 fails |
+
+The server checks the wrapper, the checksum, the version and the rough shape of the state with the game's own `isSaved` and `sumOf`. It does not run the game: the phone opens
+a copy with `openSave`, like one from its own storage. Both turn away a state with anything but plain words in it (`isPlain`), because a code may come from a stranger, and the
+UI puts parts of the state into HTML. Text that a player can type, such as a name (none yet), needs a look at `isPlain`.
+
+**In D1**: hash of the code, packed save, its checksum, and the day. Nothing else. Each `PUT` clears up to 20 copies that were not renewed for 183 days.
+
+**By itself** a copy is renewed after sleep and on a pause (`Game.copyAway`), five minutes apart at least, or one after a try that got no answer, and only while the copy is of
+the same game (`seed`) and by this phone (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing
+waits for a copy, and a request that fails is only told on the page for the backup. The service worker lets `/api/` through untouched.
+
+Nothing is ever asked of the API before the player has turned the backup on or loads a game by its code. `tests/e2e/offline.spec.ts` holds this, with the real worker in place.
+
+**One code only:** `start()` never makes a second code while there is one, because the first may be written down already. A request cannot be called off: whoever leaves the
+page meanwhile finds "One moment…" on the first page of the backup and is told there how it went (`BackupPages.change`).
+
+**Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. A copy from a newer
+version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
+
+**Checking a deployment:** `BASE_URL=https://… npm run check:backup` goes through all of it with a made-up game and deletes it again. The unit tests run the server's code on
+real SQLite (`tests/helpers/backupServer.ts`), and the browser tests answer the page with the same. To try the Worker itself without an account: `npm run build:preview && npm run embed`, then
+`npx wrangler d1 migrations apply DB --local --env preview` and `npx wrangler dev --local --env preview`.

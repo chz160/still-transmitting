@@ -262,6 +262,29 @@ Small choices made without asking. Newest last.
   A note about lost or unsaved games takes the place of the card, because there is no room for both.
 - **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
 - **The icon is a stouter mast than the one on the island**, which would be a hair at that size. The two arcs on each side stand for the signal.
+- **The recovery code has 24 characters**: 23 drawn at random from 31 (no 0, O, 1, I or L), which is 114 bits, and one that checks the others. It finds every single wrong character
+  and every two that changed places, so most mistakes show without asking the server, where each try counts.
+- **The code goes in the `authorization` header**, because that is the one that servers and tools leave out of their logs.
+- **The backup renews itself once it is on**, after sleep and on a pause, at most every five minutes, or a minute after a try that got no answer. A usual copy has about 3 KB.
+  Whoever has to think of it has no backup on the day that they need one.
+- **A copy is never replaced by another game without asking.** After a lost or damaged save the player first starts a new game, and that must not put an end to the copy. Each game has a
+  seed of its own, and that tells them apart. The same goes for a copy that has come from another phone in the meantime: this phone then stops.
+  Either way the pause page says so until the player decides. A run usually ends in a defeat and a new game, so staying quiet would leave most players without a backup.
+- **If one phone deletes the copy and another one still has the code**, that one makes the copy again at its next turn. Its player has turned the backup on and still wants it.
+- **On the pages that ask before something is gone for good, the button for it sleeps for half a second**, because a double tap on "Forget code" ended on "Delete copy too".
+- **Loading puts the present game aside** instead of only saving over it: the two copies on the phone are written in turn, so after two minutes it would have been gone. There is room for one.
+- **"Load a backup" is on the title page as well.** On a new phone nobody would look for it in the pause menu of a game they have not started.
+- **A copy that was not renewed for half a year is deleted**, and the page says so. Each backup clears away a few old ones, so there is no schedule to run.
+- **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of
+  the hash, so 5,120 of at most 96 KB, which stays under D1's 500 MB. When it is full, new codes are refused, and copies that exist can still be renewed. So a flood can keep new players from
+  turning the backup on, but takes nothing from anybody. Cleaning up after one is by hand: `DELETE FROM backups WHERE updated_at = <day of the flood>` would also hit real copies of that day, so look first.
+- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The address is not stored or logged by us.
+- **Only the day of a backup is stored, not the time**, because the cleaning needs no more. The phone itself remembers when its last copy was made.
+- **A copy can undo a defeat.** Preventing it would mean that the server follows the game. It is the player's own game.
+- **Browsers that cannot compress (Safari before 16.4) get no backup**, and are told so. The game itself is the same there.
+- **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
+  new version is ready. All of it does not fit on a small phone. What waits comes up once the thing before it is settled, and the new version comes at the next start in any case.
+- **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
 - **Every first defeat ends in the cell, whatever the cause.** Whoever falls to thirst or a boar is found by them. One rule is easier to understand than five.
 - **Nothing is left where the survivor fell.** The whole pack is in the next room, in one heap that takes one press, also from the sea or a ledge where it could not be reached again.
 - **Needs are lifted to 60 and not to 50**, because wounds only begin to close above 50. Whoever wakes at 40 health should not have to stay there.
