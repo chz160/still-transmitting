@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemId } from '../../src/data/items.ts';
+import { TOOL_IDS, type ItemId } from '../../src/data/items.ts';
 import { RECIPE_IDS } from '../../src/data/recipes.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { recipeList, recipeState } from '../../src/sim/systems/crafting.ts';
-import { inOrder, useVerb, whyNot } from '../../src/ui/recipes.ts';
+import { inOrder, justCarry, useVerb, whyNot, worthMaking } from '../../src/ui/recipes.ts';
+import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 
 function carrying(...pack: [ItemId, number][]): Sim {
   const sim = newGame({ seed: 1, peaceful: true });
@@ -39,6 +40,36 @@ describe('the order of the recipes', () => {
     expect(order(bench(carrying(['hide', 4], ['rope', 2]))).slice(0, 2)).toEqual(['waterskin', 'satchel']);
     expect(order(bench(carrying(['hide', 4], ['rope', 2])))).not.toEqual(order(carrying(['hide', 4], ['rope', 2], ['wood', 4])));
   });
+
+  it('keeps arrows behind the bow until there is one, although they can be made', () => {
+    const some: [ItemId, number][] = [['wood', 2], ['stone', 1], ['feather', 2]];
+    const list = order(carrying(...some));
+    expect(list.indexOf('arrows')).toBe(list.indexOf('bow') + 1);
+    expect(list.indexOf('arrows')).toBeGreaterThan(list.indexOf('club'));
+    const early = recipeState(carrying(...some), 'arrows');
+    expect([early.ready, early.early, worthMaking(early)]).toEqual([true, true, false]);
+    // Also with everything for the bow at hand, and with more than enough for the arrows.
+    const both = order(carrying(['wood', 30], ['stone', 9], ['feather', 9], ['resin', 9], ['rope', 9]));
+    expect(both.indexOf('arrows')).toBeGreaterThan(both.indexOf('bow'));
+    expect(order(carrying(...some, ['bow', 1]))[0]).toBe('arrows');
+    expect(worthMaking(recipeState(carrying(...some, ['bow', 1]), 'arrows'))).toBe(true);
+  });
+
+  it('puts a second tool of the same kind behind what else can be made', () => {
+    const things: [ItemId, number][] = [['wood', 30], ['fibre', 9], ['leaves', 9]];
+    expect(order(carrying(...things)).slice(0, 3)).toEqual(['rope', 'club', 'bandage']);
+    expect(order(carrying(...things, ['club', 1])).slice(0, 3)).toEqual(['rope', 'bandage', 'club']);
+    // More of what stacks is no second one.
+    expect(order(carrying(...things, ['rope', 1])).slice(0, 3)).toEqual(['rope', 'club', 'bandage']);
+  });
+
+  it('keeps what was just made next to what can be made, though its materials are gone', () => {
+    const list = recipeList(carrying(['wood', 4], ['stone', 6], ['rope', 2]));
+    const last = inOrder(list).at(-1)!;
+    expect(inOrder(list, last).slice(0, 2)).toEqual(['stoneAxe', last]);
+    expect(inOrder(list, last).filter((id) => id !== last)).toEqual(inOrder(list).filter((id) => id !== last));
+    expect(inOrder(list, 'stoneAxe')).toEqual(inOrder(list));
+  });
 });
 
 describe('why something cannot be made', () => {
@@ -49,6 +80,21 @@ describe('why something cannot be made', () => {
     expect(whyNot(recipeState(carrying(...full, ['wood', 30], ['berries', 1]), 'club'))).toMatch(/bag is full/);
     expect(whyNot(recipeState(bench(carrying(['hide', 4], ['rope', 2])), 'satchel'))).toBeNull();
   });
+});
+
+it('a full rack is not called a full bag', () => {
+  const sim = carrying(['rawMeat', 2]);
+  standAt(bare(sim), FIELD.x - 0.5, FIELD.y + 0.5);
+  const rack = raise(sim, 'dryingRack', FIELD.x, FIELD.y);
+  rack.hung = [99, 99, 99];
+  expect(whyNot(recipeState(sim, 'driedMeat'))).toBe('The rack is full for now.');
+  rack.hung.pop();
+  expect(whyNot(recipeState(sim, 'driedMeat'))).toBeNull();
+});
+
+it('only what works from the bag is said to', () => {
+  expect(TOOL_IDS.filter((id) => justCarry(id))).toEqual(['stoneAxe', 'stonePick', 'machete', 'steelPick']);
+  expect([justCarry('stoneAxe'), justCarry('stonePick'), justCarry('spear'), justCarry('rope')]).toEqual(['To chop, just carry it.', 'To mine, just carry it.', '', '']);
 });
 
 it('food is eaten, drinks are drunk and bandages are used', () => {

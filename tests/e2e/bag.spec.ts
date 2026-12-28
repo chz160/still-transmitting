@@ -1,6 +1,7 @@
 import { expect as strict, test, type Locator, type Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
-import type { Player, Stack } from '../../src/sim/types.ts';
+import type { StructureKind } from '../../src/data/structures.ts';
+import type { Player, Stack, Structure } from '../../src/sim/types.ts';
 import { holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { sound: { log: string[] }; menu: { open(sim: object): void } } };
@@ -44,6 +45,12 @@ const open = async (page: Page, tab: 'bag' | 'craft' = 'bag') => {
   await page.locator('[data-b=bag]').tap();
   await page.locator(`[data-tab=${tab}]`).tap();
 };
+/** Whether a recipe can be seen whole: inside the list, and not under the fade at its end. */
+const inView = (page: Page, recipe: string) =>
+  row(page, recipe).evaluate((e) => {
+    const [r, box, fade] = [e, e.closest('.scroll')!, e.closest('.roll')!.querySelector('.more')!].map((x) => x.getBoundingClientRect());
+    return r!.top >= box!.top - 1 && r!.bottom <= (e.closest('.below') ? fade!.top : box!.bottom) + 1;
+  });
 const order = (page: Page) => page.locator('.row').evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.recipe));
 
 test('the bag pauses the game, and closing it goes on', async ({ page }) => {
@@ -124,8 +131,12 @@ test('the quick item that the player sets takes the place of the automatic choic
   const p = await player(page);
   expect(count(p.pack, 'bandage')).toBe(1);
   expect(p.hp).toBeGreaterThan(88);
-  // Tapped again it is left to the game.
+  // Tapped again it is left to the game. The bag comes back with nothing chosen, so one tap chooses the same thing again and does not let go of it.
   await open(page);
+  await expect(page.locator('.tile[aria-pressed=true]')).toHaveCount(0);
+  await expect(page.locator('.gauge')).toHaveCount(4);
+  await tile(page, 'bandage').tap();
+  await expect(tile(page, 'bandage')).toHaveAttribute('aria-pressed', 'true');
   await does(page, 'quick').tap();
   await does(page, 'close').tap();
   await frames(page, 2);
@@ -308,11 +319,7 @@ test('a tap on the tab that is already open ends the making as well', async ({ p
 test('the list opens where the chosen recipe is', async ({ page }) => {
   await start(page);
   await open(page, 'craft');
-  const seen = (recipe: string) =>
-    row(page, recipe).evaluate((e) => {
-      const [r, box] = [e, e.closest('.scroll')!].map((x) => x.getBoundingClientRect());
-      return r!.top >= box!.top - 1 && r!.bottom <= box!.bottom + 1;
-    });
+  const seen = (recipe: string) => inView(page, recipe);
   const first = (await order(page))[0]!;
   const last = (await order(page)).at(-1)!;
   expect(await seen(first)).toBe(true);
@@ -321,6 +328,141 @@ test('the list opens where the chosen recipe is', async ({ page }) => {
   await open(page, 'craft');
   await expect(row(page, last)).toHaveAttribute('aria-pressed', 'true');
   expect(await seen(last)).toBe(true);
+});
+
+test('a recipe that is tapped while half under the end of the list comes into view whole', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await start(page);
+  await open(page, 'craft');
+  const all = (await order(page)) as string[];
+  for (const recipe of [all[3]!, all[4]!, all[9]!, all.at(-1)!]) {
+    // Its upper half is in the list, the lower one under the fade or past the end.
+    const at = await row(page, recipe).evaluate((e) => {
+      const list = e.closest('.scroll')!;
+      list.scrollTop = 0;
+      const [r, box] = [e, list].map((x) => x.getBoundingClientRect());
+      list.scrollTop = r!.top + r!.height / 2 - box!.bottom;
+      const now = e.getBoundingClientRect();
+      return { x: now.left + now.width / 2, y: Math.min(now.top + 12, box!.bottom - 4) };
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(row(page, recipe)).toHaveAttribute('aria-pressed', 'true');
+    expect([recipe, await inView(page, recipe)]).toEqual([recipe, true]);
+  }
+});
+
+test('what was just made stays in view when the list is sorted again', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await start(page);
+  // Each time the materials for a second one are gone, so without care it would move far down. In the second case the axe, pick and spear come to the top.
+  for (const [pack, recipe] of [
+    [[['wood', 9], ['stone', 9], ['rope', 2], ['fibre', 9], ['leaves', 9]], 'stoneAxe'],
+    [[['fibre', 4], ['rope', 1], ['wood', 30], ['stone', 30]], 'rope'],
+    [[['wood', 4], ['stone', 6], ['rope', 2]], 'stoneAxe'],
+  ] as [Carried[], string][]) {
+    await carry(page, pack);
+    await open(page, 'craft');
+    await row(page, recipe).tap();
+    await does(page, 'make').tap();
+    await expect(page.locator('.recipe')).toContainText(/You have [12]/);
+    expect([recipe, await inView(page, recipe)]).toEqual([recipe, true]);
+    await expect(row(page, recipe)).toHaveAttribute('aria-pressed', 'true');
+    await does(page, 'close').tap();
+  }
+});
+
+test('arrows wait behind the bow, and are pointed out once there is one', async ({ page }) => {
+  await start(page);
+  await carry(page, [['wood', 2], ['stone', 1], ['feather', 2]]);
+  await open(page, 'craft');
+  await expect(page.locator('.caption')).toHaveText('Nothing ready yet');
+  const list = await order(page);
+  expect(list.indexOf('arrows')).toBe(list.indexOf('bow') + 1);
+  await expect(row(page, 'arrows')).not.toHaveClass(/ready/);
+  await expect(row(page, 'arrows').locator('.place')).toHaveText('No bow yet');
+  await row(page, 'arrows').tap();
+  await expect(page.locator('.recipe')).toContainText('Of no use without a bow.');
+  await does(page, 'close').tap();
+  await carry(page, [['wood', 2], ['stone', 1], ['feather', 2], ['bow', 1]]);
+  await open(page, 'craft');
+  expect((await order(page))[0]).toBe('arrows');
+  await expect(row(page, 'arrows')).toHaveClass(/ready/);
+  await does(page, 'make').tap();
+  expect(count((await player(page)).pack, 'arrow')).toBe(5);
+});
+
+test('an axe says that it need not be held, a spear does not', async ({ page }) => {
+  await start(page);
+  await carry(page, [['wood', 30], ['stone', 30], ['rope', 9]]);
+  await open(page, 'craft');
+  for (const [recipe, says] of [['stoneAxe', 'To chop, just carry it.'], ['stonePick', 'To mine, just carry it.'], ['spear', '']] as const) {
+    await row(page, recipe).tap();
+    await does(page, 'make').tap();
+    await expect(does(page, 'equip')).toBeVisible();
+    await expect(page.locator('.recipe > p')).toHaveText(says ? [says] : []);
+    await page.locator('[data-tab=bag]').tap();
+    await tile(page, recipe as ItemId).tap();
+    if (says) await expect(page.locator('.facts')).toContainText(says);
+    else await expect(page.locator('.facts')).not.toContainText('just carry it');
+    await page.locator('[data-tab=craft]').tap();
+  }
+});
+
+test('real pieces are stations: a workbench, a fire until it burns out, and a rack that holds the meat', async ({ page }) => {
+  await start(page);
+  /** Puts one up beside the player, finished. */
+  const raise = (kind: StructureKind, more: Partial<Structure>) =>
+    page.evaluate(([kind, more]) => {
+      const { sim } = window.__game;
+      const { area, x, y } = sim.state.player;
+      sim.state.structures = [{ id: 900, kind, area, x: Math.floor(x) + 1, y: Math.floor(y), rot: 0, put: {}, done: true, hp: 30, solid: true, ...more }];
+      sim.base.refresh();
+      window.__frames(2);
+    }, [kind, more] as const);
+  const { tick } = await state(page);
+  const at = async (recipe: string, near: boolean) => {
+    await open(page, 'craft');
+    await expect(row(page, recipe).locator('.place')).toHaveClass(near ? /enough/ : /short/);
+    await row(page, recipe).tap();
+  };
+
+  await carry(page, [['hide', 4], ['rope', 2], ['dirtyWater', 5], ['rawMeat', 5]]);
+  await raise('workbench', {});
+  await at('satchel', true);
+  await does(page, 'make').tap();
+  expect(count((await player(page)).pack, 'satchel')).toBe(1);
+  await does(page, 'close').tap();
+
+  await raise('campfire', { burns: tick + 100 });
+  await at('cleanWater', true);
+  await does(page, 'make').tap();
+  expect(count((await player(page)).pack, 'cleanWater')).toBe(1);
+  await does(page, 'close').tap();
+  // It goes out in front of the player.
+  await frames(page, 110);
+  await at('cleanWater', false);
+  await does(page, 'make').tap();
+  await expect(page.locator('.why')).toHaveText('Stand next to a burning fire.');
+  await does(page, 'close').tap();
+
+  await raise('dryingRack', { hung: [] });
+  await at('driedMeat', true);
+  for (let i = 0; i < 3; i++) await does(page, 'make').tap();
+  await expect(page.locator('.caption')).toHaveText('Hung up to dry');
+  await does(page, 'make').tap();
+  await expect(page.locator('.why')).toHaveText('The rack is full for now.');
+  await expect(page.locator('.caption')).toContainText('Rack full');
+  const s = await state(page);
+  expect([s.structures[0]!.hung!.length, count(s.player.pack, 'rawMeat'), count(s.player.pack, 'driedMeat')]).toEqual([3, 2, 0]);
+  await does(page, 'close').tap();
+  // Broken, it is gone from the list too.
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    sim.state.structures.length = 0;
+    sim.base.refresh();
+    window.__frames(1);
+  });
+  await at('driedMeat', false);
 });
 
 test('when it cannot be made it says why: materials, station, full bag', async ({ page }) => {

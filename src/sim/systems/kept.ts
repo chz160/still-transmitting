@@ -11,7 +11,8 @@ import { ally, lose, panics, patience, rally, sendHelp, takeSide } from './keptG
 import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange } from './keptMove.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
 import { hurtPlayer } from './player.ts';
-import { preyFor } from './quarry.ts';
+import { inItsWay, inTheLight, preyFor } from './quarry.ts';
+import { hurtStructure, pieceById } from './structures.ts';
 
 export { spawnKept };
 
@@ -71,7 +72,7 @@ const MODES: Record<KeptMode, Mode> = {
     const gone = s.d > AI.sightRange + 4;
     if (gone) k.grudge = 0;
     // First of all, because the player may be far from what it came for.
-    if (s.def.wrecks && k.grudge <= 0 && s.d > BREAKER.inTheWay && preyFor(sim, k, BREAKER.notices)) return enter(k, 'wreck');
+    if (s.def.wrecks && k.grudge <= 0 && !inItsWay(sim, k, s) && !inTheLight(sim, k) && preyFor(sim, k)) return enter(k, 'wreck');
     if (gone) {
       k.bold = 0;
       return watchAgain(sim, k);
@@ -126,6 +127,9 @@ const MODES: Record<KeptMode, Mode> = {
 
   /** Raises an arm, then lunges. It is committed: nothing but the end of the blow stops it. */
   strike(sim, k, s) {
+    const prey = k.prey ? pieceById(sim, k.prey) : null;
+    // Somebody else was quicker, or the player has taken it down. The arm comes down too: this blow was never meant for anyone.
+    if (k.prey && !prey) return circle(sim, k, AI.waitShort);
     // Tracks the player for the first half of the wind-up only, so that a dodge or sidestep works.
     if (k.t < s.def.windup * 0.5 && !k.prey) k.facing = turnToward(k.facing, aimOf(sim, k, s), 7 * DT);
     const a = getArea(k.area);
@@ -134,11 +138,9 @@ const MODES: Record<KeptMode, Mode> = {
       moveBody(sim, a, k, Math.cos(k.facing) * step, Math.sin(k.facing) * step, s.def.radius);
     } else still(k);
     if (k.t < s.def.windup) return;
-    if (k.prey) {
-      // If it broke in the meantime, the blow goes into the air. It was never meant for the player, who was not given time for it.
-      const prey = sim.breakables.find((b) => b.id === k.prey);
-      prey?.hurt(s.def.damage);
-      sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit: prey !== undefined });
+    if (prey) {
+      hurtStructure(sim, prey, s.def.damage, Math.cos(k.facing), Math.sin(k.facing));
+      sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit: true });
       return enter(k, 'recover', s.def.recover);
     }
     const p = sim.state.player;
@@ -158,6 +160,8 @@ const MODES: Record<KeptMode, Mode> = {
     still(k);
     if (k.t < k.until) return;
     if (s.wounded) flee(sim, k);
+    // Goes on with the same piece.
+    else if (k.prey) enter(k, 'wreck');
     else if (k.next === 'evade') breakAway(sim, k);
     else rejoin(sim, k);
   },
@@ -241,7 +245,8 @@ function leave(sim: Sim, k: Kept): void {
   vacate(sim, k);
 }
 
-export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: number): void {
+/** A trap does the same whatever the Kept is busy with, and is nobody that it could turn on. */
+export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: number, by: 'player' | 'trap' = 'player'): void {
   if (k.mode === 'down') {
     // One that still lies there can be finished off.
     if (k.dead) return;
@@ -254,12 +259,12 @@ export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: numb
   // Hitting it after it has struck is the reward for reading the attack. Hitting a raised arm only grazes, and does not stop it.
   const committed = k.mode === 'strike';
   const open = k.mode === 'recover';
-  const dealt = damage * (open ? COMBAT.openBonus : committed ? COMBAT.graze : 1);
+  const dealt = damage * (by === 'trap' ? 1 : open ? COMBAT.openBonus : committed ? COMBAT.graze : 1);
   k.hp -= dealt;
-  k.grudge = BREAKER.grudge;
+  if (by === 'player') k.grudge = BREAKER.grudge;
   // Whatever it was busy with on the radio has to wait.
   if (k.mode === 'call') k.callIn = CALLER.brokenOff;
-  if (def.blind) k.heard = { x: sim.state.player.x, y: sim.state.player.y };
+  if (def.blind && by === 'player') k.heard = { x: sim.state.player.x, y: sim.state.player.y };
   const knock = def.knock * (committed ? 0.25 : 1);
   moveBody(sim, getArea(k.area), k, dx * knock, dy * knock, def.radius);
   const beaten = k.hp <= 0;
@@ -275,5 +280,5 @@ export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: numb
     } else if (isWounded(k) && k.mode !== 'flee') flee(sim, k);
   }
   rally(sim, k);
-  sim.emit({ type: 'keptHit', id: k.id, x: k.x, y: k.y, dx, dy, damage: dealt, dead: beaten && k.dead });
+  sim.emit({ type: 'keptHit', id: k.id, x: k.x, y: k.y, dx, dy, damage: dealt, dead: beaten && k.dead, ...(by === 'trap' && { trap: true }) });
 }

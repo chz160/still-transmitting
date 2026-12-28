@@ -5,11 +5,12 @@ import { CALLER, DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../move.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Kept } from '../types.ts';
+import type { Kept, Structure } from '../types.ts';
 import { G, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import type { Senses } from './keptBrain.ts';
 import { ownLight, type Lamp } from './light.ts';
+import { faceOf, gapTo } from './structures.ts';
 import { darkness } from './time.ts';
 
 /**
@@ -291,25 +292,29 @@ const NUDGES = [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
 
 /**
  * Where in a tile it could stand to get its hands on the target, or null. The target may be in a nook between trees or on a ledge that a
- * route cannot enter, but that an arm can: nobody is safe there.
+ * route cannot enter, but that an arm can: nobody is safe there. Of a structure, `piece`, it has to reach the side that it stands before.
  */
-function reachFrom(sim: Sim, a: Area, k: Kept, to: Point, far: number, tx: number, ty: number): Point | null {
-  if (Math.hypot(tx + 0.5 - to.x, ty + 0.5 - to.y) > far + 0.5) return null;
+function reachFrom(sim: Sim, a: Area, k: Kept, to: Point, far: number, tx: number, ty: number, piece: Structure | null): Point | null {
+  const middle = { x: tx + 0.5, y: ty + 0.5 };
+  if ((piece ? gapTo(piece, middle) : Math.hypot(middle.x - to.x, middle.y - to.y)) > far + 0.5) return null;
   const { radius } = KEPT[k.type];
+  const shy = piece !== null && fearsLight(sim, k);
   for (const { x, y } of PLACES) {
     const at = { x: tx + 0.5 + x, y: ty + 0.5 + y };
-    if (Math.hypot(at.x - to.x, at.y - to.y) > far - ON_THE_SPOT || !fits(sim, a, at, radius)) continue;
+    const hand = piece ? faceOf(piece, at) : to;
+    if (Math.hypot(at.x - hand.x, at.y - hand.y) > far - ON_THE_SPOT || !fits(sim, a, at, radius) || (shy && fireAt(sim, at))) continue;
     // Not through a crack: a hand's breadth to any side must do as well, because it never stands quite still.
-    if (canHit(sim, a, at, to) && NUDGES.every(([nx, ny]) => canHit(sim, a, { x: at.x + nx, y: at.y + ny }, to))) return at;
+    if (canHit(sim, a, at, hand) && NUDGES.every(([nx, ny]) => canHit(sim, a, { x: at.x + nx, y: at.y + ny }, hand))) return at;
   }
   return null;
 }
 
 /**
  * Heads for a moving target: straight when nothing is in the way, otherwise by a route. Returns false when it cannot get there.
- * `within` is how near the caller needs it to be. The route ends there and no sooner, or it would stand and wait just out of reach.
+ * `within` is how near the caller needs it to be. The route ends there and no sooner, or it would stand and wait just out of reach. If the target
+ * is a structure, `piece`, that counts from its edge, and `to` is its middle.
  */
-export function chase(sim: Sim, k: Kept, to: Point, speed: number, within = strikeRange(k)): boolean {
+export function chase(sim: Sim, k: Kept, to: Point, speed: number, within = strikeRange(k), piece: Structure | null = null): boolean {
   const a = getArea(k.area);
   if (canWalk(sim, a, k, to) && !litBetween(sim, k, to)) {
     // Kept as a route of one step, so that one on its way in to the ring still knows it in the next moment.
@@ -324,7 +329,7 @@ export function chase(sim: Sim, k: Kept, to: Point, speed: number, within = stri
   if (k.plan <= 0) {
     k.plan = AI.replan;
     const out = wayOut(sim, a, k);
-    const route = sim.paths.find(a, out.at(-1)!, to, { limit: AI.searchLimit, accept: (tx, ty) => reachFrom(sim, a, k, to, within, tx, ty), cost: dryCost(sim, a, k) });
+    const route = sim.paths.find(a, out.at(-1)!, to, { limit: AI.searchLimit, accept: (tx, ty) => reachFrom(sim, a, k, to, within, tx, ty, piece), cost: dryCost(sim, a, k) });
     if (!route) {
       // As near as it can get, rather than standing wherever it happens to be.
       setOut(sim, k, sim.paths.nearest(a), out);

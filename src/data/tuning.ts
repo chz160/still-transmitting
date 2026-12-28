@@ -255,8 +255,12 @@ export const HOLLOW = {
 };
 
 export const BREAKER = {
-  /** How far away it notices a structure. */
+  /** How far away it notices a structure, and how far from one that it is after it may get on the way round. */
   notices: 16,
+  givesUp: 26,
+  /** Seconds that it spends on the way to one, and seconds before it tries again for one that it could not get to. */
+  patience: 30,
+  tryAgain: 20,
   /** Seconds that it goes after whoever hit it or stood in its way. */
   grudge: 6,
   /** It also turns on a player who stands this close. */

@@ -99,7 +99,7 @@ export class TargetMarker {
    * `around` is the target's model, or null for a person or water, which get brackets on the ground at x, y, z instead.
    */
   place(t: Target | null, around: Outlined | null, x: number, y: number, z: number, time: number, dt: number): void {
-    const key = !t ? '' : t.verb === 'attack' ? `k${t.foe.id}` : t.verb === 'pickup' ? `d${t.drop.id}` : t.verb === 'fill' ? 'w' : t.verb === 'enter' ? `p${t.place}` : `n${t.node}`;
+    const key = !t ? '' : t.verb === 'attack' ? `k${t.foe.id}` : t.verb === 'pickup' ? `d${t.drop.id}` : t.verb === 'fill' ? 'w' : t.verb === 'enter' ? `p${t.place}` : 'piece' in t ? `s${t.piece.id}` : `n${t.node}`;
     this.age = key === this.on ? this.age + dt : 0;
     this.on = key;
     this.brackets.visible = t !== null && !around;

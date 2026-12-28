@@ -44,8 +44,15 @@ Small choices made without asking. Newest last.
   every fight. By day light means nothing to them, and a Hollow never notices it.
 - **A Kept that is down can be finished off, but only with a new press.** A thumb held down in the fight never does it. If nobody comes for ten
   seconds it dies by itself. An ally does not come near while the player stands over it.
-- **A Breaker walks through hits** and only stops for one that lands after its own blow. It goes for whatever is in `sim.breakables`, which is empty
-  until structures exist (#13, #21), and for the player if they hit it or stand in its way.
+- **A Breaker walks through hits** and only stops for one that lands after its own blow. It goes for structures, and for the player if they hit it or stand
+  in its way. Nobody stands in its way from behind a wall.
+- **A Breaker goes for the nearest finished piece that stands in the way**, whatever it is: walls, gates, boxes, a shelter. It leaves traps, snares and what is only marked
+  out alone, and stays with one piece until that breaks. No other Kept breaks anything.
+- **What stands in the light of a fire is safe from Breakers at night, except in a raid.** GAME_DESIGN keeps all Kept out of the light unless they raid. By day, or
+  once the fire is out, it is not. Before raids exist (#21) a lit camp is therefore only broken into by day.
+- **A Breaker gives up on a piece** after 30 seconds, more than 26 m away from it, or when there is no way to it, and leaves it alone for 20 seconds. It notices pieces
+  within 16 m, but the way round to one may lead farther off than that. If its piece is gone before the blow lands, the arm comes down without a blow.
+- **The Kept also come to a player who has shut themselves in**, and stop outside the walls. Otherwise four walls would end every visit.
 - **Taking water, eating, crafting and dropping make no noise that the Kept notice.** The design lists none, and a player beside a pond or in the
   bag should not be punished for it.
 - **A Hollow goes to the place where the sound was**, not to the player, and swings there. It starts at the first sound after a silence, which gives a
@@ -91,8 +98,13 @@ Small choices made without asking. Newest last.
 - **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
   unwinnable. The simulation would still allow it, for a satchel that is lost. Afterwards nothing is chosen, so that a double tap costs one stack.
 - **The recipe list is sorted again only when Make is let go** and something else has become possible. The panel stays on the same recipe, so nothing
-  moves under the thumb. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
+  moves under the thumb, and in the list it stays next to what can be made and in view. Holding Make goes on making, except for things that do not stack: a second axe by accident would cost too much.
   A tap on anything else ends the hold: what is held was meant for the recipe that was chosen when it began.
+- **The order of the recipes:** what can be made, then what lacks least. A second tool of the same kind comes last among what can be made, and arrows come
+  right behind the bow for as long as there is none (`goesWith` in `data/recipes.ts`): they can be made, but are not counted or marked as ready.
+- **The bag opens with nothing chosen.** One tap then always chooses. Craft keeps its recipe, because a tap there never lets go of one.
+- **A new weapon stays in the bag until it is taken in hand**, so nothing that the player chose is swapped without asking. The attack button shows what the blow
+  will come from, fists too, and is red all over, because an axe for a Kept looks much like one for a tree. An axe or a pick says that carrying it is enough.
 - **The back gesture closes the bag.** Phones that leave full screen first show the pause page instead, since only a tap can bring full screen back.
 - **The island is drawn in letters and shapes, not generated.** Noise only roughens edges and scatters small things. The regions are drawn a little
   larger than they need to be, because at a run of 5 m/s the way across is half a minute, and something to gather lies within 9 m everywhere.
@@ -111,3 +123,24 @@ Small choices made without asking. Newest last.
   45 to 80 quiet seconds, two in the Pale Orchard after 25, and larger parties by night from the second day on. Whoever is left 45 m behind is forgotten.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
 - **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
+- **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
+  whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it. Nobody who is pushed,
+  dragged or on their way in ends up inside a piece either.
+- **Two walls that touch only at a corner are closed there**, for feet, eyes, blows, arrows and hands. Otherwise a wall built round a slant would leak.
+- **Spike traps and snares never block.** They only work when something steps on them. All other finished pieces do, as GAME_DESIGN says.
+- **A gate stands open while the player touches it.** Sight, blows and arrows then go through it, but no Kept does.
+- **Feeding a fire, hanging up meat, opening a box and finishing off a Kept need a press of their own.** A thumb held down for chopping or building would otherwise throw
+  the wood into the nearest fire. Holding on after such a press adds more. A press on nothing, or one that was refused for lack of wood, counts as spent too, so
+  walking up with the thumb down does nothing. A press in the middle of a stroke, a dodge or a meal is for what the button shows at that moment. A campfire that burns low ranks with building, so the one that the player faces goes first; with more than one piece of wood left it is offered after harvesting.
+- **Traps and blows against buildings are marked at the edge of the screen** like the calls of the Kept, as far as they can be heard: beyond 5 m, or nearer if it is too
+  dark to see there. What others do, blows and traps alike, shakes the picture and the phone only within 8 m. What the player hits is always felt.
+- **A trap does 35 damage, whatever the Kept is doing.** The bonus against one that is open and the cut against a Breaker with its arm up are for the player's blows. A
+  trap also does not count as the player's doing: it does not turn a Breaker on them or tell a Hollow where they are.
+- **Building can be heard.** Hammering carries 8 m, a trap 10, a blow against a wall 14 and one that breaks 20 (`data/noise.ts`). Hollows go there, and attention
+  (#18) can use it.
+- **A campfire starts with one piece of wood burning.** A standing torch burns until first light, and is only offered wood at dusk and at night.
+- **Taking a finished piece down gives half of each material, rounded down, at any health.** An unfinished one gives back everything. What is in it always comes out whole, also
+  when it is broken: stacks in a box, wood that has not burned yet, water, meat.
+- **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
+- **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
+- **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.

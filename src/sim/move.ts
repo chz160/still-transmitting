@@ -3,20 +3,22 @@ import type { Sim } from './sim.ts';
 import type { Body } from './types.ts';
 import { heightAt, solidGround, type Area } from './world/area.ts';
 
-/** Whether a tile is closed to walking, ignoring height. Structures will join this check. */
-export function blockedTile(sim: Sim, a: Area, tx: number, ty: number): boolean {
-  void sim;
-  return solidGround(a, tx, ty);
+/** Who is asking. A gate is a wall to everyone but the player. */
+export type Walker = 'player' | 'kept';
+
+/** Whether a tile is closed to walking, ignoring height: by the ground itself or by something built there. */
+export function blockedTile(sim: Sim, a: Area, tx: number, ty: number, who: Walker = 'kept'): boolean {
+  return solidGround(a, tx, ty) || sim.base.blocks(a, ty * a.w + tx, who);
 }
 
 /**
  * Whether a body may stand at a point. A step of one is walkable. Taller rises stop the whole body so that it does not clip into the
  * cliff; drops only stop its centre, so it can stand right at an edge.
  */
-export function canStand(sim: Sim, a: Area, x: number, y: number, r: number, fromHeight: number): boolean {
+export function canStand(sim: Sim, a: Area, x: number, y: number, r: number, fromHeight: number, who: Walker = 'kept'): boolean {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
-  if (blockedTile(sim, a, tx, ty)) return false;
+  if (blockedTile(sim, a, tx, ty, who)) return false;
   const h = heightAt(a, tx, ty);
   if (Math.abs(h - fromHeight) > 1) return false;
   const x0 = Math.floor(x - r);
@@ -26,7 +28,7 @@ export function canStand(sim: Sim, a: Area, x: number, y: number, r: number, fro
   for (let cy = y0; cy <= y1; cy++) {
     for (let cx = x0; cx <= x1; cx++) {
       if (cx === tx && cy === ty) continue;
-      if (blockedTile(sim, a, cx, cy) || heightAt(a, cx, cy) - h > 1) return false;
+      if (blockedTile(sim, a, cx, cy, who) || heightAt(a, cx, cy) - h > 1) return false;
     }
   }
   return true;
@@ -68,6 +70,7 @@ export function moveBody(sim: Sim, a: Area, b: Body, dx: number, dy: number, r: 
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.2));
   const ix = dx / steps;
   const iy = dy / steps;
+  const who = b.id === sim.state.player.id ? 'player' : 'kept';
   for (let i = 0; i < steps; i++) {
     const h = heightAt(a, Math.floor(b.x), Math.floor(b.y));
     const depth = obstacleDepth(sim, a, b.x, b.y, r);
@@ -88,7 +91,7 @@ export function moveBody(sim: Sim, a: Area, b: Body, dx: number, dy: number, r: 
       }
       // Being pushed back past the starting point means a dead end. Stopping there keeps the body from shaking in a narrow gap.
       if (depth < 0.002 && (x - b.x) * dx + (y - b.y) * dy < 0) return false;
-      if (!canStand(sim, a, x, y, r, h) || obstacleDepth(sim, a, x, y, r) > Math.max(depth - 1e-6, 0.002)) return false;
+      if (!canStand(sim, a, x, y, r, h, who) || obstacleDepth(sim, a, x, y, r) > Math.max(depth - 1e-6, 0.002)) return false;
       b.x = x;
       b.y = y;
       return true;

@@ -12,7 +12,7 @@ import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget } from './sim/systems/context.ts';
 import { inSight } from './sim/systems/light.ts';
 import { darkness } from './sim/systems/time.ts';
-import type { AreaId, SimEvent } from './sim/types.ts';
+import type { AreaId, SimEvent, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
@@ -43,6 +43,14 @@ function startMap(): AreaId {
   return asked === 'test' ? 'test' : 'island';
 }
 const firstGame = () => newGame({ seed: (Date.now() / 1000) | 0, area: startMap() });
+
+/** What work at a structure sounds like. */
+const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open' };
+
+/** Sounds carry this far, in metres. What is nearer than `IN_VIEW` can be seen for what it is, unless it is dark there. Marks at the edge stay for `CUE_TIME` ms. */
+const EARSHOT = 24;
+const IN_VIEW = 5;
+const CUE_TIME = 900;
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
 
@@ -339,20 +347,23 @@ class Game {
   /** Plays a sound as heard from a place on the map. */
   private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1): void {
     const b = this.engine.bearing(x, y);
-    this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / 24) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
+    this.sound.play(name, { gain: gain * Math.max(0, 1 - b.dist / EARSHOT) ** 1.5, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate });
   }
 
   /**
-   * Plays a sound that the player should act on, with a mark at the edge of the screen toward it if it comes from far off, from outside the
-   * picture or out of the dark. `near` leaves out the first of these, for things that happen all the time in a fight.
+   * Plays a sound that the player should act on. Whoever plays on mute sees where it came from: it is marked at the edge of the screen if it comes
+   * from far off, from outside the picture or out of the dark. `near` leaves out the first of these, for things that happen all the time in a
+   * fight. Returns whether there is a mark.
    */
-  private announce(name: SoundName, x: number, y: number, near = false): void {
+  private announce(name: SoundName, { x, y }: { x: number; y: number }, near = false): boolean {
     this.playAt(name, x, y);
     const b = this.engine.bearing(x, y);
-    if ((!near && b.dist > 5) || this.unseen(x, y)) this.hud.cue(b.right, b.up, 900);
+    if (b.dist >= EARSHOT || ((near || b.dist <= IN_VIEW) && !this.unseen(x, y))) return false;
+    this.hud.cue(b.right, b.up, CUE_TIME);
+    return true;
   }
 
-  /** Whether somebody who stands there is outside the picture or in the dark. */
+  /** Whether what is there is outside the picture or in the dark. */
   private unseen(x: number, y: number): boolean {
     if (!inSight(this.sim, x, y)) return true;
     head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
@@ -362,6 +373,12 @@ class Game {
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
     const at = this.playAt.bind(this);
+    /** One mark is enough for a blow that also breaks something. */
+    const marked = new Set<number>();
+    const alarm = (name: SoundName, e: { id: number; x: number; y: number }) => {
+      if (marked.has(e.id)) at(name, e.x, e.y);
+      else if (this.announce(name, e)) marked.add(e.id);
+    };
     for (const e of events) {
       switch (e.type) {
         case 'step':
@@ -386,6 +403,23 @@ class Game {
         case 'fill':
           at('splash', e.x, e.y, 0.7, 0.8);
           break;
+        case 'worked':
+          at(WORK_SOUNDS[e.verb], e.x, e.y, e.done ? 1 : 0.6, e.done ? 0.8 : 1.2);
+          vibrate(e.done ? 25 : 8);
+          break;
+        case 'placed':
+          at('rustle', e.x, e.y, 0.6);
+          break;
+        case 'pieceHit':
+          alarm('thud', e);
+          break;
+        case 'pieceGone':
+          if (e.broken) alarm('crack', e);
+          else at('crack', e.x, e.y);
+          break;
+        case 'sprung':
+          alarm('crack', e);
+          break;
         case 'crafted':
           this.sound.play('pickup');
           break;
@@ -394,32 +428,34 @@ class Game {
           break;
         case 'keptHit':
           at('hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
+          // A trap does this without the player, and perhaps far away in the dark.
+          if (e.trap && !this.engine.felt(e.x, e.y)) break;
           this.foe = { id: e.id, left: FOE_TIME };
           vibrate(20);
           break;
         case 'keptSpot':
         case 'keptFlee':
-          this.announce('call', e.x, e.y);
+          this.announce('call', e);
           break;
         case 'keptWindup': {
           const type = this.sim.state.kept.find((k) => k.id === e.id)?.type;
-          this.announce(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e.x, e.y);
+          this.announce(type === 'breaker' ? 'heave' : type === 'hollow' ? 'gasp' : 'windup', e);
           break;
         }
         case 'keptCharge':
-          this.announce('charge', e.x, e.y, true);
+          this.announce('charge', e, true);
           break;
         case 'keptHear':
-          this.announce('prick', e.x, e.y);
+          this.announce('prick', e);
           break;
         case 'keptCall':
-          this.announce('radio', e.x, e.y);
+          this.announce('radio', e);
           break;
         case 'keptBreak':
-          this.announce('lost', e.x, e.y);
+          this.announce('lost', e);
           break;
         case 'keptDrag':
-          this.announce('scrape', e.x, e.y, true);
+          this.announce('scrape', e, true);
           break;
         case 'keptStrike':
           if (this.sim.state.kept.find((k) => k.id === e.id)?.type === 'breaker') at('slam', e.x, e.y);
