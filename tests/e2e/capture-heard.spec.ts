@@ -99,15 +99,16 @@ interface Moving {
   structures: { motions: Map<number, { falls?: object }>; worn: { visible: boolean } };
   particles: { bits: unknown[] };
   bump: { x: number; y: number };
+  shake: number;
 }
 /** Plays on frame by frame, and says after each of them what moves in the picture and what became of the pieces. */
 const watch = (page: Page, n: number) => page.evaluate((n) => Array.from({ length: n }, () => {
   window.__frames(1);
   const { sim, engine } = window.__game;
-  const { structures, particles, bump } = engine as unknown as Moving;
+  const { structures, particles, bump, shake } = engine as unknown as Moving;
   const all = [...structures.motions.values()];
   return {
-    area: sim.state.player.area, shakes: all.length, falls: all.filter((m) => m.falls).length, worn: structures.worn.visible, lumps: particles.bits.length, jump: Math.hypot(bump.x, bump.y),
+    area: sim.state.player.area, shakes: all.length, falls: all.filter((m) => m.falls).length, worn: structures.worn.visible, lumps: particles.bits.length, jump: Math.hypot(bump.x, bump.y) + shake,
     pieces: sim.state.structures.length, hp: sim.state.structures.reduce((sum, s) => sum + s.hp, 0),
   };
 }), n);
@@ -168,4 +169,59 @@ test('a wall that raiders bring down is heard and seen until the player is taken
   expect(outside.length).toBeGreaterThan(20);
   for (const f of outside) expect(f).toMatchObject({ shakes: 0, falls: 0, jump: 0 });
   expect(await ofPieces(page)).toEqual([]);
+});
+
+test('whoever runs into the cave from under a wall that comes down takes nothing of it along, and outside the raid gathers again at once around walls that stand still', async ({ page }) => {
+  const sim = untilThen(evening('raid', { value: 92, fires: 1, site: 3, seed: 6 }), (s) => dayTime(s) > 367.9);
+  await openAndListen(page, plain(sim));
+  const before = sim.state.structures.length;
+  for (let i = 0; i < 400 && (await page.evaluate(() => window.__game.sim.state.structures.length)) === before; i++) {
+    await page.evaluate(() => void (window.__game.sim.state.player.hp = 100));
+    await playOn(page, 1);
+  }
+  // It is on its way down, and a blow has shaken the picture, when they get to the mouth of the cave.
+  const mouth = await page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const { mouth: m } = sim.area.places.find((p) => p.id === 'tidewell')!;
+    Object.assign(sim.state.player, { x: m!.x, y: m!.y + 1, prevX: m!.x, prevY: m!.y + 1, hp: 100, act: null, dodge: null, pressed: null });
+    (engine as unknown as Moving).shake = 0.22;
+    return { x: m!.x, y: m!.y };
+  });
+  const [last] = await watch(page, 1);
+  expect(last).toMatchObject({ area: 'island', falls: 1, worn: true });
+  expect(last!.lumps).toBeGreaterThan(0);
+  expect(last!.jump).toBeGreaterThan(0);
+  await heard(page);
+  await page.evaluate(() => void (window.__input = { action: true }));
+  const inside = (await watch(page, 60)).filter((f) => f.area === 'tidewell');
+  await page.evaluate(() => void (window.__input = {}));
+  expect(inside.length).toBeGreaterThan(50);
+  for (const f of inside) expect(f).toMatchObject({ shakes: 0, falls: 0, worn: false, lumps: 0, jump: 0, pieces: before - 1, hp: inside[0]!.hp });
+  await playOn(page, 60);
+  expect(await ofPieces(page)).toEqual([]);
+  await expect.poll(() => seen(page)).toEqual({ raid: 0, beacon: 0, wire: 0, marks: 0 });
+  const left = await page.evaluate(() => window.__game.sim.state.attention.raid);
+  expect(left).toMatchObject({ group: 0, over: false });
+  expect(left!.left!.length).toBeGreaterThan(0);
+
+  // Out again, and at once beside the base: nothing of it moves, and the hum says that it is not over.
+  await page.evaluate(() => {
+    const { state, area } = window.__game.sim;
+    Object.assign(state.player, { x: area.spawn.x, y: area.spawn.y - 0.5, prevX: area.spawn.x, prevY: area.spawn.y - 0.5, pressed: null });
+    window.__input = { action: true };
+  });
+  await playOn(page, 3);
+  expect(await page.evaluate(() => window.__game.sim.state.player.area)).toBe('island');
+  await page.evaluate(([p, m]) => {
+    window.__input = {};
+    const { player } = window.__game.sim.state;
+    if (Math.hypot(player.x - m.x, player.y - m.y) > 3) throw new Error('not at the mouth');
+    Object.assign(player, { x: p.x, y: p.y, prevX: p.x, prevY: p.y });
+  }, [{ x: sim.state.player.x, y: sim.state.player.y }, mouth] as const);
+  await playOn(page, 3);
+  for (const f of await watch(page, 60)) expect(f).toMatchObject({ area: 'island', shakes: 0, falls: 0, jump: 0, pieces: before - 1 });
+  const outside = (await heard(page)).map((h) => h.name);
+  expect(outside).toContain('hum');
+  expect(outside.filter((n) => OF_PIECES.some((o) => n.startsWith(o)))).toEqual([]);
+  await expect.poll(async () => (await seen(page)).raid).toBeGreaterThan(0.1);
 });

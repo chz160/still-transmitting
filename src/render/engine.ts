@@ -261,7 +261,7 @@ export class Engine {
     this.terrain.clear();
     this.structures.reset();
     this.particles.clear();
-    this.bump.x = this.bump.y = 0;
+    this.bump.x = this.bump.y = this.shake = 0;
     this.own.radius = 0;
     this.rooms.reset();
     this.steady.reset();
