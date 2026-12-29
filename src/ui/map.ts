@@ -4,7 +4,7 @@ import { REGIONS } from '../data/regions.ts';
 import { screenToWorld, worldToScreen } from '../render/direction.ts';
 import { GROUND, WATER } from '../render/palette.ts';
 import { isSeen, mapWidth } from '../sim/systems/places.ts';
-import { G, regionAt, SEA, type Area } from '../sim/world/area.ts';
+import { G, heightAt, regionAt, SEA, type Area } from '../sim/world/area.ts';
 import { make } from './hud.ts';
 import type { Shell, Tab } from './menu.ts';
 import { placeNames, type Point } from './names.ts';
@@ -15,6 +15,11 @@ const RIM = 26;
 const LEAST = 36;
 /** A region gets its name on the map once so many of its squares are known. With one or two, the name would be larger than the place. */
 const NAMED_FROM = 6;
+/** How far out at sea a name may stand, and how finely the land nearest to it is looked for, in CSS px. */
+const AT_SEA = 60;
+const FINE = 1;
+/** Being so much nearer to another region, in CSS px, is hardly seen: the name lies on the line between the two. Only for a name that has no better place. */
+const AS_NEAR = 2;
 
 const rgb = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const;
 
@@ -29,6 +34,8 @@ export class MapTab implements Tab {
   private chosen: PlaceId | null = null;
   /** What the canvas shows. */
   private painted = '';
+  /** The regions of the land around a point, for those that were asked for on this map. */
+  private lies = new Map<string, Region[]>();
   /** CSS px to a metre, the middle of the list, and what lies there on the map in metres. */
   private view = { scale: 1, x: 0, y: 0, yaw: 0, midX: 0, midY: 0 };
 
@@ -143,11 +150,7 @@ export class MapTab implements Tab {
         el.classList.toggle('two', two);
         return { halfW: el.offsetWidth / 2, halfH: el.offsetHeight / 2 };
       });
-      const owns = (x: number, y: number) => {
-        const on = this.place(x, y);
-        return regionAt(a, on.x, on.y) === region;
-      };
-      return { region, el, shapes, mid: this.spot(mid.x, mid.y), owns };
+      return { region, el, shapes, mid: this.spot(mid.x, mid.y), owns: (x: number, y: number) => this.nearest(a, seen, x, y)[0] === region, borders: (x: number, y: number) => this.nearest(a, seen, x, y).includes(region) };
     });
     const spots = placeNames(names, marks, w, h, names.findIndex(({ region }) => region === this.known.region));
     names.forEach(({ el }, i) => {
@@ -156,6 +159,29 @@ export class MapTab implements Tab {
       el.classList.toggle('two', s.shape === 1);
       el.style.transform = `translate(${(s.x - s.halfW).toFixed(1)}px, ${(s.y - s.halfH).toFixed(1)}px)`;
     });
+  }
+
+  /** The region of the known land that a point in the list is on, or that is nearest to it, and then any that is as good as that near. */
+  private nearest(a: Area, seen: string, x: number, y: number): Region[] {
+    const key = `${x.toFixed(1)},${y.toFixed(1)}`;
+    let found = this.lies.get(key);
+    if (found !== undefined) return found;
+    found = [];
+    let far = AT_SEA;
+    for (let r = 0; r <= far; r += FINE) {
+      const steps = Math.max(1, Math.ceil((2 * Math.PI * r) / (2 * FINE)));
+      for (let i = 0; i < steps; i++) {
+        const ang = (i / steps) * 2 * Math.PI;
+        const on = this.place(x + Math.cos(ang) * r, y + Math.sin(ang) * r);
+        const [cx, cy] = [Math.floor(on.x / MAP_CELL), Math.floor(on.y / MAP_CELL)];
+        if (on.x < 0 || on.y < 0 || on.x >= a.w || on.y >= a.h || !isSeen(seen, cy * mapWidth(a) + cx) || heightAt(a, Math.floor(on.x), Math.floor(on.y)) < SEA) continue;
+        const region = regionAt(a, on.x, on.y);
+        if (!found.includes(region)) found.push(region);
+        far = Math.min(far, r + AS_NEAR);
+      }
+    }
+    this.lies.set(key, found);
+    return found;
   }
 
   /** The middle of what is known of each region. */
@@ -181,6 +207,7 @@ export class MapTab implements Tab {
     const now = [seen, found.length, w, h, sharp, this.view.yaw, a.id].join();
     if (now === this.painted) return;
     this.painted = now;
+    this.lies.clear();
     const [cw, ch] = [Math.round(w * sharp), Math.round(h * sharp)];
     this.canvas.width = cw;
     this.canvas.height = ch;

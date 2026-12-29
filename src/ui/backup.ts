@@ -2,7 +2,9 @@ import type { Backup, Failure, Link } from '../platform/backup.ts';
 import { canPack } from '../platform/backupBody.ts';
 import { CODE_LENGTH, readCode, showCode, type Mistyped } from '../platform/backupCode.ts';
 import type { GameState } from '../sim/types.ts';
-import type { Pages } from './pages.ts';
+import type { PageName, Pages } from './pages.ts';
+
+type Name = PageName extends infer N ? (N extends `backup ${infer S}` ? S : never) : never;
 
 /** What the pages for the backup need of the game. */
 export interface BackupHost {
@@ -95,14 +97,14 @@ export class BackupPages {
     return why ? STALLED[why] : '';
   }
 
-  private show(name: string, html: string, actions: Record<string, () => void>): HTMLElement {
+  private show(name: Name, html: string, actions: Record<string, () => void>): HTMLElement {
     this.turn++;
     this.host.pages.open(`backup ${name}`, html, actions);
     return this.host.pages.root.querySelector<HTMLElement>('.backup')!;
   }
 
   /** Like `show`, for a page that asks first. The buttons in `grave` wake up a moment later. */
-  private ask(name: string, html: string, actions: Record<string, () => void>, grave: string[]): void {
+  private ask(name: Name, html: string, actions: Record<string, () => void>, grave: string[]): void {
     const root = this.show(name, html, actions);
     const buttons = grave.map((act) => root.querySelector<HTMLButtonElement>(`[data-act=${act}]`)!);
     for (const b of buttons) b.disabled = true;

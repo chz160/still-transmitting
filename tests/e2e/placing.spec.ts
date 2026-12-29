@@ -4,6 +4,7 @@ import type { ItemId } from '../../src/data/items.ts';
 import { STRUCTURE_IDS, type StructureKind } from '../../src/data/structures.ts';
 import type { Kept, Structure } from '../../src/sim/types.ts';
 import type { Placing } from '../../src/ui/placing.ts';
+import { audit } from '../helpers/audit.ts';
 import { compare, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & {
@@ -627,57 +628,6 @@ for (const lefty of [false, true]) {
   });
 }
 
-/** What is wrong with a layout: things that leave the safe area or their box, small or covered targets, small text, overlaps. */
-const faults = (page: Page, root: string, boxes: string, inset: { left: number; right: number; top: number; bottom: number }) =>
-  page.evaluate(([root, boxes, inset]) => {
-    const out: string[] = [];
-    // Buttons grow into their place in real time.
-    for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-    const top = document.querySelector(root)!;
-    const seen = (e: Element) => (e as HTMLElement).checkVisibility({ visibilityProperty: true }) && !e.closest('.readout, .toasts');
-    const list = top.querySelector('.scroll')?.getBoundingClientRect();
-    const away = (e: Element) => {
-      const r = e.closest('.row')?.getBoundingClientRect();
-      return Boolean(r && list && (r.top < list.top - 1 || r.bottom > list.bottom + 1));
-    };
-    const name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
-    const says = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
-    const inside = (r: DOMRect, o: { left: number; right: number; top: number; bottom: number }) => r.left >= o.left - 0.6 && r.right <= o.right + 0.6 && r.top >= o.top - 0.6 && r.bottom <= o.bottom + 0.6;
-    const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-    const safe = { left: inset.left, right: innerWidth - inset.right, top: inset.top, bottom: innerHeight - inset.bottom };
-    const parts = [...top.querySelectorAll(`button, ${boxes}`)].filter((e) => seen(e) && !away(e));
-    for (const e of parts) if (!inside(e.getBoundingClientRect(), safe)) out.push(`${name(e)} leaves the safe area: ${says(e.getBoundingClientRect())}`);
-    const buttons = parts.filter((e) => e.matches('button'));
-    buttons.forEach((b, i) => {
-      const r = b.getBoundingClientRect();
-      if (r.width < 48 || r.height < 48) out.push(`${name(b)} is ${r.width}x${r.height}`);
-      for (const [dx, dy] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23]] as const) {
-        if (!b.contains(document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy))) out.push(`${name(b)} is covered at ${dx},${dy}`);
-      }
-      for (const o of buttons.slice(i + 1)) if (over(r, o.getBoundingClientRect())) out.push(`${name(b)} overlaps ${name(o)}`);
-    });
-    const tag = document.querySelector<HTMLElement>('.tag')!;
-    if (seen(tag)) for (const b of document.querySelectorAll('.hud .btn, .vitals')) if (seen(b) && over(tag.getBoundingClientRect(), b.getBoundingClientRect())) out.push(`the tag "${name(tag)}" covers ${name(b)}`);
-    const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
-    const texts: { text: string; r: DOMRect }[] = [];
-    while (walk.nextNode()) {
-      const node = walk.currentNode;
-      const e = node.parentElement!;
-      const text = node.textContent!.trim();
-      if (!text || !seen(e) || away(e)) continue;
-      if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`"${text}" is under 16 px`);
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const r = range.getBoundingClientRect();
-      const box = e.closest(`button, ${boxes}`)?.getBoundingClientRect();
-      if (box && !inside(r, box)) out.push(`"${text}" ${says(r)} leaves its box ${says(box)}`);
-      if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`"${text}" is cut off`);
-      for (const o of texts) if (over(o.r, r) && Math.min(o.r.bottom, r.bottom) - Math.max(o.r.top, r.top) > 4) out.push(`"${o.text}" overlaps "${text}"`);
-      texts.push({ text, r });
-    }
-    return out;
-  }, [root, boxes, inset] as const);
-
 for (const [width, height] of [[740, 360], [915, 412]] as const) {
   for (const inset of [{ left: 0, right: 0, top: 0, bottom: 0 }, { left: 47, right: 47, top: 0, bottom: 21 }]) {
     test(`placing, blueprints and storage fit ${width}x${height} with ${inset.left ? 'a notch and home bar' : 'no insets'}`, async ({ page }) => {
@@ -701,14 +651,14 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         const scroll = page.locator('.plans .scroll, .scroll').first();
         for (let at = 0; at < 1200; at += 200) {
           await scroll.evaluate((e, at) => void (e.scrollTop = at), at);
-          expect(await faults(page, '.menu', '.panel, .caption', inset), `${how}, blueprints at ${at}`).toEqual([]);
+          expect(await audit(page, { inset, root: '.menu' }), `${how}, blueprints at ${at}`).toEqual([]);
         }
         await page.locator('[data-plan=shelter]').tap();
         await frames(page, 20);
         for (const facing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
           await face(page, facing);
           await expect(page.locator('.tag')).toContainText('30/10');
-          expect(await faults(page, '.hud', '.tag', inset), `${how}, placing towards ${facing}`).toEqual([]);
+          expect(await audit(page, { inset, root: '.hud' }), `${how}, placing towards ${facing}`).toEqual([]);
         }
         await button(page, 'cancel').tap();
         await face(page, 0);
@@ -720,14 +670,14 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         await frames(page, 30);
         await page.mouse.up();
         await expect(page.locator('[data-side=bag] button')).toHaveCount(20);
-        expect(await faults(page, '.menu', '.hold', inset), `${how}, storage`).toEqual([]);
+        expect(await audit(page, { inset, root: '.menu' }), `${how}, storage`).toEqual([]);
         await page.locator('[data-side=bag] button').first().tap();
         await expect(page.locator('[data-side=box] p')).toHaveText('The box is full');
-        expect(await faults(page, '.menu', '.hold', inset), `${how}, storage says that it is full`).toEqual([]);
+        expect(await audit(page, { inset, root: '.menu' }), `${how}, storage says that it is full`).toEqual([]);
         await page.evaluate(() => void window.__game.sim.state.structures[0]!.box!.pop());
         await page.locator('[data-side=bag] [data-item=satchel]').tap();
         await expect(page.locator('[data-side=bag] p')).toHaveText('5 would fall out without it');
-        expect(await faults(page, '.menu', '.hold', inset), `${how}, storage keeps the satchel out`).toEqual([]);
+        expect(await audit(page, { inset, root: '.menu' }), `${how}, storage keeps the satchel out`).toEqual([]);
         await does(page, 'close').tap();
         await frames(page, 20);
 
@@ -736,7 +686,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         await does(page, 'clear').tap();
         await frames(page, 20);
         await expect(page.locator('.tag')).toHaveText('Gives back4 and 15 stacks');
-        expect(await faults(page, '.hud', '.tag', inset), `${how}, taking down`).toEqual([]);
+        expect(await audit(page, { inset, root: '.hud' }), `${how}, taking down`).toEqual([]);
         // The most different things that one piece can give back.
         await page.evaluate(() => {
           const { sim } = window.__game;
@@ -745,7 +695,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         });
         await raise(page, 'dryingRack', { hung: [-1e6, 1e6] });
         await expect(page.locator('.tag span')).toHaveCount(3);
-        expect(await faults(page, '.hud', '.tag', inset), `${how}, taking down a full rack`).toEqual([]);
+        expect(await audit(page, { inset, root: '.hud' }), `${how}, taking down a full rack`).toEqual([]);
         await button(page, 'cancel').tap();
         await frames(page, 20);
       }

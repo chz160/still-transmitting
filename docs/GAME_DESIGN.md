@@ -199,7 +199,7 @@ There is one for every captive who gets out. Others have one again only when the
 - Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
-- Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there. Then the whole room comes up within half a second and stays dim for good, for every survivor after this one too. Whoever is in
+- Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
   a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
 ### Sound
@@ -209,6 +209,12 @@ There is one for every captive who gets out. Others have one again only when the
 - **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
 - **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
 - **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
+
+### Settings
+
+- On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
+- **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
+- **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. **Less shaking:** the camera keeps still. Both keep every warning.
 
 ## 7. Death and legacy
 

@@ -3,10 +3,13 @@ import { ITEMS } from '../data/items.ts';
 import type { Sim } from '../sim/sim.ts';
 import { inSight } from '../sim/systems/light.ts';
 import { groundY } from './actors.ts';
+import { flashes } from './flashes.ts';
 
 /** Seconds from one glint to the next, and how long it lasts. */
 const EVERY = 2.4;
 const LASTS = 0.6;
+/** How large it is, as a part of the most, for those who want less flashing: it is there all the time. */
+const STEADY = 0.7;
 /** Metres above the ground, then from there to the right and towards the camera, so that it sits on the edge of the thing and is not lost in it. */
 const UP = 0.5;
 const BESIDE = new Vector3(0.2, 0, 0.4);
@@ -40,11 +43,11 @@ export class GlintView {
     for (const d of sim.state.drops) {
       if (d.area !== sim.area.id || !ITEMS[d.item].required) continue;
       const t = ((time + d.id * 0.7) % EVERY) / LASTS;
-      if (t >= 1 || !inSight(sim, d.x, d.y)) continue;
+      if ((t >= 1 && !flashes.steady) || !inSight(sim, d.x, d.y)) continue;
       const s = (this.stars[n++] ??= this.add());
       s.position.set(d.x, groundY(sim.area, d.x, d.y) + UP, d.y).add(this.beside.copy(BESIDE).applyQuaternion(facing));
       s.quaternion.copy(facing);
-      s.scale.setScalar(Math.sin(t * Math.PI));
+      s.scale.setScalar(flashes.steady ? STEADY : Math.sin(t * Math.PI));
       s.visible = true;
     }
     for (; n < this.stars.length; n++) this.stars[n]!.visible = false;

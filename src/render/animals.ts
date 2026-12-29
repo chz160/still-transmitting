@@ -5,7 +5,7 @@ import type { Sim } from '../sim/sim.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import type { Animal, AnimalMode } from '../sim/types.ts';
 import type { Area } from '../sim/world/area.ts';
-import { ActorView, hitFlash } from './actors.ts';
+import { ActorView, flinch } from './actors.ts';
 import type { Cut } from './lighting.ts';
 import { AnimalFigure, JOINTS } from './models/animals.ts';
 
@@ -117,8 +117,7 @@ export function poseAnimal(f: AnimalFigure, p: AnimalPose): void {
     }
   }
 
-  const flinch = hitFlash(p.hurt);
-  if (flinch > 0) body!.rotation.z += flinch * 0.25;
+  body!.rotation.z += flinch(p.hurt) * 0.25;
   if (p.down > 0) {
     // Over onto its side, legs out stiff. A crab goes onto its back.
     const d = p.down * p.down * (3 - 2 * p.down);

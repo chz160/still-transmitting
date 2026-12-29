@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Input } from '../../src/sim/types.ts';
-import { countGl, holdFrames, pageProblems, type TestWindow } from '../helpers/page.ts';
+import { audit } from '../helpers/audit.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow;
 
@@ -10,6 +11,16 @@ const KEY = 'still-transmitting/smooth';
 
 const toggle = (page: Page) => page.getByRole('switch', { name: 'Smoother picture, uses more battery' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** From the pause page to the switch, and back. */
+const openPicture = async (page: Page) => {
+  await button(page, 'Settings').tap();
+  await button(page, 'Picture').tap();
+};
+const flip = async (page: Page) => {
+  await openPicture(page);
+  await toggle(page).tap();
+  await button(page, 'Back').tap();
+};
 const frames = (page: Page, n: number, ms = FAST) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
 
 async function open(page: Page): Promise<void> {
@@ -48,9 +59,11 @@ test('a fast screen gets every second picture, until the player asks for all of 
   expect(await pictures(page, 60, 16.7)).toBe(60);
 
   await button(page, 'Pause').tap();
+  await openPicture(page);
   await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
   await toggle(page).tap();
   await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
+  await button(page, 'Back').tap();
   await button(page, 'Resume').tap();
   await frames(page, 30);
   expect(await pictures(page, 60)).toBe(60);
@@ -59,14 +72,18 @@ test('a fast screen gets every second picture, until the player asks for all of 
   expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBe('true');
   expect(await page.evaluate(() => JSON.stringify(window.__game.sim.state))).not.toMatch(/smooth|capped/i);
   await page.reload();
+  await openPicture(page);
   await expect(toggle(page)).toHaveAttribute('aria-checked', 'true');
+  await button(page, 'Back').tap();
   await button(page, 'Continue').tap();
   await frames(page, 30);
   expect(await pictures(page, 60)).toBe(60);
   await button(page, 'Pause').tap();
-  await toggle(page).tap();
+  await flip(page);
   await page.reload();
+  await openPicture(page);
   await expect(toggle(page)).toHaveAttribute('aria-checked', 'false');
+  await button(page, 'Back').tap();
   await button(page, 'Continue').tap();
   await frames(page, 30);
   expect(await pictures(page, 60)).toBe(30);
@@ -84,7 +101,7 @@ test('something odd in its place in the storage means that the cap is on, and st
     };
   });
   await button(page, 'Pause').tap();
-  await toggle(page).tap();
+  await flip(page);
   await button(page, 'Resume').tap();
   await frames(page, 30);
   expect(await pictures(page, 60)).toBe(60);
@@ -124,7 +141,7 @@ test('ten seconds with a thumb on the stick and taps on the buttons come out the
   const capped = await play();
   // The same game from the start.
   await button(page, 'Pause').tap();
-  await toggle(page).tap();
+  await flip(page);
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
   const all = await play();
@@ -270,7 +287,7 @@ test('the readout tells the pictures that were drawn from what the screen asked 
   const readout = page.locator('.readout');
   await expect(readout).toHaveText(/^60 fps {2}16\.7 ms[^]*\ncap 60, screen asks 120\n/);
   await button(page, 'Pause').tap();
-  await toggle(page).tap();
+  await flip(page);
   await expect(readout).toHaveText(/\ncap off, screen asks 120\n/);
   await button(page, 'Resume').tap();
   await frames(page, 200);
@@ -301,7 +318,7 @@ test('the quality stays where it is when the screen goes from 144 to 72 Hz', asy
 });
 
 for (const [width, height] of [[740, 360], [667, 375], [568, 260]] as const) {
-  test(`the setting can be hit with a thumb on the pause page at ${width}x${height}, with a note and without`, async ({ page }, info) => {
+  test(`the setting can be hit with a thumb at ${width}x${height}, with a note and without`, async ({ page }, info) => {
     await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
     await open(page);
     await page.setViewportSize({ width, height });
@@ -317,9 +334,11 @@ for (const [width, height] of [[740, 360], [667, 375], [568, 260]] as const) {
           g.pause();
         }, [lefty, note]);
         await expect(page.locator('.note')).toHaveCount(note ? 1 : 0);
+        expect(await audit(page, { needs: ['h2', 'button'] })).toEqual([]);
+        await openPicture(page);
         const box = (await toggle(page).boundingBox())!;
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
-        expect(await pageProblems(page)).toEqual([]);
+        expect(await audit(page, { needs: ['.switch', 'button'] })).toEqual([]);
         const before = await toggle(page).getAttribute('aria-checked');
         // Near the ends too, where a thumb lands.
         await page.touchscreen.tap(box.x + (lefty ? 14 : box.width - 14), box.y + box.height / 2);

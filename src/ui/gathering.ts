@@ -1,4 +1,5 @@
 import { OMENS } from '../data/attention.ts';
+import { flashes } from '../render/flashes.ts';
 import { make } from './hud.ts';
 
 /**
@@ -12,7 +13,7 @@ export class GatheringGlow {
 
   /** `way` is the direction on the screen, or null if nobody gathers. `near` goes from 0 at dusk to 1 when they come. */
   update(way: { right: number; up: number } | null, near: number, seconds: number): void {
-    const swell = 0.72 + 0.28 * Math.sin((seconds / OMENS.hum) * 2 * Math.PI);
+    const swell = flashes.steady ? 0.86 : 0.72 + 0.28 * Math.sin((seconds / OMENS.hum) * 2 * Math.PI);
     const opacity = (way ? (0.32 + 0.6 * near) * swell : 0).toFixed(2);
     if (opacity !== this.shown) this.spot.style.opacity = this.shown = opacity;
     if (!way) return;
