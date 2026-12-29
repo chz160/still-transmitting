@@ -149,7 +149,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
-2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with the caves, and waits for its review.
+2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with `main`, and waits for its review.
 3. **Milestone 4 (Island):** its playtest (#47).
 4. **Milestone 5:** final death and new survivors (#29) are being built, beside #28. After that the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
