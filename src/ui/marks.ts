@@ -14,6 +14,9 @@ const FIGURE = { left: 15, top: 46, right: 15, bottom: 26 };
 /** How far aside a mark goes, in radians and in steps of so much, if messages push it in as far as the figure. It still points the right way. */
 const ASIDE = { most: 1.3, step: 0.025 };
 
+/** A mark is first drawn at the end of the frame in which it is added, and the next frame can tell when that was. */
+const UNSEEN = 2;
+
 const URGENCY: Record<MarkLook, number> = { bird: 0, beast: 1, sign: 2, alarm: 3, call: 4, threat: 5 };
 
 interface Mark {
@@ -24,6 +27,8 @@ interface Mark {
   /** When it began, and when it is gone. It fades in between. */
   since: number;
   until: number;
+  /** Frames until it has been drawn for the first time. */
+  unseen: number;
   x: number;
   y: number;
 }
@@ -49,7 +54,7 @@ export class Marks {
   add(right: number, up: number, look: MarkLook, ms: number = MARKS[look].ms): void {
     const el = document.createElement('i');
     const now = performance.now();
-    this.settleIn({ el, look, right, up, since: now, until: now + ms, x: 0, y: 0 }, this.taken());
+    this.settleIn({ el, look, right, up, since: now, until: now + ms, unseen: UNSEEN, x: 0, y: 0 }, this.taken());
     while (this.live.length > MOST_MARKS) {
       // The new one is the last of them, and stays whatever it is.
       const least = this.live.slice(0, -1).reduce((a, b) => (URGENCY[b.look] < URGENCY[a.look] ? b : a));
@@ -80,6 +85,12 @@ export class Marks {
   update(): void {
     const now = performance.now();
     this.live = this.live.filter((m) => {
+      // Its time begins when it can be seen. A slow frame would else use it up, and a mark is all that tells a player on mute of a blow.
+      if (m.unseen > 0) {
+        m.unseen--;
+        m.until += now - m.since;
+        m.since = now;
+      }
       if (m.until > now) return true;
       m.el.remove();
       return false;

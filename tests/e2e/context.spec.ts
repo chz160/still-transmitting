@@ -2,7 +2,7 @@ import { expect as base, test, type Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
 import type { NodeKind } from '../../src/data/nodes.ts';
 import type { Animal, Kept } from '../../src/sim/types.ts';
-import { compare, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { compare, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 // Drawing in software can take seconds a frame on CI. Nothing here waits for real time: every frame is asked for.
 const expect = base.configure({ timeout: 60_000 });
@@ -575,6 +575,7 @@ test('says once why nothing happens, however long the thumb stays down', async (
       }
       return window.__said;
     });
+  await holdMessages(page);
   const up = await press(page);
   expect(await hold()).toEqual(['You need a pick']);
   await expect(page.locator('.toast')).toHaveText('You need a pick');
