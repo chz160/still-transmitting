@@ -548,7 +548,7 @@ svg {
 /* Time of day: a strip with dawn, day, dusk and night, and a marker for now. */
 .clock {
   display: grid;
-  grid-template-columns: 20px 76px auto auto;
+  grid-template-columns: 20px 76px auto;
   justify-content: start;
   align-items: center;
   gap: 6px;
@@ -588,7 +588,10 @@ svg {
   background: #fff;
   box-shadow: 0 0 0 1.5px #0b1214;
 }
-/* The weather, on the same line. Messages make room for it, because on a small phone they would lie on it. */
+/* The weather, on the same line. Messages make room for it, because on a small phone they would lie on it. While there is none, not even a gap is left for it. */
+.clock:has(.sky:not([hidden])) {
+  grid-template-columns: 20px 76px auto auto;
+}
 .sky {
   margin-left: 2px;
   display: flex;

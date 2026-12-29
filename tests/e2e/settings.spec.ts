@@ -65,6 +65,8 @@ test('everything is set by thumb from the title page, shows at once, and stays t
   await button(page, 'Back').tap();
   await expect(button(page, 'Play')).toBeVisible();
 
+  // This game is to be there again after the reload.
+  await page.evaluate(() => void delete (window.__game as unknown as { saves: { save?: unknown } }).saves.save);
   await button(page, 'Play').tap();
   await frames(page, 5);
   expect(await page.evaluate(() => JSON.stringify(window.__game.sim.state))).not.toMatch(/buttons|lessFlash|lefty|vibration/);
