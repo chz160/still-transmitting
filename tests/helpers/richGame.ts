@@ -1,3 +1,4 @@
+import { DECOY } from '../../src/data/gear.ts';
 import { KEPT } from '../../src/data/enemies.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -78,6 +79,11 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(s.drops[1]!, { wanted: true });
   Object.assign(s.drops[2]!, { shed: true, left: true });
   s.arrows = [{ id: sim.id(), area, x: X - 3, y: Y + 6, prevX: X - 3.6, prevY: Y + 6, vx: 18, vy: 0, left: 8, damage: 22 }];
+  // One that rattles and one that is still in the air.
+  s.decoys = [
+    { id: sim.id(), area, x: X - 5, y: Y + 7, from: { x: X - 5, y: Y + 7 }, air: 0, left: 11.5, blows: 2 },
+    { id: sim.id(), area, x: X - 6, y: Y + 2, from: { x: X, y: Y }, air: 0.3, left: DECOY.rattles, blows: DECOY.blows },
+  ];
   // Somebody has been to the cells before, and came away without all of their things.
   s.packs = [
     { id: sim.id(), area: 'tidewell', x: 33.5, y: 21.5, pack: [{ item: 'spear', n: 1 }, { item: 'torch', n: 1, wear: 30.5 }, { item: 'feather', n: 3 }], weapon: 'spear', quick: 'torch' },
@@ -95,7 +101,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   s.blowAt = s.tick + 12;
   // They came to look round before they came for the camp, and one has been in the box.
   Object.assign(one('storage'), { taken: { item: 'wood', n: 6 } });
-  Object.assign(other, { loot: { item: 'wood', n: 6 } });
+  Object.assign(other, { loot: { item: 'wood', n: 6 }, wise: true });
   s.groups[breaker.group]!.errand = { do: 'probe', x: X, y: Y, r: 6, until: s.tick + 900, left: 1 };
   s.attention = { value: 81.5, stage: 'raid', turned: turnOf(sim), loud: { area, x: X - 3, y: Y + 6 }, raid: { since: s.tick - 1500, at: s.tick - 30, from: 0.5, group: breaker.group, over: false, left: ['breaker', 'watcher'] }, came: true };
   s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area, x: X - 2.5 + i, y: Y + 3.5, facing: i, until: s.tick + 9000 }));

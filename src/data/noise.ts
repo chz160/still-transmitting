@@ -22,6 +22,8 @@ export const NOISE = {
   /** A blow against something built, and what it sounds like when that breaks. */
   wreck: 14,
   collapse: 20,
+  /** A decoy, for as long as it runs. */
+  rattle: 14,
 } as const;
 
 export type NoiseKind = keyof typeof NOISE | 'step';

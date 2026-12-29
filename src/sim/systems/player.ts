@@ -19,6 +19,8 @@ import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeap
 import { takeBack } from './capture.ts';
 import { lookAt } from './caves.ts';
 import { cookFirst } from './crafting.ts';
+import { throwDecoy } from './decoy.ts';
+import { gives, softened } from './gear.ts';
 import { collect, spill } from './drops.ts';
 import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
@@ -130,7 +132,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
   if (isWater(ground)) speed *= ground === G.chill ? CHILL.wade : PLAYER.wadeFactor;
   speed *= pace(p);
   // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
-  if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : 0.2;
+  if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : p.act.kind === 'use' && ITEMS[p.act.item].kind === 'gadget' ? 1 : 0.2;
   const ux = tilt > 0 ? input.move.x / Math.hypot(input.move.x, input.move.y) : 0;
   const uy = tilt > 0 ? input.move.y / Math.hypot(input.move.x, input.move.y) : 0;
   const k = Math.min(1, PLAYER.accel * DT);
@@ -375,8 +377,9 @@ export function quickItem(p: Player): ItemId | null {
   const hurt = p.hp < QUICK.hurtBelow;
   const options: Option[] = [];
   for (const { item } of p.pack) {
-    const { use, kind } = ITEMS[item];
-    if (!use) continue;
+    const { kind } = ITEMS[item];
+    if (!ITEMS[item].use) continue;
+    const use = gives(p, item);
     const ill = (use.health ?? 0) < 0;
     const offer = (urgency: number, gives: number, room: number) => {
       const gain = Math.min(gives, room);
@@ -424,9 +427,11 @@ function startUse(p: Player, item: ItemId): void {
 
 /** Only now is it used up, so a meal that a dodge or a blow breaks off is not lost. */
 function finishUse(sim: Sim, p: Player, item: ItemId): void {
-  const use = ITEMS[item].use!;
   if (!take(p.pack, item, 1)) return;
+  if (ITEMS[item].kind === 'gadget') return throwDecoy(sim);
+  const use = gives(p, item);
   for (const need of ['hunger', 'thirst', 'warmth'] as const) p.needs[need] = Math.max(0, Math.min(NEEDS.full, p.needs[need] + (use[need] ?? 0)));
+  p.stamina = Math.min(staminaCap(p), p.stamina + (use.breath ?? 0));
   const health = use.health ?? 0;
   // Bad food makes ill but never kills, and does not heal someone who is nearly dead either.
   p.hp = Math.min(PLAYER.maxHealth, Math.max(Math.min(p.hp, 1), p.hp + health));
@@ -450,7 +455,7 @@ export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number, by:
   }
   if (p.grace > 0) return false;
   // Being caught in the middle of a swing hurts more, the same rule as for the Kept, and any hit breaks off whatever the player was doing.
-  const dealt = damage * (p.act?.kind === 'attack' ? COMBAT.openBonus : 1);
+  const dealt = damage * softened(p, by) * (p.act?.kind === 'attack' ? COMBAT.openBonus : 1);
   p.hp -= dealt;
   p.grace = COMBAT.hurtGrace;
   p.sinceHurt = 0;

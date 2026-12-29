@@ -107,6 +107,14 @@ export const SOUNDS: Record<SoundName, Recipe> = {
   gasp: (v) => {
     for (let i = 0; i < 5; i++) v.noise('bandpass', 700 + i * 380, 900 + i * 420, 4, 0.05, 0.7 + i * 0.08, i * 0.1, 0.03);
   },
+  /** Scrap in a tin: a handful of dull metal knocks that run together. Nothing else in the game jingles. */
+  rattle: (v) => {
+    for (const [at, pitch] of [[0, 1180], [0.07, 1420], [0.13, 1050], [0.2, 1530], [0.27, 1240], [0.35, 1390]] as const) {
+      v.tone('triangle', pitch, pitch * 0.97, 0.07, 0.28, at, 0.002);
+      v.tone('square', pitch * 2.41, pitch * 2.38, 0.03, 0.05, at, 0.002);
+      v.noise('bandpass', 3400, 2600, 2.5, 0.05, 0.5, at, 0.003);
+    }
+  },
   /** Clicks of a head that turns after a sound. */
   prick: (v) => {
     for (const at of [0, 0.07, 0.17]) {

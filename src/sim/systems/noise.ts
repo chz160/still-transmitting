@@ -1,6 +1,7 @@
 import { NODES, type Harvest } from '../../data/nodes.ts';
 import { NOISE } from '../../data/noise.ts';
 import type { Sim } from '../sim.ts';
+import { rattling } from './decoy.ts';
 import { carries } from './weather.ts';
 import type { Body, Noise, SimEvent } from '../types.ts';
 
@@ -17,6 +18,8 @@ export function stepNoise(sim: Sim): void {
     const kind = kindOf(e);
     if (kind && 'x' in e) noises.push({ kind, x: e.x, y: e.y, radius: NOISE[kind] * share, of: e.type === 'keptHit' || e.type === 'animalHit' || e.type === 'animalStop' ? e.id : kind === 'wreck' || kind === 'collapse' ? 0 : p.id });
   }
+  // All of the time, not only at each beat, or it would be drowned out by every step in between.
+  for (const d of rattling(sim)) noises.push({ kind: 'rattle', x: d.x, y: d.y, radius: NOISE.rattle * share, of: 0 });
   sim.state.noises = noises;
 }
 

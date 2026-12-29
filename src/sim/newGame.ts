@@ -47,6 +47,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     drops: [],
     packs: [],
     arrows: [],
+    decoys: [],
     structures: [],
     nodes: {},
     caves: {},

@@ -63,5 +63,6 @@ export function justCarry(item: ItemId): string {
 export function useVerb(item: ItemId): string {
   const { kind, use } = ITEMS[item];
   if (kind === 'medicine') return 'Use';
+  if (kind === 'gadget') return 'Throw';
   return (use?.thirst ?? 0) > (use?.hunger ?? 0) ? 'Drink' : 'Eat';
 }

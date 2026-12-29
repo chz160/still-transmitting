@@ -1,7 +1,9 @@
+import { DECOY } from '../data/gear.ts';
 import { ITEMS, type Consumable, type ItemId } from '../data/items.ts';
 import { NEEDS } from '../data/needs.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { count, packSize, secondsLeft } from '../sim/pack.ts';
+import { gives } from '../sim/systems/gear.ts';
 import { burningTorch } from '../sim/systems/light.ts';
 import { tooWet } from '../sim/systems/weather.ts';
 import type { Player, Stack } from '../sim/types.ts';
@@ -36,7 +38,7 @@ export const heading = (item: ItemId, note: string) => `<div class="head"><div c
 export function takeInHand(shell: Shell, item: ItemId): void {
   if (item === 'torch' && tooWet(shell.sim)) return shell.say(refusal('tooWet'), true);
   shell.send({ type: 'equip', item });
-  shell.say(`${ITEMS[item].name} in hand`);
+  shell.say(`${ITEMS[item].name} in hand${item === 'bow' && !count(shell.sim.state.player.pack, 'arrow') ? '. You have no arrows' : ''}`);
 }
 
 /** What is carried, and what can be done with it. */
@@ -123,9 +125,12 @@ export class ItemsTab implements Tab {
   }
 
   private facts(p: Player, s: Stack): string {
-    const { use, tool, kind, required } = ITEMS[s.item];
+    const { tool, kind, required } = ITEMS[s.item];
+    const use = ITEMS[s.item].use && gives(p, s.item);
     const out: string[] = [];
     if (use) out.push(...effects(p, use));
+    if (use?.breath) out.push(`<span class="better">${icon('bolt')}Full stamina</span>`);
+    if (kind === 'gadget') out.push(`<span class="wide">Rattles for ${DECOY.rattles} seconds. Each of them falls for it once.</span>`);
     if (tool?.damage) out.push(`<span>${icon('attack')}${tool.damage} damage</span>`);
     if (tool?.ranged) out.push(`<span>${itemIcon('arrow')}${count(p.pack, 'arrow')} arrows</span>`);
     if (tool?.burns) out.push(`<span>${icon('fire')}${clock(secondsLeft(s))} of light</span>`);

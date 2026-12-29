@@ -212,7 +212,8 @@ export type KeptMode =
   | 'hunt' // a Hollow on its way to what it heard
   | 'wreck' // a Breaker on its way to a structure
   | 'scout' // going round the base
-  | 'probe'; // on its way to knock on a wall, or at a box
+  | 'probe' // on its way to knock on a wall, or at a box
+  | 'lured'; // going to see what rattles
 
 export interface Kept extends Body {
   type: KeptType;
@@ -260,6 +261,8 @@ export interface Kept extends Body {
   post?: { x: number; y: number };
   /** What it carries off. It drops that when it goes down. */
   loot?: Loot;
+  /** It has gone after a decoy once, and does not do so again. */
+  wise?: true;
 }
 
 /** The three that a Kept has too mean the same: an arm or a head is up, it is open to a counter, it is out of the fight. */
@@ -403,6 +406,22 @@ export interface Arrow {
   damage: number;
 }
 
+/** A rattling tin that was thrown or let fall. */
+export interface Decoy {
+  id: number;
+  area: AreaId;
+  /** Where it lies, or will come down. */
+  x: number;
+  y: number;
+  /** The hand that it left. */
+  from: { x: number; y: number };
+  /** Seconds that it is still in the air, and that it will rattle after that. */
+  air: number;
+  left: number;
+  /** Blows of the blind that it still takes. */
+  blows: number;
+}
+
 /** What has changed about a map node, keyed by tile index. Untouched nodes are absent. */
 export interface NodeChange {
   hp?: number;
@@ -483,6 +502,7 @@ export interface GameState {
   drops: Drop[];
   packs: LostPack[];
   arrows: Arrow[];
+  decoys: Decoy[];
   structures: Structure[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
   /** Those that somebody has been in. */
@@ -556,6 +576,16 @@ export type SimEvent =
   | { type: 'dodged'; x: number; y: number }
   | { type: 'shoot'; x: number; y: number }
   | { type: 'used'; item: ItemId }
+  /** A decoy has left the hand. */
+  | { type: 'thrown'; x: number; y: number }
+  /** It rattles, once for each time that this is heard. */
+  | { type: 'rattle'; id: number; x: number; y: number }
+  /** Something has struck it: a Hollow, or a foot that puts an end to it. */
+  | { type: 'decoyHit'; id: number; x: number; y: number; broken: boolean }
+  /** One of them goes to look. `first`: nobody had for this one. */
+  | { type: 'keptLured'; id: number; x: number; y: number; first: boolean }
+  /** Those in sight have heard it and do not care. */
+  | { type: 'unmoved' }
   | { type: 'fill'; x: number; y: number }
   | { type: 'crafted'; item: ItemId; n: number }
   /** `next` is what the hand holds now. */

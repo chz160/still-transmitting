@@ -29,7 +29,7 @@ export interface Thumb {
 }
 
 /** Modes in which one that is near does not want to fight. A Hollow that listens has heard nothing yet. */
-const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'flee', 'down', 'listen']);
+const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'flee', 'down', 'listen', 'lured']);
 
 /** Whether the player needs both thumbs for a fight. What is hidden must not give itself away by this, unless it is already coming. */
 export function hardPressed(sim: Sim): boolean {
