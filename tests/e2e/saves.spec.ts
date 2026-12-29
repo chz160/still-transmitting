@@ -3,7 +3,7 @@ import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
 
@@ -271,9 +271,11 @@ test('a phone that is full says so during play, and saving goes on once there is
   await fill(page);
   await frames(page, 61, 1000);
   await expect.poll(() => trouble(page)).toBe('full');
+  const held = await holdMessages(page);
   await frames(page, 1);
   await expect(page.locator('.toast', { hasText: 'No room to save your game' })).toBeVisible();
   // The message goes by. A small sign stays for as long as it is true.
+  await held.evaluate((e) => (e as Element).remove());
   const sign = page.locator('.unsaved');
   await expect(sign).toHaveText('Not saved');
   await expect(page.locator('.toast')).toHaveCount(0);
@@ -389,6 +391,7 @@ test('a first save that fails after the pause page was left at once is said in p
     window.__game.resume();
   });
   await expect.poll(() => trouble(page)).toBe('full');
+  await holdMessages(page);
   await frames(page, 1);
   await expect(page.locator('.toast', { hasText: 'No room to save your game' })).toBeVisible();
 });
@@ -630,6 +633,7 @@ test('no sleep while raiders are on their way back: the button and a message say
   const action = page.locator('[data-b="action"]');
   await expect(action).toHaveAttribute('aria-label', 'Sleep: they are on their way back');
   await expect(action).toHaveClass(/off/);
+  await holdMessages(page);
   await action.tap();
   await frames(page, 3);
   await expect(page.locator('.toasts')).toContainText('They are on their way back');

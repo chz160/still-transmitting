@@ -393,6 +393,26 @@ for (const lessFlash of [false, true]) {
   });
 }
 
+test('what was said before another window took the game is not said again when it goes on here', async ({ page }) => {
+  await stage(page);
+  const words = await page.evaluate(() => {
+    const { g, ...s } = window.__stage;
+    const look = () => document.querySelectorAll('.toast').length;
+    s.fresh();
+    g.begun = true;
+    s.say('Your bag is full');
+    window.__frames(1);
+    const before = look();
+    g.onTrouble('taken');
+    // The other window runs a newer version, and the player goes on with the game as it is here.
+    g.showNewer();
+    s.tap('[data-act=unsaved]');
+    window.__frames(1);
+    return { before, after: look(), hud: g.hud.root.checkVisibility() };
+  });
+  expect(words).toEqual({ before: 1, after: 0, hud: true });
+});
+
 test('the name of a place waits until nothing is being placed', async ({ page }) => {
   await stage(page);
   await show(page, CAVE_SCREENS.find((s) => s.name === 'placing under the ground')!);

@@ -381,7 +381,7 @@ export class Hud {
     if (!settings.now.lessShake) this.tag.animate([0, -7, 7, -4, 0].map((x) => ({ marginLeft: `${x}px` })), { duration: 220, easing: 'ease-out' });
   }
 
-  /** Another game: nobody has been hit in it, and nothing said. */
+  /** The game has been left, or it is another one: nobody has been hit in it, and nothing said. */
   forget(): void {
     this.hurtLevel = this.struck = 0;
     this.hurt.style.opacity = '0';
@@ -439,7 +439,8 @@ export class Hud {
     this.toasts.append(el);
     this.trim();
     this.marks.stale = true;
-    setTimeout(() => el.remove(), 1900);
+    // Not after a time of its own: that would run while a slow frame keeps the message from being drawn, and take it away half read or before it was ever seen.
+    el.addEventListener('animationend', () => el.remove());
   }
 
   /** Lets the oldest messages go if there is no room for all. */
