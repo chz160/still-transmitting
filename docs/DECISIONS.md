@@ -60,6 +60,9 @@ Small choices made without asking. Newest last.
   gone before trees and plants. But just short of the wall the button was for the pine beside the player, or for the box in front of it, and a thumb that was down on the way there felled the whole tree. Tried
   with a thumb held or tapping, from 1.9 m to a damaged wall, on the four sites for a base: more than 0.6 s lost in 40 of 392 runs, up to 3 s, or the box opened instead. In a camp in thick forest it was 37 of 108.
   A Breaker strikes every 2 to 3 s, so that can be the wall. With the rule it is 1 of 392 and 4 of 108. Whoever looks at the tree or the box still gets it, and so does everybody who has no wood.
+- **What stands right in the way to that piece is offered all the same (#24).** With a tree exactly between the player and the wall both are straight ahead, so the tree waited, the button showed nothing, and whoever pushed on with the thumb held
+  stood there for a second or more with nothing happening. Only the middle quarter of a trunk counts (`TARGET.squarely`): anywhere else pushing on slides past it in less time than felling takes. With half of it, 29 of 163 runs through thick forest took longer than without the rule, with a quarter 6.
+- **The wall also has the button while raiders are on their way back (#24),** in the 20 s after the player comes out of a cave. That is the time in which one repairs, and a pine felled by mistake costs the most of it. Once the raid is over trees come first again.
 - **What stands in the light of a fire is safe from Breakers at night, except in a raid.** GAME_DESIGN keeps all Kept out of the light unless they raid. By day, or
   once the fire is out, it is not.
 - **A Breaker gives up on a piece** after 30 seconds, more than 26 m away from it, or when there is no way to it, and leaves it alone for 20 seconds. It notices pieces
