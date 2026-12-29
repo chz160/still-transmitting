@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
-import { countGl, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
+import { countGl, gameThere, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
 
@@ -503,6 +503,8 @@ test.describe('a database that fails when the game is opened', () => {
     await button(other, 'Play the older one').tap();
     await expect(paused(other)).toBeVisible();
     await expect(other.getByText('Day 2, dusk')).toBeVisible();
+    // That game stands elsewhere, and what is seen there is built first.
+    await gameThere(other);
     // Playing on from it lasts, also once the database works.
     await button(other, 'Continue').tap();
     await frames(other, 3);
@@ -531,6 +533,7 @@ test('two tabs do not play the same game: the one that was left stops, and can t
   await button(page, 'Play here').tap();
   await expect(paused(page)).toBeVisible();
   expect(await page.evaluate(() => window.__game.sim.state.player.hp)).toBe(33);
+  await gameThere(page);
   await button(page, 'Continue').tap();
   await expect(other.getByRole('heading', { name: 'Playing somewhere else' })).toBeVisible();
 });

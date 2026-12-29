@@ -252,6 +252,8 @@ test('two tabs with different versions do not get in each other’s way', async 
   await two.evaluate(() => window.__game.pause());
   const kept = await state(two);
   await button(one, 'Play here').tap();
+  // The other game stands elsewhere, and what is seen there is built first.
+  await gameThere(one);
   await button(one, 'Continue').tap();
   expect(await one.evaluate(() => [window.__same, window.__version, window.__game.mode])).toEqual([true, 'A', 'playing']);
   expect(await state(one)).toBe(kept);
@@ -573,6 +575,8 @@ test.describe('the backup', () => {
     site.publish('B');
     await button(page, 'Reload').tap();
     await expect.poll(() => version(page).catch(() => '')).toBe('B');
+    // The page opened itself again.
+    await gameThere(page);
     await expect(button(page, 'Continue')).toBeVisible();
     expect(await state(page)).toBe(there);
     // This one can read it.

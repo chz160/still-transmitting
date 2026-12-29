@@ -37,7 +37,7 @@ interface Begun {
   pan: number;
   rate: number;
 }
-export type HeardWindow = Window & TestWindow & { __game: Inner; __audio: Lab; __begun: Begun[]; /** What the test has seen of it already. */ __seen: number; __heard(): Heard[]; __bed(name: Bed): { gain: number; pan: number }; /** Every level that music and surroundings were told to go to, since the start. */ __told: number[]; __input: Partial<Input> };
+export type HeardWindow = Window & TestWindow & { __game: Inner; __audio: Lab; __begun: Begun[]; /** What the test has seen of it already. */ __seen: number; __heard(): Heard[]; __bed(name: Bed): { gain: number; pan: number }; /** Every level that music and surroundings were told to go to, since they came in. */ __told: number[]; __input: Partial<Input> };
 declare const window: HeardWindow;
 
 /**
@@ -105,10 +105,14 @@ export async function openAndListen(page: Page, state?: GameState): Promise<void
     window.__input = {};
     const take = g.controls.take.bind(g.controls);
     g.controls.take = (yaw) => ({ ...take(yaw), ...window.__input });
-    if (!state) return;
-    g.pause();
-    g.show(new (g.sim.constructor as new (s: object) => Sim)(state));
-    g.play();
+    if (state) {
+      g.pause();
+      g.show(new (g.sim.constructor as new (s: object) => Sim)(state));
+      g.play();
+    }
+    // The title has been on the screen for a frame, and it is silent there. With this one music and surroundings are told to come in, before anything is counted.
+    window.__frames(1, 0);
+    window.__told.length = 0;
   }, state);
 }
 

@@ -162,6 +162,8 @@ test.describe('the title is there before the game', () => {
       await page.evaluate(() => window.__answer());
       await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
       await expect(page.locator('.title')).toHaveCount(0);
+      // That game may stand elsewhere, and what is seen there is built first.
+      await gameThere(page);
       await button(page, 'Continue').tap();
       expect(await mode(page)).toBe('playing');
       expect(await page.evaluate(() => window.__game.sim.state.tick)).toBe(tick);
