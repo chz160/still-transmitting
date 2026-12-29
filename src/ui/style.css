@@ -1870,6 +1870,7 @@ button.tile {
 }
 .title h1 span {
   display: block;
+  width: max-content;
 }
 .title p {
   margin: 0;
@@ -1909,7 +1910,11 @@ button.tile {
   background: #f4f6f1;
   color: #132024;
 }
-/* The guide to the home screen, beside the title. */
+/* The guide to the home screen, beside the title. It can be as high as the screen, so the settings stand beside the short first line of the title. */
+.title:has(.home) .gear {
+  right: auto;
+  left: calc(var(--sl) + var(--edge) + 150px);
+}
 .title:has(.home) {
   grid-template-columns: 1fr min(290px, 45%);
   grid-template-rows: 1fr auto auto;
@@ -1959,6 +1964,11 @@ button.tile {
 }
 /* A small old iPhone under the browser's bar. */
 @media (max-height: 300px) {
+  .title:has(.home) .gear {
+    width: 48px;
+    height: 48px;
+    padding: 11px;
+  }
   .title:has(.home) {
     grid-template-columns: 1fr 54%;
     gap: 8px 12px;
@@ -2467,7 +2477,7 @@ button.tile {
     background: linear-gradient(75deg, #081013e8 35%, #081013bf 66%, transparent 92%);
   }
   /* As far as the dark side of the picture reaches. */
-  .title:not(:has(.home)) p {
+  .title:not(:has(.home)) p:not(.note) {
     max-width: 58vw;
   }
 }

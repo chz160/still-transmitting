@@ -359,6 +359,8 @@ test('short messages are readable for just as long with reduced motion', async (
   await play(page);
   const seen = async (reducedMotion: 'reduce' | 'no-preference') => {
     await page.emulateMedia({ reducedMotion });
+    // The browser tells the game a moment later.
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('less-shake'))).toBe(reducedMotion === 'reduce');
     return page.evaluate(() => {
       const { hud } = (window as any).__game;
       hud.toast('Your bag is full');

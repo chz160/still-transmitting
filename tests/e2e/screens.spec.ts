@@ -38,9 +38,7 @@ test('on the lowest phone of all, 568x260, nothing in play lies on top of anythi
       for (const left of [false, true]) {
         for (const buttons of SIZES) {
           await settle(page, { left, buttons });
-          // There is no room for the picture of the joystick below the bars. The joystick itself comes to the thumb.
-          const wrong = (await audit(page, { inset })).filter((o) => !o.startsWith('stick hint'));
-          expect.soft(wrong, `${screen.name}, ${inset.left ? 'notch, ' : ''}${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
+          expect.soft(await audit(page, { inset }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
         }
       }
     }

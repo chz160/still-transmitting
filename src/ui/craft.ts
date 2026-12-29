@@ -196,7 +196,7 @@ export class CraftTab implements Tab {
       shell.say(why === 'enough' ? 'The fire has enough wood' : 'You need wood');
       nudge(this.feeder, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
       shell.sound('tap', { as: ['ui/no'] });
-      vibrate(25);
+      vibrate('refused');
       return;
     }
     const lit = fuelLeft(shell.sim, fire) > 0;

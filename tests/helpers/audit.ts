@@ -100,12 +100,15 @@ export const install = (page: Page): Promise<void> =>
 
       // Nothing on top of anything else, unless it is in it. Marks and names on the map are looked at below.
       const solid = parts.filter((e) => !e.matches('.pin, .roll') && !e.closest('.scroll'));
+      /** Where the joystick rests is only a hint: the words about a piece may cover it, and on the lowest phones there is no room for it below the bars. */
+      const hint = (e: Element, o: Element) => e.matches('.stick') && (o.matches('.tag') || (innerHeight < 300 && o.closest('.vitals') !== null));
+      // The two lines of the title are not equally long.
+      const rects = (e: Element) => (e.matches('h1') && e.children.length ? [...e.children] : [e]).map((c) => c.getBoundingClientRect());
       solid.forEach((a, i) => {
-        // Where the joystick rests is only a hint. The words about a piece may cover it.
-        for (const b of solid.slice(i + 1)) if (!(a.matches('.stick, .tag') && b.matches('.stick, .tag')) && !a.contains(b) && !b.contains(a) && over(a.getBoundingClientRect(), b.getBoundingClientRect())) out.push(`${name(a)} overlaps ${name(b)}`);
+        for (const b of solid.slice(i + 1)) if (!hint(a, b) && !hint(b, a) && !a.contains(b) && !b.contains(a) && rects(a).some((r) => rects(b).some((o) => over(r, o)))) out.push(`${name(a)} overlaps ${name(b)}`);
       });
 
-      const texts: { text: string; r: DOMRect; list: Element | null; title: Element | null }[] = [];
+      const texts: { text: string; lines: DOMRect[]; list: Element | null; title: Element | null }[] = [];
       const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       while (walk.nextNode()) {
         const node = walk.currentNode;
@@ -116,6 +119,8 @@ export const install = (page: Page): Promise<void> =>
         const range = document.createRange();
         range.selectNodeContents(node);
         const r = range.getBoundingClientRect();
+        // Line by line, because the end of one text and the beginning of the next can share a line.
+        const lines = [...range.getClientRects()];
         const list = e.closest('.scroll');
         // How many there are of the quick item stands on the rim of its button.
         const box = e.matches('.quick b') ? null : e.closest('button, .panel, .hold, .caption, .map, .toast, .tag, .banner, .unsaved, .need, .note, .code');
@@ -128,9 +133,9 @@ export const install = (page: Page): Promise<void> =>
         // The arrow at the N reaches over its circle on purpose.
         if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.matches('.north') && !(e.matches('.caption') && dots)) out.push(`"${text}" is cut off`);
         if (e.matches('.hold p') && e.scrollHeight > e.clientHeight + 1) out.push(`"${text}" has too many lines`);
-        for (const o of texts) if (o.list === list && !(o.title && o.title === e.closest('h1')) && over(o.r, r, 4)) out.push(`"${o.text}" overlaps "${text}"`);
+        for (const o of texts) if (o.list === list && !(o.title && o.title === e.closest('h1')) && o.lines.some((a) => lines.some((b) => over(a, b, 4)))) out.push(`"${o.text}" overlaps "${text}"`);
         // The two lines of the title stand closer than their boxes.
-        texts.push({ text, r, list, title: e.closest('h1') });
+        texts.push({ text, lines, list, title: e.closest('h1') });
       }
 
       // The last line of what is said must end above the buttons below it.
