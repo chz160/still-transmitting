@@ -440,6 +440,8 @@ export type SimEvent =
   | { type: 'pickup'; item: ItemId; n: number; x: number; y: number }
   /** `item` is the material that is missing. */
   | { type: 'refused'; why: Obstacle; item?: ItemId }
+  /** The bag had no room for some of what came out of a piece. It lies on the ground there. */
+  | { type: 'spilled' }
   | { type: 'placed'; id: number; kind: StructureKind; x: number; y: number }
   /** The button did its work at a structure. `done` means that this finished it. */
   | { type: 'worked'; verb: WorkVerb; id: number; kind: StructureKind; x: number; y: number; done: boolean }

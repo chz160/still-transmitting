@@ -146,7 +146,7 @@ export function work(sim: Sim, id: number, verb: WorkVerb): void {
         delete s.caught;
         s.next = tick + seconds(SNARE.every);
       }
-      receive(sim, { item: item!, n }, p);
+      if (receive(sim, { item: item!, n }, p)) sim.emit({ type: 'spilled' });
       break;
     }
     case 'store': {
@@ -196,12 +196,13 @@ function finish(sim: Sim, s: Structure): void {
   settlePiece(sim, s);
 }
 
-/** Into the bag, and on the ground at a place whatever does not fit. */
-function receive(sim: Sim, s: Stack, at: { x: number; y: number }): void {
+/** Into the bag, and on the ground at a place whatever does not fit. Returns whether anything had to stay there. */
+function receive(sim: Sim, s: Stack, at: { x: number; y: number }): boolean {
   const p = sim.state.player;
   const left = stow(p, s.item, s.n, s.wear);
   if (left < s.n) sim.emit({ type: 'pickup', item: s.item, n: s.n - left, x: at.x, y: at.y });
   if (left) spill(sim, p.area, at.x, at.y, s.item, left, undefined, s.wear);
+  return left > 0;
 }
 
 /** Marks a piece out on the ground. It costs nothing until something is built. */
@@ -228,7 +229,8 @@ export function dismantle(sim: Sim, id: number): boolean {
   if (!within(sim, s, BUILD.placeReach)) return false;
   const back = [...contents(sim, s), ...salvage(s)];
   removePiece(sim, s, false);
-  for (const o of back) receive(sim, o, middleOf(s));
+  // Once for all of it: a full box may hold sixteen stacks.
+  if (back.filter((o) => receive(sim, o, middleOf(s))).length) sim.emit({ type: 'spilled' });
   return true;
 }
 
