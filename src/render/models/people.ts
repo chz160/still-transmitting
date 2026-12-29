@@ -72,7 +72,7 @@ function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' 
   switch (what) {
     case 'scarf':
       // Close round the neck, with one end in front.
-      v.box(3, 9, 2, tw - 2, 2, td, color).box(3, 6, td + 3, 1, 4, 1, color).box(3, 6, td + 3, 1, 1, 1, shade(color, -0.25));
+      v.box(3, 9, 2, tw - 2, 2, td, color).box(3, 6, td + 3, 2, 4, 1, color).box(3, 6, td + 3, 2, 1, 1, shade(color, -0.25));
       break;
     case 'ropeCoil':
       // From one shoulder to the other hip, where the coil hangs.

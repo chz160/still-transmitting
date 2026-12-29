@@ -44,11 +44,15 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
 - Backup, if the player wants it: "Backup" on the pause page makes a recovery code and keeps a second copy on the internet, which renews itself after sleep and on a pause.
-  After a defeat and a new game the pause page says that the copy is still of the old one.
+  It goes on with the next survivor. After starting over, the pause page says that the copy is still of the old game.
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
   game is as before, and the copy is renewed on a pause once there is one again.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
-  to the light. The second defeat is final and shows the page as before, until the legacy (#29).
+  to the light. The second defeat is final for this survivor.
+- After the second defeat somebody else goes on in the same world (#29). A page says who died, how long they lived, of what, and where their bag lies. Then another survivor with a name and a look of their own comes ashore in another region,
+  with needs at 80, a torch, two rations and a bandage, and with a first defeat of their own. Everything done to the world stays: barriers, clues, the map, the camp, boxes, weather and time. The bag lies where the last one fell, or as near to it as bare hands
+  can get, so that nothing that is needed to finish is ever lost. Closing the game at any moment leads back to the page or to the next survivor. A backup holds it too.
+  The camp of the dead stands as it was. Ruins, the journal and the mark of the bag on the map are #30, for which each of the last twelve has a record.
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
   without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
@@ -78,6 +82,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
+If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
 On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) and the caves (#24, #25). The numbers are about the bot and say nothing about fun. All but the first are means:
 
@@ -139,11 +144,14 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
+- **With the survivors (#29) the games of three days are the same as before to the last number,** for all three ways to play: nobody dies in them. SECOND
+  To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
+
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
 3. **Milestone 4 (Island):** what gear and the remaining items do (#28) is being built. Then its playtest (#47).
-4. **Milestone 5:** final death and new survivors (#29) are being built, beside #28. After that the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+4. **Milestone 5:** final death and new survivors are there (#29). Next are ruins, remains and journals (#30). After that the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -163,6 +171,11 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?
+- The next one: did you see that this is somebody else, and did you read the name? Is the figure as easy to find as the first one, on every ground? Is there a look that you did not like or that seemed wrong to you?
+- Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30).
+- The first minutes of the second survivor: is a torch, two rations and a bandage enough, above all if it is night? Did you go back to the old camp, and how did it feel to find it as it was?
+- The Kept lose interest down to the stage of watchers when somebody dies. Too kind, or right?
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?

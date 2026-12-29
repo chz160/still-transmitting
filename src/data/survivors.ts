@@ -45,7 +45,7 @@ export const CLOTHES: Record<ClothesId, { coat: number; trim: number; legs: numb
   overalls: { coat: 0x9aa6ae, trim: 0x6e7a82, legs: 0x9aa6ae, boots: 0x5a3a2a },
 };
 export const HATS: Partial<Record<CutId, number>> = { woolHat: 0xb23a48, rainHat: 0xe9cb3c };
-export const OWN_COLOURS: Record<Exclude<OwnId, 'none'>, number> = { scarf: 0xf2efe4, ropeCoil: 0xd8c08a, binoculars: 0x1e2124, goggles: 0x7fd0e6, earmuffs: 0x2e9e5b };
+export const OWN_COLOURS: Record<Exclude<OwnId, 'none'>, number> = { scarf: 0x4aa3dd, ropeCoil: 0xd8c08a, binoculars: 0x1e2124, goggles: 0x7fd0e6, earmuffs: 0x2e9e5b };
 
 export const LOOKS = {
   skin: Object.keys(SKINS) as SkinId[],

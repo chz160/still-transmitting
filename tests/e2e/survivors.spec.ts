@@ -155,6 +155,34 @@ test('the second survivor goes to the cell as well before it is over, with a pag
   await expect(page.locator('.ended')).toContainText('Lived less than a day on the island. Died of hunger.');
 });
 
+for (const less of [true, false]) {
+  test(`from the last blow to the shore the camera ${less ? 'keeps still with less shaking' : 'is shaken by the blow, and by nothing after it'}`, async ({ page }) => {
+    await page.addInitScript((lessShake) => localStorage.setItem('still-transmitting/settings', JSON.stringify({ lessShake })), less);
+    await fall(page);
+    const { settings, fell, landed } = await page.evaluate(() => {
+      const g = window.__game;
+      const engine = g.engine as unknown as { settings: { shake: number }; focus: { x: number; z: number }; bump: { x: number; y: number }; shake: number; camera: { position: { x: number; z: number } } };
+      const { x, y } = g.sim.state.player;
+      g.engine.onEvents([{ type: 'playerHurt', x: x + 1, y, dx: -1, dy: 0, damage: 20, area: 'island' } as never]);
+      const watch = (n: number) => Array.from({ length: n }, () => {
+        const flat = () => ({ x: engine.camera.position.x - engine.focus.x, z: engine.camera.position.z - engine.focus.z });
+        window.__frames(1);
+        return flat();
+      });
+      const all = watch(60);
+      // The last pictures before the page: whatever shook has come to rest.
+      const rest = all.at(-1)!;
+      const off = (at: typeof all) => Math.max(...at.map((o) => Math.hypot(o.x - rest.x, o.z - rest.z)));
+      document.querySelector<HTMLElement>('[data-act=next]')!.click();
+      return { settings: engine.settings.shake, fell: off(all), landed: off(watch(30)) };
+    });
+    expect(settings).toBe(less ? 0 : 1);
+    if (less) expect(fell).toBeLessThan(1e-6);
+    else expect(fell).toBeGreaterThan(0.05);
+    expect(landed).toBeLessThan(1e-6);
+  });
+}
+
 /** Draws somebody at this place, and gives back the part around them as numbers, and how many of these are of the coat. */
 const portraits = (page: Page, looks: readonly Look[]) =>
   page.evaluate((looks) => {
