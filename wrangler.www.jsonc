@@ -7,6 +7,8 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
+  // Said out loud, because Cloudflare may turn logs on for a Worker that does not say.
+  "observability": { "enabled": false },
   "routes": [
     { "pattern": "www.stilltransmitting.com", "custom_domain": true },
     { "pattern": "still-transmitting.com", "custom_domain": true },

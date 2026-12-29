@@ -278,9 +278,6 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
   await page.evaluate((consts) => {
     Object.assign(window, { c: consts });
     const g = window.__game;
-    // A message goes by the real clock, and on a slow machine it would be gone between two looks at it. Here it stays until the next line is opened.
-    const later = window.setTimeout.bind(window);
-    window.setTimeout = ((then: () => void, ms = 0) => later(ms < 1000 ? then : () => {}, ms)) as typeof window.setTimeout;
     // A save that ends well would take "Not saved" away again.
     g.saves.save = () => {};
     const { renderer } = g.engine;
@@ -348,7 +345,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.hud.onEvents(events as SimEvent[]);
         g.banner.onEvents(events);
         g.react(events);
-        // By the real clock, like a message.
+        // They go by the real clock, and a slow machine would lose them before it has looked. What is said is kept in `show`.
         for (const m of (g.hud.marks as unknown as { live: { since: number; until: number }[] }).live) m.until = m.since + 1e6;
       },
       play(ticks, action = false) {
@@ -416,6 +413,9 @@ export async function show(page: Page, screen: Screen, set: Partial<Settings> = 
     (new Function(`return (${open})`)() as Screen['open'])(s);
     // Long enough for a name to have come up.
     window.__frames(6, 100);
+    // What goes by stays until it has been looked at, however long the machine takes for that.
+    for (const a of document.getAnimations()) if (/^(toast|mark|wire)/.test((a as CSSAnimation).animationName ?? '')) a.pause();
+    clearTimeout((s.g as unknown as { menu: { saying: number } }).menu.saying);
     return s.g.pages.name;
   }, [screen.open.toString(), set] as const);
 }

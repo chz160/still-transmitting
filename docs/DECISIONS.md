@@ -334,8 +334,8 @@ Small choices made without asking. Newest last.
 - **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of
   the hash, so 5,120 of at most 96 KB, which stays under D1's 500 MB. When it is full, new codes are refused, and copies that exist can still be renewed. So a flood can keep new players from
   turning the backup on, but takes nothing from anybody. Cleaning up after one is by hand: `DELETE FROM backups WHERE updated_at = <day of the flood>` would also hit real copies of that day, so look first.
-- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The address is not stored or logged by us.
-- **Only the day of a backup is stored, not the time**, because the cleaning needs no more. The phone itself remembers when its last copy was made.
+- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The game stores no address. Cloudflare's logs hold it for up to 7 days, see "Logs".
+- **Only the day of a backup is stored with it, not the time** (Cloudflare's logs know the time for up to 7 days, see "Logs"), because the cleaning needs no more. The phone itself remembers when its last copy was made.
 - **A copy can undo a defeat.** Preventing it would mean that the server follows the game. It is the player's own game.
 - **Browsers that cannot compress (Safari before 16.4) get no backup**, and are told so. The game itself is the same there.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
@@ -488,6 +488,7 @@ Small choices made without asking. Newest last.
   The page stops the time, so a fire cannot go out behind it.
 - **The page sleeps for 350 ms after the button has opened it (#104).** It comes up under the same thumb, with both "Make" and "Add wood" where the button was, and the second half of a double tap would cook or burn something.
   All of the page sleeps and not single buttons, so that nothing that is put there later can be forgotten. What counts is when the thumb came down, not when a slow phone got round to it.
+  The 350 ms begin when the page has been drawn, and until then it sleeps as well (#116). Counted from the opening they still caught any double tap, but where drawing takes longer than that, whoever pressed the button again because nothing had happened yet would have burned a piece of wood on a page that they had not seen.
 - **With two fires in reach the page is about the one that was pressed (#104).** That is the one that had the marker. Opened with the bag button it is the nearest that burns, because a fire that is out has nothing to do with what can be cooked.
 - **No Cook while somebody is after the player (#104).** An enemy hops back out of reach between blows, and the next tap would open a page in the middle of the fight. It goes only by those that the player
   sees, or the button would give away who hides.
@@ -507,6 +508,10 @@ Small choices made without asking. Newest last.
   the one dearer makes the other dearer as well. It must not follow the game: then nothing would be left to compare with.
 - **The other times in `tests/sim/budget.test.ts` keep their plain limits (#114).** On the same 26 CI runs, the two red ones among them, the dearest tick test took 0.5 of the 4 ms in the mean and 2.3 of the 12 ms at the 99th percentile, and a save 2.7 of the 5 ms.
   A machine at half speed does not reach any of them. Of the save that is the least, 1.8 times on the slowest machine seen so far; it is the one to look at if a slow machine ever turns CI red again.
+- **The time to read a message or a mark begins when it is first drawn (#116).** Both ran on a clock of their own that began when they were said. If the rest of that frame took long, the time went by before anybody saw them: with 1.2 s a message was up for less than half its time and the mark of a blow never came, and with 2 s neither did.
+  Now a message goes when its animation has ended, which begins with the first picture of it, and a mark counts from the frame after the first in which it was drawn. In a game that runs well nothing changes.
+- **On the screens that the browser tests look at, what goes by stays (#116).** `show` in `tests/helpers/screens.ts` stops messages and the line above a list, and `on` makes marks last. Timers of the game run as they do in play, or a test could not notice one that takes something away too early. A machine that takes a second for a picture lost them between finding the words and taking the picture (a contrast of exactly 1.00), or, unnoticed, before it looked at all.
+  So the contrast test also asks for the same words over white and over black, and for what a screen is there to show; a hit, whose flash is over in half a second, it looks at with less flashing. A tap that has to be quick gets its time from the tap before it and not from the clock, because the test itself may be slow.
 
 ## Settings
 
@@ -560,6 +565,11 @@ Small choices made without asking. Newest last.
 - **A new commit makes a new main script, also if only documents changed**, so a deploy of that has every phone load about 320 KB again. That was so for every build until now, because the time of the build was in the script. Leaving out commits that change nothing would need the history, and the label would then not be the commit that was
   deployed. We deploy at milestones and not for documents. In return the time in the script is now that of the commit: two builds of the same commit are the same to the byte, and deploying one again costs nobody anything.
 - **What was built with changes that are not committed says so with a +**, and has the time of the build.
+
+## Logs
+- **Cloudflare keeps logs of the game's Worker** (asked for by chz160): one line per request, and any error that the Worker does not catch, for up to 7 days, for the preview and for production. A backup that fails is seen as an answer with status 503, but not why: `worker/backup.ts` keeps the reason to itself, because the message of an error may name the hash of a code.
+- **What is in them:** the address that was asked for, the answer's status, the time, and the request's headers with a few facts about the connection, so also the visitor's IP address, rough location and browser. With a backup comes the checksum of the copy that it replaces. **What is not:** the recovery code, which Cloudflare blanks out, the saved game and anything about play.
+- The Worker for the redirects has no logs, and `wrangler.www.jsonc` says so.
 
 ## Addresses
 
