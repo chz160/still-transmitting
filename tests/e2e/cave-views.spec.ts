@@ -34,10 +34,13 @@ for (const id of CAVE_IDS) {
       if (cave.heap) state.packs = [{ id: 9001, area: id, ...cave.heap, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }];
       engine.render(1, 10, null);
       const { drops } = engine as unknown as { drops: Map<number, { visible: boolean }> };
+      // All packs are one mesh, so it is taken away in the game itself.
+      const { packs } = state;
+      const pack = { set visible(on: boolean) { state.packs = on ? packs : []; } };
       const things = [
         ...cave.gear.map(({ item, x, y }) => ({ name: item as string, x, y, model: drops.get(state.drops.find((d) => d.item === item)!.id)! })),
         ...cave.clues.map(({ id, x, y }, i) => ({ name: id as string, x, y, model: engine.fittings.clueAt(i) as unknown as { visible: boolean } })),
-        ...(cave.heap ? [{ name: 'the pack', ...cave.heap, model: engine.fittings.modelOf(9001) as unknown as { visible: boolean } }] : []),
+        ...(cave.heap ? [{ name: 'the pack', ...cave.heap, model: pack }] : []),
       ];
       const gl = engine.renderer.getContext();
       const n = 70;
