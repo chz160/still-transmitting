@@ -6,6 +6,7 @@ import type { Sim } from '../sim/sim.ts';
 import { repairNeeds } from '../sim/systems/build.ts';
 import { pieceById } from '../sim/systems/structures.ts';
 import type { Loot, Stack } from '../sim/types.ts';
+import { setRows } from './bag.ts';
 import { nudge } from './craft.ts';
 import { make } from './hud.ts';
 import { icon, itemIcon } from './icons.ts';
@@ -13,6 +14,7 @@ import { onTap } from './input.ts';
 import { haveNeed, sayNeeds } from './materials.ts';
 import type { GameLink } from './menu.ts';
 import { picture } from './pictures.ts';
+import { Roll } from './roll.ts';
 
 type Side = 'bag' | 'box';
 const HINTS: Record<Side, string> = { bag: 'Tap to put in the box', box: 'Tap to take out' };
@@ -25,11 +27,12 @@ export class BoxPage {
   readonly root = make(`
     <section class="menu chest" role="dialog" aria-label="Storage box">
       <nav class="rail"><button data-do="mend" hidden></button><button data-do="close" class="close">${icon('close')}<span>Close</span></button></nav>
-      ${(['bag', 'box'] as const).map((side) => `<div class="hold ${side}" data-side="${side}"><header><i></i><h2>${side === 'bag' ? 'Your bag' : STRUCTURES.storage.name}</h2><b></b></header><p aria-live="polite"></p><div class="body"><div class="tiles"></div></div></div>`).join('')}
+      ${(['bag', 'box'] as const).map((side) => `<div class="hold ${side}" data-side="${side}"><header><i></i><h2>${side === 'bag' ? 'Your bag' : STRUCTURES.storage.name}</h2><b><span></span></b></header><p aria-live="polite"></p><div class="body"></div></div>`).join('')}
     </section>`);
   private sim!: Sim;
   private id = 0;
   private sides = Object.fromEntries((['bag', 'box'] as const).map((side) => [side, this.root.querySelector<HTMLElement>(`[data-side=${side}]`)!])) as Record<Side, HTMLElement>;
+  private rolls = { bag: new Roll('places'), box: new Roll('places') };
   private mender = this.root.querySelector<HTMLElement>('[data-do=mend]')!;
   /** The stacks that something was just put on, so that it can be found on the other side. */
   private moved = new Set<Stack>();
@@ -37,6 +40,10 @@ export class BoxPage {
 
   constructor(private game: GameLink) {
     this.sides.bag.querySelector('i')!.innerHTML = icon('bag');
+    for (const side of ['bag', 'box'] as const) {
+      this.rolls[side].scroller.append(make('<div class="tiles"></div>'));
+      this.sides[side].querySelector('.body')!.append(this.rolls[side].root);
+    }
     onTap(this.root, (b, at) => {
       if (b.dataset.do === 'close') this.game.close();
       else if (b.dataset.do === 'mend') this.mend();
@@ -52,9 +59,13 @@ export class BoxPage {
     const pic = this.sides.box.querySelector('i')!;
     if (!pic.firstChild) pic.append(make(`<img src="${picture('storage')}" alt="">`));
     for (const side of ['bag', 'box'] as const) this.tell(side, HINTS[side]);
-    // It stays until something is moved, because this is the only time that it is said.
-    if (taken) this.tell('box', `Someone was here. ${taken.n} ${ITEMS[taken.item].name.toLowerCase()} gone`, 'why');
+    // It stays until something is moved, because this is the only time that it is said. Its room stays as long as the page is open, or the places
+    // would move away from under the thumb with the first tap.
+    const { dataset } = this.sides.box.querySelector('p')!;
+    delete dataset.room;
+    if (taken) this.tell('box', (dataset.room = `Someone was here. ${taken.n} ${ITEMS[taken.item].name.toLowerCase()} gone`), 'why');
     this.update();
+    for (const { scroller } of Object.values(this.rolls)) scroller.scrollTop = 0;
   }
 
   private stacks(side: Side): Stack[] {
@@ -72,13 +83,13 @@ export class BoxPage {
       const size = Math.max(this.room(side), stacks.length);
       const tiles = el.querySelector<HTMLElement>('.tiles')!;
       // Four in a row are large enough for a thumb. A bag with a satchel then has too many rows for a small phone.
-      const across = size > 16 ? 5 : 4;
-      tiles.style.setProperty('--across', `${across}`);
-      tiles.style.setProperty('--rows', `${Math.ceil(size / across)}`);
+      tiles.classList.toggle('few', size <= 16);
+      setRows(tiles, size);
       tiles.innerHTML = stacks.map((s, i) => this.tile(side, s, i)).join('') + '<i class="tile"></i>'.repeat(size - stacks.length);
+      this.rolls[side].mark();
       const full = stacks.length >= this.room(side);
       el.classList.toggle('full', full);
-      el.querySelector('header b')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
+      el.querySelector('header span')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
     }
     const s = pieceById(this.sim, this.id);
     const needs = s ? repairNeeds(s) : [];
@@ -137,6 +148,7 @@ export class BoxPage {
     this.game.sound(to === 'box' ? 'rustle' : 'pickup');
     vibrate(8);
     this.update();
+    this.sides[to].querySelector('.fresh')?.scrollIntoView({ block: 'nearest' });
   }
 
   /** One material at a time, like the button outside. The sim makes the sound. */

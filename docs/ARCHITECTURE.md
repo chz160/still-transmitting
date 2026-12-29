@@ -82,8 +82,9 @@ bot ───────────────┘                            
 - **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
   near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
   and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
-- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things, `ui/craft.ts` for recipes, `ui/blueprints.ts` for what can be built and `ui/map.ts` for the map. A tab
-  gives a list and a panel, reads the sim and only acts through `Shell.send`. `ui/roll.ts` is the list that scrolls. What the recipes say and their order are in
+- **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things, `ui/craft.ts` for recipes, `ui/blueprints.ts` for what can be built and `ui/map.ts` for the map (`ui/names.ts` finds room for its names, without any DOM). A tab
+  gives a list and a panel, reads the sim and only acts through `Shell.send`. `ui/roll.ts` is the list that scrolls. Where there is no room, the words of a panel scroll as well: they go into
+  its `.scroll`, and the buttons into `.acts`, which always stays on the screen. How many places are beside each other is decided in `style.css`. What the recipes say and their order are in
   `ui/recipes.ts`. The page of a storage box (`ui/box.ts`) is a page of its own that uses the same link to the game.
 - **Placing and taking down** (`ui/placing.ts`, numbers in `PLACING` in `data/structures.ts`) is a small machine without any DOM, so it is tested headless. `main.ts` asks
   it before each tick what the thumb wants (`step` gives a command or nothing) and lets it aim after the tick, so a press does what the outline showed.
