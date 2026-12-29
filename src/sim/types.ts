@@ -9,6 +9,7 @@ import type { Need, Region } from '../data/needs.ts';
 import type { Barrier, PlaceId } from '../data/places.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
+import type { Weather } from '../data/weather.ts';
 import type { RngState } from './rng.ts';
 
 export type AreaId = 'test' | 'island' | 'tidewell' | 'rootcellar' | 'sump' | 'choir';
@@ -137,7 +138,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | 'boar' | Need;
@@ -165,6 +166,8 @@ export interface Player extends Body {
   grace: number;
   /** Seconds since anything last took health, or since the fall. */
   sinceHurt: number;
+  /** Seconds that the rain has fallen on the torch in their hand. Out of the rain it dries again. */
+  soaked: number;
   /** Noise made this tick, as a radius in metres. */
   noise: number;
   pack: Stack[];
@@ -410,6 +413,18 @@ export interface Night {
   hares: number;
 }
 
+/** The weather of the island. */
+export interface Sky {
+  now: Weather;
+  /** The ticks at which it began and at which it ends. With null it stays. */
+  since: number;
+  until: number | null;
+  /** What comes after it, once that is decided. */
+  next: Weather | null;
+  /** Spells that have passed. The dice of each go by its number. */
+  turn: number;
+}
+
 /** What the survivors have seen of the island. */
 export interface Known {
   /** The region that the player was last told they are in. Null before the first time. */
@@ -450,6 +465,7 @@ export interface GameState {
   /** Tick at which the last blow lands that a Kept or a boar has begun. The next one has to leave room for a dodge. */
   blowAt: number;
   noises: Noise[];
+  weather: Sky;
   /** Seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
   visits: { lull: number } | null;
   /** The tick until which nobody new comes, because the player has just come out from under the ground. Of no meaning once it has passed. */
@@ -535,9 +551,11 @@ export type SimEvent =
   | { type: 'crafted'; item: ItemId; n: number }
   /** `next` is what the hand holds now. */
   | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
+  /** The rain has put out the torch in the player's hand. It goes back into the bag. */
+  | { type: 'doused'; item: ItemId; next: ItemId | null }
   | { type: 'need'; need: Need; level: 1 | 2 }
-  /** The player has slept. `x`, `y` is where the first of those who came stands. `need` is what hurt too much to sleep on. */
-  | { type: 'woke'; by: 'dawn' | 'kept' | 'need'; need?: Need; x: number; y: number; night: Night }
+  /** The player has slept. `x`, `y` is where the first of those who came stands. `need` is what hurt too much to sleep on, `sky` the weather that they wake to. */
+  | { type: 'woke'; by: 'dawn' | 'kept' | 'need'; need?: Need; x: number; y: number; night: Night; sky: Weather }
   /** The player has come into another part of the island. */
   | { type: 'region'; region: Region }
   /** A landmark has been reached for the first time. */

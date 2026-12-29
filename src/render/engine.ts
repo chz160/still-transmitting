@@ -6,6 +6,7 @@ import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
+import { RAIN } from '../data/weather.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
@@ -33,6 +34,7 @@ import { AutoQuality, LEVELS } from './quality.ts';
 import { TracesView } from './traces.ts';
 import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y } from './terrain.ts';
+import { WeatherView } from './weather.ts';
 
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
@@ -142,6 +144,7 @@ export class Engine {
   private rooms = new RoomMap();
   private steady = new SteadySun();
   private air = new RegionAir();
+  private weather = new WeatherView();
   /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
   private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
@@ -153,7 +156,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -260,6 +263,7 @@ export class Engine {
     this.rooms.reset();
     this.steady.reset();
     this.air.reset();
+    this.weather.reset();
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
@@ -294,7 +298,7 @@ export class Engine {
     }
     if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
     this.props.density = q.decor;
-    this.particles.amount = q.particles;
+    this.particles.amount = this.weather.amount = q.particles;
     this.dirty = true;
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
@@ -445,11 +449,11 @@ export class Engine {
     return coveredFromCamera(area, [], x, y, groundY(area, x, y), this.cameraYaw);
   }
 
-  /** The dark shape of one that only the dark hides. Behind a tree there is nothing to see of it. */
+  /** The dark shape of one that only the dark hides. Behind a tree or beyond the fog there is nothing to see of it. */
   private glimpse(id: number): void {
     const sim = this.sim!;
     const k = sim.state.kept.find((o) => o.id === id);
-    if (k && this.bearing(k.x, k.y).dist < GLIMPSE.within && isOpen(sim, k.x, k.y) && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
+    if (k && this.bearing(k.x, k.y).dist < Math.min(GLIMPSE.within, sim.clearFor) && isOpen(sim, k.x, k.y) && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
   }
 
   /** Birds leave a tree. Two or three are enough to be seen as birds. */
@@ -530,6 +534,8 @@ export class Engine {
     else environmentAt(dayTime(sim), this.env);
     this.steady.hold(this.env, dayTime(sim), at.x, at.z);
     if (!a.cave) this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
+    this.weather.apply(sim, this.env, darkness(sim), dt);
+    this.weather.fall(fx, this.focus.y, fz, this.camera);
     this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), sim.seconds);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
@@ -614,8 +620,8 @@ export class Engine {
 
     const def = LIGHTS[ownLight(p)];
     const torch = burningTorch(p);
-    // A torch that is about to go out says so.
-    const weak = torch?.wear === undefined ? 0 : Math.max(0, 1 - torch.wear / GUTTER);
+    // A torch that is about to go out says so, burned down or wet.
+    const weak = torch?.wear === undefined ? 0 : Math.max(0, 1 - Math.min(torch.wear, RAIN.douses - p.soaked) / GUTTER);
     const power = def.power * strength * (1 + waver * (def.flicker + weak * 0.2) - weak * 0.35);
     const k = this.own.radius ? 1 - Math.exp(-dt * 9) : 1;
     this.own.radius += (def.radius - this.own.radius) * k;

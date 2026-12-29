@@ -3,7 +3,8 @@ import { CAPTURE, CAVES } from '../data/caves.ts';
 import { BEACON } from '../data/beacon.ts';
 import type { Mood } from '../data/music.ts';
 import { REGION_IDS } from '../data/regions.ts';
-import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Bed, type Weather } from '../data/sounds.ts';
+import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Bed } from '../data/sounds.ts';
+import type { Weather } from '../data/weather.ts';
 import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
 import { gathering } from '../sim/systems/attention.ts';
@@ -28,8 +29,9 @@ export class Scape {
   private bed: Bed = 'cave';
   /** A raid is on its way and hums. That is the voice of the stage until they are there: the figure on the radio would cover it. */
   hums = false;
-  /** #27 sets this from the game. Until then only tests and the debug hook of preview builds do. */
+  /** Both come from the game in every frame: what the sky does, and how much of it is there yet, from 0 to 1. */
   weather: Weather = 'clear';
+  much = 1;
   /** The debug hook of preview builds. `null` asks the game. */
   pretend: { under: boolean | null; stage: Stage | null } = { under: null, stage: null };
   private t = 0;
@@ -71,8 +73,9 @@ export class Scape {
       return;
     }
     const p = sim.state.player;
-    const { bed, rest } = WEATHER[this.weather];
-    if (bed) levels[bed].gain = BEDS[bed].gain;
+    const { bed, rest: left } = WEATHER[this.weather];
+    const rest = 1 - (1 - left) * this.much;
+    if (bed) levels[bed].gain = BEDS[bed].gain * this.much;
     const dark = darkness(sim);
     const region = REGION_IDS[sim.area.region[Math.floor(p.y) * sim.area.w + Math.floor(p.x)] ?? 0]!;
     const wind = WINDY[region] * swell(t, SWELL.wind) * rest;

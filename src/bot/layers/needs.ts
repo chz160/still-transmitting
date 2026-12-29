@@ -1,3 +1,4 @@
+import { BOT } from '../../data/bot.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { NEEDS } from '../../data/needs.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
@@ -66,11 +67,11 @@ export const needs: Layer = {
   },
 };
 
-/** Cold does not hurt before it is all the way down, so only then is it worth a way. */
+/** Cold does not hurt before it is all the way down, so only then is it worth a way. In the rain that is certain to come at night, so a careful one goes sooner. */
 function warmUp(m: Mind): Act | null {
   const p = m.view.me;
   const fire = m.piece('campfire');
-  if (p.needs.warmth > (m.warming ? 60 : 8)) {
+  if (p.needs.warmth > (m.warming ? (m.view.wet ? BOT.warmInRain : BOT.warmAt) : m.view.wet && m.view.dark > 0.5 ? m.style.wetBelow : BOT.coldBelow)) {
     m.warming = false;
     return null;
   }

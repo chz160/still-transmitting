@@ -8,6 +8,7 @@ import { PLACES } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { PLAYER } from '../data/tuning.ts';
+import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
 import { Sim } from './sim.ts';
 import { mapWidth } from './systems/places.ts';
@@ -17,7 +18,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,9 +57,14 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     s.packs = [];
     s.quiet = 0;
   },
+  // #27. Weather. It stays clear for a while, and for ever where nothing ever comes, as on the test map. Whoever is in a cave comes out under a sky.
+  7: (s) => {
+    s.weather = { now: 'clear', since: s.tick, until: s.visits && s.player.area !== 'test' ? s.tick + 3600 : null, next: null, turn: 0 };
+    s.player.soaked = 0;
+  },
   // #24. The rest of the Tidewell, whose map grew from 54 to 78 tiles across. Everything that was there has kept its place, but a tile goes by another number now. Only a captive
   // can have been in there. What is new in it is laid out when the player next takes a step there.
-  7: (s) => {
+  8: (s) => {
     const p = s.player;
     s.known.clues = [];
     s.caves = {};
@@ -178,6 +184,7 @@ function isKnown(s: GameState): boolean {
     s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
     s.traces.every((o) => Object.hasOwn(TRACES, o.kind)) &&
     Object.hasOwn(STAGES, s.attention.stage) &&
+    [s.weather.now, s.weather.next ?? 'clear'].every((o) => WEATHERS.includes(o)) &&
     [...s.animals, ...s.gone].every((o) => Object.hasOwn(ANIMALS, o.kind)) &&
     s.known.found.every((id) => Object.hasOwn(PLACES, id)) &&
     s.known.clues.every((id) => Object.hasOwn(CLUES, id)) &&

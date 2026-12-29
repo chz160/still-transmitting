@@ -12,6 +12,8 @@ const STONE = 0x8f9189;
 const ROPE = 0xcbb98c;
 const LEAF = 0x5d7d3c;
 const DARK = 0x4a3823;
+const DRY = 0x241a10;
+const WATER = 0x5fc4c4;
 
 const SIZE = 0.1;
 
@@ -127,7 +129,7 @@ const MAKERS: Record<StructureKind, (stage: Stage) => Vox> = {
     for (const [x, z] of [[0, 0], [9, 0], [0, 9], [9, 9]] as const) v.box(x, 0, z, 1, stage === 1 ? 7 : 12, 1, BARK);
     if (stage === 1) return v;
     // The barrel, open and dry until the leaves are on.
-    v.box(3, 0, 3, 4, 5, 4, WOOD).box(3, 2, 3, 4, 1, 4, DARK).box(4, 4, 4, 2, 1, 2, stage === 2 ? 0x241a10 : 0x4d9a98);
+    v.box(3, 0, 3, 4, 5, 4, WOOD).box(3, 2, 3, 4, 1, 4, DARK).box(4, 4, 4, 2, 1, 2, DRY);
     if (stage === 2) return v.box(0, 11, 0, 10, 1, 1, CUT).box(0, 11, 9, 10, 1, 1, CUT);
     // Big leaves that slope toward the middle.
     for (let r = 0; r < 4; r++) {
@@ -268,13 +270,17 @@ export interface Look {
   stage: number;
   damage: number;
   open: boolean;
+  /** How far a collector has filled, up to `FULL`, which it is if nothing is said. */
+  water?: number;
 }
+export const FULL = 3;
 
-function model({ kind, stage, damage, open }: Look): Vox {
+function model({ kind, stage, damage, open, water = FULL }: Look): Vox {
   const [w, d] = STRUCTURES[kind].size;
   if (stage === 0) return marks(new Vox(w * 10, 5, d * 10));
   // A box without its lid looks as it did before it had one.
   const v = open ? (kind === 'storage' ? MAKERS.storage(2) : gate(3, true)) : MAKERS[kind](stage as Stage);
+  if (kind === 'collector' && stage === 3) level(v, water);
   if (stage < 3) return marks(widened(v, w * 10, d * 10));
   if (damage) wreck(v, damage as 1 | 2 | 3, THIN.has(kind));
   return v;
@@ -289,9 +295,18 @@ function widened(v: Vox, w: number, d: number): Vox {
   return out;
 }
 
+/** The water in a collector, in the barrel and through a gap between its staves on every side, so that it shows how full it is from wherever one stands. */
+function level(v: Vox, water: number): void {
+  if (water === FULL) v.box(4, 4, 4, 2, 1, 2, WATER);
+  for (let y = 1; y <= FULL; y++) {
+    const c = y <= water ? WATER : DRY;
+    v.box(4, y, 3, 2, 1, 1, c).box(4, y, 6, 2, 1, 1, c).box(3, y, 4, 1, 1, 2, c).box(6, y, 4, 1, 1, 2, c);
+  }
+}
+
 const cache = new Map<string, BufferGeometry>();
 export function structureGeometry(look: Look): BufferGeometry {
-  const key = `${look.kind} ${look.stage} ${look.damage} ${look.open}`;
+  const key = `${look.kind} ${look.stage} ${look.damage} ${look.open} ${look.kind === 'collector' ? look.water ?? FULL : ''}`;
   let g = cache.get(key);
   if (g) return g;
   const v = model(look);
@@ -302,7 +317,7 @@ export function structureGeometry(look: Look): BufferGeometry {
 }
 
 /** The blocks of a finished piece, for a picture of it. */
-export const structureVox = (kind: StructureKind): Vox => MAKERS[kind](3);
+export const structureVox = (kind: StructureKind): Vox => model({ kind, stage: 3, damage: 0, open: false });
 
 export function flameVox(): Vox {
   const v = new Vox(5, 8, 5);

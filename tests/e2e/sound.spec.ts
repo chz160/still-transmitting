@@ -282,13 +282,13 @@ test('without any sound the game goes on, with a mark for what cannot be seen an
   expect(errors).toEqual([]);
 });
 
-test('weather and rock above are heard with the debug hook, which is all there is of them yet', async ({ page }) => {
+test('weather is heard as it is seen, and rock above with the debug hook', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();
   await expect.poll(() => audio(page)).toBe('running');
   const beds = (set: Partial<{ weather: Scape['weather']; under: boolean | null }>) => page.evaluate((set) => {
     const { scape } = window.__game;
-    if (set.weather) scape.weather = set.weather;
+    if (set.weather) window.__game.setWeather(set.weather);
     if (set.under !== undefined) scape.pretend.under = set.under;
     window.__frames(6);
     return { on: Object.entries(scape.levels).filter(([, l]) => l.gain > 0).map(([n]) => n), mood: scape.mood };

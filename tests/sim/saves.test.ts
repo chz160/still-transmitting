@@ -6,6 +6,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { stepWeather } from '../../src/sim/systems/weather.ts';
 import { idleInput, type GameState, type Input } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { breakOut } from '../helpers/captive.ts';
@@ -83,9 +84,10 @@ describe('older versions', () => {
     for (const what of ['pack', 'needs', 'hp', 'weapon', 'x', 'y'] as const) expect(state.player[what]).toEqual(old.player[what]);
     expect(state.structures).toEqual(old.structures);
     expect(state.nodes).toEqual(old.nodes);
-    expect(state.known).toEqual({ ...(v < 3 ? { region: null, seen: '', found: [] } : old.known), clues: v < 8 ? [] : old.known.clues });
-    expect(state.caves).toEqual(v < 8 ? {} : old.caves);
+    expect(state.known).toEqual({ ...(v < 3 ? { region: null, seen: '', found: [] } : old.known), clues: v < 9 ? [] : old.known.clues });
+    expect(state.caves).toEqual(v < 9 ? {} : old.caves);
     expect([state.attention, state.traces]).toEqual(v < 6 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
+    if (v >= 8) expect([state.weather, state.player.soaked]).toEqual([old.weather, old.player.soaked]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);
@@ -106,6 +108,27 @@ describe('older versions', () => {
       for (const an of come) expect(Math.hypot(an.x - sim.state.player.x, an.y - sim.state.player.y)).toBeGreaterThan(ARRIVAL.player - 1);
     }
     for (const kind of ANIMAL_KINDS) expect(sim.state.animals.filter((an) => an.kind === kind), kind).toHaveLength(LIVES[kind].n);
+  });
+
+  it.each(GAMES.filter((g) => Number(/\d+/.exec(g)![0]) < 8))('%s, from before the weather, is dry and stays clear for two minutes; after that weather comes, but not to the test map', (game) => {
+    const old = json<OldGame>(`${game}.json`);
+    const sim = new Sim(opened(seal(old, 1, 'a', BUILD)));
+    const { state } = sim;
+    expect(state.player.soaked).toBe(0);
+    expect(state.weather).toMatchObject({ now: 'clear', since: old.tick, next: null });
+    const seen = new Set<string>();
+    for (let s = 0; s < 6000; s += 10) {
+      if (s <= 120) expect(state.weather.now).toBe('clear');
+      seen.add(state.weather.now);
+      state.tick += 300;
+      stepWeather(sim);
+    }
+    expect([...seen].sort()).toEqual(game.endsWith('.island') ? ['clear', 'fog', 'rain'] : ['clear']);
+  });
+
+  it('from before the weather and in a cave comes out under a sky that changes', () => {
+    const sim = new Sim(opened(forge(seal(json<OldGame>('v7.island.json'), 1, 'a', BUILD), (s) => Object.assign(s.player, { area: 'tidewell' }))));
+    expect(sim.state.weather.until).toBe(sim.state.tick + 3600);
   });
 
   it.each(['v3', 'v3.island', 'v4', 'v4.island', 'v5', 'v5.island'])('%s, from before attention, goes on at every hour of its day, also in the middle of a night, lying down, and with raiders about', (game) => {

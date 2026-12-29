@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } fro
 import { CAVES } from '../data/caves.ts';
 import { G, SEA, type Area } from '../sim/world/area.ts';
 import { hash2, noise2 } from '../sim/world/noise.ts';
-import { blockMaterial, patch } from './lighting.ts';
+import { blockMaterial, patch, SPLASHES } from './lighting.ts';
 import { GROUND, WATER } from './palette.ts';
 import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } from './voxel.ts';
 
@@ -231,6 +231,7 @@ function waterMaterial(): MeshLambertMaterial {
     compile(shader, renderer);
     const foam = toLinear(WATER.foam).map((v) => v.toFixed(4)).join(', ');
     shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `${SPLASHES}\n      void main() {`)
       .replace('outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);', '')
       .replace(
         '#include <color_fragment>',
@@ -242,6 +243,7 @@ function waterMaterial(): MeshLambertMaterial {
           float glint = step(0.985, sin(cell.x * 2.1 + uTime * 0.7) * sin(cell.y * 1.7 - uTime * 0.5));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${foam}), max(line * 0.9, glint * 0.35));
           diffuseColor.a = mix(diffuseColor.a, 0.95, line);
+          if (uRain > 0.0) diffuseColor.rgb += splash(vWorld.xz) * 0.3;
         }`,
       );
   };

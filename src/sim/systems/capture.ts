@@ -14,6 +14,7 @@ import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { stepStructures } from './structures.ts';
 import { putDown } from './ways.ts';
+import { stepWeather } from './weather.ts';
 
 /** The first defeat of a survivor is not the end: they are carried off, and wake in a cell. The second one is (GAME_DESIGN section 7). */
 
@@ -29,7 +30,7 @@ export function stepFallen(sim: Sim): void {
 }
 
 /**
- * All in one tick, as with a night that is slept through, and by the same rules: fires burn down, water and meat go on, plants and animals come back, the Kept
+ * All in one tick, as with a night that is slept through, and by the same rules: fires burn down, water and meat go on, the weather changes, plants and animals come back, the Kept
  * grow more or less interested, and if a dawn falls into it the camp has what a night leaves behind that nobody saw. This only ever takes the player somewhere,
  * wherever they fell and whatever they were doing, so no place on the map can spoil it.
  */
@@ -51,7 +52,7 @@ function takeAway(sim: Sim): void {
   if (p.pack.length) throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick });
   for (const tile of doors) delete s.nodes[cell.id]?.[tile];
   sim.paths.changed(cell.id);
-  Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true, held: true, waking: cause });
+  Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, soaked: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true, held: true, waking: cause });
   for (const need of NEED_IDS) {
     p.needs[need] = Math.max(CAPTURE.needs, p.needs[need]);
     p.warned[need] = needLevel(p, need);
@@ -62,6 +63,7 @@ function takeAway(sim: Sim): void {
   for (const until = s.tick + Math.round(TIME.day * CAPTURE.away * TICK_RATE); s.tick < until; ) {
     const ticks = Math.min(TICK_RATE, until - s.tick);
     s.tick += ticks;
+    stepWeather(sim);
     stepStructures(sim);
     passTime(sim, ticks / TICK_RATE);
   }

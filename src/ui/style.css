@@ -496,7 +496,8 @@ svg {
 /* Time of day: a strip with dawn, day, dusk and night, and a marker for now. */
 .clock {
   display: grid;
-  grid-template-columns: 20px 76px auto;
+  grid-template-columns: 20px 76px auto auto;
+  justify-content: start;
   align-items: center;
   gap: 6px;
   color: #ffe9b0;
@@ -530,6 +531,34 @@ svg {
   border-radius: 3px;
   background: #fff;
   box-shadow: 0 0 0 1.5px #0b1214;
+}
+/* The weather, on the same line. Messages make room for it, because on a small phone they would lie on it. */
+.sky {
+  margin-left: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px 0 4px;
+  border-radius: 7px;
+  background: #0b1214b3;
+  color: #cfe2f2;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sky svg {
+  width: 20px;
+}
+@media (max-width: 620px) {
+  .clock:has(.sky:not([hidden])) {
+    grid-template-columns: 20px 40px auto auto;
+  }
+}
+/* On its way: as a warning, and yet to come. */
+.sky.soon {
+  color: #f2dc9a;
+  outline: 1.5px dashed #f2dc9ab0;
+  outline-offset: -1px;
 }
 /* Needs: a small gauge each while all is well, and a label with a word once one is low. */
 /* The first two stay side by side whatever the phone's font, because a third row would reach the buttons and the joystick of a small phone. */
@@ -933,6 +962,9 @@ svg {
 .caption.said {
   color: var(--good);
   font-weight: 650;
+}
+.caption.said.not {
+  color: #ffc9bf;
 }
 .body {
   container-type: size;

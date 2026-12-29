@@ -40,11 +40,13 @@ export interface Style {
   cavesFrom: number | null;
   /** Seconds that it stands around and looks before it goes for the next thing. */
   dawdle: number;
+  /** Goes to its fire at this much warmth in the rain, which chills to nothing at night. */
+  wetBelow: number;
 }
 
 export type StyleId = 'careful' | 'careless' | 'wakeful';
 const CAREFUL: Style = {
-  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4,
+  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4, wetBelow: 25,
 };
 export const STYLES: Record<StyleId, Style> = {
   careful: CAREFUL,
@@ -52,7 +54,7 @@ export const STYLES: Record<StyleId, Style> = {
   wakeful: { ...CAREFUL, sleeps: false },
   /** Notices half of the blows, eats when the game warns, drinks from the pond, ignores whoever stares, runs into boars, and lets the night come. */
   careless: {
-    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, cavesFrom: null, dawdle: 1.2,
+    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, cavesFrom: null, dawdle: 1.2, wetBelow: 8,
   },
 };
 
@@ -67,6 +69,10 @@ export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'di
 export const OUTDONE: Partial<Record<ItemId, ItemId>> = { spear: 'machete', torch: 'lantern' };
 
 export const BOT = {
+  /** Goes to its fire below this much warmth, and stays until it has so much. Beside a fire on the ridge, on a wet night, it gets to 45. */
+  coldBelow: 8,
+  warmAt: 60,
+  warmInRain: 40,
   /** Seconds between two looks around. */
   look: 1 / 6,
   /** Seconds for which it keeps what a goal had need of. */

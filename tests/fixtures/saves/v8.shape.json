@@ -77,27 +77,16 @@
       "at": "number",
       "from": "number",
       "group": "number",
-      "left?": [
-       "#11"
-      ],
       "over": "boolean",
       "since": "number"
      }
     ]
    },
-   "stage": "#20",
+   "stage": "#21",
    "turned": "number",
    "value": "number"
   },
   "blowAt": "number",
-  "caves": {
-   "#10?": {
-    "laid": [
-     "#2"
-    ],
-    "rooms": "number"
-   }
-  },
   "drops": [
    {
     "area": "#10",
@@ -198,15 +187,12 @@
    }
   ],
   "known": {
-   "clues": [
-    "#24"
-   ],
    "found": [
-    "#23"
+    "#24"
    ],
    "region": {
     "or": [
-     "#22",
+     "#23",
      "null"
     ]
    },
@@ -334,7 +320,6 @@
    "dodgeCd": "number",
    "facing": "number",
    "grace": "number",
-   "held": "boolean",
    "hp": "number",
    "id": "number",
    "name": "string",
@@ -370,6 +355,7 @@
    },
    "rest": "number",
    "sinceHurt": "number",
+   "soaked": "number",
    "stamina": "number",
    "striking": "boolean",
    "vx": "number",
@@ -451,7 +437,7 @@
    {
     "area": "#10",
     "facing": "number",
-    "kind": "#21",
+    "kind": "#22",
     "until": "number",
     "x": "number",
     "y": "number"
@@ -465,6 +451,23 @@
      "lull": "number"
     }
    ]
+  },
+  "weather": {
+   "next": {
+    "or": [
+     "#20",
+     "null"
+    ]
+   },
+   "now": "#20",
+   "since": "number",
+   "turn": "number",
+   "until": {
+    "or": [
+     "null",
+     "number"
+    ]
+   }
   },
   "woken": "number"
  },
@@ -544,7 +547,6 @@
   ],
   [
    "animal",
-   "clue",
    "drop",
    "kept",
    "node",
@@ -649,6 +651,11 @@
    "wreck"
   ],
   [
+   "clear",
+   "fog",
+   "rain"
+  ],
+  [
    "probe",
    "raid",
    "scout",
@@ -683,11 +690,6 @@
    "tower",
    "wreck",
    "yacht"
-  ],
-  [
-   "chart",
-   "logbook",
-   "marks"
   ],
   [
    "campfire",
