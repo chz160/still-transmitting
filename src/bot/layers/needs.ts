@@ -40,21 +40,29 @@ export const findFood = (m: Mind, why: string): Act | null => gather(m, FOOD, wh
 /** Mouthfuls of about ten points that are in the bag. */
 export const foodCarried = (m: Mind): number => m.view.me.pack.reduce((n, s) => n + ((ITEMS[s.item].use?.hunger ?? 0) >= 10 && s.item !== 'rawMeat' ? (s.n * ITEMS[s.item].use!.hunger!) / 10 : 0), 0);
 
+/** Takes what is in the bag against wounds, thirst and hunger. That can be done anywhere. */
+export function treat(m: Mind): Act | null {
+  const { view: v, style } = m;
+  const p = v.me;
+  if (p.act?.kind === 'use' || p.wants) return { why: `takes ${p.act?.kind === 'use' ? p.act.item : p.wants}` };
+  if (p.hp < style.healBelow) {
+    const cure = m.have('poultice') ? 'poultice' : m.have('bandage') ? 'bandage' : null;
+    if (cure) return use(m, cure, `treats itself with a ${cure}`);
+  }
+  for (const [need, below] of [['thirst', style.drinkBelow], ['hunger', style.eatBelow]] as const) {
+    if (p.needs[need] >= below) continue;
+    const item = remedy(m, need);
+    if (item) return use(m, item, `${need} ${p.needs[need].toFixed(0)}: ${item}`);
+  }
+  return null;
+}
+
 export const needs: Layer = {
   name: 'needs',
   think(m) {
-    const { view: v, style } = m;
-    const p = v.me;
-    if (p.act?.kind === 'use' || p.wants) return { why: `takes ${p.act?.kind === 'use' ? p.act.item : p.wants}` };
-    if (p.hp < style.healBelow) {
-      const cure = m.have('poultice') ? 'poultice' : m.have('bandage') ? 'bandage' : null;
-      if (cure) return use(m, cure, `treats itself with a ${cure}`);
-    }
-    for (const [need, below] of [['thirst', style.drinkBelow], ['hunger', style.eatBelow]] as const) {
-      if (p.needs[need] >= below) continue;
-      const item = remedy(m, need);
-      if (item) return use(m, item, `${need} ${p.needs[need].toFixed(0)}: ${item}`);
-    }
+    const p = m.view.me;
+    const now = treat(m);
+    if (now) return now;
     if (p.needs.thirst < URGENT) {
       const act = obtain(m, 'dirtyWater', 2, 'thirst') ?? explore(m, 'thirst: looks for water');
       if (act) return act;

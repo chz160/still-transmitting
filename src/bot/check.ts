@@ -49,7 +49,7 @@ export function wrongWith(sim: Sim, thorough = false): string | null {
     if (b.area !== p.area) continue;
     const at = `${b.x.toFixed(2)}, ${b.y.toFixed(2)}`;
     if (blockedTile(sim, area, Math.floor(b.x), Math.floor(b.y), who)) return `${name} is inside a wall or in deep water at ${at}`;
-    if (obstacleDepth(sim, area, b.x, b.y, r) > TOUCH) return `${name} is inside a tree or rock at ${at}`;
+    if (obstacleDepth(sim, area, b.x, b.y, r, who) > TOUCH) return `${name} is inside a tree or rock at ${at}`;
   }
   return null;
 }

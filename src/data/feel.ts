@@ -11,6 +11,8 @@ export const FEEL = {
   falls: [60],
   /** They come out of the trees. */
   raid: [40, 60, 40],
+  /** A dry root cracks, and the blind have heard it. */
+  underfoot: [12],
   /* What the player's own hand does */
   stroke: [14],
   weakStroke: [8],

@@ -3,7 +3,7 @@ import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Structure } from '../../src/sim/types.ts';
 import type { Need } from '../../src/data/needs.ts';
-import { holdFrames, type TestWindow } from '../helpers/page.ts';
+import { holdFrames, holdMessages, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { sound: { log: string[] } } };
 
@@ -236,8 +236,15 @@ test('until the page has been drawn a press does nothing either, however long a 
   await touch(cdp, x, y, await now(page));
   expect(await packed()).toBe(before);
   // Nor for a moment after that, in which nobody has seen yet what has come up under the thumb.
-  const drawn = await now(page);
-  await awake(page);
+  const drawn = await page.evaluate(() => {
+    // No time passes in this frame, so the moment in which it slept is known exactly.
+    const at = performance.now();
+    performance.now = () => at;
+    window.__frames(1);
+    delete (performance as { now?: unknown }).now;
+    return (performance.timeOrigin + at) / 1000;
+  });
+  await page.waitForTimeout(400);
   await touch(cdp, x, y, drawn + DOUBLE);
   expect(await packed()).toBe(before);
   await touch(cdp, x, y, await now(page));
@@ -348,8 +355,7 @@ test('a full bag and a fire that goes out are named as such', async ({ page }) =
   await pose(page, { pack: [['rawMeat', 2], ...stuff] });
   await expect(button(page)).toHaveAttribute('aria-label', 'Cook: your bag is full');
   await expect(button(page)).toHaveClass(/off/);
-  // It waits until it has been read, also on a slow machine.
-  await page.addStyleTag({ content: '.toast { animation-play-state: paused }' });
+  await holdMessages(page);
   await press(page);
   await expect(page.locator('.toast').last()).toHaveText('Your bag is full');
   await expect(menu(page)).toBeHidden();

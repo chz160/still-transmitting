@@ -5,6 +5,7 @@ import type { ClueId } from '../data/clues.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
+import type { HazardId } from '../data/hazards.ts';
 import type { NoiseKind } from '../data/noise.ts';
 import type { Need, Region } from '../data/needs.ts';
 import type { Barrier, PlaceId } from '../data/places.ts';
@@ -144,7 +145,7 @@ export interface Aim {
 export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
-export type Cause = 'kept' | 'boar' | Need;
+export type Cause = 'kept' | 'boar' | 'spores' | Need;
 
 export interface Player extends Body {
   name: string;
@@ -191,6 +192,7 @@ export interface Player extends Body {
 }
 
 export type KeptMode =
+  | 'guard' // at its post in a cave, until it sees or hears somebody
   | 'watch' // stand off and stare
   | 'retreat' // back away from an approaching player
   | 'circle' // in a fight, waiting for an opening
@@ -406,6 +408,8 @@ export interface NodeChange {
   hp?: number;
   /** Tick when it grows back. Present means it is gone now. */
   back?: number;
+  /** The name of a barrier that is open. It stays that for good, for whoever comes after as well. */
+  cleared?: string;
 }
 
 /** What went on around someone who slept: fires that went out, water that ran together, meat that got dry, hares that were caught. */
@@ -573,5 +577,14 @@ export type SimEvent =
   | { type: 'packBack'; x: number; y: number; left: number }
   /** They have gone into a cave or come out of one. `left`: their pack is still in there. */
   | { type: 'entered'; area: AreaId; left?: true }
+  /** A dry root broke under the player's foot. */
+  | { type: 'crack'; x: number; y: number }
+  /** The root begins to swell, and blows. `x`, `y` is the nearest of its pores. */
+  | { type: 'swell'; x: number; y: number }
+  | { type: 'breath'; x: number; y: number }
+  /** The player has come near something that they should know about before they step on it. */
+  | { type: 'hazard'; what: HazardId; x: number; y: number }
+  /** The mask has gone on, by itself. */
+  | { type: 'masked' }
   /** `first`: nobody had looked at this before. */
   | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number };

@@ -3,14 +3,15 @@ import { NEEDS } from '../../data/needs.ts';
 import { TIME } from '../../data/light.ts';
 import { SLEEP } from '../../data/sleep.ts';
 import { BUILD } from '../../data/structures.ts';
-import { NODES, type Harvest } from '../../data/nodes.ts';
+import { CHILL } from '../../data/hazards.ts';
+import { isStroke, NODES, type Harvest } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
-import { has, stow, take } from '../pack.ts';
+import { has, keyTo, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Input, Player } from '../types.ts';
-import { G, groundAt } from '../world/area.ts';
+import { G, groundAt, isWater } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
@@ -125,7 +126,8 @@ function walk(sim: Sim, p: Player, input: Input): void {
       noise = PLAYER.noise.walk;
     }
   }
-  if (groundAt(a, p.x, p.y) === G.shallow) speed *= PLAYER.wadeFactor;
+  const ground = groundAt(a, p.x, p.y);
+  if (isWater(ground)) speed *= ground === G.chill ? CHILL.wade : PLAYER.wadeFactor;
   speed *= pace(p);
   // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
   if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : 0.2;
@@ -230,6 +232,8 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'chop':
     case 'mine':
     case 'force':
+    case 'cut':
+    case 'break':
       p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * slow, done: false, node: t.node };
       spend(sim, p, STAMINA.chop);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
@@ -294,7 +298,7 @@ function stepAct(sim: Sim, p: Player): Foe | null {
   const act = p.act!;
   act.t += DT;
   const foe = act.kind === 'attack' && !act.done ? trackFoe(sim, p, weaponStats(act.weapon).ranged === true) : null;
-  const at = act.kind === 'attack' ? COMBAT.hitAt : act.kind === 'chop' || act.kind === 'mine' || act.kind === 'force' ? HARVEST.hitAt : 1;
+  const at = act.kind === 'attack' ? COMBAT.hitAt : isStroke(act.kind) ? HARVEST.hitAt : 1;
   if (!act.done && act.t >= act.dur * at) {
     act.done = true;
     if (act.kind === 'attack') strike(sim, p, act.weapon);
@@ -342,15 +346,17 @@ function hitNode(sim: Sim, tile: number, job: Harvest): void {
   const d = Math.hypot(n.x - p.x, n.y - p.y) || 1;
   const dir = { dx: (n.x - p.x) / d, dy: (n.y - p.y) / d };
   const change = sim.nodeChange(a.id, tile);
-  if (job === 'chop' || job === 'mine' || job === 'force') {
+  if (def.barrier && !keyTo(p.pack, def.barrier)) return;
+  if (isStroke(job)) {
     // Bare hands open a door as fast as anything else, so that nobody can be shut in by what they do not carry.
-    const power = job === 'force' ? 1 : bestTool(p, job).power;
+    const power = job === 'chop' || job === 'mine' ? bestTool(p, job).power : 1;
     change.hp = (change.hp ?? def.hp) - power;
-    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: job !== 'force' && power < HARVEST.weakBelow });
+    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: (job === 'chop' || job === 'mine') && power < HARVEST.weakBelow });
     if (change.hp > 0) return;
   }
   delete change.hp;
-  change.back = sim.state.tick + Math.round(def.regrowDays * TIME.day * TICK_RATE);
+  if (n.name) change.cleared = n.name;
+  else change.back = sim.state.tick + Math.round(def.regrowDays * TIME.day * TICK_RATE);
   sim.paths.changed(a.id);
   sim.emit({ type: 'nodeGone', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir });
   for (const drop of def.drops) {

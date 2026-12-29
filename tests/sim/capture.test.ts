@@ -117,7 +117,7 @@ describe('the first defeat', () => {
     expect(s.player.needs.warmth).toBe(71);
     // The pack is one heap, with every stack as it was.
     expect(s.packs).toEqual([{ id: s.packs[0]!.id, area: 'tidewell', ...cells.heap, pack: FULL_PACK, weapon: 'spear', quick: 'berries' }]);
-    expect(s.kept.filter((k) => k.area === 'tidewell').map((k) => [k.type, k.mode, k.post])).toEqual([...cells.guards, ...cells.hollows].map((g) => ['hollow', 'listen', g]));
+    expect(s.kept.filter((k) => k.area === 'tidewell').map((k) => [k.type, k.mode, k.post])).toEqual([...cells.guards, ...cells.posts].map(({ x, y }) => ['hollow', 'listen', { x, y }]));
     expect(wrongWith(sim, true)).toBeNull();
     // Wounds close there. Nobody is stuck at 40.
     run(sim, 10);
@@ -221,7 +221,7 @@ describe('the first defeat', () => {
     expect(doorGone(sim)).toBe(false);
     expect(s.packs).toHaveLength(1);
     expect(s.packs[0]!.pack).toEqual([{ item: 'rope', n: 1 }, ...FULL_PACK]);
-    expect(s.kept).toHaveLength(CAPTURE.guards + cells.hollows.length);
+    expect(s.kept).toHaveLength(CAPTURE.guards + cells.posts.length);
   });
 });
 
@@ -557,7 +557,7 @@ describe('the dodge and the last breath (#94) around a capture', () => {
       const events = untilCell(sim, { ...idleInput(), action: true, dodge: true });
       expect(events.filter((e) => e.type === 'keptStrike' || e.type === 'playerHurt' || e.type === 'dodge')).toEqual([]);
       expect(p).toMatchObject({ area: 'tidewell', dodge: null, act: null, dodgeCd: 0, hp: CAPTURE.health, stamina: staminaCap(p) });
-      expect(sim.state.kept.map((o) => [o.type, o.area])).toEqual([...cells.guards, ...cells.hollows].map(() => ['hollow', 'tidewell']));
+      expect(sim.state.kept.map((o) => [o.type, o.area])).toEqual([...cells.guards, ...cells.posts].map(() => ['hollow', 'tidewell']));
       expect(canDodge(p)).toBe(true);
       expect(wrongWith(sim, true)).toBeNull();
       // Nor does a sweep on another map keep anything back in here.

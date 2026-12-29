@@ -1,5 +1,5 @@
 import { NODES } from '../data/nodes.ts';
-import { blockedTile, type Walker } from './move.ts';
+import { blockedTile, passes, type Walker } from './move.ts';
 import type { Sim } from './sim.ts';
 import type { AreaId } from './types.ts';
 import { blindGround, solidGround, type Area } from './world/area.ts';
@@ -226,14 +226,14 @@ export class Paths {
   }
 
   /** Whether a tile can be walked on, whatever is built there. */
-  private ground(a: Area, tx: number, ty: number): boolean {
+  private ground(a: Area, tx: number, ty: number, who: Walker): boolean {
     if (solidGround(a, tx, ty)) return false;
     const n = this.sim.nodeOn(a, ty * a.w + tx);
-    return !n || NODES[n.kind].radius === 0;
+    return !n || NODES[n.kind].radius === 0 || passes(this.sim, n, who);
   }
 
   open(a: Area, tx: number, ty: number, who: Walker = 'kept'): boolean {
-    return this.ground(a, tx, ty) && !this.sim.base.blocks(a, ty * a.w + tx, who);
+    return this.ground(a, tx, ty, who) && !this.sim.base.blocks(a, ty * a.w + tx, who);
   }
 
   /** Whether a step from a tile to the one beside it, or across its corner, is possible. */

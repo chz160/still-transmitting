@@ -4,7 +4,7 @@ import { FEEL } from '../../src/data/feel.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { audit, NOTCH } from '../helpers/audit.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
-import { HUD_SCREENS, show, stage, type Stage } from '../helpers/screens.ts';
+import { CAVE_SCREENS, HUD_SCREENS, show, stage, type Stage } from '../helpers/screens.ts';
 
 /** What the settings of the phone do, and that they stay. That each layout fits is in screens.spec.ts, and where the Kept stand then in stalking.spec.ts. */
 
@@ -330,6 +330,46 @@ test('less shaking holds in a cave too, and no shaking goes through its mouth', 
   expect(still.inside).toBeLessThan(0.001);
 });
 
+test('less shaking keeps the camera still when a barrier is struck and gives way and when the spores hit, and a root that cracks is seen and heard', async ({ page }) => {
+  await stage(page);
+  const moves = async (id: 'rootcellar' | 'choir', lessShake: boolean) => {
+    await show(page, { name: '', open: new Function('s', `s.cave('', '${id}')`) as (s: Stage) => void }, { lessShake });
+    return page.evaluate(() => {
+      const s = window.__stage;
+      const { sound, engine } = s.g as unknown as { sound: { log: string[] }; engine: { camera: { position: { x: number; y: number; z: number } }; particles: { bits: unknown[] }; onEvents(e: object[]): void } };
+      const { position } = engine.camera;
+      const { x, y } = s.g.sim.state.player;
+      const node = s.g.sim.area.nodes.find((n) => n.kind === 'rubble')?.tile ?? 0;
+      const way = { x, y, dx: 1, dy: 0 };
+      const all: Record<string, object> = {
+        stroke: { type: 'nodeHit', node, kind: 'rubble', ...way }, cut: { type: 'nodeHit', node, kind: 'growth', ...way }, gone: { type: 'nodeGone', node, kind: 'rubble', ...way },
+        spores: { type: 'playerHurt', ...way, damage: 10, by: 'spores' }, crack: { type: 'crack', x, y },
+      };
+      return Object.fromEntries(Object.entries(all).map(([name, e]) => {
+        window.__frames(60);
+        const from = { ...position };
+        sound.log.length = 0;
+        const chips = engine.particles.bits.length;
+        engine.onEvents([e]);
+        s.on(e);
+        const seen = engine.particles.bits.length > chips;
+        const by = Math.max(...Array.from({ length: 10 }, () => (window.__frames(1), Math.hypot(position.x - from.x, position.y - from.y, position.z - from.z))));
+        return [name, { by, seen, heard: sound.log.length > 0 }];
+      }));
+    });
+  };
+  for (const id of ['rootcellar', 'choir'] as const) {
+    const [still, shaken] = [await moves(id, true), await moves(id, false)];
+    for (const [name, { by }] of Object.entries(shaken)) {
+      // The ground does not shake because of a dry root.
+      if (name !== 'crack') expect(by, name).toBeGreaterThan(0.02);
+      expect(still[name]!.by, name).toBeLessThan(0.001);
+      expect(still[name], name).toMatchObject({ seen: shaken[name]!.seen, heard: true });
+    }
+    expect(still.crack!.seen).toBe(true);
+  }
+});
+
 for (const lessFlash of [false, true]) {
   test(`a blow in the last game and what was said there do not show in a new one${lessFlash ? ', nor its mark with less flashing' : ''}`, async ({ page }) => {
     await stage(page);
@@ -353,9 +393,29 @@ for (const lessFlash of [false, true]) {
   });
 }
 
+test('what was said before another window took the game is not said again when it goes on here', async ({ page }) => {
+  await stage(page);
+  const words = await page.evaluate(() => {
+    const { g, ...s } = window.__stage;
+    const look = () => document.querySelectorAll('.toast').length;
+    s.fresh();
+    g.begun = true;
+    s.say('Your bag is full');
+    window.__frames(1);
+    const before = look();
+    g.onTrouble('taken');
+    // The other window runs a newer version, and the player goes on with the game as it is here.
+    g.showNewer();
+    s.tap('[data-act=unsaved]');
+    window.__frames(1);
+    return { before, after: look(), hud: g.hud.root.checkVisibility() };
+  });
+  expect(words).toEqual({ before: 1, after: 0, hud: true });
+});
+
 test('the name of a place waits until nothing is being placed', async ({ page }) => {
   await stage(page);
-  await show(page, HUD_SCREENS.find((s) => s.name === 'placing under the ground')!);
+  await show(page, CAVE_SCREENS.find((s) => s.name === 'placing under the ground')!);
   await expect(page.locator('.banner')).toBeHidden();
   await page.evaluate(() => (window.__stage.g.placing.stop(), window.__frames(2)));
   await expect(page.locator('.banner')).toContainText('The Tidewell');

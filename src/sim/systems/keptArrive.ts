@@ -3,7 +3,7 @@ import { CALLER, DT, HOLLOW, KEPT_AI as AI, PACK, TICK_RATE } from '../../data/t
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Kept } from '../types.ts';
-import { G, groundAt, type Area } from '../world/area.ts';
+import { groundAt, isWater, type Area } from '../world/area.ts';
 import { circle } from './keptBrain.ts';
 import { bind, join } from './keptGroup.ts';
 import { fireAt, fits } from './keptMove.ts';
@@ -23,10 +23,10 @@ export function spawnKept(sim: Sim, type: KeptType, x: number, y: number): Kept 
   return k;
 }
 
-/** Clears a map of them. Whoever was there has gone somewhere else after a time in which the player did not see them. */
-export function sendOff(sim: Sim, area: AreaId): void {
+/** Clears a map of them, or of `who` of them. Whoever was there has gone somewhere else after a time in which the player did not see them. */
+export function sendOff(sim: Sim, area: AreaId, who: (k: Kept) => boolean = () => true): void {
   const s = sim.state;
-  s.kept = s.kept.filter((k) => k.area !== area);
+  s.kept = s.kept.filter((k) => k.area !== area || !who(k));
   for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
 }
 
@@ -34,7 +34,7 @@ export function sendOff(sim: Sim, area: AreaId): void {
 export function room(sim: Sim, x: number, y: number, radius: number, a: Area = sim.area): Point | null {
   const at = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
   // At its edge, a cliff or trunk beside it may leave the body no room.
-  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && groundAt(a, at.x, at.y) !== G.shallow && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
+  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && !isWater(groundAt(a, at.x, at.y)) && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
 }
 
 /** The direction that somebody comes from, in radians, and how far to either side of it. */

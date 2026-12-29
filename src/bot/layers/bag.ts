@@ -1,4 +1,4 @@
-import { BOT } from '../../data/bot.ts';
+import { BOT, HOARD } from '../../data/bot.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import type { Layer } from '../mind.ts';
 import { middle } from '../places.ts';
@@ -9,11 +9,14 @@ import { goNear, makeRoom, spare, wants } from '../work.ts';
 export const tidy: Layer = {
   name: 'bag',
   think(m) {
-    if (m.freeStacks > 0) return null;
-    const from = spare(m);
-    if (from === null) return null;
     const { me } = m.view;
+    if (m.freeStacks >= BOT.spareStacks) return null;
     const box = m.memory.pieces().find((s) => s.kind === 'storage' && s.done && s.box!.length < 14 && Math.hypot(middle(s).x - me.x, middle(s).y - me.y) < 10);
+    // The mask is for the Choir, and it has been there.
+    const later = box ? me.pack.findIndex(({ item }) => HOARD.includes(item) && !m.needs(item) && (item !== 'filterMask' || m.through.has('choir'))) : -1;
+    if (later < 0 && m.freeStacks > 0) return null;
+    const from = later >= 0 ? later : spare(m);
+    if (from === null) return null;
     if (box) {
       const go = goNear(m, `box ${box.id}`, middle(box), 2.8, 'takes things to the box');
       if (go !== false) return go ?? { why: `puts ${me.pack[from]!.item} into the box`, commands: [{ type: 'stash', id: box.id, from }] };

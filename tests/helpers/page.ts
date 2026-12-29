@@ -49,6 +49,9 @@ export async function holdFrames(page: Page): Promise<void> {
   });
 }
 
+/** From now on what is said stays, until the style that this returns is removed. In the game it goes 1.9 s after it was first drawn, and a slow machine may take longer to look. */
+export const holdMessages = (page: Page) => page.addStyleTag({ content: '.toast { animation-play-state: paused }' });
+
 /** Wraps the WebGL calls that draw or allocate pixels. Must run before the game does. Without `draw`, frames are counted but not drawn. */
 export async function countGl(page: Page, draw: boolean): Promise<void> {
   await page.addInitScript((skip) => {

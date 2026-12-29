@@ -4,9 +4,9 @@ import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
 import { BUILD, STRUCTURES } from '../../data/structures.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
-import { count, fits, has } from '../pack.ts';
+import { count, fits, has, keyTo } from '../pack.ts';
 import type { ClueId } from '../../data/clues.ts';
-import { PLACES, type PlaceId } from '../../data/places.ts';
+import type { PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Aim, Animal, Drop, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
@@ -18,7 +18,7 @@ import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
 import { gapTo, middleOf, nearestPoint } from './structures.ts';
-import { leftInside } from './ways.ts';
+import { leftInside, shutBy } from './ways.ts';
 
 interface Common {
   x: number;
@@ -293,11 +293,13 @@ function nodes(sim: Sim, offer: Offer): void {
       if (!n) continue;
       const def = NODES[n.kind];
       const d = Math.hypot(n.x - p.x, n.y - p.y) - def.radius;
-      if (d > HARVEST.reach + TARGET.linger || !inArmsWay(sim, a, p, n)) continue;
-      const bare = def.harvest === 'mine' && !bestTool(p, 'mine').power;
-      offer(def.harvest === 'open' ? RANK.open : RANK.harvest, d, d - HARVEST.reach, {
-        verb: def.harvest, x: n.x, y: n.y, node: n.tile, kind: n.kind, ...(bare && { obstacle: 'noPick' }),
-      });
+      // What it takes for a barrier is said from a little farther off, because a figure that stands right in front of it covers it.
+      const reach = def.barrier ? PLACE.barrierReach : HARVEST.reach;
+      if (d > reach + TARGET.linger || !inArmsWay(sim, a, p, n)) continue;
+      const key = def.barrier && keyTo(p.pack, def.barrier);
+      if (key && def.harvest === 'pass') continue;
+      const lacks = def.barrier ? !key && def.barrier : def.harvest === 'mine' && !bestTool(p, 'mine').power && ('noPick' as const);
+      offer(def.harvest === 'open' ? RANK.open : RANK.harvest, d, d - reach, { verb: def.harvest, x: n.x, y: n.y, node: n.tile, kind: n.kind, ...(lacks && { obstacle: lacks }) });
     }
   }
 }
@@ -367,8 +369,8 @@ function lostPacks(sim: Sim, offer: Offer): void {
 }
 
 /**
- * The mouths of caves, from outside and from inside. Each says what is in the way (#25), but nothing is for one who comes out, nor for one whose
- * pack is still in there.
+ * The mouths of caves, from outside and from inside. What fills one is a thing like any other that the button works on (`nodes`), and as long as it stands there nobody goes in. Only
+ * spores are nothing that could be cleared away. Nothing is in the way of one who comes out, nor of one whose pack is still in there.
  */
 function mouths(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
@@ -378,11 +380,13 @@ function mouths(sim: Sim, offer: Offer): void {
     if (d < PLACE.leaveReach + TARGET.linger && inArmsWay(sim, sim.area, p, spawn)) offer(RANK.story, d, d - PLACE.leaveReach, { verb: 'enter', x: spawn.x, y: spawn.y, place: cave.id, index: 0 });
     return;
   }
-  sim.area.places.forEach(({ id, mouth }, index) => {
+  sim.area.places.forEach(({ id, mouth, shut }, index) => {
     if (!mouth) return;
+    const by = leftInside(sim, id) ? null : shutBy(sim, id);
+    // What stands in the way is something to work on itself.
+    if (by && shut !== undefined) return;
     const d = Math.hypot(mouth.x - p.x, mouth.y - p.y);
-    const { cave: barrier } = PLACES[id];
-    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, ...(barrier && barrier !== 'open' && !leftInside(sim, id) && { obstacle: barrier }) });
+    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, ...(by && { obstacle: by }) });
   });
 }
 

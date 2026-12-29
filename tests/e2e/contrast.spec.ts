@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { audit, NOTCH } from '../helpers/audit.ts';
 import { contrasts } from '../helpers/contrast.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
-import { HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
+import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
 
 declare const window: Window & TestWindow;
 
@@ -14,12 +14,13 @@ test.describe.configure({ timeout: 300_000 });
 const LEAST = 4.5;
 
 const half = Math.ceil(PAGE_SCREENS.length / 2);
-for (const [group, screens] of Object.entries({ play: HUD_SCREENS, menus: MENU_SCREENS, 'first pages': PAGE_SCREENS.slice(0, half), 'other pages': PAGE_SCREENS.slice(half) })) {
+for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_SCREENS, menus: MENU_SCREENS, 'first pages': PAGE_SCREENS.slice(0, half), 'other pages': PAGE_SCREENS.slice(half) })) {
   test(`${group}: all text stands out from what is behind it, whether that is white or black`, async ({ page }) => {
     await stage(page);
     let read = 0;
     for (const screen of screens) {
-      await show(page, screen);
+      // A hit flashes for half a second, and that has gone before anything can be measured. With less flashing the bar shows it instead, for longer.
+      await show(page, screen, { lessFlash: screen.sees?.includes('.health.struck') ?? false });
       const words: string[][] = [];
       for (const behind of ['white', 'black']) {
         const all = await contrasts(page, behind);
@@ -30,8 +31,7 @@ for (const [group, screens] of Object.entries({ play: HUD_SCREENS, menus: MENU_S
       }
       // Words that have gone cannot be told from words that are easy to read.
       expect.soft(words[1], `${screen.name}: the same words over both`).toEqual(words[0]);
-      // The rim of the health bar is in place of a flash, and there are flashes here.
-      if (screen.sees && screen.sees !== '.health.struck') expect.soft(await page.locator(screen.sees).filter({ visible: true }).count(), `${screen.name}: ${screen.sees}`).toBeGreaterThan(0);
+      if (screen.sees) expect.soft(await page.locator(screen.sees).filter({ visible: true }).count(), `${screen.name}: ${screen.sees}`).toBeGreaterThan(0);
     }
     expect(read).toBeGreaterThan(screens.length * 2);
   });
