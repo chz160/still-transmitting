@@ -52,8 +52,9 @@ import { closeHomeGuide } from './ui/homeGuide.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
-import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
+import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
+import { Updates } from './ui/updates.ts';
 import { Wire } from './ui/wire.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
@@ -177,8 +178,16 @@ class Game {
   private unsaved = 0;
   /** What the player has been told about why the game is not being kept. */
   private said: Trouble | null = null;
-  /** The next start has a newer version. */
-  private renewed = false;
+  private updates = new Updates({
+    pages: this.pages,
+    atStart: () => (this.pages.name === 'title' || (this.pages.name === 'pause' && this.untouched)) && !this.pages.hasNote && !document.fullscreenElement,
+    chosen: () => this.chosen,
+    keep: async () => !this.begun || (!this.stepping && (await this.saves.sure(this.sim.state))),
+  });
+  /** A game has been played since this page was opened. */
+  private chosen = false;
+  /** The pause page is the one that a start leads to, and no other has been opened from it. */
+  private untouched = false;
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
   readonly pace = new Pace();
@@ -300,6 +309,7 @@ class Game {
       closeGuide: () => closeHomeGuide(this.pages.root),
       settings: () => this.openSettings(() => this.showTitle(false, note)),
     });
+    this.updates.look();
   }
 
   /** Does what the settings of this phone say, at once. Whatever is new in them belongs in here. */
@@ -335,7 +345,11 @@ class Game {
     const { player } = found.state ?? {};
     const state = player?.defeated && player.captured ? undefined : found.state;
     if (found.problem === 'silent') return this.showSilent(state);
-    if (state) return this.offer(state, found.older);
+    if (state) {
+      this.offer(state, found.older);
+      this.untouched = true;
+      return this.updates.look();
+    }
     // They have not waited for this.
     if (this.begun) return this.autosave();
     if (this.backupPages.isOpen) return;
@@ -424,10 +438,9 @@ class Game {
     this.said = trouble;
   }
 
-  /** Changes nothing about the game that is open. */
-  onNewVersion(): void {
-    this.renewed = true;
-    if (this.pages.name === 'pause') this.pages.news(NEW_VERSION);
+  /** `next` stands for the version that the next start gets, if it is another one. A game that is played goes on in this one. */
+  onNewVersion(next: string | null): void {
+    this.updates.hear(next);
   }
 
   private lookForOthers(): void {
@@ -463,7 +476,7 @@ class Game {
 
   /** From here on the game that is open is the one that this page keeps. */
   private begin(): void {
-    this.begun = true;
+    this.begun = this.chosen = true;
     if (this.saves.trouble !== 'newer') this.saves.claim();
     this.autosave();
     void askToStay();
@@ -558,6 +571,7 @@ class Game {
 
   private openPause(note = '', day = ''): void {
     const again = () => this.openPause(note, day);
+    this.untouched = false;
     this.halt();
     // It is there only while it sounds.
     this.wire.clear();
@@ -566,6 +580,7 @@ class Game {
       resume: () => this.resume(),
       settings: () => this.openSettings(again),
       backup: () => this.backupPages.open(again),
+      update: () => void this.updates.press(again),
       new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: () => this.restart() }),
       stats: () => {
         this.statsOn = !this.statsOn;
@@ -573,7 +588,7 @@ class Game {
       },
     });
     this.pages.note(note || this.pauseNote());
-    if (this.renewed) this.pages.news(NEW_VERSION);
+    this.updates.look();
     this.said = this.saves.trouble;
   }
 
@@ -584,7 +599,8 @@ class Game {
   }
 
   resume(): void {
-    if (this.mode === 'paused' && !this.engine.lost && !isPortrait()) this.start();
+    // Not from the keyboard while a new version is about to open.
+    if (this.mode === 'paused' && this.pages.name !== 'update' && !this.engine.lost && !isPortrait()) this.start();
   }
 
   private showDark(): void {
@@ -1127,6 +1143,6 @@ const head = new Vector3();
 const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 
 const game = new Game(document.getElementById('app')!);
-void keepOffline(() => game.onNewVersion());
+void keepOffline((next) => game.onNewVersion(next));
 
 if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __audio: new Lab(), __settings: settings });

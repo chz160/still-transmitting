@@ -51,6 +51,7 @@ export class SettingsPage {
         <button class="go" data-act="back">Back</button>
       </div>
       <div class="list"></div>
+      <p class="version">Version ${__COMMIT__ || 'unknown'}</p>
     </section>`);
   tab: SettingsTab = 'controls';
   private list = this.root.querySelector<HTMLElement>('.list')!;

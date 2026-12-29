@@ -25,13 +25,14 @@ type Game = TestWindow['__game'] & {
   showSilent(older?: object): void;
   showNewer(): void;
   onTrouble(t: string): void;
-  onNewVersion(): void;
+  onNewVersion(next: string): void;
   openSettings(again: () => void): void;
   openPause(note?: string, day?: string): void;
   begun: boolean;
   shade: number;
-  saves: { trouble: string | null; save(): void };
-  pages: { name: PageName | ''; open(name: PageName, html: string): void; root: HTMLElement };
+  saves: { trouble: string | null; save(): void; sure(): Promise<boolean> };
+  pages: { name: PageName | ''; open(name: PageName, html: string): void; restarting(on: boolean): void; root: HTMLElement };
+  updates: { ask(back: () => void): void };
   turn: HTMLElement;
   dark: HTMLElement;
   engine: { lost: boolean };
@@ -225,14 +226,21 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'title', open: (s) => s.g.showTitle() },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
+  { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'pause', open: (s) => s.g.pause() },
   { name: 'pause, not saved', open: (s) => ((s.g.saves.trouble = 'full'), s.g.pause()), sees: '.note' },
-  { name: 'pause, new version', open: (s) => (s.g.pause(), s.g.onNewVersion()), sees: '.news' },
+  { name: 'pause, new version', open: (s) => (s.g.pause(), s.g.onNewVersion('new')), sees: '.news' },
+  { name: 'pause, new version, not saved', open: (s) => ((s.g.saves.trouble = 'full'), s.g.pause(), s.g.onNewVersion('new')), sees: '.update' },
+  { name: 'updating', open: (s) => (s.g.pause(), s.g.onNewVersion('new'), (s.g.saves.sure = () => new Promise(() => {})), s.tap('.update')) },
+  { name: 'update without saving', open: (s) => (s.g.pause(), s.g.onNewVersion('new'), s.g.updates.ask(() => {})) },
   { name: 'coming back', open: (s) => s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave') },
+  { name: 'coming back, new version', open: (s) => (s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
+  { name: 'coming back, damaged copy, new version', open: (s) => (s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
+  { name: 'coming back, about to open itself again', open: (s) => (s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.pages.restarting(true)), sees: '[data-was]' },
   { name: 'start over', open: (s) => (s.g.pause(), s.tap('[data-act=new]')) },
   { name: 'silent', open: (s) => s.g.showSilent(s.g.sim.state) },
   { name: 'newer', open: (s) => s.g.showNewer() },
