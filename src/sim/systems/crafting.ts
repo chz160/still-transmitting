@@ -1,11 +1,11 @@
-import type { ItemId } from '../../data/items.ts';
+import { ITEMS, type ItemId } from '../../data/items.ts';
 import { RACK } from '../../data/structures.ts';
 import { RECIPE_IDS, RECIPES, STATION_REACH, type RecipeDef, type RecipeId, type Station } from '../../data/recipes.ts';
 import { count, fitsAfter, stow, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Structure } from '../types.ts';
 import { hang } from './build.ts';
-import { middleOf, pieceById } from './structures.ts';
+import { burning, middleOf, pieceById } from './structures.ts';
 
 /** A finished structure that recipes can need. Fires are not here: whether one burns is what `sim.lamps` says. */
 export interface StationAt {
@@ -29,6 +29,15 @@ const near = (p: { area: AreaId; x: number; y: number }, s: { area: AreaId; x: n
 const racksNear = (sim: Sim): Structure[] =>
   sim.stations.filter((s) => s.kind === 'dryingRack' && near(sim.state.player, s)).flatMap((s) => (s.id === undefined ? [] : (pieceById(sim, s.id) ?? [])));
 const hasRoom = (rack: Structure) => rack.hung!.length < RACK.holds;
+
+/** The campfire that one stands at: the one that was `pressed`, if any, or else the nearest that burns. One that is out only if no other is in reach, because nothing can be cooked there. */
+export function fireNear(sim: Sim, pressed: number | null = null): Structure | null {
+  const p = sim.state.player;
+  const all = sim.state.structures.filter((s) => s.kind === 'campfire' && s.done).map((s) => ({ s, at: { area: s.area, ...middleOf(s) } })).filter(({ at }) => near(p, at));
+  const far = ({ at }: (typeof all)[number]) => Math.hypot(at.x - p.x, at.y - p.y);
+  const rank = ({ s }: (typeof all)[number]) => (s.id === pressed ? 0 : burning(sim, s) ? 1 : 2);
+  return all.sort((a, b) => rank(a) - rank(b) || far(a) - far(b))[0]?.s ?? null;
+}
 
 /** A recipe as it stands right now, for the bag screen and the automated player. */
 export interface RecipeState {
@@ -63,6 +72,19 @@ export function recipeState(sim: Sim, id: RecipeId): RecipeState {
 
 /** Every recipe in the order of the design. Only reads. */
 export const recipeList = (sim: Sim): RecipeState[] => RECIPE_IDS.map((id) => recipeState(sim, id));
+
+/**
+ * What to cook first, of all that can be made at the fire right now: what gives most for the worse of thirst and hunger, as the quick button has it.
+ * If nothing helps with that, what gives most for the other. `full` if there would be something, but the bag has no room for any of it, and null if there is nothing.
+ */
+export function cookFirst(sim: Sim): RecipeId | 'full' | null {
+  const { hunger, thirst } = sim.state.player.needs;
+  const [worse, other] = hunger < thirst ? (['hunger', 'thirst'] as const) : (['thirst', 'hunger'] as const);
+  const all = RECIPE_IDS.filter((id) => RECIPES[id].station === 'fire').map((id) => recipeState(sim, id)).filter((r) => r.near && !r.missing.length);
+  const gives = (r: RecipeState, need: 'hunger' | 'thirst') => ITEMS[r.recipe.makes].use?.[need] ?? 0;
+  const [best] = all.filter((r) => r.ready).sort((a, b) => gives(b, worse) - gives(a, worse) || gives(b, other) - gives(a, other));
+  return best?.id ?? (all.length ? 'full' : null);
+}
 
 /** Turns materials into the result at once, or changes nothing at all. Meat to be dried is hung up instead. */
 export function craft(sim: Sim, id: RecipeId): boolean {

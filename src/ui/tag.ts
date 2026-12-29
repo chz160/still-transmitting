@@ -41,7 +41,7 @@ function comesBack(sim: Sim, piece: Structure): { list: Stack[]; stacks: string 
   return { list, stacks: n ? `${n} stack${n > 1 ? 's' : ''}` : '' };
 }
 
-/** What there is to say about the outline, or about the piece that the button would build or repair. Nothing in a fight, which it could cover. */
+/** What there is to say about the outline, or about the piece that the button would build, repair or cook at. Nothing in a fight, which it could cover. */
 export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag | null {
   const p = sim.state.player;
   if (p.defeated) return null;
@@ -64,6 +64,8 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
     if (contents(sim, piece).length) return { ...by(piece), look: 'away', html: `Gives back${back}` };
     return { ...by(piece), look: 'away', html: `<b>${STRUCTURES[piece.kind].name}</b> ${back ? `gives back${back}` : 'only marked out'}` };
   }
+  // The button has only a picture. Whoever has never cooked learns here what it means.
+  if (target?.verb === 'cook' && target.item && !hardPressed(sim)) return { ...by(target.piece), look: '', html: `<b>Cook</b> <span>${itemIcon(target.item)}</span>` };
   if (!target || (target.verb !== 'build' && target.verb !== 'repair') || hardPressed(sim)) return null;
   const { piece } = target;
   const needs = target.verb === 'build' ? missing(piece) : repairNeeds(piece);

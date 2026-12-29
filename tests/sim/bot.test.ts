@@ -277,6 +277,25 @@ describe('each layer on its own', () => {
     expect(sim.state.player.pack[0]!.n).toBeLessThan(5);
   });
 
+  it('puts wood on a good fire for the night although it carries something to cook, and takes the button for it only when the fire is low', () => {
+    for (const burns of [120, 10]) {
+      const sim = field(TIME.duskStarts - 25);
+      raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
+      const fire = raise(sim, 'campfire', FIELD.x + 3, FIELD.y - 2);
+      fire.burns = sim.state.tick + burns * TICK_RATE;
+      sim.base.refresh();
+      sim.state.player.pack = [{ item: 'wood', n: 6 }, { item: 'rawMeat', n: 2 }, { item: 'dirtyWater', n: 2 }];
+      let opened = 0;
+      const { inputs } = letPlay(sim, [sleeping], 60, { done: () => ((opened += sim.events.filter((e) => e.type === 'openCook').length), sim.state.tick >= (TIME.duskStarts - TIME.start) * TICK_RATE) });
+      const fed = inputs.flatMap((i) => i.commands).filter((c) => c.type === 'feed').length;
+      expect(count(sim.state.player.pack, 'wood'), `${burns} s left`).toBeLessThan(5);
+      expect(fed, `${burns} s left`).toBeGreaterThan(0);
+      expect([opened, count(sim.state.player.pack, 'rawMeat')]).toEqual([0, 2]);
+      // As much as it means to have for the night, and it does not stand there and try.
+      expect((fire.burns! - sim.state.tick) / TICK_RATE).toBeGreaterThan(200);
+    }
+  });
+
   it('goes where it has not been', () => {
     const sim = newGame({ seed: 1, area: 'island', peaceful: true });
     const seen = (m: Mind) => m.memory.known.reduce((a, b) => a + b, 0);

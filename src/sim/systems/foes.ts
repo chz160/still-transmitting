@@ -1,10 +1,10 @@
 import { ANIMALS } from '../../data/animals.ts';
 import { KEPT } from '../../data/enemies.ts';
-import { COMBAT, DODGE, DT, KEPT_AI, PLAYER } from '../../data/tuning.ts';
+import { COMBAT, DODGE, DT, KEPT_AI, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Animal, Body, Kept } from '../types.ts';
+import type { Animal, Body, Kept, KeptMode } from '../types.ts';
 import { sees } from './light.ts';
 
 /** Whoever the player can hit. */
@@ -14,6 +14,15 @@ export const isAnimal = (f: Foe): f is Animal => 'kind' in f;
 
 /** Whether an animal would hurt the player if it is left alone now. */
 export const isAngry = (an: Animal): boolean => an.angry > 0 && an.mode !== 'down';
+
+const FIGHTS: ReadonlySet<KeptMode> = new Set(['circle', 'charge', 'strike', 'sweep', 'recover', 'evade', 'stagger', 'hunt']);
+
+/** Whether somebody whom the player sees is after them. Goes by nothing that the player cannot know, because the button shows the answer. */
+export function inFight(sim: Sim): boolean {
+  const p = sim.state.player;
+  const near = (f: Foe) => f.area === p.area && Math.hypot(f.x - p.x, f.y - p.y) < TARGET.fight && sees(sim, f);
+  return sim.state.kept.some((k) => FIGHTS.has(k.mode) && near(k)) || sim.state.animals.some((an) => isAngry(an) && near(an));
+}
 
 /**
  * The blow that is about to land on the player: the direction to dodge away from, or null. With `seen`, only from those that the player can see.
