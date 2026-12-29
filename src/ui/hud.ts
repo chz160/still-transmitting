@@ -169,14 +169,16 @@ export class Hud {
     const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
-    if (verb + weapon + dim !== this.face) {
-      this.face = verb + weapon + dim;
+    const label = !target ? 'Nothing nearby' : (verb === 'enter' && sim.area.cave ? 'Go out' : LABELS[target.verb]) + (dim && `: ${dim}`);
+    // The way in and the way out have the same picture, and one may follow right after the other.
+    if (verb + weapon + label !== this.face) {
+      this.face = verb + weapon + label;
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
       this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((weapon || verb) as IconName);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}`);
-      this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : (verb === 'enter' && sim.area.cave ? 'Go out' : LABELS[target.verb]) + (dim && `: ${dim}`));
+      this.main.setAttribute('aria-label', label);
     }
     [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {
       if (Math.abs(v - this.shown[i]!) < 0.004 && v > 0) return;

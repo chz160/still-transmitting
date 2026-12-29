@@ -766,9 +766,9 @@ class Game {
     const due = (this.mode !== 'paused' && this.engine.ready) || this.engine.stale;
     if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
     this.sayTrouble();
+    // Before the marks, which make room for it in the same frame. The name of another map already stands in the dark before it.
+    if (this.mode === 'playing' && this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
     if (this.mode === 'playing' && !between) {
-      // Before the marks, which make room for it in the same frame.
-      if (this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
       this.showFoe(dt);
       this.showTag(target);
       // Last, because the marks make room for all of the above.
