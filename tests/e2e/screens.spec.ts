@@ -3,7 +3,7 @@ import { SIZES } from '../../src/data/controls.ts';
 import { PAGE_NAMES } from '../../src/ui/pages.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { ON_ISLAND } from '../helpers/page.ts';
-import { HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, SCREENS, settle, show, stage } from '../helpers/screens.ts';
+import { HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, SCREENS, settle, show, stage, WIDE } from '../helpers/screens.ts';
 
 /** Every page and every state of the controls, on the narrowest phone, for either hand and with the smallest and the largest buttons. The list is in helpers/screens.ts. */
 
@@ -31,14 +31,14 @@ for (const [group, screens] of Object.entries({ play: HUD_SCREENS, menus: MENU_S
 }
 
 test('on the lowest phone of all, 568x260, nothing in play lies on top of anything else either', async ({ page }) => {
-  for (const inset of [NOTCH, NO_INSET]) {
-    await stage(page, 568, 260, inset);
+  for (const [inset, font] of [[NOTCH, ''], [NO_INSET, ''], [NOTCH, WIDE], [NO_INSET, WIDE]] as const) {
+    await stage(page, 568, 260, inset, font);
     for (const screen of HUD_SCREENS) {
       await show(page, screen, { lessFlash: true });
       for (const left of [false, true]) {
         for (const buttons of SIZES) {
           await settle(page, { left, buttons });
-          expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
+          expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${font && 'wide font, '}${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
         }
       }
     }

@@ -377,12 +377,12 @@ svg {
 .tag.away {
   border-color: var(--signal);
 }
-/* On the smallest phones there are only so many px between the bars and the corner buttons. */
+/* On the smallest phones there are only so many px between the edge of the screen and the pad. */
 @media (max-width: 620px) {
   .tag {
     flex-wrap: wrap;
     justify-content: center;
-    max-width: 144px;
+    max-width: 256px;
     white-space: normal;
   }
   .tag.bad {
@@ -610,7 +610,11 @@ svg {
 }
 @media (max-width: 620px) {
   .clock:has(.sky:not([hidden])) {
-    grid-template-columns: 20px 40px auto auto;
+    grid-template-columns: 20px 40px auto;
+  }
+  /* Beside a notch there would be no room left for messages. The pause page says which day it is. */
+  .clock:has(.sky:not([hidden])) b {
+    display: none;
   }
 }
 /* For the left hand it is on the inner side as well, so that nothing else moves when the weather comes. */
@@ -626,7 +630,7 @@ svg {
 }
 @media (max-width: 620px) {
   .lefty .clock:has(.sky:not([hidden])) {
-    grid-template-columns: auto 20px 40px auto;
+    grid-template-columns: auto 20px 40px;
   }
 }
 /* On its way: as a warning, and yet to come. */
@@ -1910,7 +1914,7 @@ button.tile {
   justify-items: start;
   align-content: end;
   text-align: left;
-  background: linear-gradient(75deg, #081013e8 30%, #081013bf 55%, transparent 82%);
+  background: linear-gradient(75deg, #081013e8 32%, #081013bf 62%, transparent 86%);
 }
 .title h1 {
   margin: 0;
@@ -1925,7 +1929,6 @@ button.tile {
 }
 .title p {
   margin: 0;
-  max-width: 32ch;
   color: #dfe8e2;
   font-size: 17px;
   line-height: 1.4;
@@ -1938,6 +1941,10 @@ button.tile {
   margin: 0;
   max-width: 44ch;
   line-height: 1.45;
+}
+/* As far as the dark side of the picture reaches, whatever the font. */
+.title:not(:has(.home)) p:not(.note) {
+  max-width: min(44ch, 58vw);
 }
 .page.veil p {
   text-wrap: balance;
@@ -2526,10 +2533,6 @@ button.tile {
   }
   .title {
     background: linear-gradient(75deg, #081013e8 35%, #081013bf 66%, transparent 92%);
-  }
-  /* As far as the dark side of the picture reaches. */
-  .title:not(:has(.home)) p:not(.note) {
-    max-width: 58vw;
   }
 }
 .turn {

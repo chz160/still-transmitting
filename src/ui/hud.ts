@@ -199,6 +199,8 @@ export class Hud {
     const steering = this.stick.classList.contains('on');
     if (steering && !this.steering) this.marks.stale = true;
     this.steering = steering;
+    // A label that has grown takes room from the messages.
+    if (this.marks.stale) this.trim();
     this.marks.update();
   }
 
@@ -342,7 +344,7 @@ export class Hud {
 
   /**
    * Where a few words fit that should stand at `at`: beside the pad and its thumb, and not on the bars or the corner buttons. The largest buttons leave no room
-   * between the pad and the bars. Then the words go above the pad. Below them there has to be room for the trace of the radio.
+   * between the pad and the bars. Then the words go above the pad, or on the lowest phones under the bars. Below them there has to be room for the trace of the radio.
    */
   private roomFor(at: { x: number; y: number }, width: number, height: number, below: boolean): { x: number; y: number } {
     const [pad, bars, corner] = [this.pad, this.vitals, this.corner].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
@@ -359,8 +361,9 @@ export class Hud {
       return [from + width / 2, to - width / 2] as const;
     };
     const top = Math.max(4, Math.min(below ? at.y : at.y - height, pad.bottom - 14 - height));
-    const above = Math.min(top, pad.top - TAG_GAP - height);
-    const [[from, to], y] = ([[span(top, true), top], [span(top, false), top], [span(above, false), above]] as const).find(([[a, b]]) => a <= b) ?? [span(above, false), above];
+    const above = Math.max(4, Math.min(top, pad.top - TAG_GAP - height));
+    const lowest = pad.bottom - 14 - height;
+    const [[from, to], y] = ([[span(top, true), top], [span(top, false), top], [span(above, false), above], [span(lowest, true), lowest]] as const).find(([[a, b]]) => a <= b) ?? [span(lowest, true), lowest];
     return { x: Math.max(from, Math.min(to, at.x)), y: below ? y : y + height };
   }
 
@@ -410,10 +413,19 @@ export class Hud {
     el.className = 'toast';
     el.textContent = text;
     this.toasts.append(el);
-    const { children } = this.toasts;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > MESSAGE_ROOM)) children[0]!.remove();
+    this.trim();
     this.marks.stale = true;
     setTimeout(() => el.remove(), 1900);
+  }
+
+  /** Lets the oldest messages go if there is no room for all. */
+  private trim(): void {
+    const { children } = this.toasts;
+    if (!children.length) return;
+    // On the lowest phones the quick button is right below them.
+    const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
+    const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) children[0]!.remove();
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */

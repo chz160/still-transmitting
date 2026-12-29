@@ -170,14 +170,18 @@ export const PAGE_SCREENS: Screen[] = [
 
 export const SCREENS = [...HUD_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS];
 
+/** Wider than that of most phones, and not that of every machine that runs the tests. */
+export const WIDE = 'DejaVu Sans';
+
 /** Opens the game with everything known on the map, where nothing is drawn and time passes only through `__frames`. */
-export async function stage(page: Page, width = 740, height = 360, inset = { left: 0, right: 0, top: 0, bottom: 0 }): Promise<void> {
+export async function stage(page: Page, width = 740, height = 360, inset = { left: 0, right: 0, top: 0, bottom: 0 }, font = ''): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
   await page.setViewportSize({ width, height });
   await holdFrames(page);
   await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
   await page.goto('/');
+  if (font) await page.evaluate((font) => (document.body.style.fontFamily = `"${font}"`), font);
   await page.evaluate((consts) => {
     Object.assign(window, { c: consts });
     const g = window.__game;

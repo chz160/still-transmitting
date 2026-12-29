@@ -455,6 +455,8 @@ Small choices made without asking. Newest last.
 - **"Less shaking" keeps the camera still, and takes no warning away.** Messages and marks appear without sliding.
 - **Nothing is told by colour alone.** What is off has a dashed border, the attack button a double ring, what is chosen a thick border or a line under it, a need that is low its name and "Low" on its bar, what is missing is underlined, a new thing in the bag has a folded corner, running shows as a white rim of the stick. A place where a piece cannot stand says why.
 - **Contrast is measured over white and over black,** with nothing of the world in between, because that is the worst that can lie behind. Every word on the picture has a backing or an outline of its own.
+- **On phones up to 620 px wide the weather sign takes the place of the day (#37).** Beside a notch there is no room for both and a message. The pause page says which day it is, and the bar still shows the hour.
+  If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
 
 ## Addresses
 
