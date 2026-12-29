@@ -46,6 +46,10 @@ export type LightKind = keyof typeof LIGHTS;
 
 /** Eyes find less in a cave than under the open sky at night. The place of `bare.radius` there. */
 export const CAVE_SIGHT = 3.5;
+/** How much of a room that somebody has been in is left where no light falls. Enough to see how it runs, too little to see what is in it. */
+export const CAVE_DIM = 0.4;
+/** Seconds in which a room comes out of the black. */
+export const ROOM_OPENS = 0.5;
 
 /** Seconds before the end at which a torch starts to gutter, as a warning. */
 export const GUTTER = 15;

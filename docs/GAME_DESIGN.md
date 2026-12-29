@@ -71,7 +71,8 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
   that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → what can wait (cook, more wood for a good fire) → water → an animal that is only about → nothing. Then nearest, weighted
-  toward facing. In a raid it waits for a damaged piece that the player looks at and can repair, up to a metre out of reach, before it is for use, cooking, harvest or water.
+  toward facing. In a raid it waits for a damaged piece that the player looks at and can repair, up to a metre out of reach, before it is for use, cooking, harvest or water,
+  also while raiders whom the player has slipped away from are on their way back. Only what stands right in the way of that piece stays available, because one has to get past it. In a cave none of this counts.
   An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
   (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
   straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
@@ -182,9 +183,15 @@ as long as they sleep. If a need wakes them before the raid is due, it still com
 
 **Under the ground** the player is away from the island. Attention falls as it does far from the base, and what happens in a cave does not raise it: no blow, killing or broken door in there. Fires that burn at the
 base at night still do. The stage still turns at dusk and dawn. Glow, hum, birds, footprints and flags belong to the island: in a cave none of it is heard or seen, and all of it is as it should be at the first step outside.
-A raid that is due while the player is in a cave finds nobody and is over for that night. It does not calm the Kept, so another may come the next night. The same goes for a raid that the player slips away from into a cave.
-The base then has the signs of a night that nobody saw.
-Whoever comes out has a **quiet minute**: nobody new comes. Those who were due in it come at its end, a raid as well, and its glow and hum go on until then.
+**A cave is a place to hide from a raid, but not a way to be rid of it:**
+- Whoever slips away into a cave has the Kept that are still standing after them again. They are back 20 s after the player comes out, with their glow and hum at once, so there is time to get ready or to go back in.
+  Those that were put down stay down, and a raid that had lost its nerve is over.
+- A raid that is due, or on its way, while the player is in there waits for them too. It comes at the earliest at the end of the quiet minute, or 20 s after they come out if they get none (see below).
+- Whoever stays in there until dawn is through with it, but the base has the signs of a night that nobody saw. The Kept are not calmed, so another raid may come the next night.
+- For a captive in the cell all of this is over for the night: they have whom they came for.
+
+Whoever comes out has a **quiet minute**: nobody new comes. Those who were due in it come at its end, a raid as well, and its glow and hum go on until then. If it ends at or after dawn, they do not come at all: their night is over.
+There is one for every captive who gets out. Others have one again only when the last ended at least 240 s (half a day) ago, so nobody can put off their visitors by going in and out. A raid that the player has slipped away from does not wait for it.
 
 ## 6. Fear and sight
 
@@ -192,7 +199,8 @@ Whoever comes out has a **quiet minute**: nobody new comes. Those who were due i
 - Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
-- Cave rooms are black until entered, then stay dim. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
+- Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there. Then the whole room comes up within half a second and stays dim for good, for every survivor after this one too. Whoever is in
+  a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
 ### Sound
 
@@ -223,8 +231,8 @@ Whoever comes out has a **quiet minute**: nobody new comes. Those who were due i
 6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map.
 7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location.
 8. **Never unwinnable:** opened barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
-   Required items (machete, steel pick, filter mask, modulator) are either carried, in remains, in storage, or at their
-   source. A test checks this after every death.
+   Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
+   source. A test checks this after every death. One that lies about glints now and then while the player can see it.
 
 ## 8. Building
 
@@ -276,7 +284,7 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 | Torch | craft | 8 | Light 7 m, burns 180 s |
 | Machete | Tidewell cave | 30 | **Key gear.** Cuts choir growth |
 | Steel pick | Rootcellar cave | 24 | **Key gear.** Breaks rubble, mines twice as fast |
-| Lantern | Tidewell cave | 0 | Light 8.5 m, no fuel, used in the off hand |
+| Lantern | Tidewell cave | 0 | **Key gear.** Light 8.5 m, no fuel. In the bag is enough: it hangs from the off hand, beside any weapon or tool |
 | Filter mask | Sump cave | 0 | **Key gear.** Safe in spores; worn |
 
 Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. Weapons are taken in hand by the player. The attack button shows
@@ -332,6 +340,11 @@ crates, not the map.
 | 3 The Sump | Drowned Fen | rubble (steel pick) | Filter mask, modulator, 4 clues |
 | 4 The Choir | Cinder Ridge, under the mast | spores (filter mask) | 4 clues, Vale, the Warden, the way out |
 
+**The Tidewell** is drawn as a text map in `src/data/caves.ts`: that is the map, and nothing here repeats it. Its mouth is open to everybody at any time, in and out. Eight rooms lie around two pools: from the mouth one doorway leads up to the
+hall, with the cell and the captive's pack off it, and a passage leads east to the drowned room with the lantern. A gallery and the store, with the machete, join the two, so no way in there is a dead end for long. Four Hollows keep it, at fixed posts:
+two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
+a small nook behind a boulder, which takes a pick and holds only salvage.
+
 **Animals:** shore crab (food, slow), hare (snare, flees), deer (hide, flees), **boar (dangerous:** 60 health, 16 damage, charges if
 within 5 m or hurt). Numbers in `src/data/animals.ts`:
 
@@ -386,6 +399,8 @@ Losing follows the normal defeat rules; the Warden resets to the start of the ph
 ## 12. Fifteen clues
 
 Each is a short note (under 70 words) in someone's voice. All are in the caves: 3 in the Tidewell and 4 in each of the others. None is required to finish, but Vale's dialogue changes with 10 or more.
+
+Each is a spot in a cave that is looked at with the large button and stays found. In the Tidewell these are marks on a wall (store), a torn chart (drowned room) and a ship's log (hall). Until the notes are written (#32) each says one sentence.
 
 ## 13. Pacing target
 

@@ -1,5 +1,6 @@
 import type { Errand, Stage, TraceKind } from '../data/attention.ts';
 import type { AnimalKind } from '../data/animals.ts';
+import type { ClueId } from '../data/clues.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
@@ -131,8 +132,8 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack';
-  /** An id, the tile for a node, or the place in the list of the area's places. Water is all one, and a cave has one way out, so these are always 0. */
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue';
+  /** An id, the tile for a node, or the place in the list of the area's places or clues. Water is all one, and a cave has one way out, so these are always 0. */
   id: number;
 }
 
@@ -157,7 +158,7 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box or cooking, `slept` after a night and `moved` on another map. It does not go over to feeding a fire, cooking or finishing off a Kept by itself. */
+  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box or cooking, `looked` after a clue, `slept` after a night and `moved` on another map. It does not go over to feeding a fire, cooking or finishing off a Kept by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
@@ -180,6 +181,8 @@ export interface Player extends Body {
   cause: Cause | null;
   /** This survivor has been taken to the cells once, so the next defeat is the last. */
   captured: boolean;
+  /** They were carried off and have not been out since. Until then the Kept take them for caught, and no raid waits for them outside. */
+  held: boolean;
   /** They lie in the cell and have not got up yet, and this is what brought them down. The page that explains it all goes by it, also after the game was closed. */
   waking: Cause | null;
 }
@@ -333,9 +336,9 @@ export interface Attention {
   loud: { area: AreaId; x: number; y: number } | null;
   /**
    * The raid of this night, or null. They come at a tick, from a direction, and are this group once they are there. One that is `over` stays until dawn.
-   * `since` is the tick from which on its signs grow.
+   * `since` is the tick from which on its signs grow. `left` are those who are still after a player who slipped away from them into a cave.
    */
-  raid: { since: number; at: number; from: number; group: number; over: boolean } | null;
+  raid: { since: number; at: number; from: number; group: number; over: boolean; left?: KeptType[] } | null;
   /** Somebody has got to the base or come for the sleeper since the last turn. Whoever really came leaves their own signs, and nobody else's are added. */
   came: boolean;
 }
@@ -430,6 +433,16 @@ export interface Known {
   seen: string;
   /** In the order in which they were found. */
   found: PlaceId[];
+  /** What was looked at in the caves, in the same order. The journal goes by this (#32). */
+  clues: ClueId[];
+}
+
+/** What is different in a cave since somebody was there, besides what lies about in it and what stands on its map. */
+export interface CaveState {
+  /** The rooms that somebody has been in: one bit each, by the digit of the room in the plan. */
+  rooms: number;
+  /** What has been laid out there. From then on it is a thing like any other, wherever it is. */
+  laid: ItemId[];
 }
 
 /**
@@ -465,6 +478,8 @@ export interface GameState {
   arrows: Arrow[];
   structures: Structure[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
+  /** Those that somebody has been in. */
+  caves: Partial<Record<AreaId, CaveState>>;
   /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
   woken: number;
 }
@@ -554,4 +569,6 @@ export type SimEvent =
   /** They have their things back, but for so many stacks that did not fit. */
   | { type: 'packBack'; x: number; y: number; left: number }
   /** They have gone into a cave or come out of one. `left`: their pack is still in there. */
-  | { type: 'entered'; area: AreaId; left?: true };
+  | { type: 'entered'; area: AreaId; left?: true }
+  /** `first`: nobody had looked at this before. */
+  | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number };

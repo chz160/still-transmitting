@@ -1,4 +1,4 @@
-import { BOT, CARRY, JUNK } from '../data/bot.ts';
+import { BOT, CARRY, JUNK, OUTDONE } from '../data/bot.ts';
 import { ITEMS, WATER, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import { RECIPES, RECIPE_IDS, type RecipeId, type Station } from '../data/recipes.ts';
@@ -17,9 +17,12 @@ import { isBeast } from './view.ts';
 
 type Is = (t: Target) => boolean;
 
+/** Whether it has something that does all that this does, and better. */
+export const outdone = (m: Mind, item: ItemId): boolean => OUTDONE[item] !== undefined && m.have(OUTDONE[item]) > 0;
+
 /** Whether it would pick this up on the way. What it needs right now may take the last place in the bag, anything else must leave one free. */
 export function wants(m: Mind, item: ItemId): boolean {
-  if (!fits(m.view.me, item)) return false;
+  if (!fits(m.view.me, item) || outdone(m, item)) return false;
   const needs = m.needs(item);
   return m.have(item) < (CARRY[item] ?? (needs ? ITEMS[item].stack : ITEMS[item].kind === 'resource' ? 0 : 1)) && (needs || m.freeStacks > 1 || m.have(item) % ITEMS[item].stack > 0);
 }
@@ -35,7 +38,7 @@ function byTheWay(m: Mind, t: Target | null): boolean {
 export function spare(m: Mind): number | null {
   const { pack, weapon } = m.view.me;
   const smallest = (id: ItemId) => pack.reduce((best, s, i) => (s.item === id && (best < 0 || s.n < pack[best]!.n) ? i : best), -1);
-  const extra = pack.find(({ item }) => CARRY[item] && m.have(item) - pack[smallest(item)]!.n >= CARRY[item])?.item;
+  const extra = pack.find(({ item }) => item !== weapon && outdone(m, item))?.item ?? pack.find(({ item }) => CARRY[item] && m.have(item) - pack[smallest(item)]!.n >= CARRY[item])?.item;
   const junk = JUNK.filter((id) => id !== weapon && m.have(id) > 0);
   // If it has a use for all of it, then what it has not thought of for the longest time.
   const item = extra ?? junk.find((id) => !m.needs(id)) ?? junk.filter((id) => m.sinceNeeded(id) > 1).sort((a, b) => m.sinceNeeded(b) - m.sinceNeeded(a))[0];

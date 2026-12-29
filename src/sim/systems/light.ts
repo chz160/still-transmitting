@@ -2,11 +2,12 @@ import { ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
 import { SIGHT } from '../../data/cues.ts';
 import { CAVE_SIGHT, DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
 import { DT } from '../../data/tuning.ts';
+import { RAIN } from '../../data/weather.ts';
 import { has, secondsLeft } from '../pack.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
-import { RAIN } from '../../data/weather.ts';
+import { isOpen } from './caves.ts';
 import { darkness } from './time.ts';
 import { inTheRain } from './weather.ts';
 
@@ -95,9 +96,10 @@ export function sightRadius(sim: Sim): number {
   return sim.clearFor * ((own === 'bare' && sim.area.cave ? CAVE_SIGHT : LIGHTS[own].radius) / sim.clearFor) ** darkness(sim);
 }
 
-/** Whether there is light enough for the player to make out something at this point. Says nothing about what stands in between: see `sees`. */
+/** Whether there is light enough for the player to make out something at this point, in a room that is not black. Says nothing about what stands in between: see `sees`. */
 export function inSight(sim: Sim, x: number, y: number): boolean {
   const p = sim.state.player;
+  if (!isOpen(sim, x, y)) return false;
   const d = Math.hypot(x - p.x, y - p.y);
   // A fire shows from afar, but not through fog.
   if (sim.clearFor < DAY_SIGHT && d >= sim.clearFor) return false;

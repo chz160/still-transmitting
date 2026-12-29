@@ -1,6 +1,7 @@
 import { BOT, SCREEN } from '../data/bot.ts';
 import { TIME } from '../data/light.ts';
 import { NODES, type NodeKind } from '../data/nodes.ts';
+import type { PlaceId } from '../data/places.ts';
 import { HARVEST, TICK_RATE } from '../data/tuning.ts';
 import { Paths, type Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -32,6 +33,8 @@ export class Memory {
   readonly nodes = new Map<number, KnownNode>();
   /** Fresh water, by tile. */
   readonly fresh = new Set<number>();
+  /** The mouths of caves that it has seen. */
+  readonly mouths = new Map<PlaceId, Point>();
   /** Places that turned out to be no good, and until when. */
   private bad = new Map<string, number>();
   private last = -Infinity;
@@ -63,6 +66,7 @@ export class Memory {
     if (tick - this.last < BOT.look * TICK_RATE && tick >= this.last) return;
     this.last = tick;
     const r = Math.ceil(SCREEN.across + SCREEN.deep) * 0.75;
+    for (const { id, mouth } of a.places) if (mouth && !this.mouths.has(id) && visible(sim, mouth.x, mouth.y)) this.mouths.set(id, mouth);
     const bright = darkness(sim) === 0 && sim.clearFor > r * 1.5;
     for (let y = Math.max(0, Math.floor(p.y - r)); y <= Math.min(a.h - 1, p.y + r); y++) {
       for (let x = Math.max(0, Math.floor(p.x - r)); x <= Math.min(a.w - 1, p.x + r); x++) {

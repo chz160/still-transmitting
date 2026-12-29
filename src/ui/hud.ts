@@ -1,3 +1,4 @@
+import { CLUES } from '../data/clues.ts';
 import type { MarkLook } from '../data/cues.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
@@ -26,7 +27,7 @@ const MESSAGE_ROOM = 118;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look',
 };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
@@ -36,7 +37,7 @@ const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`
 const REFUSALS: Record<Obstacle, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
   tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', tooWet: 'Too wet: find a roof',
-  tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
+  growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
 };
 export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
@@ -338,6 +339,7 @@ export class Hud {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : 'You have your pack again');
       if (e.type === 'entered' && e.left) this.toast('Your pack is still in there');
+      if (e.type === 'looked') this.toast(CLUES[e.clue].about);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);

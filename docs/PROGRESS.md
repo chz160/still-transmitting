@@ -2,15 +2,15 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 3 (Attention) has begun. Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
-Milestone 2 (Survive) is built, and its playtest (#45) comes next.
+**Milestone:** 3 (Fear) is built, and its playtest is #46. Of milestone 4 (Island), weather (#27) and the Tidewell (#24) are there. Milestone 2 (Survive) is built too, with its playtest in #45.
+Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
 
 ## What works
 Milestone 2 is complete: one can live on the island, day and night. The automated player (#16) was its last part.
 
-- The island of the game (#23): five regions, 16 landmarks, four barred cave mouths, five landing points, and a map page in the bag that fills in
+- The island of the game (#23): five regions, 16 landmarks, four cave mouths, of which one is open, five landing points, and a map page in the bag that fills in
   as one walks. The small test island is only for tests now (`?map=test` in preview builds).
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
@@ -48,8 +48,11 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
   game is as before, and the copy is renewed on a pause once there is one again.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
-  to the light. That is the first place under the ground; "Under the ground" in `docs/ARCHITECTURE.md` says how to draw more. The second defeat is final and shows the page as before, until the legacy (#29).
+  to the light. The second defeat is final and shows the page as before, until the legacy (#29).
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
+- The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
+  without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
+  Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw the next cave (#25).
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -67,12 +70,12 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21) and weather (#27). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) and the Tidewell (#24). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 0 | 1 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 1 | 0.3 | 0 | 0.2 | 0 |
+| careful | 20 | 2 | 1 | 0 | 0 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 6 | 0 | 0 | 0.6 | 0 |
 | careless | 20 | 23 | 10 | 0.3 | 1.8 | 2.6 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
@@ -82,11 +85,16 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 4 | 0 | 0 | 1.2 | 9.6 |
-| wakeful | 10 | 3 | 2 | 0 | 1.4 | 0 |
-| careless | 8: one was taken alive after the cold, one after the Kept | 144 | 59 | 3.5 | 8.3 | 7.6 |
+| careful | 10 | 11 | 2 | 0 | 2.9 | 9.5 |
+| wakeful | 10 | 13 | 3 | 0 | 6.0 | 0 |
+| careless | 8: one was taken alive after the cold, one after the Kept | 149 | 56 | 4.1 | 8.5 | 7.4 |
 
-Both got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
+The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these 60 games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
+The careless one stays out of caves. All that the careful one loses in the first table it loses in there: one blow each in 3 of 20 games.
+Before #24 (raids and weather as now) the careful and the wakeful one lost 0 and 1 health to blows in three days, and 4 and 3 in ten. With the machete they put down more of the Kept than before (2.9 and 6.0 in ten days instead of 1.2 and 1.4)
+and take more blows from them. Whether the machete makes nights too bloody or too easy for people is for the balance (#40).
+
+Both that were taken got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
@@ -100,20 +108,24 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   A day without work takes 28 points off, and the bot fells few trees once it has built everything. Whether people are as quiet, and see too little of scouts, probes and raids, is for the playtest and the balance (#40).
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, all of them by being woken, and the wakeful one 30.
   All 20 lived and lost 5 and 19 health to blows on average in the five days, 50 at most. Their bases of about 45 pieces lost 6 and 10 each. Without #21 that was 6 and 11 pieces, and 9 and 23 health, which is no clear difference. The bot does not repair during an attack.
+  The same trial with the Tidewell, where both fetch the machete on the third day: 22 and 30 raids, all 20 lived, and they lost 12 and 25 health to blows, 46 at most. In the raids 2 and 4 pieces of each base fell.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
-  The careless one is charged about once in two days, and every second charge hits it. When the bot is charged, it jumps aside and hits back.
+  The careless one is charged about once in two days, and more than half of the charges hit it. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
 - By the second evening tools and supplies take 11 of the 14 places in its bag, which leaves little room for the parts of a bow. In that trial one of two bots
   never got one together in four days, because it did not think of leaving things in the box.
+- Machete and lantern take two more places, for good. So once it has them it leaves the spear and the torch behind (`OUTDONE` in `src/data/bot.ts`). Before it did, its bag was so full that it threw out and picked up the same wood for days and slept
+  beside a dead fire. People may feel the same squeeze: ask.
 - What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids on a base (#21) build on both.
-The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (#29) go on from it.
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 is built as well: attention (#18), sight (#19), sound (#20), raids on a base (#21) and the capture (#22), so its playtest (#46) is due too.
+Only #87 is still open there: models and shaders prepared behind the title page.
+The Tidewell is complete (#22, #24). The other caves (#25), the notes and the journal (#32) and the legacy (#29) go on from it.
 The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
 ## Known limits
@@ -136,6 +148,8 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 - Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Did the fog feel dangerous, or only grey? Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
 - Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
+- Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?
+- Did you ever hide in the cave from a raid? They are back 20 s after you come out: fair, or a trap?
 - The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?
 - Is half a day the right price? Did you mind coming back to a camp whose fire had gone out?
 - If a raid got you: what did you find at the base afterwards, and was that fair? Out of the cave, often at night: was there time to get your bearings before somebody came?

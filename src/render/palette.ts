@@ -1,7 +1,7 @@
 import { G } from '../sim/world/area.ts';
 
 /** Top colours per ground type: base and two accents. */
-export const GROUND: Record<number, { top: [number, number, number]; side: number }> = {
+export const GROUND: Record<number, { top: readonly number[]; side: number }> = {
   [G.deep]: { top: [0x1d3b44, 0x1b3740, 0x204049], side: 0x18323a },
   [G.shallow]: { top: [0x8a8a68, 0x7f8262, 0x959270], side: 0x6c6d52 },
   [G.sand]: { top: [0xc9b78a, 0xc1ad7f, 0xd3c296], side: 0xa08d63 },

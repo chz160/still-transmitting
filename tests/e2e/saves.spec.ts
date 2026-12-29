@@ -961,7 +961,7 @@ test.describe('the game on the island', () => {
     await button(page, 'New game').tap();
     await button(page, 'Start over').tap();
     expect(await area(page)).toBe('island');
-    expect(await page.evaluate(() => window.__game.sim.state.known)).toEqual({ region: null, seen: '', found: [] });
+    expect(await page.evaluate(() => window.__game.sim.state.known)).toEqual({ region: null, seen: '', found: [], clues: [] });
     await frames(page, 12);
     await hide(page);
     await page.goto('/?map=test');

@@ -78,12 +78,14 @@ export const TARGET = {
   steady: 0.12,
   /** During a raid the button waits for a damaged piece that the player looks at and that is this many metres out of reach, rather than turn to a tree beside them. */
   rescue: 1,
+  /** Unless what they look at goes through this much of a tree or a box that stands in the way, as a share of its width. */
+  squarely: 0.25,
   /** Nobody is asked to cook while someone who fights them is in sight and this near, in metres. */
   fight: 8,
 };
 
 /** The landmarks and cave mouths, in metres. */
-export const PLACE = { enterReach: 2.4, leaveReach: 1.6 };
+export const PLACE = { enterReach: 2.4, leaveReach: 1.6, /** The same for what there is to look at in a cave. */ lookReach: 1.6 };
 
 export const PICKUP = { autoRadius: 0.95, buttonRadius: 1.9, delay: 0.35 };
 

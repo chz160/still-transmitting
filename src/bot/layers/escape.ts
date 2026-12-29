@@ -1,13 +1,19 @@
 import { BOT } from '../../data/bot.ts';
+import { ITEMS } from '../../data/items.ts';
+import { TIME } from '../../data/light.ts';
 import { PLACE, PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import type { Point } from '../../sim/path.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
 import { unlit } from '../places.ts';
 import type { SeenKept } from '../view.ts';
+import { makeRoom } from '../work.ts';
 import type { Fight } from './fight.ts';
 
+type Go = (key: string, to: Point, near: number, why: string) => Act | null;
+
 /**
- * Out of a cell: breaks the door, looks for the pack, and leaves by the light of day, softly and with a berth around every guard that it has seen or heard.
+ * Under the ground. Out of a cell: breaks the door, looks for the pack, and leaves by the light of day, softly and with a berth around every guard that it has seen or heard.
+ * Whoever has walked in goes from room to room in the same way until they have what lies there, and then out again.
  * Under the ground it takes the place of all other layers, because a camp and everything that belongs to one is out of reach there.
  */
 export class Escape implements Layer {
@@ -15,6 +21,11 @@ export class Escape implements Layer {
   /** Where guards were last seen or heard. */
   private guards: (Point & { at: number })[] = [];
   private goal: Point | null = null;
+  /** The tick in which it came in here or woke here. */
+  private since = 0;
+  private inside = false;
+  /** What it has seen lying or standing there and means to go to, wherever it has got to since. */
+  private spotted = new Map<string, Point & { why: string }>();
 
   constructor(private fight: Fight) {}
 
@@ -22,10 +33,16 @@ export class Escape implements Layer {
     const { view: v, memory } = m;
     const { cave, spawn } = memory.area;
     if (!cave) {
+      // Whoever did not find everything has had enough of it for a day.
+      if (this.inside) memory.avoid('tidewell', TIME.day);
+      this.inside = false;
       this.guards = [];
+      this.spotted.clear();
       this.goal = null;
       return null;
     }
+    if (!this.inside) this.since = v.tick;
+    this.inside = true;
     this.listen(m);
     const dodge = this.fight.dodge(m);
     if (dodge) return dodge;
@@ -34,7 +51,7 @@ export class Escape implements Layer {
     // Nobody finds the bag with one of the blind right behind them, but steps are what it goes by. So away, and then not a sound.
     if (after) return this.shake(m, after);
     const quiet = { quiet: true, shun: this.guards };
-    const go = (key: string, to: Point, near: number, why: string): Act | null => {
+    const go: Go = (key, to, near, why) => {
       const move = m.legs.toward(key, to, near, quiet) ?? m.legs.toward(key, to, near, { quiet: true });
       return move && { why, move };
     };
@@ -45,8 +62,13 @@ export class Escape implements Layer {
       const act = go('pack', pack, 1, 'goes for its pack');
       if (act) return act;
     }
+    // The guards are blind, so there is no harm in a light.
+    if (!p.held && !m.have('lantern') && m.have('torch') && p.weapon !== 'torch') return { why: 'lights a torch', commands: [{ type: 'equip', item: 'torch' }] };
+    const spent = (v.tick - this.since) / TICK_RATE;
+    const find = p.held ? null : this.finds(m, go);
+    if (find) return find;
     // A door that is still whole is in the way of everything else.
-    const door = [...memory.standing()].find((n) => n.kind === 'cellDoor' && !memory.avoided(`door ${n.tile}`));
+    const door = !p.held ? undefined : [...memory.standing()].find((n) => n.kind === 'cellDoor' && !memory.avoided(`door ${n.tile}`));
     if (door && Math.hypot(door.x - p.x, door.y - p.y) < BOT.cell) {
       const act = go('door', door, 1, 'goes to the door');
       if (act) return act;
@@ -54,14 +76,41 @@ export class Escape implements Layer {
     }
     // The light can be seen from far off, over ground that it does not know yet.
     const out = memory.isKnown(spawn.x, spawn.y) && memory.route(p, spawn, 0) !== null;
-    // Whoever was taken with nothing on them looks everywhere before they give that up.
-    if (!p.pack.length || !out) {
+    // Whoever was taken with nothing on them looks around for it before they give that up.
+    if (!out || (p.held ? !p.pack.length && spent < BOT.misses : this.wants(m, spent))) {
       const act = this.search(m, go);
       if (act) return act;
     }
     // One press for each thing, so the thumb comes up between the bag and the way out.
     if (out && Math.hypot(spawn.x - p.x, spawn.y - p.y) < PLACE.leaveReach * 0.7) return { why: 'goes out', action: v.target?.verb === 'enter' && !m.held };
     return (out ? go('out', spawn, 0, 'goes to the light') : null) ?? { why: 'finds no way on' };
+  }
+
+  /** Whether there is a reason to stay for somebody who came by themselves. */
+  private wants(m: Mind, spent: number): boolean {
+    return spent < BOT.visit && m.view.me.hp > BOT.hurt && m.view.time < TIME.duskStarts && !(m.have('machete') && m.have('lantern'));
+  }
+
+  /** Goes for what is worth having or looking at, once it is in sight. */
+  private finds(m: Mind, go: Go): Act | null {
+    const { view: v, memory } = m;
+    for (const d of v.drops) if (ITEMS[d.item].required) this.spotted.set(`drop ${d.id}`, { x: d.x, y: d.y, why: `goes for the ${d.item}` });
+    for (const c of v.clues) this.spotted.set(`clue ${c.x},${c.y}`, { x: c.x, y: c.y, why: 'goes to have a look' });
+    const t = v.target;
+    if (t?.verb === 'pickup' && ITEMS[t.drop.item].required) return t.obstacle === 'bagFull' ? makeRoom(m) : m.press(t, `takes the ${t.drop.item}`);
+    if (t?.verb === 'look' && v.clues.some((c) => c.x === t.x && c.y === t.y)) return { why: 'looks at what stands there', action: !m.held };
+    const away = (at: Point) => Math.hypot(at.x - v.me.x, at.y - v.me.y);
+    for (const [key, at] of [...this.spotted].sort(([, a], [, b]) => away(a) - away(b))) {
+      // It has been there, and it is not there any more: taken, or looked at.
+      if (away(at) < 2 && ![...v.drops, ...v.clues].some((o) => o.x === at.x && o.y === at.y)) this.spotted.delete(key);
+      else if (!memory.avoided(key)) {
+        const act = go(key, at, key.startsWith('clue') ? 1 : 0, at.why);
+        if (act) return act;
+        // It may not know the way yet.
+        memory.avoid(key, BOT.fumbles);
+      }
+    }
+    return null;
   }
 
   private listen({ view: v }: Mind): void {
@@ -78,10 +127,11 @@ export class Escape implements Layer {
     return { why: far ? 'creeps out of its way' : 'runs from the guard', move: move ?? { x: ((p.x - k.x) / (k.d || 1)) * PLAYER.quietTilt, y: ((p.y - k.y) / (k.d || 1)) * PLAYER.quietTilt } };
   }
 
-  private search(m: Mind, go: (key: string, to: Point, near: number, why: string) => Act | null): Act | null {
+  private search(m: Mind, go: Go): Act | null {
     const { memory, view: { me } } = m;
     const name = (at: Point) => `see ${Math.floor(at.y) * memory.area.w + Math.floor(at.x)}`;
-    if (this.goal && Math.hypot(this.goal.x - me.x, this.goal.y - me.y) < 1.2) {
+    // Right there, because a room shows what is in it only to somebody who stands in its doorway.
+    if (this.goal && Math.hypot(this.goal.x - me.x, this.goal.y - me.y) < 0.4) {
       memory.avoid(name(this.goal), BOT.errand);
       this.goal = null;
     }
