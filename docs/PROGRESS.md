@@ -2,8 +2,8 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 3 (Fear) is built, and its playtest is #46. Of milestone 4 (Island), weather (#27) and the Tidewell (#24) are there. Milestone 2 (Survive) is built too, with its playtest in #45.
-Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
+**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive) and 3 (Fear) are built. Of 4 (Island), weather (#27) and the Tidewell (#24) are there, and of 7 (Release) the settings (#37).
+What is due is under "What comes next", and only there.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
 
@@ -64,7 +64,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   and the three volumes. They belong to the phone and outlive every game. Less shaking and flashing go by the phone's own setting for reduced motion until the player chooses. For the left hand everything
   changes sides, also the bars and the corner buttons, and Watchers keep clear of the buttons where they are now.
   One test opens every page and every state of the controls at 740x360 with a notch, for both hands and with the smallest and the largest buttons: targets, size of words, clipping, overlaps.
-  Another measures the contrast of all text as it is drawn, over white and over black. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
+  Another measures the contrast of all text as it is drawn, over white and over black. The Tidewell is in both: its mouth, a barred one, the dark, its name, what can be looked at, the door of the cell, a lost pack and key gear.
+  Play is also checked at 568x260, 568x320 and 640x300. Less shaking and less flashing hold in caves too: the star on key gear and the lamps are steady, rooms open slowly, and after a cave the day comes up in 2 s. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
@@ -128,10 +129,10 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 is built as well: attention (#18), sight (#19), sound (#20), raids on a base (#21) and the capture (#22), so its playtest (#46) is due too.
-Only #87 is still open there: models and shaders prepared behind the title page.
-The Tidewell is complete (#22, #24). The other caves (#25), the notes and the journal (#32) and the legacy (#29) go on from it.
-The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
+1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
+2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
+3. **Milestone 4 (Island):** the other three caves (#25), which go on from the Tidewell, two small gaps in raids (#111), and what gear and the remaining items do (#28). Then its playtest (#47).
+4. After that the legacy (#29, milestone 5) and the clues and the journal (#32, milestone 6). Both have what they need from the Tidewell.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -143,7 +144,7 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 - Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
 - Sound after a phone call, a locked screen or headphones that are pulled out has only been tried with a stand-in for the browser's audio, not on a phone.
 - Vibration has not been felt on any phone; the tests only see what the phone is told to do. iPhones cannot vibrate from a page, so there is no switch for it there.
-- The largest buttons are 125 % where the screen is at least 360 px high, and less on lower ones, where they would not fit. On a low screen the smallest are held at 48 px.
+- The largest buttons are 125 % where the screen is at least 360 px high, and less on lower ones and beside a notch on phones up to about 600 px wide, where they would not fit. On the smallest screens they are no larger than the normal ones, and the settings say so. No button is under 48 px.
 - With the largest buttons on a small phone a Watcher by day is clear of the controls a good half of the time, against about 70 % with the normal ones: there is hardly any room beside the player.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
 - The backup's pages have only been tried in Chromium with a keyboard that was thought of, not a real one.

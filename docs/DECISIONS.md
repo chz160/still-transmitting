@@ -481,7 +481,8 @@ Small choices made without asking. Newest last.
 ## Settings
 
 - **The left-handed layout is a true mirror image (#37).** Before, only the pad and the stick changed sides, and the bars stayed above the pad, where the largest buttons leave no room. Now the bars are always above the stick, and the two corner buttons above the pad.
-- **Three sizes of buttons: 85 %, 100 % and 125 %.** A free scale would mean layouts that nobody has looked at. The size stops growing where the pad would no longer fit under the corner buttons, and no button is ever under 48 px. The stick keeps its size, because it comes to where the thumb is.
+- **Three sizes of buttons: 85 %, 100 % and 125 %.** A free scale would mean layouts that nobody has looked at. The size stops growing where the pad would no longer fit under the corner buttons, and no button is ever under 48 px. On narrow phones it also stops where the name of a place would no longer fit between Dodge and the joystick.
+  Where the largest are not at least 5 % larger than the normal ones, the page says "This screen is too small for larger buttons": a choice that does nothing looks like a fault. The stick keeps its size, because it comes to where the thumb is.
 - **All settings are on one page with three tabs,** which looks the same from the title page and from the pause page, and opens on the tab where it was left. One long list would have to scroll, and on a small phone nobody would find the end of it.
 - **Settings are for the phone and not for the game,** each by itself: a damaged value costs only that one setting. Only what the player chose is kept, so that less shaking and less flashing go on following the phone's setting for reduced motion until then.
   Volumes and the smoother picture stay where they were kept before, so that nobody has to set them again.
@@ -489,12 +490,15 @@ Small choices made without asking. Newest last.
 - **Vibration is for few moments:** being hit, a blow or a charge that is coming (once when Dodge lights up, not again for 1.2 s), a piece that falls within 6 m, a raid that arrives, and the player's own strokes, hits and presses that do nothing. It no longer comes with crafting, harvesting, picking up, eating or a need that gets low,
   because then nobody would feel the ones that matter. On an iPhone there is no switch, but a line that says that it is not possible: a switch that does nothing looks like a fault.
 - **"Less flashing" replaces and does not only remove.** A hit: a white rim around the health bar for 1.5 s in place of the red screen, besides the sound, the bar and the mark. Close to defeat the red edge comes slowly. The beacon and the glow before a raid burn steadily. Fires, torches and lamps do not flicker.
-  A figure that is hit does not light up; its bar, the sound and what flies off say so. The ring at Dodge and the labels of the needs stand still at full strength. Waking takes 2 s in place of 0.8. The weather has no lightning; if it ever gets some, that has to ask `flashes.steady`.
+  A figure that is hit does not light up; its bar, the sound and what flies off say so. The ring at Dodge and the labels of the needs stand still at full strength. Waking takes 2 s in place of 0.8. An animal still jerks when it is hit, because that is no light. The weather has no lightning; if it ever gets some, that has to ask `flashes.steady`.
+- **"Less flashing" in caves (#24, #37):** the star on key gear stays instead of glinting, because it has to be found all the same. A room opens in 1.5 s in place of 0.5. After a cave the day comes up out of the dark in 2 s, like after sleep, and so it is on the way in; the game goes on meanwhile.
+- **A new game starts without the last one's red edge, mark on the health bar and messages.**
 - **"Less shaking" keeps the camera still, and takes no warning away.** Messages and marks appear without sliding.
 - **Nothing is told by colour alone.** What is off has a dashed border, the attack button a double ring, what is chosen a thick border or a line under it, a need that is low its name and "Low" on its bar, what is missing is underlined, a new thing in the bag has a folded corner, running shows as a white rim of the stick. A place where a piece cannot stand says why.
 - **Contrast is measured over white and over black,** with nothing of the world in between, because that is the worst that can lie behind. Every word on the picture has a backing or an outline of its own.
 - **On phones up to 620 px wide the weather sign takes the place of the day (#37).** Beside a notch there is no room for both and a message. The pause page says which day it is, and the bar still shows the hour.
   If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
+- **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
 
 ## Addresses
 
