@@ -274,30 +274,29 @@ describe('older versions', () => {
 
   it('from before the survivors make the player the first of them, with what the state tells of what they did', () => {
     for (const map of ['v10', 'v10.island']) {
-      const old = JSON.parse(readFileSync(`tests/fixtures/saves/${map}.json`, 'utf8')) as Saved;
-      const before = JSON.parse(old.text) as GameState;
-      const { state } = openSave(old, BUILD) as { state: GameState };
+      const before = json<GameState>(`${map}.json`);
+      const old = seal(before, 1, 'a', BUILD);
+      const state = opened(old);
       const { player: p } = state;
       expect(p).toMatchObject({ nth: 1, look: FIRST_LOOK, ashore: { tick: 0 }, pack: before.player.pack, hp: before.player.hp });
       expect(FIRST_NAMES).toContain(p.name.split(' ')[0]);
       // They came ashore where a game begins on that map.
       expect({ x: p.ashore.x, y: p.ashore.y }).toEqual(getArea(p.area).spawn);
-      expect(p.deeds).toMatchObject({ since: state.tick, clues: ['logbook'], caves: expect.arrayContaining(['tidewell', 'rootcellar']), opened: expect.arrayContaining(['island rootcellar']), beaten: 0 });
+      expect(p.deeds).toMatchObject({ since: state.tick, read: ['logbook'], caves: expect.arrayContaining(['tidewell', 'rootcellar']), opened: expect.arrayContaining(['island rootcellar']), beaten: 0 });
       expect(p.deeds.built).toBeGreaterThan(20);
       expect(state.fallen).toEqual([]);
 
       // Whoever had died for good in it finds the page about that, and somebody else goes on.
       const over = structuredClone(before);
       Object.assign(over.player, { defeated: true, captured: true, held: false, hp: 0, cause: 'thirst' });
-      const opened = openSave(forge(old, (s) => Object.assign(s, over)), BUILD);
-      if (!('state' in opened)) throw new Error(opened.problem);
-      const sim = new Sim(opened.state);
+      const sim = new Sim(opened(seal(over, 1, 'a', BUILD)));
+      const { structures } = structuredClone(sim.state);
       expect(isFinal(sim)).toBe(true);
       expect(endingOf(sim)).toMatchObject({ name: p.name, cause: 'thirst' });
       applyNow(sim, [{ type: 'next' }]);
       expect(sim.state.player).toMatchObject({ nth: 2, defeated: false, hp: 100 });
       expect(sim.state.fallen).toMatchObject([{ name: p.name, cause: 'thirst', carried: before.player.pack }]);
-      expect(sim.state.structures).toEqual(opened.state.structures);
+      expect(sim.state.structures).toEqual(structures);
     }
   });
 

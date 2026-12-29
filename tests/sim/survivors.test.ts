@@ -133,7 +133,7 @@ describe('the state', () => {
     next(sim);
     const { fallen, packs, tick } = sim.state;
     expect(fallen).toHaveLength(2);
-    expect(fallen[1]).toMatchObject({ nth: 2, name: 'Maren Quist', look: { cut: 'braid', clothes: 'wine' }, ashore: { tick: 1200 }, until: tick, cause: 'thirst', area: 'island', carried: pack, home: { area: 'island' }, deeds: { built: 9, clues: ['logbook'], taken: 2000 } });
+    expect(fallen[1]).toMatchObject({ nth: 2, name: 'Maren Quist', look: { cut: 'braid', clothes: 'wine' }, ashore: { tick: 1200 }, until: tick, cause: 'thirst', area: 'island', carried: pack, home: { area: 'island' }, deeds: { built: 9, read: ['logbook'], taken: 2000 } });
     expect(packs.find((k) => k.id === fallen[1]!.pack)).toMatchObject({ x: fallen[1]!.x, y: fallen[1]!.y, pack });
     // What the thief had in hand and the pack are two different things: a change of one does not reach the other.
     packs.find((k) => k.id === fallen[1]!.pack)!.pack[0]!.n = 99;
@@ -635,7 +635,7 @@ it('fits into the budget of a save with as many records as there can be', () => 
   const s = sim.state;
   for (let i = 0; i < REMEMBERED + 2; i++) {
     armed(sim);
-    s.player.deeds = { since: 9_999_999, beaten: 999, hunted: 999, built: 999, nights: 99, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: [...CAVE_IDS], clues: Object.values(CLUES_OF).flat(), opened: ['island rootcellar', 'island sump', 'rootcellar 0-6', 'rootcellar 4-5', 'sump 0-6'], taken: 9_999_999 };
+    s.player.deeds = { since: 9_999_999, beaten: 999, hunted: 999, built: 999, nights: 99, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: [...CAVE_IDS], read: Object.values(CLUES_OF).flat(), opened: ['island rootcellar', 'island sump', 'rootcellar 0-6', 'rootcellar 4-5', 'sump 0-6'], taken: 9_999_999 };
     die(sim);
     next(sim);
   }
@@ -643,4 +643,4 @@ it('fits into the budget of a save with as many records as there can be', () => 
   console.log(`${s.fallen.length} records: ${(size / 1024).toFixed(1)} KB, all of it ${(JSON.stringify(s).length / 1024).toFixed(1)} KB`);
   expect(size / REMEMBERED).toBeLessThan(2048);
 });
-const CLUES_OF = { all: ['marks', 'chart', 'logbook', 'seedJars', 'storeBook', 'sixCoats', 'rootSketch', 'pumpLog', 'waterMarks', 'wiringPlan', 'openRadio', 'nameRows', 'noteSheets', 'cutCoat', 'lastDiary'] as Player['deeds']['clues'] };
+const CLUES_OF = { all: ['marks', 'chart', 'logbook', 'seedJars', 'storeBook', 'sixCoats', 'rootSketch', 'pumpLog', 'waterMarks', 'wiringPlan', 'openRadio', 'nameRows', 'noteSheets', 'cutCoat', 'lastDiary'] as Player['deeds']['read'] };

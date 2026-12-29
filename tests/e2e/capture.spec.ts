@@ -121,8 +121,10 @@ test('a name that is still up does not come along: neither into the cell nor out
     const e = document.querySelector<HTMLElement>('.banner')!;
     return e.hidden ? '' : e.textContent;
   });
-  // The game begins with the name of the region, and the player falls while it is up.
+  // The game begins with who the player is, and then has the name of the region. The player falls while that is up.
   for (let i = 0; i < 20 && !(await name()); i++) await frames(page, 1);
+  expect(await name()).toContain('You are');
+  for (let i = 0; i < 40 && (await name()) !== 'Wreck Coast'; i++) await frames(page, 5);
   expect(await name()).toBe('Wreck Coast');
   await page.evaluate(() => {
     const { state } = window.__game.sim;
@@ -168,7 +170,7 @@ test('closing the browser at any moment on the way: it goes on from there', asyn
     await frames(page, 30);
     await expect(taken(page)).toBeVisible();
     await expect(page.getByText('You collapsed from thirst')).toBeVisible();
-    await expect(page.getByText('Fall again, and it is over')).toBeVisible();
+    await expect(page.getByText('Fall again, and you will not wake')).toBeVisible();
     expect(await dark(page)).toBe(1);
     expect(await page.evaluate(() => window.__game.sim.state.tick)).toBe(tick);
   }

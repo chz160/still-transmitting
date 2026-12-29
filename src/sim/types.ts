@@ -162,7 +162,7 @@ export interface Deeds {
   /** In the order in which they first came there or did it. An opened barrier has the name of its map and its own. */
   regions: Region[];
   caves: CaveId[];
-  clues: ClueId[];
+  read: ClueId[];
   opened: string[];
   /** The tick in which they woke in the cell, or by which they had, if that was before these were counted. Null for never. */
   taken: number | null;

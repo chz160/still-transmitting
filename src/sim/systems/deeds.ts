@@ -29,7 +29,7 @@ export function stepDeeds(sim: Sim): void {
         break;
       case 'looked':
         // Also what somebody else had seen before: this one has now seen it too.
-        once(deeds.clues, e.clue);
+        once(deeds.read, e.clue);
         break;
       case 'nodeGone': {
         const { area } = sim;

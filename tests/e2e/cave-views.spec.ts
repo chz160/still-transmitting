@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { G } from '../../src/sim/world/area.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { MANY_LOOKS } from '../helpers/looks.ts';
 import { CAVE_IDS, goInto } from '../helpers/underground.ts';
 
 /** Every cave from all four sides: whether the camera shows who is there and what is to be found, and what the pictures cost. Each in parts, because a slow machine takes its time over that. */
@@ -23,7 +24,7 @@ for (const id of CAVE_IDS) {
       await countGl(page, true);
       await holdFrames(page);
       await goInto(page, id);
-      const { views, places, calls, triangles } = await page.evaluate(([id, part, parts, wall]) => {
+      const { views, places, calls, triangles } = await page.evaluate(([id, part, parts, wall, looks]) => {
         const g = window.__game;
         const { sim, engine } = g;
         const { area, state } = sim;
@@ -60,7 +61,10 @@ for (const id of CAVE_IDS) {
         }
         const each = Math.max(1, spots.length / 170);
         const mine = Array.from({ length: Math.floor(spots.length / each) }, (_, i) => spots[Math.floor(i * each)]!).filter((_, i) => i % parts === part);
+        const { become } = engine as unknown as { become(look: object): void };
         for (const { x, y } of mine) {
+          // Somebody else in every place, so that the check is about all who may come.
+          become.call(engine, looks[(out.places + part) % looks.length]!);
           Object.assign(p, { x: x + 0.5, y: y + 0.5, prevX: x + 0.5, prevY: y + 0.5 });
           out.places++;
           for (let turn = 0; turn < 4; turn++) {
@@ -72,11 +76,11 @@ for (const id of CAVE_IDS) {
             cut.set = () => set.call(cut, 0, 0, 1e6, 0);
             const shut = coat();
             cut.set = set;
-            out.views.push({ at: `${x},${y} turn ${turn}`, open, shut });
+            out.views.push({ at: `${x},${y} turn ${turn}, survivor ${(out.places - 1 + part) % looks.length}`, open, shut });
           }
         }
         return out;
-      }, [id, part, PARTS, G.wall] as const);
+      }, [id, part, PARTS, G.wall, MANY_LOOKS] as const);
       const hidden = views.filter((v) => v.open < COAT).map((v) => `${v.at}: ${v.open}`);
       const opened = views.filter((v) => v.shut < v.open * 0.8);
       console.log(`${id}: ${views.length} views from ${places} places, ${calls} draw calls and ${triangles} triangles at most. Walls would cover more than a fifth of the player in ${opened.length} of them, and leave ${Math.min(...views.map((v) => v.shut))} pixels in the worst`);

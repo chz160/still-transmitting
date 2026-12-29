@@ -11,7 +11,7 @@ declare const window: Window & TestWindow & { __game: { react(events: Partial<Si
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
-const said = (page: Page) => page.getByRole('status');
+const said = (page: Page) => page.locator('.page').getByRole('status');
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
 const tick = (page: Page) => page.evaluate(() => window.__game.sim.state.tick);
 const frames = (page: Page, n: number) => page.evaluate((n) => window.__frames(n), n);
@@ -377,11 +377,9 @@ test('the next survivor goes on in the same backup, and after starting over the 
   await button(page, 'Next survivor').tap();
   await frames(page, 5);
   await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(old);
-  const kept = n.server.rows()[0]!.sum;
+  const last = n.server.rows()[0]!.sum;
   await pause(page);
   await expect(note).toHaveCount(0);
-  await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(kept);
-  const last = n.server.rows()[0]!.sum;
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));

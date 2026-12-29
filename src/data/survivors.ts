@@ -31,7 +31,7 @@ export const FLOTILLA = 0xf07a2e;
 export const SKINS: Record<SkinId, number> = { porcelain: 0xf0c9ac, fair: 0xe3b08c, tan: 0xd9a27c, olive: 0xb98458, brown: 0x8f5f3e, umber: 0x5f3d2a };
 export const HAIRS: Record<HairId, number> = { black: 0x1f1d20, dark: 0x4a2f22, auburn: 0x6e3426, copper: 0xa0552c, straw: 0xd9bd78, grey: 0xb9bcbd };
 export const BUILDS: Record<BuildId, { scale: number; bulk: number }> = {
-  middle: { scale: 1, bulk: 0 }, slight: { scale: 0.93, bulk: 0 }, broad: { scale: 0.99, bulk: 1 }, tall: { scale: 1.08, bulk: 0 },
+  middle: { scale: 1, bulk: 0 }, slight: { scale: 0.95, bulk: 0 }, broad: { scale: 0.99, bulk: 1 }, tall: { scale: 1.08, bulk: 0 },
 };
 /** What sailors, divers and people in the field wear. Far enough apart to be told apart by the sleeves and legs alone. */
 export const CLOTHES: Record<ClothesId, { coat: number; trim: number; legs: number; boots: number }> = {

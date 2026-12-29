@@ -30,7 +30,7 @@ export function lookFor(seed: number, nth: number, last: Look): Look {
   return { skin: draw('skin'), hair: draw('hair'), cut: draw('cut'), build: draw('build'), clothes: draw('clothes'), orange: draw('orange'), own: draw('own') };
 }
 
-export const noDeeds = (since: number): Deeds => ({ since, beaten: 0, hunted: 0, built: 0, nights: 0, regions: [], caves: [], clues: [], opened: [], taken: null });
+export const noDeeds = (since: number): Deeds => ({ since, beaten: 0, hunted: 0, built: 0, nights: 0, regions: [], caves: [], read: [], opened: [], taken: null });
 
 /**
  * Somebody who has just come ashore, well and with nothing. The whole of `Player` is written out here, so whatever is added to it begins anew with every survivor. What is to outlast

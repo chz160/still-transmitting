@@ -197,7 +197,8 @@ export class Hud {
     this.showOpenings(sim, target);
     // A quick pulse on a hit, or a mark on the bar instead, and a steady edge when close to defeat.
     const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
-    const edge = p.hp < 30 ? 0.5 : draining ? 0.35 : 0;
+    // It goes while the picture gets dark at the end, and not from one moment to the next with the page that follows.
+    const edge = p.defeated ? 0 : p.hp < 30 ? 0.5 : draining ? 0.35 : 0;
     if (flashes.steady) this.hurtLevel += Math.max(-dt * SLOWLY, Math.min(dt * SLOWLY, edge - this.hurtLevel));
     else this.hurtLevel = Math.max(edge, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);

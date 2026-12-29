@@ -135,13 +135,13 @@
      "caves": [
       "#8"
      ],
-     "clues": [
-      "#9"
-     ],
      "hunted": "number",
      "nights": "number",
      "opened": [
       "string"
+     ],
+     "read": [
+      "#9"
      ],
      "regions": [
       "#7"
@@ -406,13 +406,13 @@
     "caves": [
      "#8"
     ],
-    "clues": [
-     "#9"
-    ],
     "hunted": "number",
     "nights": "number",
     "opened": [
      "string"
+    ],
+    "read": [
+     "#9"
     ],
     "regions": [
      "#7"

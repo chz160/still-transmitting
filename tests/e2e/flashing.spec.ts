@@ -66,6 +66,7 @@ const MOMENTS: (Screen & { seconds: number; then?: string; flashes: string[] })[
   } },
   { name: 'getting up after a night', seconds: 6, then: '[data-act=up]', flashes: ['layer night, gone at once'], open: (s) => s.on({ type: 'woke', by: 'dawn', x: 0, y: 0, night: {} }) },
   { name: 'getting up in the cell', seconds: 6, then: '[data-act=up]', flashes: ['layer night, gone at once'], open: (s) => s.g.wakeInCell('hunger') },
+  { name: 'the end of a survivor, and the landing of the next', seconds: 8, then: '[data-act=next]', flashes: ['layer night, gone at once'], open: (s) => (Object.assign(s.g.sim.state.player, { defeated: true, captured: true, hp: 0, cause: 'kept' }), s.on({ type: 'defeat' })) },
 ];
 declare const NIGHT_AT: number;
 

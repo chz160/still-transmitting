@@ -40,8 +40,9 @@ export interface Ending {
 /** What there is to say about the one who has just died. Changes nothing. */
 export function endingOf(sim: Sim): Ending {
   const { area } = sim;
-  const { player: p, tick } = sim.state;
-  const at = p.pack.length ? remainsAt(sim, nextLanding(sim)) : null;
+  const { player: p, packs, tick } = sim.state;
+  // Somebody who fell between the cell and the heap with their things has nothing on them, but it is all still there.
+  const at = p.pack.length ? remainsAt(sim, nextLanding(sim)) : (area.cave && packs.find((k) => k.area === area.id)) ?? null;
   return { name: p.name, days: (tick - p.ashore.tick) / (TIME.day * TICK_RATE), cause: p.cause ?? 'kept', bag: at && (area.cave?.id ?? regionAt(area, at.x, at.y)) };
 }
 

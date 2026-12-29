@@ -62,7 +62,7 @@ function grow(v: Vox, amount: number, seed: number): void {
   }
 }
 
-/** The small thing that somebody has kept. `tw` and `td` are how wide and deep the body is. */
+/** The small thing that somebody has kept. It covers as little as it can of the orange, which is what shows where they are. `tw` and `td` are how wide and deep the body is. */
 function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' | 'body', tw = 0, td = 0): void {
   if (part === 'head') {
     if (what === 'goggles') v.box(1, 6, 1, 8, 1, 7, 0x24262b).box(2, 6, 8, 2, 2, 1, color).box(6, 6, 8, 2, 2, 1, color).box(4, 6, 8, 2, 1, 1, 0x24262b);
@@ -71,15 +71,16 @@ function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' 
   }
   switch (what) {
     case 'scarf':
-      v.box(2, 9, 1, tw, 2, td + 2, color).box(3, 5, td + 3, 2, 5, 1, color).box(3, 5, td + 3, 2, 1, 1, shade(color, -0.25));
+      // Close round the neck, with one end in front.
+      v.box(3, 9, 2, tw - 2, 2, td, color).box(3, 6, td + 3, 1, 4, 1, color).box(3, 6, td + 3, 1, 1, 1, shade(color, -0.25));
       break;
     case 'ropeCoil':
-      // From one shoulder to the other hip, where the coil hangs. Clear of the orange but for the width of the rope.
-      for (let i = 0; i < 9; i++) for (const z of [td + 3, 0]) v.set(2 + Math.round((i * (tw - 1)) / 8), 1 + i, z, color);
-      v.box(0, 0, 1, 1, 5, 5, color).box(0, 1, 2, 1, 3, 3, shade(color, -0.35));
+      // From one shoulder to the other hip, where the coil hangs.
+      for (let i = 1; i < 9; i++) v.set(2 + Math.round((i * (tw - 1)) / 8), 1 + i, td + 3, color);
+      v.box(0, 0, 2, 1, 4, 4, color).box(0, 1, 3, 1, 2, 2, shade(color, -0.35));
       break;
     case 'binoculars':
-      v.box(1 + tw / 2 - 1, 4, td + 3, 4, 2, 1, color).box(3, 9, 1, 1, 1, td + 2, color).box(tw, 9, 1, 1, 1, td + 2, color).set(3, 7, td + 3, color).set(tw, 7, td + 3, color);
+      v.box(1 + tw / 2 - 1, 4, td + 3, 4, 2, 1, color).box(3, 9, 2, 1, 1, td, color).box(tw, 9, 2, 1, 1, td, color).set(3, 7, td + 3, color).set(tw, 7, td + 3, color);
       break;
   }
 }

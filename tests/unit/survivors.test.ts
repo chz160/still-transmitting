@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIRST_LOOK, FIRST_NAMES, LAST_NAMES, LOOKS, NEVER_TWICE, REMEMBERED, type Look } from '../../src/data/survivors.ts';
 import { outfitFor, personGeometry } from '../../src/render/models/people.ts';
 import { lookFor, nameFor } from '../../src/sim/person.ts';
+import { draw, unlike } from '../helpers/likeness.ts';
 
 const PARTS = Object.keys(LOOKS) as (keyof Look)[];
 const drawn = (look: Look): string => {
@@ -40,6 +41,51 @@ describe('the look of a survivor', () => {
     }
     for (const part of PARTS) expect([...met.get(part)!].sort(), part).toEqual([...LOOKS[part]].sort());
     expect(all.size).toBeGreaterThan(1500);
+  });
+});
+
+describe('the picture of a survivor, as large as on a phone', () => {
+  const TURNS = [0, 1, 2, 3];
+  const first = TURNS.map((t) => draw(FIRST_LOOK, t));
+  const sixty = (h: number) => h > 55 && h < 85;
+
+  it('is about sixty pixels high here, as on a phone, or this would be about something else', () => {
+    const rows = Array.from({ length: 80 }, (_, y) => first[0]!.rgb.slice(y * 240, (y + 1) * 240).some((n) => n >= 0));
+    expect(rows.filter(Boolean).length).toSatisfy(sixty);
+  });
+
+  it('shows the orange of the flotilla from every side, in every look, about as much as that of the first', () => {
+    let least = { part: Infinity, who: '' };
+    // The orange goes by the shape alone, so the colours of all the rest stay as they are. The smallest in a vest show the least of it.
+    for (const cut of LOOKS.cut) for (const own of LOOKS.own) for (const orange of LOOKS.orange) {
+      for (const t of orange === 'vest' ? TURNS : [1]) {
+        const look: Look = { ...FIRST_LOOK, build: 'slight', cut, own, orange };
+        const part = draw(look, t).orange / first[t]!.orange;
+        if (part < least.part) least = { part, who: `${cut}, ${own}, ${orange}, turn ${t}` };
+        if (orange !== 'vest') expect(part, `${cut} ${own} ${orange}`).toBeGreaterThan(1);
+      }
+    }
+    console.log(`least orange: ${(least.part * 100).toFixed(0)} % of that of the first (${least.who})`);
+    expect(least.part).toBeGreaterThan(0.65);
+    for (const build of LOOKS.build) expect(draw({ ...FIRST_LOOK, build }, 1).orange).toBeGreaterThanOrEqual(draw({ ...FIRST_LOOK, build: 'slight' }, 1).orange);
+  });
+
+  it('is plainly another one than that of the survivor before, from every side', () => {
+    const all: number[] = [];
+    for (let seed = 0; seed < 25; seed++) {
+      let last = FIRST_LOOK;
+      for (let nth = 2; nth < 7; nth++) {
+        const look = lookFor(seed, nth, last);
+        for (const t of [0, 1]) all.push(unlike(draw(last, t), draw(look, t)));
+        last = look;
+      }
+    }
+    all.sort((a, b) => a - b);
+    console.log(`two in a row: at least ${(all[0]! * 100).toFixed(0)} % of the figure is of another colour or shape, ${(all[all.length >> 1]! * 100).toFixed(0)} % in the middle of ${all.length}`);
+    expect(all[0]).toBeGreaterThan(0.33);
+    // What the measure says about two who are hard to tell apart.
+    expect(unlike(first[0]!, draw(FIRST_LOOK, 0))).toBe(0);
+    expect(unlike(first[0]!, draw({ ...FIRST_LOOK, skin: 'fair', cut: 'beard' }, 0))).toBeLessThan(0.1);
   });
 });
 

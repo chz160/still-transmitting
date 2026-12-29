@@ -89,7 +89,7 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     p.ashore = p.area === 'test' ? { tick: 0, x: 28.5, y: 44.5 } : { tick: 0, x: 106.5, y: 176.5 };
     p.deeds = {
       since: s.tick, beaten: 0, hunted: 0, built: s.structures.filter((o: OldState) => o.done).length, nights: 0, regions: s.known.region ? [s.known.region] : [],
-      caves: Object.keys(s.caves), clues: [...s.known.clues],
+      caves: Object.keys(s.caves), read: [...s.known.clues],
       opened: Object.entries(s.nodes).flatMap(([area, map]: OldState) => Object.values(map).flatMap((c: OldState) => (c.cleared ? [`${area} ${c.cleared}`] : []))),
       taken: p.captured ? s.tick : null,
     };
