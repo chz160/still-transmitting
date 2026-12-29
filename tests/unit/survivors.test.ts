@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { defeatPage } from '../../src/ui/pages.ts';
 import { FIRST_LOOK, FIRST_NAMES, LAST_NAMES, LOOKS, NEVER_TWICE, REMEMBERED, type Look } from '../../src/data/survivors.ts';
-import { outfitFor, personGeometry } from '../../src/render/models/people.ts';
+import { B, outfitFor, personGeometry } from '../../src/render/models/people.ts';
 import { lookFor, nameFor } from '../../src/sim/person.ts';
 import { draw, unlike } from '../helpers/likeness.ts';
 
@@ -22,6 +23,20 @@ describe('the look of a survivor', () => {
     expect(some.size).toBe(LOOKS.cut.length * LOOKS.orange.length * 4);
     expect(some.size).toBeGreaterThan(50);
     for (const part of PARTS) expect(new Set(LOOKS[part].map((o) => drawn({ ...FIRST_LOOK, [part]: o }))).size, part).toBe(LOOKS[part].length);
+  });
+
+  it('has the band of the earmuffs close to the head, on every kind of hair', () => {
+    const top = (look: Look) => {
+      const g = personGeometry(outfitFor(look));
+      const p = g.getAttribute('position').array as Float32Array;
+      const head = Array.from(g.getAttribute('skinIndex').array).flatMap((b, i) => (i % 4 === 0 && b === B.head ? [p[(i / 4) * 3 + 1]!] : []));
+      g.dispose();
+      return Math.max(...head);
+    };
+    for (const cut of LOOKS.cut) {
+      const higher = top({ ...FIRST_LOOK, cut, own: 'earmuffs' }) - top({ ...FIRST_LOOK, cut });
+      expect(higher, cut).toBeLessThan(1.01 / 12);
+    }
   });
 
   it('is never like that of the one before, in none of the parts that can be told on a phone, and all that there is turns up', () => {
@@ -86,6 +101,16 @@ describe('the picture of a survivor, as large as on a phone', () => {
     // What the measure says about two who are hard to tell apart.
     expect(unlike(first[0]!, draw(FIRST_LOOK, 0))).toBe(0);
     expect(unlike(first[0]!, draw({ ...FIRST_LOOK, skin: 'fair', cut: 'beard' }, 0))).toBeLessThan(0.1);
+  });
+});
+
+describe('the page about the end', () => {
+  const said = (bags: Parameters<typeof defeatPage>[0]['bags']) => defeatPage({ name: 'Maren Quist', days: 3.2, cause: 'boar', bags }).replace(/<[^>]*>/g, ' ');
+  it('names every place where something lies, and says nothing about a bag if there is none', () => {
+    expect(said([])).not.toMatch(/bag|carried|lies/);
+    expect(said(['coast'])).toContain('The bag still lies on the Wreck Coast, for whoever comes next.');
+    expect(said(['tidewell'])).toContain('The bag still lies in the Tidewell, for whoever comes next.');
+    expect(said(['ridge', 'tidewell'])).toContain('What was carried still lies on Cinder Ridge and in the Tidewell, for whoever comes next.');
   });
 });
 

@@ -170,13 +170,14 @@ const ENDS: Record<Cause, string> = {
 const inCave = (id: CaveId) => `in ${PLACES[id].name.replace('The', 'the')}`;
 
 /** The end of somebody with whom the player may have spent hours, so it says who that was before anything else, and gives no advice. Somebody else goes on from here. */
-export function defeatPage({ name, days, cause, bag }: Ending): string {
+export function defeatPage({ name, days, cause, bags }: Ending): string {
+  const where = bags.map((bag) => (bag in REGIONS ? REGIONS[bag as Region].where : inCave(bag as CaveId))).join(' and ');
   const lived = days < 1 ? 'less than a day' : days < 2 ? 'one day' : `${Math.floor(days)} days`;
   return `
   <section class="page veil ended">
     <h2>${name}</h2>
     <p>Lived ${lived} on the island. ${ENDS[cause]}</p>
-    ${bag ? `<p class="dim">The bag still lies ${bag in REGIONS ? REGIONS[bag as Region].where : inCave(bag as CaveId)}, for whoever comes next.</p>` : ''}
+    ${where && `<p class="dim">${bags.length > 1 ? 'What was carried' : 'The bag'} still lies ${where}, for whoever comes next.</p>`}
     <div class="row"><button class="go" data-act="next">Next survivor</button><button class="go quiet" data-act="title">To the title</button></div>
   </section>`;
 }

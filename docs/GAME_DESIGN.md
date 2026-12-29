@@ -228,7 +228,7 @@ There is one for every captive who gets out. Others have one again only when the
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
    - Closing the game on the page that tells of all this brings the page back.
-2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. Nothing moves until the player goes on, and closing the game brings the card back.
+2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. If the pack was never fetched from the cell, that place is named as well. Nothing moves until the player goes on, and closing the game brings the card back.
    One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
 3. **New survivor** with a generated name and look lands in a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).

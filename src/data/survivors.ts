@@ -89,5 +89,5 @@ export const ASHORE = {
   tells: 2,
 } as const;
 
-/** So many of those who came before are remembered, with all that they carried. A record is about a kilobyte at most. */
+/** So many of those who came before are remembered, with all that they carried. A record is a kilobyte and a half at most. */
 export const REMEMBERED = 12;

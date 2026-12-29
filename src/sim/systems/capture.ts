@@ -4,7 +4,7 @@ import { TIME } from '../../data/light.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
 import { has, packSize, stow } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { Input, LostPack } from '../types.ts';
+import type { Input, LostPack, Stack } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { passNight } from './animals.ts';
 import { passTime, turnStage } from './attention.ts';
@@ -53,7 +53,7 @@ function takeAway(sim: Sim): void {
   s.blowAt = 0;
   passNight(sim);
 
-  if (p.pack.length) throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick });
+  p.lost = p.pack.length ? { carried: p.pack.map((o) => ({ ...o })), pack: throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick }).id } : null;
   for (const tile of doors) delete s.nodes[cell.id]?.[tile];
   sim.paths.changed(cell.id);
   Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, soaked: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true, held: true, waking: cause });
@@ -91,16 +91,39 @@ export const roomFor = (sim: Sim, lost: LostPack): boolean => {
   return lost.pack.some((o) => stow(bag, o.item, o.n, o.wear) < o.n);
 };
 
+/** One of these is the same as the other, however many of them there are. */
+export const alike = (a: Stack, b: Stack): boolean => a.item === b.item && a.wear === b.wear;
+
+/** Strikes out what they have fetched of their own. In a heap that they share with others the first of a kind is theirs. */
+function fetched(sim: Sim, from: LostPack, what: Stack, n: number): void {
+  const p = sim.state.player;
+  if (p.lost?.pack !== from.id) return;
+  for (const o of p.lost.carried) {
+    if (!alike(o, what)) continue;
+    const some = Math.min(o.n, n);
+    o.n -= some;
+    n -= some;
+  }
+  p.lost.carried = p.lost.carried.filter((o) => o.n > 0);
+  if (!p.lost.carried.length) p.lost = null;
+}
+
 /** Takes back as much as fits, all at once, and what was in the hand is in the hand again. */
 export function takeBack(sim: Sim, lost: LostPack): void {
   const p = sim.state.player;
   // As it was, unless two heaps have become one that is more than a bag holds.
-  if (!p.pack.length && lost.pack.length <= packSize(lost)) p.pack = lost.pack.splice(0);
-  else {
+  if (!p.pack.length && lost.pack.length <= packSize(lost)) {
+    p.pack = lost.pack.splice(0);
+    for (const o of p.pack) fetched(sim, lost, o, o.n);
+  } else {
     // A satchel first, because it brings its own room, and then what must not be lost.
     const worth = (o: LostPack['pack'][number]) => (o.item === 'satchel' ? 0 : ITEMS[o.item].required ? 1 : 2);
     lost.pack.sort((a, b) => worth(a) - worth(b));
-    for (const o of lost.pack) o.n = stow(p, o.item, o.n, o.wear);
+    for (const o of lost.pack) {
+      const rest = stow(p, o.item, o.n, o.wear);
+      fetched(sim, lost, o, o.n - rest);
+      o.n = rest;
+    }
     lost.pack = lost.pack.filter((o) => o.n > 0);
   }
   if (!p.weapon && lost.weapon && has(p.pack, lost.weapon)) p.weapon = lost.weapon;

@@ -75,10 +75,10 @@ export function remainsAt(sim: Sim, landing: Point): Point {
 /** It lies where the cave has had it from the beginning. What closes the way to it there is meant to be opened, and what that takes is looked after like everything else. */
 const atSource = (a: Area, d: Drop): boolean => a.cave?.gear.some((g) => g.item === d.item && Math.hypot(g.x - d.x, g.y - d.y) < 0.1) ?? false;
 
-/** Brings every heap, and every loose thing that is needed to finish, to where the next one can get at it. */
+/** Brings every heap, the place of everybody who is remembered, and every loose thing that is needed to finish to where the next one can get at it. */
 export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
   const s = sim.state;
-  for (const id of new Set<AreaId>([landArea, ...s.packs.map((k) => k.area), ...s.drops.map((d) => d.area)])) {
+  for (const id of new Set<AreaId>([landArea, ...s.packs.map((k) => k.area), ...s.fallen.map((o) => o.area), ...s.drops.map((d) => d.area)])) {
     const a = getArea(id);
     // Another open map than the one that they come ashore on is not theirs to get to.
     if (!a.cave && id !== landArea) continue;
@@ -87,7 +87,8 @@ export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
       for (let y = Math.floor(at.y) - 1; y <= at.y + 1; y++) for (let x = Math.floor(at.x) - 1; x <= at.x + 1; x++) if (reach[y * a.w + x]) return true;
       return false;
     };
-    for (const k of s.packs.filter((o) => o.area === id)) if (!reach[Math.floor(k.y) * a.w + Math.floor(k.x)]) Object.assign(k, restingPlace(sim, a, reach, k));
+    // Remains and the heap beside them begin at the same place, so they come to the same place.
+    for (const k of [...s.packs, ...s.fallen].filter((o) => o.area === id)) if (!reach[Math.floor(k.y) * a.w + Math.floor(k.x)]) Object.assign(k, restingPlace(sim, a, reach, k));
     for (const d of s.drops.filter((o) => o.area === id && ITEMS[o.item].required && !atSource(a, o))) {
       // Spores close a mouth for ever, but not to one whose things are in there (`leftInside`). A loose thing has to be a heap for that.
       const shut = a.cave && PLACES[id as PlaceId].cave === 'spores';

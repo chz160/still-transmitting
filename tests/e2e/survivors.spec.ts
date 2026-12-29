@@ -104,6 +104,9 @@ test('closing the game at any moment between the last blow and the landing neith
   await expect(button(page, 'Next survivor')).toBeHidden();
   await frames(page, 5);
   expect(await who(page)).toMatchObject({ nth: 1, defeated: true });
+  // The dark belonged to the page. Behind the title is the island, as always.
+  await frames(page, 40);
+  expect(await page.locator('.night').evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
   await button(page, 'Play').tap();
   await expect(page.getByRole('heading', { name: first.name })).toBeVisible();
   await button(page, 'To the title').tap();

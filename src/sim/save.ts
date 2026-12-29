@@ -94,6 +94,9 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
       taken: p.captured ? s.tick : null,
     };
     s.fallen = [];
+    // Nobody but the player can have lost anything yet. What is still there of it is theirs.
+    const heap = p.captured && s.packs.find((k: OldState) => k.area === 'tidewell');
+    p.lost = heap ? { pack: heap.id, carried: heap.pack.map((o: OldState) => ({ ...o })) } : null;
   },
 };
 
@@ -197,7 +200,7 @@ export function migrate(state: GameState): void {
 /** Whether everything that the state names exists here. Items and the like may be added without a new version. */
 function isKnown(s: GameState): boolean {
   const p = s.player;
-  const items = [...p.pack, ...s.drops, ...[...s.packs.map((o) => o.pack), ...s.fallen.map((o) => o.carried)].flat(), ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
+  const items = [...p.pack, ...s.drops, ...[...s.packs.map((o) => o.pack), ...[p.lost ?? [], ...s.fallen.map((o) => o.bags)].flat().map((o) => o.carried)].flat(), ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
   return (
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&

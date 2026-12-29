@@ -752,10 +752,15 @@ class Game {
       // The world stands still for the last fall, so there is no other clock than that of the page.
       const closing = this.falling !== null ? 1 - this.falling / FALL_TIME : defeated && !captured ? Math.min(1, sinceHurt / FALL_TIME) : act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : null;
       // Eyes that are still half shut go on from there. To begin at the light again would be a flash.
-      this.shade = closing === null ? Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME)) : Math.max(this.shade, closing);
-    }
+      if (closing !== null) this.shade = Math.max(this.shade, closing);
+      else this.openEyes(dt);
+    } else if (this.mode === 'title') this.openEyes(dt);
     const now = this.shade.toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
+  }
+
+  private openEyes(dt: number): void {
+    this.shade = Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME));
   }
 
   /** Counted in play time, so that pausing or turning the phone during the fall cannot lose or double the page. */

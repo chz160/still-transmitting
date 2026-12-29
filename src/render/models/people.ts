@@ -66,7 +66,14 @@ function grow(v: Vox, amount: number, seed: number): void {
 function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' | 'body', tw = 0, td = 0): void {
   if (part === 'head') {
     if (what === 'goggles') v.box(1, 6, 1, 8, 1, 7, 0x24262b).box(2, 6, 8, 2, 2, 1, color).box(6, 6, 8, 2, 2, 1, color).box(4, 6, 8, 2, 1, 1, 0x24262b);
-    if (what === 'earmuffs') v.box(0, 3, 3, 2, 3, 3, color).box(8, 3, 3, 2, 3, 3, color).box(0, 6, 4, 1, 4, 1, 0x2d3034).box(9, 6, 4, 1, 4, 1, 0x2d3034).box(1, 10, 4, 8, 1, 1, 0x2d3034);
+    if (what === 'earmuffs') v.box(0, 3, 3, 2, 3, 3, color).box(8, 3, 3, 2, 3, 3, color);
+    if (what === 'earmuffs') {
+      // The band lies on whatever hair or hat there is, and close to the head of somebody with neither.
+      let top = 10;
+      while (top > 6 && [2, 3, 4, 5, 6, 7].every((x) => v.get(x, top - 1, 4) < 0)) top--;
+      const side = v.get(1, 6, 4) < 0 ? 1 : 0;
+      v.box(side, 6, 4, 1, top - 6, 1, 0x2d3034).box(9 - side, 6, 4, 1, top - 6, 1, 0x2d3034).box(1, top, 4, 8, 1, 1, 0x2d3034);
+    }
     return;
   }
   switch (what) {

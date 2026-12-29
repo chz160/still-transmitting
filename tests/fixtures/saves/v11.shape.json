@@ -121,11 +121,16 @@
      "x": "number",
      "y": "number"
     },
-    "carried": [
+    "bags": [
      {
-      "item": "#12",
-      "n": "number",
-      "wear?": "number"
+      "carried": [
+       {
+        "item": "#12",
+        "n": "number",
+        "wear?": "number"
+       }
+      ],
+      "pack": "number"
      }
     ],
     "cause": "#19",
@@ -176,12 +181,6 @@
     },
     "name": "string",
     "nth": "number",
-    "pack": {
-     "or": [
-      "null",
-      "number"
-     ]
-    },
     "until": "number",
     "x": "number",
     "y": "number"
@@ -450,6 +449,21 @@
     "orange": "#5",
     "own": "#6",
     "skin": "#0"
+   },
+   "lost": {
+    "or": [
+     "null",
+     {
+      "carried": [
+       {
+        "item": "#12",
+        "n": "number",
+        "wear?": "number"
+       }
+      ],
+      "pack": "number"
+     }
+    ]
    },
    "name": "string",
    "needs": {

@@ -250,6 +250,9 @@ What runs per tick on the island and has to go on without the player belongs in 
 `state.packs` holds what a survivor lost: one `LostPack` is everything that they carried, with what was in the hand. `takeBack` gives it back with one press (`recover`), as much as fits. It can lie
 on any map, so the remains of the dead are the same thing. The door is whole again each time that somebody is brought in.
 
+Everybody is brought to the same cell, so a heap there may hold the things of several people (`throwDown` puts the new ones on top). Whose is whose is kept by the people: `player.lost` is a `Bag`, the id of the heap and what of it is theirs,
+and `takeBack` strikes out what they fetch. It is null once they have everything back.
+
 ### One survivor after another
 
 `isFinal` (`systems/capture.ts`) is true for somebody who was taken before and has fallen again. From then on no tick changes anything but the clock, until the command `next`, which `main.ts` sends from the button on the page and the
@@ -261,8 +264,9 @@ no state in between that could be saved, so whoever closes the game at any momen
 - **Where they land:** `Area.landings`, which `sim/world/island.ts` makes from the landing points on the drawing, each with its region. Give one to every region of a new map that has a shore. `nextLanding` picks by the seed and the number of the survivor.
 - **What stays within reach** (`systems/remains.ts`): `bareReach` floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. `restingPlace` finds the nearest tile of that for a heap.
   `rescue` does it for all heaps, and for required things that lie loose. Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
-- **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, what they carried, the heap (`pack`, an id in `state.packs`, null if there was nothing),
-  the camp, and `deeds`. When one is forgotten, what is left of their heap goes too, but for required things. This is what the ruins, the remains and the journal (#30) are to be made from.
+- **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, the camp, `deeds`, and
+  `bags`: each heap with things of theirs (an id in `state.packs`) and which things. That is what they had with them, which lies with the remains, and what they never fetched from the cell. So somebody can have two, or none, and `area`, `x` and `y` are the place of the
+  remains and not always that of a bag. `rescue` moves that place together with the heap. When one is forgotten, what is theirs in those heaps goes too, but for required things; things of others in the same heap stay. This is what the ruins, the remains and the journal (#30) are to be made from.
 - **`player.deeds`** (`systems/deeds.ts`) counts what this one did, from the events of each tick and after all other systems. `since` is later than the landing only in games from before version 11: say nothing about the time until then.
 - **Looks** are names in `data/survivors.ts`; `outfitFor` (`render/models/people.ts`) turns them into a figure and `engine.become` puts it on the screen. The size is on the bones and not in the geometry, so what is worn over it needs no other sizes.
   For a new part, `tests/unit/survivors.test.ts` draws all combinations without a browser and measures the orange and how unlike two in a row are. `MANY_LOOKS` (`tests/helpers/looks.ts`) are those that the pictures of the island and the caves are tried with.

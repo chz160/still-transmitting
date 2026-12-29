@@ -43,7 +43,7 @@ export function freshPlayer(who: { name: string; look: Look; nth: number }, area
     hp: PLAYER.maxHealth, stamina: PLAYER.maxStamina, rest: 9,
     needs: { thirst: NEEDS.full, warmth: WARMTH.day, hunger: NEEDS.full }, warned: { thirst: 0, warmth: 0, hunger: 0 },
     act: null, aim: null, striking: false, pressed: null, dodge: null, dodgeCd: 0, grace: 0,
-    sinceHurt: 99, soaked: 0, noise: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: false, held: false, waking: null,
+    sinceHurt: 99, soaked: 0, noise: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: false, held: false, waking: null, lost: null,
   };
 }
 

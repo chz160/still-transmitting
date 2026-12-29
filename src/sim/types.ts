@@ -216,6 +216,8 @@ export interface Player extends Body {
   held: boolean;
   /** They lie in the cell and have not got up yet, and this is what brought them down. The page that explains it all goes by it, also after the game was closed. */
   waking: Cause | null;
+  /** What was thrown down for them when they were taken, less what they have fetched since. Null once they have all of it back. */
+  lost: Bag | null;
 }
 
 export type KeptMode =
@@ -417,6 +419,12 @@ export interface LostPack {
   quick: ItemId | null;
 }
 
+/** What one survivor has in a heap (`LostPack`, by its id). Those who are brought to the same cell share one, so the heap alone does not say whose things they are. */
+export interface Bag {
+  pack: number;
+  carried: Stack[];
+}
+
 /** Somebody who came before. The ruins, the remains and the journal are made from this (#30). */
 export interface Fallen {
   nth: number;
@@ -430,9 +438,11 @@ export interface Fallen {
   area: AreaId;
   x: number;
   y: number;
-  /** What they had with them, and the heap in `packs` that it is in as long as nobody has taken all of it. Null if they had nothing. */
-  carried: Stack[];
-  pack: number | null;
+  /**
+   * All that was theirs, by the heap that it was left in: first what they had with them, which lies with the remains, then what they never fetched from the cell. Empty if there was
+   * nothing. A heap is there for as long as nobody has taken all of it.
+   */
+  bags: Bag[];
   /** The base that they built in or lived in, if they built anything. The pieces of it stay in `structures`. */
   home: { area: AreaId; x: number; y: number; r: number } | null;
   deeds: Deeds;

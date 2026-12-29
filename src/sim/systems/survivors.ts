@@ -10,12 +10,12 @@ import { freshPlayer, lookFor, nameFor } from '../person.ts';
 import type { Point } from '../path.ts';
 import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
-import type { Cause, Fallen, LostPack } from '../types.ts';
+import type { Bag, Cause, Fallen } from '../types.ts';
 import { regionAt, type Area } from '../world/area.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { calm } from './animals.ts';
 import { stageFor } from './attention.ts';
-import { throwDown } from './capture.ts';
+import { alike, throwDown } from './capture.ts';
 import { postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, staminaCap } from './needs.ts';
@@ -33,17 +33,19 @@ export interface Ending {
   /** Days lived on the island, with the fraction. */
   days: number;
   cause: Cause;
-  /** Where the next one can look for what was carried, or null if there was nothing. */
-  bag: Region | CaveId | null;
+  /** Where the next one can look for what was theirs, each place once: where they fell, and the cave that they were taken to if they never got everything back. */
+  bags: (Region | CaveId)[];
 }
 
 /** What there is to say about the one who has just died. Changes nothing. */
 export function endingOf(sim: Sim): Ending {
   const { area } = sim;
   const { player: p, packs, tick } = sim.state;
-  // Somebody who fell between the cell and the heap with their things has nothing on them, but it is all still there.
-  const at = p.pack.length ? remainsAt(sim, nextLanding(sim)) : (area.cave && packs.find((k) => k.area === area.id)) ?? null;
-  return { name: p.name, days: (tick - p.ashore.tick) / (TIME.day * TICK_RATE), cause: p.cause ?? 'kept', bag: at && (area.cave?.id ?? regionAt(area, at.x, at.y)) };
+  const nameOf = (a: Area, { x, y }: Point) => a.cave?.id ?? regionAt(a, x, y);
+  const bags: Ending['bags'] = p.pack.length ? [nameOf(area, remainsAt(sim, nextLanding(sim)))] : [];
+  const heap = packs.find((k) => k.id === p.lost?.pack);
+  if (heap) bags.push(nameOf(getArea(heap.area), heap));
+  return { name: p.name, days: (tick - p.ashore.tick) / (TIME.day * TICK_RATE), cause: p.cause ?? 'kept', bags: [...new Set(bags)] };
 }
 
 /** The map above, and the place on it that belongs to where the player is: under the ground that is the mouth of the cave. */
@@ -70,27 +72,41 @@ export function nextLanding(sim: Sim): Area['landings'][number] {
   return [...area.landings].sort((p, q) => Math.hypot(q.x - at.x, q.y - at.y) - Math.hypot(p.x - at.x, p.y - at.y))[0] ?? { region: here, ...area.spawn };
 }
 
-/** Lays down what the player had with them and writes down who they were. */
+/** Lays down what the player had with them and writes down who they were, and in which heaps their things are. */
 function bury(sim: Sim, landing: Point): void {
   const s = sim.state;
   const p = s.player;
   const at = remainsAt(sim, landing);
-  const lost: LostPack | null = p.pack.length ? throwDown(sim, { id: sim.id(), area: p.area, ...at, pack: p.pack.map((o) => ({ ...o })), weapon: p.weapon, quick: p.quick }) : null;
+  const bags: Bag[] = [];
+  if (p.pack.length) bags.push({ carried: p.pack, pack: throwDown(sim, { id: sim.id(), area: p.area, ...at, pack: p.pack.map((o) => ({ ...o })), weapon: p.weapon, quick: p.quick }).id });
+  // It may have come onto the same heap again.
+  if (p.lost && bags[0]?.pack === p.lost.pack) bags[0].carried.push(...p.lost.carried);
+  else if (p.lost) bags.push(p.lost);
   const { home } = sim;
   s.fallen.push({
-    nth: p.nth, name: p.name, look: p.look, ashore: p.ashore, until: s.tick, cause: p.cause ?? 'kept', area: p.area, ...at, carried: p.pack, pack: lost?.id ?? null,
+    nth: p.nth, name: p.name, look: p.look, ashore: p.ashore, until: s.tick, cause: p.cause ?? 'kept', area: p.area, ...at, bags,
     home: home && p.deeds.built ? { area: home.area, x: home.x, y: home.y, r: home.r } : null, deeds: p.deeds,
   });
   while (s.fallen.length > REMEMBERED) forget(sim, s.fallen.shift()!);
 }
 
-/** After so many others nothing is left of somebody but what is still needed to finish. Otherwise the heaps of a long game would fill its save. */
-function forget(sim: Sim, { pack: id }: Fallen): void {
+/**
+ * After so many others nothing is left of somebody but what is still needed to finish. Otherwise the heaps of a long game would fill its save. A heap may hold the things of others as
+ * well, as the one in the cell does. What those who are remembered have left in it stays, and the last of them have theirs on top.
+ */
+function forget(sim: Sim, { bags }: Fallen): void {
   const { packs, fallen } = sim.state;
-  const pack = packs.find((k) => k.id === id);
-  if (!pack || fallen.some((o) => o.pack === id)) return;
-  pack.pack = pack.pack.filter((o) => ITEMS[o.item].required);
-  if (!pack.pack.length) packs.splice(packs.indexOf(pack), 1);
+  for (const { pack: id } of bags) {
+    const heap = packs.find((k) => k.id === id);
+    if (!heap) continue;
+    const others = fallen.flatMap((o) => o.bags).filter((o) => o.pack === id).flatMap((o) => o.carried);
+    heap.pack = heap.pack.filter((o) => {
+      const whose = others.findIndex((c) => alike(c, o));
+      if (whose >= 0) others.splice(whose, 1);
+      return whose >= 0 || ITEMS[o.item].required;
+    });
+    if (!heap.pack.length) packs.splice(packs.indexOf(heap), 1);
+  }
 }
 
 /**

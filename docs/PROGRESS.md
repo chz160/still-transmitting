@@ -175,6 +175,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - The next one: did you see that this is somebody else, and did you read the name? Is the figure as easy to find as the first one, on every ground? Is there a look that you did not like or that seemed wrong to you?
 - Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30).
 - The first minutes of the second survivor: is a torch, two rations and a bandage enough, above all if it is night? Did you go back to the old camp, and how did it feel to find it as it was?
+- Did anybody land on Cinder Ridge at dusk? At night the ridge takes all the warmth of somebody who stands still in about a minute, and they die about a minute later. That was the rule there before, but nobody had to begin there. Did you see it coming, and get away or get a fire going in time?
 - The Kept lose interest down to the stage of watchers when somebody dies. Too kind, or right?
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?

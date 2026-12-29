@@ -536,11 +536,13 @@ Small choices made without asking. Newest last.
 - **Two in a row differ in four parts and not just in one,** because at sixty pixels skin and hair colour alone are hardly seen. No two in a row can be alike.
 - **The page about the end gives no advice any more.** Until now it said how the next try could go better ("When an arm goes up, dodge"). Under the name of somebody who has just died that reads like blame. The needs say the same in play.
 - **It says where the bag is, by the name of the region or the cave,** and the map does not show it. The mark comes with the journal (#30).
-- **"To the title" is there and small.** Whoever has just lost somebody may want to stop. The title then leads back to the same page and not past it.
+- **"To the title" is there and small.** Whoever has just lost somebody may want to stop. The title then leads back to the same page and not past it. So a wholly new game after a death is started
+  as always, from the pause page of the next survivor: a new game throws the island away, and that should not lie next to the way on.
+- **Whoever never got their pack back from the cell has left it in two places,** if they have gathered something since: where they fell, and in the Tidewell. The page names both, and the record has both (`bags`).
 - **The next one comes ashore at the tap, and not when the last one dies.** So there is never a survivor whom nobody has seen, and time does not go on while the page is open.
 - **They come to in the time of day in which the last one died,** also at night. To let half a day pass would take away dusk and dawn from the camp once more. The shore is empty for a minute, and they have a torch.
 - **Whoever falls again in the cell** has their things in the heap there or with them. Both stay in the cave, which is open to bare hands. In the Choir, behind the spores, the cave lets everybody in for as long as a heap lies in it.
 - **A camp of the dead still counts as the camp** of the next one, until it becomes a ruin (#30): they can sleep there, and the Kept know where it is.
-- **Twelve are remembered.** That is 13 kB at the very most, and more than anybody is likely to lose. A heap of somebody who is forgotten goes, except for required things.
+- **Twelve are remembered.** That is 18 kB at the very most, and more than anybody is likely to lose. A heap of somebody who is forgotten goes, except for required things.
 - **The name of the player is said at the start and on the pause page.** Without that nobody would know who has died.
 - **"Fall again, and you will not wake"** in the cell, in place of "and it is over": for the game it is not.

@@ -285,6 +285,8 @@ describe('older versions', () => {
       expect(p.deeds).toMatchObject({ since: state.tick, read: ['logbook'], caves: expect.arrayContaining(['tidewell', 'rootcellar']), opened: expect.arrayContaining(['island rootcellar']), beaten: 0 });
       expect(p.deeds.built).toBeGreaterThan(20);
       expect(state.fallen).toEqual([]);
+      // They have been to the cell, and what lies there is what they have not fetched.
+      expect(p.lost).toEqual({ pack: before.packs[0]!.id, carried: before.packs[0]!.pack });
 
       // Whoever had died for good in it finds the page about that, and somebody else goes on.
       const over = structuredClone(before);
@@ -295,7 +297,7 @@ describe('older versions', () => {
       expect(endingOf(sim)).toMatchObject({ name: p.name, cause: 'thirst' });
       applyNow(sim, [{ type: 'next' }]);
       expect(sim.state.player).toMatchObject({ nth: 2, defeated: false, hp: 100 });
-      expect(sim.state.fallen).toMatchObject([{ name: p.name, cause: 'thirst', carried: before.player.pack }]);
+      expect(sim.state.fallen).toMatchObject([{ name: p.name, cause: 'thirst', bags: [{ carried: before.player.pack }, { pack: before.packs[0]!.id, carried: before.packs[0]!.pack }] }]);
       expect(sim.state.structures).toEqual(structures);
     }
   });
