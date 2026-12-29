@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
-import { holdFrames, type TestWindow } from '../helpers/page.ts';
+import { holdFrames, holdMessages, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { sound: { log: string[] } } };
 
@@ -111,6 +111,7 @@ test('water is taken from the pond with the large button, and drunk with the sma
   });
   expect(marker.visible).toBe(true);
   expect(marker.y).toBeGreaterThan(0.86);
+  await holdMessages(page);
   await main.tap();
   await frames(page, 40);
   expect((await player(page)).pack).toEqual([{ item: 'dirtyWater', n: 1 }]);

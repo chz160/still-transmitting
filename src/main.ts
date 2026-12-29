@@ -382,6 +382,8 @@ class Game {
     this.shutBag();
     this.mode = 'title';
     this.hud.root.hidden = true;
+    // Hidden, a message would begin anew with whatever game goes on.
+    this.hud.forget();
     this.controls.enabled = false;
     this.controls.release();
   }

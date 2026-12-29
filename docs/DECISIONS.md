@@ -488,6 +488,7 @@ Small choices made without asking. Newest last.
   The page stops the time, so a fire cannot go out behind it.
 - **The page sleeps for 350 ms after the button has opened it (#104).** It comes up under the same thumb, with both "Make" and "Add wood" where the button was, and the second half of a double tap would cook or burn something.
   All of the page sleeps and not single buttons, so that nothing that is put there later can be forgotten. What counts is when the thumb came down, not when a slow phone got round to it.
+  The 350 ms begin when the page has been drawn, and until then it sleeps as well (#116). Counted from the opening they still caught any double tap, but where drawing takes longer than that, whoever pressed the button again because nothing had happened yet would have burned a piece of wood on a page that they had not seen.
 - **With two fires in reach the page is about the one that was pressed (#104).** That is the one that had the marker. Opened with the bag button it is the nearest that burns, because a fire that is out has nothing to do with what can be cooked.
 - **No Cook while somebody is after the player (#104).** An enemy hops back out of reach between blows, and the next tap would open a page in the middle of the fight. It goes only by those that the player
   sees, or the button would give away who hides.
@@ -507,6 +508,10 @@ Small choices made without asking. Newest last.
   the one dearer makes the other dearer as well. It must not follow the game: then nothing would be left to compare with.
 - **The other times in `tests/sim/budget.test.ts` keep their plain limits (#114).** On the same 26 CI runs, the two red ones among them, the dearest tick test took 0.5 of the 4 ms in the mean and 2.3 of the 12 ms at the 99th percentile, and a save 2.7 of the 5 ms.
   A machine at half speed does not reach any of them. Of the save that is the least, 1.8 times on the slowest machine seen so far; it is the one to look at if a slow machine ever turns CI red again.
+- **The time to read a message or a mark begins when it is first drawn (#116).** Both ran on a clock of their own that began when they were said. If the rest of that frame took long, the time went by before anybody saw them: with 1.2 s a message was up for less than half its time and the mark of a blow never came, and with 2 s neither did.
+  Now a message goes when its animation has ended, which begins with the first picture of it, and a mark counts from the frame after the first in which it was drawn. In a game that runs well nothing changes.
+- **On the screens that the browser tests look at, what goes by stays (#116).** `show` in `tests/helpers/screens.ts` stops messages and the line above a list, and `on` makes marks last. Timers of the game run as they do in play, or a test could not notice one that takes something away too early. A machine that takes a second for a picture lost them between finding the words and taking the picture (a contrast of exactly 1.00), or, unnoticed, before it looked at all.
+  So the contrast test also asks for the same words over white and over black, and for what a screen is there to show; a hit, whose flash is over in half a second, it looks at with less flashing. A tap that has to be quick gets its time from the tap before it and not from the clock, because the test itself may be slow.
 
 ## Settings
 
