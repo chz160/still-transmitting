@@ -228,10 +228,18 @@ There is one for every captive who gets out. Others have one again only when the
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
    - Closing the game on the page that tells of all this brings the page back.
-2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause.
+2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. Nothing moves until the player goes on, and closing the game brings the card back.
+   One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
 3. **New survivor** with a generated name and look lands in a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).
-4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed).
+   - **The region** is neither the one that the last one died in nor the one where they landed. A cave counts as the region of its mouth. The landing points are part of the map: water and a way out near, and no cave mouth.
+   - **Nothing waits there:** the Kept that were about are gone, the quiet minute of section 5 holds, animals are calm, and none that attack people is within 30 m. No raid comes in that night.
+   - **Attention** goes on from where it was, but from 24 at most, which is the stage of watchers. They hunted one person and have them; the island stays awake.
+   - **Looks** are drawn from skin, hair, how it is worn, build, clothes, the piece in orange and something of their own. All wear the orange of the flotilla, as a vest, a jacket or bib trousers, because that is what the eye finds.
+     Two who follow each other never have the same hair, clothes, orange piece or own thing. Names never come twice within the last 12.
+   - **What stays** is everything that was done to the world or found out about it: barriers, rooms, clues, landmarks, the map, structures, boxes, what lies about, plants, animals, weather, time. **What begins anew** is the body, the bag and the hands, and whether they were taken before.
+4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed). Reachable means: on foot and with bare hands from where the next one lands, or from the mouth of a cave;
+   not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. Whatever required thing lies loose out of reach is moved in the same way.
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
    overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
 6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map.

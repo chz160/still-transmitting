@@ -39,7 +39,7 @@ export class Banner {
   /** Who the player is, before the name of the place that they have come to. The first of a game has read on the title page why they are here. */
   introduce({ name, nth }: Player): void {
     this.clear();
-    this.next = [{ note: nth > 1 ? 'Her beacon called you too,' : 'You are', name, here: () => true }];
+    this.next = [{ note: nth > 1 ? 'Her beacon called' : 'You are', name, here: () => true }];
   }
 
   /**

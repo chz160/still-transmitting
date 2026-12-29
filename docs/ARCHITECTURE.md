@@ -247,7 +247,25 @@ The order in `takeAway` matters. First the turn of the stage that may be due in 
 What runs per tick on the island and has to go on without the player belongs in that loop, and in the one of `sleep.ts`.
 
 `state.packs` holds what a survivor lost: one `LostPack` is everything that they carried, with what was in the hand. `takeBack` gives it back with one press (`recover`), as much as fits. It can lie
-on any map, so the remains of the dead (#29) can be the same thing. The door is whole again each time that somebody is brought in.
+on any map, so the remains of the dead are the same thing. The door is whole again each time that somebody is brought in.
+
+### One survivor after another
+
+`isFinal` (`systems/capture.ts`) is true for somebody who was taken before and has fallen again. From then on no tick changes anything but the clock, until the command `next`, which `main.ts` sends from the button on the page and the
+bot by itself. `nextSurvivor` (`systems/survivors.ts`) then does all of it in one tick: ends the hunt, lays down the bag, writes the record, makes the new `Player`, sees to what must stay within reach, and clears the shore. There is
+no state in between that could be saved, so whoever closes the game at any moment finds either the page or the next survivor. `endingOf` says what the page tells; it only looks.
+
+- **World or person.** All that belongs to the person is in `state.player`, and `freshPlayer` (`sim/person.ts`) writes out the whole of it, so a new field there begins anew by itself. Everything else in the state stays, except for the few
+  fields that `nextSurvivor` names. `tests/sim/survivors.test.ts` has the list of every field with "world" or "person" (`WHOSE`, `KNOWN`, `PERSON`) and fails for one that is not on it.
+- **Where they land:** `Area.landings`, which `sim/world/island.ts` makes from the landing points on the drawing, each with its region. Give one to every region of a new map that has a shore. `nextLanding` picks by the seed and the number of the survivor.
+- **What stays within reach** (`systems/remains.ts`): `bareReach` floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. `restingPlace` finds the nearest tile of that for a heap.
+  `rescue` does it for all heaps, and for required things that lie loose. Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
+- **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, what they carried, the heap (`pack`, an id in `state.packs`, null if there was nothing),
+  the camp, and `deeds`. When one is forgotten, what is left of their heap goes too, but for required things. This is what the ruins, the remains and the journal (#30) are to be made from.
+- **`player.deeds`** (`systems/deeds.ts`) counts what this one did, from the events of each tick and after all other systems. `since` is later than the landing only in games from before version 11: say nothing about the time until then.
+- **Looks** are names in `data/survivors.ts`; `outfitFor` (`render/models/people.ts`) turns them into a figure and `engine.become` puts it on the screen. The size is on the bones and not in the geometry, so what is worn over it needs no other sizes.
+  For a new part, `tests/unit/survivors.test.ts` draws all combinations without a browser and measures the orange and how unlike two in a row are. `MANY_LOOKS` (`tests/helpers/looks.ts`) are those that the pictures of the island and the caves are tried with.
+- **The bot** goes on by itself. It keeps what it knows of the island, as whoever plays would, and forgets only what the last one was about to do (`Mind.forget`).
 
 Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
 In Three.js: `x → x`, `y → z`, `height/2 → y`.

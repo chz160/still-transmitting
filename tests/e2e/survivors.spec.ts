@@ -80,7 +80,7 @@ test('the page says who it was, how long they lived and what ended it, and one l
   // Who that is and why they are here, and then where.
   const banner = page.locator('.banner');
   await expect(banner).toContainText(second.name);
-  await expect(banner).toContainText('Her beacon called you too');
+  await expect(banner).toContainText('Her beacon called');
   await frames(page, 110);
   await expect(banner).not.toContainText(second.name);
   await expect(banner).toBeVisible();
