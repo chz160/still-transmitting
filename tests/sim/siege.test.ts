@@ -1125,4 +1125,90 @@ describe('the button for somebody who runs to a damaged wall', () => {
     });
     expect(verbs).toEqual([['cook', null], ['cook', 'cook']]);
   });
+
+  it('waits as well while raiders whom they have slipped away from are on their way back, but not once those have given up', () => {
+    const { sim, k } = besidePine(false);
+    sim.state.kept.splice(sim.state.kept.indexOf(k), 1);
+    const { attention } = sim.state;
+    const raid = { since: 0, at: sim.state.tick + 600, from: 0, group: 0, over: false };
+    for (const [now, wants] of [[raid, 'chop'], [{ ...raid, left: ['breaker'] }, null], [{ ...raid, left: ['breaker'], over: true }, 'chop'], [null, 'chop']] as const) {
+      attention.raid = now && structuredClone(now) as typeof raid;
+      expect(verb(sim), JSON.stringify(now)).toBe(wants);
+    }
+  });
+
+  /** The same with something right between them and the wall, or `off` metres to the side of the line, and the wall still out of reach. */
+  function behind(what: 'pine' | 'boulder' | 'storage', off = 0) {
+    const kind = what === 'storage' ? 'pine' : what;
+    // A pine is so thin that a wall right behind it is in reach.
+    const next = what === 'pine' ? 2 : 1;
+    for (const n of newGame({ seed: 1, peaceful: true }).area.nodes) {
+      if (n.kind !== kind) continue;
+      const sim = field();
+      const [x, y] = [Math.floor(n.x), Math.floor(n.y)];
+      const level = [-2, -1, 0, 1].every((i) => [-1, 0, 1].every((j) => heightAt(sim.area, x + i, y + j) === heightAt(sim.area, x, y) && canStand(sim, sim.area, x + i + 0.5, y + j + 0.5, 0.3, heightAt(sim.area, x, y), 'player')));
+      const wall = level ? tryRaise(sim, 'wall', x + next, y) : null;
+      if (!wall) continue;
+      if (what === 'storage') raise(sim, 'storage', x, y);
+      else delete sim.state.nodes.test![n.tile];
+      sim.paths.changed('test');
+      wall.hp = 20;
+      bind(sim, [kept(sim, 'watcher', x + 12.5, y + 0.5, { mode: 'recover', until: 1e9 })], true);
+      const p = sim.state.player;
+      p.pack = [{ item: 'wood', n: 9 }, { item: 'stoneAxe', n: 1 }, { item: 'stonePick', n: 1 }];
+      const [cx, cy] = what === 'storage' ? [x + 0.5, y + 0.5] : [n.x, n.y];
+      const m = middleOf(wall);
+      const way = Math.atan2(m.y - cy, m.x - cx);
+      // As near to it as one can get.
+      const far = PLAYER.radius + (what === 'storage' ? 0.51 : Math.sqrt((NODES[n.kind].radius + PLAYER.radius) ** 2 - off * off) - PLAYER.radius + 0.01);
+      standAt(sim, cx - Math.cos(way) * far - Math.sin(way) * off, cy - Math.sin(way) * far + Math.cos(way) * off, way);
+      return { sim, p, wall, tile: n.tile };
+    }
+    throw new Error(`no ${what} with level ground around it`);
+  }
+
+  it.each([['pine', 'chop'], ['boulder', 'mine'], ['storage', 'store']] as const)('still offers what stands right in the way there (%s)', (what, wants) => {
+    const { sim, p, wall } = behind(what);
+    expect(gapTo(wall, p)).toBeGreaterThan(1.15);
+    expect(verb(sim)).toBe(wants);
+    // Without it the raid would change nothing, and with the wall in reach that goes first.
+    for (const g of Object.values(sim.state.groups)) g.broken = true;
+    expect(verb(sim)).toBe(wants);
+    for (const g of Object.values(sim.state.groups)) g.broken = false;
+    p.x = wall.x - 1.1;
+    expect(verb(sim)).toBe('repair');
+  });
+
+  it('with the thumb down gets one who pushes on against a tree through to the wall, and nobody ever stands there for nothing', () => {
+    for (const what of ['pine', 'boulder'] as const) {
+      const { sim, p, wall, tile } = behind(what);
+      let idle = 0;
+      let longest = 0;
+      const t = until(sim, 9, () => {
+        idle = p.act || Math.hypot(p.x - p.prevX, p.y - p.prevY) > 0.01 ? 0 : idle + 1 / 30;
+        longest = Math.max(longest, idle);
+        return wall.hp > 20;
+      }, () => {
+        const m = middleOf(wall);
+        const d = Math.hypot(m.x - p.x, m.y - p.y);
+        return { move: gapTo(wall, p) > 0.5 ? { x: (m.x - p.x) / d, y: (m.y - p.y) / d } : { x: 0, y: 0 }, action: true };
+      });
+      expect(t, what).toBeGreaterThan(0);
+      expect(longest, what).toBeLessThan(0.3);
+      expect(sim.state.nodes.test?.[tile]?.back, what).toBeDefined();
+    }
+  });
+
+  it('does not fell a tree that they only meet with their shoulder: they are round it at once', () => {
+    const { sim, p, wall, tile } = behind('pine', 0.3);
+    expect(verb(sim)).toBeNull();
+    const t = until(sim, 9, () => wall.hp > 20, () => {
+      const m = middleOf(wall);
+      const d = Math.hypot(m.x - p.x, m.y - p.y);
+      return { move: gapTo(wall, p) > 0.5 ? { x: (m.x - p.x) / d, y: (m.y - p.y) / d } : { x: 0, y: 0 }, action: true };
+    });
+    expect(t).toBeGreaterThan(0);
+    expect(t).toBeLessThan(1.5);
+    expect(sim.state.nodes.test?.[tile]).toBeUndefined();
+  });
 });

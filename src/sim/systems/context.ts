@@ -1,7 +1,7 @@
 import { ANIMALS } from '../../data/animals.ts';
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
-import { BUILD } from '../../data/structures.ts';
+import { BUILD, STRUCTURES } from '../../data/structures.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
 import { count, fits, has } from '../pack.ts';
@@ -135,7 +135,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
-    if (aside(c) >= rescue && !URGENT.has(c.target.verb)) continue;
+    if (rescue && aside(c) >= rescue.off && !URGENT.has(c.target.verb) && !inTheWay(p, c, rescue.gap)) continue;
     const stray = c.rank === RANK.hunt && !means(p, c, all);
     if (stray && p.pressed?.verb === 'refused') continue;
     const rank = stray ? about : c.rank;
@@ -148,20 +148,33 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
 }
 
 /**
- * How far the player would have to turn to look straight at the damaged piece that they are on their way to in a raid, or Infinity if there is none. Without this a
+ * The damaged piece that the player is on their way to in a raid: how far they would have to turn to look straight at it, and how far off it is. Null if there is none. Without this a
  * thumb that is down on the way there fells a whole tree or opens a box, while the wall comes down. Whoever looks at the tree or the box still gets it.
  */
-function toRescue(sim: Sim): number {
-  const { groups, player: p, structures } = sim.state;
-  if (!Object.values(groups).some((g) => g.raid && !g.broken)) return Infinity;
-  let least = Infinity;
+function toRescue(sim: Sim): { off: number; gap: number } | null {
+  const { attention: { raid }, groups, player: p, structures } = sim.state;
+  // Raiders whom the player has slipped away from are still about: they are there again in a moment.
+  if (!(raid?.left && !raid.over) && !Object.values(groups).some((g) => g.raid && !g.broken)) return null;
+  let best: { off: number; gap: number } | null = null;
   for (const s of structures) {
-    if (s.area !== p.area || !canMend(sim, s) || gapTo(s, p) > BUILD.reach + TARGET.rescue) continue;
+    if (s.area !== p.area || !canMend(sim, s)) continue;
+    const gap = gapTo(s, p);
+    if (gap > BUILD.reach + TARGET.rescue) continue;
     const at = middleOf(s);
     const off = Math.abs(angleDiff(Math.atan2(at.y - p.y, at.x - p.x), p.facing));
-    if (off < Math.min(least, TARGET.meant) && inArmsWay(sim, sim.area, p, nearestPoint(s, p), s)) least = off;
+    if (off < Math.min(best?.off ?? Infinity, TARGET.meant) && inArmsWay(sim, sim.area, p, nearestPoint(s, p), s)) best = { off, gap };
   }
-  return least;
+  return best;
+}
+
+/**
+ * Whether something solid stands right between the player and a piece that is so far off and still out of reach. Whoever looks at both and pushes on is held up by it, and if the button
+ * did not offer it either, nothing at all would happen there. One that they meet with their shoulder is not meant: they are round it long before a tree would be down.
+ */
+function inTheWay(p: Player, { target: t, dist, off }: Choice, gap: number): boolean {
+  if (gap <= BUILD.reach || dist >= gap || off >= Math.PI / 2) return false;
+  const half = 'node' in t ? NODES[t.kind].radius : 'piece' in t && t.piece.solid && STRUCTURES[t.piece.kind].blocks === 'all' ? 0.5 : 0;
+  return Math.hypot(t.x - p.x, t.y - p.y) * Math.sin(off) < half * TARGET.squarely;
 }
 
 /** Whether the thumb went down for some work and is still there. It does not go on to shoot at an animal that the player never meant. */
