@@ -100,32 +100,24 @@ Real frame rates come from the playtest phone with the on-screen readout in prev
 
 ## Start
 
-Measured for #87 in Chromium on the test machine, **emulated**: processor slowed down four times, nothing really drawn, both versions in turns, and other work on the machine. They compare two versions and say nothing about a phone.
+Measured for #87 on 29 December, with the four caves in both versions, in Chromium on the test machine. **All of this is emulated**: processor slowed down four times, nothing really drawn, a new player on the island, 12 runs of each kind, the two
+versions in turns. Browser tests and builds of other work ran on the same four cores the whole time (load 17 to 31), so the times are long. They compare two versions and say nothing about a phone.
 
-| From opening the page, shortest / middle | Before | After |
+| From opening the page, shortest / middle / longest | Before | After |
 |---|---|---|
-| Title to be seen (8 runs) | 2.5 / 3.4 s | 0.2 / 0.3 s |
-| First picture of the world, nobody taps (14 runs) | 3.6 / 4.7 s | 3.5 / 4.8 s |
-| World moves, for a tap as soon as Play is there (8 runs) | 2.9 / 3.9 s | 2.8 / 3.5 s |
-| First picture of the world, for that same tap (8 runs) | 2.4 / 3.3 s | 3.0 / 3.6 s |
+| Title on the screen | 7.0 / 9.6 / 11.3 s | 0.7 / 1.1 / 1.9 s |
+| First picture of the world, nobody taps | 5.9 / 8.9 / 10.5 s | 6.2 / 8.5 / 13.1 s |
+| First picture, for a tap on Play as soon as it is there | 5.4 / 7.5 / 11.9 s | **7.5 / 10.3 / 14.8 s** |
+| World moves, for that same tap | 7.8 / 11.0 / 15.3 s | 7.8 / 10.6 / 15.2 s |
+| From a tap on Play, as soon as it is there, to its answer on the screen | 0.7 / 1.5 / 2.3 s | 0.1 / 0.2 / 0.5 s |
+| Longest piece of work, nobody taps | 3.0 / 4.6 / 5.3 s | 0.5 / 0.8 / 1.4 s |
 
-The rows were measured at different times and cannot be compared with each other. The last one got slower: whoever taps at once waits for all programs in one go, behind "Starting…", and before they came later, in play.
-Since these runs a tap also waits until that first picture has been shown, so the world begins to move one frame after it. That was not measured again.
-What does not depend on the machine: there are 33 programs, 15 for each setting of shadows and 3 for the shadow map. The first picture needs 9 of them, as many as before, and the other 24 come after it.
-
-Then the map and the models of the first picture were spread out as well. "Version 1" is the one of the table above. Same emulation, versions in turns, on a busier machine:
-
-| Shortest / middle / longest | Before | Version 1 | Now |
-|---|---|---|---|
-| Longest piece of work in a start (12 runs) | 1.95 / 3.8 / 8.9 s | 1.2 / 2.1 / 4.1 s | 0.4 / 0.7 / 1.4 s |
-| From a tap on the title to its answer on the screen (11 and 12 runs, 0 to 3 s after the title) | no title | 0.42 / 0.69 / 2.1 s | 0.02 / 0.06 / 0.74 s |
-| First picture of the world, nobody taps (14 runs), shortest / middle | 3.4 / 3.9 s | 3.2 / 4.3 s | 3.2 / 4.5 s |
-| Processor time until then, not slowed down (4 runs), shortest / middle | 335 / 370 ms | 345 / 380 ms | 382 / 396 ms |
-
-So the first picture costs about 7% more work than before all this, and came about 0.4 s later in the middle of the runs, though not in the shortest ones. What is left are pieces of about the same length: the engine, each of the
-longer parts of the map, and the new game itself.
-
-The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 142 models of `ModelQueue` take 3.9 MB, those of the Kept 0.5 MB of it. Those of the Kept, of damaged pieces and of the open gate were made when they were first seen before, the others ahead of time already.
+- **If nobody taps, the first picture comes at about the same time.** It takes a little more work: 0.40 / 0.45 s of processor time instead of 0.38 / 0.42 s (shortest / middle of 10 runs, not slowed down).
+- **For whoever taps Play at once the first picture comes later than before**, by more than two seconds in these runs. All programs are built first, behind "Starting…", and before they came in the middle of play. The world begins to move no later,
+  because it used to stand still after the tap while the picture was drawn for the first time.
+- What does not depend on the machine: there are 37 programs, 17 for each setting of shadows and 3 for the shadow map. The first picture waits for 9 of them.
+- The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 256 models of `ModelQueue` take 6.1 MB, those of the Kept 0.5 MB of it. Before, those of the Kept, of damaged pieces,
+  of the open gate and of the caves were made when they were first seen.
 
 ## Automatic quality
 

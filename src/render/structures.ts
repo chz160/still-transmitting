@@ -123,6 +123,8 @@ export class StructuresView {
   reset(): void {
     this.stale = true;
     this.motions.clear();
+    // The next picture may be some frames away.
+    this.worn.visible = false;
   }
 
   /** It is struck from one side and shakes. `gives` if it is about to fall. For those who asked for less motion it leans once and comes back. */

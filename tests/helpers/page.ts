@@ -51,9 +51,9 @@ export async function holdFrames(page: Page, wait = true): Promise<void> {
           waiting = [];
           now += ms;
           for (const f of due) f(now);
-          // On another map the world waits until that is made, for as many frames as the machine needs. Here it is always one.
+          // On another map the world, or the button on a page, waits until that is made, for as many frames as the machine needs. Here it is always one.
           const g = (window as unknown as Partial<TestWindow>).__game;
-          if (wait && g?.mode === 'playing' && !g.engine.stocked) g.engine.finish();
+          if (wait && g && !g.engine.stocked) g.engine.finish();
         }
       },
     });
@@ -101,6 +101,9 @@ export async function pictureBack(page: Page): Promise<void> {
     if (gl) gl.skip = false;
     w.__frames(1, 0);
     if (gl) gl.skip = skip;
+    // Drawn in software this takes seconds on a busy machine, and the page would only answer after that. Asking for a pixel waits for it here.
+    const real = w.__game.engine.renderer.getContext();
+    real.readPixels(0, 0, 1, 1, real.RGBA, real.UNSIGNED_BYTE, new Uint8Array(4));
   });
 }
 

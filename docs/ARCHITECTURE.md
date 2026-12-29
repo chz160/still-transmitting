@@ -359,6 +359,8 @@ Three things take long on a phone: building the game, building graphics programs
   everything already, and what it might still ask for has a hash in its name. `sw.js` finds such a file also among those of older versions, which stay until a page of the
   new one has started and no other page is open. So whatever the game loads later has to go through Vite into `/assets`, not into `public`.
 - **A start always shows what is on the phone.** Whoever opens the game after a deploy still sees the old version once, while the new one comes in. The pause page says when it is there.
+- **A page says that it has started only if no version is on its way in** (`started` in `offline.ts`). The game registers its worker some seconds after the page has loaded, and if a new one is being stored by then, the browser answers
+  just when it is about to take over. The message would wake the old worker, and Chrome then lets the new one wait for half a minute or so.
 - `/api/` and everything else that is not a built file goes past the worker.
 - **Without service workers**, or if any step fails, the game plays online and says nothing.
 - **Tests:** Playwright blocks service workers, so that no test gets the files of another build. `tests/e2e/offline.spec.ts` allows them and has a server of its own

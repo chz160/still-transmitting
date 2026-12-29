@@ -1,8 +1,6 @@
-import { expect as strict, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { compare, countGl, holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
 
-// These draw for real, and a busy machine can take seconds until the page answers again after that.
-const expect = strict.configure({ timeout: 30_000 });
 declare const window: Window & TestWindow & { __loss: WEBGL_lose_context; __refuse: boolean; __covered(): boolean };
 
 const lose = (page: Page) =>
