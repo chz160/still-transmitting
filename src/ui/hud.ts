@@ -373,6 +373,14 @@ export class Hud {
     if (!settings.now.lessShake) this.tag.animate([0, -7, 7, -4, 0].map((x) => ({ marginLeft: `${x}px` })), { duration: 220, easing: 'ease-out' });
   }
 
+  /** Another game: nobody has been hit in it, and nothing said. */
+  forget(): void {
+    this.hurtLevel = this.struck = 0;
+    this.hurt.style.opacity = '0';
+    this.health.classList.remove('struck');
+    this.toasts.replaceChildren();
+  }
+
   onEvents(events: readonly SimEvent[]): void {
     this.sayPicked(events);
     for (const e of events) {

@@ -24,6 +24,7 @@ const TABS = {
   controls: () => `
     ${flip('left', 'Left-handed')}
     ${choice('buttons', 'Button size', SIZES.map((s) => [s, SIZE_WORDS[s]]))}
+    <p class="missing low" hidden>This screen is too small for larger buttons.</p>
     ${canVibrate() ? flip('vibration', 'Vibration') : '<p class="missing">Vibration is not possible in this browser.</p>'}
     <div class="sample" aria-hidden="true"><i class="thumb"></i><i class="one"></i><i class="two"></i><i class="three"></i><i class="four"></i></div>`,
   picture: () => `
@@ -36,6 +37,9 @@ const TABS = {
 export type SettingsTab = keyof typeof TABS;
 export const SETTINGS_TABS = Object.keys(TABS) as SettingsTab[];
 const TAB_WORDS: Record<SettingsTab, string> = { controls: 'Controls', picture: 'Picture', sound: 'Sound' };
+
+/** Under this much more than the normal ones nobody sees that the largest buttons are larger. */
+const LARGER = 1.05;
 
 /** Everything that can be set for this phone. It opens from the title page and from the pause page, on the side where it was left. */
 export class SettingsPage {
@@ -86,5 +90,22 @@ export class SettingsPage {
     for (const b of this.list.querySelectorAll<HTMLElement>('[data-flip]')) b.setAttribute('aria-checked', `${now[b.dataset.flip as Switch]}`);
     for (const b of this.list.querySelectorAll<HTMLElement>('[data-choose]')) b.setAttribute('aria-checked', `${now[b.dataset.choose as 'buttons' | 'quality'] === b.dataset.to}`);
     this.list.querySelector<HTMLElement>('.sample')?.style.setProperty('--part', `${BUTTON_SIZES[now.buttons]}`);
+    const low = this.list.querySelector<HTMLElement>('.low');
+    if (low?.isConnected) low.hidden = this.hasRoom();
+  }
+
+  /** Whether the largest buttons would be larger than the normal ones here. Only the stylesheet knows how much room there is, so both are tried out. */
+  private hasRoom(): boolean {
+    const { style } = document.documentElement;
+    const was = style.getPropertyValue('--buttons');
+    const probe = make('<i style="position: absolute; width: calc(100 * var(--u))"></i>');
+    this.list.append(probe);
+    const [normal, large] = [BUTTON_SIZES.normal, BUTTON_SIZES.large].map((size) => {
+      style.setProperty('--buttons', `${size}`);
+      return probe.getBoundingClientRect().width;
+    }) as [number, number];
+    probe.remove();
+    style.setProperty('--buttons', was);
+    return large > normal * LARGER;
   }
 }

@@ -45,6 +45,35 @@ test('on the lowest phone of all, 568x260, nothing in play lies on top of anythi
   }
 });
 
+// 640x300: a home bar takes height from a phone that is hardly larger. 568x320: a notch on both sides takes width from the narrowest, which is not low.
+for (const [width, height] of [[640, 300], [568, 320]] as const) {
+  test(`with a notch, a home bar and a wide font nothing in play lies on top of anything else at ${width}x${height}`, async ({ page }) => {
+    await stage(page, width, height, NOTCH, WIDE);
+    for (const screen of HUD_SCREENS) {
+      await show(page, screen, { lessFlash: true });
+      for (const left of [false, true]) {
+        for (const buttons of SIZES) {
+          await settle(page, { left, buttons });
+          expect.soft(await audit(page, { inset: NOTCH, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
+        }
+      }
+    }
+  });
+}
+
+test('the pages of the settings fit the lowest phone, for either hand and in a wide font', async ({ page }) => {
+  for (const [inset, font] of [[NOTCH, ''], [NO_INSET, WIDE], [NOTCH, WIDE]] as const) {
+    await stage(page, 568, 260, inset, font);
+    for (const screen of PAGE_SCREENS.filter((s) => s.name.startsWith('settings'))) {
+      await show(page, screen);
+      for (const left of [false, true]) {
+        await settle(page, { left });
+        expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${font && 'wide font, '}${left ? 'left' : 'right'}-handed`).toEqual([]);
+      }
+    }
+  }
+});
+
 /** Rules in the stylesheet for what no line of the list shows, because it is over in a moment or depends on the phone: names in two lines are for narrower ones (small.spec.ts), the guide for an iPhone (home-guide.spec.ts). */
 const ELSEWHERE = /\.down\b|:active|:focus|::selection|\.home\b|\.readout|\.name\.two/;
 

@@ -255,3 +255,108 @@ test('buttons keep 48 px at every size on every phone, and the largest are large
     expect(widths[2]! / widths[1]!, `${width}x${height}`).toBeGreaterThan(grows);
   }
 });
+
+test('buttons stay 48 px where even that leaves no room for the rest', async ({ page }) => {
+  await stage(page, 568, 230, NOTCH);
+  await show(page, HUD_SCREENS.find((s) => s.name.startsWith('eating'))!);
+  for (const buttons of SIZES) {
+    await page.evaluate((buttons) => (window.__settings.set({ buttons }), window.__frames(2)), buttons);
+    const wide = await page.locator('.pad .btn, .corner .btn').evaluateAll((all) => all.filter((b) => b.checkVisibility()).map((b) => [(b as HTMLElement).dataset.b, Math.min(b.clientWidth, b.clientHeight) + 2 * b.clientLeft] as const));
+    expect(wide.length).toBeGreaterThan(4);
+    expect(wide.filter(([, w]) => w < 48), buttons).toEqual([]);
+  }
+});
+
+test('where the largest buttons cannot be larger, the page says so, and no longer once there is room', async ({ page }) => {
+  const small = page.getByText('This screen is too small for larger buttons.');
+  for (const [width, height, said] of [[568, 260, true], [740, 360, false], [915, 412, false]] as const) {
+    await stage(page, width, height, NOTCH);
+    await button(page, 'Settings').tap();
+    await expect(pick(page, 'Large')).toBeVisible();
+    await (said ? expect(small).toBeVisible() : expect(small).toBeHidden());
+    // What it says has to be so.
+    const dodge = await page.evaluate(() => {
+      const { root } = window.__game.hud;
+      const wide = (['normal', 'large'] as const).map((buttons) => {
+        window.__settings.set({ buttons });
+        root.hidden = false;
+        const { width } = root.querySelector('[data-b=dodge]')!.getBoundingClientRect();
+        root.hidden = true;
+        return width;
+      });
+      return wide[1]! / wide[0]!;
+    });
+    if (said) expect(dodge).toBeLessThan(1.05);
+    else expect(dodge).toBeGreaterThan(1.05);
+    // Whatever is chosen, it tells what the phone has room for.
+    await (said ? expect(small).toBeVisible() : expect(small).toBeHidden());
+  }
+  // As when the bars of the browser come and go.
+  await page.setViewportSize({ width: 568, height: 260 });
+  await expect(small).toBeVisible();
+  await page.setViewportSize({ width: 740, height: 360 });
+  await expect(small).toBeHidden();
+});
+
+test('less shaking holds in a cave too, and no shaking goes through its mouth', async ({ page }) => {
+  await stage(page);
+  const moves = async (lessShake: boolean) => {
+    await show(page, { name: '', open: (s) => s.cave() }, { lessShake });
+    return page.evaluate(() => {
+      const engine = window.__game.engine as unknown as { camera: { position: { x: number; y: number; z: number } }; shake: number; bump: { x: number; y: number }; onEvents(e: object[]): void };
+      const s = window.__stage;
+      const { position } = engine.camera;
+      const p = s.g.sim.state.player;
+      const most = () => {
+        window.__frames(60);
+        const { x, y, z } = position;
+        engine.onEvents([{ type: 'playerHurt', x: p.x, y: p.y, damage: 20, dx: 1, dy: 0 }]);
+        engine.shake = 0.22;
+        return Math.max(...Array.from({ length: 10 }, () => (window.__frames(1), Math.hypot(position.x - x, position.y - y, position.z - z))));
+      };
+      const inside = most();
+      engine.onEvents([{ type: 'playerHurt', x: p.x, y: p.y, damage: 20, dx: 1, dy: 0 }]);
+      engine.shake = 0.22;
+      const before = Math.hypot(engine.bump.x, engine.bump.y);
+      for (let i = 0; i < 40 && (p.area as string) !== 'island'; i++) s.play(1, true);
+      return { inside, before, area: p.area as string, after: Math.hypot(engine.bump.x, engine.bump.y) + engine.shake };
+    });
+  };
+  const [still, shaken] = [await moves(true), await moves(false)];
+  expect(shaken).toMatchObject({ area: 'island', after: 0 });
+  expect(shaken.inside).toBeGreaterThan(0.03);
+  expect(shaken.before).toBeGreaterThan(0.03);
+  expect(still).toMatchObject({ before: 0, area: 'island', after: 0 });
+  expect(still.inside).toBeLessThan(0.001);
+});
+
+for (const lessFlash of [false, true]) {
+  test(`a blow in the last game and what was said there do not show in a new one${lessFlash ? ', nor its mark with less flashing' : ''}`, async ({ page }) => {
+    await stage(page);
+    const seen = await page.evaluate((lessFlash) => {
+      window.__settings.set({ lessFlash });
+      const s = window.__stage;
+      const look = () => ({ red: Number(document.querySelector<HTMLElement>('.hurt')!.style.opacity), rim: document.querySelector('.health.struck') !== null, words: document.querySelectorAll('.toast').length });
+      s.fresh();
+      s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 });
+      s.g.sim.state.player.sinceHurt = 0;
+      s.say('Your bag is full');
+      window.__frames(5);
+      const before = look();
+      s.g.restart();
+      window.__frames(1);
+      return { before, after: look() };
+    }, lessFlash);
+    expect(seen.before.words).toBe(1);
+    expect(lessFlash ? seen.before.rim : seen.before.red > 0.3).toBe(true);
+    expect(seen.after).toEqual({ red: 0, rim: false, words: 0 });
+  });
+}
+
+test('the name of a place waits until nothing is being placed', async ({ page }) => {
+  await stage(page);
+  await show(page, HUD_SCREENS.find((s) => s.name === 'placing under the ground')!);
+  await expect(page.locator('.banner')).toBeHidden();
+  await page.evaluate(() => (window.__stage.g.placing.stop(), window.__frames(2)));
+  await expect(page.locator('.banner')).toContainText('The Tidewell');
+});

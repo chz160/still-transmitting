@@ -94,7 +94,7 @@ const SAVE_EVERY = 60;
 
 /** Seconds until the world can be seen again after sleep, and ms that the marks stay toward those who come in the night. */
 const WAKE_TIME = 0.8;
-/** The same for those who want less flashing. */
+/** The same for those who want less flashing. They also come to another map like that, because broad daylight after a cave would light up the whole screen. */
 const WAKE_SLOWLY = 2;
 const NIGHT_CUE = 4000;
 
@@ -528,8 +528,9 @@ class Game {
 
   private openSettings(again: () => void): void {
     this.sound.unlock();
-    this.settingsPage.open();
+    // In this order, because the page measures what there is room for.
     this.pages.show('settings', this.settingsPage.root);
+    this.settingsPage.open();
     this.shutSettings = () => {
       this.forgetBack();
       this.forgetBack = () => {};
@@ -611,6 +612,7 @@ class Game {
     this.banner.clear();
     // The next frame of play shows and sounds what belongs to this game.
     this.leaveMap();
+    this.hud.forget();
     this.omens = new Omens();
     this.placing.stop();
     this.falling = null;
@@ -653,6 +655,8 @@ class Game {
 
   private layout(): void {
     this.engine.resize();
+    // It says whether there is room for larger buttons.
+    this.settingsPage.update();
     this.turn.hidden = !isPortrait();
     if (isPortrait()) this.pause();
     // The next time starts with the button alone again, if there is one.
@@ -708,7 +712,7 @@ class Game {
     this.sayTrouble();
     if (this.mode === 'playing') {
       // Before the marks, which make room for it in the same frame.
-      if (this.banner.update(this.sim, dt)) this.hud.marks.stale = true;
+      if (this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
       this.showFoe(dt);
       this.showTag(target);
       // Last, because the marks make room for all of the above.
@@ -1064,6 +1068,7 @@ class Game {
           break;
         case 'entered':
           this.leaveMap();
+          if (flashes.steady) this.shade = 1;
           this.sound.play('open');
           this.autosave();
           break;

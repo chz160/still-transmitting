@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test';
+import { CAVE_GROUND, CAVES } from '../../src/data/caves.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Weather } from '../../src/data/weather.ts';
 import type { PhoneSettings, Settings } from '../../src/platform/settings.ts';
+import type { PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
@@ -37,7 +39,7 @@ type Game = TestWindow['__game'] & {
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
   backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
-  banner: { onEvents(e: object[]): void };
+  banner: { onEvents(e: object[]): void; clear(): void };
   wire: { show(f: string): void };
   glow: { root: HTMLElement };
   gathering: { root: HTMLElement };
@@ -58,6 +60,14 @@ export interface Stage {
   piece(kind: StructureKind, more?: Partial<Structure>): void;
   say(...words: string[]): void;
   on(...events: (SimEvent | object)[]): void;
+  /** Lets so many ticks pass, with the large button held or not. */
+  play(ticks: number, action?: boolean): void;
+  /** Puts the player there, or if something solid is there a step away from it and looking at it. */
+  before(at: readonly [number, number]): void;
+  /** In front of the way into a cave, on the island. */
+  mouth(of: PlaceId): void;
+  /** Goes into the Tidewell by its mouth, and there to a letter in its plan (`data/caves.ts`). It is black but for the room that this is in. */
+  cave(to?: string): void;
   bag(tab: string, press?: string): void;
   tap(selector: string): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
@@ -75,7 +85,10 @@ export interface Screen {
 
 const EATING = { kind: 'use', item: 'berries', t: 0.1, dur: 1 };
 const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0, tried: 0, failed: null };
-const consts = { EATING, LINK };
+/** Where the letters in the plan of the Tidewell are in the game. */
+const { rows } = CAVES.tidewell!;
+const CAVE = Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Z@]/.test(c)))) as Record<string, [number, number]>;
+const consts = { EATING, LINK, CAVE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -90,6 +103,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'needs getting low, with what is said', open: (s) => (s.needs(20), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 1 })))), sees: '.toast' },
   { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
   { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm'), sees: '.toast' },
+  { name: 'three messages beside the quick button', open: (s) => (s.needs(20), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
   { name: 'eating', open: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, act: c.EATING }) },
   { name: 'just hit, without a flash', open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }), sees: '.health.struck' },
   { name: 'something in reach', open: (s) => s.piece('storage') },
@@ -110,6 +124,19 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')) },
+  { name: 'the way into a cave', open: (s) => s.mouth('tidewell'), sees: '.btn.main[data-verb=enter]:not(.off)' },
+  { name: 'a cave that is barred, and why', open: (s) => (s.mouth('rootcellar'), s.play(2, true)), sees: '.toast' },
+  { name: 'a cave that is barred, at its mouth', open: (s) => s.mouth('sump'), sees: '.btn.main.off[data-verb=enter]' },
+  { name: 'in a dark cave, its name, and the way out', open: (s) => s.cave(), sees: '.banner' },
+  { name: 'the way out of a cave', open: (s) => (s.cave(), s.g.banner.clear()), sees: '.btn.main[data-verb=enter]' },
+  { name: 'out of a cave, where the pack still lies', open: (s) => (s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 1, y: 1, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), s.play(20, true), s.play(1)), sees: '.toast' },
+  { name: 'something to look at in a cave', open: (s) => s.cave('B'), sees: '.btn.main[data-verb=look]' },
+  { name: 'what is looked at, in the longest words', open: (s) => (s.cave('B'), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
+  { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: c.CAVE.P![0], y: c.CAVE.P![1], pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null })), sees: '.btn.main[data-verb=recover]' },
+  { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
+  { name: 'somebody in a black room is heard', open: (s) => (s.cave(), s.foe('charge', { type: 'hollow', area: 'tidewell', x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 }), s.on({ type: 'keptCharge', id: 77, x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 })), sees: '.cues i' },
+  { name: 'placing under the ground', open: (s) => (s.cave(), s.g.placing.start(s.g.sim, 'campfire')), sees: '.tag.bad' },
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
 
@@ -121,6 +148,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
   { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },
   { name: 'bag, too wet for a torch', open: (s) => (s.pack(['torch', 1]), s.g.setWeather('rain'), (s.g.sim.state.player.soaked = 1e6), s.bag('bag', '[data-item=torch]'), s.tap('.menu [data-do=equip]')), sees: '.caption.not' },
+  { name: 'bag, key gear that stays with the player', open: (s) => (s.pack(['machete', 1], ['lantern', 1]), s.bag('bag', '[data-item=machete]')) },
   { name: 'bag, on the quick button', open: (s) => (s.bag('bag', '[data-item=berries]'), s.tap('.menu [data-do=quick]')) },
   { name: 'bag, half burned, and what is only carried', open: (s) => (s.pack(['torch', 1], ['satchel', 1]), (s.g.sim.state.player.pack[0]!.wear = 60), s.bag('bag', '[data-item=satchel]')) },
   { name: 'craft', open: (s) => s.bag('craft', '[data-recipe=rope]') },
@@ -131,6 +159,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'blueprints', open: (s) => (s.piece('wall'), s.bag('build')) },
   { name: 'blueprints, with pieces marked out', open: (s) => (s.pack(['wood', 1]), s.piece('wall', { done: false, solid: false, put: {} }), s.bag('build')) },
   { name: 'map', open: (s) => s.bag('map', '.pin.cave') },
+  { name: 'map, in a cave', open: (s) => (s.cave(), s.bag('map')) },
   { name: 'box, damaged', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 })) },
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
@@ -252,6 +281,36 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.hud.onEvents(events as SimEvent[]);
         g.banner.onEvents(events);
         g.react(events);
+      },
+      play(ticks, action = false) {
+        for (let i = 0; i < ticks; i++) {
+          g.sim.step({ move: { x: 0, y: 0 }, action, dodge: false, quick: false, commands: [] });
+          const events = [...g.sim.events];
+          g.engine.onEvents(events);
+          s.on(...events);
+        }
+      },
+      before([x, y]) {
+        const { area, state } = g.sim;
+        const free = (tile: number) => !area.solid[tile] && area.nodeAt[tile]! < 0 && (!area.cave || area.cave.rooms[tile]! > 0);
+        const [dx, dy] = ([[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]] as const).find(([dx, dy]) => free(Math.floor(y + dy) * area.w + Math.floor(x + dx)))!;
+        Object.assign(state.player, { x: x + dx, y: y + dy, prevX: x + dx, prevY: y + dy, facing: dx || dy ? Math.atan2(-dy, -dx) : -Math.PI / 2 });
+        s.play(1);
+      },
+      mouth(of) {
+        const { mouth } = g.sim.area.places.find((p) => p.id === of)!;
+        s.before([mouth!.x, mouth!.y]);
+        g.engine.setSim(g.sim);
+      },
+      cave(to) {
+        const { state } = g.sim;
+        if (state.player.area === 'island') {
+          s.mouth('tidewell');
+          for (let i = 0; i < 40 && state.player.area === 'island'; i++) s.play(1, true);
+          s.play(2);
+          if (state.player.area === 'island') throw new Error('the button does not lead into the cave');
+        }
+        if (to) s.before(consts.CAVE[to]!);
       },
       bag(tab, press) {
         tap('[data-b=bag]');

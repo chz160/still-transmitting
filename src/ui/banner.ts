@@ -36,9 +36,16 @@ export class Banner {
     }
   }
 
-  /** Returns whether a name has just come up, which marks have to make room for. */
-  update(sim: Sim, dt: number): boolean {
-    let up = false;
+  /**
+   * Returns whether a name has just come up, which marks have to make room for. While a piece is being placed the names wait: on a low phone the words about the piece
+   * and its buttons need the room, and whoever builds knows where they are.
+   */
+  update(sim: Sim, dt: number, placing = false): boolean {
+    if (placing) {
+      this.root.hidden = true;
+      return false;
+    }
+    let up = this.on && this.root.hasAttribute('hidden');
     if (this.on) {
       this.t += dt;
       if (this.t >= STAYS) this.on = false;
