@@ -1,9 +1,11 @@
 import { expect as strict, test, type Page } from '@playwright/test';
 import { BREATH } from '../../src/data/hazards.ts';
 import { ROOM_OPENS, ROOM_OPENS_SLOWLY, TIME } from '../../src/data/light.ts';
+import { SLEEP } from '../../src/data/sleep.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { compare, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { HUD_SCREENS, SCREENS, show, stage, type Screen, type Stage } from '../helpers/screens.ts';
+import { CAVE_IDS } from '../helpers/underground.ts';
 
 /** "Less flashing": nothing that covers the screen lights up for a moment, nothing blinks fast, and whatever that told is told in another way. */
 
@@ -18,9 +20,9 @@ const FLASH = { by: 0.1, within: 1.5 };
 /** So much of the dark gone in so many seconds is like a lamp that is switched on. */
 const SUDDEN = { by: 0.35, within: 0.5 };
 
-/** Opens it, plays on for so many seconds, and says how often each layer over the whole screen flashed, and whether the dark went away suddenly. */
-const flashed = (page: Page, open: string, seconds: number, then: string) =>
-  page.evaluate(([open, seconds, then, { by, within }, sudden]) => {
+/** Opens it, plays on for so many seconds, and says how often each layer over the whole screen flashed, and whether the dark went away or the red came suddenly, even if it stayed. */
+const flashed = (page: Page, open: string, seconds: number, then: string, next: string) =>
+  page.evaluate(([open, seconds, then, next, { by, within }, sudden]) => {
     const g = window.__stage.g as unknown as { clock: { advance?: unknown } };
     delete g.clock.advance;
     const seen = new Map<Element, number[]>();
@@ -28,6 +30,7 @@ const flashed = (page: Page, open: string, seconds: number, then: string) =>
     for (let i = 0; i < steps; i++) {
       // How it was before counts as well.
       if (i === 2) (new Function(`return (${open})`)() as Screen['open'])(window.__stage);
+      if (i === 3 && next) (new Function(`return (${next})`)() as Screen['open'])(window.__stage);
       if (i === steps / 2 && then) window.__stage.tap(then);
       window.__frames(1, 50);
       for (const e of document.querySelectorAll<HTMLElement>('#app *')) {
@@ -49,15 +52,19 @@ const flashed = (page: Page, open: string, seconds: number, then: string) =>
       }
       if (n) out[e.className] = n;
       const span = Math.round(sudden.within * 20);
-      if (e.matches('.night') && v.some((dark, i) => i >= span && v[i - span]! - dark > sudden.by)) out[`${e.className}, gone at once`] = 1;
+      if (e.matches('.night') && v.some((dark, i) => Math.max(dark, ...v.slice(Math.max(0, i - span), i)) - dark > sudden.by)) out[`${e.className}, gone at once`] = 1;
+      if (e.matches('.hurt') && v.some((red, i) => red - Math.min(red, ...v.slice(Math.max(0, i - span), i)) > sudden.by)) out[`${e.className}, there at once`] = 1;
     }
     return out;
-  }, [open, seconds, then, FLASH, SUDDEN] as const);
+  }, [open, seconds, then, next, FLASH, SUDDEN] as const);
 
 const NIGHT = TIME.day - 60;
-/** Everything that lights up or darkens the whole screen for a moment, how long to look at it, what to tap half way through, and what flashes when that is allowed. */
-const MOMENTS: (Screen & { seconds: number; then?: string; flashes: string[] })[] = [
-  { name: 'a hit', seconds: 2, flashes: ['layer hurt'], open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }) },
+/** Early enough that the beacon is not seen yet. A game begins at `TIME.start`. */
+const DUSK = TIME.duskStarts - TIME.start + 1;
+/** Everything that lights up or darkens the whole screen for a moment, how long to look at it, what happens one picture later, what to tap half way through, and what flashes when that is allowed. */
+const MOMENTS: (Screen & { seconds: number; next?: Screen['open']; then?: string; flashes: string[] })[] = [
+  { name: 'a hit', seconds: 2, flashes: ['layer hurt', 'layer hurt, there at once'], open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }) },
+  { name: 'close to defeat, and red until something is done', seconds: 5, flashes: ['layer hurt, there at once'], open: (s) => void (s.g.sim.state.player.hp = 20) },
   { name: 'the beacon at night', seconds: 7, flashes: ['beacon'], open: (s) => {
     const { state, area } = s.g.sim;
     const mast = area.places.find((p) => p.id === 'mast')!;
@@ -66,14 +73,19 @@ const MOMENTS: (Screen & { seconds: number; then?: string; flashes: string[] })[
   } },
   { name: 'getting up after a night', seconds: 6, then: '[data-act=up]', flashes: ['layer night, gone at once'], open: (s) => s.on({ type: 'woke', by: 'dawn', x: 0, y: 0, night: {} }) },
   { name: 'getting up in the cell', seconds: 6, then: '[data-act=up]', flashes: ['layer night, gone at once'], open: (s) => s.g.wakeInCell('hunger') },
+  // Whoever has just come to another map or got up has the last of the dark before their eyes. It must not go away for a moment when the next one comes.
+  { name: 'falling while the dark goes', seconds: 2.6, flashes: [], open: (s) => void (s.g.shade = 0.75), next: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, defeated: true, cause: 'kept', sinceHurt: 0 }) },
+  { name: 'lying down again while the dark goes', seconds: 2.6, flashes: [], open: (s) => (s.piece('shelter'), (s.g.sim.state.tick = 30 * DUSK_AT), void (s.g.shade = 0.75)), next: (s) => void Object.assign(s.g.sim.state.player, { act: { kind: 'work', t: 0, dur: LIE_DOWN, done: false, verb: 'sleep', piece: 900 } }) },
   { name: 'the end of a survivor, and the landing of the next', seconds: 8, then: '[data-act=next]', flashes: ['layer night, gone at once'], open: (s) => (Object.assign(s.g.sim.state.player, { defeated: true, captured: true, hp: 0, cause: 'kept' }), s.on({ type: 'defeat' })) },
 ];
 declare const NIGHT_AT: number;
+declare const DUSK_AT: number;
+declare const LIE_DOWN: number;
 
 for (const less of [true, false]) {
   test(`what lights up the whole screen ${less ? 'does so no more with less flashing, and is told all the same' : 'does so without the setting, so this would find it'}`, async ({ page }) => {
     await stage(page);
-    await page.evaluate((at) => void Object.assign(window, { NIGHT_AT: at }), NIGHT);
+    await page.evaluate((all) => void Object.assign(window, all), { NIGHT_AT: NIGHT, DUSK_AT: DUSK, LIE_DOWN: SLEEP.lieDown });
     for (const m of MOMENTS) {
       await show(page, m, { lessFlash: less });
       const told = await page.evaluate(() => ({
@@ -84,7 +96,7 @@ for (const less of [true, false]) {
       if (less && m.name === 'a hit') expect(told.struck).toBe(true);
       if (less && m.name.startsWith('the beacon')) expect(told.beacon).toBeGreaterThan(0.1);
       await show(page, { name: '', open: () => {} }, { lessFlash: less });
-      const seen = await flashed(page, m.open.toString(), m.seconds, m.then ?? '');
+      const seen = await flashed(page, m.open.toString(), m.seconds, m.then ?? '', m.next?.toString() ?? '');
       if (less) expect(seen, m.name).toEqual({});
       else expect(Object.keys(seen), m.name).toEqual(m.flashes);
     }
@@ -228,49 +240,56 @@ test('whoever is struck lights up, and with less flashing only jerks aside', asy
   expect(even.jerk).toBeCloseTo(lit.jerk, 5);
 });
 
-test('in a cave its lamps, a torch and the lantern burn evenly with less flashing, and the glint on key gear stays', async ({ page }) => {
-  await stage(page);
-  const watch = async (lessFlash: boolean) => {
-    // In the cell, under the lamp of the cage.
-    await show(page, { name: '', open: (s) => s.cave('@') }, { lessFlash });
-    return page.evaluate(() => {
-      const { sim, engine } = window.__game;
-      const inside = engine as unknown as {
-        glints: { group: { children: { visible: boolean; scale: { x: number } }[] } };
-        own: { color: { r: number } };
-        terrain: { mat: object };
-        renderer: { properties: { get(m: object): { uniforms: { uLampPower: { value: { x: number; y: number } } } } } };
-      };
-      window.__stage.draw(true);
-      window.__frames(1, 50);
-      window.__stage.draw(false);
-      const lamps = inside.renderer.properties.get(inside.terrain.mat).uniforms.uLampPower.value;
-      const p = sim.state.player;
-      sim.state.drops = [{ id: 950, area: 'tidewell', x: p.x + 1, y: p.y, item: 'machete', n: 1, delay: 0 }];
-      const swings = (of: () => number) => {
-        // The light of what is taken in hand comes on first.
-        window.__frames(30, 50);
-        const seen = Array.from({ length: 60 }, () => (window.__frames(1, 50), of()));
-        return Number((Math.max(...seen) - Math.min(...seen)).toFixed(4));
-      };
-      const own = (item: 'torch' | 'lantern') => {
-        window.__stage.pack([item, 1]);
-        p.weapon = item === 'torch' ? item : null;
-        return swings(() => inside.own.color.r);
-      };
-      return {
-        torch: own('torch'), lantern: own('lantern'), lit: lamps.x > 0, lamps: lamps.y,
-        glint: swings(() => Math.max(0, ...inside.glints.group.children.map((c) => Number(c.visible) && c.scale.x))),
-        there: inside.glints.group.children.some((c) => c.visible),
-      };
-    });
-  };
-  const [even, free] = [await watch(true), await watch(false)];
-  expect(even).toEqual({ torch: 0, lantern: 0, lit: true, lamps: 0, glint: 0, there: true });
-  expect(free.torch).toBeGreaterThan(0.05);
-  expect(free.lamps).toBeGreaterThan(0);
-  expect(free.glint).toBeGreaterThan(0.5);
-});
+/** The cell of the Tidewell, under the lamp of the cage, and in the others a place near a lamp or the root's own light, with whatever key gear lies in there. */
+const LIT = { tidewell: ['@', ['machete']], rootcellar: ['L', ['steelPick']], sump: ['L', ['filterMask', 'modulator']], choir: ['l', []] } as const;
+for (const id of CAVE_IDS) {
+  test(`in the ${id} its lamps, a torch and the lantern burn evenly with less flashing, and the glint on key gear stays`, async ({ page }) => {
+    await stage(page);
+    const [letter, gear] = LIT[id];
+    const watch = async (lessFlash: boolean) => {
+      await show(page, { name: '', open: new Function('s', `s.cave('${letter}', '${id}')`) as Screen['open'] }, { lessFlash });
+      return page.evaluate(([id, gear]) => {
+        const { sim, engine } = window.__game;
+        const inside = engine as unknown as {
+          glints: { group: { children: { visible: boolean; scale: { x: number } }[] } };
+          own: { color: { r: number } };
+          terrain: { mat: object };
+          renderer: { properties: { get(m: object): { uniforms: { uLampPower: { value: { x: number; y: number } } } } } };
+        };
+        window.__stage.draw(true);
+        window.__frames(1, 50);
+        window.__stage.draw(false);
+        const lamps = inside.renderer.properties.get(inside.terrain.mat).uniforms.uLampPower.value;
+        const p = sim.state.player;
+        const swings = (of: () => number) => {
+          // The light of what is taken in hand comes on first.
+          window.__frames(30, 50);
+          const seen = Array.from({ length: 60 }, () => (window.__frames(1, 50), of()));
+          return Number((Math.max(...seen) - Math.min(...seen)).toFixed(4));
+        };
+        const own = (item: 'torch' | 'lantern') => {
+          window.__stage.pack([item, 1]);
+          p.weapon = item === 'torch' ? item : null;
+          return swings(() => inside.own.color.r);
+        };
+        const glints = () => inside.glints.group.children.filter((c) => c.visible);
+        const out = { torch: own('torch'), lantern: own('lantern'), lit: lamps.x > 0, lamps: lamps.y, glint: [] as number[], there: [] as number[] };
+        for (const item of gear) {
+          sim.state.drops = [{ id: 950, area: id, x: p.x + 0.9, y: p.y, item, n: 1, delay: 0 }];
+          out.glint.push(swings(() => Math.max(0, ...glints().map((c) => c.scale.x))));
+          out.there.push(glints().length);
+        }
+        return out;
+      }, [id, gear] as const);
+    };
+    const [even, free] = [await watch(true), await watch(false)];
+    expect(even).toEqual({ torch: 0, lantern: 0, lit: true, lamps: 0, glint: gear.map(() => 0), there: gear.map(() => 1) });
+    expect(free.torch).toBeGreaterThan(0.05);
+    // The root does not flicker, it breathes: that is the next test.
+    if (id !== 'choir') expect(free.lamps).toBeGreaterThan(0);
+    for (const by of free.glint) expect(by).toBeGreaterThan(0.5);
+  });
+}
 
 test('the root in the Choir shines evenly with less flashing, and its pores still rise before it blows', async ({ page }) => {
   await stage(page);
@@ -306,32 +325,102 @@ test('the root in the Choir shines evenly with less flashing, and its pores stil
   expect(free.pores).toBe(even.pores);
 });
 
-test('a room comes out of the black more slowly with less flashing', async ({ page }) => {
-  await stage(page);
-  const opens = async (lessFlash: boolean) => {
-    await show(page, { name: '', open: (s) => s.cave() }, { lessFlash });
-    return page.evaluate(() => {
-      const rooms = (window.__game.engine as unknown as { rooms: { shown: number[] } }).rooms;
-      const own = window.__game.sim.state.caves.tidewell!;
-      const before = own.rooms;
-      // The next one that is still black.
-      const next = [1, 2, 3, 4, 5].find((i) => !((before >> i) & 1))!;
-      own.rooms = before | (1 << next);
-      let [seconds, most, was] = [0, 0, 0];
-      while (rooms.shown[next]! < 1 && seconds < 5) {
+/** Seconds into a breath: at rest, then all of the swell, the blow and the rest after it. */
+const FILM = [-1, 0, 0.4, 0.8, 1.2, 1.6, 1.9, 2.05, 2.2, 2.4, 2.8, 3.2, 3.6, 4];
+
+test('with less flashing the breath of the root does not light up the picture, and is seen, heard and marked all the same', async ({ page }) => {
+  await stage(page, 420, 240);
+  const breath = async (lessFlash: boolean) => {
+    // In the nave, with pores on all sides, where there is more of it in the picture than anywhere else.
+    await show(page, { name: '', open: (s) => (s.cave('2', 'choir'), s.g.banner.clear()) }, { lessFlash, lessShake: lessFlash });
+    return page.evaluate(([film, every]) => {
+      const s = window.__stage;
+      const { sim, engine } = window.__game;
+      const { sound, hud } = s.g as unknown as { sound: { log: string[] }; hud: { root: HTMLElement } };
+      const p = sim.state.player;
+      sim.state.kept = [];
+      const { at } = sim.area.cave!.hazard!;
+      const middle = { x: at.reduce((n, o) => n + o.x, 0) / at.length, y: 38.5 };
+      Object.assign(p, { ...middle, prevX: middle.x, prevY: middle.y });
+      sim.state.caves.choir!.rooms = 0xffff;
+      engine.setSim(sim);
+      const gl = engine.renderer.getContext();
+      const { width, height } = engine.renderer.domElement;
+      const picture = () => {
+        s.draw(true);
         window.__frames(1, 50);
-        seconds += 0.05;
-        most = Math.max(most, rooms.shown[next]! - was);
-        was = rooms.shown[next]!;
-      }
-      return { seconds, most };
-    });
+        const px = new Uint8Array(width * height * 4);
+        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        s.draw(false);
+        return px;
+      };
+      const start = (Math.ceil(sim.state.tick / every) + 1) * every;
+      window.__frames(60, 50);
+      const all = film.map((at) => {
+        sim.state.tick = start + Math.round(at * 30);
+        return picture();
+      });
+      const mean = (px: Uint8Array) => px.reduce((n, v, i) => (i % 4 === 3 ? n : n + v), 0) / (px.length * 0.75);
+      // How much of the picture is clearly not as it was at rest.
+      const other = (px: Uint8Array) => {
+        let n = 0;
+        for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i]! - all[0]![i]!) + Math.abs(px[i + 1]! - all[0]![i + 1]!) + Math.abs(px[i + 2]! - all[0]![i + 2]!) > 60) n++;
+        return n / (px.length / 4);
+      };
+      // The same from where none of it can be seen: heard, and a mark that points there.
+      sim.state.tick = start + every - 2;
+      s.before([middle.x, 62.5]);
+      sim.state.caves.choir!.rooms = 1;
+      hud.root.querySelectorAll('.cues i').forEach((e) => e.remove());
+      sound.log.length = 0;
+      s.play(4);
+      return { bright: all.map(mean), other: all.map(other), heard: [...sound.log], marks: hud.root.querySelectorAll('.cues i').length };
+    }, [FILM, BREATH.every * 30] as const);
   };
-  const [slow, quick] = [await opens(true), await opens(false)];
-  expect(slow.seconds).toBeCloseTo(ROOM_OPENS_SLOWLY, 0);
-  expect(slow.most).toBeLessThan(0.05);
-  expect(quick.seconds).toBeLessThan(ROOM_OPENS + 0.2);
+  const [even, free] = [await breath(true), await breath(false)];
+  /** How much brighter or darker the whole picture is at the most than at rest, as a part of the brightest there is. */
+  const swing = (f: { bright: number[] }) => (Math.max(...f.bright) - Math.min(...f.bright)) / 255;
+  const before = FILM.map((at, i) => [at, i] as const).filter(([at]) => at > 0.8 && at < BREATH.swell).map(([, i]) => i);
+  expect(swing(even)).toBeLessThan(FLASH.by * 0.35);
+  expect(swing(free)).toBeGreaterThan(swing(even) * 2);
+  for (const f of [even, free]) {
+    expect(f.heard).toContain('swell');
+    expect(f.marks).toBeGreaterThan(0);
+    // It can be seen before it blows.
+    expect(Math.max(...before.map((i) => f.other[i]!))).toBeGreaterThan(0.01);
+    // And that it blows, over a good part of the picture.
+    expect(f.other[FILM.indexOf(2.4)]).toBeGreaterThan(0.1);
+  }
 });
+
+for (const id of CAVE_IDS) {
+  test(`a room in the ${id} comes out of the black more slowly with less flashing`, async ({ page }) => {
+    await stage(page);
+    const opens = async (lessFlash: boolean) => {
+      await show(page, { name: '', open: new Function('s', `s.cave('', '${id}')`) as Screen['open'] }, { lessFlash });
+      return page.evaluate((id) => {
+        const rooms = (window.__game.engine as unknown as { rooms: { shown: number[] } }).rooms;
+        const own = window.__game.sim.state.caves[id]!;
+        const before = own.rooms;
+        // The next one that is still black.
+        const next = [1, 2, 3, 4, 5].find((i) => !((before >> i) & 1))!;
+        own.rooms = before | (1 << next);
+        let [seconds, most, was] = [0, 0, 0];
+        while (rooms.shown[next]! < 1 && seconds < 5) {
+          window.__frames(1, 50);
+          seconds += 0.05;
+          most = Math.max(most, rooms.shown[next]! - was);
+          was = rooms.shown[next]!;
+        }
+        return { seconds, most };
+      }, id);
+    };
+    const [slow, quick] = [await opens(true), await opens(false)];
+    expect(slow.seconds).toBeCloseTo(ROOM_OPENS_SLOWLY, 0);
+    expect(slow.most).toBeLessThan(0.05);
+    expect(quick.seconds).toBeLessThan(ROOM_OPENS + 0.2);
+  });
+}
 
 test('out of the dark of a cave the day comes slowly with less flashing', async ({ page }) => {
   await stage(page, 420, 240);

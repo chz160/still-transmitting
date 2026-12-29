@@ -18,6 +18,7 @@ import { defeat } from '../../src/sim/systems/needs.ts';
 import { preyFor } from '../../src/sim/systems/quarry.ts';
 import { sleep, sleepProblem } from '../../src/sim/systems/sleep.ts';
 import { damageState, gapTo, hurtStructure, middleOf, tilesAround } from '../../src/sim/systems/structures.ts';
+import { endRaid } from '../../src/sim/systems/raid.ts';
 import { rob } from '../../src/sim/systems/theft.ts';
 import { dayNumber, dayTime } from '../../src/sim/systems/time.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
@@ -616,6 +617,12 @@ describe('a raid on a base whose player slips away into the cave and comes back'
     expect(sim.nodeOn(sim.area, tree)).not.toBeNull();
     standAt(sim, wall.x - 1.6, wall.y + 0.5);
     expect(pickTarget(sim)).toBeNull();
+    // Nor does it wait for those of a raid that is over, although they are still written down.
+    const { raid } = sim.state.attention;
+    expect(raid!.left).toBeDefined();
+    raid!.over = true;
+    expect(pickTarget(sim)).toMatchObject({ verb: 'chop', node: tree });
+    raid!.over = false;
     clock(sim, 8, 10);
     wait(sim, 0.1);
     expect(sim.state.attention.raid).toBeNull();
@@ -994,6 +1001,19 @@ describe('coming out', () => {
         expect(about(sim).filter((k) => !before.has(k.id))).toEqual([]);
       }
       expect(why).toEqual({ dawn: 3, need: 3 });
+    });
+
+    it('any more once that raid is over, although some of them had been on their way back', () => {
+      const sim = chased();
+      const left = slipHome(sim);
+      expect(sleepProblem(sim)).toBe('onTheirWay');
+      endRaid(sim);
+      // Who they were is still written down, and means nothing now.
+      expect(sim.state.attention.raid).toMatchObject({ over: true, left: expect.arrayContaining(left) as unknown });
+      expect(sleepProblem(sim)).toBeNull();
+      expect(pickTarget(sim)).toMatchObject({ verb: 'sleep' });
+      expect(pickTarget(sim)).not.toHaveProperty('obstacle');
+      expect(said(lieDown(sim))).toEqual(['woke by dawn']);
     });
 
     it('for ever: if they do not find the way there, or the player waits in the cave, it is over at dawn', () => {

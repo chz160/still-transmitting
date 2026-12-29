@@ -5,6 +5,7 @@ import { breathAt } from '../sim/systems/hazards.ts';
 import { G, SEA, type Area } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
 import { cloudGeometry, DECOR_MODELS, HAZARD_MODELS, HAZARD_VARIANTS, WALL_MODELS } from './models/underground.ts';
+import { flashes } from './flashes.ts';
 import { patch } from './lighting.ts';
 
 const UP = new Vector3(0, 1, 0);
@@ -16,6 +17,8 @@ const one = new Vector3(1, 1, 1);
 /** More than the widest phone shows, and how far the player goes before what is near is picked anew, in metres. */
 const REACH = 17;
 const STEP = 1.5;
+/** How bright the spores are that the root blows, for those who want less flashing. They fill a third of a dark picture at once, and their shape says enough. */
+const DULL = 0.22;
 
 /** How far the root has swollen at a moment, 0 to 1. It draws breath slowly and lets it go at once. */
 export function swollen(t: number): number {
@@ -82,6 +85,7 @@ export class CavernsView {
     this.clouds.visible = blown >= 0 && blown < 1.3;
     if (!this.clouds.visible) return;
     this.raise(this.clouds, Math.min(1, blown * 5 + 0.1) + blown * 0.25);
+    this.cloudMat.color.setScalar(flashes.steady ? DULL : 1);
     this.cloudMat.opacity = Math.min(1, (1.3 - blown) * 2) * 0.8;
   }
 
