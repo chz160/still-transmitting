@@ -2,7 +2,7 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 3 (Fear) is built, and its playtest is #46. Of milestone 4 (Island), weather (#27) and the Tidewell (#24) are there. Milestone 2 (Survive) is built too, with its playtest in #45.
+**Milestone:** 3 (Fear) is built, and its playtest is #46. Of milestone 4 (Island), weather (#27) and all four caves (#24, #25) are there. Milestone 2 (Survive) is built too, with its playtest in #45.
 Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
@@ -10,7 +10,7 @@ Milestone 1 (Feel) is done, and Noah has played it: see #44 for the answers and 
 ## What works
 Milestone 2 is complete: one can live on the island, day and night. The automated player (#16) was its last part.
 
-- The island of the game (#23): five regions, 16 landmarks, four cave mouths, of which one is open, five landing points, and a map page in the bag that fills in
+- The island of the game (#23): five regions, 16 landmarks, four cave mouths, five landing points, and a map page in the bag that fills in
   as one walks. The small test island is only for tests now (`?map=test` in preview builds).
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
@@ -52,7 +52,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
   without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
-  Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw the next cave (#25).
+  Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw another cave.
+- The other three caves (#25). The Rootcellar in the Pinewood, behind growth that the machete cuts, has the steel pick and roots that crack underfoot. The Sump in the Fen, behind rubble that the steel pick breaks, has the filter mask, the modulator and a basin of ice-cold water with a
+  dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four clues in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
+  capture can shut anybody out of the end. The modulator has no use yet (#33, #34), and the last room of the Choir holds the heart of the root and a clue: Vale, the Warden and the way out come with #33 and #34, and nothing in the game speaks of them.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -125,7 +128,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## What comes next
 Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 is built as well: attention (#18), sight (#19), sound (#20), raids on a base (#21) and the capture (#22), so its playtest (#46) is due too.
 Only #87 is still open there: models and shaders prepared behind the title page.
-The Tidewell is complete (#22, #24). The other caves (#25), the notes and the journal (#32) and the legacy (#29) go on from it.
+The caves are complete (#22, #24, #25). The notes and the journal (#32), Vale (#33), the Warden and the way out (#34), what else gear does (#28) and the legacy (#29) go on from them.
 The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
 ## Known limits
@@ -149,6 +152,15 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 - Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?
+- The mouths that you could not open: did the words on the button tell you what to look for? Did you remember those places when you had it, and did you find them again?
+- One picture of each cave: could you say which it is? Was any of them too dark, too brown or too crowded to find your way?
+- The Rootcellar: did you find out that the roots crack, and that going softly helps, before or after the Hollows came? Did you ever use the noise on purpose?
+- The Sump: did you wade or go round, and why? Was the cold a price that you could judge, or a nasty surprise?
+- The Choir: was it clear when the root was about to breathe: from the light, the sound or the mark? Were seven seconds a rhythm that you could move by, or a wait? Did it feel fair that the mask does not keep it out?
+- The guards who see: did you notice that you had a moment to step back? Was the Choir too hard, too easy, or just crowded?
+- The filter mask goes on by itself. Did you notice, and did you ever stand before spores with the mask in a box at home?
+- On which day did you have the machete, the steel pick and the mask, and were you in the last room? The design expects days 3 to 4, 9 to 12, 17 to 22 and 25 or later; the automated player is far quicker.
+- The end of the Choir is a room with not much in it yet. Did it look as if something was missing or broken?
 - Did you ever hide in the cave from a raid? They are back 20 s after you come out: fair, or a trap?
 - The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?
 - Is half a day the right price? Did you mind coming back to a camp whose fire had gone out?
