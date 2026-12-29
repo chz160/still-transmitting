@@ -420,6 +420,8 @@ export interface Decoy {
   left: number;
   /** Blows of the blind that it still takes. */
   blows: number;
+  /** The player has been told that somebody goes there. */
+  told: boolean;
 }
 
 /** What has changed about a map node, keyed by tile index. Untouched nodes are absent. */
@@ -583,8 +585,10 @@ export type SimEvent =
   | { type: 'rattle'; id: number; x: number; y: number }
   /** Something has struck it: a Hollow, or a foot that puts an end to it. */
   | { type: 'decoyHit'; id: number; x: number; y: number; broken: boolean }
-  /** One of them goes to look. `first`: nobody had for this one. */
-  | { type: 'keptLured'; id: number; x: number; y: number; first: boolean }
+  /** One of them that can see goes to look. */
+  | { type: 'keptLured'; id: number; x: number; y: number }
+  /** Somebody in sight goes to a decoy, one of the blind perhaps. Said once for each. */
+  | { type: 'fooled' }
   /** Those in sight have heard it and do not care. */
   | { type: 'unmoved' }
   | { type: 'fill'; x: number; y: number }

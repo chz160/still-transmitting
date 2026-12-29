@@ -119,7 +119,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'a fire to cook at', open: (s) => (s.pack(['rawMeat', 2]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 })) },
   { name: 'a bow in hand, with what is left for it', open: (s) => (s.pack(['bow', 1], ['arrow', 24]), (s.g.sim.state.player.weapon = 'bow'), s.foe('circle')), sees: '.btn.main b' },
   { name: 'the last arrow', open: (s) => (s.pack(['bow', 1]), (s.g.sim.state.player.weapon = 'bow'), s.foe('circle'), window.__frames(2), s.on({ type: 'shoot', x: 0, y: 0, left: 0 })), sees: '.toast' },
-  { name: 'a decoy at the quick button, and one that somebody goes to look at', open: (s) => (s.pack(['decoy', 3]), (s.g.sim.state.player.quick = 'decoy'), s.g.sim.state.decoys.push({ id: 5, area: 'island', x: 75, y: 110, from: { x: 72, y: 110 }, air: 0, left: 12, blows: 3 }), s.on({ type: 'keptLured', id: 1, x: 75, y: 110, first: true }, { type: 'unmoved' })), sees: '.btn.quick b' },
+  { name: 'a decoy at the quick button, and one that somebody goes to look at', open: (s) => (s.pack(['decoy', 3]), (s.g.sim.state.player.quick = 'decoy'), s.g.sim.state.decoys.push({ id: 5, area: 'island', x: 75, y: 110, from: { x: 72, y: 110 }, air: 0, left: 12, blows: 3, told: true }), s.on({ type: 'keptLured', id: 1, x: 75, y: 110 }, { type: 'fooled' }, { type: 'unmoved' })), sees: '.btn.quick b' },
   { name: 'a blow is coming', open: (s) => s.foe('strike'), sees: '.btn.dodge.now' },
   { name: 'a blow that only a dodge avoids', open: (s) => s.foe('sweep', { type: 'breaker' }), sees: '.btn.dodge.must' },
   { name: 'too tired to dodge', open: (s) => (s.foe('strike'), (s.g.sim.state.player.stamina = 0)), sees: '.btn.dodge' },

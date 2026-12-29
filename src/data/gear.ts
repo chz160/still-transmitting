@@ -12,8 +12,8 @@ export const GEAR = {
 
 /** A tin full of scrap on a twisted cord. It rattles until the cord has run down. */
 export const DECOY = {
-  /** How far it flies from somebody who stands. Whoever is on the move, faster than `walks`, lets it fall where they are. */
-  throws: 8,
+  /** How far it flies from somebody who stands: no farther than can be seen up and down the picture, which shows about 7.7 m each way. Whoever is on the move, faster than `walks`, lets it fall where they are. */
+  throws: 7,
   walks: 1.5,
   /** Seconds in the air for all of that way, and the least part of them for a shorter one. */
   flight: 0.55,

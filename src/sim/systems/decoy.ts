@@ -24,7 +24,7 @@ export function throwDecoy(sim: Sim): void {
   const p = sim.state.player;
   const at = Math.hypot(p.vx, p.vy) > DECOY.walks ? { x: p.x, y: p.y } : landing(sim);
   const far = Math.hypot(at.x - p.x, at.y - p.y) / DECOY.throws;
-  sim.state.decoys.push({ id: sim.id(), area: p.area, ...at, from: { x: p.x, y: p.y }, air: DECOY.flight * Math.max(DECOY.shortest, far), left: DECOY.rattles, blows: DECOY.blows });
+  sim.state.decoys.push({ id: sim.id(), area: p.area, ...at, from: { x: p.x, y: p.y }, air: DECOY.flight * Math.max(DECOY.shortest, far), left: DECOY.rattles, blows: DECOY.blows, told: false });
   sim.emit({ type: 'thrown', x: p.x, y: p.y });
 }
 
@@ -56,8 +56,18 @@ export function stepDecoys(sim: Sim): void {
     if (d.left <= 0) finish(sim, d);
     else if (d.area !== s.player.area) continue;
     else if (ran % DECOY.beat < DT / 2 || DECOY.beat - (ran % DECOY.beat) < DT / 2) sim.emit({ type: 'rattle', id: d.id, x: d.x, y: d.y });
-    if (Math.abs(ran - DECOY.verdict) < DT / 2 && s.kept.some((k) => hears(sim, k, d) && !DEAF.has(k.mode) && sees(sim, k)) && !s.kept.some((k) => goesTo(k, d))) sim.emit({ type: 'unmoved' });
+    tell(sim, d, ran);
   }
+}
+
+/** The player learns what it does from those whom they can see: that somebody goes there, once for each tin, or that nobody does. */
+function tell(sim: Sim, d: Decoy, ran: number): void {
+  if (d.told || d.left <= 0) return;
+  const after = sim.state.kept.filter((k) => isAfter(k, d));
+  if (after.some((k) => sees(sim, k))) {
+    d.told = true;
+    sim.emit({ type: 'fooled' });
+  } else if (Math.abs(ran - DECOY.verdict) < DT / 2 && !after.length && sim.state.kept.some((k) => !KEPT[k.type].blind && hears(sim, k, d) && !DEAF.has(k.mode) && sees(sim, k))) sim.emit({ type: 'unmoved' });
 }
 
 /** All of them have run down: a night or half a day has passed. */
@@ -72,7 +82,10 @@ function finish(sim: Sim, d: Decoy): void {
   for (const k of sim.state.kept) if (goesTo(k, d)) k.quiet = 0;
 }
 
-const goesTo = (k: Kept, d: Decoy): boolean => k.mode === 'lured' && k.area === d.area && k.heard?.x === d.x && k.heard.y === d.y;
+const minds = (k: Kept, d: Decoy): boolean => k.area === d.area && k.heard?.x === d.x && k.heard.y === d.y;
+const goesTo = (k: Kept, d: Decoy): boolean => k.mode === 'lured' && minds(k, d);
+/** On its way there, whichever way it goes about it. The blind are never `lured`: they hunt a tin and strike at it like at anybody whom they hear. */
+const isAfter = (k: Kept, d: Decoy): boolean => goesTo(k, d) || (!!KEPT[k.type].blind && (k.mode === 'hunt' || k.mode === 'strike') && minds(k, d));
 
 const hears = (sim: Sim, k: Kept, d: Decoy): boolean => k.area === d.area && sim.state.noises.some((n) => n.kind === 'rattle' && n.x === d.x && n.y === d.y && Math.hypot(n.x - k.x, n.y - k.y) < n.radius);
 
@@ -93,10 +106,9 @@ export function fallsFor(sim: Sim, k: Kept, s: Senses): boolean {
   if (s.see && s.d < (k.mode === 'guard' ? GUARD.sees : DECOY.sees)) return false;
   const d = rattling(sim).find((o) => hears(sim, k, o) && !(fearsLight(sim, k) && fireAt(sim, o)));
   if (!d) return false;
-  const first = !sim.state.kept.some((o) => goesTo(o, d));
   enter(k, 'lured');
   Object.assign(k, { wise: true, bold: 0, quiet: 0, heard: { x: d.x, y: d.y } });
-  sim.emit({ type: 'keptLured', id: k.id, x: k.x, y: k.y, first });
+  sim.emit({ type: 'keptLured', id: k.id, x: k.x, y: k.y });
   return true;
 }
 

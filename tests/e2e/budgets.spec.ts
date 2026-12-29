@@ -131,7 +131,7 @@ async function worstScene(page: Page, step = 2, region = -1) {
     sim.state.arrows = [0, 1].map((i) => ({ id: 1100 + i, area: area.id, x: p.x + 1, y: p.y + i, prevX: p.x + 0.5, prevY: p.y + i, vx: 18, vy: 0, left: 5, damage: 1 }));
     // Everything on that can be worn, and a whole stack of decoys that rattle.
     p.pack = (['machete', 'hideCoat', 'paddedVest', 'satchel', 'waterskin', 'lantern', 'filterMask'] as const).map((item) => ({ item, n: 1 }));
-    sim.state.decoys = [0, 1, 2, 3, 4].map((i) => ({ id: 1200 + i, area: area.id, x: p.x + Math.cos(i * 1.3) * 2, y: p.y + Math.sin(i * 1.3) * 2, from: { x: p.x, y: p.y }, air: 0, left: 10.6, blows: 3 }));
+    sim.state.decoys = [0, 1, 2, 3, 4].map((i) => ({ id: 1200 + i, area: area.id, x: p.x + Math.cos(i * 1.3) * 2, y: p.y + Math.sin(i * 1.3) * 2, from: { x: p.x, y: p.y }, air: 0, left: 10.6, blows: 3, told: false }));
     // Felled in the picture but still standing in the state, so that this frame has the trees twice.
     const near = area.nodes.filter((n) => isTree(n.kind)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
     engine.onEvents(near.map((n) => ({ type: 'nodeGone' as const, node: n.tile, kind: n.kind, x: n.x, y: n.y, dx: 1, dy: 0 })));

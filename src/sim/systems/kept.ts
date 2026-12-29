@@ -49,7 +49,8 @@ const MODES: Record<KeptMode, Mode> = {
       return circle(sim, k, AI.waitFirst);
     }
     k.bold = Math.max(0, k.bold - DT);
-    const n = hearFrom(sim, k);
+    // Whether it goes to look at a decoy is up to `fallsFor`. Otherwise it would go to every one, however often it has seen what that is.
+    const n = hearFrom(sim, k, 'rattle');
     k.quiet += DT;
     if (n && Math.hypot(n.x - post.x, n.y - post.y) < GUARD.looks) {
       if (k.quiet > HOLLOW.settled) sim.emit({ type: 'keptHear', id: k.id, x: k.x, y: k.y });

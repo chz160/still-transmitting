@@ -36,7 +36,7 @@ const near = (sim: Sim, type: KeptType, d: number, ang: number, more: Partial<Ke
 
 /** Lays one there that has begun to rattle. */
 function lay(sim: Sim, x: number, y: number): void {
-  sim.state.decoys.push({ id: sim.id(), area: sim.state.player.area, x, y, from: { x, y }, air: 0, left: DECOY.rattles, blows: DECOY.blows });
+  sim.state.decoys.push({ id: sim.id(), area: sim.state.player.area, x, y, from: { x, y }, air: 0, left: DECOY.rattles, blows: DECOY.blows, told: false });
 }
 
 /** Plays on and keeps what happened. */
@@ -144,7 +144,7 @@ describe('those who can see', () => {
     const [d] = sim.state.decoys;
     const before = gap(k, d!);
     expect(until(sim, 2, () => k.mode === 'lured')).toBeGreaterThan(0);
-    expect(sim.events).toContainEqual({ type: 'keptLured', id: k.id, x: k.x, y: k.y, first: true });
+    expect(sim.events).toContainEqual({ type: 'keptLured', id: k.id, x: k.x, y: k.y });
     // It turns its back on the player in the end, and nothing is lured to the player.
     expect(until(sim, 12, () => gap(k, d!) < DECOY.near + 0.1)).toBeGreaterThan(1);
     expect(before).toBeGreaterThan(5);
@@ -192,6 +192,54 @@ describe('those who can see', () => {
     lay(sim, FIELD.x + 8, FIELD.y + 4);
     run(sim, 0.2);
     expect(k.mode).toBe('lured');
+  });
+
+  it('a guard that has seen what it is stays at its post, and still goes after any other noise', () => {
+    const sim = field(Math.PI / 2);
+    const post = { x: FIELD.x + 10, y: FIELD.y };
+    const k = near(sim, 'watcher', 10, 0, { mode: 'guard', post, wise: true });
+    lay(sim, FIELD.x + 6, FIELD.y + 5);
+    const events = log(sim, 4);
+    expect(gap(k, post)).toBeLessThan(0.1);
+    expect(of(events, 'keptHear')).toBe(0);
+    expect(of(events, 'unmoved')).toBe(1);
+    const at = { x: post.x - 1, y: post.y - 5 };
+    let nearest = Infinity;
+    for (let i = 0; i < 90; i++) {
+      sim.state.noises.push({ kind: 'chop', ...at, radius: 12, of: 1 });
+      run(sim, 1 / 30);
+      nearest = Math.min(nearest, gap(k, at));
+    }
+    expect(nearest).toBeLessThan(3);
+  });
+
+  it('do not go to one in the light of a fire that they fear, but by day they do', () => {
+    for (const [tick, goes] of [[(TIME.nightStarts + 40) * 30, false], [100 * 30, true]] as const) {
+      const sim = field(Math.PI / 2);
+      sim.state.tick = tick;
+      const fire = raise(sim, 'campfire', FIELD.x + 8, FIELD.y + 6);
+      fire.burns = sim.state.tick + 1e6;
+      const k = near(sim, 'watcher', 10, 0, { until: 999 });
+      lay(sim, FIELD.x + 8, FIELD.y + 4.5);
+      const events = log(sim, 2);
+      expect(sim.lamps.length).toBeGreaterThan(0);
+      expect([of(events, 'keptLured'), k.wise ?? false]).toEqual([goes ? 1 : 0, goes]);
+    }
+  });
+
+  it.each(['scout', 'probe'] as const)('who came to %s go on with that afterwards, unless the time for it is over', (what) => {
+    for (const over of [false, true]) {
+      const sim = field(Math.PI / 2);
+      const k = near(sim, 'watcher', 11, 0);
+      bind(sim, [k], false);
+      sim.state.groups[k.group]!.errand = { do: what, x: FIELD.x, y: FIELD.y, r: 5, until: sim.state.tick + 1e5, left: 2 };
+      k.mode = what;
+      lay(sim, FIELD.x + 9, FIELD.y + 3);
+      expect(until(sim, 1, () => k.mode === 'lured')).toBeGreaterThanOrEqual(0);
+      if (over) sim.state.groups[k.group]!.errand!.until = sim.state.tick;
+      until(sim, 14, () => k.mode !== 'lured');
+      expect(k.mode).toBe(over ? 'watch' : what);
+    }
   });
 
   it('raiders know whom they have come for, and one that has the player right before it does not turn away', () => {
@@ -251,6 +299,81 @@ describe('the blind', () => {
     expect(hits).toBe(DECOY.blows);
     expect(sim.state.player.hp).toBe(hp);
     expect(k.wise).toBeUndefined();
+  });
+
+  it('are said to go and look, once for each tin, and never not to be fooled', () => {
+    for (const mode of ['listen', 'hunt'] as const) {
+      const sim = field();
+      near(sim, 'hollow', 7, 0, { mode, until: 999 });
+      for (let i = 0; i < 2; i++) {
+        throwDecoy(sim);
+        const events = log(sim, 15);
+        expect(of(events, 'decoyHit')).toBe(DECOY.blows);
+        expect([of(events, 'fooled'), of(events, 'unmoved')], mode).toEqual([1, 0]);
+      }
+      expect(sim.state.player.hp).toBe(100);
+    }
+  });
+
+  it('are not said to be unmoved either where one of them has to wait for others', () => {
+    const sim = field();
+    const k = near(sim, 'hollow', 9, 0, { until: 999, heard: null });
+    // Enough of them are at it already, somewhere out of sight, that this one stays where it is.
+    for (let i = 0; i < 4; i++) near(sim, 'watcher', 60, 0, { wise: true });
+    lay(sim, FIELD.x + 5, FIELD.y);
+    const said: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      for (const o of sim.state.kept) if (o !== k) Object.assign(o, { mode: 'charge', t: 0, until: 999, x: 2.5, y: 2.5 });
+      run(sim, 1 / 30);
+      said.push(...sim.events.map((e) => e.type).filter((t) => t === 'fooled' || t === 'unmoved'));
+      expect(k.mode).toBe('listen');
+    }
+    expect(said).toEqual([]);
+  });
+});
+
+describe('what is said about it', () => {
+  const said = (events: SimEvent[]) => events.map((e) => e.type).filter((t) => t === 'fooled' || t === 'unmoved');
+
+  it('is that they go and look if one falls for it, whoever else does not', () => {
+    const sim = field();
+    near(sim, 'watcher', 9, 0.5, { until: 999, wise: true });
+    near(sim, 'watcher', 9, -0.5, { until: 999 });
+    throwDecoy(sim);
+    expect(said(log(sim, 8))).toEqual(['fooled']);
+  });
+
+  it('is nothing about those whom the player cannot see, until they come into sight', () => {
+    const sim = field();
+    sim.state.tick = (TIME.nightStarts + 40) * 30;
+    const k = near(sim, 'watcher', 12, 0, { until: 999 });
+    lay(sim, FIELD.x + 7, FIELD.y);
+    const events = log(sim, 3);
+    expect(k.mode).toBe('lured');
+    expect(of(events, 'keptLured')).toBe(1);
+    expect(said(events)).toEqual([]);
+    sim.state.player.pack.push({ item: 'lantern', n: 1 });
+    expect(said(log(sim, 3))).toEqual(['fooled']);
+  });
+
+  it('is nothing about one that does not care while another is on its way unseen', () => {
+    const sim = field();
+    sim.state.tick = (TIME.nightStarts + 40) * 30;
+    sim.state.player.pack.push({ item: 'lantern', n: 1 });
+    near(sim, 'watcher', 7, 0, { until: 999, wise: true });
+    near(sim, 'watcher', 14, 0, { until: 999 });
+    lay(sim, FIELD.x + 10, FIELD.y + 3);
+    expect(said(log(sim, 1.5))).toEqual([]);
+  });
+
+  it('is remembered in a saved game', () => {
+    const sim = field();
+    near(sim, 'watcher', 9, -0.4);
+    throwDecoy(sim);
+    expect(said(log(sim, 2))).toEqual(['fooled']);
+    const opened = openSave(JSON.parse(JSON.stringify(seal(cloneState(sim.state), 1, 'a', 'b'))), 'b');
+    if (!('state' in opened)) throw new Error(opened.problem);
+    expect(said(log(new Sim(opened.state), 2))).toEqual([]);
   });
 });
 

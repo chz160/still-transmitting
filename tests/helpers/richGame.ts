@@ -81,8 +81,8 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   s.arrows = [{ id: sim.id(), area, x: X - 3, y: Y + 6, prevX: X - 3.6, prevY: Y + 6, vx: 18, vy: 0, left: 8, damage: 22 }];
   // One that rattles and one that is still in the air.
   s.decoys = [
-    { id: sim.id(), area, x: X - 5, y: Y + 7, from: { x: X - 5, y: Y + 7 }, air: 0, left: 11.5, blows: 2 },
-    { id: sim.id(), area, x: X - 6, y: Y + 2, from: { x: X, y: Y }, air: 0.3, left: DECOY.rattles, blows: DECOY.blows },
+    { id: sim.id(), area, x: X - 5, y: Y + 7, from: { x: X - 5, y: Y + 7 }, air: 0, left: 11.5, blows: 2, told: true },
+    { id: sim.id(), area, x: X - 6, y: Y + 2, from: { x: X, y: Y }, air: 0.3, left: DECOY.rattles, blows: DECOY.blows, told: false },
   ];
   // Somebody has been to the cells before, and came away without all of their things.
   s.packs = [

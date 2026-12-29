@@ -58,7 +58,7 @@ describe('a decoy on the ground', () => {
   const at = (beat: number, { calm = false, steady = false } = {}) => {
     const sim = newGame({ seed: 1, peaceful: true });
     const { x, y } = sim.state.player;
-    sim.state.decoys = [{ id: 1, area: sim.area.id, x: x + 1, y, from: { x, y }, air: 0, left: DECOY.rattles - 3 - beat, blows: 3 }];
+    sim.state.decoys = [{ id: 1, area: sim.area.id, x: x + 1, y, from: { x, y }, air: 0, left: DECOY.rattles - 3 - beat, blows: 3, told: false }];
     const view = new DecoysView(new MeshBasicMaterial());
     flashes.steady = steady;
     view.update(sim, 0, calm);
@@ -94,7 +94,7 @@ describe('a decoy on the ground', () => {
     const drawn = () => (view.group.children as Mesh[]).filter((m) => m.visible).length;
     expect(drawn()).toBe(0);
     for (const n of [1, 5, 12]) {
-      sim.state.decoys = Array.from({ length: n }, (_, i) => ({ id: i + 1, area: sim.area.id, x: x + i * 0.1, y, from: { x, y }, air: 0, left: 5, blows: 3 }));
+      sim.state.decoys = Array.from({ length: n }, (_, i) => ({ id: i + 1, area: sim.area.id, x: x + i * 0.1, y, from: { x, y }, air: 0, left: 5, blows: 3, told: false }));
       view.update(sim, 0, false);
       // One for the tins, which are drawn once more for their shadows, and one for the rings.
       expect(drawn(), `${n}`).toBe(2);

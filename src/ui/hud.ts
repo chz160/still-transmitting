@@ -401,7 +401,7 @@ export class Hud {
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
-      if (e.type === 'keptLured' && e.first) this.toast('They go and look');
+      if (e.type === 'fooled') this.toast('They go and look');
       if (e.type === 'unmoved') this.toast('They are not fooled');
       if (e.type === 'shoot' && e.left === 0) this.toast('That was your last arrow');
       if (e.type === 'refused') this.refuse(e.why, e.item);

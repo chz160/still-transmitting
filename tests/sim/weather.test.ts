@@ -360,7 +360,7 @@ describe('rain', () => {
     const heard = (what: Weather, away: number) => {
       const sim = field(what);
       sim.events = [LOUD[kind]];
-      if (kind === 'rattle') sim.state.decoys.push({ id: 97, area: sim.state.player.area, x: FIELD.x, y: FIELD.y, from: { x: FIELD.x, y: FIELD.y }, air: 0, left: 9, blows: 3 });
+      if (kind === 'rattle') sim.state.decoys.push({ id: 97, area: sim.state.player.area, x: FIELD.x, y: FIELD.y, from: { x: FIELD.x, y: FIELD.y }, air: 0, left: 9, blows: 3, told: false });
       stepNoise(sim);
       expect(sim.state.noises.map((n) => n.kind)).toEqual([kind]);
       return hearFrom(sim, { id: 50, x: FIELD.x + away, y: FIELD.y } as Body) !== null;

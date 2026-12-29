@@ -58,13 +58,13 @@ function kindOf(e: SimEvent): keyof typeof NOISE | null {
   }
 }
 
-/** The clearest thing that somebody can hear, or null. What comes from their own body tells them nothing. */
-export function hearFrom(sim: Sim, who: Body): Noise | null {
+/** The clearest thing that somebody can hear, or null. What comes from their own body tells them nothing, nor does a `known` kind of noise. */
+export function hearFrom(sim: Sim, who: Body, known?: Noise['kind']): Noise | null {
   let best: Noise | null = null;
   let clear = 0;
   for (const n of sim.state.noises) {
     const over = n.radius - Math.hypot(n.x - who.x, n.y - who.y);
-    if (n.of === who.id || over <= clear) continue;
+    if (n.of === who.id || n.kind === known || over <= clear) continue;
     clear = over;
     best = n;
   }

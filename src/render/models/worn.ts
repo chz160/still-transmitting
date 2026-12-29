@@ -25,6 +25,7 @@ const FUR = 0xeadbb8;
 const QUILT = 0xb3ab8f;
 const PLATE = 0x93a0a6;
 const LEATHER = 0x5a3b28;
+const BRASS = 0xe3b45a;
 const SKIN = 0xc98f55;
 const WATER = 0x5fb4cf;
 const RUBBER = 0x2f3835;
@@ -74,9 +75,11 @@ function strap(v: Around, way: 'down' | 'across', color: number): void {
 }
 
 function satchel(v: Around): void {
-  strap(v, 'down', LEATHER);
+  strap(v, 'down', shade(LEATHER, 0.3));
+  // From the front the strap alone would be all that there is: a buckle on it, and a pouch at its end, below the vest.
+  v.put(0, 5, TRUNK.d + 1, 1, 2, 1, BRASS).put(-1, -4, TRUNK.d + 1, 3, 4, 2, shade(LEATHER, 0.3)).put(-1, -1, TRUNK.d + 1, 3, 1, 3, LEATHER).put(0, -2, TRUNK.d + 3, 1, 1, 1, BRASS);
   // At the back of the left hip, clear of the hand and of what hangs from it.
-  v.put(-4, -5, -5, 7, 6, 3, shade(LEATHER, 0.3)).put(-4, -1, -6, 7, 2, 4, LEATHER).put(-1, -3, -6, 1, 2, 1, 0xe3b45a);
+  v.put(-4, -5, -5, 7, 6, 3, shade(LEATHER, 0.3)).put(-4, -1, -6, 7, 2, 4, LEATHER).put(-1, -3, -6, 1, 2, 1, BRASS);
 }
 
 function waterskin(v: Around): void {

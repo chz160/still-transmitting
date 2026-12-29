@@ -3,6 +3,7 @@ import type { ItemId } from '../../src/data/items.ts';
 import { DECOY } from '../../src/data/gear.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
+import { idleInput } from '../../src/sim/types.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { stage, type Stage } from '../helpers/screens.ts';
 
@@ -181,6 +182,66 @@ test('a decoy is thrown with the quick button, flies, rattles where everybody ca
   expect(seen.toasts).toContain('They go and look');
 });
 
+for (const [width, height] of [[915, 412], [740, 360], [568, 260]] as const) {
+  test(`a decoy that is thrown lands in the picture, whichever way: ${width}x${height}`, async ({ page }) => {
+    await stage(page, width, height);
+    const seen = await page.evaluate((input) => {
+      const { sim, engine } = window.__stage.fresh();
+      const p = sim.state.player;
+      for (const n of sim.area.nodes) if (Math.hypot(n.x - p.x, n.y - p.y) < 12) sim.nodeChange(sim.area.id, n.tile).back = 1e9;
+      return Array.from({ length: 16 }, (_, i) => {
+        sim.state.decoys = [];
+        p.pack = [{ item: 'decoy', n: 1 }];
+        p.facing = (i / 8) * Math.PI;
+        sim.step({ ...input, commands: [{ type: 'use', item: 'decoy' }] });
+        for (let n = 0; n < 90 && sim.state.decoys[0]?.air !== 0; n++) sim.step({ ...input });
+        window.__frames(2);
+        const [d] = sim.state.decoys;
+        if (!d) throw new Error('nothing was thrown');
+        const at = engine.onScreen(d.x, d.y, 0);
+        return { way: i, far: Math.hypot(d.x - p.x, d.y - p.y), edge: Math.min(at.x, innerWidth - at.x, at.y, innerHeight - at.y) };
+      });
+    }, idleInput());
+    console.log(JSON.stringify(seen.map((o) => [o.way, +o.far.toFixed(1), Math.round(o.edge)])));
+    const whole = seen.filter((o) => o.far > DECOY.throws - 0.3);
+    // Straight down the picture is the shortest way out of it, so that one has to be among them.
+    strict(whole.map((o) => o.way)).toContain(2);
+    strict(whole.length).toBeGreaterThan(8);
+    // On the ground the tin is some 10 px wide there.
+    for (const { way, edge } of seen) strict(edge, `facing ${way} of 16`).toBeGreaterThan(8);
+  });
+}
+
+test('the words about a decoy fit what those in sight do: the blind are fooled, and at night nobody unseen is given away', async ({ page }) => {
+  await stage(page, 740, 360);
+  const seen = await page.evaluate(([input, night]) => ([['hollow', 'listen', 100, 6], ['watcher', 'watch', 100, 8], ['watcher', 'watch', night, 11]] as const).map(([type, mode, second, far]) => {
+    const s = window.__stage;
+    const { sim, hud } = s.fresh();
+    const p = sim.state.player;
+    for (const n of sim.area.nodes) if (Math.hypot(n.x - p.x, n.y - p.y) < 14) sim.nodeChange(sim.area.id, n.tile).back = 1e9;
+    sim.state.tick = second * 30;
+    s.needs(100);
+    s.hush();
+    p.facing = 0;
+    p.pack = [{ item: 'decoy', n: 1 }];
+    s.foe(mode, { type, hp: 55, x: p.x + far, prevX: p.x + far, until: 99, quiet: 99 });
+    sim.step({ ...input, commands: [{ type: 'use', item: 'decoy' }] });
+    const modes = new Set<string>();
+    for (let n = 0; n < 75; n++) {
+      sim.step({ ...input });
+      hud.onEvents(sim.events);
+      modes.add(sim.state.kept[0]!.mode);
+    }
+    return { modes: [...modes].join(), said: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join() };
+  }), [idleInput(), TIME.nightStarts + 40] as const);
+  strict(seen[0]!.modes).toContain('strike');
+  strict(seen[0]!.said).toBe('They go and look');
+  strict(seen[1]!.modes).toContain('lured');
+  strict(seen[1]!.said).toBe('They go and look');
+  strict(seen[2]!.modes).toContain('lured');
+  strict(seen[2]!.said).toBe('');
+});
+
 test('a decoy and the ring around it are to be seen in the picture, also with less flashing', async ({ page }) => {
   await stage(page, 740, 360);
   for (const lessFlash of [false, true]) {
@@ -195,7 +256,7 @@ test('a decoy and the ring around it are to be seen in the picture, also with le
       const { domElement: canvas } = (engine as unknown as { renderer: { domElement: HTMLCanvasElement } }).renderer;
       const c = new OffscreenCanvas(innerWidth, innerHeight).getContext('2d', { willReadFrequently: true })!;
       const look = (decoy: boolean, ring: boolean) => {
-        sim.state.decoys = decoy ? [{ id: 1, area: sim.area.id, x: p.x + 2, y: p.y, from: { x: p.x, y: p.y }, air: 0, left: rattles - 3.3, blows: 3 }] : [];
+        sim.state.decoys = decoy ? [{ id: 1, area: sim.area.id, x: p.x + 2, y: p.y, from: { x: p.x, y: p.y }, air: 0, left: rattles - 3.3, blows: 3, told: false }] : [];
         material.visible = ring;
         engine.render(1, 0, null);
         c.drawImage(canvas, 0, 0, innerWidth, innerHeight);

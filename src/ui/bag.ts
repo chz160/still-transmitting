@@ -5,6 +5,7 @@ import { PLAYER } from '../data/tuning.ts';
 import { count, packSize, secondsLeft } from '../sim/pack.ts';
 import { gives } from '../sim/systems/gear.ts';
 import { burningTorch } from '../sim/systems/light.ts';
+import { staminaCap } from '../sim/systems/needs.ts';
 import { tooWet } from '../sim/systems/weather.ts';
 import type { Player, Stack } from '../sim/types.ts';
 import { make, refusal } from './hud.ts';
@@ -129,8 +130,8 @@ export class ItemsTab implements Tab {
     const use = ITEMS[s.item].use && gives(p, s.item);
     const out: string[] = [];
     if (use) out.push(...effects(p, use));
-    if (use?.breath) out.push(`<span class="better">${icon('bolt')}Full stamina</span>`);
-    if (kind === 'gadget') out.push(`<span class="wide">Rattles for ${DECOY.rattles} seconds. Each of them falls for it once.</span>`);
+    if (use?.breath) out.push(`<span class="better">${icon('bolt')}${staminaCap(p) < PLAYER.maxStamina ? `Stamina up to ${staminaCap(p)}: you are hungry` : 'Full stamina'}</span>`);
+    if (kind === 'gadget') out.push(`<span class="wide">Rattles for ${DECOY.rattles} seconds. Fools them once, the blind every time.</span>`);
     if (tool?.damage) out.push(`<span>${icon('attack')}${tool.damage} damage</span>`);
     if (tool?.ranged) out.push(`<span>${itemIcon('arrow')}${count(p.pack, 'arrow')} arrows</span>`);
     if (tool?.burns) out.push(`<span>${icon('fire')}${clock(secondsLeft(s))} of light</span>`);

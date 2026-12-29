@@ -127,7 +127,8 @@ bot ───────────────┘                            
   about an amount. `softened` is what a padded vest leaves of a blow. The coat is in `needs.ts` and `weather.ts`, the satchel in `pack.ts`, the lantern in `light.ts`, the mask in `hazards.ts`.
   **`tests/sim/gear.test.ts` goes over all ids:** each must be good for something (used up by a recipe or a piece, eaten, a tool, ammunition, or found in play to change the game), and each has a test for what its text promises. Whoever adds an item adds its promise there.
 - **The decoy** (`systems/decoy.ts`): `state.decoys` has those that fly or rattle. Each beat is the event `rattle`, which `noise.ts` turns into a noise, so the Hollow need nothing of their own but the blow (`beatDecoy`). Those who see have the mode `lured`, entered only through `fallsFor`,
-  and `k.wise` says that one has fallen for it. `stepDecoys` runs before the Kept. Whatever skips time calls `runDown`.
+  and `k.wise` says that one has fallen for it. A guard does not take the rattle for a noise like any other (`hearFrom` with a kind to leave out), or it would go there without `fallsFor`. What the player is told are the events `fooled` and `unmoved`: `isAfter` knows who is on their way,
+  the blind included, who are never `lured`; `told` keeps it to once for each tin. `stepDecoys` runs before the Kept. Whatever skips time calls `runDown`.
 - **Animals** (`systems/animals.ts`, numbers in `data/animals.ts`) are plain records in `state.animals`, and those that are to come back wait in `state.gone`. Only
   those within 38 m of the player do anything. They need no routes, because nobody has to get anywhere, only away: `pickWay` tries sixteen directions. Their modes have the names
   of the Kept's where they mean the same (`strike`, `recover`, `down`), so aiming, the lit buttons and the health bar work for a `Foe` (`systems/foes.ts`), whichever it is. `incoming`

@@ -314,12 +314,13 @@ what the blow will come from; a bow without arrows is fists.
 | Bow and arrows | 26 damage from up to 11 m. A shot is heard 4 m away, no farther than a step. Two in three arrows can be picked up where they fell. The button says how many are left |
 | Decoy | below |
 
-**The decoy** goes on the quick button, once the player has put it there; it is never chosen by itself. Whoever stands throws it the way that they face, 8 m far, or as far as the first thing in its way. Whoever walks
+**The decoy** goes on the quick button, once the player has put it there; it is never chosen by itself. Whoever stands throws it the way that they face, 7 m far, or as far as the first thing in its way, a wall of one's own too. Thrown straight up or down the picture it still lands inside it, on every phone. Whoever walks
 faster than 1.5 m/s lets it fall where they are, and is not slowed down by that. It rattles once a second for 20 s and is heard 14 m away, half as far again as a fight. Each beat shakes it and sends out a ring on the ground.
 - **Those who see** (Watcher, Caller, Breaker) and have not begun a fight, or are in one and have lost sight of the player, stop, turn their heads after 0.6 s, walk there at 70% of their speed, look at it for 2.5 s and tread on it. Then they go back to what they came for.
   They leave it as soon as they see the player within 4.5 m, and give up after 14 s if they cannot get there. They do not go to one in the light of a fire that they fear.
-- **Each of them falls for it once**, and nobody on a raid does. So a bag full of tins is no wall. If none who hear it and can be seen go, the screen says "They are not fooled" after a second.
+- **Each of them falls for it once**, and nobody on a raid does. So a bag full of tins is no wall. A guard in a cave that has seen what it is stays at its post, and still goes after any other noise.
 - **The Hollow** hunt it like anything else that they hear, every time, and break it with three blows. That is what it is best for: they leave the player alone meanwhile.
+- **What the screen says:** "They go and look", once for each tin, as soon as somebody whom the player can see is on their way to it, a Hollow as well. "They are not fooled", a second after it has come down, if somebody in sight who is not blind hears it and nobody at all goes. Nothing is said about those who cannot be seen.
 - When it has run down or was broken a piece of scrap is left. It cannot be picked up while it rattles. It is saved with the game. A night's sleep or being taken lets all of them run down.
 
 **Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,

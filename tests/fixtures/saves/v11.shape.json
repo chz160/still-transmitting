@@ -109,6 +109,7 @@
     },
     "id": "number",
     "left": "number",
+    "told": "boolean",
     "x": "number",
     "y": "number"
    }

@@ -171,6 +171,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - The decoy: did you find out how to put it on the quick button, and that it matters whether you stand or walk when you throw it? Did it ever help you, and did you see why? Did you try it in a cave?
 - "They go and look" and "They are not fooled": did these words come at the right moment, or were they in the way? Is it clear that each of them falls for it only once?
 - Is a decoy worth two scrap and a rope to you, or do they lie in the bag? Is twenty seconds long enough to do something with it?
+- A decoy stops at the first wall, your own too. Did you ever want to throw one out over your walls at night?
 - What you wear shows on the figure. Can you tell the pieces apart on your phone, and do you still find yourself at once? Is it too much with everything on?
 - Coat, vest, satchel and waterskin: which did you make first, and did you notice what it did? Is hide hard to come by?
 - The bow: was the number of arrows on the button enough, or did you run out by surprise? Did you go and pick them up again?
