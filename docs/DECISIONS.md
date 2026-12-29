@@ -507,6 +507,20 @@ Small choices made without asking. Newest last.
   sees, or the button would give away who hides.
 - **Several stations in reach are one group in the list (#104).** An order among the stations would hide what can be made at the second one below what cannot be made at the first.
 - **The recipe chosen before is dropped at a station that it does not belong to (#104).** The list scrolls to what is chosen, and would open below the station's own recipes.
+- **How dear it is to find out who can be seen is judged beside a yardstick (#114).** 0.4 ms a tick alone said as much about the machine as about the game: on 26 CI runs of nearly the same code it took 0.14 to 0.43 ms in the Pinewood, and twice that was red.
+  Now a fixed piece of the same kind of work, which uses nothing of the game (`tests/helpers/yardstick.ts`), is measured in the same ticks. Seeing may take 1.4 times what it takes today, counted in that. So twice as much fails on any
+  machine, also on a quick one, where the 0.4 ms let it pass, and a slow machine alone changes nothing. The 0.4 ms stay, as they would be on the test machine; a quicker one is given nothing for it. What was measured:
+  - The red runs were slow machines and nothing else. Seeing took 2.0 and 2.1 times as long as in the middle run, and walking about, which has nothing to do with it, 1.8 and 2.2 times.
+  - They could turn it red because the limit was close, for three reasons. One was work that nobody needed. Every line was looked along from both ends, although only the higher end can see more. Now only that one looks. That is 31% of the time in the test and 37% in the game as it is
+    built, and the answers are the same (`tests/sim/sight-sides.test.ts`).
+  - Another was where the test stood. After the other time tests the same looks take 1.3 times as long, because the compiler has then seen the code used in more ways. Now the test has a file of its own, and so a process
+    of its own (`tests/sim/budget-sight.test.ts`). In the game the code is used in all those ways, so this figure is good for noticing a change and not for what a player pays.
+  - The last was how it was measured. The test runner makes every call from one file to another dearer: the same looks take 72 µs there and 52 as the game is built. And with three runs, of which the first is slow because the code is only being compiled, the same code came to 0.21 and to 0.32 ms on one busy machine. Now there are eight.
+- **The yardstick is a copy of the looking itself, as it was when it was made (#114),** in a wood of its own and with nothing of the game. The first one only did something similar, and shorter. On the test machine that was good enough, but on the
+  processors of CI the same code came to a quarter more yards, and once to more than the limit on a machine that was quick. The copy has the same steps and look-ups, spread over files in the same way, so a processor, a compiler or a busy neighbour that makes
+  the one dearer makes the other dearer as well. It must not follow the game: then nothing would be left to compare with.
+- **The other times in `tests/sim/budget.test.ts` keep their plain limits (#114).** On the same 26 CI runs, the two red ones among them, the dearest tick test took 0.5 of the 4 ms in the mean and 2.3 of the 12 ms at the 99th percentile, and a save 2.7 of the 5 ms.
+  A machine at half speed does not reach any of them. Of the save that is the least, 1.8 times on the slowest machine seen so far; it is the one to look at if a slow machine ever turns CI red again.
 
 ## Settings
 

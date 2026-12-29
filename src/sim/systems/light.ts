@@ -7,6 +7,7 @@ import { has, secondsLeft } from '../pack.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
+import { heightAt } from '../world/area.ts';
 import { isOpen } from './caves.ts';
 import { darkness } from './time.ts';
 import { inTheRain } from './weather.ts';
@@ -108,17 +109,20 @@ export function inSight(sim: Sim, x: number, y: number): boolean {
 
 /**
  * Whether nothing covers somebody who stands there from the player. Sight is mutual: whoever has a clear view of the player can be seen, and a
- * ledge hides only what is lower than it on both sides.
+ * ledge hides only what is lower than it on both sides. So only the higher of the two has to look: it sees over more, and all else that can be in
+ * between covers one from the other in both directions.
  */
 export function inTheOpen(sim: Sim, at: Point): boolean {
   const p = sim.state.player;
   const d = Math.hypot(at.x - p.x, at.y - p.y);
   if (d < 0.5) return true;
   const [sx, sy] = [-(at.y - p.y) / d, (at.x - p.x) / d];
+  const height = (q: Point) => heightAt(sim.area, Math.floor(q.x), Math.floor(q.y));
   for (const side of [0, 1, -1]) {
     const eye = { x: p.x + sx * side * SIGHT.lean, y: p.y + sy * side * SIGHT.lean };
     const body = { x: at.x + sx * side * SIGHT.shoulder, y: at.y + sy * side * SIGHT.shoulder };
-    if (lineClear(sim, sim.area, body, eye, 'sight') || lineClear(sim, sim.area, eye, body, 'sight')) return true;
+    const [from, to] = height(eye) > height(body) ? [eye, body] : [body, eye];
+    if (lineClear(sim, sim.area, from, to, 'sight')) return true;
   }
   return false;
 }
