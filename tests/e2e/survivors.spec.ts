@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Look } from '../../src/data/survivors.ts';
 import { lookFor } from '../../src/sim/person.ts';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { MANY_LOOKS } from '../helpers/looks.ts';
 
 /** From the end of one survivor to the first steps of the next: the page between them, the game closed at any moment of that, and what the next one looks like. */
@@ -106,6 +106,7 @@ test('the bag of the one before is theirs in every word, and what was in it show
   const main = page.locator('.btn.main');
   await expect(main).toHaveAttribute('aria-label', 'Take the bag');
   await expect(page.getByText('Your bag is full')).toHaveCount(0);
+  await holdMessages(page);
   const at = (await main.boundingBox())!;
   await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
   await frames(page, 6);
