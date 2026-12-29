@@ -8,7 +8,7 @@ import type { LostPack } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { passNight } from './animals.ts';
 import { passTime, turnStage } from './attention.ts';
-import { manCave } from './caves.ts';
+import { manCave, postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
@@ -45,7 +45,10 @@ function takeAway(sim: Sim): void {
   turnStage(sim);
   loseSight(sim, true);
   // Whoever stood around them has gone, and so has everybody in the cave: other guards are there now.
-  for (const id of [p.area, cell.id]) sendOff(sim, id);
+  // Those who keep another cave stay there, or being taken would be the way to have it empty.
+  if (sim.area.cave && p.area !== cell.id) postGuards(sim, p.area);
+  else sendOff(sim, p.area);
+  sendOff(sim, cell.id);
   s.blowAt = 0;
   passNight(sim);
 

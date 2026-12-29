@@ -3,7 +3,7 @@ import { CAPTURE } from '../../data/caves.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { ClueId } from '../../data/clues.ts';
 import type { Sim } from '../sim.ts';
-import type { CaveState } from '../types.ts';
+import type { AreaId, CaveState } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { spawnKept } from './keptArrive.ts';
 
@@ -34,6 +34,14 @@ export function openRooms(sim: Sim): void {
   }
   const state = caveState(sim, cave.id);
   if (bits & ~state.rooms) state.rooms |= bits;
+}
+
+/** Those who keep a cave have gone back to where they stand. While nobody is there, nobody sees them do it. */
+export function postGuards(sim: Sim, id: AreaId): void {
+  for (const k of sim.state.kept) {
+    if (!k.post || k.area !== id || k.mode === 'down') continue;
+    Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, vx: 0, vy: 0, mode: KEPT[k.type].blind ? 'listen' : 'guard', t: 0, bold: 0, until: 0, heard: null, quiet: 99, route: [] });
+  }
 }
 
 /**

@@ -1,5 +1,4 @@
 import { RAID } from '../../data/attention.ts';
-import { KEPT } from '../../data/enemies.ts';
 import { PLACES, type Barrier, type PlaceId } from '../../data/places.ts';
 import { QUIET_AGAIN, QUIET_OUT } from '../../data/regions.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
@@ -8,7 +7,7 @@ import type { Sim } from '../sim.ts';
 import type { AreaId } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
-import { layOut, openRooms } from './caves.ts';
+import { layOut, openRooms, postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
 import { loseSight, nearness, putOff } from './raid.ts';
 import { clearFor } from './weather.ts';
@@ -55,8 +54,8 @@ export function goThrough(sim: Sim, id: PlaceId): void {
     loseSight(sim, false);
     sendOff(sim, sim.area.id);
     putDown(sim, id as AreaId, getArea(id as AreaId).spawn, -Math.PI / 2);
-    // Guards who had come as far as the way out are not waiting there: they have gone back.
-    for (const k of sim.state.kept) if (k.post && k.area === id && k.mode !== 'down') Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, vx: 0, vy: 0, mode: KEPT[k.type].blind ? 'listen' : 'guard', t: 0, bold: 0, until: 0, heard: null, quiet: 99, route: [] });
+    // Guards who had come as far as the way out are not waiting there.
+    postGuards(sim, id as AreaId);
   }
   sim.emit({ type: 'entered', area: sim.state.player.area, ...(!sim.area.cave && leftInside(sim, id) && { left: true }) });
 }
