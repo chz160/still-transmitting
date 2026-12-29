@@ -401,10 +401,17 @@ test('the next survivor stands on finished ground', async ({ page }) => {
   await page.getByRole('button', { name: 'Next survivor' }).tap();
   const again = await page.evaluate(() => {
     const g = window.__game;
+    const { terrain } = g.engine as unknown as { terrain: { chunks: Map<unknown, unknown>; waiting: boolean } };
     window.advance(1, 16);
-    return { ground: g.engine.terrain.chunks.size, hp: g.sim.state.player.hp };
+    const { hp } = g.sim.state.player;
+    const now = { ground: terrain.chunks.size, waiting: terrain.waiting };
+    // Another shore has another number of pieces of ground around it. All of them are there from the first frame, so none is added while nobody moves.
+    window.advance(40, 100);
+    return { now, then: { ground: terrain.chunks.size, waiting: false }, hp };
   });
-  expect(again).toEqual({ ground: first.ground, hp: 100 });
+  expect(again.hp).toBe(100);
+  expect(again.now).toEqual(again.then);
+  expect(again.now.ground).toBeGreaterThan(3);
 });
 
 test('dense forest stays far inside the drawing budget at the highest quality', async ({ page }) => {
