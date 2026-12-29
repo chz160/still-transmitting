@@ -7,6 +7,7 @@ import type { Sim } from '../sim/sim.ts';
 import type { Point } from '../sim/path.ts';
 import { pickTarget, type Target } from '../sim/systems/context.ts';
 import { incoming } from '../sim/systems/foes.ts';
+import { breathAt } from '../sim/systems/hazards.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import { rainedOn } from '../sim/systems/weather.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
@@ -40,6 +41,8 @@ export interface View {
   packs: Readonly<LostPack>[];
   /** What stands in sight in a cave to be looked at, and has not been yet. */
   clues: Point[];
+  /** Seconds since the root last began to swell with light, or null where it does not reach. */
+  breath: number | null;
 }
 
 /** A Kept in plain view: where it is and what it can be seen to do. Not what it is about to do. */
@@ -127,6 +130,7 @@ export class Senses {
       drops: state.drops.filter((d) => d.area === p.area && visible(sim, d.x, d.y)),
       packs: state.packs.filter((k) => k.area === p.area && visible(sim, k.x, k.y)).sort((a, b) => away(a) - away(b)),
       clues: (sim.area.cave?.clues ?? []).filter((c) => !state.known.clues.includes(c.id) && visible(sim, c.x, c.y)),
+      breath: sim.area.cave?.hazard?.id === 'pores' ? breathAt(sim) : null,
     };
   }
 }

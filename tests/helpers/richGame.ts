@@ -6,6 +6,7 @@ import { turnOf } from '../../src/sim/systems/attention.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { getArea } from '../../src/sim/world/world.ts';
 import type { Animal, AreaId, PlayerAct } from '../../src/sim/types.ts';
 import { camp, mark, standAt } from './build.ts';
 import { scriptedInputs } from './inputs.ts';
@@ -83,8 +84,13 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
     { id: sim.id(), area, x: X + 2.5, y: Y + 1.5, pack: [{ item: 'rope', n: 1 }], weapon: null, quick: null },
   ];
   s.quiet = s.tick + 300;
-  s.caves = { tidewell: { rooms: 0b1110, laid: ['machete', 'lantern'] } };
+  s.caves = { tidewell: { rooms: 0b1110, laid: ['machete', 'lantern'] }, rootcellar: { rooms: 0b11, laid: ['steelPick'] } };
   s.known.clues = ['logbook'];
+  // The way into the second cave is open, its store as well, and the rubble in it half cleared. Somebody at a post is about to believe their eyes.
+  for (const [map, name] of [['island', 'rootcellar'], ['rootcellar', '0-6']] as const) sim.nodeChange(map, getArea(map).nodes.find((n) => n.name === name)!.tile).cleared = name;
+  sim.nodeChange('rootcellar', getArea('rootcellar').nodes.find((n) => n.name === '4-5')!.tile).hp = 2;
+  const guard = spawnKept(sim, 'watcher', 52.5, 33.5);
+  Object.assign(guard, { area: 'rootcellar', mode: 'guard', bold: 0.4, post: { x: 52.5, y: 33.5 } });
   s.noises = [{ kind: 'chop', x: X - 3, y: Y + 6, radius: 14, of: 1 }];
   s.blowAt = s.tick + 12;
   // They came to look round before they came for the camp, and one has been in the box.

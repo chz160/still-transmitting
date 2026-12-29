@@ -7,6 +7,7 @@ const FALLS: Record<Cause, string> = {
   thirst: 'You collapsed from thirst. Then they found you.',
   hunger: 'You collapsed from hunger. Then they found you.',
   warmth: 'You collapsed from the cold. Then they found you.',
+  spores: 'The spores took your breath. Then they found you.',
 };
 
 /** Between the first defeat and the cell. All that a player has to know to get out, because nothing else explains it. */

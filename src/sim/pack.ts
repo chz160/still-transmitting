@@ -1,4 +1,5 @@
 import { ITEMS, type ItemId } from '../data/items.ts';
+import type { Barrier } from '../data/places.ts';
 import type { Stack } from './types.ts';
 
 /** The only place that knows how things stack, wear and fit. Everything else asks here. */
@@ -111,3 +112,7 @@ export function overflow(owner: { pack: Stack[] }): Stack[] {
   }
   return out;
 }
+
+/** What is carried that gets one past a barrier, or null. It does not have to be in the hand. */
+export const keyTo = (pack: readonly Stack[], barrier: Barrier): ItemId | null => KEYS.find((id) => ITEMS[id].tool!.clears === barrier && pack.some((s) => s.item === id)) ?? null;
+const KEYS = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].tool?.clears);

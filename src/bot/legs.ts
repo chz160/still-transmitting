@@ -84,6 +84,11 @@ export class Legs {
     return { x: (x / d) * tilt, y: (y / d) * tilt };
   }
 
+  /** It stands still because it wants to. */
+  rest(): void {
+    this.settle();
+  }
+
   private settle(): void {
     const { me, tick } = this.m.view;
     this.mark = { x: me.x, y: me.y };

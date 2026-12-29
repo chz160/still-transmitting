@@ -195,7 +195,8 @@ export class Fight implements Layer {
   private sendOff(m: Mind): Act | null {
     const { view: v } = m;
     const p = v.me;
-    if (!m.style.chases || p.hp < m.style.healBelow || v.phase === 'night') return null;
+    // In a cave they stand near each other, and whoever goes after one has all of them.
+    if (m.memory.area.cave || !m.style.chases || p.hp < m.style.healBelow || v.phase === 'night') return null;
     const k = v.kept.find((o) => (o.doing === 'watch' || o.doing === 'retreat' || o.doing === 'lead') && o.d < BOT.chaseWithin && !((this.ignore.get(o.id) ?? 0) > v.tick));
     if (!k) return null;
     if (this.chase?.id !== k.id) this.chase = { id: k.id, until: v.tick + BOT.chase * TICK_RATE };

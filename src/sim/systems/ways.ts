@@ -1,12 +1,13 @@
 import { RAID } from '../../data/attention.ts';
-import type { PlaceId } from '../../data/places.ts';
+import { PLACES, type Barrier, type PlaceId } from '../../data/places.ts';
 import { QUIET_AGAIN, QUIET_OUT } from '../../data/regions.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
+import { keyTo } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
-import { layOut, openRooms } from './caves.ts';
+import { layOut, openRooms, postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
 import { loseSight, nearness, putOff } from './raid.ts';
 import { clearFor } from './weather.ts';
@@ -37,6 +38,15 @@ export function putDown(sim: Sim, area: AreaId, at: { x: number; y: number }, fa
 /** Whether something in there still belongs to the player, so that they may go back for it whatever else keeps the cave shut. */
 export const leftInside = (sim: Sim, id: PlaceId): boolean => sim.state.packs.some((k) => k.area === id);
 
+/** What keeps the player out of a cave now. Growth and rubble are gone for good once they are cleared, spores never. */
+export function shutBy(sim: Sim, id: PlaceId): Barrier | null {
+  const { cave } = PLACES[id];
+  if (!cave || cave === 'open') return null;
+  const outside = getArea(mouthOf(id as AreaId).area);
+  const { shut } = outside.places.find((o) => o.id === id)!;
+  return (shut === undefined ? keyTo(sim.state.player.pack, cave) === null : sim.nodeOn(outside, shut) !== null) ? cave : null;
+}
+
 /** Through the mouth of a cave, in or out. */
 export function goThrough(sim: Sim, id: PlaceId): void {
   if (sim.area.cave) comeOut(sim, mouthOf(sim.area.id));
@@ -44,8 +54,8 @@ export function goThrough(sim: Sim, id: PlaceId): void {
     loseSight(sim, false);
     sendOff(sim, sim.area.id);
     putDown(sim, id as AreaId, getArea(id as AreaId).spawn, -Math.PI / 2);
-    // Guards who had come as far as the way out are not waiting there: they have gone back.
-    for (const k of sim.state.kept) if (k.post && k.area === id && k.mode !== 'down') Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, vx: 0, vy: 0, mode: 'listen', t: 0, until: 0, heard: null, quiet: 99, route: [] });
+    // Nobody who had come as far as the way out is waiting there.
+    postGuards(sim, id as AreaId);
   }
   sim.emit({ type: 'entered', area: sim.state.player.area, ...(!sim.area.cave && leftInside(sim, id) && { left: true }) });
 }

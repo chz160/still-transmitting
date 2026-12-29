@@ -239,7 +239,8 @@ test('a cave mouth offers to go in, and one that cannot be entered yet says what
   for (const id of ['rootcellar', 'sump', 'choir', 'tidewell'] as const) {
     const mouth = await page.evaluate((id) => window.__game.sim.area.places.find((p) => p.id === id)!.mouth!, id);
     await visit(page, mouth.x, mouth.y + 1.2);
-    const action = page.getByRole('button', { name: 'Go in' });
+    // What closes it has to be cut or broken first. Spores are only walked through.
+    const action = page.getByRole('button', { name: { rootcellar: /^Cut/, sump: /^Break/, choir: /^Go in/, tidewell: /^Go in/ }[id] });
     await expect(action).toBeVisible();
     await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
     await action.tap();

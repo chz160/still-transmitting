@@ -4,13 +4,16 @@ import {
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
+import { BREATH } from '../data/hazards.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
+import { PLACES } from '../data/places.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
+import { breathAt } from '../sim/systems/hazards.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -22,6 +25,7 @@ import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
+import { CavernsView, swollen } from './caverns.ts';
 import { FittingsView } from './fittings.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
@@ -87,6 +91,9 @@ const targetBytes = (t: RenderTarget) => {
   return t.textures.length * one * (t.samples ? t.samples + 1 : 1) + (t.depthBuffer ? one * (t.samples || 1) : 0);
 };
 
+/** Seconds between two flakes from the same spores, and from how far away they are drawn. */
+const SMOKE = { every: 0.16, within: 16 };
+
 export class Engine {
   /** Missing only while `lost` is true because the browser has refused a picture from the start. */
   renderer!: WebGLRenderer;
@@ -119,6 +126,7 @@ export class Engine {
   readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
   readonly fittings = new FittingsView(this.mat);
+  readonly caverns = new CavernsView(this.mat);
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
@@ -139,6 +147,7 @@ export class Engine {
   private unfit = true;
   private refillAt = 0;
   private time = 0;
+  private smoking: { area: string; at: { x: number; y: number; wide: number }[]; wait: number } = { area: '', at: [], wait: 0 };
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
   private middle = new Vector3();
@@ -159,7 +168,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -327,7 +336,12 @@ export class Engine {
           break;
         case 'nodeHit': {
           this.props.shake(e.node, e.dx, e.dy);
-          const rock = NODES[e.kind].harvest === 'mine';
+          const rock = ['mine', 'break'].includes(NODES[e.kind].harvest);
+          if (NODES[e.kind].barrier === 'growth') {
+            this.particles.burst(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, { n: 12, speed: 2, up: 2.8, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.7, size: 0.1, colors: GROWTH });
+            this.nudge(e.dx, e.dy, 0.07);
+            break;
+          }
           this.particles.burst(e.x - e.dx * 0.4, y(e.x, e.y) + 0.8, e.y - e.dy * 0.4, {
             n: 9, speed: 2.4, up: 3, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.6, size: rock ? 0.1 : 0.09, colors: rock ? [0x9b9d95, 0xb7b9b0, 0x6f726c] : [0xd6b27c, 0xb98f5a, 0x5b4433],
           });
@@ -337,9 +351,13 @@ export class Engine {
         }
         case 'nodeGone':
           if (NODES[e.kind].harvest === 'chop') this.props.fell(e.node, e.dx, e.dy);
+          else if (NODES[e.kind].barrier) this.particles.burst(e.x, y(e.x, e.y) + 0.6, e.y, { n: 34, speed: 2.4, up: 3, size: 0.13, life: 0.8, colors: NODES[e.kind].barrier === 'growth' ? GROWTH : [0x9b9d95, 0x7b7d76, 0xb7b9b0] });
           else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : e.kind === 'crate' || e.kind === 'driftwood' || e.kind === 'cellDoor' ? [0xa98050, 0x7d5d37, 0xb5a68c] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
           if (NODES[e.kind].harvest !== 'chop') this.nudge(e.dx, e.dy, e.kind === 'boulder' ? 0.14 : 0.05);
           this.dirty = true;
+          break;
+        case 'crack':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 7, speed: 1.3, up: 2.2, gravity: 9, life: 0.45, size: 0.08, colors: [0xd0b88c, 0x9c8056, 0x7a5c3c] });
           break;
         case 'worked':
           this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
@@ -494,6 +512,24 @@ export class Engine {
     return Math.max(0, Math.min(1, (JOLT - dist) / (JOLT - JOLT_FULL)));
   }
 
+  /** Spores that stand in a gap or a mouth never stop drifting. That is what tells them from a plant that only looks strange. */
+  private smoke(sim: Sim, dt: number): void {
+    const a = sim.area;
+    if (this.smoking.area !== a.id) {
+      const inside = a.nodes.filter((n) => n.kind === 'spores').map(({ x, y }) => ({ x, y, wide: 0.5 }));
+      const mouths = a.places.filter((o) => o.mouth && PLACES[o.id].cave === 'spores').map((o) => ({ x: o.mouth!.x, y: o.mouth!.y - 0.6, wide: 1.3 }));
+      this.smoking = { area: a.id, at: [...inside, ...mouths], wait: 0 };
+    }
+    this.smoking.wait -= dt;
+    if (this.smoking.wait > 0) return;
+    this.smoking.wait = SMOKE.every;
+    const p = sim.state.player;
+    for (const o of this.smoking.at) {
+      if (Math.hypot(o.x - p.x, o.y - p.y) > SMOKE.within || !isOpen(sim, o.x, o.y)) continue;
+      this.particles.burst(o.x + (Math.random() - 0.5) * 2 * o.wide, groundY(a, o.x, o.y) + 0.5 + Math.random() * 0.7, o.y, { n: 1, speed: 0.35, up: 0.5, gravity: 0.1, life: 2.4, size: 0.11, drag: 0.2, colors: [0xffd27a, 0xffe7b0, 0xd9a53a] });
+    }
+  }
+
   private nudge(dx: number, dy: number, by: number): void {
     this.bump.x += dx * by * this.settings.shake;
     this.bump.y += dy * by * this.settings.shake;
@@ -509,7 +545,7 @@ export class Engine {
     const a = sim.area;
     const q = this.level;
 
-    this.player.sync(p, a, alpha, dt);
+    this.player.sync(p, a, alpha, dt, sim.masked);
     this.syncKept(sim, alpha, dt);
     this.syncAnimals(sim, alpha, dt);
     this.syncLoose(sim, alpha);
@@ -562,7 +598,9 @@ export class Engine {
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
     this.fittings.update(sim);
+    this.caverns.update(sim);
     this.traces.update(sim, this.view);
+    this.smoke(sim, dt);
     this.particles.update(dt);
     this.placeMarker(target, dt);
     const o = this.outline;
@@ -656,7 +694,9 @@ export class Engine {
     if (standing[0]?.carried) standing.shift();
     this.maps.update(standing, at.x, at.z, (x, y) => groundY(sim.area, x, y));
     const flicker = standing.reduce((n, l) => n + LIGHTS[l.kind].flicker, 0) / (standing.length || 1);
-    uniforms.uLampPower.value.set(standing.length ? strength : 0, flashes.steady ? 0 : flicker);
+    // The root under the mast swells with light before it blows. Between two breaths it is dim. With less flashing its light is even, and the pores that rise, the sound and the mark tell of the breath.
+    const breath = cave?.hazard?.id === 'pores' && !flashes.steady ? 1 - BREATH.light / 3 + BREATH.light * swollen(breathAt(sim)) : 1;
+    uniforms.uLampPower.value.set(standing.length ? strength * breath : 0, flashes.steady ? 0 : flicker);
   }
 
   /** Opens the view onto the Kept that are raising an arm or were just hit, and boars likewise, most open first. */
@@ -803,6 +843,7 @@ const tint = new Color();
 const PALE = new Color(0x4a6470);
 const INK = new Color(0x1c2624);
 const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
+const GROWTH = [0x5fa58c, 0x4f8f7a, 0x9ff0cf, 0xb39468];
 const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
 const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });

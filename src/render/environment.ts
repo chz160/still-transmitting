@@ -109,7 +109,7 @@ export class SteadySun {
 
 /** The same under the ground, where no hour of the day makes a difference. Each cave has colours of its own. */
 export function underGround(id: CaveId, out: Environment): Environment {
-  const { sky, ground, ambient, dark } = CAVES[id]!.look;
+  const { sky, ground, ambient, dark } = CAVES[id].look;
   out.sun.setHex(sky);
   out.sky.setHex(sky);
   out.ground.setHex(ground);

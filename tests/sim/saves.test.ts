@@ -259,7 +259,7 @@ describe('older versions', () => {
       expect(events.filter((e) => e.type === 'nodeHit')).toHaveLength(3);
       expect(events.at(-1)).toMatchObject({ type: 'nodeGone', node: door.tile });
       expect(sim.state.caves.tidewell).toMatchObject({ laid: ['machete', 'lantern'] });
-      expect(sim.state.kept).toHaveLength(cave.cave!.guards.length + (peaceful ? 0 : cave.cave!.hollows.length));
+      expect(sim.state.kept).toHaveLength(cave.cave!.guards.length + (peaceful ? 0 : cave.cave!.posts.length));
       const { seconds } = breakOut(sim, 3, { max: 120 });
       expect(seconds).toBeGreaterThan(0);
       expect(sim.state.player).toMatchObject({ area: 'island', held: false });
@@ -369,7 +369,9 @@ describe('a map that has changed since', () => {
       expect(state.player.pack).toEqual(p.pack);
       expect(state.structures.map((s) => s.id)).toEqual(structures.map((s) => s.id));
       expect(state.drops).toHaveLength(drops.length);
-      expect(state.kept).toEqual([]);
+      // Only somebody at a post on another map is left.
+      expect(state.kept.map((k) => k.id)).toEqual(sim.state.kept.filter((k) => k.area !== p.area).map((k) => k.id));
+      expect(state.kept.every((k) => k.post)).toBe(true);
       // Out of there, and free to walk.
       const next = new Sim(state);
       const from = { x: state.player.x, y: state.player.y };
