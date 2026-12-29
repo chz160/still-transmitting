@@ -1436,7 +1436,23 @@ button.tile {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hold.full header b {
+/* As wide as the widest count, whatever it says now. The heading beside it would otherwise go on to a second line and back, and push the places down and up. */
+.hold header b {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+.hold header b::before,
+.hold header b::after {
+  content: '00/00';
+  height: 0;
+  visibility: hidden;
+}
+.hold header b::after {
+  content: 'Full';
+  padding: 0 7px;
+}
+.hold.full header span {
   padding: 0 7px;
   border-radius: 7px;
   background: #f2dc9a;
@@ -1536,6 +1552,11 @@ button.tile {
   text-shadow: 0 0 2px #0c1518, 0 0 4px #0c1518, 0 0 6px #0c1518;
   pointer-events: none;
 }
+.map .name.two {
+  width: min-content;
+  white-space: normal;
+  text-align: center;
+}
 .map .pin {
   width: 48px;
   height: 48px;
@@ -1595,7 +1616,7 @@ button.tile {
  */
 @media (max-height: 315px), (max-width: 620px) {
   .menu {
-    gap: 6px 8px;
+    gap: 4px 8px;
     padding-top: max(6px, var(--st));
   }
   .menu:not(.chest) {
@@ -1627,20 +1648,25 @@ button.tile {
   .caption {
     line-height: 20px;
   }
+  /* With a notch on the smallest one, both lines of what a stew does just fit above its buttons. */
   .panel {
-    padding: 8px 10px;
+    padding: 6px 10px;
   }
   .about {
-    --spare: 4px;
-    gap: 6px;
+    --spare: 2px;
+    gap: 4px;
   }
   .about::after {
-    margin-top: -6px;
+    margin-top: -4px;
   }
   .about > .scroll {
-    margin: -8px -10px 0;
-    padding: 8px 10px 0;
-    gap: 4px;
+    margin: -6px -10px 0;
+    padding: 6px 10px 0;
+    gap: 2px;
+  }
+  .facts {
+    row-gap: 0;
+    line-height: 20px;
   }
   /* What follows says it as well. */
   .about h2:has(+ .gauge) {

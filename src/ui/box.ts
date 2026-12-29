@@ -27,7 +27,7 @@ export class BoxPage {
   readonly root = make(`
     <section class="menu chest" role="dialog" aria-label="Storage box">
       <nav class="rail"><button data-do="mend" hidden></button><button data-do="close" class="close">${icon('close')}<span>Close</span></button></nav>
-      ${(['bag', 'box'] as const).map((side) => `<div class="hold ${side}" data-side="${side}"><header><i></i><h2>${side === 'bag' ? 'Your bag' : STRUCTURES.storage.name}</h2><b></b></header><p aria-live="polite"></p><div class="body"></div></div>`).join('')}
+      ${(['bag', 'box'] as const).map((side) => `<div class="hold ${side}" data-side="${side}"><header><i></i><h2>${side === 'bag' ? 'Your bag' : STRUCTURES.storage.name}</h2><b><span></span></b></header><p aria-live="polite"></p><div class="body"></div></div>`).join('')}
     </section>`);
   private sim!: Sim;
   private id = 0;
@@ -89,7 +89,7 @@ export class BoxPage {
       this.rolls[side].mark();
       const full = stacks.length >= this.room(side);
       el.classList.toggle('full', full);
-      el.querySelector('header b')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
+      el.querySelector('header span')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
     }
     const s = pieceById(this.sim, this.id);
     const needs = s ? repairNeeds(s) : [];
