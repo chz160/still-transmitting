@@ -30,6 +30,8 @@ export class Escape implements Layer {
   /** The tick in which it came in here or woke here. */
   private since = 0;
   private inside: CaveId | null = null;
+  /** Since when one of the blind is behind it, and when that was last so. */
+  private hunt = { since: 0, last: -Infinity };
   /** What it has seen lying or standing there and means to go to, wherever it has got to since. */
   private spotted = new Map<string, Point & { why: string }>();
 
@@ -55,7 +57,13 @@ export class Escape implements Layer {
     const p = v.me;
     const after = v.kept.find((k) => k.doing === 'hunt' && k.d < BOT.shakeOff);
     // Nobody finds the bag with one of the blind right behind them, but steps are what it goes by. So away, and then not a sound.
-    if (after) return this.shake(m, after);
+    if (after) {
+      if (v.tick - this.hunt.last > TICK_RATE) this.hunt.since = v.tick;
+      this.hunt.last = v.tick;
+      // One that cannot be lost has to be fought. Whoever was taken has nothing to do that with.
+      const blow = !p.held && v.tick - this.hunt.since > BOT.hunted * TICK_RATE ? this.fight.think(m) : null;
+      return blow ?? this.shake(m, after);
+    }
     // Those who see do not lose anybody who only goes softly.
     if (v.kept.some((k) => !KEPT[k.type].blind && k.doing !== 'guard' && k.d < BOT.fightWithin)) {
       const act = this.fight.think(m);

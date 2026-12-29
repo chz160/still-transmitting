@@ -33,6 +33,8 @@ export function before(id: CaveId, seed: number): Sim {
   p.pack = [...gear.map((item) => ({ item, n: 1 })), ...BAG.map(([item, n]) => ({ item, n }))];
   p.weapon = gear.includes('machete') ? 'machete' : 'spear';
   Object.assign(p.needs, { thirst: 90, hunger: 90, warmth: 90 });
+  // No boar at the very place: the bot would rightly not go near, and this is not about that.
+  s.animals = s.animals.filter((a) => Math.hypot(a.x - p.x, a.y - p.y) > 20);
   sim.paths.prepare(sim.area);
   return sim;
 }

@@ -205,7 +205,7 @@ const cave = (id: CaveId): Goal => ({
     if (!mouth && barrier !== 'open') return explore(m, 'looks for a way under the ground');
     // Along the beach, and rather to the west.
     if (!mouth) return explore(m, 'looks for the cave on the Wreck Coast', (x, y) => (regionAt(memory.area, x, y) === region ? 0 : 80) + x);
-    const act = workAt(m, `mouth ${id}`, mouth, (t) => t.verb === 'enter' || t.verb === 'cut' || t.verb === 'break', `goes into ${name}`);
+    const act = workAt(m, `mouth ${id}`, mouth, (t) => (t.verb === 'enter' && t.place === id) || t.verb === 'cut' || t.verb === 'break', `goes into ${name}`);
     // It opens with a press of its own.
     return act && v.target?.verb === 'enter' ? { ...act, action: (act.action ?? false) && !m.held } : act;
   },

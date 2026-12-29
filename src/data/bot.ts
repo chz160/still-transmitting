@@ -144,6 +144,8 @@ export const BOT = {
   cell: 8,
   /** It gets out of the way of a guard that comes for it from this near, softly, or at a run if it is nearer than the second number. */
   shakeOff: 6,
+  /** Seconds for which it tries to lose one of the blind before it turns round and fights, if it has something to fight with. */
+  hunted: 3,
   earshot: 2,
   /** The least that it goes for that, in tiles. */
   aside: 5,
