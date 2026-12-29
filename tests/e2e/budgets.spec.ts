@@ -103,6 +103,8 @@ async function worstScene(page: Page, step = 2, region = -1) {
       return {
         id: 2000 + i, kind, area: area.id, x: Math.floor(p.x) - 5 + (i % 10), y: Math.floor(p.y) - 3 + Math.floor(i / 10), rot: 1 as const, put: done || i % 24 > 12 ? { wood: 1 } : {}, done, hp: done ? hp : 0, solid: done,
         ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }),
+        // Full ones look alike and are drawn apart from the damaged pieces, so they cost the most.
+        ...(kind === 'collector' && { water: 5, since: 0 }),
       };
     });
     sim.base.refresh();

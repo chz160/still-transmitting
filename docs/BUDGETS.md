@@ -26,13 +26,13 @@ more footprints, flags and lids than there usually are, a raid, the animals and 
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 155,000 | 168 |
-| Pinewood | 187,000 | 153 |
-| Drowned Fen | 140,000 | 158 |
-| Pale Orchard | 163,000 | 161 |
-| Cinder Ridge | 147,000 | 157 |
+| Wreck Coast | 155,000 | 169 |
+| Pinewood | 187,000 | 154 |
+| Drowned Fen | 140,000 | 159 |
+| Pale Orchard | 163,000 | 162 |
+| Cinder Ridge | 147,000 | 158 |
 
-The heaviest scene on the test map has 188,000 triangles and 172 draw calls, which leaves 8. Crabs and hares cast no shadow, because each shadow is one more draw call.
+The heaviest scene on the test map has 188,000 triangles and 173 draw calls, which leaves 7. Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
@@ -57,7 +57,7 @@ With 14 animals as well as a raid it takes 0.22 ms a tick to find out who can be
 Pinewood the longest tick took 1.7 ms with the walls shut, 2.2 ms broken open, and 3.1 ms with a wall coming and going three times a second (`tests/sim/budget.test.ts`).
 
 **A real raid at night**, seven Kept against a base with six fires, 14 animals around it and somebody who fights or runs, takes 0.07 to 0.09 ms a tick in the mean on the test machine and 0.5 to 0.9 ms at
-the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls and 101,000 triangles from the player's place, with all 14 animals in the picture (`tests/e2e/attention.spec.ts`).
+the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls and 101,000 triangles, in heavy rain too, from the player's place, with all 14 animals in the picture (`tests/e2e/attention.spec.ts`).
 
 **A night with fires.** Kept who are not on a raid go round firelight, so each search asks for every tile whether it is lit, and a whole group may search in the same tick. Four and seven of them
 around a base with three fires take 0.13 and 0.17 ms a tick in the mean on the test machine. The longest tick takes 3.7 and 7.6 ms (7.5 and 15.6 ms before the fires were worked out once for each search). A search leaves

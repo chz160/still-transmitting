@@ -300,14 +300,18 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           ${cut === 'ground' ? 'if (uRain > 0.0) outgoingLight *= 1.0 - 0.24 * uRain + uRain * splash(vWorld.xz) * step(0.5, vWorldNormal.y);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);
           float far = distance(vWorld.xz, uPlayer.xz);
-          float veil = smoothstep(uSight * 0.55, uSight, far) * dark * uVeil;
+          ${
+            // Where fog and not the dark is what limits sight, the soft edge of the night must not pale a figure that is still in sight.
+            cut === 'figure' ? 'float soft = uSight * mix(0.55, 0.85, smoothstep(0.7, 1.0, uSight / uClear));' : 'float soft = uSight * 0.55;'
+          }
+          float veil = smoothstep(soft, uSight, far) * dark * uVeil;
           if (uMist > 0.0) {
             // Banks that drift by. Thin where people fight, and gone at the player's feet.
             vec2 at = vWorld.xz * 0.42 + vec2(uTime * 0.16, uTime * 0.07);
             float bank = 0.5 + 0.25 * (sin(at.x + 1.7 * sin(at.y * 0.8)) + sin(at.y * 1.3 - 1.4 * sin(at.x * 0.6 - uTime * 0.11)));
             veil = max(veil, uMist * bank * 0.42 * smoothstep(1.5, 7.0, far));
           }
-          // Somebody who can still be seen has to be noticed: a dark shape in the fog up to where the rules hide it.
+          // Somebody who can still be seen has to be noticed: a shape in the fog up to where the rules hide it.
           veil = max(veil, smoothstep(uClear * ${cut === 'figure' ? '0.85' : '0.5'}, uClear, far));
           outgoingLight = mix(outgoingLight, uFog, veil);
           ${cut === 'figure' ? SHAPE : ''}

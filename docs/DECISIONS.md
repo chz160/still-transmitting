@@ -125,7 +125,7 @@ Small choices made without asking. Newest last.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
 - **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
-  whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it. Nobody who is pushed,
+  whoever stands there simply walks out. The same goes for a Kept or an animal, also one that lies on the ground: it is gone after 3 seconds, a Kept after 20 at most. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
 - **Two walls that touch only at a corner are closed there**, for feet, eyes, blows, arrows and hands. Otherwise a wall built round a slant would leak.
 - **Spike traps and snares never block.** They only work when something steps on them. All other finished pieces do, as GAME_DESIGN says.
@@ -370,11 +370,20 @@ Small choices made without asking. Newest last.
   the needs leave no gap above the stick. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
   because nobody sees it there.
 - **The blow that has to be dodged belongs to the Breaker.** The Watcher is everybody's first enemy, and its blow stays the one that a step aside avoids. The Breaker is slow, comes later, and comes with every raid. It follows the player's feet, which is the reason
-  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two. One that a ledge or trunk stops short can still be hit.
+  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two.
 - **It glows in the colour of the lit Dodge button**, and a ring closes in on the button. That is how a new player finds out, together with the pose. There is no page that explains it.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+- **A dodge without the stick looks for room (#94).** It goes straight away from the blow as before, but if a ledge, trunk or water stops it there, or another arm is up on that side, it turns aside in steps of 22.5 degrees, and no farther than it
+  has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
+  whoever steers does not want to be corrected.
+- **While a sweep is on its way, the last breath is kept for the dodge (#94).** Blows, tools and running take stamina down to 1 then and not to 0, because a dodge needs 1. The dodge takes that one too, and at any other time the last breath can be spent.
+  Whoever is down to it runs no more and swings as slowly as at 0, or the breath that is kept would be free running and hitting for up to a second.
+- **A Watcher is 2.3 m tall for `COVERED` (#94)**, with its hood. It was taken for 1.8 m, so it could stand with its head behind the pause button. The browser test measures the figure itself.
+- **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
+- **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
+  are heard in the same moment.
 - **Weather is one for the whole island, and the Fen's fog counts where the player is (#27).** Five skies that differ would each need an edge in the picture and a sound of its own. So the chance goes by where the player stands when the next spell
   is decided, half a minute ahead. Whoever hears of fog and walks out of the Fen still gets it.
 - **Every spell is drawn on its own, by 60, 25 and 15 in 100.** The same twice in a row simply goes on, so rain can last longer than 240 s. Forbidding that would have moved the shares. A new game begins clear, so that nobody's first minutes are the hardest.
@@ -383,7 +392,14 @@ Small choices made without asking. Newest last.
 - **Rain puts out nothing but the torch in the hand.** The rule says "held in the open". Fires and standing torches would be the end of every base in a wet night, and nothing that is built has a roof. The lantern is closed.
 - **A torch that the rain has put out is wet, not gone.** It keeps the time that it has left, and cannot be lit until it is out of the rain. Otherwise one tap would light it for 40 s more. All torches share this, because they are in the same hand and bag.
 - **Rain takes 40% from how far a noise carries and from what it adds to attention.** So masking helps against ears nearby and over the whole day. Blood counts in full: whoever is missing is missed in any weather. The player's own sounds are not quieter, and rain is as loud under a roof.
-- **Fog hides at the same distance in both directions**, and also what stands beside a fire. In the picture a figure stays a dark shape up to there, because one that can be seen must be noticed, while the ground fades from half that distance on.
+- **Fog hides at the same distance in both directions**, and also what stands beside a fire. In the picture a figure keeps its shape up to there, because one that can be seen must be noticed, while the ground fades from half that distance on.
 - **Tall things beyond the fog are left out, not painted grey.** The camera looks over them, and they stood as pale shapes before what was near.
 - **A collector shows its water** through a gap in the barrel, in four steps. While it is not full it is drawn with the damaged pieces, so it costs no draw call of its own beside them.
 - **The strip of the day gets shorter beside the sign of the weather on small screens.** Below 620 px there is no room for both and a message.
+
+## Addresses
+
+- **The game has one address, `stilltransmitting.com`.** `www.stilltransmitting.com`, `still-transmitting.com` and `www.still-transmitting.com` lead there, because every address has saves of its own and a player who used two would seem to lose a game.
+- **A Worker of its own does it**, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). Redirect rules of Cloudflare would do the same, but the project's token may not make them.
+  It is apart from the game so that the game can be deployed without touching it.
+- **It also answers `/sw.js`**, with a service worker that clears itself away. Without it, whoever had opened the game at the address with the hyphen would see that old copy for good.

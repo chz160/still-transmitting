@@ -290,12 +290,12 @@ export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy
   return true;
 }
 
-/** Whether nobody that it would stop is inside it. Uses the same square as `canStand`, or a body at the edge could not move any more. */
+/** Whether nobody that it would stop is inside it, nor anyone who has been beaten: those are gone after a moment. Uses the same square as `canStand`, or a body at the edge could not move any more. */
 function empty(sim: Sim, s: Structure): boolean {
   const { x0, y0, x1, y1 } = coveredBy(s);
   const outside = (b: Point, r: number) => b.x + r < x0 - 0.01 || b.x - r > x1 + 0.01 || b.y + r < y0 - 0.01 || b.y - r > y1 + 0.01;
   const { player: p, kept, animals } = sim.state;
-  return (p.area !== s.area || STRUCTURES[s.kind].blocks !== 'all' || outside(p, PLAYER.radius)) && kept.every((k) => k.area !== s.area || outside(k, KEPT[k.type].radius)) && animals.every((k) => k.area !== s.area || k.mode === 'down' || outside(k, ANIMALS[k.kind].radius));
+  return (p.area !== s.area || STRUCTURES[s.kind].blocks !== 'all' || outside(p, PLAYER.radius)) && kept.every((k) => k.area !== s.area || outside(k, KEPT[k.type].radius)) && animals.every((k) => k.area !== s.area || outside(k, ANIMALS[k.kind].radius));
 }
 
 /** Makes a finished piece stand in the way, as soon as nobody is inside it. Whoever is there is neither pushed nor shut in: they walk out first. */

@@ -66,36 +66,34 @@ On the island, three days on seeds 1 to 20, with attention (#18), the animals (#
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 0 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 0.5 | 0.7 | 0 | 0.3 | 0 |
-| careless | 19, one died by the Kept | 23 | 10 | 0.4 | 1.7 | 2.8 |
+| careful | 20 | 0 | 1 | 0 | 0 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 2 | 0.3 | 0 | 0.3 | 0 |
+| careless | 20 | 30 | 14 | 0.5 | 2.1 | 2.6 |
 
-Before the weather all sixty lived, the careless one lost 27 to blows, and none lost anything to needs. The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 26 health to blows on average
-before the weather, against 29 before #67, and all 120 lived.
+The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
+be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
 
 And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 2 | 4 | 0 | 0.8 | 9.4 |
-| wakeful | 10 | 1 | 0.3 | 0 | 1.7 | 0 |
-| careless | 6: two died by the Kept, one by a boar, one of cold | 112 | 44 | 2.5 | 8.2 | 7.0 |
+| careful | 10 | 1 | 0 | 0 | 1.3 | 9.7 |
+| wakeful | 10 | 8 | 2 | 0.1 | 2.5 | 0 |
+| careless | 6: three died by a boar, one of cold | 122 | 53 | 3.5 | 8.0 | 6.1 |
 
-Before the weather 8 of the careless ones lived, and two died by the Kept. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to its fire only when nothing is left.
-The careful ones go sooner and are home before dark. Whether a person is caught like that is a question below, and the numbers are for the balance (#40).
+Before the weather 8 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
+its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
 
-An earlier run with slightly other Kept had a game that was stopped (careful, seed 34, day 3): a wall was finished on top of a crab that lay there beaten, and the check for bodies inside
-walls found it. It did not come up again in the games above, but nothing has been done about it.
+An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
-On the test map, where the Kept come by day as well, all 20 careful bots lived and 18 did everything: two did not get to sleep.
+On the test map, where the Kept come by day as well, all 20 careful bots lived and 19 did everything: one did not get to sleep.
 
 - **The bot hardly ever gets the Kept interested, so it meets no raid.** In six careful games of ten days attention at dusk was mostly 0 and never above 22, so every night was in the
   watch stage. In the twenty games of three days, 2 of 60 nights were in the scout stage.
   A day without work takes 28 points off, and the bot fells few trees once it has built everything. Whether people are as quiet, and see too little of scouts, probes and raids, is for the playtest and the balance (#40).
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
   All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
-- **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. Over three days none charged it. Over ten, one or more
-  did in three of the ten games, and it was hit once.
+- **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
   The careless one is charged about once in three days. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).

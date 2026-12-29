@@ -298,11 +298,13 @@ test('a collector shows how full it is, and the rain fills it before the eyes of
     sim.base.refresh();
     const at = (water: number) => {
       piece.water = water;
-      engine.render(1, 0.01, null);
+      // Nothing else may move meanwhile, or that would be what differs.
+      engine.render(1, 0, null);
       return window.grab();
     };
     at(0);
     const looks = [0, 1, 3, 5].map(at);
+    const still = window.differ(at(5), at(5));
     const steps = looks.slice(1).map((s, i) => window.differ(looks[i]!, s));
     Object.assign(piece, { water: 0, since: state.tick });
     window.sky('rain');
@@ -310,8 +312,10 @@ test('a collector shows how full it is, and the rain fills it before the eyes of
     piece.since = state.tick;
     state.tick += 41 * 30;
     window.__frames(2);
-    return { steps, water: piece.water };
+    return { still, steps, water: piece.water };
   });
+  console.log(JSON.stringify(seen));
+  expect(seen.still).toBe(0);
   for (const n of seen.steps) expect(n).toBeGreaterThan(20);
   expect(seen.water).toBeCloseTo(5, 1);
 });
