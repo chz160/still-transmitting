@@ -67,8 +67,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   and the three volumes. They belong to the phone and outlive every game. Less shaking and flashing go by the phone's own setting for reduced motion until the player chooses. For the left hand everything
   changes sides, also the bars and the corner buttons, and Watchers keep clear of the buttons where they are now.
   One test opens every page and every state of the controls at 740x360 with a notch, for both hands and with the smallest and the largest buttons: targets, size of words, clipping, overlaps.
-  Another measures the contrast of all text as it is drawn, over white and over black. The Tidewell is in both: its mouth, a barred one, the dark, its name, what can be looked at, the door of the cell, a lost pack and key gear.
-  Play is also checked at 568x260, 568x320 and 640x300. Less shaking and less flashing hold in caves too: the star on key gear and the lamps are steady, rooms open slowly, and after a cave the day comes up in 2 s. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
+  Another measures the contrast of all text as it is drawn, over white and over black. The caves are in both: the mouths, barred and open, the dark, their names, what each ground says, what can be looked at, the door of the cell, a lost pack and key gear.
+  Play is also checked at 568x260, 568x320 and 640x300. Less shaking and less flashing hold in caves too: the star on key gear, the lamps and the root in the Choir are steady, rooms open slowly, and after a cave the day comes up in 2 s. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).

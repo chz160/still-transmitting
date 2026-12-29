@@ -1,4 +1,5 @@
 import { expect as strict, test, type Page } from '@playwright/test';
+import { BREATH } from '../../src/data/hazards.ts';
 import { ROOM_OPENS, ROOM_OPENS_SLOWLY, TIME } from '../../src/data/light.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { compare, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
@@ -268,6 +269,40 @@ test('in a cave its lamps, a torch and the lantern burn evenly with less flashin
   expect(free.torch).toBeGreaterThan(0.05);
   expect(free.lamps).toBeGreaterThan(0);
   expect(free.glint).toBeGreaterThan(0.5);
+});
+
+test('the root in the Choir shines evenly with less flashing, and its pores still rise before it blows', async ({ page }) => {
+  await stage(page);
+  const breath = async (lessFlash: boolean) => {
+    await show(page, { name: '', open: (s) => s.cave('*', 'choir') }, { lessFlash });
+    return page.evaluate((every) => {
+      const { sim, engine } = window.__game;
+      const inside = engine as unknown as {
+        terrain: { mat: object };
+        caverns: { pores: { scale: { y: number } }[] };
+        renderer: { properties: { get(m: object): { uniforms: { uLampPower: { value: { x: number } } } } } };
+      };
+      window.__stage.draw(true);
+      window.__frames(1, 50);
+      window.__stage.draw(false);
+      const lamps = inside.renderer.properties.get(inside.terrain.mat).uniforms.uLampPower.value;
+      const [light, pores]: number[][] = [[], []];
+      const from = Math.ceil(sim.state.tick / (every * 30)) * every * 30;
+      for (let tick = 0; tick < every * 30; tick += 3) {
+        sim.state.tick = from + tick;
+        window.__frames(1, 50);
+        light!.push(lamps.x);
+        pores!.push(inside.caverns.pores[0]!.scale.y);
+      }
+      const by = (of: number[]) => Number((Math.max(...of) - Math.min(...of)).toFixed(4));
+      return { lit: Math.min(...light!) > 0, light: by(light!), pores: by(pores!) };
+    }, BREATH.every);
+  };
+  const [even, free] = [await breath(true), await breath(false)];
+  expect(even).toMatchObject({ lit: true, light: 0 });
+  expect(even.pores).toBeGreaterThan(1);
+  expect(free.light).toBeGreaterThan(0.5);
+  expect(free.pores).toBe(even.pores);
 });
 
 test('a room comes out of the black more slowly with less flashing', async ({ page }) => {

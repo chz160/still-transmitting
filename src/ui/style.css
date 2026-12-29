@@ -989,14 +989,14 @@ svg {
   line-height: 20px;
   font-weight: 600;
 }
-/* So that the longest word still fits there. */
+/* So that the longest word still fits there: "Rootcellar" in a wide font has 104 px between the paddings. */
 @media (max-width: 660px) {
   .banner {
     padding: 2px 7px 3px;
   }
   .banner b {
-    font-size: 19px;
-    line-height: 22px;
+    font-size: 17px;
+    line-height: 20px;
   }
 }
 
