@@ -181,7 +181,7 @@ function isKnown(s: GameState): boolean {
   return (
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
-    s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
+    [...s.kept.map((o) => o.type), ...(s.attention.raid?.left ?? [])].every((type) => Object.hasOwn(KEPT, type)) &&
     s.traces.every((o) => Object.hasOwn(TRACES, o.kind)) &&
     Object.hasOwn(STAGES, s.attention.stage) &&
     [s.weather.now, s.weather.next ?? 'clear'].every((o) => WEATHERS.includes(o)) &&
