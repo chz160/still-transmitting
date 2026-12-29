@@ -321,6 +321,23 @@ describe('a stored copy', () => {
     }
   });
 
+  it('is asked about every kind of Kept in it: those who are there, and those who wait outside a cave', () => {
+    const places: Record<string, (s: GameState, type: string) => void> = {
+      there: (s, type) => (s.kept[0]!.type = type as never),
+      waiting: (s, type) => (s.attention.raid!.left![1] = type as never),
+    };
+    for (const [where, put] of Object.entries(places)) {
+      expect(openSave(forge(saved, (s) => put(s, 'watcher')), BUILD), where).toHaveProperty('state');
+      for (const type of ['giant', 'toString']) {
+        expect(openSave(forge(saved, (s) => put(s, type)), BUILD), where).toEqual({ problem: 'damaged' });
+        expect(openSave(forge(saved, (s) => put(s, type), '2027-01-01 10:00'), BUILD), where).toEqual({ problem: 'newer' });
+      }
+    }
+    // Nobody waits, or there is no raid at all.
+    expect(openSave(forge(saved, (s) => delete s.attention.raid!.left), BUILD)).toHaveProperty('state');
+    expect(openSave(forge(saved, (s) => (s.attention.raid = null)), BUILD)).toHaveProperty('state');
+  });
+
   it('that the game could not go on from is refused before it is played', () => {
     expect(openSave(forge(saved, (s) => (s.player.act = { kind: 'attack' } as never)), BUILD)).toHaveProperty('state');
     expect(openSave(forge(saved, (s) => delete (s as Partial<GameState>).kept), BUILD)).toEqual({ problem: 'damaged' });

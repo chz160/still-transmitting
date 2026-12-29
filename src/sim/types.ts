@@ -509,6 +509,8 @@ export type SimEvent =
   | { type: 'openCook'; id: number; recipe: RecipeId }
   /** `knock` is a blow of those who only try the walls. */
   | { type: 'pieceHit'; id: number; kind: StructureKind; x: number; y: number; dx: number; dy: number; damage: number; knock?: true }
+  /** That blow has left it so weak that the next few bring it down. */
+  | { type: 'pieceGives'; id: number; kind: StructureKind; x: number; y: number }
   /** Taken down by the player, or broken. */
   | { type: 'pieceGone'; id: number; kind: StructureKind; x: number; y: number; broken: boolean }
   /** A spike trap went off under someone. */

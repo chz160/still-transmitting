@@ -923,6 +923,9 @@ class Game {
         case 'pieceHit':
           at(e.knock ? 'knock' : 'thud', e.x, e.y);
           break;
+        case 'pieceGives':
+          at('creak', e.x, e.y);
+          break;
         case 'pieceGone':
           at('crack', e.x, e.y);
           if (!e.broken) vibrate(20);

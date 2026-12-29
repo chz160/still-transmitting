@@ -253,6 +253,27 @@ describe('each layer on its own', () => {
     for (const s of sim.state.structures) expect(Math.hypot(s.x - m.camp!.x, s.y - m.camp!.y)).toBeLessThan(10);
   });
 
+  it('puts back a corner of its walls that it stands on, although both walls beside it stand', () => {
+    const sim = field();
+    const r = BOT.ring;
+    // The camp is to the north-west of the corner, on whatever ground there is. Only the corner itself is missing.
+    const [x, y] = [FIELD.x + 1, FIELD.y + 1];
+    raise(sim, 'wall', x - 1, y);
+    raise(sim, 'wall', x, y - 1);
+    standAt(sim, x + 0.5, y + 0.5);
+    sim.state.player.pack = [{ item: 'wood', n: 20 }, { item: 'wood', n: 20 }];
+    const m = new Mind({ seed: 1 });
+    m.perceive(sim);
+    m.camp = { x: x - r + 0.5, y: y - r + 0.5 };
+    const { w } = sim.area;
+    for (let i = -r; i <= r; i++) for (const [a, b] of [[i, -r], [i, r], [-r, i], [r, i]] as const) if (a !== r || b !== r) m.memory.avoid(`wall ${(y - r + b) * w + x - r + a}`, 1e6);
+    const walls = GOALS.find((g) => g.name === 'walls')!;
+    m.piece = () => sim.state.structures[0]!;
+    const up = () => sim.state.structures.some((s) => s.x === x && s.y === y && s.done);
+    letPlay(sim, [{ name: 'goals', think: (o) => walls.step(o) }], 15, { mind: m, done: up });
+    expect(up()).toBe(true);
+  });
+
   it('goes round what stands between it and its bed, although that leads away from home for a few steps', () => {
     const sim = field(TIME.nightStarts + 5);
     raise(sim, 'shelter', FIELD.x, FIELD.y - 3);

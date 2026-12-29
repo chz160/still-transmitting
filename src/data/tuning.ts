@@ -76,6 +76,10 @@ export const TARGET = {
   square: 0.35,
   /** What the button is on may be this much farther to the side, so that it does not change with every small turn. */
   steady: 0.12,
+  /** During a raid the button waits for a damaged piece that the player looks at and that is this many metres out of reach, rather than turn to a tree beside them. */
+  rescue: 1,
+  /** Unless what they look at goes through this much of a tree or a box that stands in the way, as a share of its width. */
+  squarely: 0.25,
   /** Nobody is asked to cook while someone who fights them is in sight and this near, in metres. */
   fight: 8,
 };
@@ -240,6 +244,8 @@ export const KEPT_AI = {
   /** The same for one that is about to turn up, and how many places it tries before it stays away. */
   arriveSearch: 2000,
   arriveTries: 6,
+  /** Of two that want the same place before a wall, one is ahead of the other by at least this much, in metres. */
+  level: 0.3,
   /** A way round to another part of the ring is short, or not worth it. */
   ringSearch: 150,
   waterCost: 4,

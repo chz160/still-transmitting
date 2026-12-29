@@ -1,7 +1,7 @@
 import { ANIMALS } from '../../data/animals.ts';
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
-import { BUILD } from '../../data/structures.ts';
+import { BUILD, STRUCTURES } from '../../data/structures.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
 import { count, fits, has, keyTo } from '../pack.ts';
@@ -11,13 +11,13 @@ import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Aim, Animal, Drop, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
 import { blindGround, heightAt, type Area } from '../world/area.ts';
-import { jobAt } from './build.ts';
+import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
 import { roomFor } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
-import { middleOf, nearestPoint } from './structures.ts';
+import { gapTo, middleOf, nearestPoint } from './structures.ts';
 import { leftInside, shutBy } from './ways.ts';
 
 interface Common {
@@ -54,6 +54,9 @@ const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || t.verb === 'look' 
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
+
+/** What does not have to wait while raiders are at a wall: the fight, what lies about, and the walls themselves. */
+const URGENT: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['attack', 'pickup', 'recover', 'enter', 'build', 'repair']);
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
@@ -127,10 +130,12 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     all.push({ rank: first, dist, off: Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)), kept, target });
   };
   for (const source of SOURCES) source(sim, offer, bank);
+  const rescue = toRescue(sim);
   const about = all.some((c) => c.target.obstacle && aside(c) < TARGET.meant) ? RANK.behind : RANK.game;
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
+    if (rescue && aside(c) >= rescue.off && !URGENT.has(c.target.verb) && !inTheWay(p, c, rescue.gap)) continue;
     const stray = c.rank === RANK.hunt && !means(p, c, all);
     if (stray && p.pressed?.verb === 'refused') continue;
     const rank = stray ? about : c.rank;
@@ -140,6 +145,36 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     best = c.target;
   }
   return best;
+}
+
+/**
+ * The damaged piece that the player is on their way to in a raid: how far they would have to turn to look straight at it, and how far off it is. Null if there is none. Without this a
+ * thumb that is down on the way there fells a whole tree or opens a box, while the wall comes down. Whoever looks at the tree or the box still gets it.
+ */
+function toRescue(sim: Sim): { off: number; gap: number } | null {
+  const { attention: { raid }, groups, player: p, structures } = sim.state;
+  // Raiders whom the player has slipped away from are still about: they are there again in a moment.
+  if (!(raid?.left && !raid.over) && !Object.values(groups).some((g) => g.raid && !g.broken)) return null;
+  let best: { off: number; gap: number } | null = null;
+  for (const s of structures) {
+    if (s.area !== p.area || !canMend(sim, s)) continue;
+    const gap = gapTo(s, p);
+    if (gap > BUILD.reach + TARGET.rescue) continue;
+    const at = middleOf(s);
+    const off = Math.abs(angleDiff(Math.atan2(at.y - p.y, at.x - p.x), p.facing));
+    if (off < Math.min(best?.off ?? Infinity, TARGET.meant) && inArmsWay(sim, sim.area, p, nearestPoint(s, p), s)) best = { off, gap };
+  }
+  return best;
+}
+
+/**
+ * Whether something solid stands right between the player and a piece that is so far off and still out of reach. Whoever looks at both and pushes on is held up by it, and if the button
+ * did not offer it either, nothing at all would happen there. One that they meet with their shoulder is not meant: they are round it long before a tree would be down.
+ */
+function inTheWay(p: Player, { target: t, dist, off }: Choice, gap: number): boolean {
+  if (gap <= BUILD.reach || dist >= gap || off >= Math.PI / 2) return false;
+  const half = 'node' in t ? NODES[t.kind].radius : 'piece' in t && t.piece.solid && STRUCTURES[t.piece.kind].blocks === 'all' ? 0.5 : 0;
+  return Math.hypot(t.x - p.x, t.y - p.y) * Math.sin(off) < half * TARGET.squarely;
 }
 
 /** Whether the thumb went down for some work and is still there. It does not go on to shoot at an animal that the player never meant. */
