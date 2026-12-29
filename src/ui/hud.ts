@@ -432,10 +432,12 @@ export class Hud {
     if (cause in BARRIERS) this.onBarred();
   }
 
-  toast(text: string): void {
+  /** With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. */
+  toast(text: string, radio = false): void {
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = radio ? 'toast radio' : 'toast';
     el.textContent = text;
+    if (radio) el.insertAdjacentHTML('afterbegin', icon('radio'));
     this.toasts.append(el);
     this.trim();
     this.marks.stale = true;

@@ -47,12 +47,35 @@ export const MOODS: Record<Mood, readonly Part[]> = {
   ],
 };
 
-/** What the set in the pack picks up, over the mood. It says how interested the Kept are, by ear and as a small trace on the screen. */
-export type Figure = 'ticks' | 'answer' | 'carrier';
+/**
+ * What the radio in the pack picks up, over the mood. It says how interested the Kept are, by ear and as a small trace on the screen: somebody presses a key, two sets
+ * answer each other, all of them at once. It is broken static, never a held note, a glide or an even beat: that is what a siren is made of, and a siren sounds like a place to go to.
+ */
+export type Figure = 'ticks' | 'answer' | 'crowd';
+/** One stroke of it: a key, or a crackle from a set that is near or far. */
+export interface Stroke {
+  /** Seconds from the start of the figure, and how long it crackles. */
+  at: number;
+  lasts: number;
+  of: 'key' | 'near' | 'far';
+  /** From 0 to 1. */
+  loud: number;
+}
+const strokes = (...all: [number, number, Stroke['of'], number][]): Stroke[] => all.map(([at, lasts, of, loud]) => ({ at, lasts, of, loud }));
+/** Both the sound and the trace are made of these, so what is drawn is what is played. */
+export const FIGURES: Record<Figure, readonly Stroke[]> = {
+  ticks: strokes([0.1, 0.03, 'key', 0.8], [0.25, 0.03, 'key', 0.7], [0.62, 0.03, 'key', 0.8], [1.27, 0.03, 'key', 1]),
+  answer: strokes([0.08, 0.2, 'near', 0.9], [0.37, 0.06, 'near', 0.6], [0.52, 0.27, 'near', 1], [1.22, 0.1, 'far', 0.7], [1.42, 0.33, 'far', 1], [1.84, 0.05, 'far', 0.6]),
+  crowd: strokes(
+    [0.05, 0.1, 'far', 0.5], [0.22, 0.16, 'near', 0.6], [0.43, 0.05, 'key', 0.8], [0.52, 0.2, 'far', 0.9], [0.66, 0.08, 'near', 0.7], [0.83, 0.26, 'near', 1], [0.98, 0.14, 'far', 0.8],
+    [1.18, 0.05, 'key', 1], [1.27, 0.09, 'near', 0.8], [1.4, 0.3, 'far', 1], [1.5, 0.12, 'near', 0.9], [1.76, 0.05, 'key', 0.9], [1.84, 0.24, 'near', 1], [1.95, 0.1, 'far', 0.9],
+  ),
+};
+/** How long each is, for the trace on the screen. */
+export const FIGURE_SECONDS: Record<Figure, number> = { ticks: 1.5, answer: 2.05, crowd: 2.25 };
+
 export interface StageSound {
   figure: Figure | null;
-  /** Seconds from one to the next. */
-  every: number;
   gain: number;
   /** How much of the mood is left. */
   mood: number;
@@ -61,14 +84,35 @@ export interface StageSound {
 }
 export const STAGE_SOUNDS: Record<Stage, StageSound> = {
   /** They only watch. Nothing is added, and that is the sign. */
-  watch: { figure: null, every: 0, gain: 0, mood: 1 },
-  scout: { figure: 'ticks', every: 6, gain: 1, mood: 0.8 },
-  probe: { figure: 'answer', every: 4.8, gain: 1, mood: 0.7, part: { plays: 'dark', notes: [1, 6], every: [9, 11], gain: 0.5, wide: 0.4 } },
-  raid: { figure: 'carrier', every: 3.2, gain: 1, mood: 0.6, part: { plays: 'dark', notes: [1, 0], with: [1], every: [6, 8], gain: 0.5, wide: 0.4 } },
+  watch: { figure: null, gain: 0, mood: 1 },
+  scout: { figure: 'ticks', gain: 1, mood: 0.8 },
+  probe: { figure: 'answer', gain: 1, mood: 0.6, part: { plays: 'dark', notes: [1, 6], every: [9, 11], gain: 0.5, wide: 0.4 } },
+  /** By day nobody can attack yet, but all of them are about it. So it says how many talk, and not that they come: that is for the hum. */
+  raid: { figure: 'crowd', gain: 1, mood: 0.4, part: { plays: 'dark', notes: [1, 0], with: [1], every: [9, 14], gain: 0.5, wide: 0.4 } },
 };
-/** How long each is, for the trace on the screen. */
-export const FIGURE_SECONDS: Record<Figure, number> = { ticks: 1.5, answer: 1.9, carrier: 3 };
+/**
+ * Seconds from one figure to the next. The second one comes soon, for whoever was busy at the first. After that it is only heard now and then, for as long as the stage
+ * lasts, which is half a day at least: something that never stops would be taken for a place nearby.
+ */
+export const RADIO = { soon: 25, again: [80, 120] as const };
+
 /** Seconds after a change until the first of the new one, and until the first note of a game. */
 export const FIRST = { figure: 1.5, note: 1.2 };
 /** Music that is asked to stop because the player has gone under ground, or come out, takes this long. */
 export const CROSS = 1.5;
+
+/**
+ * What is said about the radio, once in each game: what it is, what it means that they do, and what the player can do about it. One of them at a time, together with a figure,
+ * from the first of this list that has not been said. A stage is only news while the interest has never been higher.
+ */
+export type RadioWord = 'pack' | 'scout' | 'probe' | 'raid' | 'noise' | 'quiet' | 'watch';
+export const RADIO_SAID: Record<RadioWord, string> = {
+  pack: 'The radio in your pack picks something up',
+  scout: 'Clicks on your radio: they have noticed you',
+  probe: 'Two of them on your radio: they may test you at night',
+  raid: 'Many of them on your radio: they may attack after dark',
+  noise: 'Noise draws them to you, and so do fires at night',
+  quiet: 'Keep quiet, or get far away, and they lose interest',
+  /** When it falls silent, and so without a figure. */
+  watch: 'Your radio is silent: they have lost interest for now',
+};

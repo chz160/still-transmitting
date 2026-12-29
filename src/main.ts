@@ -55,6 +55,7 @@ import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { Wire } from './ui/wire.ts';
+import { RadioWords } from './ui/radio.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
 
@@ -139,12 +140,14 @@ class Game {
   readonly scape = new Scape();
   private score = new Score();
   private wire = new Wire();
+  private radio = new RadioWords();
   private players = {
     note: (...n: Parameters<Sound['note']>) => this.sound.note(...n),
     // Seen and heard in the same moment.
     figure: (...n: Parameters<Sound['figure']>) => {
       this.sound.figure(...n);
       this.wire.show(n[0]);
+      this.sayRadio(this.radio.heard(this.sim, this.scape.stage));
     },
   };
   private settingsPage = new SettingsPage(
@@ -617,6 +620,8 @@ class Game {
     this.leaveMap();
     this.hud.forget();
     this.omens = new Omens();
+    this.score = new Score();
+    this.radio.begin();
     this.placing.stop();
     this.falling = null;
     this.foe.left = this.shade = this.unsaved = 0;
@@ -812,8 +817,13 @@ class Game {
     }
     // Without effects there is no hum to wait for.
     const hums = this.scape.hums && settings.now.volumes.effects > 0;
-    if (playing || setting || this.inMenu) this.score.step(this.scape.mood, playing ? this.scape.stage : 'watch', dt, this.players, hums);
+    if (playing || setting || this.inMenu) this.score.step(this.scape.mood, this.scape.stage, dt, this.players, hums, !playing);
+    if (playing) this.sayRadio(this.radio.look(this.sim));
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
+  }
+
+  private sayRadio(words: string | null): void {
+    if (words) this.hud.toast(words, true);
   }
 
   /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. By day they do so where it can be heard. */

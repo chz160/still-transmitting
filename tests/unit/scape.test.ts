@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { partsOf, swingRate } from '../../src/audio/parts.ts';
 import { Scape } from '../../src/audio/scape.ts';
 import { Score } from '../../src/audio/score.ts';
+import { dice } from '../../src/audio/voice.ts';
 import type { Stage } from '../../src/data/attention.ts';
 import { ITEMS, type ItemId } from '../../src/data/items.ts';
-import { FIRST, STAGE_SOUNDS, type Figure, type Instrument, type Mood } from '../../src/data/music.ts';
+import { FIGURE_SECONDS, FIRST, RADIO, STAGE_SOUNDS, type Figure, type Instrument, type Mood } from '../../src/data/music.ts';
 import type { NodeKind } from '../../src/data/nodes.ts';
 import { BEDS, FOLLOW, GROUND_STEPS, NODE_PARTS, PIECE_PARTS, TOOL_PARTS, WEATHER, type Bed } from '../../src/data/sounds.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
@@ -170,16 +171,88 @@ function play(mood: Mood, stage: Stage, seconds: number, score = new Score(() =>
 }
 
 describe('the music', () => {
-  it('plays the figure of each stage soon and then again and again, and none while they only watch', () => {
+  it('plays the figure of each stage at once, once more soon, and none while they only watch', () => {
     for (const stage of ['scout', 'probe', 'raid'] as const) {
-      const { figures } = play('night', stage, 30);
-      const { figure, every } = STAGE_SOUNDS[stage];
-      expect(new Set(figures.map((f) => f.name))).toEqual(new Set([figure]));
+      const { figures } = play('night', stage, RADIO.soon + 10);
+      expect(new Set(figures.map((f) => f.name))).toEqual(new Set([STAGE_SOUNDS[stage].figure]));
       expect(figures[0]!.t).toBeLessThan(FIRST.figure + 0.1);
-      expect(figures.length).toBe(Math.floor((30 - FIRST.figure) / every) + 1);
+      expect(figures.length).toBe(2);
     }
-    expect(play('night', 'watch', 30).figures).toEqual([]);
+    expect(play('night', 'watch', 300).figures).toEqual([]);
     expect(new Set(Object.values(STAGE_SOUNDS).map((s) => s.figure)).size).toBe(4);
+  });
+
+  /** A game, hour by hour, as the score hears of it. `held` is the hum before a raid, `still` the bag. */
+  type Hours = { mood: Mood; stage: Stage; seconds: number; held?: boolean; still?: boolean }[];
+  const through = (hours: Hours, seed = 1) => {
+    const score = new Score(dice(seed));
+    const figures: { t: number; name: Figure }[] = [];
+    const starts: number[] = [];
+    let t = 0;
+    for (const { mood, stage, seconds, held, still } of hours) {
+      starts.push(t);
+      for (const end = t + seconds; t < end - 1e-6; t += 0.05) score.step(mood, stage, 0.05, { note: () => {}, figure: (name) => figures.push({ t, name }) }, held, still);
+    }
+    return { figures, starts, end: t };
+  };
+  const day = (stage: Stage): Hours => [{ mood: 'dawn', stage, seconds: 30 }, { mood: 'day', stage, seconds: 255 }];
+  const night = (stage: Stage): Hours => [{ mood: 'dusk', stage, seconds: 45 }, { mood: 'night', stage, seconds: 150 }];
+  /** The largest part of any five minutes that is taken up by figures. */
+  const share = ({ figures, end }: ReturnType<typeof through>) => {
+    let most = 0;
+    for (let from = 0; from <= Math.max(0, end - 300); from++) most = Math.max(most, figures.filter((f) => f.t >= from && f.t < from + 300).reduce((n, f) => n + FIGURE_SECONDS[f.name], 0) / 300);
+    return most;
+  };
+
+  it('never plays the radio for more than a small part of any five minutes, by day and at night, but goes on with it now and then', () => {
+    for (const seed of [1, 2, 3]) {
+      for (const stage of ['scout', 'probe', 'raid'] as const) {
+        for (const [name, half] of [['day', day(stage)], ['night', night(stage)]] as const) {
+          const got = through([...half, ...half], seed);
+          const label = `${stage} by ${name}: ${(share(got) * 100).toFixed(1)}%`;
+          expect(share(got), label).toBeLessThan(0.05);
+          expect(share(got), label).toBeGreaterThan(0.01);
+          const gaps = got.figures.slice(1).map((f, i) => f.t - got.figures[i]!.t);
+          expect(Math.min(...gaps), label).toBeGreaterThan(20);
+          expect(Math.max(...gaps), label).toBeLessThan(130);
+        }
+      }
+      // Every half day another stage: the most that can change.
+      const turns = through([...day('scout'), ...night('probe'), ...day('raid'), ...night('scout'), ...day('watch'), ...night('probe')], seed);
+      expect(share(turns)).toBeLessThan(0.05);
+    }
+  });
+
+  it('says what is new at each dusk and dawn, and falls silent with the last of it', () => {
+    const { figures, starts } = through([...day('scout'), ...night('probe'), ...day('raid'), ...night('watch')]);
+    const first = (from: number) => figures.find((f) => f.t >= from);
+    for (const [i, name] of [[0, 'ticks'], [2, 'answer'], [4, 'crowd']] as const) {
+      expect(first(starts[i]!)!.name).toBe(name);
+      expect(first(starts[i]!)!.t - starts[i]!).toBeLessThan(FIRST.figure + 0.1);
+    }
+    expect(first(starts[6]!)).toBeUndefined();
+  });
+
+  it('does not begin anew with every look into the bag or step into a cave, and has not forgotten it either', () => {
+    // Whoever crafts opens the bag every ten seconds.
+    const bag = through(Array.from({ length: 60 }, (_, i) => ({ mood: 'day' as const, stage: 'scout' as const, seconds: 5, still: i % 2 === 1 })));
+    // Only the time outside of it counts, which is half of it.
+    expect(bag.figures.length).toBe(3);
+    expect(bag.figures[1]!.t - bag.figures[0]!.t).toBeCloseTo(2 * RADIO.soon, -1);
+    expect(bag.figures.every((f) => f.t % 10 < 5.01)).toBe(true);
+    // Under the ground there is nothing to receive.
+    const cave = (seconds: number): Hours => [...day('probe').slice(1), { mood: 'cave', stage: 'watch', seconds }, { mood: 'day', stage: 'probe', seconds: 200 }];
+    for (const [seconds, wait] of [[4, null], [RADIO.again[1], FIRST.figure]] as const) {
+      const { figures, starts, end } = through(cave(seconds));
+      const back = starts[2]!;
+      expect(figures.some((f) => f.t >= starts[1]! && f.t < back)).toBe(false);
+      const [before, after] = [figures.filter((f) => f.t < back).at(-1)!.t, figures.find((f) => f.t >= back)!.t];
+      expect(after).toBeLessThan(end);
+      if (wait === null) expect(after - before).toBeGreaterThanOrEqual(RADIO.again[0] - 0.1);
+      else expect(after - back).toBeLessThan(wait + 0.1);
+    }
+    const inAndOut = through(Array.from({ length: 60 }, (_, i) => (i % 2 ? { mood: 'cave' as const, stage: 'watch' as const, seconds: 5 } : { mood: 'day' as const, stage: 'raid' as const, seconds: 5 })));
+    expect(share(inAndOut)).toBeLessThan(0.05);
   });
 
   it('leaves the stage to the hum of a raid that is on its way, and begins with the figure once they are there', () => {
@@ -193,7 +266,11 @@ describe('the music', () => {
     expect(got).toEqual([]);
     expect(notes).toBeGreaterThan(5);
     go(FIRST.figure + 0.1, false);
-    expect(got).toEqual(['carrier']);
+    expect(got).toEqual(['crowd']);
+    // They have slipped away into a cave and come out: it gathers again, and they are there again.
+    go(20, true);
+    go(30, false);
+    expect(got).toEqual(['crowd']);
   });
 
   it('is another one at each hour, and starts softly after a change', () => {

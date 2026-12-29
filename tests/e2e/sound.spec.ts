@@ -2,7 +2,7 @@ import { expect as strict, test, type Page } from '@playwright/test';
 import type { Scape } from '../../src/audio/scape.ts';
 import { loudness, type PlayOptions, type Volumes } from '../../src/audio/mixer.ts';
 import type { Stage } from '../../src/data/attention.ts';
-import { STAGE_SOUNDS } from '../../src/data/music.ts';
+import { FIGURE_SECONDS, FIGURES, RADIO_SAID, STAGE_SOUNDS, type Figure } from '../../src/data/music.ts';
 import { BUSES, VOLUME, type Bus } from '../../src/data/sounds.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { OLDER } from '../../src/ui/pages.ts';
@@ -271,7 +271,7 @@ test('without any sound the game goes on, with a mark for what cannot be seen an
       g.sim.state.attention.stage = stage;
       document.querySelector('.wire')!.replaceChildren();
       window.__frames(70);
-      return document.querySelector<SVGElement>('.wire svg')?.dataset.figure ?? null;
+      return document.querySelector<HTMLElement>('.wire .trace')?.dataset.figure ?? null;
     }, stage);
   }
   expect(stages).toEqual(Object.fromEntries(Object.entries(STAGE_SOUNDS).map(([k, s]) => [k, s.figure])));
@@ -286,6 +286,87 @@ test('without any sound the game goes on, with a mark for what cannot be seen an
   // And the phone does not even keep its speaker awake.
   expect(await audio(page)).toBe('suspended');
   expect(errors).toEqual([]);
+});
+
+test('the trace is drawn in the time in which its figure sounds, stroke by stroke, and with less shaking all of it is there for as long', async ({ page }) => {
+  await open(page);
+  await button(page, 'Play').tap();
+  for (const f of Object.keys(FIGURES) as Figure[]) {
+    const seen = await page.evaluate((f) => {
+      (window.__game as unknown as { wire: { show(f: string): void } }).wire.show(f);
+      const line = document.querySelector('.wire .line')!;
+      const [draw] = line.getAnimations() as [Animation];
+      draw.pause();
+      const { duration } = draw.effect!.getComputedTiming() as { duration: number };
+      const shown = [0.25, 0.5, 0.75].map((part) => {
+        draw.currentTime = duration * part;
+        return Number.parseFloat(getComputedStyle(line).clipPath.split(' ')[1]!);
+      });
+      const trace = document.querySelector('.wire .trace')!;
+      const [fade] = trace.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'wire-fade') as [Animation];
+      const { delay } = fade.effect!.getTiming();
+      return { duration, shown, delay, path: line.querySelector('path')!.getAttribute('d')!, wide: line.getBoundingClientRect().width };
+    }, f);
+    expect(seen.duration).toBe(FIGURE_SECONDS[f] * 1000);
+    expect(seen.delay).toBe(seen.duration);
+    // What is cut off at the right is what has not been heard yet.
+    expect(seen.shown.map(Math.round)).toEqual([75, 50, 25]);
+    // Each stroke begins at the place that its moment has on the line.
+    const starts = [...seen.path.matchAll(/M([\d.]+) /g)].slice(1).map((m) => Number(m[1]));
+    expect(starts).toHaveLength(FIGURES[f].length);
+    FIGURES[f].forEach((s, i) => expect(starts[i]).toBeCloseTo((s.at / FIGURE_SECONDS[f]) * seen.wide, 0));
+  }
+  await page.evaluate(() => window.__settings.set({ lessShake: true }));
+  const still = await page.evaluate(() => {
+    (window.__game as unknown as { wire: { show(f: string): void } }).wire.show('answer');
+    return { moves: document.querySelector('.wire .line')!.getAnimations().length, there: getComputedStyle(document.querySelector('.wire .trace')!).opacity };
+  });
+  expect(still).toEqual({ moves: 0, there: '0.9' });
+});
+
+test('the radio says once what it is, with the figure and the sign of its trace, and not again after a reload', async ({ page }) => {
+  // On mute as well.
+  await page.addInitScript(() => localStorage.setItem('still-transmitting/volumes', '{"effects":0,"music":0,"ambience":0}'));
+  await open(page);
+  /** Plays for so many seconds after the stage has changed, and says which figures and words came, and when. */
+  const listen = (stage: Stage, seconds: number) => page.evaluate(([stage, seconds]) => {
+    const g = window.__game as unknown as TestWindow['__game'] & { wire: { show(f: string): void }; scape: Scape };
+    const { hud, wire, sim } = g;
+    const out: { t: number; figure?: string; words?: string }[] = [];
+    let t = 0;
+    const { toast } = hud;
+    const { show } = wire;
+    hud.toast = (words, radio) => (radio && out.push({ t, words }), toast.call(hud, words, radio));
+    wire.show = (figure) => (out.push({ t, figure }), show.call(wire, figure));
+    sim.state.attention.stage = stage;
+    for (let i = 0; i < seconds * 10; i++, t += 0.1) {
+      Object.assign(sim.state.player, { hp: 100, needs: { hunger: 100, thirst: 100, warmth: 100 } });
+      window.__frames(1, 100);
+    }
+    delete (hud as Partial<typeof hud>).toast;
+    delete (wire as Partial<typeof wire>).show;
+    return out;
+  }, [stage, seconds] as const);
+  await button(page, 'Play').tap();
+  await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+  const first = await listen('scout', 40);
+  expect(first.map(({ figure, words }) => figure ?? words)).toEqual(['ticks', RADIO_SAID.pack, 'ticks', RADIO_SAID.scout]);
+  // In the same moment.
+  expect(first[1]!.t).toBe(first[0]!.t);
+  expect(first[3]!.t - first[1]!.t).toBeGreaterThan(20);
+  expect(await page.evaluate(() => [...document.querySelectorAll('.toast.radio')].map((e) => [e.textContent, e.querySelector('svg')!.innerHTML === document.querySelector('.wire svg')!.innerHTML, getComputedStyle(e).animationDuration]))).toContainEqual([RADIO_SAID.scout, true, '4.6s']);
+
+  await page.reload();
+  await button(page, 'Continue').tap();
+  await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+  const again = await listen('scout', 60);
+  expect(again.map(({ figure, words }) => figure ?? words)).toEqual(['ticks', RADIO_SAID.noise, 'ticks', RADIO_SAID.quiet]);
+  // It is over, and that has no figure.
+  expect((await listen('watch', 90)).map(({ figure, words }) => figure ?? words)).toEqual([RADIO_SAID.watch]);
+  // From here on the radio is alone.
+  expect((await listen('scout', 30)).map(({ figure, words }) => figure ?? words)).toEqual(['ticks']);
+  // None of it is in the save.
+  expect(await page.evaluate(() => JSON.stringify(window.__game.sim.state).includes('radio'))).toBe(false);
 });
 
 test('weather is heard as it is seen, and rock above with the debug hook', async ({ page }) => {
@@ -358,12 +439,14 @@ test('the trace keeps clear of all buttons and of the name of a place', async ({
     for (const lefty of [false, true]) {
       const under = await page.evaluate((lefty) => {
         window.__game.hud.root.classList.toggle('lefty', lefty);
+        (window.__game as unknown as { wire: { show(f: string): void } }).wire.show('crowd');
         const w = document.querySelector('.wire')!.getBoundingClientRect();
         const hits = [...document.querySelectorAll('.btn, .stick.hint, .vitals, .banner b, .banner span')].filter((e) => {
           const r = e.getBoundingClientRect();
           return r.width && r.left < w.right && w.left < r.right && r.top < w.bottom - 2 && w.top + 2 < r.bottom;
         });
-        return { hits: hits.map((e) => e.outerHTML.slice(0, 80)), inside: w.bottom <= innerHeight && w.width > 100 };
+        const line = document.querySelector('.wire .line')!.getBoundingClientRect();
+        return { hits: hits.map((e) => e.outerHTML.slice(0, 80)), inside: w.bottom <= innerHeight && w.width > 100 && line.left > w.left && line.right <= w.right + 0.5 };
       }, lefty);
       expect(under, `${width}x${height} ${lefty}`).toEqual({ hits: [], inside: true });
     }

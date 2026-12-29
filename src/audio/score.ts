@@ -1,5 +1,5 @@
 import type { Stage } from '../data/attention.ts';
-import { FIRST, MOODS, STAGE_SOUNDS, type Figure, type Instrument, type Mood, type Part } from '../data/music.ts';
+import { FIRST, MOODS, RADIO, STAGE_SOUNDS, type Figure, type Instrument, type Mood, type Part } from '../data/music.ts';
 
 export interface Players {
   note(plays: Instrument, note: number, gain: number, pan: number): void;
@@ -16,17 +16,24 @@ export class Score {
   /** Seconds until each voice of the mood plays again, then that of the stage. */
   private next: number[] = [];
   private figure = 0;
+  /** The stage whose figure was last on, how often it has been played since it began, and seconds since the last figure of any. */
+  private of: Stage | null = null;
+  private played = 0;
+  private quiet = Infinity;
   /** The last note of each, which is not played twice in a row. */
   private was: number[] = [];
 
   constructor(private random: () => number = Math.random) {}
 
-  /** With `held` the stage has another voice for now, so its figure waits, and begins anew after that. */
-  step(mood: Mood, stage: Stage, dt: number, to: Players, held = false): void {
+  /**
+   * With `held` the stage has another voice for now, so its figure waits until that is over. With `still` nobody could see the trace, as in the bag: the radio does not go on, and
+   * opening the bag does not make it begin anew.
+   */
+  step(mood: Mood, stage: Stage, dt: number, to: Players, held = false, still = false): void {
     const parts = MOODS[mood];
     const sound = STAGE_SOUNDS[stage];
-    if (mood !== this.mood || stage !== this.stage) {
-      if (stage !== this.stage) this.figure = FIRST.figure;
+    const changed = stage !== this.stage;
+    if (mood !== this.mood || changed) {
       if (mood !== this.mood || !sound.part) this.next.length = 0;
       this.mood = mood;
       this.stage = stage;
@@ -35,9 +42,21 @@ export class Score {
     }
     for (let i = 0; i < parts.length; i++) this.play(i, parts[i]!, sound.mood, dt, to);
     if (sound.part) this.play(parts.length, sound.part, 1, dt, to);
-    if (held) this.figure = FIRST.figure;
-    if (held || !sound.figure || (this.figure -= dt) > 0) return;
-    this.figure += sound.every;
+    if (still) return;
+    this.quiet += dt;
+    if (!sound.figure) return;
+    // Back out of a cave, or the hum is over: at once if it has not been heard for a while, and otherwise when it would have come.
+    if (held || changed) this.figure = Math.max(FIRST.figure, RADIO.again[0] - this.quiet);
+    if (held) return;
+    if (stage !== this.of) {
+      this.of = stage;
+      this.played = 0;
+      this.figure = FIRST.figure;
+    }
+    if ((this.figure -= dt) > 0) return;
+    const [least, most] = RADIO.again;
+    this.figure += this.played++ ? least + this.random() * (most - least) : RADIO.soon;
+    this.quiet = 0;
     to.figure(sound.figure, sound.gain);
   }
 
