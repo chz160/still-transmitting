@@ -14,7 +14,7 @@ import type { Tool } from './placing.ts';
 
 /** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
 const SAID = 3000;
-/** How long the page does nothing after the action button has opened it, in ms. It comes up under that thumb, and the second half of a double tap must not cook or burn anything. */
+/** How long the page does nothing after the action button has opened it and it can be seen, in ms. It comes up under that thumb, and the second half of a double tap must not cook or burn anything. */
 const ASLEEP = 350;
 
 /** What the menu needs from the game. It reads the sim, and only `send` changes it. */
@@ -101,7 +101,9 @@ export class Menu implements Shell {
   /** Call once `root` is in the page. It comes back on the side where it was left. With something to cook it shows that, and the next time the side from before. */
   open(sim: Sim, cook?: { recipe: RecipeId; fire: number }): void {
     this.sim = sim;
-    this.asleep = cook ? performance.now() + ASLEEP : 0;
+    this.asleep = cook ? Infinity : 0;
+    // The next frame comes once this one has been drawn. On a slow phone that takes a while, and whoever presses again until then still means the button that was there.
+    if (cook) requestAnimationFrame(() => this.asleep && (this.asleep = performance.now() + ASLEEP));
     for (const t of this.tabs) t.begin();
     if (cook) {
       this.left = this.tab;
