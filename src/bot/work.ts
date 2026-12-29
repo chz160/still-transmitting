@@ -2,6 +2,7 @@ import { BOT, CARRY, JUNK } from '../data/bot.ts';
 import { ITEMS, WATER, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import { RECIPES, RECIPE_IDS, type RecipeId, type Station } from '../data/recipes.ts';
+import { FIRE } from '../data/structures.ts';
 import { HARVEST, PLAYER, TICK_RATE } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import { bestTool, type Target } from '../sim/systems/context.ts';
@@ -253,6 +254,9 @@ export function workOn(m: Mind, what: string, s: Readonly<Structure>, is: Is, wh
   return workAt(m, key, side.at ?? middle(s), mine, why, 0);
 }
 
+/** While there is something to cook, the button at a good fire is for that. Then the wood goes in from the page behind it, as a person would do it. */
 export function feed(m: Mind, fire: Readonly<Structure>, why: string): Act | null {
+  const t = m.view.target;
+  if (t?.verb === 'cook' && t.piece.id === fire.id && m.have(FIRE.fuel) && m.burns(fire) <= FIRE.burns * (FIRE.holds - 1)) return { why: `${why}: feeds the fire`, commands: [{ type: 'feed', id: fire.id }] };
   return obtain(m, 'wood', 1, `${why}: fuel`) ?? workOn(m, 'feed', fire, (t) => t.verb === 'feed', `${why}: feeds the fire`);
 }

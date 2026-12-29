@@ -2,6 +2,7 @@ import type { PlayOptions, SoundName } from '../audio/sound.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Command } from '../sim/types.ts';
+import type { RecipeId } from '../data/recipes.ts';
 import { ItemsTab } from './bag.ts';
 import { CraftTab } from './craft.ts';
 import { BuildTab } from './blueprints.ts';
@@ -71,8 +72,11 @@ export class Menu implements Shell {
     </section>`);
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
-  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new BuildTab(this), new MapTab(this)];
+  private craft = new CraftTab(this);
+  readonly tabs: Tab[] = [new ItemsTab(this), this.craft, new BuildTab(this), new MapTab(this)];
   private tab = this.tabs[0]!;
+  /** Where the player left it, while it is only open for cooking. */
+  private left: Tab | null = null;
   private buttons: HTMLElement[];
   private line = this.root.querySelector<HTMLElement>('.caption')!;
   private saying = 0;
@@ -88,16 +92,21 @@ export class Menu implements Shell {
     });
   }
 
-  /** Call once `root` is in the page. It comes back on the side where it was left. */
-  open(sim: Sim): void {
+  /** Call once `root` is in the page. It comes back on the side where it was left. With a recipe it shows that one, and the next time the side from before. */
+  open(sim: Sim, recipe?: RecipeId): void {
     this.sim = sim;
     for (const t of this.tabs) t.begin();
-    this.show(this.tab);
+    if (recipe) {
+      this.left = this.tab;
+      this.craft.choose(recipe);
+    }
+    this.show(recipe ? this.craft : this.tab);
   }
 
   private turnTo(tab: Tab): void {
     if (tab === this.tab) return this.tab.release();
     this.sound('tap');
+    this.left = null;
     this.show(tab);
   }
 
@@ -131,6 +140,8 @@ export class Menu implements Shell {
     this.release();
     this.quiet();
     this.fresh.clear();
+    this.tab = this.left ?? this.tab;
+    this.left = null;
   }
 
   send(...commands: Command[]): void {

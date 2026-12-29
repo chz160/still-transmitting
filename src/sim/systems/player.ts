@@ -15,6 +15,7 @@ import { getArea } from '../world/world.ts';
 import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
 import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
+import { cookFirst } from './crafting.ts';
 import { collect, spill } from './drops.ts';
 import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
@@ -229,6 +230,13 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
+    case 'cook': {
+      const recipe = cookFirst(sim);
+      // Holding on must not open the page again once it is closed.
+      p.pressed = { verb: 'opened', id: t.piece.id };
+      if (recipe && recipe !== 'full') sim.emit({ type: 'openCook', id: t.piece.id, recipe });
+      break;
+    }
     case 'store':
     case 'sleep':
       // Holding on after this must not open it a second time, and whoever wakes with the thumb still down does not lie down again.

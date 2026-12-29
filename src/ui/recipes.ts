@@ -25,8 +25,12 @@ function lack(r: RecipeState): number {
 /** Among those at the top of the list: it can be made, there is a use for it, and it is not a second one of its kind. */
 export const firstChoice = (r: RecipeState): boolean => worthMaking(r) && lack(r) === 0;
 
+/** Whether it belongs to a station that the player stands at. */
+export const atStation = (r: RecipeState): boolean => r.station !== null && r.near;
+
 /**
- * What can be made first, then what lacks least. What goes with something that is not there yet comes after that: no arrows before the bow. Where
+ * What belongs to a station in reach comes first, because that is what one goes there for. Several stations count as one. Within that, and then among the rest:
+ * what can be made first, then what lacks least. What goes with something that is not there yet comes after that: no arrows before the bow. Where
  * all is equal, the order of the design, which starts with what a new player needs. `keep` stays with what can be made, although it no longer can.
  */
 export function inOrder(list: RecipeState[], keep?: RecipeId): RecipeId[] {
@@ -36,8 +40,8 @@ export function inOrder(list: RecipeState[], keep?: RecipeId): RecipeId[] {
     return r.id === keep ? Math.min(own, 0.9) : own;
   };
   return list
-    .map((r, i) => ({ id: r.id, i, at: place(r) }))
-    .sort((a, b) => a.at - b.at || a.i - b.i)
+    .map((r, i) => ({ id: r.id, i, here: atStation(r) ? 0 : 1, at: place(r) }))
+    .sort((a, b) => a.here - b.here || a.at - b.at || a.i - b.i)
     .map((r) => r.id);
 }
 

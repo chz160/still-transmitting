@@ -393,6 +393,15 @@ Small choices made without asking. Newest last.
 - **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
 - **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
   are heard in the same moment.
+- **At a good fire the button cooks, and wood is one press further (#104).** A low fire is urgent and cooking is not, so wood goes first there. At a fire that burns well more wood is a comfort, and whoever
+  carries raw meat to it wants to cook. Wood must not need a walk or an empty bag, so the page for cooking has "Add wood" as well. A held thumb goes on with the wood, as before.
+- **Cooking only opens the page, it is no work of its own (#104).** The recipe, its cost and what it is good for are on that page already, and a press by mistake costs nothing. It also adds nothing to the save.
+  The page stops the time, so a fire cannot go out behind it.
+- **Make sleeps for 350 ms after the button has opened the page (#104).** It comes up under the same thumb, and the second half of a double tap would cook something.
+- **No Cook while somebody is after the player (#104).** An enemy hops back out of reach between blows, and the next tap would open a page in the middle of the fight. It goes only by those that the player
+  sees, or the button would give away who hides.
+- **Several stations in reach are one group in the list (#104).** An order among the stations would hide what can be made at the second one below what cannot be made at the first.
+- **The recipe chosen before is dropped at a station that it does not belong to (#104).** The list scrolls to what is chosen, and would open below the station's own recipes.
 
 ## Addresses
 
