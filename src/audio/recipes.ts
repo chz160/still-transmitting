@@ -256,15 +256,18 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('triangle', 420, 240, 0.08, 0.3);
     for (const [i, at] of [0, 0.035, 0.09, 0.15].entries()) v.noise('bandpass', 2700 - i * 420, 1200, 2.4, 0.045, 1 - i * 0.15, at, 0.002);
   },
-  /** Something very large draws breath: a chord that opens and rises. */
+  /** Something very large draws breath, in three pulls that rise and grow: whoever hears the second still has time to go. */
   swell: (v) => {
-    for (const [pitch, gain] of [[165, 0.07], [494, 0.1], [659, 0.12], [663, 0.1], [988, 0.06]] as const) v.tone('triangle', pitch * 0.94, pitch * 1.06, 1.9, gain, 0, 1.6);
-    v.noise('bandpass', 600, 1500, 2, 1.9, 0.3, 0, 1.6);
+    for (const [i, at] of [0, 0.62, 1.24].entries()) {
+      const [k, gain] = [1 + i * 0.34, 0.6 + i * 0.25];
+      for (const [pitch, part] of [[392, 0.1], [523, 0.1]] as const) v.tone('triangle', pitch * k * 0.9, pitch * k * 1.1, 0.42, part * gain, at, 0.34);
+      v.noise('bandpass', 1500 * k, 1900 * k, 5, 0.42, 1.1 * gain, at, 0.3);
+    }
   },
-  /** And lets it go through a hundred small holes. */
+  /** And lets it go through a hundred small holes, which whistle as it sinks. */
   blow: (v) => {
-    v.noise('bandpass', 2100, 800, 0.8, 1.1, 0.7, 0, 0.03);
-    for (let i = 0; i < 6; i++) v.noise('bandpass', 1300 + (i % 3) * 700, 700, 3, 0.12, 0.6, i * 0.06, 0.01);
+    for (const [pitch, gain] of [[1760, 0.14], [2093, 0.12], [2637, 0.09]] as const) v.tone('triangle', pitch, pitch * 0.62, 1.05, gain, 0, 0.03, 0.35);
+    v.noise('bandpass', 3400, 2300, 1.2, 1.1, 0.5, 0, 0.03, 0.4);
   },
   /** A strap, a buckle, and one breath through a filter. */
   mask: (v) => {
