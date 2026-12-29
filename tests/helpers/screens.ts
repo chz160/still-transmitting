@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
+import { BREATH } from '../../src/data/hazards.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
 import type { Weather } from '../../src/data/weather.ts';
 import type { PhoneSettings, Settings } from '../../src/platform/settings.ts';
 import type { CaveId, PlaceId } from '../../src/data/places.ts';
@@ -70,6 +72,12 @@ export interface Stage {
   cave(to?: string, of?: CaveId): void;
   bag(tab: string, press?: string): void;
   tap(selector: string): void;
+  /** Takes away what has been said so far. */
+  hush(): void;
+  /** Says it again, for somebody who is at a place that takes the mask. */
+  masked(): void;
+  /** So many seconds into a breath of the root in the Choir. */
+  breath(seconds: number): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
@@ -85,10 +93,10 @@ export interface Screen {
 
 const EATING = { kind: 'use', item: 'berries', t: 0.1, dur: 1 };
 const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0, tried: 0, failed: null };
-/** Where the letters in the plan of each cave are in the game, and one place of its hazard. */
-const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Z@r^*]/.test(c)))) as Record<string, [number, number]>;
+/** Where the letters in the plan of each cave are in the game, and one place of each sort of its rooms, lights and hazard. */
+const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Zlr^*@\d]/.test(c)))) as Record<string, [number, number]>;
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
-const consts = { EATING, LINK, IN, CAVE: IN.tidewell };
+const consts = { EATING, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -124,28 +132,60 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')) },
+  { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
+];
+
+/** In play too: at the mouths of the caves and in them. Each barrier with what opens it, without it and half way through it, each hazard with its words and its mark, and for every cave its name, what lies there and a clue. */
+export const CAVE_SCREENS: Screen[] = [
   { name: 'the way into a cave', open: (s) => s.mouth('tidewell'), sees: '.btn.main[data-verb=enter]:not(.off)' },
   { name: 'a cave that is barred, and why', open: (s) => (s.mouth('rootcellar'), s.play(2, true)), sees: '.toast' },
-  { name: 'a cave that is barred, at its mouth', open: (s) => s.mouth('sump'), sees: '.btn.main.off[data-verb=break]' },
-  { name: 'a cave that is barred by its air', open: (s) => s.mouth('choir'), sees: '.btn.main.off[data-verb=enter]' },
+  { name: 'growth that cannot be cut', open: (s) => s.mouth('rootcellar'), sees: '.btn.main.off[data-verb=cut]' },
   { name: 'growth that can be cut', open: (s) => (s.pack(['machete', 1]), s.mouth('rootcellar')), sees: '.btn.main[data-verb=cut]:not(.off)' },
+  { name: 'growth, being cut', open: (s) => (s.pack(['machete', 1]), s.mouth('rootcellar'), s.play(40, true)), sees: '.btn.main[data-verb=cut]:not(.off)' },
+  { name: 'rubble that cannot be broken', open: (s) => s.mouth('sump'), sees: '.btn.main.off[data-verb=break]' },
+  { name: 'rubble that cannot be broken, and why', open: (s) => (s.mouth('sump'), s.play(2, true)), sees: '.toast' },
   { name: 'rubble that can be broken', open: (s) => (s.pack(['steelPick', 1]), s.mouth('sump')), sees: '.btn.main[data-verb=break]:not(.off)' },
+  { name: 'rubble, being broken', open: (s) => (s.pack(['steelPick', 1]), s.mouth('sump'), s.play(50, true)), sees: '.btn.main[data-verb=break]:not(.off)' },
+  { name: 'a mouth that has been cleared', open: (s) => (s.pack(['machete', 1]), s.mouth('rootcellar'), s.play(200, true), s.play(1)), sees: '.btn.main[data-verb=enter]:not(.off)' },
+  { name: 'a cave that is barred by its air', open: (s) => s.mouth('choir'), sees: '.btn.main.off[data-verb=enter]' },
+  { name: 'a cave that is barred by its air, and why', open: (s) => (s.mouth('choir'), s.play(2, true)), sees: '.toast' },
+  { name: 'at the mouth with the air, and the mask goes on', open: (s) => (s.pack(['filterMask', 1]), s.mouth('choir'), s.hush(), s.masked()), sees: '.toast' },
   { name: 'spores in a gap, without the mask', open: (s) => (s.cave('S', 'sump'), s.play(2, true)), sees: '.btn.main.off[data-verb=pass]' },
-  { name: 'dry roots', open: (s) => (s.cave('r', 'rootcellar'), s.play(7)), sees: '.toast' },
-  { name: 'ice-cold water', open: (s) => (s.cave('^', 'sump'), s.play(7)), sees: '.toast' },
-  { name: 'the root that breathes, and the mask', open: (s) => (s.cave('*', 'choir'), s.play(7)), sees: '.toast' },
+  { name: 'spores in a gap, with the mask', open: (s) => (s.cave('S', 'sump'), s.g.sim.state.player.pack.push({ item: 'filterMask', n: 1 }), s.play(3)), sees: '.toast' },
+  { name: 'growth in a gap, without the machete', open: (s) => (s.cave('G', 'rootcellar'), s.play(2, true)), sees: '.btn.main.off[data-verb=cut]' },
+  { name: 'rubble in a gap, being broken', open: (s) => (s.cave('R', 'rootcellar'), s.g.sim.state.player.pack.push({ item: 'steelPick', n: 1 }), s.play(40, true)), sees: '.btn.main[data-verb=break]:not(.off)' },
+
   { name: 'in a dark cave, its name, and the way out', open: (s) => s.cave(), sees: '.banner' },
+  { name: 'in the Rootcellar', open: (s) => s.cave('', 'rootcellar'), sees: '.banner' },
+  { name: 'in the Sump', open: (s) => s.cave('', 'sump'), sees: '.banner' },
+  { name: 'in the Choir', open: (s) => s.cave('', 'choir'), sees: '.banner' },
   { name: 'the way out of a cave', open: (s) => (s.cave(), s.g.banner.clear()), sees: '.btn.main[data-verb=enter]' },
   { name: 'out of a cave, where the pack still lies', open: (s) => (s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 1, y: 1, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), s.play(20, true), s.play(1)), sees: '.toast' },
+
+  { name: 'dry roots', open: (s) => (s.cave('r', 'rootcellar'), s.play(7)), sees: '.toast' },
+  { name: 'dry roots crack, and one of the Hollow comes', open: (s) => (s.cave('r', 'rootcellar'), s.foe('strike', { type: 'hollow', area: 'rootcellar' }), s.on({ type: 'crack', x: s.g.sim.state.player.x, y: s.g.sim.state.player.y })), sees: '.btn.dodge.now' },
+  { name: 'ice-cold water', open: (s) => (s.cave('^', 'sump'), s.play(7)), sees: '.toast' },
+  { name: 'ice-cold water, for too long', open: (s) => (s.cave('^', 'sump'), s.play(7), (s.g.sim.state.player.needs.warmth = 25.2), s.play(20)), sees: '.need[data-need=warmth][data-level="1"]' },
+  { name: 'the root that breathes, and the mask', open: (s) => (s.cave('*', 'choir'), s.play(7)), sees: '.toast' },
+  { name: 'the root draws breath, somewhere out of sight', open: (s) => (s.cave('*', 'choir'), s.breath(0), s.g.hud.marks.clear(), s.on({ type: 'swell', x: s.g.sim.state.player.x + 13, y: s.g.sim.state.player.y - 9 })), sees: '.cues i' },
+  { name: 'hit by the spores', open: (s) => (s.cave('*', 'choir'), s.breath(2), s.play(3)), sees: '.health.struck, .hurt:not([style*="opacity: 0;"])' },
+
   { name: 'something to look at in a cave', open: (s) => s.cave('B'), sees: '.btn.main[data-verb=look]' },
   { name: 'what is looked at, in the longest words', open: (s) => (s.cave('B'), s.play(2, true), s.play(1)), sees: '.toast' },
-  { name: 'what is looked at in the Choir, in the longest words of all', open: (s) => (s.cave('C', 'choir'), document.querySelectorAll('.toast').forEach((e) => e.remove()), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'something to look at in the Rootcellar', open: (s) => s.cave('A', 'rootcellar'), sees: '.btn.main[data-verb=look]' },
+  { name: 'what is looked at in the Rootcellar', open: (s) => (s.cave('A', 'rootcellar'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'something to look at in the Sump', open: (s) => s.cave('E', 'sump'), sees: '.btn.main[data-verb=look]' },
+  { name: 'what is looked at in the Sump', open: (s) => (s.cave('E', 'sump'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'something to look at in the Choir', open: (s) => s.cave('C', 'choir'), sees: '.btn.main[data-verb=look]' },
+  { name: 'what is looked at in the Choir, in the longest words of all', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
   { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: c.CAVE.P![0], y: c.CAVE.P![1], pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null })), sees: '.btn.main[data-verb=recover]' },
   { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
+  { name: 'the steel pick is found', open: (s) => (s.cave('', 'rootcellar'), s.hush(), s.cave('M', 'rootcellar'), s.play(3)), sees: '.toast' },
+  { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
+  { name: 'the modulator is found', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('N', 'sump'), s.play(3)), sees: '.toast' },
   { name: 'somebody in a black room is heard', open: (s) => (s.cave(), s.foe('charge', { type: 'hollow', area: 'tidewell', x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 }), s.on({ type: 'keptCharge', id: 77, x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 })), sees: '.cues i' },
   { name: 'placing under the ground', open: (s) => (s.cave(), s.g.placing.start(s.g.sim, 'campfire')), sees: '.tag.bad' },
-  { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
 
 /** With the bag or a box open. */
@@ -208,7 +248,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
-export const SCREENS = [...HUD_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS];
+export const SCREENS = [...HUD_SCREENS, ...CAVE_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS];
 
 /** Wider than that of most phones, and not that of every machine that runs the tests. */
 export const WIDE = 'DejaVu Sans';
@@ -225,6 +265,9 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
   await page.evaluate((consts) => {
     Object.assign(window, { c: consts });
     const g = window.__game;
+    // A message goes by the real clock, and on a slow machine it would be gone between two looks at it. Here it stays until the next line is opened.
+    const later = window.setTimeout.bind(window);
+    window.setTimeout = ((then: () => void, ms = 0) => later(ms < 1000 ? then : () => {}, ms)) as typeof window.setTimeout;
     // A save that ends well would take "Not saved" away again.
     g.saves.save = () => {};
     const { renderer } = g.engine;
@@ -292,6 +335,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.hud.onEvents(events as SimEvent[]);
         g.banner.onEvents(events);
         g.react(events);
+        // By the real clock, like a message.
+        for (const m of (g.hud.marks as unknown as { live: { since: number; until: number }[] }).live) m.until = m.since + 1e6;
       },
       play(ticks, action = false) {
         for (let i = 0; i < ticks; i++) {
@@ -306,12 +351,15 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const free = (tile: number) => !area.solid[tile] && area.nodeAt[tile]! < 0 && (!area.cave || area.cave.rooms[tile]! > 0);
         const [dx, dy] = ([[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]] as const).find(([dx, dy]) => free(Math.floor(y + dy) * area.w + Math.floor(x + dx)))!;
         Object.assign(state.player, { x: x + dx, y: y + dy, prevX: x + dx, prevY: y + dy, facing: dx || dy ? Math.atan2(-dy, -dx) : -Math.PI / 2 });
+        // The camera comes along, or what happens beside the player would count as out of the picture and get a mark.
+        g.engine.render(1, 10, null);
         s.play(1);
       },
       mouth(of) {
         const { mouth } = g.sim.area.places.find((p) => p.id === of)!;
         s.before([mouth!.x, mouth!.y]);
         g.engine.setSim(g.sim);
+        g.engine.render(1, 10, null);
       },
       cave(to, of = 'tidewell') {
         const { state } = g.sim;
@@ -332,6 +380,14 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         if (press) tap(`.menu ${press}`);
       },
       tap,
+      hush: () => document.querySelectorAll('.toast').forEach((e) => e.remove()),
+      masked() {
+        if (!g.sim.masked) throw new Error('the mask is not on');
+        // So that the face can be seen.
+        g.sim.state.player.facing = 0;
+        s.on({ type: 'masked' });
+      },
+      breath: (seconds) => void (g.sim.state.tick = Math.ceil(g.sim.state.tick / consts.BREATH) * consts.BREATH + Math.round(seconds * 30)),
       draw: (on) => void (renderer.render = on ? render : () => {}),
     };
     window.__stage = s;

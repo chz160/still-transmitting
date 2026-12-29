@@ -67,8 +67,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   and the three volumes. They belong to the phone and outlive every game. Less shaking and flashing go by the phone's own setting for reduced motion until the player chooses. For the left hand everything
   changes sides, also the bars and the corner buttons, and Watchers keep clear of the buttons where they are now.
   One test opens every page and every state of the controls at 740x360 with a notch, for both hands and with the smallest and the largest buttons: targets, size of words, clipping, overlaps.
-  Another measures the contrast of all text as it is drawn, over white and over black. The caves are in both: the mouths, barred and open, the dark, their names, what each ground says, what can be looked at, the door of the cell, a lost pack and key gear.
-  Play is also checked at 568x260, 568x320 and 640x300. Less shaking and less flashing hold in caves too: the star on key gear, the lamps and the root in the Choir are steady, rooms open slowly, and after a cave the day comes up in 2 s. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
+  Another measures the contrast of all text as it is drawn, over white and over black. The caves are in both: each cave by its name, the mouths and gaps barred, being opened and open, what each ground says, the mask, what can be looked at in each, the door of the cell, a lost pack and all key gear.
+  Play is also checked at 915x412, 568x260, 568x320 and 640x300. Less shaking and less flashing hold in all four caves: the star on key gear, the lamps and the root in the Choir are steady, its spores are dull, rooms open slowly, a barrier that breaks moves nothing, and after a cave the day comes up in 2 s. What warns stays: the pores rise, and a root that cracks throws up chips and is heard. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 - The title is there with the first paint, before the game itself (#87). A tap on Play is answered at once, and the game starts as soon as everything is ready. All graphics programs are built before that,
   and the models of the Kept, of damaged pieces and of the open gate too, so that nothing of this comes in the middle of a fight. "Getting ready" in `docs/ARCHITECTURE.md` says what to add for something new.
@@ -85,9 +85,9 @@ On the island, three days on seeds 1 to 20, with attention (#18), the animals (#
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 2 | 0 | 0 | 0 | 2.9 |
-| wakeful: careful, but never sleeps | 20 | 4 | 1 | 0 | 0.4 | 0 |
-| careless | 20 | 24 | 12 | 0.6 | 1.6 | 2.6 |
+| careful | 20 | 6 | 0 | 0 | 0.1 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 6 | 0 | 0 | 0.9 | 0 |
+| careless | 20 | 25 | 14 | 0.7 | 1.9 | 2.7 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
@@ -96,16 +96,19 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 105 | 2 | 0 | 12.9 | 9.6 |
-| wakeful | 10 | 108 | 0 | 0 | 15.6 | 0 |
-| careless | 7: one was taken alive after the cold, one after the Kept, one after a boar | 177 | 49 | 5.9 | 8.2 | 7.0 |
+| careful | 10 | 107 | 12 | 0 | 12.7 | 9.2 |
+| wakeful | 10 | 118 | 3 | 0 | 17.1 | 0 |
+| careless | 8: two were taken alive after a boar | 136 | 42 | 3.1 | 9.0 | 8.0 |
+
+Both were measured after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111).
 
 The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
-The careless one stays out of caves. All that the careful one loses in the first table it loses in there: one blow each in 3 of 20 games.
+The careless one stays out of caves. The careful one is hit in 5 of the 20 games, up to three times. In one of them (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
 Before #24 (raids and weather as now) the careful and the wakeful one lost 0 and 1 health to blows in three days, and 4 and 3 in ten. With the machete they put down more of the Kept than before (2.9 and 6.0 in ten days instead of 1.2 and 1.4)
 and take more blows from them. Whether the machete makes nights too bloody or too easy for people is for the balance (#40).
 
-**In ten days the careful and the wakeful one go through all four caves** (#25), and that is why they lose and put down so much more than before: it was 11 and 13 health and 2.9 and 6.0 of the Kept. The careless one stays outside. Before, 8 of 10 lived; that ten games now had 7 says nothing yet.
+**In ten days the wakeful one goes through all four caves in every game, and the careful one in 8 of 10** (#25). That is why they lose and put down so much more than before: it was 11 and 13 health and 2.9 and 6.0 of the Kept. The careless one stays outside. Before, 8 of 10 lived, as now.
+One of the other two had no time for the Choir (seed 38). In the other one (seed 35) a boar lives 5 m from the mouth of the Sump, and the careful bot keeps away from boars, so it turned back every time. That is its style and not a closed way: people can fight the boar, or walk past it. See whether a boar at the mouth of a cave is a nuisance (#40).
 In three whole games of 25 days that were run by hand (seeds 1 to 3) the machete was found on day 3, the steel pick on day 6 or 7, the filter mask on day 7 or 8, and the last room of the Choir reached on day 8 or 9, with 12 or 13 of the 15 clues. All three lived. **Section 13 of the design expects days 3 to 4, 9 to 12, 17 to 22 and 25 or later.**
 The bot goes as soon as it has the key and knows the mouth, and never stops to wonder. How long people take is a question below; the balance is #40.
 From the mouth, on the day of section 13 and with the gear of that time, 24 seeds each: Tidewell 45 to 63 s, Rootcellar 83 to 140 s, Sump 125 to 168 s, Choir 132 to 208 s. Nobody was taken, and the least health on the way was 28, in the Choir. `tests/sim/bot-caves.test.ts` plays five seeds of each, and three games through all four in order.
@@ -141,8 +144,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with the caves, and waits for its review.
-3. **Milestone 4 (Island):** what gear and the remaining items do (#28). Then its playtest (#47).
-4. After that the legacy (#29, milestone 5), the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+3. **Milestone 4 (Island):** what gear and the remaining items do (#28) is being built. Then its playtest (#47).
+4. **Milestone 5:** final death and new survivors (#29) are being built, beside #28. After that the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
