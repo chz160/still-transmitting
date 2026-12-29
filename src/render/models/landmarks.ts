@@ -337,13 +337,12 @@ function cave(id: PlaceId, rock: number, top: number, barrier: Barrier | 'open')
     v.box(5, 0, 11, 1, 9, 1, 0x8a6a45).box(22, 0, 11, 1, 9, 1, 0x8a6a45).box(5, 9, 11, 18, 1, 1, 0x8a6a45);
   }
   if (barrier === 'spores') {
-    mouth((x, z) => {
-      const [cx, cz] = [x % 4, z % 4];
-      if (hash2(x >> 2, z >> 2, 141) > 0.75) return;
-      const h = 3 + Math.floor(hash2(x >> 2, z >> 2, 142) * 4);
-      if (cx > 0 && cx < 3 && cz > 0 && cz < 3) v.box(x, 0, z, 1, h, 1, 0xd8d3bd);
-      v.set(x, h, z, (x + z) % 3 ? 0xd9a53a : 0xffd27a, true);
-    });
+    mouth((x, z) => v.set(x, 0, z, shade(0x4a3436, (hash2(x >> 1, z >> 1, 141) - 0.5) * 0.3)));
+    // The same bracts as in the gaps under the ground, each on a stalk of its own. One sees the dark between them.
+    for (const [x, z, h] of [[7, 13, 7], [10, 12, 4], [12, 14, 8], [15, 12, 6], [18, 14, 4], [20, 12, 8]] as const) {
+      if (at(x, z) !== '*') continue;
+      v.box(x, 1, z, 1, h, 1, 0xc9bfa2).box(x - 1, h, z - 1, 3, 1, 3, 0xd9a53a).set(x, h + 1, z, 0xffe0a0, true).set(x - 1, h + 1, z - 1, 0xffc65c, true).set(x + 1, h + 1, z + 1, 0xffc65c, true);
+    }
     v.paint((x, y, z, c) => (y > 4 && hash2(x >> 1, z >> 1, 143) < 0.2 ? 0xd9a53a : c));
   }
   return grain(v, 114, 0.06);

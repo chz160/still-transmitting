@@ -36,7 +36,7 @@ export function canStand(sim: Sim, a: Area, x: number, y: number, r: number, fro
 }
 
 /** Spores are in nobody's way who has the mask. The Kept keep out of them. */
-const passes = (sim: Sim, n: MapNode, who: Walker): boolean => who === 'player' && NODES[n.kind].harvest === 'pass' && keyTo(sim.state.player.pack, 'spores') !== null;
+export const passes = (sim: Sim, n: MapNode, who: Walker): boolean => who === 'player' && NODES[n.kind].harvest === 'pass' && keyTo(sim.state.player.pack, 'spores') !== null;
 
 /** Calls back for every standing round obstacle (tree, rock, crate) that a circle overlaps. */
 function overlaps(sim: Sim, a: Area, x: number, y: number, r: number, who: Walker, hit: (nx: number, ny: number, min: number, d: number) => void): void {

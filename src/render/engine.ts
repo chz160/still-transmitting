@@ -6,6 +6,7 @@ import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
 import { BREATH } from '../data/hazards.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
+import { PLACES } from '../data/places.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
 import type { Target } from '../sim/systems/context.ts';
@@ -87,6 +88,9 @@ const targetBytes = (t: RenderTarget) => {
   return t.textures.length * one * (t.samples ? t.samples + 1 : 1) + (t.depthBuffer ? one * (t.samples || 1) : 0);
 };
 
+/** Seconds between two flakes from the same spores, and from how far away they are drawn. */
+const SMOKE = { every: 0.16, within: 16 };
+
 export class Engine {
   /** Missing only while `lost` is true because the browser has refused a picture from the start. */
   renderer!: WebGLRenderer;
@@ -140,6 +144,7 @@ export class Engine {
   private unfit = true;
   private refillAt = 0;
   private time = 0;
+  private smoking: { area: string; at: { x: number; y: number; wide: number }[]; wait: number } = { area: '', at: [], wait: 0 };
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
   private middle = new Vector3();
@@ -490,6 +495,24 @@ export class Engine {
     return Math.max(0, Math.min(1, (JOLT - dist) / (JOLT - JOLT_FULL)));
   }
 
+  /** Spores that stand in a gap or a mouth never stop drifting. That is what tells them from a plant that only looks strange. */
+  private smoke(sim: Sim, dt: number): void {
+    const a = sim.area;
+    if (this.smoking.area !== a.id) {
+      const inside = a.nodes.filter((n) => n.kind === 'spores').map(({ x, y }) => ({ x, y, wide: 0.5 }));
+      const mouths = a.places.filter((o) => o.mouth && PLACES[o.id].cave === 'spores').map((o) => ({ x: o.mouth!.x, y: o.mouth!.y - 0.6, wide: 1.3 }));
+      this.smoking = { area: a.id, at: [...inside, ...mouths], wait: 0 };
+    }
+    this.smoking.wait -= dt;
+    if (this.smoking.wait > 0) return;
+    this.smoking.wait = SMOKE.every;
+    const p = sim.state.player;
+    for (const o of this.smoking.at) {
+      if (Math.hypot(o.x - p.x, o.y - p.y) > SMOKE.within || !isOpen(sim, o.x, o.y)) continue;
+      this.particles.burst(o.x + (Math.random() - 0.5) * 2 * o.wide, groundY(a, o.x, o.y) + 0.5 + Math.random() * 0.7, o.y, { n: 1, speed: 0.35, up: 0.5, gravity: 0.1, life: 2.4, size: 0.11, drag: 0.2, colors: [0xffd27a, 0xffe7b0, 0xd9a53a] });
+    }
+  }
+
   private nudge(dx: number, dy: number, by: number): void {
     this.bump.x += dx * by * this.settings.shake;
     this.bump.y += dy * by * this.settings.shake;
@@ -560,6 +583,7 @@ export class Engine {
     this.fittings.update(sim);
     this.caverns.update(sim);
     this.traces.update(sim, this.view);
+    this.smoke(sim, dt);
     this.particles.update(dt);
     this.placeMarker(target, dt);
     const o = this.outline;

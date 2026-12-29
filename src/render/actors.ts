@@ -189,7 +189,7 @@ export class PlayerView extends ActorView {
     if (on && !this.mask) {
       this.mask = new Mesh(maskGeometry(), this.plain);
       this.mask.castShadow = false;
-      this.mask.position.set(0, 0.06, 0.22);
+      this.mask.position.set(0, 0.06, 0.35);
       this.figure.bones[2]!.add(this.mask);
     }
     if (this.mask) this.mask.visible = on;

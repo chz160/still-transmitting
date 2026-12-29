@@ -12,7 +12,7 @@ const ROOT = 0x7a5c3c;
 const ROOT_PALE = 0xb39468;
 const STONE = [0x9a9c94, 0x82857f, 0x6f726c];
 const LEAF = [0x4f8f7a, 0x3f7a68, 0x5fa58c];
-const TIP = 0x9ff0cf;
+const TIP = 0x6fc4a4;
 const IRON = 0x5b6670;
 const RUST = 0x8a4b32;
 /** The root under the mast: bark that has gone black, and what shines through it. */
@@ -35,7 +35,7 @@ function growth(wide: number, deep: number, high: number, seed: number): Vox {
     const edge = Math.min(z, deep - 1 - z);
     const h = high - 2 + Math.round(hash2(x >> 1, z >> 1, seed) * 3) - (edge ? 0 : 2);
     if (!edge && hash2(x >> 1, z, seed + 1) < 0.35) continue;
-    for (let y = 0; y < h; y++) v.set(x, y, z, y === h - 1 ? TIP : shade(pick(LEAF, x >> 1, (y >> 2) + z * 5, seed + 2), -0.2 + (y / h) * 0.3), y === h - 1 && hash2(x, z, seed + 3) < 0.7);
+    for (let y = 0; y < h; y++) v.set(x, y, z, y === h - 1 ? TIP : shade(pick(LEAF, x >> 1, (y >> 2) + z * 5, seed + 2), -0.2 + (y / h) * 0.3), y === h - 1 && hash2(x, z, seed + 3) < 0.4);
   }
   // Shoots that wind across the front and the back of it.
   for (const z of [0, deep - 1]) for (let x = 0; x < wide; x++) for (const k of [0.3, 0.6]) v.set(x, Math.round(high * k + Math.sin(x * 0.9 + k * 9 + z) * 1.6), z, ROOT_PALE);
@@ -71,8 +71,8 @@ export const BARRIER_MODELS: Record<BarrierKind, (seed: number) => BufferGeometr
   growth: (s) => make(growth(10, 6, 13, s + 1), 0.1, true),
   rubble: (s) => make(rubble(10, 9, 12, s + 2), 0.1, true),
   spores: () => make(spores(), 0.1),
-  mouthGrowth: (s) => make(growth(24, 8, 9, s + 3), 0.125, true),
-  mouthRubble: (s) => make(rubble(24, 10, 9, s + 4), 0.125, true),
+  mouthGrowth: (s) => make(growth(24, 8, 14, s + 3), 0.125, true),
+  mouthRubble: (s) => make(rubble(24, 10, 14, s + 4), 0.125, true),
 };
 
 /** Cut stalks and stones to the sides, low enough to walk over, with a clear way between them. */

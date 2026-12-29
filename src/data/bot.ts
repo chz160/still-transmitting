@@ -1,5 +1,6 @@
 import type { StructureKind } from './structures.ts';
 import type { ItemId } from './items.ts';
+import type { CaveId } from './places.ts';
 
 /** How the automated player plays. Nothing here changes the game. Times are seconds, distances metres, health and needs in points. */
 
@@ -66,7 +67,15 @@ export const CARRY: Partial<Record<ItemId, number>> = {
 /** What goes first when the bag is full. */
 export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
 /** What is of no more use to somebody who has found the better one. A bag has few places. */
-export const OUTDONE: Partial<Record<ItemId, ItemId>> = { spear: 'machete', torch: 'lantern' };
+export const OUTDONE: Partial<Record<ItemId, ItemId>> = { spear: 'machete', torch: 'lantern', stonePick: 'steelPick' };
+
+/** What it goes into each cave for. With all of that it leaves. Where there is nothing it wants to have seen everything. `visit` is how many seconds it stays at most. */
+export const CAVE_AIMS: Record<CaveId, { gear: readonly ItemId[]; visit: number }> = {
+  tidewell: { gear: ['machete', 'lantern'], visit: 150 },
+  rootcellar: { gear: ['steelPick'], visit: 200 },
+  sump: { gear: ['filterMask', 'modulator'], visit: 270 },
+  choir: { gear: [], visit: 270 },
+};
 
 export const BOT = {
   /** Goes to its fire below this much warmth, and stays until it has so much. Beside a fire on the ridge, on a wet night, it gets to 45. */
@@ -148,9 +157,10 @@ export const BOT = {
   setsOut: 170,
   fit: 75,
   fed: 45,
-  /** Stays in there for so many seconds at most, and leaves below this much health. */
-  visit: 150,
+  /** It leaves below this much health. */
   hurt: 45,
+  /** It steps onto the pores only between these seconds of a breath, when there is time to get across. */
+  crosses: [3.3, 5] as const,
 
   /* Camp */
   /** Level ground of this radius, the best first. */

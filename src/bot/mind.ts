@@ -1,5 +1,6 @@
 import { BOT, SCREEN, STYLES, type Style, type StyleId } from '../data/bot.ts';
 import type { ItemId } from '../data/items.ts';
+import type { CaveId } from '../data/places.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { count, packSize } from '../sim/pack.ts';
@@ -77,6 +78,8 @@ export class Mind {
   pause = 0;
   /** Something that it needs and has not seen anywhere. */
   lacks: ItemId | null = null;
+  /** Caves in which it has seen all that there is. */
+  readonly through = new Set<CaveId>();
   /** The day on which it last went home for the night. */
   homeBound = -1;
   /** It has gone to the fire because of the cold, and stays there until it is warm. */

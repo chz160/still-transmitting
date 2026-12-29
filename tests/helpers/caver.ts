@@ -1,0 +1,74 @@
+import { Bot } from '../../src/bot/bot.ts';
+import { wrongWith } from '../../src/bot/check.ts';
+import { GOALS } from '../../src/bot/layers/goals.ts';
+import type { Layer } from '../../src/bot/mind.ts';
+import type { StyleId } from '../../src/data/bot.ts';
+import { TIME } from '../../src/data/light.ts';
+import type { ItemId } from '../../src/data/items.ts';
+import type { CaveId } from '../../src/data/places.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
+import { newGame } from '../../src/sim/newGame.ts';
+import type { Sim } from '../../src/sim/sim.ts';
+import type { Ears } from '../../src/bot/view.ts';
+import { getArea } from '../../src/sim/world/world.ts';
+
+/** What somebody carries who gets to a cave when GAME_DESIGN section 13 expects them there, besides the key gear of the caves before. */
+const BAG: readonly [ItemId, number][] = [['bandage', 4], ['poultice', 2], ['cookedMeat', 6], ['cleanWater', 8], ['wood', 12]];
+export const READY: Record<CaveId, { day: number; gear: readonly ItemId[] }> = {
+  tidewell: { day: 3, gear: ['stoneAxe', 'stonePick', 'spear', 'torch'] },
+  rootcellar: { day: 9, gear: ['stoneAxe', 'stonePick', 'machete', 'lantern'] },
+  sump: { day: 17, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick'] },
+  choir: { day: 25, gear: ['stoneAxe', 'machete', 'lantern', 'steelPick', 'filterMask', 'modulator'] },
+};
+
+/** A new game that stands on a morning before the mouth of a cave, with what a real one could have by then. */
+export function before(id: CaveId, seed: number): Sim {
+  const sim = newGame({ seed, area: 'island' });
+  const { state: s } = sim;
+  const { day, gear } = READY[id];
+  s.tick = Math.round(((day - 1) * TIME.day + 40) * TICK_RATE);
+  const { mouth } = getArea('island').places.find((o) => o.id === id)!;
+  const p = s.player;
+  Object.assign(p, { x: mouth!.x, y: mouth!.y + 3, prevX: mouth!.x, prevY: mouth!.y + 3 });
+  p.pack = [...gear.map((item) => ({ item, n: 1 })), ...BAG.map(([item, n]) => ({ item, n }))];
+  p.weapon = gear.includes('machete') ? 'machete' : 'spear';
+  Object.assign(p.needs, { thirst: 90, hunger: 90, warmth: 90 });
+  sim.paths.prepare(sim.area);
+  return sim;
+}
+
+export interface Outing {
+  /** What it got to: the gear in the bag, what it looked at, and the rooms that it was in. */
+  gear: ItemId[];
+  clues: number;
+  rooms: number;
+  /** Seconds from the first step to the last. */
+  seconds: number;
+  /** It walked out by itself. */
+  back: boolean;
+  taken: boolean;
+  /** The least health that it had. */
+  hp: number;
+  wrong: string | null;
+}
+
+/** Lets the bot go into one cave and out again, with nothing but its inputs. */
+export function outing(sim: Sim, id: CaveId, { seed = 1, style = 'careful' as StyleId, ears = [] as readonly Ears[], limit = 480, log = undefined as ((line: string) => void) | undefined } = {}): Outing {
+  const bot = new Bot({ seed, style, ears, ...(log && { log }) });
+  // It is on its way already, and does not begin a camp first.
+  const { step } = GOALS.find((g) => g.name === id)!;
+  (bot.layers as Layer[]).splice(bot.layers.findIndex((l) => l.name === 'bag'), 0, { name: 'goals', think: step });
+  const p = sim.state.player;
+  const from = sim.seconds;
+  let [was, wrong, least] = [false, null as string | null, p.hp];
+  let back = false;
+  while (sim.seconds - from < limit && !back && !p.defeated && !wrong) {
+    sim.step(bot.think(sim));
+    least = Math.min(least, p.hp);
+    if (sim.state.tick % 15 === 0) wrong = wrongWith(sim);
+    if (p.area === id) was = true;
+    else back = was;
+  }
+  const rooms = sim.state.caves[id]?.rooms ?? 0;
+  return { gear: p.pack.map((o) => o.item), clues: sim.state.known.clues.length, rooms: rooms.toString(2).split('1').length - 1, seconds: Math.round(sim.seconds - from), back, taken: p.defeated, hp: Math.round(least), wrong };
+}
