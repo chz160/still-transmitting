@@ -8,6 +8,7 @@ import { KEPT } from '../../src/data/enemies.ts';
 import { WARMTH } from '../../src/data/needs.ts';
 import { NODES } from '../../src/data/nodes.ts';
 import { NOISE } from '../../src/data/noise.ts';
+import { SNARE, STRUCTURES } from '../../src/data/structures.ts';
 import { DODGE, HOLLOW, PLAYER, STAMINA } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { canStand } from '../../src/sim/move.ts';
@@ -23,7 +24,7 @@ import { defeat, staminaCap } from '../../src/sim/systems/needs.ts';
 import { canDodge, hurtPlayer } from '../../src/sim/systems/player.ts';
 import { canPlace } from '../../src/sim/systems/structures.ts';
 import { darkness } from '../../src/sim/systems/time.ts';
-import { idleInput, type Cause, type Input } from '../../src/sim/types.ts';
+import { idleInput, type Cause, type Input, type Structure } from '../../src/sim/types.ts';
 import { G, heightAt } from '../../src/sim/world/area.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { camp, FIELD, bare, standAt } from '../helpers/build.ts';
@@ -197,7 +198,9 @@ describe('the first defeat', () => {
       Object.assign(stayed.sim.state.player.needs, { thirst: 90, hunger: 90, warmth: 90 });
       run(stayed.sim, 1);
     }
-    const look = ({ pieces }: ReturnType<typeof start>) => pieces.map((s) => ({ kind: s.kind, hp: s.hp, water: s.water === undefined ? null : Math.round(s.water * 10) / 10, hung: s.hung?.length ?? null, lit: (s.burns ?? 0) > taken.sim.state.tick }));
+    // Whether a hare comes is a matter of luck, and the two games have not the same. One that was caught has worn the snare once.
+    const catches = (s: Structure) => (s.caught ? STRUCTURES.snare.hp / SNARE.uses : 0);
+    const look = ({ pieces }: ReturnType<typeof start>) => pieces.map((s) => ({ kind: s.kind, hp: s.hp + catches(s), water: s.water === undefined ? null : Math.round(s.water * 10) / 10, hung: s.hung?.length ?? null, lit: (s.burns ?? 0) > taken.sim.state.tick }));
     expect(look(taken)).toEqual(look(stayed));
     expect(look(taken).find((s) => s.kind === 'collector')!.water).toBeGreaterThan(0);
     expect(look(taken).find((s) => s.kind === 'campfire')!.lit).toBe(false);

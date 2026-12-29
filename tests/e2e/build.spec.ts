@@ -112,6 +112,88 @@ test('a damaged wall looks damaged until it is repaired', async ({ page }) => {
   expect(await look()).toBe(looks[0]);
 });
 
+test('a piece that is struck shakes and comes to rest, and one that is broken comes down before it is gone', async ({ page }) => {
+  await start(page);
+  const seen = await page.evaluate(({ x, y }) => {
+    const { sim, engine } = window.__game;
+    const s = sim.state;
+    const inside = engine as unknown as { structures: { worn: { visible: boolean; geometry: { getAttribute(n: string): { array: ArrayLike<number> } } } }; particles: { bits: unknown[]; amount: number }; calm: { matches: boolean } };
+    const { structures: view, particles } = inside;
+    const put = (kind: StructureKind, dy: number, hp: number) => s.structures.push({ id: 700 + s.structures.length, kind, area: 'test', x, y: y + dy, rot: 0, put: {}, done: true, hp, solid: true });
+    put('wall', 0, 160);
+    put('stoneWall', 2, 200);
+    sim.base.refresh();
+    window.__frames(3);
+    const at = (i: number) => ({ id: s.structures[i]!.id, kind: s.structures[i]!.kind, x: x + 0.5, y: s.structures[i]!.y + 0.5 });
+    const corners = () => Array.from(view.worn.geometry.getAttribute('position').array);
+    const whole = () => engine.structures.modelOf(700)?.matrix.elements[4] ?? null;
+    const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i]!)));
+    const top = () => Math.max(...corners().filter((_, i) => i % 3 === 1));
+    const still = corners();
+    const hit = (i: number): SimEvent => ({ type: 'pieceHit', ...at(i), dx: 1, dy: 0, damage: 22 });
+    /** How far the whole one and the damaged one go to the side in each frame after both are struck. */
+    const shake = (gives = false) => {
+      engine.onEvents([0, 1].flatMap((i): SimEvent[] => (gives ? [hit(i), { type: 'pieceGives', ...at(i) }] : [hit(i)])));
+      return Array.from({ length: 20 }, () => (window.__frames(1), [whole()!, apart(corners(), still)] as const));
+    };
+    const moved = shake();
+    // The blow that leaves it about to fall.
+    const gives = shake(true);
+    inside.calm = { matches: true };
+    const calm = shake();
+    const rest = [whole(), apart(corners(), still)];
+    // Both are broken by the next blow, and are gone from the state at once.
+    const before = [hit(0), { type: 'pieceGone', ...at(0), broken: true }, hit(1), { type: 'pieceGone', ...at(1), broken: true }] as SimEvent[];
+    s.structures.length = 0;
+    sim.base.refresh();
+    particles.bits.length = 0;
+    particles.amount = 1;
+    engine.onEvents(before);
+    const lumps = particles.bits.length;
+    const heights: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      window.__frames(1);
+      heights.push(view.worn.visible ? top() : -1);
+    }
+    // One that the player takes down does not fall.
+    put('wall', 0, 160);
+    sim.base.refresh();
+    window.__frames(3);
+    const taken = { type: 'pieceGone', ...at(0), broken: false } as SimEvent;
+    s.structures.length = 0;
+    sim.base.refresh();
+    engine.onEvents([taken]);
+    window.__frames(1);
+    return { moved, gives, calm, rest, lumps, heights, taken: view.worn.visible };
+  }, AT);
+  const [whole, worn] = [0, 1].map((k) => seen.moved.map((m) => m[k]!)) as [number[], number[]];
+  // To one side and to the other, and then it stands as before.
+  expect(Math.max(...whole)).toBeGreaterThan(0.02);
+  expect(Math.min(...whole)).toBeLessThan(-0.01);
+  expect(Math.max(...worn)).toBeGreaterThan(0.02);
+  expect(whole.at(-1)).toBe(0);
+  expect(worn.at(-1)).toBe(0);
+  // About to fall, it shakes more than twice as far, the same way first, and comes to rest as well.
+  for (const k of [0, 1] as const) {
+    const [far, once] = [seen.gives, seen.moved].map((all) => Math.max(...all.map((m) => Math.abs(m[k]))));
+    expect(far! / once!).toBeGreaterThan(2);
+    expect(seen.gives.at(-1)![k]).toBe(0);
+  }
+  expect(seen.gives.find(([w]) => w !== 0)![0]).toBeGreaterThan(0);
+  // Whoever asked for less motion sees it lean once.
+  expect(Math.max(...seen.calm.map(([w]) => w))).toBeGreaterThan(0.02);
+  expect(Math.min(...seen.calm.map(([w]) => w))).toBeGreaterThanOrEqual(0);
+  expect(seen.rest).toEqual([0, 0]);
+  expect(seen.lumps).toBeGreaterThan(60);
+  const standing = seen.heights.filter((h) => h >= 0);
+  expect(standing.length).toBeGreaterThan(10);
+  for (const [i, h] of standing.entries()) if (i) expect(h).toBeLessThanOrEqual(standing[i - 1]!);
+  expect(standing[0]! - standing.at(-1)!).toBeGreaterThan(1);
+  // Then it costs nothing any more.
+  expect(seen.heights.at(-1)).toBe(-1);
+  expect(seen.taken).toBe(false);
+});
+
 test('a gate swings open for the player and shut behind them', async ({ page }) => {
   await start(page);
   await carry(page, ['wood', 5], ['rope', 1]);
@@ -139,7 +221,7 @@ test('what is heard from pieces far away is marked at the edge of the screen', a
    * Lets the game react to something that far off, and tells what was heard, how many degrees each mark is away from where the piece is on the
    * screen, how far the picture jumped and whether the phone shook.
    */
-  const after = (dx: number, events: ('sprung' | 'pieceHit' | 'pieceGone' | 'takenDown' | 'trapped' | 'struck')[], night = false, dy = 0) => page.evaluate(({ dx, dy, events, night }) => {
+  const after = (dx: number, events: ('sprung' | 'pieceHit' | 'pieceGives' | 'pieceGone' | 'takenDown' | 'trapped' | 'struck')[], night = false, dy = 0) => page.evaluate(({ dx, dy, events, night }) => {
     const g = window.__game;
     const { bump } = g.engine as unknown as { bump: { x: number; y: number } };
     const cues = document.querySelector('.cues')!;
@@ -153,6 +235,7 @@ test('what is heard from pieces far away is marked at the edge of the screen', a
     const list = events.map((type): SimEvent => {
       if (type === 'sprung') return { type, ...at };
       if (type === 'pieceHit') return { type, ...at, kind: 'wall', dx: 1, dy: 0, damage: 22 };
+      if (type === 'pieceGives') return { type, ...at, kind: 'wall' };
       if (type === 'trapped' || type === 'struck') return { type: 'keptHit', ...at, dx: 1, dy: 0, damage: 35, dead: false, ...(type === 'trapped' && { trap: true }) };
       return { type: 'pieceGone', ...at, kind: 'wall', broken: type === 'pieceGone' };
     });
@@ -167,10 +250,10 @@ test('what is heard from pieces far away is marked at the edge of the screen', a
     return { heard: [...g.sound.log], marks, jump: Math.hypot(bump.x, bump.y), shaken: shaken.length };
   }, { dx, dy, events, night });
 
-  for (const type of ['sprung', 'pieceHit', 'pieceGone'] as const) {
+  for (const type of ['sprung', 'pieceHit', 'pieceGives', 'pieceGone'] as const) {
     for (const [dx, dy] of [[12, 0], [-12, 0], [0, 12], [0, -12], [8, 8], [-8, 8], [3, -11]] as const) {
       const { heard, marks } = await after(dx, [type], false, dy);
-      expect(heard, type).toEqual([type === 'pieceHit' ? 'thud' : 'crack']);
+      expect(heard, type).toEqual([type === 'pieceHit' ? 'thud' : type === 'pieceGives' ? 'creak' : 'crack']);
       expect(marks, type).toHaveLength(1);
       expect(marks[0]!.far, `${type} at ${dx}, ${dy}`).toBeGreaterThan(150);
       expect(marks[0]!.off, `${type} at ${dx}, ${dy}`).toBeLessThan(15);

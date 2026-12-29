@@ -131,7 +131,13 @@ const walls: Goal = {
       const act = workAt(m, `node ${tile}`, node, (t) => 'node' in t && t.node === tile, `clears the ground: ${node.kind}`);
       if (act) return act;
     }
-    if (why === 'player') return { why: 'steps aside', move: { x: (camp.x - at.x) / r, y: (camp.y - at.y) / r } };
+    if (why === 'player') {
+      // Into the camp, but not from a corner whose neighbours both stand: nobody gets through between those, so it steps out of the ring instead.
+      const [dx, dy] = [Math.sign(cx - next.x), Math.sign(cy - next.y)];
+      const stands = (x: number, y: number) => pieces.some((s) => s.x === x && s.y === y && s.done);
+      const way = Math.abs(cx - next.x) === r && Math.abs(cy - next.y) === r && stands(next.x + dx, next.y) && stands(next.x, next.y + dy) ? -1 : 1;
+      return { why: 'steps aside', move: { x: (way * (camp.x - at.x)) / r, y: (way * (camp.y - at.y)) / r } };
+    }
     memory.avoid(`wall ${tile}`, 1e6);
     return { why: `no wall there: ${why}` };
   },

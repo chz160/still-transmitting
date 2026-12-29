@@ -31,7 +31,7 @@ export const STRUCTURES: Record<StructureKind, StructureDef> = {
   gate: { name: 'Gate', about: 'Opens for you and nobody else.', size: [1, 1], cost: { wood: 5, rope: 1 }, hp: 180, blocks: 'kept', tall: true },
   storage: { name: 'Storage box', about: 'Room for sixteen stacks.', size: [1, 1], cost: { wood: 8 }, hp: 100, blocks: 'all', tall: false },
   spikeTrap: { name: 'Spike trap', about: 'Hurts what steps on it, five times.', size: [1, 1], cost: { wood: 4, rope: 2 }, hp: 60, blocks: 'none', tall: false, row: true },
-  snare: { name: 'Snare', about: 'Catches a hare if you give it time.', size: [1, 1], cost: { wood: 2, rope: 1 }, hp: 30, blocks: 'none', tall: false },
+  snare: { name: 'Snare', about: 'Catches a hare if you give it time, five times.', size: [1, 1], cost: { wood: 2, rope: 1 }, hp: 30, blocks: 'none', tall: false },
   collector: { name: 'Water collector', about: 'Clean water, drop by drop.', size: [1, 1], cost: { wood: 5, leaves: 3 }, hp: 60, blocks: 'all', tall: false },
   dryingRack: { name: 'Drying rack', about: 'Dries three pieces of meat.', size: [1, 1], cost: { wood: 5, rope: 1 }, hp: 60, blocks: 'all', tall: false },
   workbench: { name: 'Workbench', about: 'For things that hands alone cannot make.', size: [1, 1], cost: { wood: 8, stone: 4 }, hp: 120, blocks: 'all', tall: false },
@@ -86,8 +86,11 @@ export const BOX = 16;
 /** Each use wears a trap by its share of the health. A worn-out one stays where it is and can be repaired. `rearm` is in seconds. */
 export const SPIKES = { damage: 35, uses: 5, rearm: 1.2 };
 
-/** Seconds between two tries, and what is in it then: what a hare gives. */
-export const SNARE = { every: TIME.day / 2, chance: 0.4, ...ANIMALS.hare.drops[0]! };
+/** Seconds between two tries, and what is in it then: what a hare gives. Every hare wears it, as a foot does the spikes. */
+export const SNARE = { every: TIME.day / 2, chance: 0.4, uses: 5, ...ANIMALS.hare.drops[0]! };
+
+/** How often each trap works before it has to be repaired. */
+export const USES: Partial<Record<StructureKind, number>> = { spikeTrap: SPIKES.uses, snare: SNARE.uses };
 
 /** Seconds for one water. */
 export const COLLECTOR = { item: 'cleanWater', every: 60, inRain: 8, holds: 5 } as const;
