@@ -46,7 +46,8 @@ export function stepIslandVisits(sim: Sim): void {
   const clock = Math.round(dayTime(sim) * TICK_RATE);
   // Whoever would come in the moments after the player has got out of a cave comes at the end of them.
   const calm = clock + quiet - tick;
-  const waits = (at: number) => at < calm && at > calm - QUIET_OUT * TICK_RATE;
+  // The tick in which they get out is one of them.
+  const waits = (at: number) => at < calm && at >= calm - QUIET_OUT * TICK_RATE;
   const passes = (at: number) => clock === (waits(at * TICK_RATE) ? calm : at * TICK_RATE);
   if (clock === VISITORS_LEAVE * TICK_RATE) for (const g of Object.values(groups)) g.broken = true;
   if (phase(sim) === 'night') for (const v of BY_NIGHT[attention.stage]) if (passes(v.at) && about < NIGHT_CROWD) come(v);

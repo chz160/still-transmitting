@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AnimalSigns } from '../../src/audio/animalSigns.ts';
 import { Omens } from '../../src/audio/omens.ts';
-import { ATTENTION, PROBE, RAID, STAGES, type Stage } from '../../src/data/attention.ts';
+import { ATTENTION, BY_NIGHT, PROBE, RAID, STAGES, type Stage } from '../../src/data/attention.ts';
 import { CAPTURE } from '../../src/data/caves.ts';
 import { SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
@@ -372,6 +372,34 @@ describe('coming out', () => {
         wait(sim, 0.2);
         expect(sim.state.kept.length, `${stage} at ${time}, seed ${seed}`).toBeGreaterThan(0);
         expect(sim.state.tick - start).toBeLessThan((QUIET_OUT + 1) * TICK_RATE);
+      }
+    }
+  });
+
+  it('leaves it also if somebody is due in the very tick of coming out, or in the one before or after', () => {
+    for (const { at: due } of [...BY_NIGHT.watch, ...BY_NIGHT.scout, ...BY_NIGHT.probe]) {
+      const stage = (['watch', 'scout', 'probe'] as const).find((id) => BY_NIGHT[id].some((v) => v.at === due))!;
+      for (const early of [-1, 0, 1]) {
+        const sim = at(4, due - 1, stage);
+        goThrough(sim, 'tidewell');
+        sim.state.kept = [];
+        standAt(sim, cave.spawn.x, cave.spawn.y);
+        // The button is let go before it is pressed, as a thumb does it. Then the next tick is the one.
+        sim.step(idleInput());
+        sim.state.tick += TICK_RATE - 2 - early;
+        sim.step({ ...idleInput(), action: true });
+        expect(sim.events).toContainEqual({ type: 'entered', area: 'island' });
+        expect(Math.round(dayTime(sim) * TICK_RATE)).toBe(due * TICK_RATE - early);
+        // Those who come at any hour are not meant.
+        sim.state.visits!.lull = -1000;
+        const what = `${stage}, due at ${due}, ${early} ticks after coming out`;
+        expect(sim.state.kept, what).toEqual([]);
+        wait(sim, QUIET_OUT - 1 / TICK_RATE);
+        expect(sim.state.kept, what).toEqual([]);
+        wait(sim, 2 / TICK_RATE);
+        // Whoever was due before that came for nobody, and that is not made up for. And at dawn it is too late for them.
+        if (early >= 0 && due + QUIET_OUT - early / TICK_RATE < TIME.day) expect(sim.state.kept.length, what).toBeGreaterThan(0);
+        else expect(sim.state.kept, what).toEqual([]);
       }
     }
   });

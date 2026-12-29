@@ -4,10 +4,11 @@ import { Signs } from '../../src/audio/signs.ts';
 import { wrongWith } from '../../src/bot/check.ts';
 import { CAPTURE, CAVE_GROUND, CAVES } from '../../src/data/caves.ts';
 import { CAVE_SIGHT, LIGHTS, TIME } from '../../src/data/light.ts';
+import { KEPT } from '../../src/data/enemies.ts';
 import { WARMTH } from '../../src/data/needs.ts';
 import { NODES } from '../../src/data/nodes.ts';
 import { NOISE } from '../../src/data/noise.ts';
-import { HOLLOW, PLAYER } from '../../src/data/tuning.ts';
+import { DODGE, HOLLOW, PLAYER, STAMINA } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { canStand } from '../../src/sim/move.ts';
 import { packSize } from '../../src/sim/pack.ts';
@@ -18,8 +19,8 @@ import { isFinal } from '../../src/sim/systems/capture.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { sightRadius } from '../../src/sim/systems/light.ts';
-import { defeat } from '../../src/sim/systems/needs.ts';
-import { hurtPlayer } from '../../src/sim/systems/player.ts';
+import { defeat, staminaCap } from '../../src/sim/systems/needs.ts';
+import { canDodge, hurtPlayer } from '../../src/sim/systems/player.ts';
 import { canPlace } from '../../src/sim/systems/structures.ts';
 import { darkness } from '../../src/sim/systems/time.ts';
 import { idleInput, type Cause, type Input } from '../../src/sim/types.ts';
@@ -494,6 +495,68 @@ describe('getting out with nothing', () => {
       if (breakOut(sim, seed, { ears: EARS(), max: LONG }).seconds > 0) out++;
     }
     expect(out).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('the dodge and the last breath (#94) around a capture', () => {
+  it('looks for room under the ground as well: beside a wall it turns aside, and never into rock', () => {
+    let short = 0;
+    let tried = 0;
+    for (let y = 1; y < cave.h - 1; y++) for (let x = 1; x < cave.w - 1; x++) {
+      const tile = y * cave.w + x;
+      const beside = [tile - 1, tile + 1, tile - cave.w, tile + cave.w].filter((o) => cave.ground[o] === G.wall);
+      if (cave.ground[tile] === G.wall || cave.solid[tile] || cave.nodeAt[tile]! >= 0 || beside.length !== 1) continue;
+      const sim = captive({ pack: false });
+      const p = sim.state.player;
+      put(sim, { x: x + 0.5, y: y + 0.5 });
+      // A Hollow in front, and the wall behind.
+      const [dx, dy] = [(tile % cave.w) - (beside[0]! % cave.w), y - Math.floor(beside[0]! / cave.w)];
+      const at = { x: p.x + dx * 1.2, y: p.y + dy * 1.2 };
+      if (!canStand(sim, cave, at.x, at.y, KEPT.hollow.radius, heightAt(cave, x, y))) continue;
+      sim.state.kept = [];
+      Object.assign(spawnKept(sim, 'hollow', at.x, at.y), { mode: 'strike', t: 0.1, facing: Math.atan2(-dy, -dx) });
+      const from = { x: p.x, y: p.y };
+      run(sim, 1 / 30);
+      run(sim, 1 / 30, { dodge: true });
+      expect(p.dodge, `${x},${y}`).not.toBeNull();
+      // Straight back is the wall.
+      expect(p.dodge!.dx * -dx + p.dodge!.dy * -dy, `${x},${y}`).toBeLessThan(0.99);
+      run(sim, DODGE.time);
+      expect(canStand(sim, cave, p.x, p.y, PLAYER.radius, heightAt(cave, Math.floor(p.x), Math.floor(p.y)), 'player')).toBe(true);
+      tried++;
+      if (Math.hypot(p.x - from.x, p.y - from.y) < DODGE.room) short++;
+    }
+    expect(tried).toBeGreaterThan(20);
+    expect(short / tried).toBeLessThan(0.1);
+  });
+
+  it('ends with a fall in the middle of a sweep: nothing of the blow, the dodge or the breath that was kept comes along', () => {
+    for (const dodging of [false, true]) {
+      const sim = bare(newGame({ seed: 1, peaceful: true }));
+      standAt(sim, FIELD.x, FIELD.y);
+      const p = sim.state.player;
+      const k = Object.assign(spawnKept(sim, 'breaker', FIELD.x + 1.5, FIELD.y), { mode: 'sweep', until: 0, bold: 20, facing: Math.PI });
+      Object.assign(p, { stamina: STAMINA.breath });
+      run(sim, 1 / 30, { action: true, dodge: dodging, move: { x: 0, y: dodging ? 0 : 1 } });
+      expect([Boolean(p.dodge), p.stamina]).toEqual([dodging, dodging ? 0 : STAMINA.breath]);
+      // Thirst does not wait for the blow.
+      Object.assign(p, { hp: 0.001 });
+      p.needs.thirst = 0;
+      run(sim, 1 / 30, { action: true });
+      expect([p.defeated, k.mode]).toEqual([true, 'sweep']);
+      expect(canDodge(p)).toBe(false);
+      const events = untilCell(sim, { ...idleInput(), action: true, dodge: true });
+      expect(events.filter((e) => e.type === 'keptStrike' || e.type === 'playerHurt' || e.type === 'dodge')).toEqual([]);
+      expect(p).toMatchObject({ area: 'tidewell', dodge: null, act: null, dodgeCd: 0, hp: CAPTURE.health, stamina: staminaCap(p) });
+      expect(sim.state.kept.map((o) => [o.type, o.area])).toEqual([['hollow', 'tidewell'], ['hollow', 'tidewell']]);
+      expect(canDodge(p)).toBe(true);
+      expect(wrongWith(sim, true)).toBeNull();
+      // Nor does a sweep on another map keep anything back in here.
+      sim.state.kept = [Object.assign(spawnKept(sim, 'breaker', p.x + 1, p.y), { area: 'island', mode: 'sweep' })];
+      Object.assign(p, { stamina: 0.05, rest: 0 });
+      sim.step({ ...idleInput(), move: { x: 1, y: 0 } });
+      expect([p.stamina, p.noise > 0]).toEqual([0, true]);
+    }
   });
 });
 

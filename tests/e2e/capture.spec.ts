@@ -115,6 +115,41 @@ test('the first defeat: it goes dark, a page says what happened, and the player 
   expect(stats.triangles).toBeGreaterThan(5000);
 });
 
+test('a name that is still up does not come along: neither into the cell nor out of the cave', async ({ page }) => {
+  await open(page);
+  await button(page, 'Play').tap();
+  await frames(page, 2);
+  const name = () => page.evaluate(() => {
+    const e = document.querySelector<HTMLElement>('.banner')!;
+    return e.hidden ? '' : e.textContent;
+  });
+  // The game begins with the name of the region, and the player falls while it is up.
+  for (let i = 0; i < 20 && !(await name()); i++) await frames(page, 1);
+  expect(await name()).toBe('Wreck Coast');
+  await page.evaluate(() => {
+    const { state } = window.__game.sim;
+    state.kept = [];
+    state.player.hp = 0.001;
+    state.player.needs.thirst = 0;
+  });
+  for (let i = 0; i < 60 && !(await taken(page).isVisible()); i++) await frames(page, 1);
+  await expect(taken(page)).toBeVisible();
+  await button(page, 'Get up').tap();
+  await frames(page, 1);
+  expect(await name()).toBe('The Tidewell');
+  // Out again while that is up.
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { spawn } = sim.area;
+    Object.assign(sim.state.player, { x: spawn.x, y: spawn.y - 0.5, prevX: spawn.x, prevY: spawn.y - 0.5 });
+  });
+  await frames(page, 2);
+  expect(await name()).toBe('The Tidewell');
+  await press(page, 3);
+  expect(await player(page)).toMatchObject({ area: 'island' });
+  expect(await name()).toBe('Wreck Coast');
+});
+
 test('closing the browser at any moment on the way: it goes on from there', async ({ page }) => {
   const goOn = async () => {
     await page.reload();

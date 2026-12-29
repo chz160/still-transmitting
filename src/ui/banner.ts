@@ -23,8 +23,12 @@ export class Banner {
     for (const e of events) {
       // The latest region is the only one that is still true.
       if (e.type === 'region') this.next = [...this.next.filter((n) => n.note), { note: '', name: REGIONS[e.region].name, here: (sim) => sim.state.known.region === e.region }];
-      // On the way out, the region is the one that was left, so nothing else would say its name.
-      if (e.type === 'captured' || e.type === 'entered') this.next = [{ note: '', name: '', here: () => true }];
+      if (e.type === 'captured' || e.type === 'entered') {
+        // Also the name that is up: it is of a place that the player is no longer in.
+        this.clear();
+        // On the way out, the region is the one that was left, so nothing else would say its name.
+        this.next = [{ note: '', name: '', here: () => true }];
+      }
       if (e.type === 'found') {
         const here = ({ area, state: { player: p } }: Sim) => area.places.some((o) => o.id === e.place && toPlace(o, p.x, p.y) < HERE);
         this.next.push({ note: 'Found', name: PLACES[e.place].name, here });
