@@ -106,6 +106,7 @@ Real frame rates come from the playtest phone with the on-screen readout in prev
 
 Measured for #87 on 29 December, with the four caves in both versions, in Chromium on the test machine. **All of this is emulated**: processor slowed down four times, nothing really drawn, a new player on the island, 12 runs of each kind, the two
 versions in turns. Browser tests and builds of other work ran on the same four cores the whole time (load 17 to 31), so the times are long. They compare two versions and say nothing about a phone.
+They were taken at commit e8c0a69 of the caves and the state of #87 on top of that, and not again after the last joins with the caves and `main`, nor after the cure for scripts of others in the page.
 
 | From opening the page, shortest / middle / longest | Before | After |
 |---|---|---|

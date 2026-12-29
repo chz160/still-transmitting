@@ -608,6 +608,30 @@ test('the first picture waits for no program that it does not show', async ({ pa
   }
 });
 
+test('a saved game that is found just before the first picture gets that picture before the browser gets more programs', async ({ page }) => {
+  await countGl(page, false);
+  await countLinks(page);
+  await holdFrames(page, false);
+  await page.goto('/');
+  await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
+  const { drawn, short, before, after, all } = await page.evaluate(() => {
+    const { engine, sim } = window.__game;
+    while (!engine.programs.drawable) engine.prepare(0);
+    const before = window.__links;
+    // Its models are asked for anew, and one frame has time for all of them and more.
+    engine.setSim(sim);
+    const [drawn, short] = [engine.drawn, !engine.stocked];
+    engine.prepare(1e9);
+    const after = window.__links;
+    window.__frames(1);
+    engine.finish();
+    return { drawn, short, before, after, all: window.__links };
+  });
+  expect({ drawn, short }, 'nothing is drawn yet, and something is missing').toEqual({ drawn: false, short: true });
+  expect(after, 'programs that the browser was given before the picture').toBe(before);
+  expect(all).toBeGreaterThan(before);
+});
+
 test('a picture that is lost before the game is there is told and comes back like any other', async ({ page }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
