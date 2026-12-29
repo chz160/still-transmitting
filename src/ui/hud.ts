@@ -310,6 +310,7 @@ export class Hud {
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'refused') this.refuse(e.why, e.item);
+      if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');
       if (e.type === 'playerHurt') this.hurtLevel = 1;
     }
     const last = events.find((e) => e.type === 'refused');

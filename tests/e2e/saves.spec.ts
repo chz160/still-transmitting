@@ -982,8 +982,8 @@ test.describe('the game on the island', () => {
   });
 });
 
-// The first is the smallest that is played on, with a notch and a home bar. The others are lower, but have room at the sides: old iPhones with the browser's bar.
-for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 331, 0, 0], [568, 320, 0, 0], [568, 301, 0, 0], [568, 260, 0, 0]] as const) {
+// The first is the smallest that is played on, with a notch and a home bar. The next two have those as well, and the browser's bar. The others are lower, but have room at the sides: old iPhones with the browser's bar.
+for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 336, 47, 21], [844, 331, 47, 21], [667, 331, 0, 0], [568, 320, 0, 0], [568, 301, 0, 0], [568, 260, 0, 0]] as const) {
   test(`every page fits ${width}x${height}, with buttons that can be hit and text that can be read`, async ({ page }, info) => {
     // The browser under test cannot resize a page that is in full screen.
     await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));

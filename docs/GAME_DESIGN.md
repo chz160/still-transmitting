@@ -55,7 +55,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 
 - Health 100. Regenerates 0.35/s when hunger and thirst are both over 50 and no damage in 8 s. Health lost to a need counts as damage.
 - Stamina 100. Regenerates 16/s after 0.6 s without use. Costs: chop 5, attack 8, dodge 18, run 3.5/s.
-  At 0 the player cannot dodge or run; swings are 40% slower. Never fully blocked.
+  A dodge needs 1 and takes what there is. At 0 the player cannot dodge or run; swings are 40% slower. Never fully blocked. While a Breaker's sweep is on its way nothing but a dodge takes the last 1, and whoever is down to it is as slow as at 0.
 - Warmth target is 80 by day and 15 at night (between the two at dusk and dawn), plus region (Cinder Ridge −25), rain (−25 unless coat or roof),
   fire (+80 within 5 m), torch (+15), hide coat (+30), wading (−15). Warmth moves toward the target at 1.2/s when
   cooling and 5/s when warming.
@@ -65,7 +65,8 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 
 - Joystick tilt sets speed: below 55% tilt is a **quiet walk** (2.2 m/s, noise 1), above is a walk
   (4.2 m/s, noise 4), full tilt is a **run** (5.6 m/s, noise 8, uses stamina). Noise is radius in metres.
-- Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s.
+- Dodge: 3 m in 0.28 s, invulnerable for 0.24 s, cooldown 0.7 s. It goes where the stick says. Without the stick it goes straight away from a raised arm, to the side of a charge, or else backwards; if there are not
+  2 m of room that way, or it would end within reach of a raised arm or in the line of a charge, it turns aside, no farther than it has to.
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
@@ -224,7 +225,7 @@ Whoever comes out has a **quiet minute**: nobody new comes. Those who were due i
 Snap to a 1-tile grid, 4 rotations. Place a ghost for free, then hold the context button to add one material at a time. The
 model shows 3 build stages. A ghost does not block movement; a finished piece does, except spike traps and
 snares, which work by being stepped on. Damaged pieces show 3 damage states
-and can be repaired for materials in proportion. A piece can be taken down for 50% back.
+and can be repaired for materials in proportion. A piece can be taken down for 50% back. What the bag cannot hold lies on the ground there, and the game says so.
 
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.

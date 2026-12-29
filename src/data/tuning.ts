@@ -24,9 +24,23 @@ export const PLAYER = {
   maxStamina: 100,
 };
 
-export const STAMINA = { chop: 5, attack: 8, dodge: 18, run: 3.5, regen: 16, regenDelay: 0.6, tiredSwing: 1.4 };
+/** `breath` is what is enough for a dodge: it takes whatever there is, up to its full price. */
+export const STAMINA = { chop: 5, attack: 8, dodge: 18, breath: 1, run: 3.5, regen: 16, regenDelay: 0.6, tiredSwing: 1.4 };
 
-export const DODGE = { distance: 3, time: 0.28, invulnerable: 0.24, cooldown: 0.7, threatRange: 4 };
+export const DODGE = {
+  distance: 3,
+  time: 0.28,
+  invulnerable: 0.24,
+  cooldown: 0.7,
+  threatRange: 4,
+  /**
+   * Without a direction from the stick it looks for room: in how many steps it turns from straight away to right past the enemy, how far it has to get,
+   * and how far outside the arc of a blow it has to end if it goes past, in radians.
+   */
+  turns: 8,
+  room: 2,
+  aside: 0.2,
+};
 
 export const HARVEST = {
   /** Fraction of the swing at which the hit lands. */
@@ -94,16 +108,16 @@ export const COMBAT = {
 /**
  * Where the controls cover a figure that stands on the ground: between `from` and `to` to the right of the player, and between `low` and `high` up
  * the picture from them, in metres on the ground. It is all of them for either hand, on every screen from 740x360 to 915x412, because the Kept know neither.
- * The first two are the ends of the picture itself. A browser test holds this against the real controls.
+ * The first two are the ends of the picture itself. A Watcher is 2.3 m tall with its hood, so what lies above it begins well below its edge on the screen. A browser test holds this against the real controls.
  */
 export const COVERED = [
-  { from: -Infinity, to: Infinity, low: 6.9, high: Infinity },
+  { from: -Infinity, to: Infinity, low: 6.5, high: Infinity },
   { from: -Infinity, to: Infinity, low: -Infinity, high: -7.3 },
   // Always at the top left: health, stamina and the clock, and below them the needs.
-  { from: -Infinity, to: -4.8, low: 3, high: Infinity },
+  { from: -Infinity, to: -4.8, low: 2.5, high: Infinity },
   { from: -Infinity, to: -6.4, low: 1.7, high: Infinity },
   // Always at the top right: the buttons that turn the picture and pause.
-  { from: 6.6, to: Infinity, low: 4.2, high: Infinity },
+  { from: 6.6, to: Infinity, low: 3.6, high: Infinity },
   // For either hand: the stick, and the bag above the action button,
   { from: 5.5, to: Infinity, low: -6.6, high: 1.8 },
   { from: -Infinity, to: -5.5, low: -6.6, high: 1.8 },
@@ -151,7 +165,7 @@ export const KEPT_AI = {
   farWorth: 2,
   /** How many places it looks at to the right there, between the lower and the upper controls: so far up the picture. To the left, what shows the needs is in between. */
   sideTries: 16,
-  sideBand: [1.8, 4.2] as const,
+  sideBand: [1.8, 3.6] as const,
   /** A player who is faster than this is on their way, and it keeps up instead of looking for the best place. */
   walksOff: 1,
   coveredCost: 14,
