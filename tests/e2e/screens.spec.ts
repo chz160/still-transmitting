@@ -21,7 +21,7 @@ for (const [group, screens] of Object.entries({ play: HUD_SCREENS, menus: MENU_S
         for (const left of [false, true]) {
           for (const buttons of SIZES) {
             await settle(page, { left, buttons });
-            expect.soft(await audit(page, { inset }), `${screen.name}, ${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
+            expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
           }
         }
       }
@@ -38,7 +38,7 @@ test('on the lowest phone of all, 568x260, nothing in play lies on top of anythi
       for (const left of [false, true]) {
         for (const buttons of SIZES) {
           await settle(page, { left, buttons });
-          expect.soft(await audit(page, { inset }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
+          expect.soft(await audit(page, { inset, needs: screen.sees ? [screen.sees] : [] }), `${screen.name}, ${inset.left ? 'notch, ' : ''}${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toEqual([]);
         }
       }
     }

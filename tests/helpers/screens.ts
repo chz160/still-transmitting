@@ -25,7 +25,7 @@ type Game = TestWindow['__game'] & {
   openPause(note?: string, day?: string): void;
   begun: boolean;
   shade: number;
-  saves: { trouble: string | null };
+  saves: { trouble: string | null; save(): void };
   pages: { name: PageName | ''; open(name: PageName, html: string): void; root: HTMLElement };
   turn: HTMLElement;
   dark: HTMLElement;
@@ -67,6 +67,8 @@ export interface Screen {
   name: string;
   /** Runs in the page, on a fresh stage. */
   open: (s: Stage) => void;
+  /** What this line is there for. The check fails if it has gone before it was looked at. */
+  sees?: string;
 }
 
 const EATING = { kind: 'use', item: 'berries', t: 0.1, dur: 1 };
@@ -80,28 +82,28 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'at the start', open: (s) => s.g.controls.hint() },
   { name: 'at night', open: (s) => void (s.g.sim.state.tick = 420 * 30) },
   { name: 'joystick out, at a run', open: (s) => s.g.hud.stick.setAttribute('class', 'stick hint on run') },
-  { name: 'needs getting low, with what is said', open: (s) => (s.needs(20), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 1 })))) },
-  { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))) },
-  { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm') },
+  { name: 'needs getting low, with what is said', open: (s) => (s.needs(20), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 1 })))), sees: '.toast' },
+  { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
+  { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm'), sees: '.toast' },
   { name: 'eating', open: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, act: c.EATING }) },
-  { name: 'just hit, without a flash', open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }) },
+  { name: 'just hit, without a flash', open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }), sees: '.health.struck' },
   { name: 'something in reach', open: (s) => s.piece('storage') },
-  { name: 'something in reach that cannot be done', open: (s) => (s.pack(), s.piece('wall', { done: false, solid: false, put: {} })) },
+  { name: 'something in reach that cannot be done', open: (s) => (s.pack(), s.piece('wall', { done: false, solid: false, put: {} })), sees: '.btn.main.off, .btn.main[data-verb=build]' },
   { name: 'a fire to cook at', open: (s) => (s.pack(['rawMeat', 2]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 })) },
-  { name: 'a blow is coming', open: (s) => s.foe('strike') },
-  { name: 'a blow that only a dodge avoids', open: (s) => s.foe('sweep', { type: 'breaker' }) },
-  { name: 'too tired to dodge', open: (s) => (s.foe('strike'), (s.g.sim.state.player.stamina = 0)) },
-  { name: 'open for a blow, with its health', open: (s) => (s.foe('recover'), s.on({ type: 'keptHit', id: 77, x: 0, y: 0, dx: 1, dy: 0, damage: 20, dead: false })) },
-  { name: 'placing', open: (s) => s.g.placing.start(s.g.sim, 'shelter') },
-  { name: 'placing where it cannot stand', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'gate')) },
+  { name: 'a blow is coming', open: (s) => s.foe('strike'), sees: '.btn.dodge.now' },
+  { name: 'a blow that only a dodge avoids', open: (s) => s.foe('sweep', { type: 'breaker' }), sees: '.btn.dodge.must' },
+  { name: 'too tired to dodge', open: (s) => (s.foe('strike'), (s.g.sim.state.player.stamina = 0)), sees: '.btn.dodge' },
+  { name: 'open for a blow, with its health', open: (s) => (s.foe('recover'), s.on({ type: 'keptHit', id: 77, x: 0, y: 0, dx: 1, dy: 0, damage: 20, dead: false })), sees: '.foe' },
+  { name: 'placing', open: (s) => s.g.placing.start(s.g.sim, 'shelter'), sees: '.tag' },
+  { name: 'placing where it cannot stand', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'gate')), sees: '.tag.bad' },
   { name: 'just placed', open: (s) => (s.g.placing.start(s.g.sim, 'wall'), (s.g.placing.laid = { ...s.g.placing.spot! }), s.g.placing.aim(s.g.sim)) },
-  { name: 'taking down, nothing near', open: (s) => s.g.placing.start(s.g.sim, 'clear') },
-  { name: 'taking down a full box', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)) },
+  { name: 'taking down, nothing near', open: (s) => s.g.placing.start(s.g.sim, 'clear'), sees: '.tag' },
+  { name: 'taking down a full box', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag.away' },
   { name: 'taking down, let go too soon', open: (s) => (s.piece('wall'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.hasty = true)) },
-  { name: 'a region', open: (s) => ((s.g.sim.state.known.region = 'orchard'), s.on({ type: 'region', region: 'orchard' })) },
-  { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })) },
-  { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)) },
-  { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)) },
+  { name: 'a region', open: (s) => ((s.g.sim.state.known.region = 'orchard'), s.on({ type: 'region', region: 'orchard' })), sees: '.banner' },
+  { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
+  { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
+  { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')) },
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
@@ -139,8 +141,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'pause', open: (s) => s.g.pause() },
-  { name: 'pause, not saved', open: (s) => ((s.g.saves.trouble = 'full'), s.g.pause()) },
-  { name: 'pause, new version', open: (s) => (s.g.pause(), s.g.onNewVersion()) },
+  { name: 'pause, not saved', open: (s) => ((s.g.saves.trouble = 'full'), s.g.pause()), sees: '.note' },
+  { name: 'pause, new version', open: (s) => (s.g.pause(), s.g.onNewVersion()), sees: '.news' },
   { name: 'coming back', open: (s) => s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave') },
   { name: 'start over', open: (s) => (s.g.pause(), s.tap('[data-act=new]')) },
   { name: 'silent', open: (s) => s.g.showSilent(s.g.sim.state) },
@@ -173,6 +175,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
   await page.evaluate((consts) => {
     Object.assign(window, { c: consts });
     const g = window.__game;
+    // A save that ends well would take "Not saved" away again.
+    g.saves.save = () => {};
     const { renderer } = g.engine;
     const { render } = renderer;
     renderer.render = () => {};
