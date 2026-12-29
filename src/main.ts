@@ -9,7 +9,6 @@ import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { CAPTURE } from './data/caves.ts';
-import { BUTTON_SIZES } from './data/controls.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
@@ -18,7 +17,7 @@ import type { RecipeId } from './data/recipes.ts';
 import { Backup } from './platform/backup.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import type { Weather } from './data/weather.ts';
-import { keepOffline, reloadNewest } from './platform/offline.ts';
+import { hearBrowser, keepOffline, reloadNewest } from './platform/offline.ts';
 import { startPlace } from './platform/place.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
@@ -51,7 +50,8 @@ import { GatheringGlow } from './ui/gathering.ts';
 import { Hud, make, PHASES } from './ui/hud.ts';
 import { BoxPage } from './ui/box.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
-import { blockGestures, Controls, onTap } from './ui/input.ts';
+import { dress } from './ui/dress.ts';
+import { Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
@@ -152,6 +152,8 @@ class Game {
   /** Goes over the picture while the player sleeps. */
   private night = make('<div class="layer night"></div>');
   private shade = 0;
+  /** What is left of the dark before the first picture, for those who want less flashing: broad daylight would light up the whole screen at once. */
+  private dawn = settings.now.lessFlash ? 1 : 0;
   /** The game that is open has been played, so there is something to save. */
   private begun = false;
   /** Seconds since the last save, in play or with the bag or a box open. */
@@ -187,7 +189,7 @@ class Game {
   /** The tap has asked for full screen already, and nothing but a tap may. */
   private entered = false;
 
-  constructor(app: HTMLElement, early: Early, canvas: HTMLCanvasElement, readonly engine: Engine) {
+  constructor(early: Early, canvas: HTMLCanvasElement, readonly engine: Engine) {
     this.pages = new Pages(early.layer);
     this.backupPages = new BackupPages({
       pages: this.pages,
@@ -207,7 +209,6 @@ class Game {
     // Around what is there already, which must not move: a thumb may be on it.
     early.layer.before(canvas, this.night, this.hud.root);
     early.layer.after(this.dark);
-    blockGestures(app);
     this.pages.onPress = () => this.sound.play('tap');
     this.engine.setSim(this.sim);
     // The world stands still without a picture, and only a tap starts it again, so the player can look around first.
@@ -226,7 +227,7 @@ class Game {
       this.showDark();
     };
     // Some browsers refuse a picture from the start. The game then waits behind the page that says so.
-    this.seen = !this.engine.lost;
+    this.seen = this.engine.had;
     this.showDark();
     this.dark.querySelector('button')!.addEventListener('click', () => this.renewPicture());
     this.controls = new Controls(this.hud.stickZone, this.hud.stick);
@@ -257,6 +258,7 @@ class Game {
     onTap(this.hud.button('turn'), () => this.placing.settled && this.controls.onTurn());
     onTap(this.hud.button('cancel'), () => this.placing.settled && this.controls.onCancel());
     onLeaveFullscreen(() => {
+      this.forget();
       // The back gesture ends up here: it closes the bag, but only a tap can go back to full screen and to the game. A call or a turned phone keeps the bag.
       if (this.inMenu && !document.hidden && !isPortrait()) this.openPause();
       else this.pause();
@@ -291,16 +293,19 @@ class Game {
 
   private showTitle(wait = false, note = ''): void {
     this.mode = 'title';
+    this.titleNote = note;
     this.hud.root.hidden = true;
-    this.pages.open('title', titlePage(wait, note), this.onTitle(note));
+    this.pages.open('title', titlePage(wait, note), this.onTitle());
   }
+  private titleNote = '';
 
-  private onTitle(note = '') {
+  private onTitle() {
+    const again = () => this.showTitle(false, this.titleNote);
     return {
       play: this.soon(() => this.play()),
-      load: () => this.backupPages.openLoad(() => this.showTitle(false, note)),
+      load: () => this.backupPages.openLoad(again),
       closeGuide: () => closeHomeGuide(this.pages.root),
-      settings: () => this.openSettings(() => this.showTitle(false, note)),
+      settings: () => this.openSettings(again),
     };
   }
 
@@ -308,11 +313,12 @@ class Game {
   private takeTitle(early: Early): void {
     this.hud.root.hidden = true;
     early.tap = this.pages.adopt('title', this.onTitle());
-    for (const b of early.tapped) {
-      starting(b, false);
-      // They may have put the phone away since.
-      if (!document.hidden && !isPortrait()) early.tap(b);
-    }
+    this.sound.given = early.audio;
+    const { tapped } = early;
+    early.tapped = null;
+    if (!tapped) return;
+    starting(tapped, false);
+    early.tap(tapped);
   }
 
   /** All programs are built, and there is a picture: without one the player would look at an empty screen with a joystick on it. After that another game may have been opened. */
@@ -356,10 +362,7 @@ class Game {
   /** Does what the settings of this phone say, at once. Whatever is new in them belongs in here. */
   private obey(): void {
     const { left, buttons, lessShake, lessFlash, quality, smooth, volumes } = settings.now;
-    const page = document.documentElement;
-    page.classList.toggle('less-shake', lessShake);
-    page.classList.toggle('less-flash', lessFlash);
-    page.style.setProperty('--buttons', `${BUTTON_SIZES[buttons]}`);
+    dress(settings.now);
     this.hud.root.classList.toggle('lefty', left);
     this.hud.marks.stale = true;
     // The Kept learn where the controls are.
@@ -391,6 +394,8 @@ class Game {
     if (this.begun) return this.autosave();
     if (this.backupPages.isOpen) return;
     const note = found.problem || found.older ? DAMAGED : this.saves.trouble === 'blocked' ? NOT_SAVED.blocked[1] : '';
+    // Nor for this. The title says it when they come back.
+    if (this.pages.name === 'settings') return void (this.titleNote = note);
     if (note || this.pages.name !== 'title' || !this.pages.root.querySelector('button')) this.showTitle(false, note);
   }
 
@@ -726,7 +731,8 @@ class Game {
     const wasFalling = this.falling !== null;
     if (this.mode === 'playing') {
       // Opening a box pauses the game in the middle of a slow frame, and so does the end of a night: nothing may happen before the player has got up.
-      for (let n = this.clock.advance(ms / 1000); n > 0 && this.mode === 'playing'; n--) {
+      // Another map waits for its picture.
+      for (let n = this.clock.advance(ms / 1000); n > 0 && this.mode === 'playing' && this.engine.stocked; n--) {
         const command = this.placing.step(this.sim, this.controls.thumb('place'));
         if (command) this.controls.send(command);
         this.stepping = true;
@@ -747,7 +753,9 @@ class Game {
     }
     // The bag and a box change the game as well, and some stay in them for long.
     if ((this.mode === 'playing' || this.inMenu) && (this.unsaved += Math.min(ms, 1000) / 1000) >= SAVE_EVERY) this.autosave();
-    this.closeEyes(dt);
+    // Somebody has gone into a cave or come out of one, and what is to be seen there is still being made, a few frames long. The world waits in the dark meanwhile.
+    const between = this.mode === 'playing' && !this.engine.stocked;
+    this.closeEyes(dt, between);
     this.listen(dt);
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim, undefined, this.bank) : null;
     this.bank = target?.verb === 'fill' ? target.tile : -1;
@@ -756,9 +764,9 @@ class Game {
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     // Nor behind the title until the game is ready, which it is sooner that way. And no page waits while everything for a picture is made in one go.
     const due = (this.mode !== 'paused' && this.engine.ready) || this.engine.stale;
-    if (due && (this.engine.stocked || this.mode === 'playing')) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
+    if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
     this.sayTrouble();
-    if (this.mode === 'playing') {
+    if (this.mode === 'playing' && !between) {
       // Before the marks, which make room for it in the same frame.
       if (this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
       this.showFoe(dt);
@@ -773,7 +781,7 @@ class Game {
     }
     // The first picture is only seen when this frame ends, so nothing more goes into it.
     if (drawn || !this.engine.drawn) this.getReady(performance.now() - start);
-    this.measure(ms, performance.now() - start);
+    if (!between) this.measure(ms, performance.now() - start);
   };
 
   /** A blow is coming: felt when the Dodge button lights up, which is what says so on the screen. */
@@ -788,11 +796,12 @@ class Game {
   }
 
   /** The picture goes dark while the player lies down, and comes back once they get up. */
-  private closeEyes(dt: number): void {
+  private closeEyes(dt: number, between: boolean): void {
     const { act, defeated, captured, sinceHurt } = this.sim.state.player;
     if (this.mode === 'playing' && defeated && !captured) this.shade = Math.min(1, sinceHurt / FALL_TIME);
     else if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME));
-    const now = this.shade.toFixed(2);
+    if (this.engine.drawn) this.dawn = Math.max(0, this.dawn - dt / WAKE_SLOWLY);
+    const now = (between ? 1 : Math.max(this.shade, this.dawn)).toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
   }
 
@@ -1131,6 +1140,8 @@ class Game {
           break;
         case 'entered':
           this.leaveMap();
+          // Neither the wait nor the first picture says anything about the ones that follow.
+          this.engine.quality.settle();
           if (flashes.steady) this.shade = 1;
           this.sound.play('open');
           this.autosave();
@@ -1171,11 +1182,11 @@ async function begin(): Promise<void> {
   // Before the map, so that the browser can build the graphics programs meanwhile.
   const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
   const engine = await piece('engine', () => new Engine(canvas, levelOf(settings.now.quality)));
-  const prepare = () => engine.prepare(READY.first, window.early.tapped.some((b) => b.dataset.act === 'play'));
+  const prepare = () => engine.prepare(READY.first, window.early.tapped?.dataset.act === 'play');
   while (!engine.waiting) await piece('programs', prepare);
   const map = areaInSteps(MAP);
   while (!(await piece('map', () => map.next())).done);
-  const game = await piece('game', () => new Game(document.getElementById('app')!, window.early, canvas, engine));
+  const game = await piece('game', () => new Game(window.early, canvas, engine));
   // The frames could do this as well, but each of them would wait for the screen first.
   while (!engine.stocked && !engine.lost) await piece('models', prepare);
   void keepOffline(() => game.onNewVersion());
@@ -1199,13 +1210,21 @@ async function shown(): Promise<void> {
     await pause();
   }
 }
-const pause = () => new Promise((done) => setTimeout(done));
+/** Not a timer: those come once a second in a tab that is open in the background, and there are many pieces. */
+const pause = () =>
+  new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = done;
+    port2.postMessage(0);
+  });
 
 /** Something was tapped that the screen may not show yet. At first the title itself has to be painted. */
 let tapped = true;
 for (const type of ['pointerdown', 'pointerup', 'click']) window.addEventListener(type, () => (tapped = true), true);
 
 window.early.arrived = true;
+// First of all, because the page may finish loading before the game is there.
+hearBrowser();
 begin().catch((e: unknown) => {
   window.early.fail(true);
   // For whoever looks for the reason

@@ -32,7 +32,7 @@ export interface GlTally {
  * more than a second a frame on a busy CI machine. Must run before the game does. With `wait`, opening a page also waits for the game.
  */
 export async function holdFrames(page: Page, wait = true): Promise<void> {
-  await page.addInitScript(() => {
+  await page.addInitScript((wait) => {
     let waiting: FrameRequestCallback[] = [];
     let now = 0;
     // While the game is being built, the page only waits for a frame to know that a tap has its answer on the screen, and that has to come by itself.
@@ -51,10 +51,13 @@ export async function holdFrames(page: Page, wait = true): Promise<void> {
           waiting = [];
           now += ms;
           for (const f of due) f(now);
+          // On another map the world waits until that is made, for as many frames as the machine needs. Here it is always one.
+          const g = (window as unknown as Partial<TestWindow>).__game;
+          if (wait && g?.mode === 'playing' && !g.engine.stocked) g.engine.finish();
         }
       },
     });
-  });
+  }, wait);
   if (wait) waitForGame(page);
   // Every test in which something new is drawn checks that it was prepared, without having to know about that.
   page.on('console', (m) => expect.soft(m.text()).not.toContain('A graphics program was built in the middle of play'));

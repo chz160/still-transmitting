@@ -5,16 +5,39 @@ const PATIENCE = 15_000;
 /** Its name has a hash, so it stands for the version. */
 const OWN_SCRIPT = new URL(import.meta.url).pathname;
 
-/** Stores the game on the phone, and looks for a new version. `onNew` is called once one is there for the next start. */
-export async function keepOffline(onNew: () => void): Promise<void> {
-  // Chrome would lay an offer to install over the running game. Whoever wants the game on the home screen finds that in the browser's menu.
+/** There is a new version for the next start. */
+let renewed = false;
+/** Whom to tell that. */
+let tell = () => {};
+
+/**
+ * Listens to what the browser says by itself. Call it before anything that takes long: the browser says each of these once, as early as when the page has
+ * loaded, and the game may not be there yet. What is said about a new version is kept for `keepOffline`.
+ */
+export function hearBrowser(): void {
+  // Chrome would lay an offer to install over the title or the running game. Whoever wants the game on the home screen finds that in the browser's menu.
   window.addEventListener('beforeinstallprompt', (e) => e.preventDefault());
+  try {
+    const found = (other: boolean) => {
+      if (!other) return;
+      renewed = true;
+      tell();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => void startsOther().then(found, () => {}));
+  } catch {
+    // Without service workers nothing new comes in while the page is open.
+  }
+}
+
+/** Stores the game on the phone, and looks for a new version. For a game that has started. `onNew` is called once one is there for the next start, also if that was before this call. */
+export async function keepOffline(onNew: () => void): Promise<void> {
   // The dev server has nothing to store.
   if (!import.meta.env.PROD) return;
+  tell = onNew;
+  if (renewed) onNew();
   try {
     const { serviceWorker } = navigator;
-    serviceWorker.addEventListener('controllerchange', () => void startsOther().then((other) => other && onNew(), () => {}));
-    // Not while the game itself is still coming in.
+    // Not while the page itself is still coming in.
     if (document.readyState !== 'complete') await new Promise((done) => window.addEventListener('load', done, { once: true }));
     const registration = await serviceWorker.register('/sw.js', { updateViaCache: 'none' });
     registration.active?.postMessage({ started: OWN_SCRIPT });

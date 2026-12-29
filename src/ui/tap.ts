@@ -32,3 +32,17 @@ export function onTap(root: HTMLElement, act: (button: HTMLElement, at: number) 
     if (b && e.detail === 0) act(b, e.timeStamp);
   });
 }
+
+/** Stops the browser from treating play as scrolling, zooming or selecting. */
+export function blockGestures(root: HTMLElement): void {
+  const stop = (e: Event) => e.preventDefault();
+  for (const t of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(t, stop, { passive: false });
+  root.addEventListener(
+    'touchmove',
+    (e) => {
+      // Lists may scroll; nothing else may.
+      if (e.cancelable && (!(e.target as Element).closest('.scroll') || e.touches.length > 1)) e.preventDefault();
+    },
+    { passive: false },
+  );
+}

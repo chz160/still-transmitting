@@ -1971,7 +1971,7 @@ button.tile {
   background: var(--panel);
   border: 2px solid var(--line);
 }
-.gear.down {
+.gear:is(.down, .busy) {
   background: #f4f6f1;
   color: #132024;
 }

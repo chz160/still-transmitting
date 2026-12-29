@@ -1,8 +1,10 @@
 import { startPlace, wasPlayed } from './platform/place.ts';
-import { canTurnScreen, enterFullscreen, isPortrait } from './platform/screen.ts';
+import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen } from './platform/screen.ts';
+import { settings } from './platform/settings.ts';
+import { dress } from './ui/dress.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
 import { make } from './ui/make.ts';
-import { onTap } from './ui/tap.ts';
+import { blockGestures, onTap } from './ui/tap.ts';
 import { starting, titlePage, turnPage } from './ui/title.ts';
 
 /*
@@ -20,8 +22,10 @@ export interface Early {
   layer: HTMLElement;
   /** Asks to turn the phone, and looks after itself. */
   turn: HTMLElement;
-  /** Buttons that were tapped before the game was there to answer. */
-  tapped: HTMLElement[];
+  /** The button that was tapped before the game was there to answer. Only the last one counts, as on a page that answers at once. */
+  tapped: HTMLElement | null;
+  /** Browsers only give sound for a tap, and that may be over by the time that the game is there. */
+  audio: AudioContext | null;
   /** The code of the game is there and runs. From then on it takes care of its own errors. */
   arrived: boolean;
   /** The game did not arrive or could not start, and the title says so. */
@@ -38,6 +42,9 @@ declare global {
   }
 }
 
+// Before anything is on the screen that could move or be small.
+dress(settings.now);
+
 const title = make(titlePage(wasPlayed(startPlace().name) !== false));
 const layer = make('<div class="layer"></div>');
 layer.append(title);
@@ -47,6 +54,7 @@ const hint = turn.querySelector<HTMLElement>('.dim')!;
 
 function layout(): void {
   turn.hidden = !isPortrait();
+  if (!turn.hidden) forget();
   // The next time starts with the button alone again, if there is one.
   if (turn.hidden) hint.hidden = canTurnScreen();
 }
@@ -61,7 +69,8 @@ async function turnScreen(): Promise<void> {
 const early: Early = {
   layer,
   turn,
-  tapped: [],
+  tapped: null,
+  audio: null,
   arrived: false,
   failed: false,
   fail(loaded) {
@@ -71,20 +80,42 @@ const early: Early = {
     layer.replaceChildren(again);
   },
   tap(b) {
-    early.tapped.push(b);
     if (b.dataset.act === 'closeGuide') return closeHomeGuide(layer);
+    if (early.tapped) starting(early.tapped, false);
+    early.tapped = b;
     starting(b);
-    // Only a tap may ask for this, and it may be long over by the time that the game is there.
-    if (b.dataset.act === 'play') void enterFullscreen();
+    if (!isPlay(b)) return;
+    // Only a tap may ask for these, and it may be long over by the time that the game is there.
+    void enterFullscreen();
+    try {
+      if (early.audio) early.audio.resume().catch(() => {});
+      else early.audio = new AudioContext({ latencyHint: 'interactive' });
+    } catch {
+      // Then the game asks for it with the next tap.
+    }
   },
 };
 window.early = early;
 
-document.getElementById('app')!.append(layer, turn);
+const isPlay = (b: HTMLElement | null) => b?.dataset.act === 'play';
+/** The player has turned to something else since, and the world must not start behind that. The game does the same once it is there (`Game.forget`). */
+function forget(): void {
+  if (!isPlay(early.tapped)) return;
+  starting(early.tapped!, false);
+  early.tapped = null;
+  early.audio?.suspend().catch(() => {});
+}
+
+const app = document.getElementById('app')!;
+app.append(layer, turn);
+// Without this a thumb could zoom the title, and the game would be left like that.
+blockGestures(app);
 onTap(title, (b) => early.tap(b));
 onTap(turn, () => void turnScreen());
 layout();
 window.addEventListener('resize', layout);
+document.addEventListener('visibilitychange', () => document.hidden && forget());
+onLeaveFullscreen(forget);
 // Without the game nothing here would ever answer. An error of loading does not rise, so it is caught on its way down.
 window.addEventListener('error', (e) => {
   if (e.target instanceof HTMLScriptElement) early.fail(false);

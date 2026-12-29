@@ -35,8 +35,8 @@ export function starting(b: HTMLElement, on = true): void {
   if (on === b.classList.contains('busy')) return;
   b.style.width = on ? `${b.offsetWidth}px` : '';
   b.classList.toggle('busy', on);
-  // The others say what they are for, which a second one of these would hide.
-  if (b.classList.contains('quiet')) return;
+  // The others say what they are for, in words or by a picture, which a second one of these would hide.
+  if (b.classList.contains('quiet') || b.classList.contains('gear')) return;
   if (on) b.dataset.says = b.textContent;
   b.textContent = on ? 'Starting…' : b.dataset.says!;
   if (b.scrollWidth > b.clientWidth) b.textContent = 'Wait…';

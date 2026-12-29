@@ -7,7 +7,7 @@ import type { Saved } from '../../src/sim/save.ts';
 import { backupServer, newerCopy } from '../helpers/backupServer.ts';
 import { Site } from '../helpers/site.ts';
 
-declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __game: { backup: Backup; showNewer(): void; saves: { trouble: string | null }; sound: { ctx: AudioContext } } };
+declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __offered: boolean; __changed: boolean; __go(): void; __game: { backup: Backup; showNewer(): void; saves: { trouble: string | null }; sound: { ctx: AudioContext } } };
 
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
@@ -203,6 +203,60 @@ test('a page that went past the worker, as after a hard reload, hears about a ne
   // By then the page has the answer to the same question.
   await page.evaluate(() => fetch('/').then((r) => r.text()));
   await expect(page.locator('.news')).toHaveCount(0);
+});
+
+test.describe('while the game is still being built', () => {
+  /** The page has its title and its code, but the game is not there before `go`. */
+  async function building(page: Page): Promise<() => Promise<void>> {
+    await page.addInitScript(() => {
+      const real = window.requestAnimationFrame.bind(window);
+      let waiting: FrameRequestCallback[] | null = [];
+      // The first piece waits until the title has been painted.
+      window.requestAnimationFrame = (f) => (waiting ? waiting.push(f) : real(f));
+      window.__go = () => {
+        for (const f of waiting ?? []) real(f);
+        waiting = null;
+      };
+    });
+    await countGl(page, false);
+    await holdFrames(page, false);
+    return async () => {
+      expect(await page.evaluate(() => '__game' in window), 'the game was there before all this').toBe(false);
+      await page.evaluate(() => window.__go());
+      await gameThere(page);
+    };
+  }
+
+  test('an offer to install the game that comes as soon as the page has loaded does not lie over the title', async ({ page, site }) => {
+    const go = await building(page);
+    await page.addInitScript(() => window.addEventListener('load', () => (window.__offered = window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })))));
+    await page.goto(site.url);
+    await expect.poll(() => page.evaluate(() => window.__offered)).toBe(false);
+    await go();
+  });
+
+  test('a new version that takes over is told on the pause page', async ({ context, site }) => {
+    // Another tab has stored the game before.
+    const before = await context.newPage();
+    await prepare(before);
+    await visit(before, site);
+    await before.close();
+    const page = await context.newPage();
+    const go = await building(page);
+    await page.addInitScript(() => navigator.serviceWorker.addEventListener('controllerchange', () => (window.__changed = true)));
+    await page.goto(site.url, { waitUntil: 'commit' });
+    await expect(button(page, 'Play')).toBeVisible();
+    site.publish('B');
+    await update(page);
+    await expect.poll(() => page.evaluate(() => window.__changed)).toBe(true);
+    // By then the page has the answer to the same question.
+    await page.evaluate(() => fetch('/').then((r) => r.text()));
+    await go();
+    expect(await version(page)).toBe('A');
+    await button(page, 'Play').tap();
+    await page.evaluate(() => window.__game.pause());
+    await expect(page.locator('.news')).toBeVisible();
+  });
 });
 
 test('a note takes the place of the line about a new version, which comes back after it', async ({ page, site }) => {

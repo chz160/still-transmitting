@@ -10,9 +10,10 @@ import type { Target } from '../../src/sim/systems/context.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { Animal, GameState, Kept, Structure } from '../../src/sim/types.ts';
 import { audit } from '../helpers/audit.ts';
-import { compare, countGl, gameThere, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { CAVE_IDS } from '../helpers/underground.ts';
+import { compare, countGl, gameThere, holdFrames, ON_ISLAND, pictureBack, type TestWindow } from '../helpers/page.ts';
 
-declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: { name: string; at: number; painted: boolean }[]; __made: number; __drawing: number; __asked: number; __answer(): void };
+declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: { name: string; at: number; painted: boolean }[]; __made: number; __drawing: number; __asked: number; __answer(): void; __sounds: AudioContext[]; __loss: WEBGL_lose_context };
 
 // The machine may be very slow, and the game is large.
 const expect = strict.configure({ timeout: 30_000 });
@@ -71,6 +72,12 @@ const untilPlay = (page: Page) =>
     }
     return seen;
   });
+
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
 
 const NO_FULLSCREEN = () => {
   const el = Element.prototype as { requestFullscreen?: unknown; webkitRequestFullscreen?: unknown };
@@ -282,6 +289,128 @@ test.describe('the title is there before the game', () => {
     expect(await mode(page)).toBe('title');
   });
 
+  test('the settings are found on the title before the game is there, and the last tap is the one that counts', async ({ page }) => {
+    const go = await late(page);
+    await page.goto('/', { waitUntil: 'commit' });
+    const gear = button(page, 'Settings');
+    const picture = await gear.innerHTML();
+    const place = await gear.boundingBox();
+    await button(page, 'Play').tap();
+    await gear.tap();
+    // It says that it was heard, and Play no longer says that it starts.
+    await expect(gear).toHaveClass(/busy/);
+    expect(await gear.innerHTML()).toBe(picture);
+    expect(await gear.boundingBox()).toEqual(place);
+    await expect(button(page, 'Play')).toBeVisible();
+    expect(await audit(page)).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath('pressed.png') });
+    go();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await gameThere(page);
+    await page.evaluate(() => window.__frames(5));
+    expect(await mode(page)).toBe('title');
+    await button(page, 'Back').tap();
+    await expect(button(page, 'Play')).toBeVisible();
+    await expect(gear).not.toHaveClass(/busy/);
+  });
+
+  test('what was set on this phone holds from the first moment on, and so does what keeps the browser from zooming', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('still-transmitting/settings', JSON.stringify({ buttons: 'large', lessShake: true, lessFlash: true })));
+    const go = await late(page);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(button(page, 'Play')).toBeVisible();
+    const now = () =>
+      page.evaluate(() => {
+        const on = document.querySelector('.title')!;
+        return {
+          classes: [...document.documentElement.classList].sort(),
+          buttons: document.documentElement.style.getPropertyValue('--buttons'),
+          stopped: ['contextmenu', 'dblclick', 'gesturestart', 'touchmove'].filter((t) => !on.dispatchEvent(new Event(t, { bubbles: true, cancelable: true }))),
+        };
+      });
+    const before = await now();
+    expect(before.classes).toEqual(['less-flash', 'less-shake']);
+    expect(Number(before.buttons)).toBeGreaterThan(1);
+    expect(before.stopped).toEqual(['contextmenu', 'dblclick', 'gesturestart', 'touchmove']);
+    go();
+    await gameThere(page);
+    expect(await now()).toEqual(before);
+  });
+
+  for (const less of [true, false]) {
+    test(`the world ${less ? 'comes out of the dark slowly with less flashing' : 'is behind the title at once without that'}`, async ({ page }) => {
+      await page.addInitScript((lessFlash) => localStorage.setItem('still-transmitting/settings', JSON.stringify({ lessFlash })), less);
+      await page.goto('/', { waitUntil: 'commit' });
+      await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
+      // How dark it is over each picture, the first one included, at 20 frames a second.
+      const dark = await page.evaluate(() => {
+        const out: number[] = [];
+        window.__gl.calls = 0;
+        for (let i = 0; i < 2000 && out.length < 60; i++) {
+          window.__frames(1, 50);
+          if (window.__gl.calls) out.push(Number(document.querySelector<HTMLElement>('.night')!.style.opacity));
+        }
+        return out;
+      });
+      if (!less) return expect(new Set(dark)).toEqual(new Set([0]));
+      expect(dark[0]).toBe(1);
+      expect(most(dark.slice(1).map((d, i) => Math.abs(dark[i]! - d))), 'the most that changes from one frame to the next').toBeLessThan(0.05);
+      expect(dark.filter((d) => d > 0).length / 20, 'seconds that it takes').toBeCloseTo(2, 0);
+      expect(dark.at(-1)).toBe(0);
+    });
+  }
+
+  test('a tap on Play already gives the game its sound, which some browsers only do for a tap', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__sounds = [];
+      const Real = AudioContext;
+      globalThis.AudioContext = new Proxy(Real, {
+        construct(target, a: [AudioContextOptions?]) {
+          const made = new target(...a);
+          window.__sounds.push(made);
+          return made;
+        },
+      });
+    });
+    const go = await late(page);
+    await page.goto('/', { waitUntil: 'commit' });
+    await button(page, 'Play').tap();
+    await expect.poll(() => page.evaluate(() => window.__sounds.map((s) => s.state))).toEqual(['running']);
+    go();
+    await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
+    await untilPlay(page);
+    // The same one, not another that nobody has tapped for.
+    expect(await page.evaluate(() => [window.__sounds.length, (window.__game as unknown as { sound: { ctx: unknown } }).sound.ctx === window.__sounds[0]])).toEqual([1, true]);
+  });
+
+  const turned: [string, (page: Page) => Promise<unknown>][] = [
+    ['the phone was put away for a moment', async (page) => {
+      await setHidden(page, true);
+      await setHidden(page, false);
+    }],
+    ['full screen was left again', async (page) => {
+      const full = () => page.evaluate(() => document.fullscreenElement !== null);
+      await expect.poll(full).toBe(true);
+      await page.evaluate(() => document.exitFullscreen());
+    }],
+  ];
+  for (const [what, comes] of turned) {
+    test(`Play no longer counts once ${what}, although there is no game yet to see it`, async ({ page }) => {
+      const go = await late(page);
+      await page.goto('/', { waitUntil: 'commit' });
+      await button(page, 'Play').tap();
+      await expect(button(page, 'Starting…')).toBeVisible();
+      await comes(page);
+      await expect(button(page, 'Play')).toBeVisible();
+      go();
+      await gameThere(page);
+      await page.evaluate(() => window.__frames(5));
+      expect(await mode(page)).toBe('title');
+      await button(page, 'Play').tap();
+      expect(await mode(page)).toBe('playing');
+    });
+  }
+
   test('turning the phone and opening the page again in the middle do no harm', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -434,6 +563,39 @@ test('what is needed later is built a little in every frame, again after a lost 
   expect(await links(page)).toBe(all * 2);
 });
 
+test('a picture that is lost before the game is there is told and comes back like any other', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
+      const gl = real.apply(this, a);
+      if (gl instanceof WebGL2RenderingContext) window.__loss ??= gl.getExtension('WEBGL_lose_context')!;
+      return gl;
+    } as typeof HTMLCanvasElement.prototype.getContext;
+    const mark = performance.mark.bind(performance);
+    let lost = false;
+    performance.mark = (name, o) => {
+      if (name === 'start: map' && !lost) {
+        lost = true;
+        window.__loss.loseContext();
+      }
+      return mark(name, o);
+    };
+  });
+  await countGl(page, false);
+  await holdFrames(page, false);
+  await page.goto('/');
+  await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
+  const gone = page.getByRole('heading', { name: 'The picture is gone' });
+  await expect(gone).toBeVisible();
+  // It is likely to come back by itself, so there is nothing to press yet.
+  await expect(page.locator('.page.dark button')).toBeHidden();
+  await page.evaluate(() => window.__loss.restoreContext());
+  await pictureBack(page);
+  await expect(gone).toBeHidden();
+  await button(page, 'Play').tap();
+  expect(await mode(page)).toBe('playing');
+});
+
 for (const map of ['island', 'test'] as const) {
   test.describe(`no piece of work holds up a page for long on the ${map} map`, () => {
     if (map === 'island') test.use(ON_ISLAND);
@@ -473,7 +635,7 @@ for (const map of ['island', 'test'] as const) {
         for (const n of area.nodes) if (n.tile % 3 === 0 && Math.hypot(n.x - p.x, n.y - p.y) < 20) (s.nodes[area.id] ??= {})[n.tile] = { back: 1e9 };
         s.structures = pieces.flatMap((kind, i) => [1, 0.5, 0].map((part, j): Structure => ({
           id: 2000 + i * 10 + j, kind, area: p.area, x: Math.floor(p.x) - 6 + i, y: Math.floor(p.y) - 2 + j, rot: 0, put: { wood: 1 }, done: part > 0, hp: part * 10, solid: part > 0,
-          ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }), ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'storage' && { box: [] }),
+          ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }), ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'collector' && { water: j, since: 0 }), ...(kind === 'snare' && { next: 1e9 }), ...(kind === 'storage' && { box: [] }),
         })));
         s.kept = kept.map((type, i) => ({ ...model, area: p.area, id: 900 + i, type, x: p.x + i, y: p.y + 3, prevX: p.x + i, prevY: p.y + 3 }));
         s.drops = items.map((item, i) => ({ id: 1000 + i, area: p.area, x: p.x + i / 9, y: p.y, item, n: 1, delay: 0 }));
@@ -493,6 +655,65 @@ for (const map of ['island', 'test'] as const) {
   });
 }
 
+test.describe('into a cave and out again', () => {
+  test.use(ON_ISLAND);
+
+  test('the world waits in the dark until what is there is made, a little in every frame, and goes on after that', async ({ page }) => {
+    await openSlowly(page);
+    await button(page, 'Play').tap();
+    await untilPlay(page);
+    for (const id of [...CAVE_IDS, null]) {
+      await page.evaluate((id) => {
+        const { sim } = window.__game;
+        const s = sim.state;
+        const p = s.player;
+        Object.assign(s, { kept: [], animals: [], visits: null });
+        p.pack = [{ item: 'filterMask', n: 1 }];
+        // What closes the mouths is out of the way. The last way is out again.
+        if (!id) return void Object.assign(p, { x: sim.area.spawn.x, y: sim.area.spawn.y - 0.5, prevX: sim.area.spawn.x, prevY: sim.area.spawn.y - 0.5 });
+        if (sim.area.cave) Object.assign(p, { area: 'island' });
+        const { mouth } = sim.area.places.find((o) => o.id === id)!;
+        for (const n of sim.area.nodes) if (Math.hypot(n.x - mouth!.x, n.y - mouth!.y) < 4) (s.nodes.island ??= {})[n.tile] = { back: 1e9 };
+        Object.assign(p, { x: mouth!.x, y: mouth!.y + 0.6, prevX: mouth!.x, prevY: mouth!.y + 0.6, facing: -Math.PI / 2 });
+      }, id);
+      // Nobody can go from one cave to the front of the next like this, so what that takes is made here.
+      await page.evaluate(() => {
+        const { engine, sim } = window.__game;
+        engine.setSim(sim);
+        engine.finish();
+        window.__frames(3);
+      });
+      const area = await page.evaluate(() => window.__game.sim.state.player.area);
+      await page.keyboard.down('Space');
+      const each = await page.evaluate((from) => {
+        const g = window.__game;
+        const out: { made: number; drawing: number; links: number; ms: number; tick: number; dark: number }[] = [];
+        for (let i = 0, after = 0; i < 400 && after < 3; i++) {
+          const [made, drawing, links, at] = [window.__made, window.__drawing, window.__links, window.__at];
+          window.__frames(1);
+          if (g.sim.state.player.area === from) continue;
+          if (g.engine.stocked) after++;
+          out.push({ made: window.__made - made, drawing: window.__drawing - drawing, links: window.__links - links, ms: window.__at - at, tick: g.sim.state.tick, dark: Number(document.querySelector<HTMLElement>('.night')!.style.opacity) });
+        }
+        return out;
+      }, area);
+      await page.keyboard.up('Space');
+      const what = id ?? 'the island';
+      expect(await page.evaluate(() => window.__game.sim.state.player.area), what).toBe(id ?? 'island');
+      expect(sum(each.map((f) => f.made)), `models for ${what}`).toBeGreaterThan(3);
+      expect(sum(each.map((f) => f.drawing)), `models made in the middle of a picture of ${what}`).toBe(0);
+      expect(sum(each.map((f) => f.links)), `programs for ${what}`).toBe(0);
+      expect(most(each.map((f) => f.ms)), what).toBeLessThanOrEqual(80 + MODEL_TIME);
+      // Three frames of play at the end, and before them the dark, in which no time passes.
+      const waits = each.slice(0, -3);
+      expect(waits.length, `frames in the dark before ${what}`).toBeGreaterThan(0);
+      expect(new Set(waits.map((f) => `${f.dark} ${f.tick}`)), what).toEqual(new Set([`1 ${waits[0]!.tick}`]));
+      expect(each.at(-1)).toMatchObject({ dark: 0 });
+      expect(each.at(-1)!.tick).toBeGreaterThan(waits[0]!.tick);
+    }
+  });
+});
+
 test('models that are missing when play begins are made one a frame', async ({ page }) => {
   await openSlowly(page);
   await page.evaluate(() => window.__game.play());
@@ -506,11 +727,6 @@ test('models that are missing when play begins are made one a frame', async ({ p
   expect(await left()).toBe(then - 20);
 });
 
-const setHidden = (page: Page, hidden: boolean) =>
-  page.evaluate((h) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
 const interruptions: Record<string, { comes(page: Page): Promise<void>; goes(page: Page): Promise<void> }> = {
   'the phone was turned': {
     async comes(page) {
@@ -551,14 +767,14 @@ for (const [what, { comes, goes }] of Object.entries(interruptions)) {
 }
 
 /** Everything that can be drawn, taken from the tables of the game, so that whatever is added to those is in here by itself. */
-const ALL = { kept: Object.keys(KEPT) as KeptType[], animals: ANIMAL_KINDS, items: ITEM_IDS, nodes: Object.keys(NODES) as NodeKind[], pieces: STRUCTURE_IDS };
+const ALL = { kept: Object.keys(KEPT) as KeptType[], animals: ANIMAL_KINDS, items: ITEM_IDS, nodes: Object.keys(NODES) as NodeKind[], pieces: STRUCTURE_IDS, caves: CAVE_IDS };
 
 /** One of the Kept, for all of them to be made from. */
 const MODEL: Kept = newGame({ seed: 1, area: 'test' }).state.kept[0]!;
 
 /** Plays through all of it at one quality: a camp with a raid in it, fighting, shooting, building, and a walk to one of each thing on the map. */
 function everything(page: Page, quality: number) {
-  return page.evaluate(({ quality, kept, animals, items, nodes, pieces, model }) => {
+  return page.evaluate(({ quality, kept, animals, items, nodes, pieces, caves, model }) => {
     const g = window.__game;
     const { sim, engine } = g;
     const s = sim.state;
@@ -578,7 +794,7 @@ function everything(page: Page, quality: number) {
       s.tick = (night ? 420 : 100) * 30;
       s.structures = pieces.flatMap((kind, i) => [1, 0.8, 0.5, 0.2, 0].map((part, j): Structure => ({
         id: 2000 + i * 10 + j, kind, area, x: Math.floor(p.x) - 6 + i, y: Math.floor(p.y) - 3 + j, rot: 0, put: { wood: 1 }, done: part > 0, hp: part * 10, solid: part > 0,
-        ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }), ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'storage' && { box: [], taken: { item: 'wood' as const, n: 1 } }),
+        ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }), ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'collector' && { water: j, since: 0 }), ...(kind === 'snare' && { next: 1e9 }), ...(kind === 'storage' && { box: [], taken: { item: 'wood' as const, n: 1 } }),
       })));
       sim.base.refresh();
       s.kept = kept.flatMap((type, i) => (['strike', 'stagger', 'down', 'circle'] as const).map((m, j) => {
@@ -604,6 +820,26 @@ function everything(page: Page, quality: number) {
       engine.outline = { look: { kind: 'wall', x: Math.floor(p.x), y: Math.floor(p.y), rot: 0, ok: false }, id: s.structures[0]!.id };
       draw();
       engine.outline = null;
+      // It rains and is foggy, by day and at night, on dry ground and on wet.
+      for (const sky of ['rain', 'fog'] as const) {
+        window.__game.setWeather(sky);
+        for (let i = 0; i < 4; i++) draw();
+        // Everything that stands there is struck, gives way and comes down.
+        for (const o of s.structures.filter((o) => o.done)) {
+          const at = { id: o.id, kind: o.kind, x: o.x, y: o.y };
+          engine.onEvents([{ type: 'pieceHit', ...at, dx: 1, dy: 0, damage: 1 }, { type: 'pieceGives', ...at }]);
+        }
+        draw();
+      }
+      const standing = s.structures;
+      s.structures = [];
+      sim.base.refresh();
+      engine.onEvents(standing.map((o) => ({ type: 'pieceGone', id: o.id, kind: o.kind, x: o.x, y: o.y, broken: true })));
+      for (let i = 0; i < 30; i++) draw();
+      s.structures = standing;
+      sim.base.refresh();
+      window.__game.setWeather('clear');
+      draw();
       for (const weapon of items) {
         p.weapon = weapon;
         p.act = { kind: 'attack', t: 0.2, dur: 0.5, done: false, weapon };
@@ -613,6 +849,8 @@ function everything(page: Page, quality: number) {
       draw();
     }
     // The world itself goes on as well, with everybody in it and the player hitting out.
+    // A raid is about to come, and glows in the trees.
+    s.attention.raid = { since: s.tick - 300, at: s.tick + 30, from: 1, group: 0, over: false };
     Object.assign(p, { weapon: null, hp: 100 });
     for (let i = 0; i < 60; i++) {
       p.hp = 100;
@@ -641,7 +879,60 @@ function everything(page: Page, quality: number) {
     }
     Object.assign(p, { ...was, prevX: was.x, prevY: was.y });
     draw();
-    return { kept: [...seen.kept].sort(), animals: [...seen.animals].sort(), level: engine.level.name };
+
+    // Into every cave and out again, with the lantern and the mask, and once into the cell.
+    const inside: Record<string, { fittings: number; nodes: NodeKind[] }> = {};
+    const go = (to: typeof area, at: { x: number; y: number }, how: 'entered' | 'captured' = 'entered') => {
+      Object.assign(p, { area: to, x: at.x, y: at.y, prevX: at.x, prevY: at.y });
+      sim.base.refresh();
+      engine.onEvents([how === 'entered' ? { type: 'entered', area: to } : { type: 'captured', cause: 'kept' }]);
+    };
+    for (const id of caves) {
+      const { spawn, cave, nodes: grown } = sim.areaOf(id);
+      p.pack = [];
+      go(id, spawn);
+      draw();
+      s.caves[id] = { rooms: 0xffff, laid: [] };
+      p.pack = [{ item: 'lantern', n: 1 }, { item: 'filterMask', n: 1 }];
+      const rest = (x: number, y: number, t: Target | null = null, n = 1) => {
+        Object.assign(p, { x, y, prevX: x, prevY: y });
+        for (let i = 0; i < n; i++) draw(t);
+      };
+      s.packs = [{ id: 5, area: id, x: spawn.x, y: spawn.y, pack: [], weapon: null, quick: null }];
+      s.drops = items.map((item, i) => ({ id: 1000 + i, area: id, x: spawn.x + (i % 3) / 2, y: spawn.y, item, n: 1, delay: 0 }));
+      s.kept = kept.map((type, i) => ({ ...model, area: id, id: 900 + i, type, x: spawn.x, y: spawn.y, prevX: spawn.x, prevY: spawn.y }));
+      s.traces = (['print', 'flag', 'lid'] as const).map((kind) => ({ kind, area: id, x: spawn.x, y: spawn.y, facing: 0, until: 1e9 }));
+      sim.masked = true;
+      rest(spawn.x, spawn.y, null, 50);
+      sim.masked = false;
+      for (const l of [...cave!.lamps, ...cave!.decor, ...cave!.clues]) rest(l.x, l.y + 1);
+      const kinds = [...new Set(grown.map((n) => n.kind))];
+      for (const kind of kinds) {
+        const n = grown.find((o) => o.kind === kind)!;
+        rest(n.x, n.y + 1, { verb: 'chop', node: n.tile, kind, x: n.x, y: n.y }, 2);
+        (s.nodes[id] ??= {})[n.tile] = { back: 1e9 };
+        engine.onEvents([{ type: 'nodeHit', node: n.tile, kind, x: n.x, y: n.y, dx: 1, dy: 0, weak: false }, { type: 'nodeGone', node: n.tile, kind, x: n.x, y: n.y, dx: 1, dy: 0 }]);
+        rest(n.x, n.y + 1);
+      }
+      // The root draws a whole breath, and lets it go.
+      const [{ x, y } = spawn] = cave!.hazard?.at ?? [];
+      const tick = s.tick;
+      for (let i = 0; i < 40; i++) {
+        s.tick = tick + i * 10;
+        rest(x, y);
+      }
+      s.tick = tick;
+      inside[id] = { fittings: engine.fittings.shown, nodes: kinds };
+      s.nodes[id] = {};
+      s.kept = s.drops = s.packs = s.traces = [] as never[];
+      go(area, was);
+      draw();
+    }
+    go('tidewell', sim.areaOf('tidewell').cave!.wake!, 'captured');
+    draw();
+    go(area, was);
+    draw();
+    return { inside, kept: [...seen.kept].sort(), animals: [...seen.animals].sort(), level: engine.level.name };
   }, { quality, model: MODEL, ...ALL });
 }
 
@@ -668,6 +959,9 @@ for (const map of ['island', 'test'] as const) {
       for (const quality of order) {
         const r = await everything(page, quality);
         expect(r).toMatchObject({ kept: [...ALL.kept].sort(), animals: [...ALL.animals].sort() });
+        expect(Object.keys(r.inside)).toEqual(CAVE_IDS);
+        for (const { fittings } of Object.values(r.inside)) expect(fittings).toBeGreaterThan(2);
+        expect(Object.values(r.inside).flatMap((o) => o.nodes)).toEqual(expect.arrayContaining(['cellDoor', 'crate', 'growth', 'rubble', 'spores']));
         levels.push(r.level);
         expect(await links(page), `built at ${r.level} quality`).toBe(before);
       }
