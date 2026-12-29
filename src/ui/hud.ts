@@ -35,7 +35,7 @@ const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`
 /** What a press says when the thing cannot be done. */
 const REFUSALS: Record<Obstacle, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
-  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', tooWet: 'Too wet: get under a roof',
+  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', tooWet: 'Too wet: find a roof',
   tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
 };
 export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);

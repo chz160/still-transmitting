@@ -82,17 +82,12 @@ And ten days on seeds 31 to 40:
 |---|---:|---:|---:|---:|---:|---:|
 | careful | 10 | 1 | 0 | 0 | 1.3 | 9.7 |
 | wakeful | 10 | 8 | 2 | 0.1 | 2.5 | 0 |
-| careless | 6: three died by a boar, one of cold | 122 | 53 | 3.5 | 8.0 | 6.1 |
+| careless | 6: three were taken alive after a boar, one after the cold | 141 | 64 | 4.0 | 9.3 | 7.3 |
+
+All four got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 Before the weather 8 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
-| | lived | health lost to blows | hits by boars | Kept put down | nights slept |
-|---|---:|---:|---:|---:|---:|
-| careful | 10 | 2 | 0 | 1.3 | 9.0 |
-| wakeful | 10 | 4 | 0 | 1.7 | 0 |
-| careless | 8, two were taken alive | 111 | 3.0 | 7.4 | 9.3 |
-
-One was taken after a boar and one after the Kept. Both got out of the cave with their pack and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 

@@ -417,7 +417,7 @@ test('the bag says why a wet torch does not light', async ({ page }) => {
   await page.locator('[data-b="bag"]').tap();
   await page.locator('[data-item="torch"]').tap();
   await page.getByRole('button', { name: 'Take in hand' }).tap();
-  await expect(page.getByText('Too wet: get under a roof')).toBeVisible();
+  await expect(page.getByText('Too wet: find a roof')).toBeVisible();
   expect(await page.evaluate(() => window.__game.sim.state.player.weapon)).toBeNull();
 });
 
@@ -433,6 +433,8 @@ test('so does the page where a new one was made, and it says that it is in the h
   });
   await page.locator('[data-b="bag"]').tap();
   await page.locator('[data-tab="craft"]').tap();
+  // Some phones have a wider font than this machine.
+  await page.evaluate(() => void (document.body.style.cssText = 'letter-spacing: 0.06em; font-family: "DejaVu Sans"'));
   // Written down, because a line stands for only three seconds, and a slow machine might look too late.
   await page.evaluate(() => {
     window.said = [];
@@ -449,7 +451,7 @@ test('so does the page where a new one was made, and it says that it is in the h
   await page.locator('[data-do="make"]').tap();
   const wet = await take();
   expect(wet.held).toBeNull();
-  expect(wet.said).toContain('Too wet: get under a roof (refused)');
+  expect(wet.said).toContain('Too wet: find a roof (refused)');
   expect(wet.said.filter((t) => t.startsWith('Torch in hand'))).toEqual([]);
   // It has dried.
   await page.evaluate(() => void (window.__game.sim.state.player.soaked = 0));
