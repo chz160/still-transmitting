@@ -9,6 +9,7 @@ import type { Home } from './home.ts';
 import { endRaid, missRaid, nearness, planRaid } from './raid.ts';
 import { stepTraces } from './traces.ts';
 import { dayNumber, dayTime, phase } from './time.ts';
+import { rattling } from './decoy.ts';
 import { nightVisit } from './unseen.ts';
 import { carries } from './weather.ts';
 
@@ -68,8 +69,10 @@ function farFrom(sim: Sim, at: (Point & { area: AreaId }) | null): boolean {
 export function fade(sim: Sim, seconds: number): void {
   const { loud } = sim.state.attention;
   const away = farFrom(sim, sim.home) && farFrom(sim, loud);
+  // There is rock between a cave and those who would have to hear it.
+  const drawn = !sim.area.cave && rattling(sim).length > 0;
   const fires = phase(sim) === 'night' ? sim.lamps.filter((l) => l.kind === 'campfire').length : 0;
-  stir(sim, ((fires * ATTENTION.fire - ATTENTION.fades - (away ? ATTENTION.fadesAway : 0)) * seconds) / 60);
+  stir(sim, ((fires * ATTENTION.fire - ATTENTION.fades - (away ? ATTENTION.fadesAway : 0) - (drawn ? ATTENTION.decoy : 0)) * seconds) / 60);
 }
 
 /** The stage that belongs to the value now. No raid can begin on the first nights, whatever the caps are set to. */
@@ -108,7 +111,8 @@ export function stepAttention(sim: Sim): void {
       const gain = gainOf(e, share);
       if (gain) stir(sim, gain);
     }
-    for (const n of sim.state.noises) if (n.radius >= ATTENTION.loud) a.loud = { area: sim.state.player.area, x: n.x, y: n.y };
+    // A decoy is there to lead away from the player, not to them.
+    for (const n of sim.state.noises) if (n.radius >= ATTENTION.loud && n.kind !== 'rattle') a.loud = { area: sim.state.player.area, x: n.x, y: n.y };
   }
   passTime(sim, DT);
   stepTraces(sim);

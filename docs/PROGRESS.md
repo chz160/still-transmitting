@@ -73,19 +73,22 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
-**In the simulation and tested, but not there yet for a player:** the decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
+- Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
+  blows; the waterskin, with which a drink gives 1.4 times as much; and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
+
+On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) and the caves (#24, #25). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25) and the gear (#28). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 6 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 6 | 0 | 0 | 0.9 | 0 |
-| careless | 20 | 25 | 14 | 0.7 | 1.9 | 2.7 |
+| careful | 20 | 2 | 0 | 0 | 0.1 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 4 | 1 | 0 | 0.8 | 0 |
+| careless | 20 | 27 | 15 | 0.7 | 2.0 | 2.8 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
@@ -94,19 +97,21 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 107 | 12 | 0 | 12.7 | 9.2 |
-| wakeful | 10 | 118 | 3 | 0 | 17.1 | 0 |
-| careless | 8: two were taken alive after a boar | 136 | 42 | 3.1 | 9.0 | 8.0 |
+| careful | 10 | 110 | 9 | 0.1 | 11.4 | 9.8 |
+| wakeful | 10 | 99 | 1 | 0 | 15.8 | 0 |
+| careless | 9: one was taken alive after a boar | 146 | 55 | 4.0 | 9.2 | 7.9 |
 
-Both were measured after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111).
+**The gear of #28 changed little for the bot**, measured on the same seeds just before it, after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111): over three days 6, 6 and 25 health lost to blows (careful, wakeful, careless), over ten days 107, 118 and 136, and 10, 10 and 8 lived.
+The reason is that it hardly gets to wear anything. It does not hunt, so in ten days no careful or wakeful one had the hides for even a waterskin; 4 of the 10 careless ones, who fight more animals, sewed one.
+Given 14 hides at the start, six careful ones (seeds 31 to 36) sewed the waterskin and the vest, five also the satchel and the coat. All lived, and they lost 51 health to blows in ten days, where the same six lost 111 without the hides. **Vest and coat together are strong for whoever hunts**; whether too strong is for the balance (#40).
 
 The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
-The careless one stays out of caves. The careful one is hit in 5 of the 20 games, up to three times. In one of them (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
+The careless one stays out of caves. All that the careful one loses to blows in the first table it loses in there: one blow each in 3 of the 20 games. In one game (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
 Before #24 (raids and weather as now) the careful and the wakeful one lost 0 and 1 health to blows in three days, and 4 and 3 in ten. With the machete they put down more of the Kept than before (2.9 and 6.0 in ten days instead of 1.2 and 1.4)
 and take more blows from them. Whether the machete makes nights too bloody or too easy for people is for the balance (#40).
 
-**In ten days the wakeful one goes through all four caves in every game, and the careful one in 8 of 10** (#25). That is why they lose and put down so much more than before: it was 11 and 13 health and 2.9 and 6.0 of the Kept. The careless one stays outside. Before, 8 of 10 lived, as now.
-One of the other two had no time for the Choir (seed 38). In the other one (seed 35) a boar lives 5 m from the mouth of the Sump, and the careful bot keeps away from boars, so it turned back every time. That is its style and not a closed way: people can fight the boar, or walk past it. See whether a boar at the mouth of a cave is a nuisance (#40).
+**In ten days the careful and the wakeful one go through all four caves in nearly every game** (#25). Just before #28 the wakeful one did in all ten, the careful one in 8 of 10; since then they went into a cave four times or more in 9 and in 10 of ten games. That is why they lose and put down so much more than before: it was 11 and 13 health and 2.9 and 6.0 of the Kept. The careless one stays outside. In the runs since the weather 7 to 9 of its ten lived; differences that small say nothing.
+One of the two that did not had no time for the Choir (seed 38). In the other one (seed 35) a boar lives 5 m from the mouth of the Sump, and the careful bot keeps away from boars, so it turned back every time. That is its style and not a closed way: people can fight the boar, or walk past it. See whether a boar at the mouth of a cave is a nuisance (#40).
 In three whole games of 25 days that were run by hand (seeds 1 to 3) the machete was found on day 3, the steel pick on day 6 or 7, the filter mask on day 7 or 8, and the last room of the Choir reached on day 8 or 9, with 12 or 13 of the 15 clues. All three lived. **Section 13 of the design expects days 3 to 4, 9 to 12, 17 to 22 and 25 or later.**
 The bot goes as soon as it has the key and knows the mouth, and never stops to wonder. How long people take is a question below; the balance is #40.
 From the mouth, on the day of section 13 and with the gear of that time, 24 seeds each: Tidewell 45 to 63 s, Rootcellar 83 to 140 s, Sump 125 to 168 s, Choir 132 to 208 s. Nobody was taken, and the least health on the way was 28, in the Choir. `tests/sim/bot-caves.test.ts` plays five seeds of each, and three games through all four in order.
@@ -129,7 +134,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
   The careless one is charged about once in two days, and more than half of the charges hit it. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
-- It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
+- It does not hunt. It takes the meat and the hide of what stands in its way, and sews a waterskin, a vest, a satchel and a coat out of that, in this order, once it has enough (#28). How seldom that is, see above. That it does not go looking for deer belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
 - By the second evening tools and supplies take 11 of the 14 places in its bag, which leaves little room for the parts of a bow. In that trial one of two bots
@@ -142,7 +147,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
-3. **Milestone 4 (Island):** what gear and the remaining items do (#28) is being built. Then its playtest (#47).
+3. **Milestone 4 (Island):** its playtest (#47), once #28 is merged.
 4. **Milestone 5:** final death and new survivors (#29) are being built, beside #28. After that the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
@@ -163,6 +168,13 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The decoy: did you find out how to put it on the quick button, and that it matters whether you stand or walk when you throw it? Did it ever help you, and did you see why? Did you try it in a cave?
+- "They go and look" and "They are not fooled": did these words come at the right moment, or were they in the way? Is it clear that each of them falls for it only once?
+- Is a decoy worth two scrap and a rope to you, or do they lie in the bag? Is twenty seconds long enough to do something with it?
+- A decoy stops at the first wall, your own too. Did you ever want to throw one out over your walls at night?
+- What you wear shows on the figure. Can you tell the pieces apart on your phone, and do you still find yourself at once? Is it too much with everything on?
+- Coat, vest, satchel and waterskin: which did you make first, and did you notice what it did? Is hide hard to come by?
+- The bow: was the number of arrows on the button enough, or did you run out by surprise? Did you go and pick them up again?
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?

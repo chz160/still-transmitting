@@ -123,6 +123,12 @@ bot ───────────────┘                            
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
+- **What things do** (`systems/gear.ts`, numbers in `data/gear.ts`): `gives(player, item)` is what a meal, drink or medicine is worth to this player, with a waterskin counted. The sim, the bag page and the bot all ask it, never `ITEMS[…].use` when it is
+  about an amount. `softened` is what a padded vest leaves of a blow. The coat is in `needs.ts` and `weather.ts`, the satchel in `pack.ts`, the lantern in `light.ts`, the mask in `hazards.ts`.
+  **`tests/sim/gear.test.ts` goes over all ids:** each must be good for something (used up by a recipe or a piece, eaten, a tool, ammunition, or found in play to change the game), and each has a test for what its text promises. Whoever adds an item adds its promise there.
+- **The decoy** (`systems/decoy.ts`): `state.decoys` has those that fly or rattle. Each beat is the event `rattle`, which `noise.ts` turns into a noise, so the Hollow need nothing of their own but the blow (`beatDecoy`). Those who see have the mode `lured`, entered only through `fallsFor`,
+  and `k.wise` says that one has fallen for it. A guard does not take the rattle for a noise like any other (`hearFrom` with a kind to leave out), or it would go there without `fallsFor`. What the player is told are the events `fooled` and `unmoved`: `isAfter` knows who is on their way,
+  the blind included, who are never `lured`; `told` keeps it to once for each tin. `stepDecoys` runs before the Kept. Whatever skips time calls `runDown`.
 - **Animals** (`systems/animals.ts`, numbers in `data/animals.ts`) are plain records in `state.animals`, and those that are to come back wait in `state.gone`. Only
   those within 38 m of the player do anything. They need no routes, because nobody has to get anywhere, only away: `pickWay` tries sixteen directions. Their modes have the names
   of the Kept's where they mean the same (`strike`, `recover`, `down`), so aiming, the lit buttons and the health bar work for a `Foe` (`systems/foes.ts`), whichever it is. `incoming`
@@ -131,6 +137,10 @@ bot ───────────────┘                            
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
   Hollows ask `hearFrom`; attention takes the place of the last loud one from the same list.
+- **What is worn** (`render/models/worn.ts`) knows nothing of the person: `wornGeometry(items, masked)` makes blocks around a trunk of 8 by 5 and hangs each on one of the seven bones that every two-legged figure has (`B` in `people.ts`). `dress(body, worn)`
+  puts them and any body with these bones into one new geometry, so the figure stays one mesh, one shadow and one draw call. `PlayerView.wear` (`render/actors.ts`) does that only when the bag changes what shows, and gives the old geometry back. Another look is another `body`, and nothing else.
+  A new piece needs an entry in `SHOWN` and a function there. The orange must stay in sight: the coat ends below the life vest, and what covers it from the side has orange cloth of its own. The lantern hangs from a stick, because at the hand the body hid it from the other side. `tests/e2e/gear.spec.ts` counts the pixels of each, alone and under all others, from four sides, by day, at night and in a cave.
+  Decoys on the ground are drawn by `render/decoys.ts`: tins, their shadows and their rings, one draw call each however many there are.
 - **Weather** (`systems/weather.ts`, numbers in `data/weather.ts`): `state.weather` has what there is now, the ticks at which it began and ends, what comes next once that is decided, and the number of the spell.
   Each spell has dice of its own, by the seed and that number, so weather never shifts anything that `sim.rng` decides. `stepWeather` comes first in a step and goes by the clock, over as many spells as have passed: it is right after sleep, after
   `skipTime` and after a load. `until: null` means that it stays, as in `peaceful` games and on the test map. Rules ask `raining`, `inTheRain`, `rainedOn` (chilled, too), `carries` (noise) and `sim.clearFor`; pictures and sounds ask `strength` and `comingUp`.
@@ -138,7 +148,7 @@ bot ───────────────┘                            
   Whatever fills at a rate that depends on the weather must be brought up to date before it changes, as `fillCollectors` does. In preview builds `__game.setWeather(what, soon?)` sets it for good, or only announces it.
 - **Attention** (`systems/attention.ts`, every number in `data/attention.ts`): `state.attention` has the hidden value and the stage. `stepAttention` comes after the
   noises: `gainOf` says what an event adds, `fade` what time does, and `turnStage` decides the stage at dusk and dawn (`turnOf` counts these). Behaviour asks for
-  `stage` and never for `value`. A new way to raise it is a case in `gainOf`, one to lower it (the decoy of #28, `ATTENTION.decoy`) a term in `fade`. The value may only be shown in the
+  `stage` and never for `value`. A new way to raise it is a case in `gainOf`, one to lower it (a decoy that rattles, `ATTENTION.decoy`) a term in `fade`. The value may only be shown in the
   performance readout of preview builds.
   - `sim.home` (`systems/home.ts`) is the base, worked out from the structures whenever they change. Ask through `homeNear` or `homeHere`.
   - `systems/islandVisits.ts` brings who the stage sends. `giveErrand` (`systems/keptErrands.ts`) sends a group round the base (`scout`) or to its walls (`probe`):
