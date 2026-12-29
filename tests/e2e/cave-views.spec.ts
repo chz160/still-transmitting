@@ -3,13 +3,13 @@ import { fromEveryPlace } from '../helpers/cave-views.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { CAVE_IDS, goInto } from '../helpers/underground.ts';
 
-/** Every cave from all four sides: whether the camera shows who is there and what is to be found, and what the pictures cost. The places in the Choir are in choir-views.spec.ts. */
+/** Every cave from all four sides: whether the camera shows who is there and what is to be found, and what the pictures cost. The places in the Rootcellar and the Choir are in files of their own (`fromEveryPlace` says why). */
 
 declare const window: Window & TestWindow;
 test.use(ON_ISLAND);
 test.setTimeout(240_000);
 
-fromEveryPlace(CAVE_IDS.filter((id) => id !== 'choir'));
+fromEveryPlace(['tidewell', 'sump']);
 
 /** Pixels of a thing that have to be in this small picture. The lantern, which is the smallest, has about 100 where nothing covers it. */
 const SEEN = 16;
