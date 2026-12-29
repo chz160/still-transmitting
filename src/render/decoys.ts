@@ -41,7 +41,7 @@ class Rings {
     for (let r = 0; r < this.room; r++) {
       for (let i = 0; i < RING.parts; i++) {
         const [a, b] = [i, (i + 1) % RING.parts].map((k) => (r * RING.parts + k) * 2) as [number, number];
-        index.push(a, b, a + 1, b, b + 1, a + 1);
+        index.push(a, a + 1, b, b, a + 1, b + 1);
       }
     }
     const g = new BufferGeometry();

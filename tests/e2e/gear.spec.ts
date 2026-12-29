@@ -181,6 +181,44 @@ test('a decoy is thrown with the quick button, flies, rattles where everybody ca
   expect(seen.toasts).toContain('They go and look');
 });
 
+test('a decoy and the ring around it are to be seen in the picture, also with less flashing', async ({ page }) => {
+  await stage(page, 740, 360);
+  for (const lessFlash of [false, true]) {
+    const seen = await page.evaluate(([lessFlash, rattles]) => {
+      window.__settings.set({ lessFlash });
+      const { sim, engine } = window.__stage.fresh();
+      window.__stage.draw(true);
+      const p = sim.state.player;
+      sim.state.tick = 100 * 30;
+      window.__frames(2, 200);
+      const { material } = (engine as unknown as { decoys: { rings: { mesh: { material: { visible: boolean } } } } }).decoys.rings.mesh;
+      const { domElement: canvas } = (engine as unknown as { renderer: { domElement: HTMLCanvasElement } }).renderer;
+      const c = new OffscreenCanvas(innerWidth, innerHeight).getContext('2d', { willReadFrequently: true })!;
+      const look = (decoy: boolean, ring: boolean) => {
+        sim.state.decoys = decoy ? [{ id: 1, area: sim.area.id, x: p.x + 2, y: p.y, from: { x: p.x, y: p.y }, air: 0, left: rattles - 3.3, blows: 3 }] : [];
+        material.visible = ring;
+        engine.render(1, 0, null);
+        c.drawImage(canvas, 0, 0, innerWidth, innerHeight);
+        return c.getImageData(0, 0, innerWidth, innerHeight).data;
+      };
+      const apart = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+        let n = 0;
+        for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k]! - b[k]!) + Math.abs(a[k + 1]! - b[k + 1]!) + Math.abs(a[k + 2]! - b[k + 2]!) > 30) n++;
+        return n;
+      };
+      look(true, true);
+      const [all, again, tin, none] = [look(true, true), look(true, true), look(true, false), look(false, false)];
+      material.visible = true;
+      window.__stage.draw(false);
+      return { still: apart(all, again), ring: apart(all, tin), tin: apart(tin, none) };
+    }, [lessFlash, DECOY.rattles] as const);
+    console.log(JSON.stringify(seen));
+    strict(seen.still).toBe(0);
+    strict(seen.ring, `ring, ${lessFlash ? 'less' : 'usual'} flashing`).toBeGreaterThan(200);
+    strict(seen.tin).toBeGreaterThan(150);
+  }
+});
+
 test('the bow says how many arrows are left, on either side, and when the last one is gone', async ({ page }) => {
   await stage(page, 740, 360);
   for (const left of [false, true]) {
