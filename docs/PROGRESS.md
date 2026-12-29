@@ -80,11 +80,11 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
-| careful | 10 | 2 | 0 | 1.3 | 9.0 |
-| wakeful | 10 | 4 | 0 | 1.7 | 0 |
-| careless | 8, two were taken alive | 111 | 3.0 | 7.4 | 9.3 |
+| careful | 10 | 4 | 0 | 1.0 | 9.7 |
+| wakeful | 10 | 9 | 0 | 2.4 | 0 |
+| careless | 9, one was taken alive | 121 | 2.3 | 8.8 | 8.8 |
 
-One was taken after a boar and one after the Kept. Both got out of the cave with their pack and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
+The Kept took that one (seed 34). It got out of the cave and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
