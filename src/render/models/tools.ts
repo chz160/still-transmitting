@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three';
-import type { ItemId } from '../../data/items.ts';
+import { ITEM_IDS, type ItemId } from '../../data/items.ts';
 import { emptyMesh, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
 
 const WOOD = 0x8a6a45;
@@ -70,7 +70,8 @@ export function dropGeometry(item: ItemId): BufferGeometry {
     }
     return found.get(item)!;
   }
-  let g = cache.get(item);
+  // A tool looks like itself, whether it was in the hand first or on the ground.
+  let g = toolGeometry(item) ?? found.get(item);
   if (g) return g;
   const v = new Vox(9, 6, 9);
   switch (item) {
@@ -100,6 +101,13 @@ export function dropGeometry(item: ItemId): BufferGeometry {
       v.box(2, 0, 2, 5, 4, 5, 0xc2a878).box(2, 4, 2, 5, 1, 5, 0xd6bf90).box(4, 0, 2, 1, 5, 5, 0xd8693f);
   }
   g = toGeometry(meshVox(emptyMesh(), v, { size: 0.065, origin: [4.5, 0, 4.5] }));
-  cache.set(item, g);
+  found.set(item, g);
   return g;
 }
+
+/** Makes each of them, one at a time. What is a tool and also a find has a model for each. */
+export const allItemModels: readonly (() => void)[] = [
+  ...ITEM_IDS.map((item) => () => void (toolGeometry(item) ?? dropGeometry(item))),
+  ...(Object.keys(FINDS) as ItemId[]).filter(make).map((item) => () => void dropGeometry(item)),
+  () => void lanternGeometry(),
+];

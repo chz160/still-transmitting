@@ -1,11 +1,15 @@
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import type { DecorKind } from '../data/caves.ts';
 import { BREATH, type HazardId } from '../data/hazards.ts';
+import type { CaveId } from '../data/places.ts';
 import type { Sim } from '../sim/sim.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { G, SEA, type Area } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
+import { once } from './models/once.ts';
 import { cloudGeometry, DECOR_MODELS, HAZARD_MODELS, HAZARD_VARIANTS, WALL_MODELS } from './models/underground.ts';
 import { patch } from './lighting.ts';
+import { block } from './prepare.ts';
 
 const UP = new Vector3(0, 1, 0);
 const m = new Matrix4();
@@ -22,6 +26,31 @@ export function swollen(t: number): number {
   if (t < BREATH.swell) return (t / BREATH.swell) ** 1.6;
   return Math.max(0, 1 - (t - BREATH.swell) / 0.35);
 }
+
+const hazard = (id: HazardId, k: number) => once(`${id} ${k}`, () => HAZARD_MODELS[id](k * 17 + 3));
+const decoration = (kind: DecorKind) => once(kind, DECOR_MODELS[kind]);
+const wallside = (id: CaveId) => WALL_MODELS[id] && once(`wall ${id}`, WALL_MODELS[id].make);
+const cloud = () => once('cloud', cloudGeometry);
+
+/** Makes each model that this map asks for, one at a time. */
+export function cavernModels({ cave }: Area): (() => void)[] {
+  if (!cave) return [];
+  const { id } = cave.hazard ?? {};
+  return [
+    ...(id ? Array.from({ length: HAZARD_VARIANTS }, (_, k) => () => void hazard(id, k)) : []),
+    ...(id === 'pores' ? [() => void cloud()] : []),
+    ...[...new Set(cave.decor.map((d) => d.kind))].map((kind) => () => void decoration(kind)),
+    ...(WALL_MODELS[cave.id] ? [() => void wallside(cave.id)] : []),
+  ];
+}
+
+/** The same for all caves. */
+export const allCavernModels: readonly (() => void)[] = [
+  ...(Object.keys(HAZARD_MODELS) as HazardId[]).flatMap((id) => Array.from({ length: HAZARD_VARIANTS }, (_, k) => () => void hazard(id, k))),
+  () => void cloud(),
+  ...(Object.keys(DECOR_MODELS) as DecorKind[]).map((kind) => () => void decoration(kind)),
+  ...(Object.keys(WALL_MODELS) as CaveId[]).map((id) => () => void wallside(id)),
+];
 
 /** Many of one model. Only those near the player are drawn. */
 class Patch {
@@ -53,7 +82,9 @@ export class CavernsView {
   /** The pores, which stand up when the root swells, and what comes out of them. */
   private pores: InstancedMesh[] = [];
   private clouds: InstancedMesh | null = null;
-  private cloudMat = patch(new MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+  private cloudMat = patch(new MeshLambertMaterial({ name: 'cloud', vertexColors: true, transparent: true, depthWrite: false }));
+  /** The clouds are only made in the cave that has them. This is an example for their program. */
+  readonly look = new InstancedMesh(block(), this.cloudMat, 1);
   private x = NaN;
   private z = NaN;
 
@@ -66,7 +97,6 @@ export class CavernsView {
     return p.mesh;
   }
 
-  /** `swell` is how full of light the root is, for the lamps. */
   update(sim: Sim): void {
     if (sim.area !== this.area) this.build(sim.area);
     if (!this.patches.length) return;
@@ -102,12 +132,12 @@ export class CavernsView {
     this.pores = [];
     this.clouds = null;
     if (!a.cave) return;
-    const { hazard, decor, id } = a.cave;
+    const { hazard: ground, decor, id } = a.cave;
     const floor = SEA / 2;
-    if (hazard) this.lay(hazard.id, hazard.at);
-    for (const kind of new Set(decor.map((d) => d.kind))) this.add(once(kind, DECOR_MODELS[kind]), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);
-    const wall = WALL_MODELS[id];
-    if (wall) this.add(once(`wall ${id}`, wall.make), this.walls(a, wall.share));
+    if (ground) this.lay(ground.id, ground.at);
+    for (const kind of new Set(decor.map((d) => d.kind))) this.add(decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);
+    const wall = wallside(id);
+    if (wall) this.add(wall, this.walls(a, WALL_MODELS[id]!.share));
   }
 
   private lay(id: HazardId, tiles: readonly { x: number; y: number }[]): void {
@@ -117,10 +147,10 @@ export class CavernsView {
     for (let k = 0; k < HAZARD_VARIANTS; k++) {
       const some = shown.filter(({ x, y }) => Math.floor(hash2(x, y, 6) * HAZARD_VARIANTS) === k);
       if (!some.length) continue;
-      const mesh = this.add(once(`${id} ${k}`, () => HAZARD_MODELS[id](k * 17 + 3)), some.map(({ x, y }) => ({ x, y: floor, z: y, quarters: Math.floor(hash2(x, y, 8) * 4) })));
+      const mesh = this.add(hazard(id, k), some.map(({ x, y }) => ({ x, y: floor, z: y, quarters: Math.floor(hash2(x, y, 8) * 4) })));
       if (id === 'pores') this.pores.push(mesh);
     }
-    if (id === 'pores') this.clouds = this.add(once('cloud', cloudGeometry), tiles.map(({ x, y }) => ({ x, y: floor, z: y, quarters: Math.floor(hash2(x, y, 9) * 4) })), this.cloudMat);
+    if (id === 'pores') this.clouds = this.add(cloud(), tiles.map(({ x, y }) => ({ x, y: floor, z: y, quarters: Math.floor(hash2(x, y, 9) * 4) })), this.cloudMat);
   }
 
   /** Every place at the foot of a wall. Where something else stands, or in a gap, there is nothing. */
@@ -140,7 +170,4 @@ export class CavernsView {
     return out;
   }
 }
-
-const made = new Map<string, BufferGeometry>();
-const once = (name: string, make: () => BufferGeometry) => made.get(name) ?? made.set(name, make()).get(name)!;
 

@@ -3,10 +3,11 @@ import { NODES, type Harvest, type NodeKind } from '../data/nodes.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, heightAt, type Area, type MapNode } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
-import type { Standing } from './cover.ts';
+import { outlineOf, type Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
 import { brokenDoorGeometry } from './models/caves.ts';
+import { once } from './models/once.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
 import { BARRIER_REMAINS } from './models/underground.ts';
 import { CHUNK } from './terrain.ts';
@@ -84,10 +85,19 @@ const BARE: ReadonlySet<NodeKind> = new Set(['deadTree', 'reeds']);
 /** What stays on the ground afterwards. Everything else is carried off whole. */
 const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry, force: brokenDoorGeometry };
 const remainsOf = (kind: NodeKind) => BARRIER_REMAINS[kind] ?? REMAINS[NODES[kind].harvest];
+/** What is left of a barrier fits its gap. Of the rest, all that are cut or opened the same way leave the same. One that is carried off whole is given a stump, which is never drawn. */
+const goneKey = (kind: NodeKind) => `gone ${BARRIER_REMAINS[kind] ? kind : remainsOf(kind) ? NODES[kind].harvest : 'chop'}`;
+const remains = (kind: NodeKind) => once(goneKey(kind), remainsOf(kind) ?? stumpGeometry);
+const tuftOn = (ground: number) => once(`tuft${ground}`, () => tuftGeometry(TUFTS[ground]!));
+/** Makes each model of what is left when something has gone, and of the grass, one at a time. */
+export const leftovers: readonly (() => void)[] = [
+  ...new Map((Object.keys(NODES) as NodeKind[]).filter(remainsOf).map((kind) => [goneKey(kind), () => void outlineOf(remains(kind))])).values(),
+  ...Object.keys(TUFTS).map((ground) => () => void tuftOn(Number(ground))),
+];
 
 const variantOf = (n: MapNode) => Math.floor(n.vary * 997) % VARIANTS;
 /** The name of the batch that draws a node, or what it left behind. */
-const keyOf = (n: MapNode, standing: boolean) => (standing ? `${n.kind}${variantOf(n)}` : `gone ${NODES[n.kind].harvest}`);
+const keyOf = (n: MapNode, standing: boolean) => (standing ? `${n.kind}${variantOf(n)}` : goneKey(n.kind));
 
 /** The chunks around a point, from the first to the last in x, and then in y. */
 const around = (x: number, y: number, radius: number) =>
@@ -308,11 +318,11 @@ export class PropsView {
   /** What draws a node: itself, or what it left behind. */
   private batchOf(n: MapNode, standing: boolean): Batch {
     const key = keyOf(n, standing);
-    return standing ? this.batch(key, () => propGeometry(n.kind, variantOf(n)), !SHADOWLESS.has(n.kind)) : this.batch(key, REMAINS[NODES[n.kind].harvest] ?? stumpGeometry, true);
+    return standing ? this.batch(key, () => propGeometry(n.kind, variantOf(n)), !SHADOWLESS.has(n.kind)) : this.batch(key, () => remains(n.kind), true);
   }
 
   private tuft(ground: number): Batch {
-    return this.batch(`tuft${ground}`, () => tuftGeometry(TUFTS[ground]!), false);
+    return this.batch(`tuft${ground}`, () => tuftOn(ground), false);
   }
 
   private measure(it: Item): void {

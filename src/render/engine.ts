@@ -7,6 +7,7 @@ import { GLIMPSE, SWAY } from '../data/cues.ts';
 import { BREATH } from '../data/hazards.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { PLACES } from '../data/places.ts';
+import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
 import type { Target } from '../sim/systems/context.ts';
@@ -15,8 +16,9 @@ import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, 
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
+import { skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { Animal, Player, SimEvent } from '../sim/types.ts';
+import type { Animal, AreaId, Player, SimEvent } from '../sim/types.ts';
 import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
@@ -25,8 +27,8 @@ import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
-import { CavernsView, swollen } from './caverns.ts';
-import { FittingsView } from './fittings.ts';
+import { cavernModels, CavernsView, swollen } from './caverns.ts';
+import { fittingModels, FittingsView, lostPack } from './fittings.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
@@ -37,7 +39,8 @@ import { animalGeometry } from './models/animals.ts';
 import { outfitOf } from './models/people.ts';
 import { ModelQueue } from './models/queue.ts';
 import { splinters } from './models/structures.ts';
-import { dropGeometry, toolGeometry } from './models/tools.ts';
+import { dropGeometry, lanternGeometry, toolGeometry } from './models/tools.ts';
+import { maskGeometry } from './models/underground.ts';
 import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
@@ -116,9 +119,13 @@ export class Engine {
   onLost: () => void = () => {};
   /** There is a picture again. */
   onBack: () => void = () => {};
+  /** The browser has let the game draw at some time, so whatever is lost may come back by itself. */
+  had = false;
   /** There is a picture. After a loss there is none until the next one is drawn. */
   drawn = false;
   private returning = false;
+  /** The next picture shows more than a quiet coast, so it waits for all programs and not only for those of the title. */
+  private busy = false;
   /** The world is ready for the first picture, but its programs are not. */
   private laid = false;
   /** A felled tree has just hit the ground in the picture, so its thud can come at the same moment. */
@@ -204,6 +211,7 @@ export class Engine {
       this.lost = true;
     }
     if (this.lost) return;
+    this.had = true;
     this.fit();
     this.programs.restart(this.level.shadow > 0);
   }
@@ -228,7 +236,7 @@ export class Engine {
       new Mesh(b, this.mat), new Mesh(b, this.plain),
     ];
     // What lies on the ground, the Kept and the animals. One that lights up has a material of its own but the same program.
-    const later = [...all.filter((o) => !seen.has(o)), new InstancedMesh(b, this.plain, 1), new SkinnedMesh(b, this.figures), new Mesh(arrowShape, arrowMaterial)];
+    const later = [...all.filter((o) => !seen.has(o)), new InstancedMesh(b, this.plain, 1), new SkinnedMesh(b, this.figures), new Mesh(arrowShape, arrowMaterial), this.caverns.look, this.glints.look];
     return { first, later };
   }
 
@@ -349,6 +357,8 @@ export class Engine {
   }
 
   setSim(sim: Sim): void {
+    // The first one is what stands behind the title, which should have its picture early.
+    const known = this.sim !== null;
     this.sim = sim;
     for (const list of [this.kept, this.animals]) {
       for (const v of list.values()) v.dispose();
@@ -371,6 +381,16 @@ export class Engine {
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
     this.models.first(this.wanted(sim));
+    // To build one in the middle of that picture would hold up the page.
+    this.busy = known && !this.programs.ready && this.crowded(sim);
+    if (this.busy) this.programs.hurry();
+  }
+
+  /** Whether there is something about that has a program of its own (`looks`, those for later). */
+  private crowded(sim: Sim): boolean {
+    const { area, state: { player: p, kept, animals, drops, arrows, traces } } = sim;
+    const here = (o: { area: AreaId }) => o.area === area.id;
+    return Boolean(area.cave) || skyOver(sim) === 'rain' || animals.some((an) => onStage(an, p)) || [kept, arrows, traces, drops.filter((d) => ITEMS[d.item].required)].some((list) => list.some(here));
   }
 
   /**
@@ -378,18 +398,23 @@ export class Engine {
    * by whoever needs it, in the middle of that picture.
    */
   private wanted(sim: Sim): (() => void)[] {
-    const { area, state: { player: p, kept, animals, drops } } = sim;
+    const { area, state: { player: p, kept, animals, drops, packs } } = sim;
     const { view } = this.level;
     return [
       ...this.terrain.pieces(area, p.x, p.y, view),
       ...this.props.models(sim, area, p.x, p.y, view),
       ...this.landmarks.models(area, p.x, p.y, view),
       ...this.structures.models(sim),
+      ...cavernModels(area),
+      ...fittingModels(area),
       ...this.traces.models(sim),
       ...kept.filter((k) => k.area === p.area).map((k) => () => void keptGeometry(outfitOf(k.type, k.id))),
       ...animals.filter((an) => onStage(an, p)).map((an) => () => void animalGeometry(an.kind, an.id)),
       ...drops.filter((d) => d.area === area.id).map((d) => () => void dropGeometry(d.item)),
       () => p.weapon && void toolGeometry(p.weapon),
+      ...(packs.some((k) => k.area === area.id) ? [() => void lostPack()] : []),
+      ...(ownLight(p) === 'lantern' ? [() => void lanternGeometry()] : []),
+      ...(sim.masked ? [() => void maskGeometry()] : []),
     ];
   }
 
@@ -652,7 +677,8 @@ export class Engine {
     if (!sim || this.lost) return;
     if (this.unfit) this.fit();
     // The world is laid out once, while the browser builds the programs for its first picture.
-    if (!this.programs.drawable && (this.laid || !this.programs.waiting)) return;
+    const able = this.busy ? this.programs.ready : this.programs.drawable;
+    if (!able && (this.laid || !this.programs.waiting)) return;
     this.time += dt;
     const p = sim.state.player;
     const a = sim.area;
@@ -724,7 +750,7 @@ export class Engine {
     this.light(at, dt);
 
     this.renderer.info.reset();
-    this.laid = !this.programs.drawable;
+    this.laid = !able;
     if (this.laid) return;
     this.renderer.render(this.scene, this.camera);
     this.drawn = true;

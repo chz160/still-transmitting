@@ -1,16 +1,26 @@
 import { MeshBasicMaterial } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { ANIMAL_KINDS } from '../../src/data/animals.ts';
+import { CAVES } from '../../src/data/caves.ts';
 import { KEPT, type KeptType } from '../../src/data/enemies.ts';
+import { ITEM_IDS } from '../../src/data/items.ts';
+import type { CaveId } from '../../src/data/places.ts';
 import { STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
 import { KeptView } from '../../src/render/actors.ts';
+import { CavernsView } from '../../src/render/caverns.ts';
+import { FittingsView } from '../../src/render/fittings.ts';
 import { landmarkGeometry } from '../../src/render/models/landmarks.ts';
 import { animalGeometry } from '../../src/render/models/animals.ts';
 import { ModelQueue } from '../../src/render/models/queue.ts';
+import { dropGeometry, lanternGeometry, toolGeometry } from '../../src/render/models/tools.ts';
+import { traceGeometry } from '../../src/render/models/traces.ts';
+import { maskGeometry } from '../../src/render/models/underground.ts';
+import { PropsView } from '../../src/render/props.ts';
 import { StructuresView } from '../../src/render/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { materials } from '../../src/sim/systems/build.ts';
 import { gateOpen } from '../../src/sim/systems/structures.ts';
+import { getArea } from '../../src/sim/world/world.ts';
 import { bare, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
 
 // Every model is made out of blocks in there, so counting the calls tells whether one has been made.
@@ -23,6 +33,7 @@ vi.mock('../../src/render/voxel.ts', async (original) => {
 const { x: X, y: Y } = FIELD;
 const VIEW = { x: X, y: 0, z: Y, yaw: 0, halfW: 12, halfH: 6, leanX: 0, leanZ: 0 };
 const { area } = newGame({ seed: 1 });
+const CAVE_IDS = Object.keys(CAVES) as CaveId[];
 
 const queue = new ModelQueue();
 queue.enter(area);
@@ -43,7 +54,8 @@ function making(what: () => void): number {
 describe('once the queue is empty', () => {
   it('it has made a model or a few parts of one at each step, and none twice', () => {
     expect(steps.length).toBeGreaterThan(100);
-    expect(steps.filter((n) => n === 0)).toEqual([]);
+    // But for the maps of the caves, which come from the simulation.
+    expect(steps.filter((n) => n === 0).length).toBe(CAVE_IDS.length);
     // Another one finds everything done.
     expect(making(() => {
       const again = new ModelQueue();
@@ -59,6 +71,41 @@ describe('once the queue is empty', () => {
   it('nor an animal or a landmark', () => {
     for (const kind of ANIMAL_KINDS) for (let id = 0; id < 12; id++) expect(making(() => animalGeometry(kind, id)), `${kind} ${id}`).toBe(0);
     for (const { id } of area.places) expect(making(() => landmarkGeometry(id)), id).toBe(0);
+  });
+
+  it('nor anything that belongs to a cave, or a pack that was lost there', () => {
+    const sim = newGame({ seed: 1, peaceful: true });
+    const material = new MeshBasicMaterial();
+    const [caverns, fittings] = [new CavernsView(material), new FittingsView(material)];
+    for (const id of CAVE_IDS) {
+      const { x, y } = getArea(id).spawn;
+      Object.assign(sim.state.player, { area: id, x, y });
+      sim.state.packs = [{ id: 1, area: id, x, y, pack: [], weapon: null, quick: null }];
+      expect(making(() => {
+        caverns.update(sim);
+        fittings.update(sim);
+      }), id).toBe(0);
+      expect(fittings.shown, id).toBeGreaterThan(3);
+    }
+    expect(caverns.group.children.length).toBeGreaterThan(0);
+  });
+
+  it('nor what stays behind when something is felled, opened or broken, on any map', () => {
+    for (const map of [area, ...CAVE_IDS.map(getArea)]) {
+      const sim = newGame({ seed: 1, peaceful: true });
+      const { x, y } = map.spawn;
+      Object.assign(sim.state.player, { area: map.id, x, y });
+      const props = new PropsView(new MeshBasicMaterial());
+      const all = (what: string) => expect(making(() => props.refill(sim, map, map.w / 2, map.h / 2, map.w)), `${map.id}, ${what}`).toBe(0);
+      all('standing');
+      sim.state.nodes[map.id] = Object.fromEntries(map.nodes.map((n) => [n.tile, { back: 1e9 }]));
+      all('gone');
+    }
+  });
+
+  it('nor what is held, worn, dropped or left on the ground', () => {
+    for (const item of ITEM_IDS) expect(making(() => [toolGeometry(item), dropGeometry(item)]), item).toBe(0);
+    expect(making(() => [maskGeometry(), lanternGeometry(), ...(['print', 'flag', 'lid'] as const).map(traceGeometry)])).toBe(0);
   });
 
   it('nor a piece, unfinished, whole, damaged or open', () => {

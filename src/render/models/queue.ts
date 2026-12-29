@@ -1,17 +1,28 @@
 import type { BufferGeometry } from 'three';
+import type { TraceKind } from '../../data/attention.ts';
+import { CAVES } from '../../data/caves.ts';
 import { NODES, type NodeKind } from '../../data/nodes.ts';
+import type { CaveId } from '../../data/places.ts';
 import type { Area } from '../../sim/world/area.ts';
+import { getArea } from '../../sim/world/world.ts';
 import { keptGeometry } from '../actors.ts';
 import { outlineOf } from '../cover.ts';
+import { allCavernModels } from '../caverns.ts';
+import { allFittingModels } from '../fittings.ts';
+import { leftovers } from '../props.ts';
 import { LOOKS } from '../structures.ts';
 import { ANIMAL_LOOKS, animalGeometry } from './animals.ts';
 import { landmarkGeometry } from './landmarks.ts';
 import { KEPT_OUTFITS } from './people.ts';
 import { propGeometry, VARIANTS } from './props.ts';
 import { structureGeometry, type Look } from './structures.ts';
+import { allItemModels } from './tools.ts';
+import { traceGeometry } from './traces.ts';
+import { maskGeometry } from './underground.ts';
 
 /** `square` for what stands in quarter turns. */
 const withOutline = (g: BufferGeometry, square = false) => void outlineOf(g, square);
+const TRACES: readonly TraceKind[] = ['print', 'flag', 'lid'];
 const structure = (look: Look) => () => withOutline(structureGeometry(look), true);
 
 /**
@@ -27,6 +38,14 @@ export class ModelQueue {
     ...ANIMAL_LOOKS.map(([kind, id]) => () => void animalGeometry(kind, id)),
     ...(Object.keys(NODES) as NodeKind[]).flatMap((kind) => Array.from({ length: VARIANTS }, (_, v) => () => withOutline(propGeometry(kind, v)))),
     ...LOOKS.map(structure),
+    ...allItemModels,
+    () => void maskGeometry(),
+    ...TRACES.map((kind) => () => void traceGeometry(kind)),
+    ...leftovers,
+    ...allCavernModels,
+    ...allFittingModels,
+    // The map of a cave, which the simulation would otherwise build in the middle of a tick when somebody goes in.
+    ...(Object.keys(CAVES) as CaveId[]).map((id) => () => void getArea(id)),
   ];
 
   get done(): boolean {
