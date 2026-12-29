@@ -396,7 +396,7 @@ An optional second copy of the game, reached from the pause page. `src/platform/
 `worker/backup.ts` the server. `backupCode.ts` (the code) and `backupBody.ts` (packing and sizes) in `src/platform` belong to both. The reasons are in `docs/DECISIONS.md`.
 
 **The code** is made on the phone: 23 random characters out of 31 without look-alikes (114 bits), and one that shows a typing mistake. It travels in the
-`authorization` header only. Never put it into an address, a log or a message.
+`authorization` header only. Never put it into an address, a log or a message. Cloudflare's logs hold every request with its headers and blank out this one by its name (`observability` in `wrangler.jsonc`).
 
 **`/api/backup`**, the code always as `Bearer`. Errors are `{ "error": word }` with one of the words that `Failure` in `src/platform/backup.ts` knows.
 
