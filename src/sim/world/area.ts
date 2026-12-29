@@ -22,7 +22,9 @@ export type Ground = (typeof G)[keyof typeof G];
 export const HAZARD_GROUND: Readonly<Record<HazardId, Ground>> = { roots: G.roots, chill: G.chill, pores: G.pores };
 
 /** Whether whoever stands there is in water. */
-export const isWater = (ground: number): boolean => ground === G.deep || ground === G.shallow || ground === G.chill;
+export const isWater = (ground: number): boolean => ground === G.deep || canWade(ground);
+/** Whether it is water that somebody can walk through. */
+export const canWade = (ground: number): boolean => ground === G.shallow || ground === G.chill;
 
 /** Height of the water surface, in half-metre steps. */
 export const SEA = 2;

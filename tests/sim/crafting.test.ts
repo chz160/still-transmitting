@@ -69,10 +69,8 @@ describe('where things come from', () => {
       const got = given.has(id) || RECIPE_IDS.some((r) => RECIPES[r].makes === id);
       expect(got !== !!AWAITED[id], `${id}: ${got ? 'has a source, so it must not be listed in AWAITED' : 'comes from nowhere'}`).toBe(true);
     }
-    // Grows shorter with each of these issues, never longer.
-    expect(Object.fromEntries(Object.entries(AWAITED).map(([id, a]) => [id, a.issue]))).toEqual({
-      steelPick: 25, filterMask: 25, modulator: 25,
-    });
+    // It grew shorter with each issue. Since #25 nothing is on it, and nothing should come back.
+    expect(AWAITED).toEqual({});
   });
 
   it('every one of the twenty recipes can be made by a player who starts with nothing, and gathers and hunts for it all', () => {

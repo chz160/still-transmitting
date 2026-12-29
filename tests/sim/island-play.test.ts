@@ -135,7 +135,9 @@ describe('regions and landmarks', () => {
       put(sim, p.mouth.x, p.mouth.y + 1);
       run(sim, 0.4);
       const t = pickTarget(sim);
-      expect(t, p.id).toMatchObject({ verb: 'enter', place: p.id });
+      // What fills a mouth has to be got out of the way first. Everything else is a way in.
+      if (p.id === 'rootcellar' || p.id === 'sump') expect(t, p.id).toMatchObject({ verb: p.id === 'sump' ? 'break' : 'cut', node: p.shut });
+      else expect(t, p.id).toMatchObject({ verb: 'enter', place: p.id });
       const says: SimEvent[] = [];
       for (let i = 0; i < 20; i++) {
         sim.step({ ...idleInput(), action: i === 0 });

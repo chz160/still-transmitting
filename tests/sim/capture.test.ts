@@ -117,7 +117,7 @@ describe('the first defeat', () => {
     expect(s.player.needs.warmth).toBe(71);
     // The pack is one heap, with every stack as it was.
     expect(s.packs).toEqual([{ id: s.packs[0]!.id, area: 'tidewell', ...cells.heap, pack: FULL_PACK, weapon: 'spear', quick: 'berries' }]);
-    expect(s.kept.filter((k) => k.area === 'tidewell').map((k) => [k.type, k.mode, k.post])).toEqual([...cells.guards, ...cells.posts].map((g) => ['hollow', 'listen', g]));
+    expect(s.kept.filter((k) => k.area === 'tidewell').map((k) => [k.type, k.mode, k.post])).toEqual([...cells.guards, ...cells.posts].map(({ x, y }) => ['hollow', 'listen', { x, y }]));
     expect(wrongWith(sim, true)).toBeNull();
     // Wounds close there. Nobody is stuck at 40.
     run(sim, 10);
