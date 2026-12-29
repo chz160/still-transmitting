@@ -7,6 +7,7 @@ import type { Kept, KeptMode, Structure } from '../types.ts';
 import { G, groundAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { homeHere, homeNear } from './attention.ts';
+import type { Home } from './home.ts';
 import { enter, flee, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { groupOf } from './keptGroup.ts';
 import { canHit, chase, dryCost, fearsLight, fireAt, follow, orbit, reachFrom, setOut, still, wayOut } from './keptMove.ts';
@@ -212,8 +213,8 @@ export const ERRAND_MODES: Record<Extract<KeptMode, 'scout' | 'probe'>, Mode> = 
 export const announce = (sim: Sim, k: Kept): void => sim.emit({ type: 'keptNear', id: k.id, x: k.x, y: k.y });
 
 /** Where one stands who tries the walls of a base in the night, if anybody could get there. For what the player did not see. */
-export function outside(sim: Sim, home: Point & { r: number }, tries = 40): Point | null {
-  const a = sim.area;
+export function outside(sim: Sim, home: Home, tries = 40): Point | null {
+  const a = sim.areaOf(home.area);
   for (let i = 0; i < tries; i++) {
     const ang = sim.rng.range(-Math.PI, Math.PI);
     const r = Math.max(SCOUT.least, home.r + sim.rng.range(SCOUT.outside[0], SCOUT.outside[1]));

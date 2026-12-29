@@ -6,6 +6,8 @@ export const NOISE = {
   treeFall: 24,
   rockBreak: 18,
   rummage: 3,
+  /** Rotten planks give way with a groan. Low, or a captive would wake the guards before they could do anything about them. */
+  force: 3.5,
   shoot: 4,
   /** A blow that lands, on either side. */
   fight: 10,

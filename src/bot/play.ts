@@ -7,6 +7,7 @@ import { TICK_RATE } from '../data/tuning.ts';
 import { newGame } from '../sim/newGame.ts';
 import { cloneState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
+import { isFinal } from '../sim/systems/capture.ts';
 import { dayNumber } from '../sim/systems/time.ts';
 import type { AreaId, Cause, Input } from '../sim/types.ts';
 import { Bot } from './bot.ts';
@@ -31,7 +32,11 @@ export interface PlayOptions {
 export interface Result {
   seed: number;
   style: StyleId;
+  /** Never went down. The first defeat is not the end of a game, but whoever keeps out of trouble has none. */
   survived: boolean;
+  /** Times that it was taken alive, and that it got out with its pack. */
+  captured: number;
+  escaped: number;
   /** Days lived, with a decimal. */
   days: number;
   cause: Cause | null;
@@ -66,7 +71,7 @@ export interface Result {
 
 /** Seconds in one place, while it wants to go somewhere or get something done, that count as a broken game or a broken bot. */
 const STUCK = 60;
-const BUSY: ReadonlySet<string> = new Set(['bag', 'loot', 'goals', 'explore']);
+const BUSY: ReadonlySet<string> = new Set(['escape', 'bag', 'loot', 'goals', 'explore']);
 /** The same for one that is busy and gets nothing done. That is longer than a night, in which somebody may keep it from its bed. And how long it minds what was. */
 const RUT = { limit: 300, minds: 900 };
 /** Seconds between two saves that are tried, and for how long the copy is compared. */
@@ -109,7 +114,7 @@ class Stood extends Wrong {}
 
 /** Books with nothing in them yet. */
 export const blank = (seed: number, style: StyleId): Result => ({
-  seed, style, survived: false, days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  seed, style, survived: false, captured: 0, escaped: 0, days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
 
@@ -147,6 +152,13 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
           out.asleep += (tick - was.tick) / TICK_RATE;
           if (e.by === 'dawn') out.nights++;
           log?.(`woke by ${e.by}, hp ${p.hp.toFixed(0)}, thirst ${p.needs.thirst.toFixed(0)}, hunger ${p.needs.hunger.toFixed(0)}, warmth ${p.needs.warmth.toFixed(0)}`);
+        } else if (e.type === 'captured') {
+          out.captured++;
+          out.cause = e.cause;
+          log?.(`taken alive (${e.cause})`);
+        } else if (e.type === 'entered') {
+          if (!sim.area.cave && !e.left) out.escaped++;
+          log?.(`went ${sim.area.cave ? 'into' : 'out of'} the cave`);
         } else if (e.type === 'keptSpot' || e.type === 'keptWindup') {
           if (tick - war > PEACE * TICK_RATE) out.fights++;
           war = tick;
@@ -184,7 +196,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         const lost = rut.step(sim, bot.mind.memory.seen, bot.doing.rest);
         if (lost > RUT.limit) throw new Stood(`stuck, with nothing new for ${RUT.limit} s, ${where(bot, sim)}`);
       }
-      if (p.defeated) break;
+      if (isFinal(sim)) break;
     }
   } catch (e) {
     out.broken = `${e instanceof Error ? e.message : String(e)} (tick ${sim.state.tick})`;
@@ -193,8 +205,8 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   }
   const { player: p } = sim.state;
   out.days = sim.seconds / TIME.day;
-  out.cause = p.cause;
-  out.survived = !p.defeated && !out.broken;
+  out.cause = p.cause ?? out.cause;
+  out.survived = !p.defeated && !p.captured && !out.broken;
   out.stuck = bot.mind.legs.stuck;
   out.snags = bot.mind.legs.snags;
   return out;

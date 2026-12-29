@@ -2,8 +2,8 @@ import { KEPT, VISIT_CROWD, VISIT_LULL, VISITORS_LEAVE, VISITS, type KeptType } 
 import { CALLER, DT, HOLLOW, KEPT_AI as AI, PACK, TICK_RATE } from '../../data/tuning.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Kept } from '../types.ts';
-import { G, groundAt } from '../world/area.ts';
+import type { AreaId, Kept } from '../types.ts';
+import { G, groundAt, type Area } from '../world/area.ts';
 import { circle } from './keptBrain.ts';
 import { bind, join } from './keptGroup.ts';
 import { fireAt, fits } from './keptMove.ts';
@@ -23,9 +23,15 @@ export function spawnKept(sim: Sim, type: KeptType, x: number, y: number): Kept 
   return k;
 }
 
+/** Clears a map of them. Whoever was there has gone somewhere else after a time in which the player did not see them. */
+export function sendOff(sim: Sim, area: AreaId): void {
+  const s = sim.state;
+  s.kept = s.kept.filter((k) => k.area !== area);
+  for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
+}
+
 /** Room for a body on a tile, on dry land, clear of anything built and out of any fire's light. In the middle, because that is where routes run. */
-export function room(sim: Sim, x: number, y: number, radius: number): Point | null {
-  const a = sim.area;
+export function room(sim: Sim, x: number, y: number, radius: number, a: Area = sim.area): Point | null {
   const at = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
   // At its edge, a cliff or trunk beside it may leave the body no room.
   return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && groundAt(a, at.x, at.y) !== G.shallow && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;

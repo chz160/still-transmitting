@@ -43,7 +43,9 @@ export class MapTab implements Tab {
   }
 
   private get known() {
-    return this.shell.sim.state.known;
+    const { area, state } = this.shell.sim;
+    // What is known is the island. A cave lies on another map, and there is none of it.
+    return area.cave ? { region: null, seen: '', found: [] } : state.known;
   }
 
   open(): void {

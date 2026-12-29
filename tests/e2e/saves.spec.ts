@@ -555,12 +555,12 @@ test('a new game needs a second word, and then takes the place of the old one', 
   await expect(page.getByText('Day 1, dawn').or(page.getByText('Day 1, daytime'))).toBeVisible();
 });
 
-test('a defeat cannot be undone by closing the game', async ({ page }) => {
+test('the last defeat cannot be undone by closing the game', async ({ page }) => {
   await start(page);
   await page.evaluate(() => {
     const { sim } = window.__game;
     sim.state.kept = [];
-    Object.assign(sim.state.player, { hp: 0.001 });
+    Object.assign(sim.state.player, { hp: 0.001, captured: true });
     sim.state.player.needs.thirst = 0;
   });
   await frames(page, 3);
@@ -576,8 +576,8 @@ test('a damaged game is not passed over in silence because the one before it had
   await page.evaluate(() => window.__game.pause());
   await expect.poll(async () => (await copies(page)).every(Boolean)).toBe(true);
   const [old, last] = ((await copies(page)) as Saved[]).sort((a, b) => a.n - b.n) as [Saved, Saved];
-  const ended = JSON.parse(old.text) as { player: { defeated: boolean } };
-  ended.player.defeated = true;
+  const ended = JSON.parse(old.text) as { player: { defeated: boolean; captured: boolean } };
+  Object.assign(ended.player, { defeated: true, captured: true });
   const over = { ...old, text: JSON.stringify(ended) };
   await plant(page, { 0: { ...over, sum: sumOf(over) }, 1: { ...last, sum: '0' } });
   await page.reload();
@@ -1033,6 +1033,14 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 336, 47, 
         });
         await expect(page.locator('.note')).toBeVisible();
       }])),
+      ...Object.fromEntries((['kept', 'boar', 'thirst', 'hunger', 'warmth'] as const).map((cause) => [`captured-${cause}`, () => page.evaluate((cause) => {
+        window.__game.saves.trouble = null;
+        window.__game.react([{ type: 'captured', cause }]);
+      }, cause)])),
+      'captured-trouble': () => page.evaluate(() => {
+        window.__game.saves.trouble = 'blocked';
+        window.__frames(1);
+      }),
       older: () => page.evaluate(() => (window.__game as unknown as Inside).offer(window.__game.sim.state, true)),
       newer: () => inside((game) => game.showNewer()),
       silent: () => inside((game) => game.showSilent()),

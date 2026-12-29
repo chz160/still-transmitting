@@ -1,7 +1,7 @@
 import { BY_DAY, BY_NIGHT, type Party } from '../../data/attention.ts';
 import { VISITORS_LEAVE } from '../../data/enemies.ts';
 import { TIME } from '../../data/light.ts';
-import { LEFT_BEHIND, NIGHT_CROWD, QUIET_START, REGIONS } from '../../data/regions.ts';
+import { LEFT_BEHIND, NIGHT_CROWD, QUIET_OUT, QUIET_START, REGIONS } from '../../data/regions.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept } from '../types.ts';
@@ -26,9 +26,9 @@ function isLost(sim: Sim, k: Kept): boolean {
  * watch as well. They always come to where the player is, so nobody has to be kept track of elsewhere.
  */
 export function stepIslandVisits(sim: Sim): void {
-  const { attention, groups, player: p, visits } = sim.state;
+  const { attention, groups, player: p, quiet, tick, visits } = sim.state;
   if (p.area !== 'island' || !visits) return;
-  if (sim.state.tick % TICK_RATE === 0) sim.state.kept = sim.state.kept.filter((k) => !isLost(sim, k));
+  if (tick % TICK_RATE === 0) sim.state.kept = sim.state.kept.filter((k) => !isLost(sim, k));
   const about = sim.state.kept.filter((k) => k.area === p.area && k.mode !== 'down').length;
   const { group, lull } = REGIONS[regionAt(sim.area, p.x, p.y)].kept;
   const come = ({ who, errand }: Party) => {
@@ -38,13 +38,18 @@ export function stepIslandVisits(sim: Sim): void {
   // Those who only watch come at any hour. The others keep to their plan for the night, and from dusk until then nobody is there: that is a sign too.
   const planned = attention.stage !== 'watch' && dayTime(sim) >= TIME.duskStarts;
   visits.lull = about || planned ? 0 : visits.lull + DT;
-  if (visits.lull >= lull && sim.seconds > QUIET_START) {
+  if (visits.lull >= lull && sim.seconds > QUIET_START && tick >= quiet) {
     come(BY_DAY[attention.stage] ?? { who: group });
     // Also if there was no place for them, so that the search is not repeated in every tick.
     visits.lull = 0;
   }
-  const passes = (at: number) => Math.round(dayTime(sim) * TICK_RATE) === at * TICK_RATE;
-  if (passes(VISITORS_LEAVE)) for (const g of Object.values(groups)) g.broken = true;
+  const clock = Math.round(dayTime(sim) * TICK_RATE);
+  // Whoever would come in the moments after the player has got out of a cave comes at the end of them.
+  const calm = clock + quiet - tick;
+  // The tick in which they get out is one of them.
+  const waits = (at: number) => at < calm && at >= calm - QUIET_OUT * TICK_RATE;
+  const passes = (at: number) => clock === (waits(at * TICK_RATE) ? calm : at * TICK_RATE);
+  if (clock === VISITORS_LEAVE * TICK_RATE) for (const g of Object.values(groups)) g.broken = true;
   if (phase(sim) === 'night') for (const v of BY_NIGHT[attention.stage]) if (passes(v.at) && about < NIGHT_CROWD) come(v);
   stepRaid(sim);
 }

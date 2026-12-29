@@ -188,7 +188,8 @@ test('a slow frame at the last blow does not skip the fall', async ({ page }) =>
   await duel(page);
   const modes = await page.evaluate(() => {
     const g = (window as any).__game;
-    g.sim.state.player.hp = 5;
+    // The second defeat. The first one has no such page (capture.spec.ts).
+    Object.assign(g.sim.state.player, { hp: 5, captured: true });
     g.pose('strike', 0.3, 1.4);
     g.run();
     // Frames that each take longer than the whole fall.
@@ -205,7 +206,7 @@ test('zero health shows the defeat page once, and trying again starts fresh', as
   await page.evaluate(() => {
     const g = (window as any).__game;
     g.first = g.sim;
-    g.sim.state.player.hp = 5;
+    Object.assign(g.sim.state.player, { hp: 5, captured: true });
     g.pose('strike', 0.3, 1.4);
     // Pauses in the first frame after the last blow. Asked from out here, a slow machine may have shown the whole fall by then.
     const watch = () => (g.sim.state.player.defeated ? g.pause() : requestAnimationFrame(watch));

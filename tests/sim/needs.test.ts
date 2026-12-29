@@ -341,7 +341,8 @@ describe('full neglect', () => {
     const cause = (needs: Partial<Player['needs']>, hit = false) => {
       const sim = wade(at(game(), NIGHT));
       Object.assign(sim.state.player.needs, needs);
-      sim.state.player.hp = 0.2;
+      // The last time that they fall, or half a second later they would be in a cell.
+      Object.assign(sim.state.player, { hp: 0.2, captured: true });
       if (hit) hurtPlayer(sim, 9, 1, 0);
       else run(sim, 2);
       expect(sim.events.filter((e) => e.type === 'defeat')).toHaveLength(hit ? 1 : 0);

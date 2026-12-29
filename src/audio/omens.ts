@@ -29,7 +29,11 @@ export class Omens {
   /** Call once after each tick. `random` gives numbers from 0 to 1. */
   step(sim: Sim, random: () => number = Math.random): Omen | null {
     const p = sim.state.player;
-    if (sim.area.id !== 'island') return null;
+    if (sim.area.id !== 'island') {
+      // Whoever comes back hears it all anew: the birds that sang when they left have not been waiting to fly up.
+      Object.assign(this, { bird: OMENS.calm, hum: 0, singing: false });
+      return null;
+    }
     this.hum -= DT;
     this.bird -= DT;
     const near = gathering(sim);
