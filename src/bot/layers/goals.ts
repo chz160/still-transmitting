@@ -231,7 +231,7 @@ const cave = (id: CaveId): Goal => ({
 export const GOALS: readonly Goal[] = [
   own('stoneAxe'), camp('campfire'), camp('shelter'), upkeep, nightWood, water, pondWater, meat, food, own('spear'), bandages,
   camp('collector'), own('torch'), camp('workbench'), own('stonePick'), camp('storage'), camp('snare'), camp('dryingRack'), camp('standingTorch'), camp('spikeTrap'),
-  own('poultice'), ...SEWS.map(sew), own('decoy'), cave('tidewell'), walls, cave('rootcellar'), cave('sump'), cave('choir'),
+  own('poultice'), own('decoy'), ...SEWS.map(sew), cave('tidewell'), walls, cave('rootcellar'), cave('sump'), cave('choir'),
 ];
 
 export const goals: Layer = {

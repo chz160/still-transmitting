@@ -282,7 +282,9 @@ describe('each layer on its own', () => {
     const layer: Layer = { name: 'goals', think: (m) => sewing.map((g) => g.step(m)).find(Boolean) ?? null };
     const { m } = letPlay(sim, [layer], 4);
     expect(p.pack.map((s) => s.item)).toEqual(['hide', 'rope', 'scrap']);
+    // Hide is hard to come by, so it is not what goes when the bag is full.
     expect(wants(m, 'hide')).toBe(true);
+    expect(spare(m)).not.toBe(0);
     p.pack[0]!.n = 5;
     letPlay(sim, [layer], 8);
     expect(p.pack.map((s) => s.item).sort()).toEqual(['paddedVest', 'waterskin']);

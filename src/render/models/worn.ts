@@ -111,8 +111,13 @@ export function wornGeometry(worn: ReadonlySet<ItemId>, masked = false): BufferG
   if (worn.has('satchel')) satchel(v);
   if (worn.has('waterskin')) waterskin(v);
   meshVox(m, v, { size: S, origin: [Around.by.x + TRUNK.w / 2, Around.by.y, Around.by.z + TRUNK.d / 2], bone: B.body });
-  // From the left hand, whatever the other one does.
-  if (worn.has('lantern')) meshVox(m, lantern(), { size: 0.045, origin: [3.5, 11, 3.5], at: [-0.08, -0.62, 0.2], bone: B.armL });
+  // On a short stick in the left hand, whatever the other one does. Right at the hand the body would hide it from the other side.
+  if (worn.has('lantern')) {
+    const stick = new Vox(1, 4, 10);
+    for (let z = 0; z < 10; z++) stick.box(0, Math.min(3, z >> 1), z, 1, 1, 1, shade(LEATHER, 0.3));
+    meshVox(m, stick, { size: S, origin: [0.5, 0.5, 1], at: [-0.04, -0.58, 0], bone: B.armL });
+    meshVox(m, lantern(), { size: 0.045, origin: [3.5, 11, 3.5], at: [-0.04, -0.33, 0.7], bone: B.armL });
+  }
   if (worn.has('filterMask')) mask(m, masked);
   return toGeometry(m, true);
 }
