@@ -267,6 +267,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   nodeGone: { type: 'nodeGone', node: -1, kind: 'pine', dx: 1, dy: 0 },
   pickup: { type: 'pickup', item: 'wood', n: 1 },
   refused: { type: 'refused', why: 'bagFull' },
+  spilled: { type: 'spilled' },
   placed: { type: 'placed', id: 5, kind: 'wall' },
   worked: { type: 'worked', verb: 'build', id: 5, kind: 'wall', done: false },
   openBox: { type: 'openBox', id: 5 },
@@ -311,8 +312,11 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   // The last, because it stops the game until the player gets up.
   woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 } },
 };
-/** These make no sound: a message, a page that opens, a miss, the name of a place, and a fall that the blow before it is heard for. */
-const SILENT: SimEvent['type'][] = ['refused', 'openBox', 'keptDown', 'dodged', 'region', 'found', 'woke'];
+/**
+ * These make no sound: a message, a page that opens, a miss, the name of a place, and a fall that the blow before it is heard for. That something had to stay on the ground
+ * is only a word about what the player has just done, and that is heard in the same moment.
+ */
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'keptDown', 'dodged', 'region', 'found', 'woke'];
 /** These are heard in the player's own head, without a direction. */
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat'];
 

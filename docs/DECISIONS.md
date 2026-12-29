@@ -125,7 +125,7 @@ Small choices made without asking. Newest last.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
 - **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
-  whoever stands there simply walks out. The same goes for a Kept, also one that lies on the ground. Loose items under it move beside it. Nobody who is pushed,
+  whoever stands there simply walks out. The same goes for a Kept or an animal, also one that lies on the ground: it is gone after 3 seconds, a Kept after 20 at most. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
 - **Two walls that touch only at a corner are closed there**, for feet, eyes, blows, arrows and hands. Otherwise a wall built round a slant would leak.
 - **Spike traps and snares never block.** They only work when something steps on them. All other finished pieces do, as GAME_DESIGN says.
@@ -379,11 +379,20 @@ Small choices made without asking. Newest last.
   the needs leave no gap above the stick. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
   because nobody sees it there.
 - **The blow that has to be dodged belongs to the Breaker.** The Watcher is everybody's first enemy, and its blow stays the one that a step aside avoids. The Breaker is slow, comes later, and comes with every raid. It follows the player's feet, which is the reason
-  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two. One that a ledge or trunk stops short can still be hit.
+  one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two.
 - **It glows in the colour of the lit Dodge button**, and a ring closes in on the button. That is how a new player finds out, together with the pose. There is no page that explains it.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+- **A dodge without the stick looks for room (#94).** It goes straight away from the blow as before, but if a ledge, trunk or water stops it there, or another arm is up on that side, it turns aside in steps of 22.5 degrees, and no farther than it
+  has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
+  whoever steers does not want to be corrected.
+- **While a sweep is on its way, the last breath is kept for the dodge (#94).** Blows, tools and running take stamina down to 1 then and not to 0, because a dodge needs 1. The dodge takes that one too, and at any other time the last breath can be spent.
+  Whoever is down to it runs no more and swings as slowly as at 0, or the breath that is kept would be free running and hitting for up to a second.
+- **A Watcher is 2.3 m tall for `COVERED` (#94)**, with its hood. It was taken for 1.8 m, so it could stand with its head behind the pause button. The browser test measures the figure itself.
+- **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
+- **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
+  are heard in the same moment.
 
 ## Addresses
 
