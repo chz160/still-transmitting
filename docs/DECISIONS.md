@@ -343,6 +343,12 @@ Small choices made without asking. Newest last.
 - **"Load a backup" gives way beside the guide to the home screen**, on two lines if need be. Play keeps its size and place.
 - **The stage of attention is heard in the music, and drawn as a small trace while it is.** The prompt wants the stage read from sound without a meter, and everything that is heard to be seen as well. So each stage has a figure on the radio and the trace is that
   figure, for as long as it plays, without a word or a number. It does tell the stage to whoever has learnt the three. Whether that gives away too much is a question for the playtest; without `ui/wire.ts` it is gone from the screen.
+- **The radio is heard now and then, not all the time (#125).** In the playtest its figure came every few seconds, and again after every look into the bag. It was taken for a siren, then for a sign that the base stood near a place of the Kept. Now it plays when the stage turns,
+  after 25 s and then every 80 to 120 s (`RADIO`), at most 5% of any five minutes.
+- **No figure may be made like a siren.** The old one for a probe held a note for 0.28 s and swept, the old one for a raid was seven even beats (0.98 where 1 is a clock). Now all three are crackle and key clicks, held for 0.02 s at most and with a beat of 0.35 at most. The browser test
+  refuses 0.1 s and 0.45. These are measures of the sound, not of what a listener makes of it.
+- **The radio is explained in words, once in a game, and the phone remembers that, not the save (#125).** `platform/told.ts` keeps the seed and what has been said, so the saved game keeps its version. On another phone, or without storage, it is said again. A new game says it again.
+  The lines tell what the Kept may do and what one can do about it. They come only with a figure, so they are no meter.
 - **The surroundings have no living things in them.** A cricket that sang on beside one of the Kept would lie, and one that fell silent would be a sign that nobody can see. Birds and animals are cues with marks instead.
 - **The beacon's glow shows by day as well, but only as near as its hum is heard** (24 m), so that nobody hears what others do not see.
 - **Sounds are made ahead of time, right after the first tap**, about a second of work for the browser's own audio thread on a computer, and 12 MB. Playing one is then the same work whatever it is made of. The start of the game does not wait for them.
@@ -351,10 +357,10 @@ Small choices made without asking. Newest last.
   the same cue a twentieth faster or slower, as in play, must be clearly nearer to itself than to any other.
 - **Music and surroundings fall by 16 dB for a cue**, most of it within two hundredths of a second, and come back over about a second. Every cue, from 14 m or the farthest from which it is played, still stands 6 dB above them in some part of what a phone gives, also in the rain beside
   the sea and a fire. That is the mean of two moments: a note that begins just then can leave a little less than 5. They have to go down that fast for the shortest cues: with twice the time a knock was left with 2.5. With the effects turned off nothing steps back.
-- **While a raid is on its way the hum is the sound of the stage.** The radio's figure for a raid lies at the same pitches and drowned it, so it waits until they are there. The hum has no mark, but counts as a sign (`like` in `SOUND_CUES`), so everything else steps back for it, which
+- **While a raid is on its way the hum is the sound of the stage.** The radio's figure for a raid drowned it, so it waits until they are there. The hum has no mark, but counts as a sign (`like` in `SOUND_CUES`), so everything else steps back for it, which
   makes the whole evening quieter. It begins at half of its loudness, no longer at a quarter, and has more above 500 Hz. Muted, the glow in the trees says the same.
   With the effects turned off there is no hum to wait for, so the figure and its trace are there from dusk on.
-- **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
+- **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. Its clock stands still meanwhile, so the bag neither swallows a figure nor starts it anew (#125). After 20 seconds on a page the sound is switched off to save the battery.
 - **What the player does in the bag, at a box or on the page with the volumes makes nothing step back**, just like work outside. Otherwise each step of Effects would take the music away that it is compared with.
 - **The sound rests in the calls of the screen that get no picture** (#84). A sound then comes with the next picture, at most 14 ms later at 144 Hz, together with what is seen.
 - **The pause page has one row, for what one goes to.** The settings are a page behind it (#37), and only preview builds have a second row. The buttons are as wide as their words, because four of the usual width do not fit on a small phone.

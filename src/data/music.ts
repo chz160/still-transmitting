@@ -109,10 +109,10 @@ export type RadioWord = 'pack' | 'scout' | 'probe' | 'raid' | 'noise' | 'quiet' 
 export const RADIO_SAID: Record<RadioWord, string> = {
   pack: 'The radio in your pack picks something up',
   scout: 'Clicks on your radio: they have noticed you',
-  probe: 'Two of them on your radio: they may test you at night',
-  raid: 'Many of them on your radio: they may attack after dark',
-  noise: 'Noise draws them to you, and so do fires at night',
-  quiet: 'Keep quiet, or get far away, and they lose interest',
+  probe: 'Two on your radio: they may test you at night',
+  raid: 'Many on your radio: they may attack after dark',
+  noise: 'Noise draws them, and so do fires at night',
+  quiet: 'Keep quiet or far away, and they lose interest',
   /** When it falls silent, and so without a figure. */
-  watch: 'Your radio is silent: they have lost interest for now',
+  watch: 'Your radio is silent: they lost interest for now',
 };

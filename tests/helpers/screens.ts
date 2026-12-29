@@ -140,7 +140,8 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'the radio of two sets, over the name of a place', open: (s) => (s.g.wire.show('answer'), Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.wire .trace' },
   { name: 'the radio of a whole crowd, and words about a piece', open: (s) => (s.g.wire.show('crowd'), s.g.placing.start(s.g.sim, 'shelter')), sees: '.wire .trace' },
   ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio: ${word}`, open: new Function('s', `s.g.wire.show('ticks'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
-  { name: 'what is said about the radio, with other messages', open: (s) => (s.needs(20), s.say('+12 Driftwood', 'Your bag is full'), s.g.hud.toast(c.RADIO_SAID.probe, true)), sees: '.toast.radio' },
+  // Each of them, because the longest words are not always those that take the most lines.
+  ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio, with other messages: ${word}`, open: new Function('s', `s.needs(20), s.say('+12 Driftwood', 'Your bag is full'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
 

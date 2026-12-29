@@ -119,7 +119,7 @@ describe('the few words about the radio', () => {
     const all = Object.values(RADIO_SAID);
     expect(new Set(all).size).toBe(all.length);
     for (const t of all) {
-      expect(t.length, t).toBeLessThanOrEqual(54);
+      expect(t.length, t).toBeLessThanOrEqual(50);
       expect(t).not.toMatch(/\d|%|attention|stage|scout|probe|raid|siren|alarm|follow|here|nearby/i);
     }
     // Every one that goes with a stage says what it is that is heard.
