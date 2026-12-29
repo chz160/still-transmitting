@@ -206,7 +206,7 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
 - **Clues** are solid things with a target of their own (`look`). `state.known.clues` has the ids that were found, in order, and the event `looked` says which and whether it was the first time. **For #32:** the note's text goes into `data/clues.ts`,
   the page opens on `looked`, and the journal lists `known.clues`. Nothing in the state has to change for that.
 - **Walls** are ground of the kind `G.wall`, three steps (1.5 m) higher than the floor. Nobody climbs that, and it blocks sight, blows and arrows. It is low enough that the cut-away
-  that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/helpers/cave-views.ts` (run from `cave-views.spec.ts`, and for the Choir from `choir-views.spec.ts` so that the machines of CI share the work) looks at the player from all four sides at places all over every cave, with and without the cut-away.
+  that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/helpers/cave-views.ts` (run from `cave-views.spec.ts`, `choir-views.spec.ts` and `rootcellar-views.spec.ts`, so that the machines of CI share the work) looks at the player from all four sides at places all over every cave, with and without the cut-away.
   A ledge, a pit or a pool is ground of another height.
 - **Doors** are nodes with the harvest `force`: strokes of the context button, no tool, no drops. That they are broken is a node change in `state.nodes`, like a felled tree. A door that
   opens in another way is another node.

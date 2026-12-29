@@ -6,7 +6,7 @@ import { MANY_LOOKS } from './looks.ts';
 import { countGl, holdFrames, type TestWindow } from './page.ts';
 import { goInto } from './underground.ts';
 
-/** The longest browser tests of all. They stand in two files, so that they do not all end up on one of the machines that share the tests (`--shard`). */
+/** The longest browser tests of all. They stand in three files, so that they do not all end up on one of the machines that share the tests: `--shard` goes by the names of the files and the number of tests, and knows nothing of time. */
 
 declare const window: Window & TestWindow;
 
