@@ -6,6 +6,7 @@ import { hash2 } from '../sim/world/noise.ts';
 import { outlineOf, type Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
+import { brokenDoorGeometry } from './models/caves.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
 import { CHUNK } from './terrain.ts';
 import { rangesOf, wholeGeometry } from './voxel.ts';
@@ -80,7 +81,7 @@ const TUFTS: Partial<Record<number, number>> = {
 const BARE: ReadonlySet<NodeKind> = new Set(['deadTree', 'reeds']);
 
 /** What stays on the ground afterwards. Everything else is carried off whole. */
-const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry };
+const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry, force: brokenDoorGeometry };
 
 /** One thing on the map, with everything worked out that does not change from frame to frame. */
 interface Item {
@@ -292,7 +293,8 @@ export class PropsView {
     // Quarter turns keep the blocks lined up with the ground.
     q.setFromAxisAngle(UP, (Math.floor(n.vary * 4) * Math.PI) / 2);
     if (lean) q.premultiply(q2.setFromAxisAngle(axis.set(dy, 0, -dx), lean));
-    const s = 0.88 + ((n.vary * 37) % 1) * 0.28;
+    // A door fits its gap. Everything else grew as it liked.
+    const s = NODES[n.kind].harvest === 'force' ? 1 : 0.88 + ((n.vary * 37) % 1) * 0.28;
     return m4.compose(pos.set(n.x, y, n.y), q, scl.setScalar(s));
   }
 

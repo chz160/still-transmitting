@@ -2,14 +2,16 @@ import type { ItemId } from './items.ts';
 
 /** Things that stand on the map and can be gathered. One per tile. */
 export type NodeKind =
-  | 'pine' | 'birch' | 'deadTree' | 'paleTree' | 'driftwood' | 'boulder' | 'stones' | 'bush' | 'fern' | 'reeds' | 'herb' | 'crate' | 'wreckage';
+  | 'pine' | 'birch' | 'deadTree' | 'paleTree' | 'driftwood' | 'boulder' | 'stones' | 'bush' | 'fern' | 'reeds' | 'herb' | 'crate' | 'wreckage'
+  | 'cellDoor';
 
-export type Harvest = 'chop' | 'mine' | 'gather' | 'open';
+/** `force` breaks open what is locked. It needs no tool, and none makes it quicker. */
+export type Harvest = 'chop' | 'mine' | 'gather' | 'open' | 'force';
 
 export interface NodeDef {
   name: string;
   harvest: Harvest;
-  /** Hit points for chop and mine. Gather and open take one action. */
+  /** Hit points for chop and mine, and strokes for force. Gather and open take one action. */
   hp: number;
   /** Collision radius; 0 means the player walks through it. */
   radius: number;
@@ -34,4 +36,6 @@ export const NODES: Record<NodeKind, NodeDef> = {
   crate: { name: 'Crate', harvest: 'open', hp: 1, radius: 0.42, blocksSight: false, regrowDays: 8, drops: [{ item: 'scrap', min: 2, max: 3 }, { item: 'ration', min: 1, max: 1, chance: 0.6 }, { item: 'bandage', min: 1, max: 1, chance: 0.4 }, { item: 'cleanWater', min: 1, max: 1, chance: 0.5 }, { item: 'rope', min: 1, max: 1, chance: 0.5 }] },
   // Scrap that does not come out of a box, so that no recipe can end up waiting for eight days.
   wreckage: { name: 'Wreckage', harvest: 'gather', hp: 1, radius: 0, blocksSight: false, regrowDays: 3, drops: [{ item: 'scrap', min: 1, max: 1 }, { item: 'wood', min: 1, max: 1, chance: 0.5 }] },
+  // Only in caves. As wide as the gap that it closes. The Kept put it right again, but never before it is needed: `capture.ts` does not wait for that.
+  cellDoor: { name: 'Door', harvest: 'force', hp: 7, radius: 0.5, blocksSight: true, regrowDays: 3, drops: [] },
 };

@@ -57,7 +57,9 @@ export class Mind {
   readonly rng: Rng;
   readonly legs: Legs;
   view!: View;
+  /** Of the map that it is on. What it knows of the others is kept, or it would come out of a cave as a stranger. */
   memory!: Memory;
+  private maps = new Map<string, Memory>();
   errand: Errand | null = null;
   /** The middle of its camp, once it has chosen a place. */
   camp: Point | null = null;
@@ -108,7 +110,7 @@ export class Mind {
   /** Takes in the present moment. */
   perceive(sim: Sim): void {
     this.sim = sim;
-    if (this.memory?.area !== sim.area) this.memory = new Memory(sim, sim.area);
+    this.memory = this.maps.get(sim.area.id) ?? this.maps.set(sim.area.id, new Memory(sim, sim.area)).get(sim.area.id)!;
     this.memory.attach(sim);
     this.view = this.senses.look(sim);
     this.memory.look();

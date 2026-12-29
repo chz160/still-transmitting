@@ -81,7 +81,7 @@ export const TARGET = {
 };
 
 /** The landmarks and cave mouths, in metres. */
-export const PLACE = { enterReach: 2.4 };
+export const PLACE = { enterReach: 2.4, leaveReach: 1.6 };
 
 export const PICKUP = { autoRadius: 0.95, buttonRadius: 1.9, delay: 0.35 };
 
@@ -324,6 +324,8 @@ export const HOLLOW = {
   /** Seconds between two aimless moves, how far they go, and at what part of its speed. */
   wanderAfter: [3, 6] as const,
   wander: 4,
+  /** One that keeps guard stays this near to its post. */
+  guards: 1.8,
   shuffle: 0.25,
   /** One that comes to the test island heads for a place this far from the player: near enough to be met, too far to be any threat to the silent. */
   comesTo: [6.5, 8.5] as const,

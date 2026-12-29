@@ -8,12 +8,16 @@ import { RAID, TRACES, type TraceKind } from '../../src/data/attention.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { BOX } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
-import { SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
+import { cloneState, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { defeat } from '../../src/sim/systems/needs.ts';
+import { goThrough } from '../../src/sim/systems/ways.ts';
+import { idleInput } from '../../src/sim/types.ts';
 import { askerOf, KEEP_DAYS, PER_SHELF, savedIn } from '../../worker/backup.ts';
 import { backupServer, type BackupServer } from '../helpers/backupServer.ts';
+import { armed, untilCell } from '../helpers/captive.ts';
 
 const DAY = 86_400_000;
 const game = (seed = 1) => seal(newGame({ seed, peaceful: true }).state, 0, '', '2026-12-01 10:00');
@@ -43,6 +47,28 @@ describe('a copy', () => {
     expect(r.headers.get('content-type')).toBe(PACKED_TYPE);
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(JSON.parse((await unpack(new Uint8Array(await r.arrayBuffer())))!)).toEqual(game(1));
+  });
+
+  it('is taken of every moment in which somebody is carried off: during the fall, in the cell, and out again without the pack', async () => {
+    const sim = newGame({ seed: 3, area: 'island' });
+    armed(sim);
+    const states = [];
+    defeat(sim, 'kept');
+    states.push(cloneState(sim.state));
+    untilCell(sim);
+    states.push(cloneState(sim.state));
+    sim.step(idleInput());
+    states.push(cloneState(sim.state));
+    goThrough(sim, 'tidewell');
+    states.push(cloneState(sim.state));
+    expect(states.map((o) => [o.v, o.player.area, o.player.defeated, o.player.waking, o.packs.length])).toEqual([[7, 'island', true, null, 0], [7, 'tidewell', false, 'kept', 1], [7, 'tidewell', false, null, 1], [7, 'island', false, null, 1]]);
+    for (const o of states) {
+      const code = makeCode();
+      const saved = seal(o, 4, 'a', '2026-12-01 10:00');
+      expect(await said(await send(code, saved))).toEqual([200, 'ok']);
+      const back = JSON.parse((await unpack(new Uint8Array(await (await get(code)).arrayBuffer())))!) as Saved;
+      expect(openSave(back, '2026-12-01 10:00')).toEqual({ state: o });
+    }
   });
 
   it('is kept under a hash of the code, with the day and nothing else', async () => {

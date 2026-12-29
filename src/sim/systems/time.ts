@@ -20,8 +20,9 @@ export function phase(sim: Sim): Phase {
 
 export const isNight = (sim: Sim): boolean => phase(sim) === 'night';
 
-/** 0 by day and 1 at night, with a smooth change through dusk and dawn. */
+/** 0 by day and 1 at night, with a smooth change through dusk and dawn. Under the ground it is always 1. */
 export function darkness(sim: Sim): number {
+  if (sim.area.cave) return 1;
   const t = dayTime(sim);
   const k = t < TIME.dawnEnds ? 1 - t / TIME.dawnEnds : Math.max(0, Math.min(1, (t - TIME.duskStarts) / (TIME.nightStarts - TIME.duskStarts)));
   return k * k * (3 - 2 * k);

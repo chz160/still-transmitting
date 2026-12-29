@@ -72,7 +72,7 @@ bot ───────────────┘                            
     A bed must come from something that is seen, and nothing in one may be alive.
   - `LOUD` in `data/levels.ts` is how loud a sound is meant to be on a phone's speaker, `LEVELS` the factor that gets it there. After a change to a recipe `tests/e2e/listen.spec.ts` says which factor is right.
   - **To hear it without playing** (preview builds): `__game.scape.weather = 'rain'` or `'fog'`, `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
-  - **For #27 (weather):** set `game.scape.weather` from the state before `Game.listen`. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. An area other than `island` and `test` counts as under ground, with its own music, bed and echo; put
+  - **For #27 (weather):** set `game.scape.weather` from the state before `Game.listen`. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. Every area with a `cave` is under ground, with its own music, bed and echo; put
     `cave` and `growth` on its floor for the steps. **For #21 (raids):** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
 - **Volumes** (`platform/volumes.ts`, page in `ui/volumes.ts`) belong to the phone, not to the game: they are not in the save.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
@@ -157,10 +157,54 @@ The island and each cave are separate `Area` grids (`src/sim/world/`). Entities 
 - **Regions** (`data/regions.ts`): names, what each is good for, who watches there, and how often somebody comes (`systems/islandVisits.ts`).
 - **What the player has seen** is `state.known` (`systems/places.ts`): a bit for each 4×4 m square, the landmarks found, and the region last announced.
 - **`Area.doors`** are the cave mouths and landing points, around which `canPlace` keeps the ground free (`BUILD.keepFree`). A new way in or out belongs in there.
-- **Cave mouths** are a target of the context button (`enter`) that always has an `obstacle`, the barrier. #24 and #25 take it away for whoever may go
-  in and fill in `case 'enter'` in `systems/player.ts`.
+- **Cave mouths** are a target of the context button (`enter`). From outside each has an `obstacle`, the barrier in `data/places.ts`, until #24 and #25 take it away for whoever
+  may go in; only somebody whose pack still lies in there gets past it now. From inside there is none.
 - **The test island** stays for tests. `newGame` takes the area. In preview builds `?map=test`, or `map` = `test` in local storage, opens the game on it;
   Playwright sets that for every test, and `test.use(ON_ISLAND)` gives a file the game as players get it.
+
+### Under the ground
+
+A place under the ground is an `Area` like the island, so walking, bumping into things, sight, the search for a way, drawing and saving are the same code. What is
+different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks for that and never for a name.
+
+- **Map.** `data/caves.ts` draws each cave as rows of letters, one for each square metre, north at the top, and says what the letters mean. `sim/world/cave.ts` builds the `Area` out
+  of that and puts rock all around, more than any phone shows. **A room is added by drawing it**: change the rows, and the tests in `tests/sim/capture.test.ts` say if something cannot be reached.
+  A new thing to stand there is a node (`data/nodes.ts`) and a letter in `CAVE_THINGS`; a new light is an entry in `data/light.ts` and a letter in `CAVE_LIGHTS`.
+  A new cave also needs its name in `AreaId` and in `builders` (`sim/world/world.ts`).
+- **Walls** are ground of the kind `G.wall`, three steps (1.5 m) higher than the floor. Nobody climbs that, and it blocks sight, blows and arrows. It is low enough that the cut-away
+  that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/e2e/capture.spec.ts` looks at the player from all four sides at places all over the cave, with and without the cut-away.
+  A ledge, a pit or a pool is ground of another height.
+- **Doors** are nodes with the harvest `force`: strokes of the context button, no tool, no drops. That they are broken is a node change in `state.nodes`, like a felled tree. A door that
+  opens in another way is another node.
+- **Dark and light.** `darkness` is always 1 there, so everything that goes by it (sight, marks, what is drawn) works as at night. `cave.lamps` are lights that belong to the place. They are
+  not in `sim.lamps`: nobody can put them out, the Kept do not mind them, and nothing can be cooked on them. Bare eyes see `CAVE_SIGHT`. `render/environment.ts` has the air, `render/fittings.ts` the
+  lamps and the way out.
+- **Warmth** settles at `WARMTH.cave`, whatever the hour. **Nothing can be built** (`underground`). Animals, visits and the fog of the map page belong to the island and do not happen.
+- **Ways** (`systems/ways.ts`). `putDown` moves the player to a place on any map and leaves everything behind that was after them. `goThrough` uses it for the mouth of a cave, in both
+  directions: inside it is `area.spawn`, outside the `mouth` in `area.places`. It emits `entered`, on which the view starts afresh and the game is saved. Stairs between two caves would be
+  one more caller of `putDown`. After it the button does nothing until the thumb has come up (`pressed` is `moved`).
+- **Guards** are Kept with a `post`: they wander only close to it and go back there, so the way past them stays where it was.
+- **Time** goes on outside while the player is in a cave, by the same rules as anywhere: structures count in ticks. Nobody comes to a camp that the player is not on the map with.
+- **Attention from in there** (GAME_DESIGN section 5). `stepAttention` takes no events and no noise from a cave, but time and the turn of the stage go on. `missRaid` ends a raid that is due while nobody is outside.
+  `goThrough` calls `loseSight` on the way in, for a raid that has already come, and `sendOff` for everybody around. On the way out `comeOut` sets `state.quiet`, until which `islandVisits.ts` brings nobody. A raid is put off
+  with `putOff`, so its glow and hum never fall back. Whatever acts on the camp works on the area of the camp (`sim.home.area`) and never on `sim.area`: `unseen.ts`, `theft.ts`, `leaveTrace` and `keptErrands.ts` take it as an argument.
+  An event that has a place, such as `pieceHit`, is only for the player who is on that map.
+- **What is heard and seen there.** `Scape.under` follows `area.cave`; `Omens` begins anew on coming out; `Game.leaveMap` takes the glows, the trace of the radio and the marks of the other map off the screen. A new sign of the island that stays on the screen
+  belongs in `leaveMap` too. `tests/e2e/capture-heard.spec.ts` listens and looks all the way from the fall to the coast.
+- **Not there yet:** rooms that are black until they are entered (GAME_DESIGN section 6), notes, chests of key gear, and more than one way out. They are for #24.
+
+### Being taken, and lost packs
+
+`systems/capture.ts` has the first defeat. `defeat` (`systems/needs.ts`) only makes the player fall. `Player.captured` says what that means: `isFinal` is true for somebody who has been taken
+before. For the others `stepFallen` counts the seconds of the fall in the state, so closing the game then changes nothing, and `takeAway` does the rest in one tick, with half a day in steps of a
+second for the camp, as `systems/sleep.ts` does it. Then comes the event `captured`, and `main.ts` opens the page (`ui/captured.ts`). `Player.waking` is the cause until the first tick after it, so `Game.start` opens the page again if the game was closed on it.
+
+The order in `takeAway` matters. First the turn of the stage that may be due in this very tick; then `loseSight(sim, true)`, which ends a raid; then everybody is sent off; then the player is put into the cell, and only then do the seconds pass
+(`stepStructures` and `passTime` for each). So the camp is treated as one that nobody is at, dusk and dawn turn once each, and `nightVisit` leaves the signs of the night at the turn, by the same `came` as for any unseen night.
+What runs per tick on the island and has to go on without the player belongs in that loop, and in the one of `sleep.ts`.
+
+`state.packs` holds what a survivor lost: one `LostPack` is everything that they carried, with what was in the hand. `takeBack` gives it back with one press (`recover`), as much as fits. It can lie
+on any map, so the remains of the dead (#29) can be the same thing. The door is whole again each time that somebody is brought in.
 
 Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
 In Three.js: `x → x`, `y → z`, `height/2 → y`.
@@ -178,8 +222,10 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - **Animals** go by the same rule: `view.animals` has those in plain view, and a boar is heard when it grunts or scrapes the ground. `memory.boars` keeps for a minute where one was. `Legs`
   goes around those places and finds no way to anything beside one, so every layer looks for something else. The fight layer backs off from one that comes near, waits for the lit Dodge button when
   one charges, and hits it while it pants. Other animals change nothing, but one that has the button in front of a plant is hit.
-- **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: fight, needs, bag, sleep, loot, goals, explore. Each works on its own,
+- **Layers** (`layers/`) are asked in turn, and the first that has something to do gets the thumbs: escape, fight, needs, bag, sleep, loot, goals, explore. Each works on its own,
   and has a test that lets it play alone.
+- **Escape** (`layers/escape.ts`) has the thumbs for as long as the bot is under the ground: it breaks the door, looks for the pack, creeps around guards that it has seen or heard, and leaves. The
+  memory keeps each map by itself. When #24 brings a reason to go into a cave, this layer has to learn to stay there.
 - **Goals** (`layers/goals.ts`) are a list, the most important first: tools, camp, supplies, walls. A new one is an entry with a `step` that says what to do now, or null if
   it is reached or has to wait. `obtain` gets any item with all that goes into it, `workAt` and `workOn` walk up to something and hold the button, `goNear` walks.
   When no goal is left and everything is seen, the bot walks about.
@@ -247,7 +293,7 @@ The icons are drawn by `npx tsx scripts/draw-icons.ts`. The card about the home 
 `src/sim/save.ts` knows what a save looks like, `src/platform/saves.ts` gets it onto the phone and back, `main.ts` says when.
 
 **When.** `Game.autosave()` is the one function to call. It runs after sleep, every minute of play or with the bag open, on every pause, when the bag opens and closes, when the page is
-hidden, closed or left for another window, when a game starts, and at defeat. The way in and out of a cave (#22) has to call it too. With `last` it also writes to
+hidden, closed or left for another window, when a game starts, at a defeat, on waking in the cell, and on the way in or out of a cave. With `last` it also writes to
 localStorage before it returns, because a phone may kill the page right afterwards.
 
 **What.** A stored copy (`Saved`) is the state as text in a wrapper with a counter, the random name of the open page, the version, the build, a fingerprint of the

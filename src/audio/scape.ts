@@ -7,11 +7,8 @@ import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
 import { gathering } from '../sim/systems/attention.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
-import type { AreaId } from '../sim/types.ts';
 import { G, type Area } from '../sim/world/area.ts';
 import { silence, type Levels } from './mixer.ts';
-
-const OPEN_AIR: ReadonlySet<AreaId> = new Set<AreaId>(['test', 'island']);
 
 /** Near is loud, and it is gone at the end of its reach. */
 const fall = (away: number, within: number) => Math.max(0, 1 - away / within) ** 1.5;
@@ -30,7 +27,7 @@ export class Scape {
   hums = false;
   /** #27 sets this from the game. Until then only tests and the debug hook of preview builds do. */
   weather: Weather = 'clear';
-  /** The debug hook of preview builds. `null` asks the game, which is what happens in caves (#24) without any change here. */
+  /** The debug hook of preview builds. `null` asks the game. */
   pretend: { under: boolean | null; stage: Stage | null } = { under: null, stage: null };
   private t = 0;
   private since: number = FOLLOW.every;
@@ -40,7 +37,10 @@ export class Scape {
   step(sim: Sim, yaw: number, dt: number): boolean {
     this.t += dt;
     this.since += dt;
-    this.under = this.pretend.under ?? !OPEN_AIR.has(sim.area.id);
+    const under = this.pretend.under ?? sim.area.cave !== undefined;
+    // Not a moment of the sea in there, nor of the rock outside.
+    if (under !== this.under) this.since = FOLLOW.every;
+    this.under = under;
     this.mood = this.under ? 'cave' : phase(sim);
     const { stage, raid } = sim.state.attention;
     // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.

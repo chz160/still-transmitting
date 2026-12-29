@@ -74,6 +74,26 @@ export function frontier(m: Mind): Point | null {
   return best;
 }
 
+/**
+ * Somewhere in a cave from where there is more to see: the nearest ground that borders on what it does not know. A place near one of `guards` is
+ * the last choice.
+ */
+export function unlit(m: Mind, guards: readonly Point[]): Point | null {
+  const { memory, view: { me } } = m;
+  const { w } = memory.area;
+  const flood = memory.flood(me);
+  let best: Point | null = null;
+  let least = Infinity;
+  for (let k = 0; k < flood.n; k++) {
+    const tile = flood.order[k]!;
+    if (memory.isWater(tile) || memory.avoided(`see ${tile}`) || [tile - 1, tile + 1, tile - w, tile + w].every((o) => memory.known[o])) continue;
+    const at = { x: (tile % w) + 0.5, y: Math.floor(tile / w) + 0.5 };
+    const cost = flood.dist[tile]! + guards.reduce((sum, g) => sum + Math.max(0, BOT.shy - Math.hypot(g.x - at.x, g.y - at.y)) * 6, 0);
+    if (cost < least) [least, best] = [cost, at];
+  }
+  return best;
+}
+
 /** Any dry place that it knows and can walk to, but not one right here. Null if there is none. */
 export function somewhere(m: Mind): Point | null {
   const { memory, view: { me } } = m;
