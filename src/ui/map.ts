@@ -7,20 +7,12 @@ import { isSeen, mapWidth } from '../sim/systems/places.ts';
 import { G, regionAt, SEA, type Area } from '../sim/world/area.ts';
 import { make } from './hud.ts';
 import type { Shell, Tab } from './menu.ts';
+import { placeNames, type Point } from './names.ts';
 
 /** Room around what is known, for half a mark, in CSS px. */
 const RIM = 26;
 /** The least that the map shows in every direction, in metres. The first few steps would fill it otherwise. */
 const LEAST = 36;
-/** Half the height of a name, and of the mark that it must not cover, in CSS px. */
-const LINE = 9;
-const MARK = 11;
-/** A name is tried at every so many CSS px around the middle of its region, up to so many steps away. */
-const STEP = 6;
-const [STEPS_X, STEPS_Y] = [20, 15];
-/** What is worse than being far from there, in CSS px: a middle that lies on another region, and a covered mark, which is the worst. */
-const ELSEWHERE = 200;
-const COVERS = 1000;
 /** A region gets its name on the map once so many of its squares are known. With one or two, the name would be larger than the place. */
 const NAMED_FROM = 6;
 
@@ -136,49 +128,32 @@ export class MapTab implements Tab {
     if (seen) this.write(a, seen, taken, w, h);
   }
 
-  /** The names of the regions. If there is no room for the one where the player stands, it gets its place before others do, as few of them as will do. */
-  private write(a: Area, seen: string, taken: { x: number; y: number }[], w: number, h: number): void {
-    const names = this.names(a, seen);
-    const { region: here } = this.known;
-    let i = names.findIndex(([region]) => region === here);
-    while (this.fill(a, names, [...taken], w, h).includes(here!) && i > 0) {
-      for (const el of this.list.querySelectorAll('.name')) el.remove();
-      names.splice(i - 1, 0, ...names.splice(i, 1));
-      i--;
-    }
-  }
-
-  /** Puts each name as near to the middle of its region as it can be read without covering a mark, and says which found no room. */
-  private fill(a: Area, names: ReturnType<MapTab['names']>, taken: { x: number; y: number }[], w: number, h: number): Region[] {
-    const out: Region[] = [];
-    for (const [region, at] of names) {
-      const el = make(`<span class="name">${REGIONS[region].name}</span>`);
+  /**
+   * The names of the regions, among the marks. On the smallest phones there may be no room for all of them. One that covered a mark could not be read, and neither
+   * could the mark. So it is left out, and the panel says where each mark is. The region where the player stands always has its name.
+   */
+  private write(a: Area, seen: string, marks: Point[], w: number, h: number): void {
+    const names = this.names(a, seen).map(([region, mid]) => {
+      const { name } = REGIONS[region];
+      const el = make(`<span class="name">${name}</span>`);
       this.canvas.after(el);
-      const half = el.offsetWidth / 2;
-      const s = this.spot(at.x, at.y);
-      let best = { x: s.x, y: s.y, cost: Infinity };
-      for (let i = -STEPS_X; i <= STEPS_X; i++) {
-        for (let j = -STEPS_Y; j <= STEPS_Y; j++) {
-          const x = Math.min(w - half - 4, Math.max(half + 4, s.x + i * STEP));
-          const y = Math.min(h - LINE - 4, Math.max(LINE + 4, s.y + j * STEP));
-          const covers = taken.filter((t) => Math.abs(t.x - x) < half + MARK && Math.abs(t.y - y) < LINE + MARK).length;
-          const on = this.place(x, y);
-          const cost = covers * COVERS + (regionAt(a, on.x, on.y) === region ? 0 : ELSEWHERE) + Math.hypot(x - s.x, y - s.y);
-          if (cost < best.cost) best = { x, y, cost };
-        }
-      }
-      const { x, y } = best;
-      // On the smallest phones there may be no room left. Neither the name nor what it covers could be read, and the panel says where each mark is.
-      if (best.cost >= COVERS) {
-        el.remove();
-        out.push(region);
-        continue;
-      }
-      el.style.transform = `translate(${(x - half).toFixed(1)}px, ${(y - LINE).toFixed(1)}px)`;
-      // A name is several marks wide to the next name.
-      for (let dx = -half; dx <= half; dx += MARK) taken.push({ x: x + dx, y });
-    }
-    return out;
+      const shapes = [false, ...(name.includes(' ') ? [true] : [])].map((two) => {
+        el.classList.toggle('two', two);
+        return { halfW: el.offsetWidth / 2, halfH: el.offsetHeight / 2 };
+      });
+      const owns = (x: number, y: number) => {
+        const on = this.place(x, y);
+        return regionAt(a, on.x, on.y) === region;
+      };
+      return { region, el, shapes, mid: this.spot(mid.x, mid.y), owns };
+    });
+    const spots = placeNames(names, marks, w, h, names.findIndex(({ region }) => region === this.known.region));
+    names.forEach(({ el }, i) => {
+      const s = spots[i];
+      if (!s) return el.remove();
+      el.classList.toggle('two', s.shape === 1);
+      el.style.transform = `translate(${(s.x - s.halfW).toFixed(1)}px, ${(s.y - s.halfH).toFixed(1)}px)`;
+    });
   }
 
   /** The middle of what is known of each region. */

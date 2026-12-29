@@ -145,14 +145,25 @@ const PACKS: ItemId[][] = [
 ];
 
 const SIZES = [[568, 260], [568, 320], [667, 331], [740, 360]] as const;
-/** For the left hand, and with a wide font. */
-const HOW = [[false, false], [true, false], [false, true], [true, true]] as const;
-const dress = (page: Page, lefty: boolean, spaced: boolean) =>
-  page.evaluate(([lefty, spaced]) => {
+/** What this machine has, one that is a little wider, and one that is wider than that of any phone. A line that is just full in one of them is not in another. */
+const FONTS = { own: '', wide: 'font-family: "DejaVu Sans"', spaced: 'font-family: "DejaVu Sans"; letter-spacing: 0.12em' };
+type Font = keyof typeof FONTS;
+/** For the left hand, and in which font. */
+const HOW: readonly (readonly [boolean, Font])[] = [[false, 'own'], [true, 'own'], [false, 'wide'], [false, 'spaced'], [true, 'spaced']];
+const dress = (page: Page, lefty: boolean, font: Font) =>
+  page.evaluate(([lefty, css]) => {
     window.__game.hud.root.classList.toggle('lefty', lefty);
-    // Some phones have a wider font than this machine, and this is wider than any of them.
-    document.body.style.cssText = spaced ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
-  }, [lefty, spaced] as const);
+    document.body.style.cssText = css;
+  }, [lefty, FONTS[font]] as const);
+
+/** Where the places are on both sides. (The list may scroll to what has been put in.) */
+const places = (page: Page) =>
+  page.evaluate(() =>
+    ['bag', 'box'].map((side) => {
+      const [list, tiles] = ['.body', '.tiles'].map((s) => document.querySelector(`[data-side=${side}] ${s}`)!.getBoundingClientRect());
+      return [side, list!.top, list!.height, tiles!.height];
+    }),
+  );
 
 for (const [width, height] of SIZES) {
   for (const inset of INSETS) {
@@ -160,9 +171,10 @@ for (const [width, height] of SIZES) {
       test.slow();
       await start(page, width, height, inset);
       await looking(page);
-      for (const [lefty, spaced] of HOW) {
-        await dress(page, lefty, spaced);
-        const how = `${lefty ? 'left' : 'right'}${spaced ? '-spaced' : ''}`;
+      for (const [lefty, font] of HOW) {
+        await dress(page, lefty, font);
+        const spaced = font === 'spaced';
+        const how = `${lefty ? 'left' : 'right'}-${font}`;
         const shot = (what: string) => page.screenshot({ path: info.outputPath(`${how}-${what}.png`) });
         /** Looks at the page as it is, and after a press on each of `buttons`. Presses like a keyboard does, which takes no time. */
         const look = (what: string, buttons = '') =>
@@ -254,24 +266,27 @@ for (const [width, height] of SIZES) {
         await expect(page.locator('[data-side=box] p')).toHaveText('Someone was here. 5 cooked meat gone');
         await shot('theft');
         expect.soft(await look('box after a theft'), how).toEqual([]);
-        // Whatever is said next takes no less room, so that no place moves away from under the thumb. (The list may scroll to what has been put in.)
-        const places = () =>
-          page.evaluate(() => {
-            const [list, tiles] = ['.body', '.tiles'].map((s) => document.querySelector(`[data-side=box] ${s}`)!.getBoundingClientRect());
-            return [list!.top, list!.height, tiles!.height];
-          });
-        const before = await places();
+        // Whatever is said next takes no less room, so that no place moves away from under the thumb.
+        const before = await places(page);
         await page.locator('[data-side=bag] .tile[data-item=wood]').evaluate((b) => (b as HTMLElement).click());
         await expect(page.locator('[data-side=box] p')).toHaveText('Put in 30 wood');
-        expect.soft(await places(), how).toEqual(before);
+        expect.soft(await places(page), how).toEqual(before);
         await does(page, 'close').tap();
         // The next time it is an ordinary box again.
         await openBox(page);
         await expect(page.locator('[data-side=box] p')).toHaveText('Tap to take out');
         await expect(page.locator('p[data-room]')).toHaveCount(0);
+        // The wood has filled it again. Its places also stay where they are when one is taken out and put back, and so do those of the bag.
+        const count = (side: string) => page.locator(`[data-side=${side}] header b`);
+        const full = await places(page);
+        for (const [side, box, bag] of [['box', '15/16', 'Full'], ['bag', 'Full', '19/20'], ['box', '15/16', 'Full'], ['bag', 'Full', '19/20']] as const) {
+          await expect(count('box')).toHaveText(side === 'box' ? 'Full' : '15/16');
+          await page.locator(`[data-side=${side}] .tile[data-item=wood]`).first().evaluate((b) => (b as HTMLElement).click());
+          await expect(count('box')).toHaveText(box);
+          await expect(count('bag')).toHaveText(bag);
+          expect.soft(await places(page), `${how}, ${box}`).toEqual(full);
+        }
         await does(page, 'close').tap();
-        // The wood has filled it again.
-        expect(await page.evaluate(() => window.__game.sim.state.structures[0]!.box!.length)).toBe(16);
       }
     });
   }
@@ -344,6 +359,13 @@ test('on the smallest phone a finger scrolls the places without choosing one, an
   await f.drag('.about > .scroll', 60);
   await expect.poll(() => about.evaluate((e) => e.scrollTop)).toBeGreaterThan(5);
   await expect(does(page, 'use')).toBeInViewport({ ratio: 1 });
+  // What it does can be read before one scrolls.
+  await page.evaluate(() => Object.assign(window.__game.sim.state.player, { hp: 100, needs: { hunger: 100, thirst: 100, warmth: 100 } }));
+  await page.locator('.tile[data-item=berries]').tap();
+  await page.locator('.tile[data-item=stew]').tap();
+  await expect(page.locator('.facts span')).toHaveCount(4);
+  // The last 3 px of a line are empty.
+  expect(await about.evaluate((e) => (e.scrollTop ? -99 : e.getBoundingClientRect().bottom - e.querySelector('.facts')!.getBoundingClientRect().bottom))).toBeGreaterThan(-3);
   // Without the satchel all places fit, and there is no track.
   await page.locator('.tile[data-item=satchel]').tap();
   await does(page, 'drop').tap();
@@ -421,37 +443,46 @@ test('on the smallest phone a button in the panel leaves the words where they we
   expect(await top()).toBe(0);
 });
 
-test('on the smallest phone the map always names the region where the player stands', async ({ page }) => {
+test('on the smallest phone the map always names the region where the player stands, and leaves out no name that has room beside its region', async ({ page }, info) => {
   await start(page, 568, 260, INSETS[1]!);
-  const middles = await page.evaluate(() => {
-    const { places } = window.__game.sim.area;
-    return places.map(({ id, x, y }) => ({ id, x, y }));
-  });
-  expect(middles.length).toBeGreaterThan(12);
-  const shown = new Set<string>();
-  for (const { id, x, y } of middles) {
-    const seen = await page.evaluate(({ x, y }) => {
-      const g = window.__game;
-      Object.assign(g.sim.state.player, { x, y, prevX: x, prevY: y });
-      g.sim.state.known.region = null;
-      g.sim.state.kept = [];
-      g.sim.state.animals = [];
+  // On the line between two regions it is neither.
+  const stands = await page.evaluate(() => {
+    const { sim } = window.__game;
+    return sim.area.places.flatMap(({ id, x, y }) => {
+      Object.assign(sim.state.player, { x, y, prevX: x, prevY: y });
+      Object.assign(sim.state, { kept: [], animals: [] });
+      sim.state.known.region = null;
       window.__frames(3);
-      return g.sim.state.known.region as Region | null;
-    }, { x, y });
-    // On the line between two regions it is neither.
-    if (!seen) continue;
-    await openBag(page);
-    await tab(page, 'map').tap();
-    await expect(page.locator('.panel h2')).toHaveText(REGIONS[seen].name);
-    const names = await page.locator('.map .name').allTextContents();
-    expect(names, id).toContain(REGIONS[seen].name);
-    // At most one has no room.
-    expect(new Set(names).size, id).toBeGreaterThanOrEqual(Object.keys(REGIONS).length - 1);
-    shown.add(seen);
-    await does(page, 'close').tap();
+      const region = sim.state.known.region as Region | null;
+      return region ? [{ id, x, y, region }] : [];
+    });
+  });
+  expect(new Set(stands.map((s) => s.region)).size).toBe(Object.keys(REGIONS).length);
+  await openBag(page);
+  await tab(page, 'map').tap();
+  await expect(page.locator('.map .pin')).not.toHaveCount(0);
+  // Letters as wide as those of most phones, of a wide font and of the widest. So it does not matter which fonts this machine has.
+  for (const [letter, turned, least] of [[9, 0, 5], [9, 1, 5], [9, 2, 5], [9, 3, 5], [10.3, 0, 5], [10.3, 1, 4], [12.2, 0, 4], [12.2, 1, 4]] as const) {
+    const maps = await page.evaluate(([letter, turned, stands]) => {
+      const { sim, engine } = window.__game;
+      document.querySelector('#letters')?.remove();
+      document.head.append(Object.assign(document.createElement('style'), { id: 'letters', textContent: `.map .name { font: 700 16px/18px monospace; letter-spacing: calc(${letter}px - 1ch) }` }));
+      (engine as unknown as { swing: { jump(turn: number): void } }).swing.jump(turned);
+      return stands.map(({ id, x, y, region }) => {
+        Object.assign(sim.state.player, { x, y });
+        sim.state.known.region = region;
+        for (const t of ['bag', 'map']) document.querySelector<HTMLElement>(`[data-tab=${t}]`)!.click();
+        return { id, region, title: document.querySelector('.panel h2')!.textContent, names: [...document.querySelectorAll('.map .name')].map((n) => n.textContent) };
+      });
+    }, [letter, turned, stands] as const);
+    await page.screenshot({ path: info.outputPath(`${letter}-${turned}.png`) });
+    for (const { id, region, title, names } of maps) {
+      const how = `${id}, ${letter} px, turned ${turned}: ${names.join()}`;
+      expect.soft(title, how).toBe(REGIONS[region].name);
+      expect.soft(names, how).toContain(REGIONS[region].name);
+      expect.soft(new Set(names).size, how).toBeGreaterThanOrEqual(least);
+    }
   }
-  expect([...shown].sort()).toEqual(Object.keys(REGIONS).sort());
 });
 
 test('in the bag and at the box only what does something is heard, and what is refused sounds like it', async ({ page }) => {
@@ -502,9 +533,10 @@ test('what is said about a full bag stands in full between the bars and the butt
     for (const inset of INSETS) {
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, ...inset } });
       await page.setViewportSize({ width, height });
-      for (const [lefty, spaced] of HOW) {
-        const how = `${width}x${height}${inset.left ? '-notch' : ''}${lefty ? '-left' : ''}${spaced ? '-spaced' : ''}`;
-        await dress(page, lefty, spaced);
+      for (const [lefty, font] of HOW) {
+        const spaced = font === 'spaced';
+        const how = `${width}x${height}${inset.left ? '-notch' : ''}${lefty ? '-left' : ''}-${font}`;
+        await dress(page, lefty, font);
         for (const some of [false, true]) {
           const { out, said } = await page.evaluate(([some, inset]) => {
             const g = window.__game;
