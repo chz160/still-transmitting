@@ -4,9 +4,9 @@ import type { Backup } from '../../src/platform/backup.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import type { Saved } from '../../src/sim/save.ts';
 import { backupServer, newerCopy } from '../helpers/backupServer.ts';
-import { Site } from '../helpers/site.ts';
+import { labelOf, Site } from '../helpers/site.ts';
 
-declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __game: { backup: Backup; showNewer(): void; saves: { trouble: string | null }; sound: { ctx: AudioContext } } };
+declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __late: boolean; __release(sure: boolean): void; __game: { backup: Backup; showNewer(): void; pages: { name: string }; saves: { trouble: string | null; sure(state: object): Promise<boolean> }; sound: { ctx: AudioContext } } };
 
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
@@ -186,7 +186,8 @@ test('a page that went past the worker, as after a hard reload, hears about a ne
   const pastWorker = () => Promise.all([page.waitForEvent('load'), cdp.send('Page.reload', { ignoreCache: true })]);
   await pastWorker();
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
-  await expect(button(page, 'Continue')).toBeVisible();
+  await button(page, 'Continue').tap();
+  await page.evaluate(() => window.__game.pause());
   site.publish('B');
   await update(page);
   await expect(page.locator('.news')).toBeVisible();
@@ -226,6 +227,409 @@ test('a note takes the place of the line about a new version, which comes back a
   await expect(page.locator('.news')).toBeVisible();
 });
 
+/** Loads by itself or stays: long enough for either, with the wait before it (`ui/updates.ts`). */
+const LONG = 2500;
+const updateNow = (page: Page) => button(page, 'Update now');
+/** Waits until the page has another version, however it came to that. */
+const becomes = (page: Page, name: string) => expect.poll(() => version(page).catch(() => '')).toBe(name);
+/** How often the page has been loaded. */
+function counted(page: Page): () => number {
+  let n = 0;
+  page.on('load', () => n++);
+  return () => n;
+}
+/** Another version goes online, and the phone has it. Not for a page that would load it at once. */
+async function arrive(page: Page, site: Site, name: string): Promise<void> {
+  site.publish(name);
+  await update(page);
+  await expect.poll(() => stored(page)).toContain(name);
+  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.installing)).toBeNull();
+}
+/** A quiet game that is paused. */
+async function pausedGame(page: Page, site: Site): Promise<void> {
+  await visit(page, site);
+  await button(page, 'Play').tap();
+  await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+  await frames(page, 5);
+  await page.evaluate(() => window.__game.pause());
+}
+
+test.describe('a new version loads by itself', () => {
+  test('on the title page, once for each, and never one that has run in this visit', async ({ page, site }) => {
+    const errors = await prepare(page);
+    const loads = counted(page);
+    await visit(page, site);
+    site.publish('B');
+    // The page goes away under this, perhaps before it is answered.
+    await update(page).catch(() => {});
+    await becomes(page, 'B');
+    await expect(button(page, 'Play')).toBeVisible();
+    expect(loads()).toBe(2);
+
+    // In the middle of a deploy the server may go back once more.
+    await arrive(page, site, 'A');
+    await page.waitForTimeout(LONG);
+    expect([await version(page), loads()]).toEqual(['B', 2]);
+    await arrive(page, site, 'B');
+    await page.waitForTimeout(LONG);
+    expect([await version(page), loads()]).toEqual(['B', 2]);
+
+    site.publish('C');
+    await update(page).catch(() => {});
+    await becomes(page, 'C');
+    expect(loads()).toBe(3);
+    await button(page, 'Play').tap();
+    await walk(page);
+    await page.waitForTimeout(LONG);
+    expect(loads()).toBe(3);
+    expect(errors).toEqual([]);
+  });
+
+  test('where a game waits to go on, also without a connection by then, and with that game', async ({ page, context, site }) => {
+    const errors = await prepare(page);
+    await pausedGame(page, site);
+    const kept = await state(page);
+    await page.reload();
+    await expect(button(page, 'Continue')).toBeVisible();
+    // A finger on the picture holds it up until the last file is there and the connection is gone.
+    const finger = (type: string) => page.evaluate((type) => void document.getElementById('app')!.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true })), type);
+    await finger('pointerdown');
+    await arrive(page, site, 'B');
+    await cutOff(context, site);
+    await finger('pointerup');
+    await becomes(page, 'B');
+    await expect(button(page, 'Continue')).toBeVisible();
+    expect(await state(page)).toBe(kept);
+    await expect(updateNow(page)).toBeHidden();
+    await button(page, 'Continue').tap();
+    await walk(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('after the settings are closed again', async ({ page, site }) => {
+    await prepare(page);
+    await visit(page, site);
+    await button(page, 'Settings').tap();
+    await arrive(page, site, 'B');
+    await page.waitForTimeout(LONG);
+    // The version that runs, not the one that waits.
+    await expect(page.locator('.settings .version')).toHaveText(labelOf('A'));
+    await button(page, 'Back').tap();
+    await becomes(page, 'B');
+    await button(page, 'Settings').tap();
+    await expect(page.locator('.settings .version')).toHaveText(labelOf('B'));
+  });
+
+  test('in both of two tabs, once each', async ({ page, context, site }) => {
+    const two = await context.newPage();
+    const loads = [page, two].map(counted);
+    for (const p of [page, two]) {
+      await prepare(p);
+      await visit(p, site);
+    }
+    site.publish('B');
+    await update(page).catch(() => {});
+    for (const p of [page, two]) await becomes(p, 'B');
+    await page.waitForTimeout(LONG);
+    expect(loads.map((n) => n())).toEqual([2, 2]);
+  });
+
+  test('on a page that comes back by the back button and has heard of nothing', async ({ page, site }) => {
+    await prepare(page);
+    await page.addInitScript(() => (navigator.serviceWorker.addEventListener = () => {}));
+    await visit(page, site);
+    await arrive(page, site, 'B');
+    await page.waitForTimeout(LONG);
+    expect(await version(page)).toBe('A');
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await becomes(page, 'B');
+  });
+});
+
+test.describe('a page never opens itself again and again', () => {
+  /** The worker always seems to have another version than the page, whatever is loaded. */
+  const never = (page: Page) =>
+    page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = async (...a) => {
+        if (a[0] === '/assets/index-other.js') return new Response();
+        const answer = await real(...a);
+        return a[0] === '/' ? new Response((await answer.text()).replace(/index-\w+\.js/, 'index-other.js')) : answer;
+      };
+    });
+  const MEMORY: Record<string, [loads: number, () => void]> = {
+    'the browser remembers': [2, () => {}],
+    'the browser refuses to': [1, () => void Object.defineProperty(window, 'sessionStorage', { get: () => { throw new DOMException('no', 'SecurityError'); } })],
+    'the browser has no room for it': [1, () => {
+      const { setItem } = Storage.prototype;
+      Storage.prototype.setItem = function (this: Storage, k, v) {
+        if (this === sessionStorage) throw new DOMException('no', 'QuotaExceededError');
+        setItem.call(this, k, v);
+      };
+    }],
+    'the browser only pretends to': [1, () => {
+      const { setItem } = Storage.prototype;
+      Storage.prototype.setItem = function (this: Storage, k, v) {
+        if (this !== sessionStorage) setItem.call(this, k, v);
+      };
+    }],
+  };
+  for (const [what, [most, take]] of Object.entries(MEMORY)) {
+    test(`also if a version never matches what the worker has, and ${what}`, async ({ page, context, site }) => {
+      const errors = await prepare(page);
+      await never(page);
+      await page.addInitScript(take);
+      const loads = counted(page);
+      await visit(page, site);
+      await expect.poll(loads).toBe(most);
+      await cutOff(context, site);
+      await page.waitForTimeout(2 * LONG);
+      expect(loads()).toBe(most);
+      // It can still be played.
+      await button(page, 'Play').tap();
+      await walk(page);
+      expect(loads()).toBe(most);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe('a new version does not load by itself', () => {
+  /** What the player does before it arrives. */
+  const DOES: Record<string, (page: Page) => Promise<unknown>> = {
+    'while the settings are open': (page) => button(page, 'Settings').tap(),
+    'while a recovery code is being typed': async (page) => {
+      await button(page, 'Load a backup').tap();
+      await page.getByLabel('Type your recovery code').fill('ABCD');
+    },
+    'once play has been chosen': (page) => button(page, 'Play').tap(),
+    'in a game that is paused': async (page) => {
+      await button(page, 'Play').tap();
+      await page.evaluate(() => window.__game.pause());
+    },
+    'once the player has had the screen turned': (page) => page.evaluate(() => void Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.documentElement })),
+    'under a note about a game that is lost': (page) => page.evaluate(() => (window.__game as unknown as { showTitle(wait: boolean, note: string): void }).showTitle(false, 'Your last game was damaged.')),
+  };
+  for (const [when, act] of Object.entries(DOES)) {
+    test(`${when}, and the pause page offers it later`, async ({ page, site }) => {
+      const errors = await prepare(page);
+      const loads = counted(page);
+      await visit(page, site);
+      await act(page);
+      const name = await page.evaluate(() => window.__game.pages.name);
+      await arrive(page, site, 'B');
+      await page.waitForTimeout(LONG);
+      expect([await version(page), loads()]).toEqual(['A', 1]);
+      expect(await page.evaluate(() => window.__game.pages.name)).toBe(name);
+      if (when.includes('typed')) await expect(page.getByLabel('Type your recovery code')).toHaveValue('ABCD');
+      await page.evaluate(() => {
+        if (window.__game.mode === 'title') window.__game.play();
+        window.__game.pause();
+      });
+      await expect(updateNow(page)).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+
+  /** The version is there, and at this moment the player presses Play. */
+  const MOMENTS: Record<string, () => void> = {
+    'the button has just said that it is about to happen': () => new MutationObserver((_, o) => {
+      const b = document.querySelector<HTMLElement>('[data-was]');
+      if (!b) return;
+      o.disconnect();
+      b.click();
+    }).observe(document, { subtree: true, childList: true, attributes: true }),
+    // As late as a page can hear of anything.
+    'the browser has already been told to open the page again': () => window.addEventListener('beforeunload', () => {
+      window.__late = true;
+      setTimeout(() => document.querySelector<HTMLElement>('[data-act=play]')!.click());
+    }, { once: true }),
+  };
+  for (const [when, at] of Object.entries(MOMENTS)) {
+    test(`if Play is pressed when ${when}: the tap counts`, async ({ page, site }) => {
+      const errors = await prepare(page);
+      const loads = counted(page);
+      await visit(page, site);
+      await page.evaluate(at);
+      await page.evaluate(() => (window.__same = true));
+      await arrive(page, site, 'B').catch(() => {});
+      await expect.poll(() => page.evaluate(() => window.__game.mode)).toBe('playing');
+      await page.waitForTimeout(LONG);
+      expect([await version(page), loads()]).toEqual(['A', 1]);
+      expect(await page.evaluate(() => [window.__same, window.__game.mode, window.__late ?? false])).toEqual([true, 'playing', when.includes('already')]);
+      await walk(page);
+      await page.evaluate(() => window.__game.pause());
+      await updateNow(page).tap();
+      await becomes(page, 'B');
+      await expect(button(page, 'Continue')).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('while a finger is on the button, however long, and starts the game when it is lifted', async ({ page, site }) => {
+    await prepare(page);
+    const loads = counted(page);
+    await visit(page, site);
+    const cdp = await page.context().newCDPSession(page);
+    const { x, y, width, height } = (await button(page, 'Play').boundingBox())!;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+    await arrive(page, site, 'B');
+    await page.waitForTimeout(LONG);
+    expect(loads()).toBe(1);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(await page.evaluate(() => window.__game.mode)).toBe('playing');
+    await page.waitForTimeout(LONG);
+    expect([await version(page), loads()]).toEqual(['A', 1]);
+  });
+});
+
+test.describe('"Update now"', () => {
+  test('saves, opens the new version, and the game goes on from there, also in the middle of a fight and without a connection', async ({ page, context, site }) => {
+    const errors = await prepare(page);
+    const loads = counted(page);
+    await pausedGame(page, site);
+    await expect(updateNow(page)).toBeHidden();
+    await arrive(page, site, 'B');
+    await expect(updateNow(page)).toBeVisible();
+    await cutOff(context, site);
+    await page.evaluate(() => {
+      // Whatever else would save on the way out does not, so it has to be the button.
+      (window.__game as unknown as { autosave(): void }).autosave = () => {};
+      const { state } = window.__game.sim;
+      const { x, y } = state.player;
+      state.player.hp = 41;
+      state.kept.push({
+        id: 77, area: 'island', x: x + 2, y, prevX: x + 2, prevY: y, facing: Math.PI, vx: 0, vy: 0, type: 'watcher', hp: 40, mode: 'circle', t: 0.3, until: 9, next: 'circle', spin: 1, feint: false, bold: 0, chased: 0,
+        route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 99, calls: 0, callIn: 0, grudge: 0,
+      } as never);
+    });
+    const kept = await state(page);
+    await updateNow(page).tap();
+    await becomes(page, 'B');
+    await expect(button(page, 'Continue')).toBeVisible();
+    expect(await state(page)).toBe(kept);
+    expect(loads()).toBe(2);
+    await expect(updateNow(page)).toBeHidden();
+    const from = await tick(page);
+    await button(page, 'Continue').tap();
+    await frames(page, 30);
+    expect(await tick(page)).toBeGreaterThan(from);
+    expect(errors).toEqual([]);
+  });
+
+  /** Why the game cannot be saved. */
+  const WHY: Record<string, () => void> = {
+    'nothing can be written': () => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('no', 'QuotaExceededError');
+      };
+      Storage.prototype.setItem = () => {
+        throw new DOMException('no', 'QuotaExceededError');
+      };
+      window.__game.sim.state.player.hp = 41;
+    },
+    'there is a game from a newer version': () => void (window.__game.saves.trouble = 'newer'),
+  };
+  for (const [why, spoil] of Object.entries(WHY)) {
+    test(`asks first if ${why}`, async ({ page, site }) => {
+      await prepare(page);
+      await pausedGame(page, site);
+      await arrive(page, site, 'B');
+      await page.evaluate(spoil);
+      const there = await state(page);
+      const loads = counted(page);
+      await updateNow(page).tap();
+      await expect(page.getByRole('heading', { name: 'Update without saving?' })).toBeVisible();
+      await page.waitForTimeout(LONG);
+      await button(page, 'Keep my game').tap();
+      expect([await version(page), await state(page), loads()]).toEqual(['A', there, 0]);
+      await button(page, 'Resume').tap();
+      await frames(page, 5);
+      await page.evaluate(() => window.__game.pause());
+      await updateNow(page).tap();
+      await button(page, 'Update anyway').tap();
+      await becomes(page, 'B');
+    });
+  }
+
+  test('is content with one of the two places, and does not wait for a database that never answers', async ({ page, site }) => {
+    await prepare(page);
+    await pausedGame(page, site);
+    await arrive(page, site, 'B');
+    await page.evaluate(() => {
+      IDBDatabase.prototype.transaction = () => ({ objectStore: () => ({ get: () => ({}), put: () => ({}) }) }) as never;
+      window.__game.sim.state.player.hp = 41;
+    });
+    const kept = await state(page);
+    await updateNow(page).tap();
+    await becomes(page, 'B');
+    await expect(button(page, 'Continue')).toBeVisible();
+    expect(await state(page)).toBe(kept);
+  });
+
+  test('stops if the game goes on in another tab at that moment, and no key brings the game back before the page goes', async ({ page, site }) => {
+    await prepare(page);
+    await pausedGame(page, site);
+    await arrive(page, site, 'B');
+    await page.evaluate(() => {
+      window.__game.saves.sure = () => new Promise((done) => (window.__release = done));
+    });
+    const loads = counted(page);
+    await updateNow(page).tap();
+    await expect(page.getByRole('heading', { name: 'Updating…' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => window.__game.mode)).toBe('paused');
+    await page.evaluate(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'still-transmitting/open', newValue: 'another' }));
+      window.__release(true);
+    });
+    await expect(page.getByRole('heading', { name: 'Playing somewhere else' })).toBeVisible();
+    await page.waitForTimeout(LONG);
+    expect([await version(page), loads()]).toEqual(['A', 0]);
+    await button(page, 'Play here').tap();
+    // Whoever has played in this visit is only offered it.
+    await expect(button(page, 'Continue')).toBeVisible();
+    await expect(updateNow(page)).toBeVisible();
+    await page.waitForTimeout(LONG);
+    expect(loads()).toBe(0);
+  });
+
+  for (const [how, lose] of Object.entries({
+    'there is no connection': (context: BrowserContext, site: Site) => cutOff(context, site),
+    'the server has only half of it': async (_: BrowserContext, site: Site) => {
+      site.publish('C');
+      site.faults.set('/assets/index-C.js', 'refuse');
+    },
+  })) {
+    test(`stays in this version if the phone has thrown the new one away and ${how}`, async ({ page, context, site }) => {
+      const errors = await prepare(page);
+      await pausedGame(page, site);
+      await arrive(page, site, 'B');
+      await page.evaluate(async () => void (await Promise.all((await caches.keys()).map((k) => caches.delete(k)))));
+      await lose(context, site);
+      const loads = counted(page);
+      await updateNow(page).tap();
+      await expect(page.locator('.note')).toHaveText('The new version could not be started. Your game goes on in this one.');
+      await expect(updateNow(page)).toBeHidden();
+      await button(page, 'Resume').tap();
+      await walk(page);
+      expect(loads()).toBe(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('goes away again if the server goes back to the version that is running', async ({ page, site }) => {
+    await prepare(page);
+    await pausedGame(page, site);
+    await arrive(page, site, 'B');
+    await expect(updateNow(page)).toBeVisible();
+    site.publish('A');
+    await update(page);
+    await expect(updateNow(page)).toBeHidden();
+    await expect(page.locator('.news')).toHaveCount(0);
+  });
+});
+
 test('two tabs with different versions do not get in each other’s way', async ({ page: one, context, site }) => {
   const errors = await prepare(one);
   await visit(one, site);
@@ -235,14 +639,15 @@ test('two tabs with different versions do not get in each other’s way', async 
   site.publish('B');
   const two = await context.newPage();
   errors.push(...(await prepare(two)));
+  // Not all of it at first.
+  site.faults.set('/icon-512.png', 'refuse');
   await two.goto(site.url);
   // Whole, although B is what is online.
   expect(await version(two)).toBe('A');
+  site.faults.clear();
+  await update(two).catch(() => {});
+  await becomes(two, 'B');
   await expect.poll(() => stored(two)).toEqual(['A', 'B']);
-  await expect.poll(async () => {
-    await two.reload();
-    return version(two);
-  }).toBe('B');
   await cutOff(context, site);
 
   // The second goes on with the game. The first says so, as always, and can take it back.
@@ -317,15 +722,14 @@ test.describe('a new version that does not come in whole leaves the old one as i
       expect(await version(page)).toBe('A');
       await button(page, 'Play').tap();
       await walk(page);
+      await page.evaluate(() => window.__game.pause());
+      await expect(button(page, 'Resume')).toBeVisible();
+      await expect(button(page, 'Update now')).toBeHidden();
 
       await context.setOffline(false);
       await repair();
       await page.reload();
-      await expect.poll(() => stored(page)).toContain('B');
-      await expect.poll(async () => {
-        await page.reload();
-        return version(page);
-      }).toBe('B');
+      await becomes(page, 'B');
       expect(errors).toEqual([]);
     });
   }

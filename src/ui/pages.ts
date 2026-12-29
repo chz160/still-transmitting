@@ -8,7 +8,7 @@ import { onTap } from './input.ts';
 
 /** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
 export const PAGE_NAMES = [
-  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'settings', 'bag', 'box', 'woke', 'captured', 'defeat',
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'woke', 'captured', 'defeat',
   'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
 ] as const;
 export type PageName = (typeof PAGE_NAMES)[number];
@@ -42,10 +42,32 @@ export class Pages {
     this.current?.querySelector('.row, .go')?.before(make(`<p class="note">${text}</p>`));
   }
 
+  get hasNote(): boolean {
+    return Boolean(this.current?.querySelector('.note'));
+  }
+
   /** Adds a line at the bottom that moves nothing on the open page. A note matters more, and there is no room for both, so it waits until that is gone. */
   news(text: string): void {
     this.line = text;
-    if (text && !this.current?.querySelector('.note, .news')) this.current?.append(make(`<p class="news">${text}</p>`));
+    this.current?.querySelector('.news')?.remove();
+    if (text && !this.current?.querySelector('.note')) this.current?.append(make(`<p class="news">${text}</p>`));
+  }
+
+  /** Shows "Update now" on the pause page, or takes it away. It has a place of its own, so nothing moves away from under a thumb. */
+  offerUpdate(there: boolean): void {
+    if (this.name !== 'pause') return;
+    this.current!.querySelector<HTMLElement>('.update')!.hidden = !there;
+    this.news(there ? NEW_VERSION : '');
+  }
+
+  /** The button that starts the game says that the page is about to open itself again. It works as before, and stays as large. */
+  restarting(on: boolean): void {
+    const b = this.current?.querySelector<HTMLElement>('[data-act=play], [data-act=resume]');
+    if (!b || (b.dataset.was !== undefined) === on) return;
+    b.style.width = on ? `${b.offsetWidth}px` : '';
+    if (on) b.dataset.was = b.textContent!;
+    b.textContent = on ? 'Wait…' : b.dataset.was!;
+    if (!on) delete b.dataset.was;
   }
 
   /** Opens a page that keeps itself up to date and answers its own buttons. */
@@ -87,7 +109,8 @@ export const NOT_SAVED: Record<Exclude<Trouble, 'taken'>, [string, string]> = {
 export const OLDER = 'The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.';
 
 /** Said on the pause page. */
-export const NEW_VERSION = 'A new version is ready for your next visit.';
+export const NEW_VERSION = 'A new version is ready. It keeps your game.';
+export const GONE = 'The new version could not be started. Your game goes on in this one.';
 
 const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
 
@@ -98,6 +121,22 @@ export const pausePage = (day = '') => `
     ${day && `<p>${day}</p>`}
     <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button><button class="go quiet" data-act="settings">Settings</button></div>
     ${__PREVIEW__ ? '<div class="row"><button class="go quiet" data-act="stats">Performance readout</button></div>' : ''}
+    <button class="go quiet update" data-act="update" hidden>Update now</button>
+  </section>`;
+
+/** For the moment until the new version opens. It has no buttons, so that nobody is back in play when the page goes. */
+export const updatePage = () => `
+  <section class="page veil">
+    <h2>Updating…</h2>
+    <p>The new version opens in a moment.</p>
+  </section>`;
+
+/** Asked when "Update now" could not save the game first. */
+export const askUpdatePage = () => `
+  <section class="page veil">
+    <h2>Update without saving?</h2>
+    <p>Your game cannot be saved right now. If you update anyway, it goes back to the last save, or is gone if there is none.</p>
+    <div class="row"><button class="go" data-act="keep">Keep my game</button><button class="go quiet" data-act="over">Update anyway</button></div>
   </section>`;
 
 /** There is a game that the browser does not hand over now. `day` is that of an older copy, if there is one. */

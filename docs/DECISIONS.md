@@ -311,7 +311,7 @@ Small choices made without asking. Newest last.
 - **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.
 - **A new version is used at the next start, also if that is a reload.** The usual way, to wait until every tab is closed, can take weeks on a phone. A page keeps the files of
   its own version for as long as it is open, so two tabs may have different versions.
-- **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone.
+- **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone. (Before play has started it now opens by itself, see #117 below.)
 - **The game does not offer to be installed.** Where the browser would lay such an offer over the page (Android), it is held back, because that can happen in the middle of play. Whoever
   wants the game on the home screen finds it in the browser's menu. These browsers have full screen anyway.
 - **The guide to the home screen stands on the title page, beside Play, and nowhere else.** That is before the first game, which matters: on an iPhone the game on the home screen
@@ -519,6 +519,19 @@ Small choices made without asking. Newest last.
 - **On phones up to 620 px wide the weather sign takes the place of the day (#37).** Beside a notch there is no room for both and a message. The pause page says which day it is, and the bar still shows the hour.
   If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
 - **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
+
+## New versions (#117)
+
+- **"Before play has started" includes the page with "Continue"** that a start leads to if there is a game. Whoever plays has a game, so on the bare title alone the new version would hardly ever open by itself. Nothing can be lost there: that game is the one on the phone. Once another page was opened from it, such as Backup
+  or Settings, the button on it offers the version instead. The title has no such button, so there it opens after Settings are closed.
+- **A tap always wins over a new version.** If both come at once, the game starts in the old one, and the pause page offers the new one. A player who reaches for a button must never have to press it twice. The price is one more pause, once.
+- **The button says "Wait…" for half a second before the page opens itself again**, so that nobody aims at a button that is about to go. In the moment after that the browser still shows this picture.
+- **"Update now" stands in the corner across from the button for a pause.** There it moves nothing when it appears, a second tap on that button does not hit it, and it has room beside the longest note also at 568x260. It stays beside a note: "This game is not saved because there is one from a newer version" is just when it helps.
+- **The version is the commit, not a number that is counted up.** Counting needs the whole history, which CI does not have, or somebody who thinks of it. A date is not exact. Seven characters of 0–9 and a–f have no O or l to mix up, and a slip leads to no commit rather than to a wrong one. The length is fixed, because git's own short form
+  depends on the clone.
+- **A new commit makes a new main script, also if only documents changed**, so a deploy of that has every phone load about 320 KB again. That was so for every build until now, because the time of the build was in the script. Leaving out commits that change nothing would need the history, and the label would then not be the commit that was
+  deployed. We deploy at milestones and not for documents. In return the time in the script is now that of the commit: two builds of the same commit are the same to the byte, and deploying one again costs nobody anything.
+- **What was built with changes that are not committed says so with a +**, and has the time of the build.
 
 ## Addresses
 
