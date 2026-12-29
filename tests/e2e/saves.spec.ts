@@ -931,6 +931,8 @@ test.describe('the game on the island', () => {
       const s = sim.state;
       s.visits = null;
       s.kept = [];
+      // The first words of a game, about who this is and where they have come ashore, go by.
+      window.__frames(190);
       // Two seconds before a flash of the mast, at night
       s.tick = 360 * 30;
       const cabin = sim.area.places.find((p) => p.id === 'cabin')!;

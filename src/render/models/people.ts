@@ -72,7 +72,7 @@ function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' 
   switch (what) {
     case 'scarf':
       // Close round the neck, with one end in front.
-      v.box(3, 9, 2, tw - 2, 2, td, color).box(3, 6, td + 3, 2, 4, 1, color).box(3, 6, td + 3, 2, 1, 1, shade(color, -0.25));
+      v.box(4, 9, 2, tw - 4, 2, td, color).box(3, 6, td + 3, 2, 4, 1, color).box(3, 6, td + 3, 2, 1, 1, shade(color, -0.25));
       break;
     case 'ropeCoil':
       // From one shoulder to the other hip, where the coil hangs.
@@ -150,6 +150,8 @@ export function personGeometry(o: Outfit): BufferGeometry {
     body.box(2, 3, 1 + td + 1, tw, 6, 1, c).box(2, 3, 1, tw, 6, 1, c).box(1, 5, 2, 1, 4, td, c).box(tw + 2, 5, 2, 1, 4, td, c);
     body.box(2, 5, td + 2, tw, 1, 1, 0xe9e4d2).box(2, 5, 1, tw, 1, 1, 0xe9e4d2);
     body.box(2 + tw / 2 - 1, 3, td + 2, 2, 6, 1, shade(c, -0.3));
+    // Over the shoulders too: from above that is what is left of it behind long hair, or behind whatever stands in front.
+    body.box(2, 8, 2, 2, 1, td, c).box(tw, 8, 2, 2, 1, td, c);
   } else if (o.over === 'floatJacket') {
     // All orange but for the yoke, which says what is worn under it, and a band that shines.
     body.box(1, 1, 1, tw + 2, 8, td + 2, c).box(1, 1, 1, tw + 2, 1, td + 2, shade(c, -0.18)).box(2, 4, td + 2, tw, 1, 1, 0xe9e4d2).box(2, 4, 1, tw, 1, 1, 0xe9e4d2);

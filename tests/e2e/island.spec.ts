@@ -157,8 +157,16 @@ test('five regions can be told apart by their colours alone, by day and by night
   }
 });
 
+/** Lets the first words of a game go by: who the player is, and where they have come ashore. */
+async function greeted(page: Page): Promise<void> {
+  await expect(page.locator('.banner')).toContainText('You are');
+  await page.evaluate(() => window.__frames(190));
+  await expect(page.locator('.banner')).toBeHidden();
+}
+
 test('the name of a region shows briefly on coming into it, clear of the controls', async ({ page }) => {
   await start(page);
+  await greeted(page);
   await visit(page, ...land('fen'));
   const banner = page.locator('.banner');
   await expect(banner).toBeVisible();
@@ -181,6 +189,7 @@ test('the name of a region shows briefly on coming into it, clear of the control
 
 test('a name that has to wait its turn does not come up once the player has left the place', async ({ page }) => {
   await start(page);
+  await greeted(page);
   await visit(page, ...land('fen'));
   const banner = page.locator('.banner');
   await expect(banner).toHaveText(REGIONS.fen.name);

@@ -144,7 +144,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
-- **With the survivors (#29) the games of three days are the same as before to the last number,** for all three ways to play: nobody dies in them. SECOND
+- **With the survivors (#29) the games of three days are the same as before to the last number,** for all three ways to play: nobody dies in them. The same goes for ten days on seeds 31 to 40 (careful and careless; the wakeful one was not run again): whoever is taken in them gets out and lives.
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
 
 ## What comes next

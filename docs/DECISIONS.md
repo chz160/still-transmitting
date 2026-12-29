@@ -530,6 +530,8 @@ Small choices made without asking. Newest last.
 - **Attention goes on from 24 at most.** The Kept were after one person, and that one is dead, so nobody hunts the next from the first hour on. But a death is no way to get rid of a raid for good either: whoever left the island loud leaves it awake.
   A raid that was on or due that night is over, as with a capture.
 - **Everybody wears the orange of the flotilla,** as a vest, a jacket or bib trousers. It is the one thing that the eye finds on every ground, and it is true: they all came with the same search. No look says where somebody is from or what they are like.
+- **The vest has orange over the shoulders now, also that of the first survivor.** From above that is what is left of it behind long hair. And a lamp of the mast that hangs in front of the player is no longer drawn: the bars around it were cut away already,
+  and it covered the middle of the figure, so that some looks had only 30 pixels of orange there. The first one has 310 now instead of 88.
 - **Only the first look is fixed.** The first survivor looks as the player always did; the name comes from the same list as all others, also in games from before.
 - **Two in a row differ in four parts and not just in one,** because at sixty pixels skin and hair colour alone are hardly seen. No two in a row can be alike.
 - **The page about the end gives no advice any more.** Until now it said how the next try could go better ("When an arm goes up, dodge"). Under the name of somebody who has just died that reads like blame. The needs say the same in play.
