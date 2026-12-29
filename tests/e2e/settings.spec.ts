@@ -4,7 +4,7 @@ import { FEEL } from '../../src/data/feel.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { audit, NOTCH } from '../helpers/audit.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
-import { HUD_SCREENS, show, stage, type Stage } from '../helpers/screens.ts';
+import { CAVE_SCREENS, HUD_SCREENS, show, stage, type Stage } from '../helpers/screens.ts';
 
 /** What the settings of the phone do, and that they stay. That each layout fits is in screens.spec.ts, and where the Kept stand then in stalking.spec.ts. */
 
@@ -395,7 +395,7 @@ for (const lessFlash of [false, true]) {
 
 test('the name of a place waits until nothing is being placed', async ({ page }) => {
   await stage(page);
-  await show(page, HUD_SCREENS.find((s) => s.name === 'placing under the ground')!);
+  await show(page, CAVE_SCREENS.find((s) => s.name === 'placing under the ground')!);
   await expect(page.locator('.banner')).toBeHidden();
   await page.evaluate(() => (window.__stage.g.placing.stop(), window.__frames(2)));
   await expect(page.locator('.banner')).toContainText('The Tidewell');
