@@ -27,13 +27,16 @@ export interface Senses {
 
 export type Mode = (sim: Sim, k: Kept, s: Senses) => void;
 
+/** How far they see. In fog no farther than the player does. */
+export const seesFor = (sim: Sim): number => Math.min(AI.sightRange, sim.clearFor);
+
 export function sense(sim: Sim, k: Kept): Senses {
   const p = sim.state.player;
   const def = KEPT[k.type];
   const dx = p.x - k.x;
   const dy = p.y - k.y;
   const d = Math.hypot(dx, dy) || 0.01;
-  const see = d < AI.sightRange && lineClear(sim, getArea(k.area), k, p, 'sight');
+  const see = d < seesFor(sim) && lineClear(sim, getArea(k.area), k, p, 'sight');
   return { def, dx, dy, d, toPlayer: Math.atan2(dy, dx), see, watched: see && facingIt(sim, k) < AI.staredAt, wounded: isWounded(k) };
 }
 

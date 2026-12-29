@@ -21,7 +21,7 @@ export const SIGHT = {
 };
 
 /**
- * A dark shape, shown for a moment at the place of someone whom only the dark or fog hides. It is kept for the two moments that decide a
+ * A dark shape, shown for a moment at the place of someone whom only the dark hides. It is kept for the two moments that decide a
  * night: one that has watched long enough and comes for the player, and one that calls others.
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };

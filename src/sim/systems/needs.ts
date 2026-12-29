@@ -1,15 +1,14 @@
 import type { LightKind } from '../../data/light.ts';
 import { DRAIN, HEALING, LASTS, NEEDS, WARMTH, WEAK, type Need, type Region } from '../../data/needs.ts';
 import { SLEEP } from '../../data/sleep.ts';
-import { ROOF } from '../../data/structures.ts';
 import { DT, PLAYER } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Player } from '../types.ts';
 import { G, groundAt, regionAt } from '../world/area.ts';
 import { burningTorch } from './light.ts';
-import { shelterNear } from './structures.ts';
 import { darkness } from './time.ts';
+import { raining, underRoof } from './weather.ts';
 
 /** In the order that the HUD shows them. */
 export const NEED_IDS: readonly Need[] = ['thirst', 'warmth', 'hunger'];
@@ -61,9 +60,6 @@ export function warmthTarget(s: Surroundings): number {
   return Math.max(0, Math.min(NEEDS.full, t));
 }
 
-/** Not in the game yet: rain comes with the weather (#27). */
-export const raining = (_sim: Sim): boolean => false;
-
 export function surroundings(sim: Sim): Surroundings {
   const p = sim.state.player;
   return {
@@ -74,7 +70,7 @@ export function surroundings(sim: Sim): Surroundings {
     heat: sim.lamps.filter((l) => l.area === p.area).map((l) => ({ kind: l.kind, dist: Math.hypot(l.x - p.x, l.y - p.y) })),
     region: regionAt(sim.area, p.x, p.y),
     ...(sim.area.cave && { cave: true }),
-    covered: shelterNear(sim, ROOF) !== null,
+    covered: underRoof(sim),
     rain: raining(sim),
   };
 }

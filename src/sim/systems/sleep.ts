@@ -14,6 +14,7 @@ import { comeFor, nearness, putOff } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
 import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
 import { dayNumber, phase, untilDawn } from './time.ts';
+import { skyOver, stepWeather } from './weather.ts';
 
 /** Why the player cannot lie down now, or null. */
 export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
@@ -86,6 +87,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     const next = attack > s.tick ? attack : dawn;
     const ticks = Math.min(TICK_RATE, next - s.tick);
     s.tick += ticks;
+    stepWeather(sim);
     stepStructures(sim);
     fade(sim, ticks / TICK_RATE);
     const need = passNeeds(sim, ticks / TICK_RATE, true);
@@ -120,6 +122,6 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   const news = (what: keyof Night) => Math.max(0, after[what] - before[what]);
   sim.emit({
     type: 'woke', by: foe ? 'kept' : hurts ? 'need' : 'dawn', x: foe?.x ?? p.x, y: foe?.y ?? p.y, ...(hurts && { need: hurts }),
-    night: { fires: news('fires'), water: news('water'), meat: news('meat'), hares: news('hares') },
+    night: { fires: news('fires'), water: news('water'), meat: news('meat'), hares: news('hares') }, sky: skyOver(sim),
   });
 }

@@ -8,6 +8,7 @@ import type { Point } from '../sim/path.ts';
 import { pickTarget, type Target } from '../sim/systems/context.ts';
 import { incoming } from '../sim/systems/foes.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
+import { rainedOn } from '../sim/systems/weather.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
 import type { AnimalMode, Body, Drop, KeptMode, LostPack, Player, Structure } from '../sim/types.ts';
 
@@ -23,6 +24,8 @@ export interface View {
   time: number;
   phase: Phase;
   dark: number;
+  /** It is getting wet, which the sign beside the hour says too. */
+  wet: boolean;
   me: Readonly<Player>;
   /** What the context button shows. */
   target: Target | null;
@@ -112,7 +115,7 @@ export class Senses {
       if (sign && sign.sound !== 'forage') this.heard.push({ what: sign.sound === 'grunt' ? 'grunt' : 'sign', x: sign.x, y: sign.y, at: state.tick });
     }
     return {
-      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,
+      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), wet: rainedOn(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,
       kept: state.kept
         .filter((k) => !k.dead && shown(k))
         .map((k) => ({ id: k.id, type: k.type, x: k.x, y: k.y, d: away(k), doing: k.mode, raised: k.mode === 'strike' || k.mode === 'sweep' ? k.t : null, atPiece: k.prey > 0 && (k.mode === 'strike' || k.mode === 'wreck') }))

@@ -13,7 +13,7 @@ import { spill } from './drops.ts';
 import { homeFrom } from './home.ts';
 import { hurtKept } from './kept.ts';
 import { sees } from './light.ts';
-import { raining } from './needs.ts';
+import { raining } from './weather.ts';
 
 /** The ground that a piece covers, in tiles. */
 export function footprint(kind: StructureKind, x: number, y: number, rot: Turn): { x0: number; y0: number; x1: number; y1: number } {
@@ -364,6 +364,18 @@ function spring(sim: Sim, s: Structure, k: Kept): void {
   hurtKept(sim, k, SPIKES.damage, out.x / d, out.y / d, 'trap');
 }
 
+/** Lets a collector fill up to this tick, at the rate of the weather that there is now. */
+function fill(sim: Sim, s: Structure, until: number): void {
+  const passed = Math.max(0, until - s.since!) / TICK_RATE;
+  s.water = Math.min(COLLECTOR.holds, s.water! + passed / (raining(sim, s.area) ? COLLECTOR.inRain : COLLECTOR.every));
+  s.since = until;
+}
+
+/** The same for all of them, right before the weather changes: how fast they fill depends on it. */
+export function fillCollectors(sim: Sim, until: number): void {
+  for (const s of sim.state.structures) if (s.done && s.kind === 'collector' && s.since! < until) fill(sim, s, until);
+}
+
 /** Everything that structures do by themselves. Works from the clock alone, so it comes to the same after time was skipped. */
 export function stepStructures(sim: Sim): void {
   const { tick, structures, player, kept } = sim.state;
@@ -372,9 +384,7 @@ export function stepStructures(sim: Sim): void {
     const here = s.area === player.area;
     if (here && !s.solid) settlePiece(sim, s);
     if (s.kind === 'collector') {
-      const passed = (tick - s.since!) / TICK_RATE;
-      s.water = Math.min(COLLECTOR.holds, s.water! + passed / (raining(sim) ? COLLECTOR.inRain : COLLECTOR.every));
-      s.since = tick;
+      fill(sim, s, tick);
     } else if (s.kind === 'snare') {
       while (!s.caught && tick >= s.next!) {
         if (armed(s) && sim.rng.chance(SNARE.chance)) {

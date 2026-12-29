@@ -97,6 +97,12 @@ describe('what is around the player', () => {
       expect(on(s)).toContain(WEATHER[w].bed);
       expect(s.levels.breeze.gain).toBeLessThan(day.levels.breeze.gain);
     }
+    // It swells as it comes, and the wind gives way in the same measure.
+    const some = (much: number) => hear(sim, YAW, (s) => Object.assign(s, { weather: 'rain', much })).levels;
+    expect(some(0).rain.gain).toBe(0);
+    expect(some(0).breeze.gain).toBe(day.levels.breeze.gain);
+    expect(some(0.5).rain.gain).toBeCloseTo(BEDS.rain.gain / 2);
+    expect(some(0.5).breeze.gain).toBeGreaterThan(some(1).breeze.gain);
     atStage(sim, 'probe');
     const cave = hear(sim, YAW, (s) => (s.pretend.under = true));
     expect([cave.mood, cave.stage, on(cave)]).toEqual(['cave', 'watch', ['cave']]);

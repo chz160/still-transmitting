@@ -3,8 +3,9 @@ import { NEEDS } from '../data/needs.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { count, packSize, secondsLeft } from '../sim/pack.ts';
 import { burningTorch } from '../sim/systems/light.ts';
+import { tooWet } from '../sim/systems/weather.ts';
 import type { Player, Stack } from '../sim/types.ts';
-import { make } from './hud.ts';
+import { make, refusal } from './hud.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
 import { justCarry, useVerb } from './recipes.ts';
@@ -30,6 +31,13 @@ const clock = (seconds: number) => `${Math.floor(Math.ceil(seconds) / 60)}:${Str
 
 /** The head of a panel: what this is, large, with its name. */
 export const heading = (item: ItemId, note: string) => `<div class="head"><div class="pic">${itemIcon(item)}</div><div><h2>${ITEMS[item].name}</h2>${note && `<p>${note}</p>`}</div></div>`;
+
+/** For every tab with such a button: takes it in the hand, or says why that does not work. */
+export function takeInHand(shell: Shell, item: ItemId): void {
+  if (item === 'torch' && tooWet(shell.sim)) return shell.say(refusal('tooWet'), true);
+  shell.send({ type: 'equip', item });
+  shell.say(`${ITEMS[item].name} in hand`);
+}
 
 /** What is carried, and what can be done with it. */
 export class ItemsTab implements Tab {
@@ -145,8 +153,7 @@ export class ItemsTab implements Tab {
         shell.send({ type: 'use', item: s.item });
         return shell.close();
       case 'equip':
-        shell.send({ type: 'equip', item: s.item });
-        shell.say(`${name} in hand`);
+        takeInHand(shell, s.item);
         break;
       case 'away':
         shell.send({ type: 'equip', item: null });

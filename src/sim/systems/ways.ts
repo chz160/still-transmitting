@@ -7,6 +7,7 @@ import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
 import { sendOff } from './keptArrive.ts';
 import { loseSight, nearness, putOff } from './raid.ts';
+import { clearFor } from './weather.ts';
 
 /** How the player gets from one map to another. */
 
@@ -25,6 +26,8 @@ export function putDown(sim: Sim, area: AreaId, at: { x: number; y: number }, fa
   Object.assign(p, { area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, vx: 0, vy: 0, facing, act: null, aim: null, dodge: null, striking: false, noise: 0, pressed: { verb: 'moved', id: 0 } });
   // Nobody has been waiting at the door.
   if (s.visits) s.visits.lull = 0;
+  // There is no fog in a cave, and whoever comes out into it is in it at once.
+  sim.clearFor = clearFor(sim);
   sim.paths.prepare(sim.area);
   prepareAnimals(sim.area);
 }

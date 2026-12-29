@@ -103,6 +103,8 @@ async function worstScene(page: Page, step = 2, region = -1) {
       return {
         id: 2000 + i, kind, area: area.id, x: Math.floor(p.x) - 5 + (i % 10), y: Math.floor(p.y) - 3 + Math.floor(i / 10), rot: 1 as const, put: done || i % 24 > 12 ? { wood: 1 } : {}, done, hp: done ? hp : 0, solid: done,
         ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }),
+        // Full ones look alike and are drawn apart from the damaged pieces, so they cost the most.
+        ...(kind === 'collector' && { water: 5, since: 0 }),
       };
     });
     sim.base.refresh();
@@ -131,6 +133,8 @@ async function worstScene(page: Page, step = 2, region = -1) {
     const near = area.nodes.filter((n) => isTree(n.kind)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
     engine.onEvents(near.map((n) => ({ type: 'nodeGone' as const, node: n.tile, kind: n.kind, x: n.x, y: n.y, dx: 1, dy: 0 })));
     const target: Target = { verb: 'attack', foe: sim.state.kept[0]!, x: p.x, y: p.y };
+    // And it rains on all of it.
+    window.__game.setWeather('rain');
     for (let i = 0; i < 12; i++) engine.render(1, 0.001, target);
     // Enough bursts to fill every particle slot.
     engine.onEvents(Array.from({ length: 40 }, () => ({ type: 'keptHit' as const, id: 900, x: p.x + 1, y: p.y, dx: 1, dy: 0, damage: 1, dead: true })));
@@ -146,9 +150,10 @@ async function worstScene(page: Page, step = 2, region = -1) {
     });
     // Every piece casts a shadow except the unfinished ones, of which there are five.
     const { batches, worn } = engine.structures as unknown as { batches: Map<number, { n: number }>; worn: { geometry: { index: { count: number } } } };
+    const { mesh } = (engine as unknown as { weather: { mesh: { geometry: { instanceCount: number } } } }).weather;
     const raid = sim.state.kept.filter((k) => engine.shows(k.id)).length;
     const animals = sim.state.animals.filter((k) => engine.shows(k.id)).length;
-    return { views, best, raid, animals, herd: herd.length, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3 };
+    return { views, best, raid, animals, herd: herd.length, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3, drops: mesh.geometry.instanceCount };
   }, { step, region, kinds: STRUCTURE_IDS, herd: HERDS[region]?.length ? HERDS[region] : BUSIEST });
 }
 
@@ -177,6 +182,7 @@ test('the heaviest scene stays inside the triangle budget', async ({ page }) => 
   expect(s.ring).toBeGreaterThan(1000);
   expect(s.raid).toBe(7);
   expect(s.animals).toBe(14);
+  expect(s.drops).toBeGreaterThan(500);
   expect(s.triangles).toBeGreaterThan(s.best.triangles);
   // The readout must tell the truth.
   expect(s.stats.triangles).toBe(s.triangles);
@@ -190,6 +196,7 @@ test('the heaviest scene stays inside the draw call budget', async ({ page }) =>
   expect(s.stats.calls).toBe(s.calls);
   expect(s.raid).toBe(7);
   expect(s.animals).toBe(14);
+  expect(s.drops).toBeGreaterThan(500);
   expect(s.calls).toBeGreaterThan(50);
   expect(s.calls).toBeLessThanOrEqual(budgets.drawCalls);
 });

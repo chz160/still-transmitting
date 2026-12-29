@@ -10,6 +10,7 @@ import { endRaid, missRaid, nearness, planRaid } from './raid.ts';
 import { stepTraces } from './traces.ts';
 import { dayNumber, dayTime, phase } from './time.ts';
 import { nightVisit } from './unseen.ts';
+import { carries } from './weather.ts';
 
 /**
  * How interested the Kept are: a hidden number that goes up with noise, fire and blood, and down with time. What they do about it changes only at dusk
@@ -28,21 +29,21 @@ export function stir(sim: Sim, by: number): void {
   a.value = Math.max(0, Math.min(most(sim), a.value + by));
 }
 
-/** What an event adds. */
-function gainOf(e: SimEvent): number {
+/** What an event adds. Noise counts for less in the rain (`share`), blood does not. */
+function gainOf(e: SimEvent, share: number): number {
   const { chop, treeFall, mine, kill, fight } = ATTENTION.gains;
   switch (e.type) {
     case 'nodeHit':
-      return NODES[e.kind].harvest === 'mine' ? mine : chop;
+      return NODES[e.kind].harvest === 'mine' ? mine * share : chop * share;
     case 'nodeGone':
-      return NODES[e.kind].harvest === 'chop' ? treeFall : 0;
+      return NODES[e.kind].harvest === 'chop' ? treeFall * share : 0;
     case 'keptHit':
       // Being dragged off costs nothing, because nobody hits them then. Finishing one that is down does.
-      return fight + (e.dead ? kill : 0);
+      return fight * share + (e.dead ? kill : 0);
     // It sounds like a fight whoever it is that gets hit. An animal that dies is no blood of theirs, so there is nothing more for that.
     case 'animalHit':
     case 'playerHurt':
-      return fight;
+      return fight * share;
     default:
       return 0;
   }
@@ -102,8 +103,9 @@ export function stepAttention(sim: Sim): void {
   const a = sim.state.attention;
   // There is rock between whatever happens in a cave and those on the island, and nobody goes up to tell them.
   if (!sim.area.cave) {
+    const share = carries(sim);
     for (const e of sim.events) {
-      const gain = gainOf(e);
+      const gain = gainOf(e, share);
       if (gain) stir(sim, gain);
     }
     for (const n of sim.state.noises) if (n.radius >= ATTENTION.loud) a.loud = { area: sim.state.player.area, x: n.x, y: n.y };

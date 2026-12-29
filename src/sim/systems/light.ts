@@ -1,12 +1,14 @@
 import { ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
 import { SIGHT } from '../../data/cues.ts';
-import { CAVE_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
+import { CAVE_SIGHT, DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
 import { DT } from '../../data/tuning.ts';
 import { has, secondsLeft } from '../pack.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
+import { RAIN } from '../../data/weather.ts';
 import { darkness } from './time.ts';
+import { inTheRain } from './weather.ts';
 
 /** A light that stands somewhere in the world. */
 export interface Lamp {
@@ -34,15 +36,21 @@ export function burningTorch(p: Player): Stack | null {
 
 /** What the hand takes up when the last torch is gone: the hardest blow in the bag, or null for bare hands. */
 function bestBlade(p: Player): ItemId | null {
-  const all = WEAPON_IDS.filter((id) => !ITEMS[id].tool!.ranged && has(p.pack, id));
+  const all = WEAPON_IDS.filter((id) => id !== 'torch' && !ITEMS[id].tool!.ranged && has(p.pack, id));
   return all.sort((a, b) => ITEMS[b].tool!.damage - ITEMS[a].tool!.damage)[0] ?? null;
 }
 
-/** Burns down the torch in the player's hand. The next one is lit from it, if there is one. In the dark nobody should be left with bare fists. */
+/** Burns down the torch in the player's hand. The next one is lit from it, if there is one. In the dark nobody should be left with bare fists. Rain puts it out before that, and then all that are in the bag are wet. */
 export function stepLight(sim: Sim): void {
   const p = sim.state.player;
   const torch = burningTorch(p);
+  const wet = inTheRain(sim);
+  if (!wet) p.soaked = Math.max(0, p.soaked - RAIN.dries * DT);
   if (!torch) return;
+  if (wet && (p.soaked += DT) >= RAIN.douses) {
+    p.weapon = bestBlade(p);
+    return sim.emit({ type: 'doused', item: 'torch', next: p.weapon });
+  }
   torch.wear = secondsLeft(torch) - DT;
   if (torch.wear > 1e-6) return;
   p.pack.splice(p.pack.indexOf(torch), 1);
@@ -90,7 +98,10 @@ export function sightRadius(sim: Sim): number {
 /** Whether there is light enough for the player to make out something at this point. Says nothing about what stands in between: see `sees`. */
 export function inSight(sim: Sim, x: number, y: number): boolean {
   const p = sim.state.player;
-  return Math.hypot(x - p.x, y - p.y) < sightRadius(sim) || reached(sim, { x, y });
+  const d = Math.hypot(x - p.x, y - p.y);
+  // A fire shows from afar, but not through fog.
+  if (sim.clearFor < DAY_SIGHT && d >= sim.clearFor) return false;
+  return d < sightRadius(sim) || reached(sim, { x, y });
 }
 
 /**
