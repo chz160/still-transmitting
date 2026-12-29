@@ -169,6 +169,17 @@ describe('a barrier', () => {
       expect(all.filter((e) => e.type === 'masked')).toHaveLength(1);
       expect(all.some((e) => e.type === 'playerHurt' || e.type === 'nodeHit' || e.type === 'nodeGone')).toBe(false);
       expect(go(-1)).toBeGreaterThan(0);
+      // It goes off and on as they come and go, but that is not said each time.
+      all.length = 0;
+      for (let i = 0; i < 3; i++) {
+        put(sim, b.area, side.x + side.dx * 5, side.y + side.dy * 5, 0);
+        run(sim, 0.1);
+        expect(sim.masked).toBe(false);
+        put(sim, b.area, side.x, side.y, 0);
+        run(sim, 0.1, () => (all.push(...sim.events), {}));
+        expect(sim.masked).toBe(true);
+      }
+      expect([...all, ...sim.events].filter((e) => e.type === 'masked')).toEqual([]);
       sim.state.player.pack = [];
       run(sim, 0.1);
       expect(sim.masked).toBe(false);

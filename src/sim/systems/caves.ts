@@ -2,10 +2,12 @@ import type { CaveId } from '../../data/places.ts';
 import { CAPTURE } from '../../data/caves.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { ClueId } from '../../data/clues.ts';
+import { CALLER } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, CaveState } from '../types.ts';
 import { getArea } from '../world/world.ts';
-import { spawnKept } from './keptArrive.ts';
+import { sendOff, spawnKept } from './keptArrive.ts';
+import { enter } from './keptBrain.ts';
 
 /**
  * What has become of the caves. All of it belongs to the world and not to the survivor: which rooms somebody has been in, and what has been laid out. A cave that nobody
@@ -36,12 +38,19 @@ export function openRooms(sim: Sim): void {
   if (bits & ~state.rooms) state.rooms |= bits;
 }
 
-/** Those who keep a cave have gone back to where they stand. While nobody is there, nobody sees them do it. */
+/**
+ * Those who keep a cave have gone back to where they stand, and the fight that they were in is over. Whoever a Caller had brought in has no place there and has gone
+ * again, or they would wait where the player was last seen, which is mostly the way out. While nobody is there, nobody sees them do it.
+ */
 export function postGuards(sim: Sim, id: AreaId): void {
   for (const k of sim.state.kept) {
-    if (!k.post || k.area !== id || k.mode === 'down') continue;
-    Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, vx: 0, vy: 0, mode: KEPT[k.type].blind ? 'listen' : 'guard', t: 0, bold: 0, until: 0, heard: null, quiet: 99, route: [] });
+    if (!k.post || k.area !== id) continue;
+    k.group = 0;
+    if (k.mode === 'down') continue;
+    enter(k, KEPT[k.type].blind ? 'listen' : 'guard');
+    Object.assign(k, { ...k.post, prevX: k.post.x, prevY: k.post.y, vx: 0, vy: 0, bold: 0, chased: 0, grudge: 0, callIn: CALLER.first, heard: null, quiet: 99 });
   }
+  sendOff(sim, id, (k) => !k.post);
 }
 
 /**

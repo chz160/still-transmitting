@@ -31,8 +31,10 @@ export function wearsMask(sim: Sim): boolean {
 /** Runs right after the player has moved, so that a crack is heard with the step that made it. */
 export function stepHazards(sim: Sim): void {
   const on = wearsMask(sim);
-  if (on && !sim.masked) sim.emit({ type: 'masked' });
+  // Not again for somebody who walks to and fro there. The mask on the face shows it at any time.
+  if (on && !sim.masked && isNews(sim, 'mask')) sim.emit({ type: 'masked' });
   sim.masked = on;
+  if (on) sim.told.mask = sim.state.tick;
   const hazard = sim.area.cave?.hazard;
   if (!hazard) return;
   tell(sim, hazard.id, hazard.at);
@@ -40,13 +42,16 @@ export function stepHazards(sim: Sim): void {
   if (hazard.id === 'pores') breathe(sim, hazard.at);
 }
 
+/** Whether it is long enough since the player was last near this to speak of it again. */
+const isNews = (sim: Sim, id: keyof Sim['told']): boolean => sim.state.tick - (sim.told[id] ?? -Infinity) > HAZARDS.again * TICK_RATE;
+
 /** Says what a hazard is before the player gets to it. */
 function tell(sim: Sim, id: HazardId, at: readonly { x: number; y: number }[]): void {
   const { player: p, tick } = sim.state;
   if (tick % (TICK_RATE / 5) !== 0) return;
   const near = at.find((o) => Math.hypot(o.x - p.x, o.y - p.y) < HAZARDS.tellWithin && isOpen(sim, o.x, o.y));
   if (!near) return;
-  if (tick - (sim.told[id] ?? -Infinity) > HAZARDS.again * TICK_RATE) sim.emit({ type: 'hazard', what: id, ...near });
+  if (isNews(sim, id)) sim.emit({ type: 'hazard', what: id, ...near });
   sim.told[id] = tick;
 }
 

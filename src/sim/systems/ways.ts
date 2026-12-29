@@ -54,7 +54,7 @@ export function goThrough(sim: Sim, id: PlaceId): void {
     loseSight(sim, false);
     sendOff(sim, sim.area.id);
     putDown(sim, id as AreaId, getArea(id as AreaId).spawn, -Math.PI / 2);
-    // Guards who had come as far as the way out are not waiting there.
+    // Nobody who had come as far as the way out is waiting there.
     postGuards(sim, id as AreaId);
   }
   sim.emit({ type: 'entered', area: sim.state.player.area, ...(!sim.area.cave && leftInside(sim, id) && { left: true }) });

@@ -23,10 +23,10 @@ export function spawnKept(sim: Sim, type: KeptType, x: number, y: number): Kept 
   return k;
 }
 
-/** Clears a map of them. Whoever was there has gone somewhere else after a time in which the player did not see them. */
-export function sendOff(sim: Sim, area: AreaId): void {
+/** Clears a map of them, or of `who` of them. Whoever was there has gone somewhere else after a time in which the player did not see them. */
+export function sendOff(sim: Sim, area: AreaId, who: (k: Kept) => boolean = () => true): void {
   const s = sim.state;
-  s.kept = s.kept.filter((k) => k.area !== area);
+  s.kept = s.kept.filter((k) => k.area !== area || !who(k));
   for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
 }
 

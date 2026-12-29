@@ -7,14 +7,16 @@ import { NOISE } from '../../src/data/noise.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { GUARD, PLAYER } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import { breathAt } from '../../src/sim/systems/hazards.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { defeat } from '../../src/sim/systems/needs.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import type { Input, SimEvent } from '../../src/sim/types.ts';
 import { G, HAZARD_GROUND, type Area } from '../../src/sim/world/area.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { standAt } from '../helpers/build.ts';
+import { untilCell } from '../helpers/captive.ts';
 import { run, until } from '../helpers/inputs.ts';
 import { flood } from '../helpers/reach.ts';
 
@@ -179,19 +181,26 @@ describe('the breath of the root in the Choir', () => {
     const { w } = sim.area;
     standAt(sim, (middle % w) + 0.5, Math.floor(middle / w) + 0.5);
     const p = sim.state.player;
-    let swells = -1;
     const all: SimEvent[] = [];
     // A full breath, to begin with a rest.
     until(sim, 8, () => breathAt(sim) > BREATH.swell + BREATH.blows + 0.2 && breathAt(sim) < BREATH.every - 0.5);
     p.hp = 100;
     p.sinceHurt = 9;
-    until(sim, 30, () => {
-      all.push(...sim.events);
-      if (swells < 0 && sim.events.some((e) => e.type === 'swell')) swells = sim.seconds;
-      return p.hp < 100;
-    });
-    expect(sim.seconds - swells).toBeGreaterThanOrEqual(BREATH.swell - 0.05);
+    /** When, and how far from the player. The sound and its mark are where the event is. */
+    const heard: Record<'swell' | 'breath', { at: number; d: number }[]> = { swell: [], breath: [] };
+    const note = () => {
+      for (const e of sim.events) if (e.type === 'swell' || e.type === 'breath') heard[e.type].push({ at: sim.seconds, d: Math.hypot(e.x - p.x, e.y - p.y) });
+    };
+    until(sim, 30, () => (all.push(...sim.events), note(), p.hp < 100));
+    expect(p.hp).toBeLessThan(100);
     expect(all.filter((e) => e.type === 'breath')).toHaveLength(1);
+    expect(heard.swell, 'it was heard to swell').toHaveLength(1);
+    expect(sim.seconds - heard.swell[0]!.at).toBeGreaterThanOrEqual(BREATH.swell - 0.05);
+    // And so before every one that comes after it, from right beside the player.
+    until(sim, BREATH.every * 4, () => (note(), (p.hp = 100), false));
+    expect(heard.breath.length).toBeGreaterThan(3);
+    heard.breath.forEach(({ at }, i) => expect(at - (heard.swell[i]?.at ?? Infinity), `breath ${i}`).toBeCloseTo(BREATH.swell, 1));
+    for (const { d } of [...heard.swell, ...heard.breath]) expect(d).toBeLessThan(1);
     // One who stays loses this much with each breath, with the mask on, and no more.
     p.hp = 100;
     run(sim, BREATH.every);
@@ -282,6 +291,64 @@ describe('those who keep a cave', () => {
     run(sim, 12);
     expect(Math.hypot(k.x - at.x, k.y - at.y)).toBeLessThan(1);
     expect(k.mode).toBe('guard');
+  });
+});
+
+describe('those whom a Caller brings into a cave', () => {
+  const extra = (sim: Sim) => sim.state.kept.filter((k) => k.area !== 'island' && !k.post);
+  /** Somebody who stands near the Caller of a cave until it has called and a Watcher has come. */
+  const called = (seed: number, id: 'sump' | 'choir') => {
+    const sim = newGame({ seed, area: 'island' });
+    Object.assign(sim.state, { animals: [], gone: [] });
+    sim.state.player.pack = (['machete', 'lantern', 'steelPick', 'filterMask'] as ItemId[]).map((item) => ({ item, n: 1 }));
+    goThrough(sim, id);
+    // With all of them alive there is no room for one more, or hardly.
+    sim.state.kept = sim.state.kept.filter((k) => k.type === 'caller' || k.type === 'watcher');
+    const caller = sim.state.kept.find((k) => k.type === 'caller')!;
+    sim.state.caves[id]!.rooms = 1023;
+    const at = [...sim.area.ground.keys()]
+      .filter((t) => sim.area.ground[t] !== G.wall && !sim.area.solid[t])
+      .map((t) => ({ x: (t % sim.area.w) + 0.5, y: Math.floor(t / sim.area.w) + 0.5 }))
+      .sort((p, q) => Math.abs(Math.hypot(p.x - caller.x, p.y - caller.y) - 5) - Math.abs(Math.hypot(q.x - caller.x, q.y - caller.y) - 5))[0]!;
+    standAt(sim, at.x, at.y);
+    const p = sim.state.player;
+    expect(until(sim, 40, () => ((p.hp = 100), extra(sim).length > 0)), `somebody came, seed ${seed}`).toBeGreaterThan(0);
+    return sim;
+  };
+  const wellKept = (sim: Sim) => {
+    expect(extra(sim)).toEqual([]);
+    for (const k of sim.state.kept.filter((o) => o.post && o.mode !== 'down')) {
+      expect({ x: k.x, y: k.y }).toEqual(k.post);
+      expect(['guard', 'listen']).toContain(k.mode);
+      expect(k.group).toBe(0);
+    }
+    for (const id of Object.keys(sim.state.groups)) expect(sim.state.kept.some((k) => k.group === Number(id))).toBe(true);
+  };
+  const CASES = [1, 2, 3, 4, 5].flatMap((seed) => (['sump', 'choir'] as const).map((id) => [id, seed] as const));
+
+  it.each(CASES)('are gone when the player comes back to the %s, and nobody is in a fight at the door (seed %i)', (id, seed) => {
+    const sim = called(seed, id);
+    const p = sim.state.player;
+    // They have come as far as the way out.
+    standAt(sim, sim.area.spawn.x, sim.area.spawn.y);
+    until(sim, 5, () => ((p.hp = 100), false));
+    expect(extra(sim).length).toBeGreaterThan(0);
+    goThrough(sim, id);
+    const again = new Sim(JSON.parse(JSON.stringify(sim.state)) as typeof sim.state);
+    goThrough(again, id);
+    wellKept(again);
+    again.state.player.hp = 100;
+    const all = play(again, 20, {});
+    expect(all.filter((e) => e.type === 'playerHurt' || e.type === 'keptSpot')).toEqual([]);
+    expect(extra(again)).toEqual([]);
+  });
+
+  it('and when the player was carried off from there', () => {
+    const sim = called(1, 'sump');
+    defeat(sim, 'kept');
+    untilCell(sim);
+    expect(sim.state.kept.some((k) => k.area === 'sump')).toBe(true);
+    wellKept(sim);
   });
 });
 

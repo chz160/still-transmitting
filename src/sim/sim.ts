@@ -43,8 +43,8 @@ export class Sim {
   clearFor = DAY_SIGHT;
   /** How the picture is turned, if that is known. Every `Input` says it anew, so not saved. */
   view: number | null = null;
-  /** The tick at which the player was last near each hazard, so that words about it come only once in a while. And whether the mask is on. Neither changes anything, so not saved. */
-  told: Partial<Record<HazardId, number>> = {};
+  /** The tick at which the player was last near each hazard, or had the mask on, so that words about it come only once in a while. And whether the mask is on. Neither changes anything, so not saved. */
+  told: Partial<Record<HazardId | 'mask', number>> = {};
   masked: boolean;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;

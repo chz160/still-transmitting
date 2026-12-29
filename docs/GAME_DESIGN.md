@@ -362,7 +362,7 @@ a small nook behind a boulder, which takes a pick and holds only salvage.
 | Cave | Looks like | Hazard | Answer |
 |---|---|---|---|
 | Rootcellar | Round brown cellars around a trunk | **Dry roots** crack under every step that is not a quiet one, and under a dodge. That is heard 13 m away, and most of its keepers are blind | Go softly, go round, or make them come |
-| The Sump | Square concrete rooms around a black basin, pumps, planks | **Ice-cold water** up to the chest: 45% of the usual speed, and it takes 5 points of warmth a second. Without any warmth left it takes 2.5 health a second | Straight across and out unhurt, a third of the warmth gone; or dry round it, three times as far and past everybody |
+| The Sump | Square concrete rooms around a black basin, pumps, planks | **Ice-cold water** up to the chest: 45% of the usual speed, and it takes 5 points of warmth a second. Without any warmth left it takes 2.5 health a second | Straight across, for a third of the warmth and no health, for whoever comes warm. With no warmth left the crossing costs about 17 health. Or dry round it, three times as far and past everybody |
 | The Choir | A black nave with violet light, chapels on both sides, the heart of the root at its end | **Breathing pores:** every 7 s the root swells for 2 s with light, a mark and three rising pulls of breath, then blows spores out of its pores for 1.2 s. They do 10 damage, with the mask as well | Cross while it rests. From every pore one can walk off within the swell |
 
 No hazard shuts anybody in: every one of these grounds can be left on every side, and none kills whoever leaves when it says so.
@@ -376,7 +376,7 @@ a Breaker and a Caller.
 **The Choir.** Straight north under the mast: porch, nave with a chapel on either side, choir stalls, and the round chamber of the root. The four clues are in the chapels, the nave and the chamber. Two Watchers, a Breaker and a Caller keep the upper nave, three Hollows the rest. The chamber has room for Vale (#33), the Warden and the way out (#34). Until they are there it
 holds the heart of the root and a clue, and nothing in the game says that there will be more.
 
-**Those who keep a cave** stand at posts and stay there until something draws them. The blind go by noise. Those who see notice somebody within 9 m whom they have in view, and take 0.7 s to believe it, so a step back in time is a way out. They go to look at a noise, and back. One that is put down stays down; only the Tidewell is manned again, whenever somebody is brought in.
+**Those who keep a cave** stand at posts and stay there until something draws them. The blind go by noise. Those who see notice somebody within 9 m whom they have in view, and take 0.7 s to believe it, so a step back in time is a way out. They go to look at a noise, and back. A Caller can call in Watchers here as well. They hunt until the player is out of the cave, and then they are gone: whoever comes back finds the others at their posts, and nobody at the mouth. One that is put down stays down; only the Tidewell is manned again, whenever somebody is brought in.
 
 **Animals:** shore crab (food, slow), hare (snare, flees), deer (hide, flees), **boar (dangerous:** 60 health, 16 damage, charges if
 within 5 m or hurt). Numbers in `src/data/animals.ts`:
