@@ -76,6 +76,8 @@ export const TARGET = {
   square: 0.35,
   /** What the button is on may be this much farther to the side, so that it does not change with every small turn. */
   steady: 0.12,
+  /** Nobody is asked to cook while someone who fights them is in sight and this near, in metres. */
+  fight: 8,
 };
 
 /** The landmarks and cave mouths, in metres. */

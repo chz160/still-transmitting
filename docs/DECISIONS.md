@@ -416,6 +416,17 @@ Small choices made without asking. Newest last.
 - **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
 - **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
 - **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.
+- **At a good fire the button cooks, and wood is one press further (#104).** A low fire is urgent and cooking is not, so wood goes first there. At a fire that burns well more wood is a comfort, and whoever
+  carries raw meat to it wants to cook. Wood must not need a walk or an empty bag, so the page for cooking has "Add wood" as well. A held thumb goes on with the wood, as before.
+- **Cooking only opens the page, it is no work of its own (#104).** The recipe, its cost and what it is good for are on that page already, and a press by mistake costs nothing. It also adds nothing to the save.
+  The page stops the time, so a fire cannot go out behind it.
+- **The page sleeps for 350 ms after the button has opened it (#104).** It comes up under the same thumb, with both "Make" and "Add wood" where the button was, and the second half of a double tap would cook or burn something.
+  All of the page sleeps and not single buttons, so that nothing that is put there later can be forgotten. What counts is when the thumb came down, not when a slow phone got round to it.
+- **With two fires in reach the page is about the one that was pressed (#104).** That is the one that had the marker. Opened with the bag button it is the nearest that burns, because a fire that is out has nothing to do with what can be cooked.
+- **No Cook while somebody is after the player (#104).** An enemy hops back out of reach between blows, and the next tap would open a page in the middle of the fight. It goes only by those that the player
+  sees, or the button would give away who hides.
+- **Several stations in reach are one group in the list (#104).** An order among the stations would hide what can be made at the second one below what cannot be made at the first.
+- **The recipe chosen before is dropped at a station that it does not belong to (#104).** The list scrolls to what is chosen, and would open below the station's own recipes.
 
 ## Addresses
 
