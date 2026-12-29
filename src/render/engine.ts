@@ -268,8 +268,11 @@ export class Engine {
     const { waiting } = this.programs;
     // Models are made while the browser is busy with the programs, and those of the next picture before it is asked for any of these.
     do {
-      if (this.programs.waiting && this.models.short) this.models.step();
-      else if (!this.programs.step(this.renderer) && !this.models.step()) return;
+      if (this.models.short && (this.programs.waiting || this.programs.drawable)) {
+        this.models.step();
+        // Whatever the browser is given now, the first picture would have to wait for.
+        if (!this.models.short && this.programs.drawable && !this.drawn) return;
+      } else if (!this.programs.step(this.renderer) && !this.models.step()) return;
       // The browser has them all now. To ask for the first one at once would be to wait for it.
       if (waiting !== this.programs.waiting) return;
     } while (performance.now() < end);

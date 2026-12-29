@@ -7,7 +7,7 @@ import type { Saved } from '../../src/sim/save.ts';
 import { backupServer, newerCopy } from '../helpers/backupServer.ts';
 import { Site } from '../helpers/site.ts';
 
-declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __offered: boolean; __changed: boolean; __go(): void; __game: { backup: Backup; showNewer(): void; saves: { trouble: string | null }; sound: { ctx: AudioContext } } };
+declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __offered: boolean; __changed: boolean; __told: number; __registered: boolean; __go(): void; __game: { backup: Backup; showNewer(): void; saves: { trouble: string | null }; sound: { ctx: AudioContext } } };
 
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
@@ -235,13 +235,17 @@ test.describe('while the game is still being built', () => {
     await go();
   });
 
-  test('a new version that takes over is told on the pause page', async ({ context, site }) => {
-    // Another tab has stored the game before.
+  /** Another tab has stored the game before. */
+  async function storedBefore(context: BrowserContext, site: Site): Promise<Page> {
     const before = await context.newPage();
     await prepare(before);
     await visit(before, site);
     await before.close();
-    const page = await context.newPage();
+    return context.newPage();
+  }
+
+  test('a new version that takes over is told on the pause page', async ({ context, site }) => {
+    const page = await storedBefore(context, site);
     const go = await building(page);
     await page.addInitScript(() => navigator.serviceWorker.addEventListener('controllerchange', () => (window.__changed = true)));
     await page.goto(site.url, { waitUntil: 'commit' });
@@ -253,6 +257,40 @@ test.describe('while the game is still being built', () => {
     await page.evaluate(() => fetch('/').then((r) => r.text()));
     await go();
     expect(await version(page)).toBe('A');
+    await button(page, 'Play').tap();
+    await page.evaluate(() => window.__game.pause());
+    await expect(page.locator('.news')).toBeVisible();
+  });
+
+  test('the old worker is left alone while a new version is on its way in, so that nothing holds that one back', async ({ context, site }) => {
+    const page = await storedBefore(context, site);
+    const go = await building(page);
+    await page.addInitScript(() => {
+      window.__told = 0;
+      const post = ServiceWorker.prototype.postMessage as (what: unknown) => void;
+      ServiceWorker.prototype.postMessage = function (this: ServiceWorker, what: unknown) {
+        window.__told++;
+        post.call(this, what);
+      };
+      const register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
+      navigator.serviceWorker.register = async (...a) => {
+        const r = await register(...a);
+        // By then the page has had its turn.
+        setTimeout(() => (window.__registered = true));
+        return r;
+      };
+    });
+    await page.goto(site.url);
+    await expect(button(page, 'Play')).toBeVisible();
+    site.publish('B');
+    let release = () => {};
+    site.holds.set('/icon-512.png', new Promise((done) => (release = done)));
+    await update(page);
+    await go();
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.installing?.state)).toBe('installing');
+    release();
+    await expect.poll(() => page.evaluate(() => window.__registered)).toBe(true);
+    expect(await page.evaluate(() => window.__told)).toBe(0);
     await button(page, 'Play').tap();
     await page.evaluate(() => window.__game.pause());
     await expect(page.locator('.news')).toBeVisible();

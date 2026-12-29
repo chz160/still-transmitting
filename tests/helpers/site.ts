@@ -36,6 +36,8 @@ function version(name: string): Files {
 export class Site {
   /** By path. `*` stands for everything. */
   readonly faults = new Map<string, Fault>();
+  /** By path: files that come only after this. */
+  readonly holds = new Map<string, Promise<void>>();
   /** What was asked for, with the method in front. */
   readonly asked: string[] = [];
   /** Answers for /api/backup. */
@@ -49,7 +51,7 @@ export class Site {
     if (pathname.startsWith('/api/')) return void res.end(`${this.asked.length}`);
     if (fault === 'refuse') return void res.writeHead(500).end();
     const answer = serveSite(new Request(`http://site${req.url}`, { method: req.method, headers: req.headers as Record<string, string> }), this.files);
-    void answer.arrayBuffer().then((body) => {
+    void Promise.all([answer.arrayBuffer(), this.holds.get(pathname)]).then(([body]) => {
       res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...(answer.status === 200 && { 'content-length': `${body.byteLength}` }) });
       if (fault === 'cut') res.write(Buffer.from(body).subarray(0, body.byteLength / 2), () => res.destroy());
       else res.end(Buffer.from(body));

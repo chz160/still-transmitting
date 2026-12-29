@@ -40,7 +40,9 @@ export async function keepOffline(onNew: () => void): Promise<void> {
     // Not while the page itself is still coming in.
     if (document.readyState !== 'complete') await new Promise((done) => window.addEventListener('load', done, { once: true }));
     const registration = await serviceWorker.register('/sw.js', { updateViaCache: 'none' });
-    registration.active?.postMessage({ started: OWN_SCRIPT });
+    // Not if another version is on its way in: the browser answers above only when that one is stored, and wants to put it in charge just then. An old worker that is woken at
+    // that moment stays for another half a minute, and it would take nothing away.
+    if (!registration.installing && !registration.waiting) registration.active?.postMessage({ started: OWN_SCRIPT });
     // From the home screen the page may stay open for days.
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) registration.update().catch(() => {});

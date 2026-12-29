@@ -13,7 +13,7 @@ import { audit } from '../helpers/audit.ts';
 import { CAVE_IDS } from '../helpers/underground.ts';
 import { compare, countGl, gameThere, holdFrames, ON_ISLAND, pictureBack, type TestWindow } from '../helpers/page.ts';
 
-declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: { name: string; at: number; painted: boolean }[]; __made: number; __drawing: number; __asked: number; __answer(): void; __sounds: AudioContext[]; __loss: WEBGL_lose_context };
+declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: { name: string; at: number; painted: boolean }[]; __made: number; __drawing: number; __asked: number; __answer(): void; __sounds: AudioContext[]; __loss: WEBGL_lose_context; __first?: number };
 
 // The machine may be very slow, and the game is large.
 const expect = strict.configure({ timeout: 30_000 });
@@ -561,6 +561,51 @@ test('what is needed later is built a little in every frame, again after a lost 
   expect(await mode(page)).toBe('playing');
   await page.evaluate(() => window.__frames(30));
   expect(await links(page)).toBe(all * 2);
+});
+
+test('the first picture waits for no program that it does not show', async ({ page }) => {
+  await countGl(page, false);
+  await countLinks(page);
+  await page.addInitScript((model) => {
+    const P = WebGL2RenderingContext.prototype;
+    const draw = P.drawElements;
+    P.drawElements = function (...a) {
+      // This comes from the shadow map, which is drawn first.
+      window.__first ??= window.__links;
+      draw.apply(this, a);
+    };
+    // The browser is quick with the programs, and a model takes a set time.
+    const ask = P.getProgramParameter;
+    P.getProgramParameter = function (program, name) {
+      return name === 0x91b1 || ask.call(this, program, name);
+    };
+    let at = 0;
+    performance.now = () => at;
+    let waiting: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (f) => waiting.push(f);
+    const frame = () => {
+      const due = waiting;
+      waiting = [];
+      for (const f of due) f((at += 100));
+    };
+    // The pieces of the start and the frames take turns with the models, and either may make the last one. Before and after that frames just come.
+    let turns = false;
+    setInterval(() => (turns && !('__game' in window)) || frame());
+    let skip = location.search ? 1 : 0;
+    const mark = performance.mark.bind(performance);
+    performance.mark = (name, o) => {
+      if (name === 'model') at += model;
+      if (name === 'start: game') turns = true;
+      if (name === 'start: models' && skip-- <= 0) frame();
+      return mark(name, o);
+    };
+  }, MODEL_TIME);
+  for (const url of ['/', '/?turn']) {
+    await page.goto(url);
+    await page.waitForFunction(() => window.__first !== undefined && window.__game?.engine.ready, null, { polling: 50 });
+    const [first, all] = await page.evaluate(() => [window.__first!, window.__links]);
+    expect(first).toBeLessThan(all / 3);
+  }
 });
 
 test('a picture that is lost before the game is there is told and comes back like any other', async ({ page }) => {

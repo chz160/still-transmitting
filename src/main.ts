@@ -1190,8 +1190,8 @@ async function begin(): Promise<void> {
   const map = areaInSteps(MAP);
   while (!(await piece('map', () => map.next())).done);
   const game = await piece('game', () => new Game(window.early, canvas, engine));
-  // The frames could do this as well, but each of them would wait for the screen first.
-  while (!engine.stocked && !engine.lost) await piece('models', prepare);
+  // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
+  while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   void keepOffline(() => game.onNewVersion());
   if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __audio: new Lab(), __settings: settings });
 }
