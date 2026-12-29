@@ -156,8 +156,6 @@ export class Hud {
   private told = '';
   private face = '';
   private offered = '';
-  /** How many the bag holds. */
-  private arrows = 0;
   /** `now` is what the last tick refused. A held button is refused every tick, and hears it once. */
   private refused = { now: '', why: '', at: -REPEAT };
 
@@ -176,8 +174,7 @@ export class Hud {
     const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
-    this.arrows = count(p.pack, 'arrow');
-    const left = weapon === 'bow' ? `${this.arrows}` : '';
+    const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
     if (verb + weapon + dim + left !== this.face) {
       this.face = verb + weapon + dim + left;
       this.main.dataset.verb = verb;
@@ -406,7 +403,7 @@ export class Hud {
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'keptLured' && e.first) this.toast('They go and look');
       if (e.type === 'unmoved') this.toast('They are not fooled');
-      if (e.type === 'shoot' && this.arrows === 0) this.toast('That was your last arrow');
+      if (e.type === 'shoot' && e.left === 0) this.toast('That was your last arrow');
       if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');
       if (e.type !== 'playerHurt') continue;

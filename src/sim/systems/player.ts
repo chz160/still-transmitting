@@ -7,7 +7,7 @@ import { CHILL } from '../../data/hazards.ts';
 import { isStroke, NODES, type Harvest } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
-import { has, keyTo, stow, take } from '../pack.ts';
+import { count, has, keyTo, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Input, Player } from '../types.ts';
@@ -322,7 +322,7 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
     const x = p.x + c * 0.4;
     const y = p.y + s * 0.4;
     sim.state.arrows.push({ id: sim.id(), area: p.area, x, y, prevX: x, prevY: y, vx: c * COMBAT.arrowSpeed, vy: s * COMBAT.arrowSpeed, left: (w.reach + 3) / COMBAT.arrowSpeed, damage: w.damage });
-    sim.emit({ type: 'shoot', x, y });
+    sim.emit({ type: 'shoot', x, y, left: count(p.pack, 'arrow') });
     return;
   }
   for (const k of [...sim.state.kept, ...sim.state.animals]) {

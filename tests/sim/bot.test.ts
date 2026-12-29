@@ -6,6 +6,7 @@ import { badNumbers, Twin, wrongWith } from '../../src/bot/check.ts';
 import { tidy } from '../../src/bot/layers/bag.ts';
 import { GOALS, goals } from '../../src/bot/layers/goals.ts';
 import { exploring } from '../../src/bot/layers/explore.ts';
+import { Escape } from '../../src/bot/layers/escape.ts';
 import { Fight } from '../../src/bot/layers/fight.ts';
 import { needs, remedy } from '../../src/bot/layers/needs.ts';
 import { sleeping } from '../../src/bot/layers/sleep.ts';
@@ -14,11 +15,13 @@ import { blank, play, Rut, type Result } from '../../src/bot/play.ts';
 import { failures, missed, passed, snags, summary, table } from '../../src/bot/report.ts';
 import { gather, obtain, spare, wants } from '../../src/bot/work.ts';
 import { ANIMALS } from '../../src/data/animals.ts';
-import { BOT, CARRY, STYLES, type StyleId } from '../../src/data/bot.ts';
+import { BOT, CARRY, SEWS, STYLES, type StyleId } from '../../src/data/bot.ts';
 import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { count } from '../../src/sim/pack.ts';
+import { canStand } from '../../src/sim/move.ts';
+import { lineClear } from '../../src/sim/path.ts';
 import { hashState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { removePiece } from '../../src/sim/systems/structures.ts';
@@ -28,6 +31,7 @@ import { setWeather } from '../../src/sim/systems/weather.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
+import { captive } from '../helpers/captive.ts';
 import { bout } from '../helpers/fighter.ts';
 import { run } from '../helpers/inputs.ts';
 
@@ -236,6 +240,52 @@ describe('each layer on its own', () => {
     };
     expect(lost(0)).toBeLessThan(15);
     expect(lost(1)).toBeGreaterThan(40);
+  });
+
+  it('lets a tin fall for one of the blind that comes for it in a cave, once, and gets away', () => {
+    const ran = (n: number) => {
+      const sum = { lost: 0, thrown: 0 };
+      for (let seed = 1; seed <= 6; seed++) {
+        // Somebody who walked in with nothing to fight with, and one guard that has heard them.
+        const sim = captive({ seed });
+        const p = sim.state.player;
+        const k = sim.state.kept.find((o) => o.area === 'tidewell' && o.post)!;
+        sim.state.kept = [k];
+        const { w } = sim.area;
+        const spots = [...sim.area.solid.keys()].map((t) => ({ x: (t % w) + 0.5, y: Math.floor(t / w) + 0.5 })).filter((o) => canStand(sim, sim.area, o.x, o.y, 0.3, 0) && Math.hypot(o.x - k.x, o.y - k.y) > 2 && lineClear(sim, sim.area, o, k, 'walk'));
+        const at = spots.sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))[0]!;
+        Object.assign(p, { held: null, pack: n ? [{ item: 'decoy', n }] : [], weapon: null, ...at, prevX: at.x, prevY: at.y });
+        Object.assign(k, { mode: 'hunt', heard: { ...at }, quiet: 0, t: 0 });
+        const m = new Mind({ seed, style: { ...STYLES.careful, slips: 1 } });
+        const escape = new Escape(new Fight());
+        for (let i = 0; i < 12 * TICK_RATE && !p.defeated; i++) {
+          m.perceive(sim);
+          sim.step(m.toInput(escape.think(m)));
+          sum.thrown += sim.events.filter((e) => e.type === 'thrown').length;
+          for (const e of sim.events) if (e.type === 'playerHurt') sum.lost += e.damage;
+        }
+      }
+      return sum;
+    };
+    const [without, one] = [ran(0), ran(3)];
+    expect(one.thrown).toBe(6);
+    expect(without.lost).toBeGreaterThan(20);
+    expect(one.lost).toBeLessThan(without.lost / 3);
+  });
+
+  it('sews what the hides in its bag are enough for, the waterskin first, and does not go looking for more', () => {
+    const sim = field();
+    const p = sim.state.player;
+    raise(sim, 'workbench', FIELD.x + 1, FIELD.y);
+    p.pack = [{ item: 'hide', n: 1 }, { item: 'rope', n: 3 }, { item: 'scrap', n: 4 }];
+    const sewing = GOALS.filter((g) => (SEWS as readonly string[]).includes(g.name));
+    const layer: Layer = { name: 'goals', think: (m) => sewing.map((g) => g.step(m)).find(Boolean) ?? null };
+    const { m } = letPlay(sim, [layer], 4);
+    expect(p.pack.map((s) => s.item)).toEqual(['hide', 'rope', 'scrap']);
+    expect(wants(m, 'hide')).toBe(true);
+    p.pack[0]!.n = 5;
+    letPlay(sim, [layer], 8);
+    expect(p.pack.map((s) => s.item).sort()).toEqual(['paddedVest', 'waterskin']);
   });
 
   it('makes an axe out of what grows around it', () => {

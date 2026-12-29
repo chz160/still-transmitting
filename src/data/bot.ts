@@ -61,15 +61,18 @@ export const STYLES: Record<StyleId, Style> = {
 
 /** What it carries at most of each thing that lies by the way. What is not here it leaves, unless it needs it for something. */
 export const CARRY: Partial<Record<ItemId, number>> = {
-  wood: 30, stone: 24, fibre: 20, leaves: 14, resin: 6, rope: 4, herbs: 4, berries: 10, ration: 4, cleanWater: 8, bandage: 4, rawMeat: 4, cookedMeat: 6, driedMeat: 6, scrap: 4, feather: 6, dirtyWater: 6,
+  wood: 30, stone: 24, fibre: 20, leaves: 14, resin: 6, rope: 4, herbs: 4, berries: 10, ration: 4, cleanWater: 8, bandage: 4, rawMeat: 4, cookedMeat: 6, driedMeat: 6, scrap: 4, feather: 6, dirtyWater: 6, hide: 5, decoy: 1,
 };
 
 /** What goes first when the bag is full. */
-export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
+export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'hide', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
 /** What stays in the box at home when places in the bag are short: it has a use only much later, or there is better. */
 export const HOARD: readonly ItemId[] = ['modulator', 'filterMask', 'ration', 'driedMeat'];
 /** What is of no more use to somebody who has found the better one. A bag has few places. */
 export const OUTDONE: Partial<Record<ItemId, ItemId>> = { spear: 'machete', torch: 'lantern', stonePick: 'steelPick' };
+
+/** What it sews as soon as it has the hides, the best first. It does not go hunting for them: they come from what stood in its way. */
+export const SEWS: readonly ItemId[] = ['waterskin', 'paddedVest', 'satchel', 'hideCoat'];
 
 /** What it goes into each cave for. With all of that it leaves. Where there is nothing it wants to have seen everything. `visit` is how many seconds it stays at most. */
 export const CAVE_AIMS: Record<CaveId, { gear: readonly ItemId[]; visit: number }> = {

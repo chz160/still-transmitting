@@ -345,7 +345,7 @@ describe('rain', () => {
     const hit = { type: 'keptHit', id: 99, ...at, dx: 1, dy: 0, damage: 5, dead: false } as const;
     const piece = { id: 98, kind: 'wall', ...at } as const;
     return {
-      swing: { type: 'swing', ...at }, shoot: { type: 'shoot', ...at }, rummage: { type: 'rummage', node: 1, kind: 'bush', ...at, dx: 1, dy: 0 },
+      swing: { type: 'swing', ...at }, shoot: { type: 'shoot', ...at, left: 0 }, rummage: { type: 'rummage', node: 1, kind: 'bush', ...at, dx: 1, dy: 0 },
       chop: node('nodeHit', 'pine'), treeFall: node('nodeGone', 'pine'), mine: node('nodeHit', 'boulder'), rockBreak: node('nodeGone', 'boulder'),
       fight: hit, trap: { ...hit, trap: true }, build: { type: 'worked', verb: 'build', ...piece, done: false },
       force: node('nodeHit', 'cellDoor'), cut: node('nodeHit', 'growth'), crack: { type: 'crack', ...at },

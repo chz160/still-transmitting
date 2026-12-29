@@ -574,7 +574,8 @@ export type SimEvent =
   | { type: 'playerHurt'; x: number; y: number; dx: number; dy: number; damage: number }
   | { type: 'dodge'; x: number; y: number }
   | { type: 'dodged'; x: number; y: number }
-  | { type: 'shoot'; x: number; y: number }
+  /** `left` arrows are still in the bag. */
+  | { type: 'shoot'; x: number; y: number; left: number }
   | { type: 'used'; item: ItemId }
   /** A decoy has left the hand. */
   | { type: 'thrown'; x: number; y: number }

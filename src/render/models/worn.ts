@@ -9,7 +9,7 @@ import { B } from './people.ts';
  * blocks wide and deep. `dress` puts it into one geometry with that body: however much somebody carries, the figure is one draw call.
  *
  * The orange life vest is how one finds oneself in the picture, at night and behind trees. So nothing covers it: a coat ends below it and shows as sleeves, a skirt and a collar, and only two
- * straps, one block wide, go across.
+ * straps, one block wide, go over it. The sleeves and pads that hide it from the side have orange cloth of their own.
  */
 
 /** Things that show on the figure, from the innermost outwards. */
@@ -29,6 +29,7 @@ const SKIN = 0xc98f55;
 const WATER = 0x5fb4cf;
 const RUBBER = 0x2f3835;
 const GLASS = 0xb6e4ea;
+const ORANGE = 0xf07a2e;
 
 /** A block grid around the trunk. (0, 0, 0) is the left lower back corner of the trunk itself, and what is left of, below or behind that is below 0. */
 class Around extends Vox {
@@ -49,7 +50,7 @@ function coat(v: Around, m: MeshData): void {
   v.put(w / 2 - 1, -3, d + 1, 1, 1, 1, shade(HIDE, -0.35)).put(w / 2 - 1, -2, d, 1, 5, 1, shade(HIDE, -0.35));
   // A collar around the neck, higher at the back.
   v.put(-1, 9, -1, w + 2, 1, 1, FUR).put(-1, 9, d, w + 2, 1, 1, FUR).put(-1, 9, 0, 1, 1, d, FUR).put(w, 9, 0, 1, 1, d, FUR).put(0, 10, -1, w, 1, 1, FUR);
-  for (const bone of [B.armL, B.armR]) meshVox(m, new Vox(4, 7, 4).box(0, 0, 0, 4, 7, 4, HIDE).box(0, 0, 0, 4, 1, 4, FUR), { size: S, origin: [2, 5.7, 2], bone });
+  for (const bone of [B.armL, B.armR]) meshVox(m, new Vox(4, 7, 4).box(0, 0, 0, 4, 7, 4, HIDE).box(0, 0, 0, 4, 1, 4, FUR).box(0, 2, 0, 4, 2, 4, ORANGE), { size: S, origin: [2, 5.7, 2], bone });
 }
 
 function padding(v: Around, m: MeshData): void {
@@ -59,25 +60,27 @@ function padding(v: Around, m: MeshData): void {
   for (let x = 0; x < w; x += 3) for (const z of [-2, d + 1]) v.put(x, -1, z, 1, 4, 1, shade(QUILT, -0.35));
   for (const x of [-2, w + 1]) v.put(x, -1, 1, 1, 4, 1, shade(QUILT, -0.35)).put(x, 0, 2, 1, 2, 2, PLATE);
   for (const z of [-2, d + 1]) v.put(1, 0, z, 2, 2, 1, PLATE).put(4, 0, z, 2, 2, 1, PLATE);
-  for (const bone of [B.armL, B.armR]) meshVox(m, new Vox(5, 4, 5).box(0, 0, 0, 5, 4, 5, QUILT).box(0, 1, 0, 5, 1, 5, shade(QUILT, -0.35)).box(1, 3, 1, 3, 1, 3, PLATE).box(0, 2, 1, 5, 1, 3, PLATE), { size: S, origin: [2.5, 2.2, 2.5], bone });
+  for (const bone of [B.armL, B.armR]) meshVox(m, new Vox(5, 4, 5).box(0, 0, 0, 5, 4, 5, QUILT).box(0, 1, 0, 5, 1, 5, shade(QUILT, -0.35)).box(0, 2, 0, 5, 2, 5, ORANGE).box(2, 3, 0, 1, 1, 5, shade(ORANGE, -0.3)), { size: S, origin: [2.5, 2.2, 2.5], bone });
 }
 
-/** A strap from one shoulder to the other hip, in front and behind. `from` is the side of the shoulder. */
-function strap(v: Around, from: 'left' | 'right', color: number): void {
+/** A strap over the left shoulder, in front and behind: straight down along the edge of the life vest, or across it to the other hip. Two that cross would leave little of the orange. */
+function strap(v: Around, way: 'down' | 'across', color: number): void {
   const { w, d } = TRUNK;
-  const x = (k: number) => (from === 'left' ? k : w - 1 - k);
-  for (let i = 0; i < w; i++) for (const z of [-2, d + 1]) v.put(x(i), 8 - i, z, 1, 2, 1, color);
-  v.put(x(0), 9, -2, 1, 1, d + 4, color);
+  for (const z of [-2, d + 1]) {
+    if (way === 'down') v.put(0, 0, z, 1, 10, 1, color);
+    else for (let i = 0; i < w; i++) v.put(i, 8 - i, z, 1, 2, 1, color);
+  }
+  v.put(way === 'down' ? 0 : 1, 9, -2, 1, 1, d + 4, color);
 }
 
 function satchel(v: Around): void {
-  strap(v, 'right', LEATHER);
+  strap(v, 'down', LEATHER);
   // At the back of the left hip, clear of the hand and of what hangs from it.
   v.put(-4, -5, -5, 7, 6, 3, shade(LEATHER, 0.3)).put(-4, -1, -6, 7, 2, 4, LEATHER).put(-1, -3, -6, 1, 2, 1, 0xe3b45a);
 }
 
 function waterskin(v: Around): void {
-  strap(v, 'left', shade(WATER, -0.25));
+  strap(v, 'across', shade(WATER, -0.25));
   // Beside the right thigh, under the hand.
   v.put(9, -7, 0, 3, 1, 4, SKIN).put(9, -6, -1, 4, 2, 6, SKIN).put(9, -4, -1, 4, 1, 6, WATER).put(9, -3, 0, 3, 1, 4, SKIN).put(9, -2, 1, 2, 1, 2, SKIN).put(9, -1, 1, 1, 1, 1, shade(SKIN, -0.35)).put(9, 0, 1, 1, 1, 1, WATER);
 }
@@ -87,10 +90,11 @@ function mask(m: MeshData, on: boolean): void {
   const v = new Vox(12, 14, 14);
   // The grid begins one block farther out than that of the head.
   const put = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) => v.box(x + 1, y, z + 1, w, h, d, c);
-  // The strap lies close to the hair all the way round, or it would look like the brim of a hat.
-  const y = on ? 4 : 6;
-  put(2, y, 0, 6, 1, 1, RUBBER);
-  for (const [out, over] of [[0, 1], [9, 8]] as const) put(over, y, 1, 1, 1, 1, RUBBER).box(out + 1, y, 3, 1, 1, 4, RUBBER).box(over + 1, y, 7, 1, 1, 2, RUBBER);
+  // The strap goes all the way round only on the face. Pushed up it would look like the brim of a hat, so it is lost in the hair there but for its two ends.
+  if (on) {
+    put(2, 4, 0, 6, 1, 1, RUBBER);
+    for (const [out, over] of [[0, 1], [9, 8]] as const) put(over, 4, 1, 1, 1, 1, RUBBER).box(out + 1, 4, 3, 1, 1, 4, RUBBER).box(over + 1, 4, 7, 1, 1, 2, RUBBER);
+  } else for (const x of [0, 9]) put(x, 7, 5, 1, 1, 3, RUBBER);
   if (on) put(1, 2, 8, 8, 5, 1, RUBBER).box(3, 4, 10, 2, 2, 1, GLASS).box(7, 4, 10, 2, 2, 1, GLASS).box(4, 1, 10, 4, 2, 2, 0x9aa7a8).box(5, 1, 12, 2, 2, 1, 0x6f7d78);
   // Lies back over the hair with its glasses up, so that it shows from behind as well.
   else put(1, 7, 6, 8, 3, 3, RUBBER).box(3, 10, 8, 2, 1, 2, GLASS).box(7, 10, 8, 2, 1, 2, GLASS).box(3, 8, 10, 2, 2, 1, GLASS).box(7, 8, 10, 2, 2, 1, GLASS).box(4, 9, 6, 4, 2, 1, 0x9aa7a8);
@@ -108,7 +112,7 @@ export function wornGeometry(worn: ReadonlySet<ItemId>, masked = false): BufferG
   if (worn.has('waterskin')) waterskin(v);
   meshVox(m, v, { size: S, origin: [Around.by.x + TRUNK.w / 2, Around.by.y, Around.by.z + TRUNK.d / 2], bone: B.body });
   // From the left hand, whatever the other one does.
-  if (worn.has('lantern')) meshVox(m, lantern(), { size: 0.045, origin: [3.5, 11, 3.5], at: [-0.05, -0.55, 0.1], bone: B.armL });
+  if (worn.has('lantern')) meshVox(m, lantern(), { size: 0.045, origin: [3.5, 11, 3.5], at: [-0.08, -0.62, 0.2], bone: B.armL });
   if (worn.has('filterMask')) mask(m, masked);
   return toGeometry(m, true);
 }

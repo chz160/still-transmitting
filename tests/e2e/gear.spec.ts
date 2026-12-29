@@ -1,0 +1,211 @@
+import { expect as strict, test, type Page } from '@playwright/test';
+import type { ItemId } from '../../src/data/items.ts';
+import { DECOY } from '../../src/data/gear.ts';
+import { TIME } from '../../src/data/light.ts';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
+import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { stage, type Stage } from '../helpers/screens.ts';
+
+/** What is worn, carried and thrown, as it is drawn: at the size that the figure has on a phone, on a phone's screen. Frames come only when a test asks for them. */
+
+declare const window: Window & TestWindow & {
+  __settings: PhoneSettings;
+  __stage: Stage;
+  /** Draws the figure with these things, a quarter further round each time, and gives back the pixels around it for each. */
+  figure(items: ItemId[], weapon: ItemId | null, place: Place): Uint8ClampedArray[];
+};
+
+const expect = strict.configure({ timeout: 20_000 });
+test.use(ON_ISLAND);
+test.describe.configure({ timeout: 300_000 });
+
+type Place = 'day' | 'night' | 'cave';
+const WORN: ItemId[] = ['hideCoat', 'paddedVest', 'waterskin', 'satchel', 'lantern', 'filterMask'];
+const HELD: ItemId[] = ['stoneAxe', 'spear', 'machete', 'torch', 'bow', 'club'];
+/** The figure stands in the middle of this many CSS px. */
+const BOX = { w: 90, h: 110 };
+
+async function dressing(page: Page): Promise<void> {
+  await stage(page, 915, 412);
+  await page.evaluate(([box, night]) => {
+    const s = window.__stage;
+    let last = '';
+    window.figure = (items, weapon, place) => {
+      if (place !== last) {
+        s.fresh();
+        if (place === 'cave') s.cave('B');
+        else s.g.sim.state.tick = (place === 'night' ? night : 100) * 30;
+        s.needs(100);
+        last = place;
+      }
+      const { sim, engine } = s.g;
+      const p = sim.state.player;
+      p.pack = [...items, ...(weapon ? [weapon] : [])].map((item) => ({ item, n: 1 }));
+      p.weapon = weapon;
+      const { domElement: canvas } = (engine as unknown as { renderer: { domElement: HTMLCanvasElement } }).renderer;
+      const c = new OffscreenCanvas(box.w, box.h).getContext('2d', { willReadFrequently: true })!;
+      return [0, 1, 2, 3].map((quarter) => {
+        p.facing = Math.PI / 4 + 0.35 + (quarter * Math.PI) / 2;
+        // Long enough for it to have turned round. Only the last of these is drawn.
+        s.draw(false);
+        window.__frames(8, 200);
+        // Nothing breathes: each picture is of the same moment.
+        Object.assign((engine as unknown as { player: { pose: { time: number } } }).player.pose, { time: 0 });
+        s.draw(true);
+        window.__frames(1, 1);
+        s.draw(false);
+        c.drawImage(canvas, (innerWidth - box.w) / 2, innerHeight / 2 - box.h * 0.62, box.w, box.h, 0, 0, box.w, box.h);
+        return c.getImageData(0, 0, box.w, box.h).data;
+      });
+    };
+  }, [BOX, TIME.nightStarts + 40] as const);
+}
+
+/** For each side of the figure, how many pixels clearly differ between two ways to dress. */
+const apart = (page: Page, place: Place, pairs: [string, ItemId[], ItemId | null, ItemId[], ItemId | null][]) =>
+  page.evaluate(([place, pairs]) => {
+    const seen = new Map<string, Uint8ClampedArray[]>();
+    const of = (items: ItemId[], weapon: ItemId | null) => {
+      const key = [...items, '+', weapon].join();
+      // The first pictures of a place may still show how it came up.
+      if (!seen.size) for (let i = 0; i < 2; i++) window.figure(items, weapon, place);
+      return seen.get(key) ?? seen.set(key, window.figure(items, weapon, place)).get(key)!;
+    };
+    return pairs.map(([name, a, wa, b, wb], nth) => {
+      const [x, y] = [of(a, wa), nth ? of(b, wb) : window.figure(b, wb, place)];
+      return { name, sides: x.map((one, i) => {
+        let n = 0;
+        for (let k = 0; k < one.length; k += 4) if ([0, 1, 2].reduce((sum, c) => sum + Math.abs(one[k + c]! - y[i]![k + c]!), 0) > 30) n++;
+        return n;
+      }) };
+    });
+  }, [place, pairs] as const);
+
+for (const place of ['day', 'night', 'cave'] as const) {
+  test(`what is worn shows from every side, alone and with everything else: ${place}`, async ({ page }) => {
+    await dressing(page);
+    const all = (but?: ItemId) => WORN.filter((id) => id !== but);
+    // The light of a lantern changes the whole picture in the dark, so there it is not in the pile, and is looked at by day.
+    const lit = place === 'day';
+    const pile = (but?: ItemId) => all(but).filter((id) => lit || id !== 'lantern');
+    const found = await apart(page, place, [
+      ['nothing twice', [], null, [], null],
+      ...WORN.filter((id) => lit || id !== 'lantern').flatMap((id) => [[`${id} alone`, [id], null, [], null], [`${id} with the others`, pile(), null, pile(id), null]] as [string, ItemId[], null, ItemId[], null][]),
+      ['coat and vest, or the coat', ['hideCoat', 'paddedVest'], null, ['hideCoat'], null],
+      ['coat and vest, or the vest', ['hideCoat', 'paddedVest'], null, ['paddedVest'], null],
+    ]);
+    console.log(place, JSON.stringify(found.map((o) => [o.name, ...o.sides])));
+    expect(found[0]!.sides).toEqual([0, 0, 0, 0]);
+    for (const { name, sides } of found.slice(1)) for (const [i, n] of sides.entries()) expect(n, `${name}, side ${i}`).toBeGreaterThan(SHOWS);
+  });
+}
+/** Pixels of the figure that differ. Without anything it has about 1,700. */
+const SHOWS = 60;
+
+test('what is in the hand shows from every side', async ({ page }) => {
+  await dressing(page);
+  const found = await apart(page, 'day', HELD.map((id) => [id, [], id, [], null]));
+  console.log('held', JSON.stringify(found.map((o) => [o.name, ...o.sides])));
+  for (const { name, sides } of found) for (const [i, n] of sides.entries()) expect(n, `${name}, side ${i}`).toBeGreaterThan(SHOWS / 2);
+});
+
+test('nothing hides the orange vest by which one finds oneself, and all of it costs no draw call', async ({ page }) => {
+  await dressing(page);
+  const all = await page.evaluate((worn) => ([[], [], [], worn, ...worn.map((id) => [id])] as ItemId[][]).map((items) => {
+    const orange = window.figure(items, null, 'day').map((d) => {
+      let n = 0;
+      // The same colour that the search for the figure behind landmarks goes by (island.spec.ts).
+      for (let i = 0; i < d.length; i += 4) if (d[i]! > 150 && d[i + 1]! > 60 && d[i + 1]! < 170 && d[i + 2]! < 90 && d[i]! - d[i + 1]! > 55) n++;
+      return n;
+    });
+    const { calls, triangles } = (window.__game.engine as unknown as { stats: { calls: number; triangles: number } }).stats;
+    return { orange, calls, triangles };
+  }), WORN);
+  const [bare, full] = all.slice(2);
+  console.log(JSON.stringify(all));
+  for (const [i, n] of full!.orange.entries()) {
+    expect(n, `side ${i}`).toBeGreaterThan(60);
+    expect(n, `side ${i}`).toBeGreaterThan(bare!.orange[i]! * 0.4);
+  }
+  expect(full!.calls).toBe(bare!.calls);
+  // Twice at most, because it throws a shadow too.
+  expect(full!.triangles).toBeGreaterThan(bare!.triangles);
+  expect(full!.triangles - bare!.triangles).toBeLessThan(6000);
+});
+
+test('a decoy is thrown with the quick button, flies, rattles where everybody can see it, and somebody goes there', async ({ page }) => {
+  await stage(page, 915, 412);
+  const before = await page.evaluate(() => {
+    const s = window.__stage;
+    const g = s.fresh();
+    const p = g.sim.state.player;
+    s.pack(['decoy', 3], ['berries', 4]);
+    p.quick = 'decoy';
+    p.facing = 0;
+    // Somebody who only looks on, from farther off than anybody can be made out.
+    s.foe('watch', { id: 9, x: p.x + 13, prevX: p.x + 13, until: 99 });
+    window.__frames(2);
+    const button = document.querySelector<HTMLElement>('.btn.quick')!;
+    delete (g.clock as { advance?: unknown }).advance;
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return { label: button.getAttribute('aria-label'), x: x + width / 2, y: y + height / 2, size: Math.min(width, height) };
+  });
+  expect(before.label).toBe('Throw decoy, 3 left');
+  expect(before.size).toBeGreaterThanOrEqual(48);
+  await page.touchscreen.tap(before.x, before.y);
+  const seen = await page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const { group } = (engine as unknown as { decoys: { group: { children: { visible: boolean; position: { x: number; y: number } }[] } } }).decoys;
+    let highest = 0;
+    let marks = 0;
+    for (let i = 0; i < 90 && sim.state.decoys[0]?.air !== 0; i++) {
+      window.__frames(1);
+      highest = Math.max(highest, group.children[0]?.position.y ?? 0);
+    }
+    const [down] = sim.state.decoys;
+    if (!down) throw new Error('nothing was thrown');
+    for (let i = 0; i < 90; i++) {
+      window.__frames(1);
+      marks = Math.max(marks, document.querySelectorAll('.cues i').length);
+    }
+    const [tin, ring] = group.children;
+    return {
+      away: down.x - sim.state.player.x, rose: highest - tin!.position.y, ring: ring!.visible, marks, goes: sim.state.kept[0]!.mode,
+      label: document.querySelector('.btn.quick')!.getAttribute('aria-label'), toasts: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join(),
+    };
+  });
+  expect(seen).toMatchObject({ label: 'Throw decoy, 2 left', ring: true, goes: 'lured' });
+  expect(seen.away).toBeGreaterThan(DECOY.throws / 2);
+  expect(seen.rose).toBeGreaterThan(0.8);
+  expect(seen.marks).toBeGreaterThan(0);
+  expect(seen.toasts).toContain('They go and look');
+});
+
+test('the bow says how many arrows are left, on either side, and when the last one is gone', async ({ page }) => {
+  await stage(page, 740, 360);
+  for (const left of [false, true]) {
+    const seen = await page.evaluate((left) => {
+      window.__settings.set({ left });
+      const s = window.__stage;
+      const g = s.fresh();
+      const p = g.sim.state.player;
+      s.pack(['bow', 1], ['arrow', 1]);
+      p.weapon = 'bow';
+      p.facing = 0;
+      s.foe('circle', { x: p.x + 5, prevX: p.x + 5, until: 99 });
+      window.__frames(2);
+      const badge = document.querySelector<HTMLElement>('.btn.main b')!;
+      const [b, m] = [badge, badge.parentElement!].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
+      const font = parseFloat(getComputedStyle(badge).fontSize);
+      const first = badge.textContent;
+      const told = badge.parentElement!.getAttribute('aria-description');
+      s.play(12, true);
+      window.__frames(2);
+      return { first, told, font, inside: b.left >= -1 && b.right <= innerWidth + 1 && b.top >= 0 && b.bottom <= innerHeight, side: m.x > innerWidth / 2, then: document.querySelector('.btn.main b')?.textContent ?? null, toast: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join() };
+    }, left);
+    expect(seen).toMatchObject({ first: '1', inside: true, side: !left });
+    expect(seen.told).toContain('1 arrow left');
+    expect(seen.font).toBeGreaterThanOrEqual(16);
+    expect(seen.toast).toContain('That was your last arrow');
+  }
+});
