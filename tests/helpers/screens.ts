@@ -32,7 +32,6 @@ type Game = TestWindow['__game'] & {
   shade: number;
   saves: { trouble: string | null; save(): void };
   pages: { name: PageName | ''; open(name: PageName, html: string): void; root: HTMLElement };
-  turn: HTMLElement;
   dark: HTMLElement;
   engine: { lost: boolean };
   clock: { advance(s: number): number };
@@ -244,7 +243,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'backup, typing', open: (s) => (s.g.pause(), s.g.backupPages.typing('ABCD-EFGH')) },
   { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
   { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
-  { name: 'turn the phone', open: (s) => void (s.g.turn.hidden = false) },
+  { name: 'turn the phone', open: () => void (window.early.turn.hidden = false) },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
@@ -282,7 +281,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
     const s: Stage = {
       g,
       fresh() {
-        g.turn.hidden = true;
+        window.early.turn.hidden = true;
         g.engine.lost = false;
         g.dark.hidden = true;
         g.placing.stop();
