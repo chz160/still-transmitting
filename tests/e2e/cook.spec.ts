@@ -66,7 +66,7 @@ async function press(page: Page): Promise<void> {
   await button(page).tap();
   await frames(page);
 }
-/** Make sleeps for a moment after the button has opened the page. */
+/** The page sleeps for a moment after the button has opened the page. */
 const awake = (page: Page) => page.waitForTimeout(400);
 
 const FOOD: [ItemId, number][] = [['wood', 9], ['stone', 9], ['fibre', 9], ['rawMeat', 3], ['dirtyWater', 3], ['herbs', 1]];
@@ -116,6 +116,7 @@ test('a low fire asks for wood first, and a good one takes it from the page: two
 
   const was = await left(page);
   await press(page);
+  await awake(page);
   await does(page, 'feed').tap();
   expect([await have(page, 'wood'), await left(page)]).toEqual([7, was + 90]);
   await expect(caption(page)).toHaveText('Wood on the fire');
@@ -172,26 +173,86 @@ test('a thumb that is already down never opens the page, and one that opened it 
   expect(await have(page, 'cookedMeat')).toBe(0);
 });
 
-test('the second half of a double tap cooks nothing', async ({ page }) => {
-  await start(page);
-  await pose(page, { pack: FOOD });
-  await button(page).tap();
-  // Both in one go, so that a slow machine does not make two slow taps of it.
-  const made = await page.evaluate(() => {
-    const { state } = window.__game.sim;
-    const meat = () => state.player.pack.find((s) => s.item === 'rawMeat')!.n;
-    const make = () => document.querySelector('.menu [data-do=make]')!.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 1, bubbles: true }));
-    window.__frames(2);
-    // The browser knows no such pointer, and nothing here needs it.
-    Element.prototype.setPointerCapture = () => {};
-    make();
-    return meat();
+for (const lefty of [false, true]) {
+  test(`the second half of a double tap does nothing, wherever on the button it falls, ${lefty ? 'left' : 'right'}-handed`, async ({ page }) => {
+    await start(page);
+    const cdp = await page.context().newCDPSession(page);
+    /** Seconds, as the browser counts them for touches. */
+    const now = () => page.evaluate(() => (performance.timeOrigin + performance.now()) / 1000);
+    const touch = async (x: number, y: number, at: number) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }], timestamp: at });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at + 0.04 });
+    };
+    const hits: (string | undefined)[] = [];
+    // From the top of the button to its bottom.
+    for (const part of [0.08, 0.2, 0.35, 0.5, 0.7, 0.92]) {
+      await pose(page, { pack: FOOD, lefty });
+      const b = (await button(page).boundingBox())!;
+      const [x, y] = [b.x + b.width / 2, b.y + b.height * part];
+      const packed = () => page.evaluate(() => JSON.stringify(window.__game.sim.state.player.pack));
+      const before = await packed();
+      await touch(x, y, await now());
+      await frames(page);
+      const opened = await now();
+      await expect(menu(page)).toBeVisible();
+      hits.push(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.dataset.do, [x, y] as const));
+      // A slow phone may be late with a tap that was quick, so what counts is when the thumb came down.
+      await awake(page);
+      await touch(x, y, opened);
+      expect(await packed()).toBe(before);
+      await expect(menu(page)).toBeVisible();
+      await touch(x, y, await now());
+      if (hits.at(-1)) expect(await packed()).not.toBe(before);
+      await does(page, 'close').tap();
+      await frames(page);
+    }
+    // Both buttons of the page come up under the thumb.
+    expect([...new Set(hits.filter(Boolean))].sort()).toEqual(['feed', 'make']);
   });
-  await expect(menu(page)).toBeVisible();
-  expect(made).toBe(3);
+}
+
+test('with two fires in reach the page is about the one that was pressed', async ({ page }) => {
+  await start(page);
+  const fires = () => page.evaluate(() => window.__game.sim.state.structures.map((s) => Math.max(0, Math.round((s.burns! - window.__game.sim.state.tick) / 30))));
+  const fireLine = page.locator('.line').last();
+  /** The player between two fires, a little nearer to the first and turned to the second. */
+  const between = (first: number, second: number, pack: [ItemId, number][]) =>
+    pose(page, { stations: ['campfire', 'campfire'], pack }).then(() =>
+      page.evaluate(([first, second]) => {
+        const { state, base } = window.__game.sim;
+        Object.assign(state.player, { x: 20.6, prevX: 20.6, facing: Math.PI, aim: null });
+        [first, second].forEach((s, i) => (state.structures[i]!.burns = state.tick + s * 30));
+        base.refresh();
+        window.__frames(1);
+      }, [first, second] as const));
+
+  // Both burn.
+  await between(300, 170, FOOD);
+  await expect(button(page)).toHaveAttribute('data-verb', 'cook');
+  await press(page);
+  await expect(fireLine).toHaveText(/^Fire2:/);
+  const was = await fires();
   await awake(page);
-  await does(page, 'make').tap();
-  expect(await have(page, 'rawMeat') + (await have(page, 'dirtyWater'))).toBe(5);
+  await does(page, 'feed').tap();
+  expect(await fires()).toEqual([was[0], was[1]! + 90]);
+  await expect(fireLine).toHaveText(/^Fire4:/);
+  await does(page, 'close').tap();
+  await frames(page);
+
+  // The nearer one is out, and there is no wood for it.
+  await between(0, 170, [['rawMeat', 3]]);
+  await expect(button(page)).toHaveAttribute('data-verb', 'cook');
+  await press(page);
+  await expect(fireLine).toHaveText(/^Fire2:/);
+  await awake(page);
+  await does(page, 'close').tap();
+  await frames(page);
+  // Opened with the bag button nothing was pressed. A check mark goes with the fire that burns.
+  await page.locator('[data-b=bag]').tap();
+  await page.locator('[data-tab=craft]').tap();
+  await row(page, 'cookedMeat').tap();
+  await expect(fireLine).toHaveText(/^Fire2:/);
+  await expect(fireLine).toHaveClass(/enough/);
 });
 
 test('the list begins with the station: at a fire, at a workbench, at a rack, at all of them, and away from every one', async ({ page }) => {
@@ -226,7 +287,14 @@ test('nothing moves under the thumb while several are made, and what was made st
   await press(page);
   await awake(page);
   await row(page, 'cookedMeat').tap();
-  const before = await order(page);
+  expect((await order(page)).slice(0, 3)).toEqual(['cookedMeat', 'herbTea', 'stew']);
+  // How much meat was left each time that the list was sorted anew.
+  await page.evaluate(() => {
+    const sorted: number[] = [];
+    Object.assign(window, { __sorted: sorted });
+    const meat = () => window.__game.sim.state.player.pack.find((s) => s.item === 'rawMeat')?.n ?? 0;
+    new MutationObserver(() => sorted.push(meat())).observe(document.querySelector('[data-recipe]')!.parentElement!, { childList: true });
+  });
   const cdp = await page.context().newCDPSession(page);
   const at = (await does(page, 'make').boundingBox())!;
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x + at.width / 2, y: at.y + at.height / 2, id: 1 }] });
@@ -235,7 +303,7 @@ test('nothing moves under the thumb while several are made, and what was made st
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   // Only the end of the making sorts anew, and the meat stays with what can be made at the fire.
   await expect(does(page, 'make')).not.toHaveClass(/down/);
-  expect(before.slice(0, 3)).toEqual(['cookedMeat', 'herbTea', 'stew']);
+  expect(await page.evaluate(() => (window as unknown as { __sorted: number[] }).__sorted)).toEqual([0]);
   expect(await inView(page, 'cookedMeat')).toBe(true);
   await expect(row(page, 'cookedMeat')).toHaveAttribute('aria-pressed', 'true');
   expect((await order(page)).slice(0, 2)).toEqual(['herbTea', 'cookedMeat']);
@@ -291,10 +359,12 @@ test('cooking does not change on which side the bag opens, unless the player tur
   };
   await side('bag');
   await press(page);
+  await awake(page);
   await does(page, 'close').tap();
   await frames(page);
   await side('bag');
   await press(page);
+  await awake(page);
   await page.locator('[data-tab=map]').tap();
   await does(page, 'close').tap();
   await frames(page);

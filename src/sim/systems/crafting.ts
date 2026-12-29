@@ -5,7 +5,7 @@ import { count, fitsAfter, stow, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Structure } from '../types.ts';
 import { hang } from './build.ts';
-import { middleOf, pieceById } from './structures.ts';
+import { burning, middleOf, pieceById } from './structures.ts';
 
 /** A finished structure that recipes can need. Fires are not here: whether one burns is what `sim.lamps` says. */
 export interface StationAt {
@@ -30,12 +30,13 @@ const racksNear = (sim: Sim): Structure[] =>
   sim.stations.filter((s) => s.kind === 'dryingRack' && near(sim.state.player, s)).flatMap((s) => (s.id === undefined ? [] : (pieceById(sim, s.id) ?? [])));
 const hasRoom = (rack: Structure) => rack.hung!.length < RACK.holds;
 
-/** The campfire that one stands at, burning or not: the nearest one. */
-export function fireNear(sim: Sim): Structure | null {
+/** The campfire that one stands at: the one that was `pressed`, if any, or else the nearest that burns. One that is out only if no other is in reach, because nothing can be cooked there. */
+export function fireNear(sim: Sim, pressed: number | null = null): Structure | null {
   const p = sim.state.player;
   const all = sim.state.structures.filter((s) => s.kind === 'campfire' && s.done).map((s) => ({ s, at: { area: s.area, ...middleOf(s) } })).filter(({ at }) => near(p, at));
   const far = ({ at }: (typeof all)[number]) => Math.hypot(at.x - p.x, at.y - p.y);
-  return all.sort((a, b) => far(a) - far(b))[0]?.s ?? null;
+  const rank = ({ s }: (typeof all)[number]) => (s.id === pressed ? 0 : burning(sim, s) ? 1 : 2);
+  return all.sort((a, b) => rank(a) - rank(b) || far(a) - far(b))[0]?.s ?? null;
 }
 
 /** A recipe as it stands right now, for the bag screen and the automated player. */

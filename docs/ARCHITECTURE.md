@@ -98,7 +98,7 @@ bot ───────────────┘                            
   skipping time needs no extra work. `sim.base` answers what stands on a tile and fills `sim.lamps`, `sim.stations` and `sim.breakables`. It is rebuilt from the state: call
   `sim.base.refresh()` after changing `state.structures` by hand. `canPlace` only reads and says yes or why not, for screens, bot and command alike.
   `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `mend`, `feed`, `stash`, `fetch`. The event `openBox` asks for the screen of a box, and `openCook` for the recipes
-  with one of them chosen (`cookFirst` in `systems/crafting.ts`). `cook` is a verb of the button but not a `WorkVerb`: nothing is done at the fire itself.
+  with one of them chosen (`cookFirst` in `systems/crafting.ts`) and the fire that was pressed. `cook` is a verb of the button but not a `WorkVerb`: nothing is done at the fire itself.
   How a piece looks in each stage and state is in `render/models/structures.ts`, which also gives the blueprints their pictures (`ui/pictures.ts`).
   For attackers: `breakable` lists the pieces, `hurtStructure` does damage.
 - **Sleep** (`systems/sleep.ts`, numbers in `data/sleep.ts`): the button at a finished shelter is the work `sleep`. When the player has lain down, `sleep` lets the

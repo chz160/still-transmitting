@@ -81,7 +81,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
   at an animal either.
 - **Cook or wood:** at a campfire the button offers the first of these that is possible. (1) Add wood, if the fire is out or has 90 s or less left. (2) Repair, if it is damaged.
   (3) Cook, if it burns and something can be made at it right now. (4) Add wood, until it holds five. Without wood, a low fire can still be cooked at. Cook opens the craft list with one recipe
-  chosen: the one that gives most for the worse of thirst and hunger, or else for the other. That page has an "Add wood" button too, so more wood takes two presses and no step. A thumb that adds wood goes
+  chosen: the one that gives most for the worse of thirst and hunger, or else for the other. That page has an "Add wood" button too, so more wood takes two presses and no step; it goes to the fire that was pressed. A thumb that adds wood goes
   on adding wood while it stays down, and only the next press cooks. If only the bag is too full, the button is dim and says so. Cook is not offered while somebody whom the player sees within 8 m is
   after them. Closing the page gives the same button back, and the bag still opens on the side where the player left it.
 - **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes after all other work

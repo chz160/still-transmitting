@@ -400,7 +400,9 @@ Small choices made without asking. Newest last.
   carries raw meat to it wants to cook. Wood must not need a walk or an empty bag, so the page for cooking has "Add wood" as well. A held thumb goes on with the wood, as before.
 - **Cooking only opens the page, it is no work of its own (#104).** The recipe, its cost and what it is good for are on that page already, and a press by mistake costs nothing. It also adds nothing to the save.
   The page stops the time, so a fire cannot go out behind it.
-- **Make sleeps for 350 ms after the button has opened the page (#104).** It comes up under the same thumb, and the second half of a double tap would cook something.
+- **The page sleeps for 350 ms after the button has opened it (#104).** It comes up under the same thumb, with both "Make" and "Add wood" where the button was, and the second half of a double tap would cook or burn something.
+  All of the page sleeps and not single buttons, so that nothing that is put there later can be forgotten. What counts is when the thumb came down, not when a slow phone got round to it.
+- **With two fires in reach the page is about the one that was pressed (#104).** That is the one that had the marker. Opened with the bag button it is the nearest that burns, because a fire that is out has nothing to do with what can be cooked.
 - **No Cook while somebody is after the player (#104).** An enemy hops back out of reach between blows, and the next tap would open a page in the middle of the fight. It goes only by those that the player
   sees, or the button would give away who hides.
 - **Several stations in reach are one group in the list (#104).** An order among the stations would hide what can be made at the second one below what cannot be made at the first.

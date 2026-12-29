@@ -456,8 +456,8 @@ class Game {
     this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim));
   }
 
-  private openCook(recipe: RecipeId): void {
-    this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim, recipe));
+  private openCook(recipe: RecipeId, fire: number): void {
+    this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim, { recipe, fire }));
   }
 
   private openBox(id: number, taken?: Loot): void {
@@ -874,7 +874,7 @@ class Game {
           this.openBox(e.id, e.taken);
           break;
         case 'openCook':
-          this.openCook(e.recipe);
+          this.openCook(e.recipe, e.id);
           break;
         case 'pieceHit':
           at(e.knock ? 'knock' : 'thud', e.x, e.y);

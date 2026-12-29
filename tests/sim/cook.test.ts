@@ -8,7 +8,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
-import { cookFirst, craft } from '../../src/sim/systems/crafting.ts';
+import { cookFirst, craft, fireNear } from '../../src/sim/systems/crafting.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { burning, hurtStructure } from '../../src/sim/systems/structures.ts';
 import type { SimEvent, Structure } from '../../src/sim/types.ts';
@@ -164,6 +164,37 @@ describe('the button at a fire', () => {
     expect(verb(sim)).toBe('gather');
     sim.nodeChange('test', fern.tile).back = 1e9;
     expect(verb(sim)).toBe('cook');
+  });
+});
+
+describe('two fires in reach', () => {
+  it('the button names the one that it is on, and the page keeps to that one although the other is nearer', () => {
+    const { sim, fire: near } = atFire(GOOD, { rawMeat: 2, wood: 9 });
+    const far = raise(sim, 'campfire', X - 2, Y);
+    burn(sim, far, GOOD);
+    const p = sim.state.player;
+    standAt(sim, X - 0.4, Y + 0.5);
+    Object.assign(p, { facing: Math.PI, aim: null });
+    expect(pickTarget(sim)).toMatchObject({ verb: 'cook', piece: { id: far.id } });
+    const [e] = opened(tap(sim)) as Extract<SimEvent, { type: 'openCook' }>[];
+    expect(e!.id).toBe(far.id);
+    expect(fireNear(sim)!.id).toBe(near.id);
+    expect(fireNear(sim, e!.id)!.id).toBe(far.id);
+  });
+
+  it('without a press it is the nearest that burns, and one that is out only when no other is there', () => {
+    const { sim, fire: near } = atFire(GOOD, {});
+    const far = raise(sim, 'campfire', X - 2, Y);
+    standAt(sim, X - 0.4, Y + 0.5);
+    for (const [a, b, id] of [[GOOD, GOOD, near.id], [0, GOOD, far.id], [GOOD, 0, near.id], [0, 0, near.id]] as const) {
+      burn(sim, near, a);
+      burn(sim, far, b);
+      expect(fireNear(sim)!.id, `${a} and ${b}`).toBe(id);
+    }
+    // One that is gone or too far away is not kept to.
+    expect(fireNear(sim, 12345)!.id).toBe(near.id);
+    standAt(sim, X - 9, Y + 0.5);
+    expect(fireNear(sim, near.id)).toBeNull();
   });
 });
 

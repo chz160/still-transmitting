@@ -15,8 +15,6 @@ import { Roll } from './roll.ts';
 
 /** Holding the button makes one at once, the next after the first wait, and then one after each of the shorter ones. In ms. */
 const HOLD = { first: 450, then: 170 };
-/** How long Make does nothing after the button in play has opened the page, in ms. */
-const ASLEEP = 350;
 
 /** Minutes and seconds. */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${`${Math.floor(seconds % 60)}`.padStart(2, '0')}`;
@@ -43,8 +41,8 @@ export class CraftTab implements Tab {
   private chosen: RecipeId | null = null;
   private ready = '';
   private timer = 0;
-  /** Until then Make sleeps, in ms. The page came up under a thumb, and the second half of a double tap must not cook anything. */
-  private asleep = 0;
+  /** The fire that the button was on when it opened the page. Another one may be nearer. */
+  private fire: number | null = null;
   /** A press did not work, so the reason stands in the panel until something else happens. */
   private refused = false;
 
@@ -55,7 +53,6 @@ export class CraftTab implements Tab {
       if (e.button !== 0) return;
       e.stopPropagation();
       this.release();
-      if (performance.now() < this.asleep) return;
       this.button.setPointerCapture(e.pointerId);
       this.button.classList.add('down');
       // One tool is enough: holding a moment too long must not cost the materials for a second.
@@ -90,17 +87,17 @@ export class CraftTab implements Tab {
   }
 
   begin(): void {
-    this.asleep = 0;
+    this.fire = null;
     if (!this.chosen) return;
     // What can no longer be made is hardly what the player comes for, and would hide what is at the top of the list. The same goes for anything else once they stand at a station.
     const r = recipeState(this.shell.sim, this.chosen);
     if (!firstChoice(r) || (!atStation(r) && recipeList(this.shell.sim).some(atStation))) this.chosen = null;
   }
 
-  /** Comes up with this one chosen, because the button at the fire was pressed. */
-  choose(recipe: RecipeId): void {
+  /** Comes up with this one chosen, because the button at this fire was pressed. */
+  choose(recipe: RecipeId, fire: number): void {
     this.chosen = recipe;
-    this.asleep = performance.now() + ASLEEP;
+    this.fire = fire;
   }
 
   private sort(keep?: RecipeId): void {
@@ -137,7 +134,7 @@ export class CraftTab implements Tab {
       const enough = m.have >= m.need;
       return `<div class="line ${enough ? 'enough' : 'short'}">${itemIcon(m.item)}<span>${ITEMS[m.item].name}</span><b>${m.have}/${m.need}</b>${icon(enough ? 'check' : 'close')}</div>`;
     });
-    const fire = r.station === 'fire' ? fireNear(this.shell.sim) : null;
+    const fire = r.station === 'fire' ? fireNear(this.shell.sim, this.fire) : null;
     const burns = fire && r.near ? clock(fuelLeft(this.shell.sim, fire) / TICK_RATE) : '';
     if (r.station) lines.push(`<div class="line ${r.near ? 'enough' : 'short'}">${icon(r.station)}<span>${STATIONS[r.station].name}</span><b>${burns}</b>${icon(r.near ? 'check' : 'close')}</div>`);
     const take = !this.refused && r.owned > 0 && tool?.damage && p.weapon !== makes;
@@ -192,7 +189,7 @@ export class CraftTab implements Tab {
   /** Wood for the fire without closing the page. The sim makes the sound. */
   private feed(): void {
     const { shell } = this;
-    const fire = fireNear(shell.sim);
+    const fire = fireNear(shell.sim, this.fire);
     if (!fire) return;
     const why = fuelProblem(shell.sim, fire);
     if (why) {
