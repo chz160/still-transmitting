@@ -213,6 +213,30 @@ for (const [width, height] of SIZES) {
         await shot('craft');
         await expect(page.locator('[data-recipe]')).toHaveCount(20);
         expect.soft(await look('craft', '[data-recipe]'), how).toEqual([]);
+        // At a fire there is a second button in the panel, and there is time for it to say more.
+        await does(page, 'close').tap();
+        await carry(page, ['wood', 'fibre', 'rope', 'rawMeat', 'dirtyWater', 'herbs']);
+        const fire = (on: boolean) =>
+          page.evaluate((on) => {
+            const { sim } = window.__game;
+            const { state } = sim;
+            const { x, y } = state.player;
+            state.structures.splice(1);
+            if (on) state.structures.push({ id: 901, kind: 'campfire', area: sim.area.id, x: Math.floor(x) - 1, y: Math.floor(y), rot: 0, put: {}, done: true, solid: true, hp: 40, burns: state.tick + 200 * 30 } as Structure);
+            sim.base.refresh();
+          }, on);
+        await fire(true);
+        await openBag(page);
+        await expect(does(page, 'feed')).toBeVisible();
+        await shot('cook');
+        expect.soft(await look('at a fire', '[data-recipe]'), how).toEqual([]);
+        await page.locator('[data-recipe=stew]').evaluate((b) => (b as HTMLElement).click());
+        for (let i = 0; i < 3; i++) {
+          await does(page, 'feed').evaluate((b) => (b as HTMLElement).click());
+          expect.soft(await look(`wood ${i}`), how).toEqual([]);
+        }
+        await expect(page.locator('.menu .caption')).toHaveText('The fire has enough wood');
+        await fire(false);
         await tab(page, 'build').tap();
         await shot('build');
         await expect(page.locator('[data-plan]')).toHaveCount(12);

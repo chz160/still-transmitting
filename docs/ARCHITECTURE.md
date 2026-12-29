@@ -85,7 +85,7 @@ bot ───────────────┘                            
 - **The bag page** (`ui/menu.ts`) is a frame around tabs: `ui/bag.ts` for things, `ui/craft.ts` for recipes, `ui/blueprints.ts` for what can be built and `ui/map.ts` for the map (`ui/names.ts` finds room for its names, without any DOM). A tab
   gives a list and a panel, reads the sim and only acts through `Shell.send`. `ui/roll.ts` is the list that scrolls. Where there is no room, the words of a panel scroll as well: they go into
   its `.scroll`, and the buttons into `.acts`, which always stays on the screen. How many places are beside each other is decided in `style.css`. What the recipes say and their order are in
-  `ui/recipes.ts`. The page of a storage box (`ui/box.ts`) is a page of its own that uses the same link to the game.
+  `ui/recipes.ts` (`atStation` tells which ones go first). The page of a storage box (`ui/box.ts`) is a page of its own that uses the same link to the game.
 - **Placing and taking down** (`ui/placing.ts`, numbers in `PLACING` in `data/structures.ts`) is a small machine without any DOM, so it is tested headless. `main.ts` asks
   it before each tick what the thumb wants (`step` gives a command or nothing) and lets it aim after the tick, so a press does what the outline showed.
   `hardPressed` decides when it makes room for a fight: for one that is coming, and for one that is near and seen. `ui/tag.ts` has the words that stand next to the outline: a new `PlaceProblem` needs a text there. The
@@ -97,7 +97,8 @@ bot ───────────────┘                            
 - **Structures** (`systems/structures.ts`, numbers in `data/structures.ts`) are plain records in `state.structures`; whatever runs in them is kept as ticks, so
   skipping time needs no extra work. `sim.base` answers what stands on a tile and fills `sim.lamps`, `sim.stations` and `sim.breakables`. It is rebuilt from the state: call
   `sim.base.refresh()` after changing `state.structures` by hand. `canPlace` only reads and says yes or why not, for screens, bot and command alike.
-  `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `mend`, `stash`, `fetch`. The event `openBox` asks for the screen of a box.
+  `systems/build.ts` has what the player does: `jobAt` (the button) and the commands `place`, `dismantle`, `mend`, `feed`, `stash`, `fetch`. The event `openBox` asks for the screen of a box, and `openCook` for the recipes
+  with one of them chosen (`cookFirst` in `systems/crafting.ts`) and the fire that was pressed. `cook` is a verb of the button but not a `WorkVerb`: nothing is done at the fire itself.
   How a piece looks in each stage and state is in `render/models/structures.ts`, which also gives the blueprints their pictures (`ui/pictures.ts`).
   For attackers: `breakable` lists the pieces, `hurtStructure` does damage.
 - **Sleep** (`systems/sleep.ts`, numbers in `data/sleep.ts`): the button at a finished shelter is the work `sleep`. When the player has lain down, `sleep` lets the
