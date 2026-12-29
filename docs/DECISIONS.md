@@ -334,7 +334,7 @@ Small choices made without asking. Newest last.
 - **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of
   the hash, so 5,120 of at most 96 KB, which stays under D1's 500 MB. When it is full, new codes are refused, and copies that exist can still be renewed. So a flood can keep new players from
   turning the backup on, but takes nothing from anybody. Cleaning up after one is by hand: `DELETE FROM backups WHERE updated_at = <day of the flood>` would also hit real copies of that day, so look first.
-- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The address is not stored or logged by us.
+- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The game stores no address. Cloudflare's logs hold it for up to 7 days, see "Logs".
 - **Only the day of a backup is stored, not the time**, because the cleaning needs no more. The phone itself remembers when its last copy was made.
 - **A copy can undo a defeat.** Preventing it would mean that the server follows the game. It is the player's own game.
 - **Browsers that cannot compress (Safari before 16.4) get no backup**, and are told so. The game itself is the same there.
@@ -546,6 +546,11 @@ Small choices made without asking. Newest last.
 - **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
 - **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
 - **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own. With all of it on there is more orange to see than without.
+
+## Logs
+- **Cloudflare keeps logs of the game's Worker** (asked for by chz160): one line per request and any error, for up to 7 days, for the preview and for production. Without them a backup that fails on the live site leaves no trace.
+- **What is in them:** the address that was asked for, the answer's status, and the request's headers, so also the visitor's IP address, rough location and browser. **What is not:** the recovery code, which Cloudflare blanks out, the saved game and anything about play.
+- The Worker for the redirects has no logs.
 
 ## Addresses
 

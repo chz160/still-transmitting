@@ -7,6 +7,8 @@
   "workers_dev": true,
   // The built site is embedded in the script by scripts/embed-site.mjs.
   "rules": [{ "type": "Data", "globs": ["**/*.bin"], "fallthrough": true }],
+  // Logs of requests and errors, kept by Cloudflare for up to 7 days. Both Workers in this file have them, because `env` inherits this.
+  "observability": { "logs": { "enabled": true, "invocation_logs": true } },
   "d1_databases": [
     { "binding": "DB", "database_name": "still-transmitting", "database_id": "93bc3183-caad-439d-a6d1-8dc93cf9deea", "migrations_dir": "worker/migrations" }
   ],
