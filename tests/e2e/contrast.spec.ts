@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { audit, NOTCH } from '../helpers/audit.ts';
 import { contrasts } from '../helpers/contrast.ts';
 import { ON_ISLAND } from '../helpers/page.ts';
-import { HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
+import { CAVE_SCREENS, HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
 
 /** The contrast of all text, as it is drawn, on every page and in every state of helpers/screens.ts. */
 
@@ -12,7 +12,7 @@ test.describe.configure({ timeout: 300_000 });
 const LEAST = 4.5;
 
 const half = Math.ceil(PAGE_SCREENS.length / 2);
-for (const [group, screens] of Object.entries({ play: HUD_SCREENS, menus: MENU_SCREENS, 'first pages': PAGE_SCREENS.slice(0, half), 'other pages': PAGE_SCREENS.slice(half) })) {
+for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_SCREENS, menus: MENU_SCREENS, 'first pages': PAGE_SCREENS.slice(0, half), 'other pages': PAGE_SCREENS.slice(half) })) {
   test(`${group}: all text stands out from what is behind it, whether that is white or black`, async ({ page }) => {
     await stage(page);
     let read = 0;

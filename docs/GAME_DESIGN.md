@@ -214,7 +214,7 @@ There is one for every captive who gets out. Others have one again only when the
 
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
-- **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
+- **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
 
 ## 7. Death and legacy
 
