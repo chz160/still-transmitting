@@ -15,7 +15,7 @@ import { changes, fieldsOf, misfits, readShape, type Shape } from '../helpers/sh
 
 const DIR = 'tests/fixtures/saves';
 const json = <T>(file: string) => JSON.parse(readFileSync(`${DIR}/${file}`, 'utf8')) as T;
-/** What versions 3 to 5 have in common with this one, as far as these tests ask. */
+/** What versions 3 to 6 have in common with this one, as far as these tests ask. */
 type OldGame = GameState;
 const VERSIONS = Array.from({ length: SAVE_VERSION }, (_, i) => i + 1);
 /** The stored games by name. From version 3 on there is one on each map. */
@@ -82,7 +82,7 @@ describe('older versions', () => {
     expect(state.nodes).toEqual(old.nodes);
     expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
     expect([state.attention, state.traces]).toEqual(v < 6 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
-    if (v >= 7) expect([state.weather, state.player.soaked]).toEqual([old.weather, old.player.soaked]);
+    if (v >= 8) expect([state.weather, state.player.soaked]).toEqual([old.weather, old.player.soaked]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);
@@ -105,7 +105,7 @@ describe('older versions', () => {
     for (const kind of ANIMAL_KINDS) expect(sim.state.animals.filter((an) => an.kind === kind), kind).toHaveLength(LIVES[kind].n);
   });
 
-  it.each(GAMES.filter((g) => Number(/\d+/.exec(g)![0]) < 7))('%s, from before the weather, is dry and stays clear for two minutes; after that weather comes, but not to the test map', (game) => {
+  it.each(GAMES.filter((g) => Number(/\d+/.exec(g)![0]) < 8))('%s, from before the weather, is dry and stays clear for two minutes; after that weather comes, but not to the test map', (game) => {
     const old = json<OldGame>(`${game}.json`);
     const sim = new Sim(opened(seal(old, 1, 'a', BUILD)));
     const { state } = sim;
@@ -121,7 +121,12 @@ describe('older versions', () => {
     expect([...seen].sort()).toEqual(game.endsWith('.island') ? ['clear', 'fog', 'rain'] : ['clear']);
   });
 
-  it.each(['v5', 'v5.island'])('%s, from before attention, goes on at every hour of its day, also in the middle of a night, lying down, and with raiders about', (game) => {
+  it('from before the weather and in a cave comes out under a sky that changes', () => {
+    const sim = new Sim(opened(forge(seal(json<OldGame>('v7.island.json'), 1, 'a', BUILD), (s) => Object.assign(s.player, { area: 'tidewell' }))));
+    expect(sim.state.weather.until).toBe(sim.state.tick + 3600);
+  });
+
+  it.each(['v3', 'v3.island', 'v4', 'v4.island', 'v5', 'v5.island'])('%s, from before attention, goes on at every hour of its day, also in the middle of a night, lying down, and with raiders about', (game) => {
     const old = json<OldGame>(`${game}.json`);
     const { nightStarts, day, duskStarts, start } = TIME;
     for (const n of [1, 4]) {
@@ -164,6 +169,61 @@ describe('older versions', () => {
           expect(sim.state.traces, where).toEqual([]);
           for (const s of sim.state.structures) expect(s.taken, where).toBeUndefined();
           expect(misfits(json<Shape>(`v${SAVE_VERSION}.shape.json`), cloneState(sim.state)), where).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it.each(['v6', 'v6.island'])('%s, from before anybody was taken alive, goes on at every hour of its day with a raid that is coming, there or beaten, also if the player had just been beaten', (game) => {
+    const old = json<OldGame>(`${game}.json`);
+    const { nightStarts, day, duskStarts, start } = TIME;
+    const shape = json<Shape>(`v${SAVE_VERSION}.shape.json`);
+    for (const at of [1, 100, 200, duskStarts - 0.05, duskStarts + 10, nightStarts + 5, nightStarts + 40, 420, day - 0.05]) {
+      for (const raid of ['none', 'coming', 'there', 'over'] as const) {
+        if (raid !== 'none' && at < duskStarts) continue;
+        for (const fallen of [false, true]) {
+          const past = structuredClone(old);
+          const then = Math.round((3 * day + at - start) * 30);
+          const shift = then - past.tick;
+          past.tick = then;
+          for (const s of past.structures) for (const key of ['burns', 'since', 'next', 'ready'] as const) if (s[key] !== undefined) s[key] = Math.max(0, s[key] + shift);
+          for (const t of past.traces) t.until += shift;
+          const [group] = Object.keys(past.groups).map(Number);
+          expect(past.groups[group!]!.raid, 'the stored game has raiders in it').toBe(true);
+          if (raid === 'none' || raid === 'coming') Object.assign(past, { kept: [], groups: {} });
+          past.attention = {
+            ...past.attention, turned: 4 * 2 + (at >= duskStarts ? 1 : 0), stage: raid === 'none' ? 'probe' : 'raid', value: 81.5, came: raid === 'there' || raid === 'over',
+            raid: raid === 'none' ? null : { since: then - 900, at: raid === 'coming' ? then + 300 : then - 30, from: 0.5, group: raid === 'coming' ? 0 : group!, over: raid === 'over' },
+          };
+          Object.assign(past.player, { act: null, pressed: null, dodge: null, wants: null }, fallen && { hp: 0, defeated: true, cause: 'kept', sinceHurt: 0.4 });
+          const pack = structuredClone(past.player.pack);
+          const where = `${game}, ${at.toFixed(0)} s, raid ${raid}, ${fallen ? 'fallen' : 'standing'}`;
+          const state = opened(seal(past, 1, 'a', BUILD));
+          expect(state.attention, where).toEqual(past.attention);
+          expect(state.player, where).toMatchObject({ captured: false, waking: null, pack });
+          expect([state.packs, state.quiet], where).toEqual([[], 0]);
+          const sim = new Sim(state);
+          let raids = 0;
+          let taken = 0;
+          const pieces = sim.state.structures.length;
+          for (let i = 0; i < 20 * 30; i++) {
+            if (!sim.state.player.defeated) Object.assign(sim.state.player, { hp: 100, needs: { hunger: 100, thirst: 100, warmth: 100 } });
+            sim.step(idleInput());
+            raids += sim.events.filter((e) => e.type === 'raid').length;
+            taken += sim.events.filter((e) => e.type === 'captured').length;
+          }
+          expect(taken, where).toBe(fallen ? 1 : 0);
+          // On the test map it is the clock that brings them.
+          if (sim.state.player.area === 'island' && raid === 'coming' && at < 420) expect(raids, where).toBe(1);
+          if (raid !== 'coming' && at !== duskStarts - 0.05) expect(raids, where).toBe(0);
+          if (fallen) {
+            expect(sim.state.player.area, where).toBe('tidewell');
+            expect(sim.state.packs[0]!.pack, where).toEqual(pack);
+            expect(sim.state.kept.every((k) => k.area === 'tidewell'), where).toBe(true);
+            if (raid !== 'none') expect(sim.state.attention.raid, where).toBeNull();
+            expect(sim.state.structures.length, where).toBe(pieces);
+          }
+          expect(misfits(shape, cloneState(sim.state)), where).toEqual([]);
         }
       }
     }

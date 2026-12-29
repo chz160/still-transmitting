@@ -3,7 +3,7 @@ import { TICK_RATE } from '../../data/tuning.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, Trace } from '../types.ts';
-import { G, groundAt } from '../world/area.ts';
+import { G, groundAt, type Area } from '../world/area.ts';
 import { groupOf } from './keptGroup.ts';
 
 /** What the Kept leave on the ground: footprints, survey flags, and the lid of a box that they have been in. */
@@ -11,17 +11,16 @@ import { groupOf } from './keptGroup.ts';
 const RAN: ReadonlySet<Kept['mode']> = new Set(['scout', 'probe', 'flee']);
 
 /** Leaves something at a place, unless there is no room for it or one like it is there already. The oldest makes way. Returns whether it did. */
-export function leaveTrace(sim: Sim, kind: TraceKind, at: Point, facing: number): boolean {
-  const { traces, player: p, tick } = sim.state;
-  const a = sim.area;
+export function leaveTrace(sim: Sim, kind: TraceKind, at: Point, facing: number, a: Area = sim.area): boolean {
+  const { traces, tick } = sim.state;
   const { most, lasts, apart } = TRACES[kind];
   const [tx, ty] = [Math.floor(at.x), Math.floor(at.y)];
   if (groundAt(a, at.x, at.y) === G.shallow || !sim.paths.open(a, tx, ty) || (kind === 'flag' && sim.base.at(a, ty * a.w + tx))) return false;
   const like = traces.filter((t) => t.kind === kind);
-  if (like.some((t) => t.area === p.area && Math.hypot(t.x - at.x, t.y - at.y) < apart)) return false;
+  if (like.some((t) => t.area === a.id && Math.hypot(t.x - at.x, t.y - at.y) < apart)) return false;
   // They are kept in the order in which they were left.
   if (like.length >= most) traces.splice(traces.indexOf(like[0]!), 1);
-  const trace: Trace = { kind, area: p.area, x: at.x, y: at.y, facing, until: tick + lasts * TICK_RATE };
+  const trace: Trace = { kind, area: a.id, x: at.x, y: at.y, facing, until: tick + lasts * TICK_RATE };
   traces.push(trace);
   return true;
 }

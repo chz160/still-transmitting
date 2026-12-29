@@ -37,6 +37,8 @@ export const WARMTH = {
   day: 80,
   /** Low enough to weaken but not to harm: that takes water, rain or the ridge as well. A torch is just enough to prevent it. */
   night: 15,
+  /** Under the ground, whatever the hour. Cool, but nobody has to hurry. */
+  cave: 50,
   region: { coast: 0, pinewood: 0, fen: 0, orchard: 0, ridge: -25 } satisfies Record<Region, number>,
   rain: -25,
   wading: -15,

@@ -10,7 +10,7 @@ import { incoming } from '../sim/systems/foes.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
 import { rainedOn } from '../sim/systems/weather.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
-import type { AnimalMode, Body, Drop, KeptMode, Player, Structure } from '../sim/types.ts';
+import type { AnimalMode, Body, Drop, KeptMode, LostPack, Player, Structure } from '../sim/types.ts';
 
 /**
  * Everything that the bot knows about the present moment. Whatever is not in here or in its memory it must not use: this file and `memory.ts` are
@@ -36,6 +36,8 @@ export interface View {
   animals: SeenAnimal[];
   heard: Heard[];
   drops: Readonly<Drop>[];
+  /** Packs that were lost and lie in sight, the nearest first. */
+  packs: Readonly<LostPack>[];
 }
 
 /** A Kept in plain view: where it is and what it can be seen to do. Not what it is about to do. */
@@ -121,6 +123,7 @@ export class Senses {
       animals: state.animals.filter((an) => an.mode !== 'down' && shown(an)).map((an) => ({ id: an.id, kind: an.kind, x: an.x, y: an.y, d: away(an), doing: an.mode })).sort((a, b) => a.d - b.d),
       heard: this.heard,
       drops: state.drops.filter((d) => d.area === p.area && visible(sim, d.x, d.y)),
+      packs: state.packs.filter((k) => k.area === p.area && visible(sim, k.x, k.y)).sort((a, b) => away(a) - away(b)),
     };
   }
 }

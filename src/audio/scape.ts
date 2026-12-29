@@ -8,7 +8,6 @@ import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
 import { gathering } from '../sim/systems/attention.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
-import { underSky } from '../sim/systems/weather.ts';
 import { G, type Area } from '../sim/world/area.ts';
 import { silence, type Levels } from './mixer.ts';
 
@@ -30,7 +29,7 @@ export class Scape {
   /** Both come from the game in every frame: what the sky does, and how much of it is there yet, from 0 to 1. */
   weather: Weather = 'clear';
   much = 1;
-  /** The debug hook of preview builds. `null` asks the game, which is what happens in caves (#24) without any change here. */
+  /** The debug hook of preview builds. `null` asks the game. */
   pretend: { under: boolean | null; stage: Stage | null } = { under: null, stage: null };
   private t = 0;
   private since: number = FOLLOW.every;
@@ -40,7 +39,10 @@ export class Scape {
   step(sim: Sim, yaw: number, dt: number): boolean {
     this.t += dt;
     this.since += dt;
-    this.under = this.pretend.under ?? !underSky(sim.area.id);
+    const under = this.pretend.under ?? sim.area.cave !== undefined;
+    // Not a moment of the sea in there, nor of the rock outside.
+    if (under !== this.under) this.since = FOLLOW.every;
+    this.under = under;
     this.mood = this.under ? 'cave' : phase(sim);
     const { stage, raid } = sim.state.attention;
     // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.

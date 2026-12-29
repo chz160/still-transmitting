@@ -2,6 +2,7 @@ import { Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, B
 import { DAY_SIGHT } from '../data/light.ts';
 import type { Weather } from '../data/weather.ts';
 import type { Sim } from '../sim/sim.ts';
+import type { AreaId } from '../sim/types.ts';
 import { comingUp, skyOver, strength } from '../sim/systems/weather.ts';
 import type { Environment } from './environment.ts';
 import { uniforms } from './lighting.ts';
@@ -39,6 +40,7 @@ export class WeatherView {
   private clouds = 0;
   private haze = 0;
   private known = false;
+  private area: AreaId | null = null;
   private own = { uMiddle: { value: new Vector3() }, uAcross: { value: new Vector3() }, uRainColor: { value: new Color() }, uDark: { value: 0 } };
 
   constructor() {
@@ -108,6 +110,9 @@ export class WeatherView {
     const there = strength(sim);
     const next = comingUp(sim);
     const of = (what: Weather, ahead: number) => Math.max(now === what ? there : 0, next?.what === what ? next.near * ahead : 0);
+    // Nor do clouds follow anybody into a cave.
+    if (this.area !== sim.state.player.area) this.known = false;
+    this.area = sim.state.player.area;
     const k = this.known ? 1 - Math.exp(-dt / FOLLOWS) : 1;
     this.known = true;
     // Clouds stay for as long as it rains, and the first drops fall from the ones that have gathered.

@@ -7,6 +7,7 @@ import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Sky } from '../types.ts';
 import { regionAt } from '../world/area.ts';
+import { getArea } from '../world/world.ts';
 import { fillCollectors, shelterNear } from './structures.ts';
 
 /**
@@ -14,9 +15,7 @@ import { fillCollectors, shelterNear } from './structures.ts';
  * of its own, so that nothing else in a game changes with the weather. Everything goes by the clock, so it is right after time was skipped.
  */
 
-/** Where there is a sky. */
-const OPEN_AIR: ReadonlySet<AreaId> = new Set<AreaId>(['test', 'island']);
-export const underSky = (area: AreaId): boolean => OPEN_AIR.has(area);
+const underSky = (area: AreaId): boolean => !getArea(area).cave;
 
 const ticks = (seconds: number) => Math.round(seconds * TICK_RATE);
 

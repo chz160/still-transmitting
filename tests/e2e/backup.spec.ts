@@ -364,6 +364,8 @@ test('after a defeat the pause page says that the new game has no backup, until 
   await button(page, 'Resume').tap();
   await page.evaluate(() => {
     const p = window.__game.sim.state.player;
+    // The second time that they fall. After the first the same game goes on.
+    p.captured = true;
     p.hp = 0.0001;
     p.needs.thirst = 0;
   });

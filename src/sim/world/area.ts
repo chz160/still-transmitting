@@ -1,9 +1,10 @@
 import { NODES, type NodeKind } from '../../data/nodes.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { Region } from '../../data/needs.ts';
-import type { PlaceId } from '../../data/places.ts';
+import type { CaveId, PlaceId } from '../../data/places.ts';
 import { REGION_IDS } from '../../data/regions.ts';
 import { PLAYER } from '../../data/tuning.ts';
+import type { Lamp } from '../systems/light.ts';
 import type { AreaId } from '../types.ts';
 
 /** Ground types. Stored as bytes, so order matters only within one build: areas are never saved. */
@@ -47,6 +48,21 @@ export interface Area {
   places: Place[];
   /** Where people come out of a cave or out of the sea. Nothing may be built close by. */
   doors: { x: number; y: number }[];
+  /** Set under the ground, where it is always dark, no weather comes and nothing can be built. */
+  cave?: Cave;
+}
+
+/** What a cave has that the island has not. Its way out is `spawn`. */
+export interface Cave {
+  id: CaveId;
+  /** Lights that belong to the place. Nobody can put them out, and the Kept do not mind them. */
+  lamps: Lamp[];
+  /** Where a captive wakes, where what they carried is thrown, and where the guards stand, if there are cells. */
+  wake: { x: number; y: number } | null;
+  heap: { x: number; y: number } | null;
+  guards: { x: number; y: number }[];
+  /** Tiles of doors. */
+  doors: number[];
 }
 
 /** A landmark where it stands. `x`, `y` is its middle and `half` how far it reaches from there, in metres. */

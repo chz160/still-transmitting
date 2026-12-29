@@ -24,16 +24,17 @@ const TOUCH = 0.05;
 
 /** The first thing that is wrong, or null. `thorough` looks at every number in the state, which takes a moment. */
 export function wrongWith(sim: Sim, thorough = false): string | null {
-  const { player: p, kept, animals, structures, drops } = sim.state;
+  const { player: p, kept, animals, structures, drops, packs } = sim.state;
   const [bad] = badNumbers(thorough ? sim.state : { player: p, kept, animals });
   if (bad) return bad;
   if (p.hp < 0 || p.hp > PLAYER.maxHealth || Object.values(p.needs).some((n) => n < 0 || n > 100)) return `health ${p.hp}, needs ${JSON.stringify(p.needs)}`;
   const most = packSize(p);
   if (p.pack.length > most) return `${p.pack.length} stacks in a bag for ${most}`;
-  for (const [where, stacks] of [['bag', p.pack], ['box', structures.flatMap((s) => s.box ?? [])], ['drop', drops]] as const) {
+  for (const [where, stacks] of [['bag', p.pack], ['box', structures.flatMap((s) => s.box ?? [])], ['drop', drops], ['lost pack', packs.flatMap((k) => k.pack)]] as const) {
     const odd = stacks.find((s) => !Number.isInteger(s.n) || s.n < 1 || (where !== 'drop' && s.n > ITEMS[s.item].stack));
     if (odd) return `${odd.n} ${odd.item} in one stack (${where})`;
   }
+  if (packs.some((k) => !k.pack.length)) return 'a lost pack with nothing in it';
   const area = sim.area;
   const bodies: [string, Body, number, 'player' | 'kept'][] = [
     ['the player', p, PLAYER.radius, 'player'],

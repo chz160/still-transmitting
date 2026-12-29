@@ -197,7 +197,7 @@ export const shelterNear = (sim: Sim, within: number = BUILD.reach): Structure |
   sim.state.structures.find((s) => s.kind === 'shelter' && s.done && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
 
 /** Why something cannot be put down. */
-export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree';
+export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree' | 'underground';
 
 /**
  * Whether a ghost may be put down with its north-west corner on this tile: null for yes, or what is wrong. Only reads the state, so the screens,
@@ -207,6 +207,8 @@ export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, ro
   const a = sim.area;
   const p = sim.state.player;
   const r = footprint(kind, x, y, rot);
+  // Whoever shut a passage behind them would shut in those who are taken there.
+  if (a.cave) return 'underground';
   // The outermost tiles are the edge of the world.
   if (r.x0 < 1 || r.y0 < 1 || r.x1 > a.w - 1 || r.y1 > a.h - 1) return 'offMap';
   const near = { x: Math.max(r.x0, Math.min(r.x1, p.x)), y: Math.max(r.y0, Math.min(r.y1, p.y)) };
@@ -280,7 +282,8 @@ export function removePiece(sim: Sim, s: Structure, broken: boolean): void {
 export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy = 0, knock = false): boolean {
   if (!s.done || s.hp <= 0) return false;
   s.hp -= damage;
-  sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
+  // Under the ground nobody hears what goes on above.
+  if (s.area === sim.state.player.area) sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
   if (s.hp > 0) return false;
   s.hp = 0;
   const at = middleOf(s);

@@ -1,6 +1,6 @@
 import { ITEMS, WEAPON_IDS, type ItemId } from '../../data/items.ts';
 import { SIGHT } from '../../data/cues.ts';
-import { DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
+import { CAVE_SIGHT, DAY_SIGHT, LIGHT_RANGE, LIGHTS, TIME, type LightKind } from '../../data/light.ts';
 import { DT } from '../../data/tuning.ts';
 import { has, secondsLeft } from '../pack.ts';
 import { lineClear, type Point } from '../path.ts';
@@ -65,12 +65,13 @@ export function stepLight(sim: Sim): void {
 export function lightsAround(sim: Sim, out: Lamp[] = []): Lamp[] {
   const p = sim.state.player;
   out.length = 0;
-  for (const l of sim.lamps) if (l.area === p.area && away(l, p) < LIGHT_RANGE + LIGHTS[l.kind].radius) out.push(l);
+  for (const list of [sim.lamps, sim.area.cave?.lamps ?? NONE]) for (const l of list) if (l.area === p.area && away(l, p) < LIGHT_RANGE + LIGHTS[l.kind].radius) out.push(l);
   out.sort((a, b) => away(a, p) - away(b, p));
   const own = ownLight(p);
   if (own !== 'bare') out.unshift({ kind: own, area: p.area, x: p.x, y: p.y, carried: true });
   return out;
 }
+const NONE: readonly Lamp[] = [];
 const away = (l: Lamp, at: { x: number; y: number }) => Math.hypot(l.x - at.x, l.y - at.y);
 
 /** Whether a fire, torch or lantern reaches a point in the player's area. */
@@ -78,7 +79,8 @@ function reached(sim: Sim, at: { x: number; y: number }): boolean {
   const p = sim.state.player;
   const own = ownLight(p);
   if (own !== 'bare' && Math.hypot(at.x - p.x, at.y - p.y) < LIGHTS[own].radius) return true;
-  return sim.lamps.some((l) => l.area === p.area && away(l, at) < LIGHTS[l.kind].radius);
+  const near = (l: Lamp) => l.area === p.area && away(l, at) < LIGHTS[l.kind].radius;
+  return sim.lamps.some(near) || (sim.area.cave?.lamps ?? NONE).some(near);
 }
 
 /** Whether a point in the player's area has light on it: daylight, or a fire, torch or lantern in reach. */
@@ -89,7 +91,8 @@ export function isLit(sim: Sim, x: number, y: number): boolean {
 /** How far the player sees where no other light falls. */
 export function sightRadius(sim: Sim): number {
   // By ratio, not by metres, so that the world closes in at an even pace through dusk.
-  return sim.clearFor * (LIGHTS[ownLight(sim.state.player)].radius / sim.clearFor) ** darkness(sim);
+  const own = ownLight(sim.state.player);
+  return sim.clearFor * ((own === 'bare' && sim.area.cave ? CAVE_SIGHT : LIGHTS[own].radius) / sim.clearFor) ** darkness(sim);
 }
 
 /** Whether there is light enough for the player to make out something at this point. Says nothing about what stands in between: see `sees`. */

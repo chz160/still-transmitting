@@ -15,13 +15,16 @@ import { stepAttention } from '../../src/sim/systems/attention.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { sense } from '../../src/sim/systems/keptBrain.ts';
 import { sees, sightRadius } from '../../src/sim/systems/light.ts';
+import { defeat } from '../../src/sim/systems/needs.ts';
 import { hearFrom, stepNoise } from '../../src/sim/systems/noise.ts';
 import { sleep } from '../../src/sim/systems/sleep.ts';
 import { stepStructures, waterIn } from '../../src/sim/systems/structures.ts';
 import { dayTime, skipTime, untilDawn } from '../../src/sim/systems/time.ts';
 import { clearFor, comingUp, firstSky, raining, setWeather, skyOver, stepWeather, strength } from '../../src/sim/systems/weather.ts';
-import type { Body, SimEvent } from '../../src/sim/types.ts';
+import { goThrough } from '../../src/sim/systems/ways.ts';
+import { idleInput, type Body, type SimEvent } from '../../src/sim/types.ts';
 import { regionAt } from '../../src/sim/world/area.ts';
+import { captive, untilCell } from '../helpers/captive.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { run, until } from '../helpers/inputs.ts';
 
@@ -345,6 +348,7 @@ describe('rain', () => {
       swing: { type: 'swing', ...at }, shoot: { type: 'shoot', ...at }, rummage: { type: 'rummage', node: 1, kind: 'bush', ...at, dx: 1, dy: 0 },
       chop: node('nodeHit', 'pine'), treeFall: node('nodeGone', 'pine'), mine: node('nodeHit', 'boulder'), rockBreak: node('nodeGone', 'boulder'),
       fight: hit, trap: { ...hit, trap: true }, build: { type: 'worked', verb: 'build', ...piece, done: false },
+      force: node('nodeHit', 'cellDoor'),
       wreck: { type: 'pieceHit', ...piece, dx: 1, dy: 0, damage: 5 }, collapse: { type: 'pieceGone', ...piece, broken: true },
     };
   })();
@@ -485,6 +489,41 @@ describe('fog', () => {
       return notices(sim, an);
     };
     expect([far('clear'), far('fog')]).toEqual([true, false]);
+  });
+});
+
+describe('a cave', () => {
+  it('has no weather, but it goes on outside, and whoever comes out is in it at once', () => {
+    const sim = captive();
+    setWeather(sim, 'fog');
+    sim.step(idleInput());
+    expect([skyOver(sim), sim.clearFor]).toEqual(['clear', DAY_SIGHT]);
+    goThrough(sim, 'tidewell');
+    expect([sim.area.id, skyOver(sim), sim.clearFor]).toEqual(['island', 'fog', FOG.sight]);
+    goThrough(sim, 'tidewell');
+    expect([sim.area.id, sim.clearFor]).toEqual(['tidewell', DAY_SIGHT]);
+  });
+
+  it('is where a wet survivor wakes dry, and the collectors have had the weather of the half day in between', () => {
+    const woken = (what: Weather, seconds: number) => {
+      const sim = field(what);
+      const s = raise(sim, 'collector', FIELD.x + 3, FIELD.y);
+      sim.state.player.soaked = 40;
+      // Then it is dry for longer than the half day.
+      const { tick } = sim.state;
+      Object.assign(sim.state.weather, { since: tick, until: tick + seconds * TICK_RATE, next: 'clear', turn: 0 });
+      const later = { ...sim.state.weather };
+      defeat(sim, 'kept');
+      untilCell(sim);
+      return { water: s.water!, soaked: sim.state.player.soaked, wet: spellsOfRain(sim.state.seed, later.until!, sim.state.tick), dry: (sim.state.tick - later.until!) / TICK_RATE };
+    };
+    const { water, soaked, wet, dry } = woken('rain', 4);
+    expect(soaked).toBe(0);
+    // Half a piece from the rain, and the rest from the dry hours after it. If it had gone on raining, or if this night were a wet one, it would be full.
+    expect(wet).toBe(0);
+    expect(water).toBeCloseTo(4 / 8 + dry / 60, 1);
+    expect(water).toBeLessThan(4.7);
+    expect(woken('fog', 1000).water).toBeCloseTo(4, 1);
   });
 });
 

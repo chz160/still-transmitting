@@ -31,6 +31,8 @@ export interface Surroundings {
   /** 0 by day to 1 at night. */
   dark: number;
   region: Region;
+  /** Under the ground, where neither the hour nor the region matters. */
+  cave?: boolean;
   /** Standing in water. */
   wet: boolean;
   rain: boolean;
@@ -45,7 +47,7 @@ export interface Surroundings {
 
 /** The warmth that the player would settle at if nothing changed, 0 to 100. */
 export function warmthTarget(s: Surroundings): number {
-  let t = WARMTH.day + (WARMTH.night - WARMTH.day) * s.dark + WARMTH.region[s.region];
+  let t = s.cave ? WARMTH.cave : WARMTH.day + (WARMTH.night - WARMTH.day) * s.dark + WARMTH.region[s.region];
   if (s.rain && !s.covered && !s.coat) t += WARMTH.rain;
   if (s.wet) t += WARMTH.wading;
   if (s.torch) t += WARMTH.torch;
@@ -67,6 +69,7 @@ export function surroundings(sim: Sim): Surroundings {
     torch: burningTorch(p) !== null,
     heat: sim.lamps.filter((l) => l.area === p.area).map((l) => ({ kind: l.kind, dist: Math.hypot(l.x - p.x, l.y - p.y) })),
     region: regionAt(sim.area, p.x, p.y),
+    ...(sim.area.cave && { cave: true }),
     covered: underRoof(sim),
     rain: raining(sim),
   };
@@ -113,10 +116,13 @@ function warn(sim: Sim, p: Player, need: Need): void {
   p.warned[need] = Math.max(now, Math.min(p.warned[need], levelOf(p.needs[need] - NEEDS.rearm))) as NeedLevel;
 }
 
+/** Whoever has not been taken yet will wake up again (`capture.ts`). For the others it is over. */
 export function defeat(sim: Sim, cause: Cause): void {
   const p = sim.state.player;
   p.hp = 0;
   p.defeated = true;
   p.cause = cause;
+  // Counts the seconds of the fall from here on: see `stepFallen`.
+  p.sinceHurt = 0;
   sim.emit({ type: 'defeat' });
 }

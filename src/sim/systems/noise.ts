@@ -1,4 +1,4 @@
-import { NODES } from '../../data/nodes.ts';
+import { NODES, type Harvest } from '../../data/nodes.ts';
 import { NOISE } from '../../data/noise.ts';
 import type { Sim } from '../sim.ts';
 import { carries } from './weather.ts';
@@ -20,6 +20,10 @@ export function stepNoise(sim: Sim): void {
   sim.state.noises = noises;
 }
 
+/** What a stroke at a node sounds like, and the last one. */
+const HITS: Partial<Record<Harvest, keyof typeof NOISE>> = { chop: 'chop', mine: 'mine', force: 'force' };
+const FALLS: Partial<Record<Harvest, keyof typeof NOISE>> = { chop: 'treeFall', mine: 'rockBreak', force: 'force' };
+
 function kindOf(e: SimEvent): keyof typeof NOISE | null {
   switch (e.type) {
     case 'swing':
@@ -27,9 +31,11 @@ function kindOf(e: SimEvent): keyof typeof NOISE | null {
     case 'rummage':
       return e.type;
     case 'nodeHit':
-      return NODES[e.kind].harvest === 'mine' ? 'mine' : 'chop';
+      return HITS[NODES[e.kind].harvest] ?? null;
     case 'nodeGone':
-      return NODES[e.kind].harvest === 'chop' ? 'treeFall' : NODES[e.kind].harvest === 'mine' ? 'rockBreak' : null;
+      return FALLS[NODES[e.kind].harvest] ?? null;
+    case 'packBack':
+      return 'rummage';
     case 'keptHit':
       return e.trap ? 'trap' : 'fight';
     case 'animalHit':

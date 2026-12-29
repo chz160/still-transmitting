@@ -82,7 +82,7 @@
      }
     ]
    },
-   "stage": "#21",
+   "stage": "#20",
    "turned": "number",
    "value": "number"
   },
@@ -154,6 +154,10 @@
     "mode": "#12",
     "next": "#13",
     "plan": "number",
+    "post?": {
+     "x": "number",
+     "y": "number"
+    },
     "prevX": "number",
     "prevY": "number",
     "prey": "number",
@@ -184,11 +188,11 @@
   ],
   "known": {
    "found": [
-    "#24"
+    "#23"
    ],
    "region": {
     "or": [
-     "#23",
+     "#22",
      "null"
     ]
    },
@@ -208,6 +212,33 @@
     "kind": "#19",
     "of": "number",
     "radius": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "packs": [
+   {
+    "area": "#10",
+    "id": "number",
+    "pack": [
+     {
+      "item": "#2",
+      "n": "number",
+      "wear?": "number"
+     }
+    ],
+    "quick": {
+     "or": [
+      "#2",
+      "null"
+     ]
+    },
+    "weapon": {
+     "or": [
+      "#2",
+      "null"
+     ]
+    },
     "x": "number",
     "y": "number"
    }
@@ -268,6 +299,7 @@
     ]
    },
    "area": "#10",
+   "captured": "boolean",
    "cause": {
     "or": [
      "#9",
@@ -323,11 +355,16 @@
    },
    "rest": "number",
    "sinceHurt": "number",
-   "soaked": "number",
    "stamina": "number",
    "striking": "boolean",
    "vx": "number",
    "vy": "number",
+   "waking": {
+    "or": [
+     "#9",
+     "null"
+    ]
+   },
    "wants": {
     "or": [
      "#2",
@@ -348,6 +385,7 @@
    "x": "number",
    "y": "number"
   },
+  "quiet": "number",
   "rng": {
    "tuple": [
     "number",
@@ -375,13 +413,13 @@
      "number"
     ],
     "id": "number",
-    "kind": "#25",
+    "kind": "#24",
     "next?": "number",
     "put": {
      "#2?": "number"
     },
     "ready?": "number",
-    "rot": "#26",
+    "rot": "#25",
     "since?": "number",
     "solid": "boolean",
     "taken?": {
@@ -398,7 +436,7 @@
    {
     "area": "#10",
     "facing": "number",
-    "kind": "#22",
+    "kind": "#21",
     "until": "number",
     "x": "number",
     "y": "number"
@@ -412,23 +450,6 @@
      "lull": "number"
     }
    ]
-  },
-  "weather": {
-   "next": {
-    "or": [
-     "#20",
-     "null"
-    ]
-   },
-   "now": "#20",
-   "since": "number",
-   "turn": "number",
-   "until": {
-    "or": [
-     "null",
-     "number"
-    ]
-   }
   },
   "woken": "number"
  },
@@ -483,6 +504,7 @@
   ],
   [
    "chop",
+   "force",
    "gather",
    "mine",
    "open"
@@ -510,6 +532,7 @@
    "drop",
    "kept",
    "node",
+   "pack",
    "piece",
    "place",
    "water"
@@ -598,6 +621,7 @@
    "chop",
    "collapse",
    "fight",
+   "force",
    "mine",
    "rockBreak",
    "rummage",
@@ -607,11 +631,6 @@
    "trap",
    "treeFall",
    "wreck"
-  ],
-  [
-   "clear",
-   "fog",
-   "rain"
   ],
   [
    "probe",

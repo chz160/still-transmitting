@@ -88,6 +88,12 @@ export class Marks {
     this.stale = false;
   }
 
+  /** What was heard on another map is nowhere on this one. */
+  clear(): void {
+    for (const m of this.live) m.el.remove();
+    this.live = [];
+  }
+
   /** The camera has turned by a quarter, and with it every direction on the screen. */
   turn(by: 1 | -1): void {
     for (const m of this.live) [m.right, m.up] = [m.up * by, -m.right * by];

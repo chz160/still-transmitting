@@ -6,7 +6,7 @@ import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, SimEvent } from '../types.ts';
 import type { Home } from './home.ts';
-import { endRaid, nearness, planRaid } from './raid.ts';
+import { endRaid, missRaid, nearness, planRaid } from './raid.ts';
 import { stepTraces } from './traces.ts';
 import { dayNumber, dayTime, phase } from './time.ts';
 import { nightVisit } from './unseen.ts';
@@ -101,15 +101,24 @@ export function turnStage(sim: Sim, slept = false): void {
 /** Comes after everything that makes a noise. */
 export function stepAttention(sim: Sim): void {
   const a = sim.state.attention;
-  const share = carries(sim);
-  for (const e of sim.events) {
-    const gain = gainOf(e, share);
-    if (gain) stir(sim, gain);
+  // There is rock between whatever happens in a cave and those on the island, and nobody goes up to tell them.
+  if (!sim.area.cave) {
+    const share = carries(sim);
+    for (const e of sim.events) {
+      const gain = gainOf(e, share);
+      if (gain) stir(sim, gain);
+    }
+    for (const n of sim.state.noises) if (n.radius >= ATTENTION.loud) a.loud = { area: sim.state.player.area, x: n.x, y: n.y };
   }
-  for (const n of sim.state.noises) if (n.radius >= ATTENTION.loud) a.loud = { area: sim.state.player.area, x: n.x, y: n.y };
-  fade(sim, DT);
-  turnStage(sim);
+  passTime(sim, DT);
   stepTraces(sim);
+}
+
+/** What happens by the clock alone. In every tick, and by the second while the player is carried off. */
+export function passTime(sim: Sim, seconds: number): void {
+  fade(sim, seconds);
+  turnStage(sim);
+  if (sim.area.cave) missRaid(sim);
 }
 
 /** A raid is on its way: the direction that it will come from, and how near it is, from 0 at dusk to 1 when they are there. Null at any other time. */

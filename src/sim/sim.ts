@@ -5,6 +5,7 @@ import { Rng } from './rng.ts';
 import type { AreaId, GameState, Input, NodeChange, SimEvent, Structure } from './types.ts';
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
+import { stepFallen } from './systems/capture.ts';
 import { stepPlayer } from './systems/player.ts';
 import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
@@ -70,7 +71,9 @@ export class Sim {
       b.prevX = b.x;
       b.prevY = b.y;
     }
-    if (s.player.defeated) return;
+    if (s.player.defeated) return stepFallen(this);
+    // The world stands still until they get up.
+    s.player.waking = null;
     if (s.tick % 30 === 0) this.regrow();
     stepWeather(this);
     runCommands(this, input);
