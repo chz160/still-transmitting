@@ -145,24 +145,3 @@ export async function compare(page: Page, a: Buffer, b: Buffer): Promise<{ mean:
     return { mean: sum / ((x!.length / 4) * 3), changed: changed / (x!.length / 4) };
   }, [a.toString('base64'), b.toString('base64')]);
 }
-
-/** What is wrong with the full-screen pages that are open: words and buttons that leave the safe part of the screen, lie on each other, or are too small to hit or to read. */
-export async function pageProblems(page: Page, side = 0, bottom = 0): Promise<string[]> {
-  return page.evaluate(([side, bottom]) => {
-    const out: string[] = [];
-    const inner = [...document.querySelectorAll<HTMLElement>('.page')].filter((p) => p.checkVisibility()).flatMap((p) => [...p.querySelectorAll<HTMLElement>('h1, h2, p, button')]);
-    if (inner.length < 2) out.push('nothing there');
-    const rects = inner.map((e) => ({ e, r: e.getBoundingClientRect() }));
-    for (const { e, r } of rects) {
-      const what = e.textContent!.trim().slice(0, 30);
-      if (r.left < side || r.right > innerWidth - side || r.top < 0 || r.bottom > innerHeight - bottom) out.push(`${what} leaves the screen: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
-      if (e.matches('button') && (r.width < 48 || r.height < 48)) out.push(`${what} is small`);
-      if (e.scrollWidth > e.clientWidth + 1) out.push(`${what} is cut off`);
-      if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`${what} is hard to read`);
-    }
-    rects.forEach((a, i) => {
-      for (const b of rects.slice(i + 1)) if (a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom) out.push(`${a.e.textContent!.trim()} overlaps ${b.e.textContent!.trim()}`);
-    });
-    return out;
-  }, [side, bottom] as const);
-}

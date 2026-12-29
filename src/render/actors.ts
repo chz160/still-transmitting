@@ -11,6 +11,7 @@ import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
+import { flashes } from './flashes.ts';
 import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
 import { toolGeometry } from './models/tools.ts';
@@ -22,9 +23,9 @@ export function groundY(a: Area, x: number, y: number): number {
   return a.height[ty * a.w + tx]! / 2;
 }
 
-/** How brightly a struck figure lights up, 0 to 1. The one place to soften or switch off flashing. */
+/** How brightly a struck figure lights up, 0 to 1. Blood, sound and the bar above its head say it as well. */
 export function hitFlash(sinceHit: number): number {
-  return sinceHit < 0.16 ? 1 - sinceHit / 0.16 : 0;
+  return !flashes.steady && sinceHit < 0.16 ? 1 - sinceHit / 0.16 : 0;
 }
 
 /** A raised arm glows red. A blow that has to be dodged glows in the colour of the Dodge button when it is lit. */

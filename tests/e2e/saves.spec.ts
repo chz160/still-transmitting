@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
-import { countGl, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
+import { audit } from '../helpers/audit.ts';
+import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
 
@@ -1060,7 +1061,7 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 336, 47, 
         // Some phones have a wider font than this machine, and so has the machine that runs CI.
         await page.evaluate((on) => (document.body.style.cssText = on ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : ''), wide);
         await page.screenshot({ path: info.outputPath(`${name}${wide ? '-wide' : ''}.png`) });
-        const problems = await pageProblems(page, side, bottom);
+        const problems = await audit(page, { inset: { left: side, right: side, top: 0, bottom }, needs: ['h1, h2', 'button'] });
         expect.soft(problems, `${name}${wide ? ', wide font' : ''}`).toEqual([]);
       }
     }

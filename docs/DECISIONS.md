@@ -223,7 +223,7 @@ Small choices made without asking. Newest last.
 - **After a night nobody is at the door at once.** The time until the next visit by day starts over on waking, and what was due to grow back has grown back before
   the player looks.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
-  the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
+  the middle of its region for that, but its own middle stays nearest to the region. Some phones have a wide font, so there is not much room.
 - **The base is where the shelter is**, with whatever stands within 14 m of it; without a shelter, three pieces close together. A fire on the way is no base. A second camp does not
   count, because only one place can be scouted, and the one where the player sleeps is the one they care about.
 - **Missing items are a third of one stack, never a tool, and only from a box that somebody can walk up to in the dark.** So there is always something to be done about it: a wall, a gate
@@ -333,7 +333,7 @@ Small choices made without asking. Newest last.
 - **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
 - **What the player does in the bag, at a box or on the page with the volumes makes nothing step back**, just like work outside. Otherwise each step of Effects would take the music away that it is compared with.
 - **The sound rests in the calls of the screen that get no picture** (#84). A sound then comes with the next picture, at most 14 ms later at 144 Hz, together with what is seen.
-- **The pause page has two rows: what one goes to, and settings under it.** The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
+- **The pause page has one row, for what one goes to.** The settings are a page behind it (#37), and only preview builds have a second row. The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
 - **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
 - **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
 - **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
@@ -349,7 +349,7 @@ Small choices made without asking. Newest last.
 - **With the cap the thumb is answered later by the skipped refreshes at most**: 8 ms at 120 Hz, 11 at 90, 14 at 144, nothing at 60. Running the simulation in between would avoid that, but
   then a skipped refresh would no longer be a rest.
 - **"Smoother picture, uses more battery"** switches the cap off, for this phone and every game on it. It is there on every phone, also on a 60 Hz screen, where it changes nothing: which screen it is can
-  change while one plays. It stands on the pause page, because the page with the volumes is full on the smallest phone.
+  change while one plays. It stands in the settings, under Picture.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
@@ -365,9 +365,9 @@ Small choices made without asking. Newest last.
   was, so that watching longer does not keep a player safe from Kept that have come for more. Somebody who takes no notice at all gets into as many fights in a day as before.
 - **How the picture is turned is part of `Input` (`view`).** The picture of a phone reaches 10 m to the sides, but only 7 m up and down. A Watcher that does not know how it is turned can only use what is in the picture from all four sides, and that was
   used up. It is left out on a screen less than twice as wide as high, where they keep to the old ring. It changes nothing but where they stand to stare, and is not saved.
-- **Watchers keep clear of the controls (`COVERED` in `src/data/tuning.ts`).** The sides of the picture are also where the thumbs, bars and buttons are, and one that stands behind the bag button is not seen. The list covers both hands and every screen from 740x360 to
-  915x412, so that the sim need not know the layout. That leaves some free places unused on a large phone, and it means that they mostly stand to the right in the picture or above and below the player: at the left, the bars, the clock and
-  the needs leave no gap above the stick. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
+- **Watchers keep clear of the controls (`COVERED` in `src/data/tuning.ts`).** The sides of the picture are also where the thumbs, bars and buttons are, and one that stands behind the bag button is not seen. There is a list for each size of the buttons (#37), for
+  every screen from 740x360 to 915x412, and for the left hand it is the other way round. Which one counts is part of `Input` (`layout`), like `view`, and is not saved either. That leaves some free places unused on a large phone, and it means that
+  they mostly stand beside the player over the thumb for the buttons, or above and below: on the other side, the bars, the clock and the needs leave no gap above the stick. With the largest buttons there is no gap on either side. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
   because nobody sees it there.
 - **The blow that has to be dodged belongs to the Breaker.** The Watcher is everybody's first enemy, and its blow stays the one that a step aside avoids. The Breaker is slow, comes later, and comes with every raid. It follows the player's feet, which is the reason
   one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two.
@@ -379,7 +379,7 @@ Small choices made without asking. Newest last.
   the row, five fit, and all 14 places can be seen at once even at 568x260. Everywhere else the rail stays where it was. A storage box has one or two buttons, so it keeps its rail.
 - **Places never get smaller than 48 px.** First fewer of them stand beside each other, and then they scroll. A thin bar beside them says so.
 - **In a panel that is too low the buttons stay and the words scroll.** What a thing does comes before what it is.
-- **A name on the map never stands on a mark, nor where it would seem to be the name of another region (#96).** Where one line does not fit beside its region it takes two, and if the names are in each other's way, all orders of placing them
+- **A name on the map never stands on a mark, nor nearer to another region than to its own (#96, #37).** What counts is the middle of the name and the land around it. If a name would be left out for that, it may stand on the line between two regions, not more than about 5 px nearer to the other. Where one line does not fit beside its region it takes two, and if the names are in each other's way, all orders of placing them
   are tried. On the smallest phones all five then fit in the fonts of most phones. In a wider font one may still be left out, because a wrong name is worse than none, and the panel says in which region each mark is. It is never the region where
   the player stands.
 - **A side of a storage box that is under 270 px wide always has two lines to say something**, also while one is empty. Otherwise a longer message would push the places away from under the thumb.
@@ -416,6 +416,22 @@ Small choices made without asking. Newest last.
 - **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
 - **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
 - **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.
+
+## Settings
+
+- **The left-handed layout is a true mirror image (#37).** Before, only the pad and the stick changed sides, and the bars stayed above the pad, where the largest buttons leave no room. Now the bars are always above the stick, and the two corner buttons above the pad.
+- **Three sizes of buttons: 85 %, 100 % and 125 %.** A free scale would mean layouts that nobody has looked at. The size stops growing where the pad would no longer fit under the corner buttons, and no button is ever under 48 px. The stick keeps its size, because it comes to where the thumb is.
+- **All settings are on one page with three tabs,** which looks the same from the title page and from the pause page, and opens on the tab where it was left. One long list would have to scroll, and on a small phone nobody would find the end of it.
+- **Settings are for the phone and not for the game,** each by itself: a damaged value costs only that one setting. Only what the player chose is kept, so that less shaking and less flashing go on following the phone's setting for reduced motion until then.
+  Volumes and the smoother picture stay where they were kept before, so that nobody has to set them again.
+- **"Low" picture quality is the lowest that the game has.** A phone that needs it is better off with it than with something in between, which the automatic choice still uses. A quality that was chosen is never changed by the game.
+- **Vibration is for few moments:** being hit, a blow or a charge that is coming (once when Dodge lights up, not again for 1.2 s), a piece that falls within 6 m, a raid that arrives, and the player's own strokes, hits and presses that do nothing. It no longer comes with crafting, harvesting, picking up, eating or a need that gets low,
+  because then nobody would feel the ones that matter. On an iPhone there is no switch, but a line that says that it is not possible: a switch that does nothing looks like a fault.
+- **"Less flashing" replaces and does not only remove.** A hit: a white rim around the health bar for 1.5 s in place of the red screen, besides the sound, the bar and the mark. Close to defeat the red edge comes slowly. The beacon and the glow before a raid burn steadily. Fires, torches and lamps do not flicker.
+  A figure that is hit does not light up; its bar, the sound and what flies off say so. The ring at Dodge and the labels of the needs stand still at full strength. Waking takes 2 s in place of 0.8. There is no lightning yet; #27 has to ask `flashes.steady`.
+- **"Less shaking" keeps the camera still, and takes no warning away.** Messages and marks appear without sliding.
+- **Nothing is told by colour alone.** What is off has a dashed border, the attack button a double ring, what is chosen a thick border or a line under it, a need that is low its name and "Low" on its bar, what is missing is underlined, a new thing in the bag has a folded corner, running shows as a white rim of the stick. A place where a piece cannot stand says why.
+- **Contrast is measured over white and over black,** with nothing of the world in between, because that is the worst that can lie behind. Every word on the picture has a backing or an outline of its own.
 
 ## Addresses
 

@@ -196,6 +196,12 @@ Whoever comes out has a **quiet minute**: nobody new comes. Those who were due i
 - **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
 - **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
 
+### Settings
+
+- On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
+- **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
+- **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second. **Less shaking:** the camera keeps still. Both keep every warning.
+
 ## 7. Death and legacy
 
 1. **First defeat: capture.** Screen goes dark; the survivor wakes in the holding cell in the Tidewell cave with

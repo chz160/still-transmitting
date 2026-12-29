@@ -146,7 +146,6 @@ export class BoxPage {
     this.tell(to, gone < n ? `Full. Only ${what} fitted` : `${to === 'box' ? 'Put in' : 'Took'} ${what}`, gone < n ? 'why' : 'said');
     this.moved = new Set(this.stacks(to).filter((o) => had.get(o) !== o.n));
     this.game.sound(to === 'box' ? 'rustle' : 'pickup');
-    vibrate(8);
     this.update();
     this.sides[to].querySelector('.fresh')?.scrollIntoView({ block: 'nearest' });
   }
@@ -170,6 +169,6 @@ export class BoxPage {
   private refuse(el: HTMLElement): void {
     nudge(el, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
     this.game.sound('tap', { as: ['ui/no'] });
-    vibrate(25);
+    vibrate('refused');
   }
 }

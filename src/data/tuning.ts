@@ -1,4 +1,5 @@
 import type { Stage } from './attention.ts';
+import type { ButtonSize } from './controls.ts';
 
 /** Numbers a designer would tune. Times are seconds, distances metres (1 tile = 1 m). */
 
@@ -105,29 +106,63 @@ export const COMBAT = {
   arrowSpeed: 18,
 };
 
-/**
- * Where the controls cover a figure that stands on the ground: between `from` and `to` to the right of the player, and between `low` and `high` up
- * the picture from them, in metres on the ground. It is all of them for either hand, on every screen from 740x360 to 915x412, because the Kept know neither.
- * The first two are the ends of the picture itself. A Watcher is 2.3 m tall with its hood, so what lies above it begins well below its edge on the screen. A browser test holds this against the real controls.
- */
-export const COVERED = [
+interface Hidden {
+  from: number;
+  to: number;
+  low: number;
+  high: number;
+}
+/** Covered whatever the size of the buttons. */
+const ALWAYS: Hidden[] = [
   { from: -Infinity, to: Infinity, low: 6.5, high: Infinity },
   { from: -Infinity, to: Infinity, low: -Infinity, high: -7.3 },
-  // Always at the top left: health, stamina and the clock, and below them the needs.
+  // At the top left: health, stamina and the clock, and below them the needs.
   { from: -Infinity, to: -4.8, low: 2.5, high: Infinity },
   { from: -Infinity, to: -6.4, low: 1.7, high: Infinity },
-  // Always at the top right: the buttons that turn the picture and pause.
-  { from: 6.6, to: Infinity, low: 3.6, high: Infinity },
-  // For either hand: the stick, and the bag above the action button,
-  { from: 5.5, to: Infinity, low: -6.6, high: 1.8 },
-  { from: -Infinity, to: -5.5, low: -6.6, high: 1.8 },
-  // the quick item,
-  { from: 4.9, to: Infinity, low: -6.6, high: -0.3 },
-  { from: -Infinity, to: -4.9, low: -6.6, high: -0.3 },
-  // and Dodge and the action button.
-  { from: 4.3, to: Infinity, low: -Infinity, high: -4 },
-  { from: -Infinity, to: -4.3, low: -Infinity, high: -4 },
-] as const;
+  // The stick.
+  { from: -Infinity, to: -5.5, low: -Infinity, high: 1.8 },
+];
+/**
+ * Where the controls cover a figure that stands on the ground: between `from` and `to` to the right of the player, and between `low` and `high` up
+ * the picture from them, in metres on the ground. For the right hand, by the size of the buttons, and on every screen from 740x360 to 915x412. For the left
+ * hand everything is on the other side. The first two of `ALWAYS` are the ends of the picture itself. A Watcher is 2.3 m tall with its hood, so what lies above
+ * it begins well below its edge on the screen. A browser test holds this against the real controls.
+ */
+export const COVERED: Record<ButtonSize, readonly Hidden[]> = {
+  small: [
+    ...ALWAYS,
+    // At the top right: the buttons that turn the picture and pause.
+    { from: 6.6, to: Infinity, low: 3.6, high: Infinity },
+    // The bag, the quick item with Dodge, and Dodge alone, each with the action button below or beside it.
+    { from: 7.8, to: Infinity, low: -Infinity, high: 0.4 },
+    { from: 5.8, to: Infinity, low: -Infinity, high: -1.4 },
+    { from: 5.4, to: Infinity, low: -Infinity, high: -4.4 },
+  ],
+  normal: [
+    ...ALWAYS,
+    { from: 6.6, to: Infinity, low: 3.6, high: Infinity },
+    { from: 7.4, to: Infinity, low: -Infinity, high: 1.6 },
+    { from: 5, to: Infinity, low: -Infinity, high: -0.4 },
+    { from: 4.6, to: Infinity, low: -Infinity, high: -4 },
+  ],
+  // Here no room is left between the bag and the corner.
+  large: [
+    ...ALWAYS,
+    { from: 6.2, to: Infinity, low: 3.2, high: Infinity },
+    { from: 6.6, to: Infinity, low: -Infinity, high: Infinity },
+    { from: 3.8, to: Infinity, low: -Infinity, high: 1.2 },
+    { from: 3.4, to: Infinity, low: -Infinity, high: -3.2 },
+  ],
+};
+/**
+ * Where there is the most room between the controls, so far to the right and up: beside the player between the lower and the upper buttons, since on the other side
+ * what shows the needs is in between. The largest buttons leave none there, only above and below. For the left hand it is on the other side as well.
+ */
+export const OPEN: Record<ButtonSize, readonly { right: readonly [number, number]; up: readonly [number, number] }[]> = {
+  small: [{ right: [6.8, 9.6], up: [0.6, 3.4] }],
+  normal: [{ right: [6.8, 9.6], up: [1.8, 3.6] }],
+  large: [{ right: [-4.6, 5.8], up: [4, 6.2] }, { right: [-5.2, 3.2], up: [-7, -4.6] }],
+};
 /** So much farther up the picture a step of the ground lifts whoever stands on it, in metres on the ground. */
 export const STEP_LIFTS = 0.64;
 
@@ -163,9 +198,8 @@ export const KEPT_AI = {
   walkCost: 0.25,
   /** In that wide ring: what a metre farther from the player is worth, and what it costs to stand where the controls would cover it (`COVERED`). */
   farWorth: 2,
-  /** How many places it looks at to the right there, between the lower and the upper controls: so far up the picture. To the left, what shows the needs is in between. */
+  /** How many places it looks at there where `OPEN` says that there is room. */
   sideTries: 16,
-  sideBand: [1.8, 3.6] as const,
   /** A player who is faster than this is on their way, and it keeps up instead of looking for the best place. */
   walksOff: 1,
   coveredCost: 14,

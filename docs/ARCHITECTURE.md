@@ -23,7 +23,7 @@ bot ───────────────┘                            
 
 - **One `Input` type** (`src/sim/types.ts`). `move` is in world axes; the UI turns screen direction into world direction using
   the camera's yaw. Menu actions are `commands` in the same frame. The bot has no other way to act. `view` says how the picture is turned, if it is as wide as
-  a phone's: a Kept that watches by day wants to stand in it, and clear of the controls (`COVERED` in `src/data/tuning.ts`). Nothing else in the sim knows of the camera, and a game without it works the same.
+  a phone's: a Kept that watches by day wants to stand in it, and clear of the controls (`COVERED` in `src/data/tuning.ts`). `layout` says for which hand they lie there and how large they are; without it they are taken for the right hand and of normal size. Nothing else in the sim knows of the camera, and a game without it works the same.
 - **While the bag is open** the game is paused, and its commands go through `applyNow` (`systems/commands.ts`): they take effect at once, no tick passes, and
   the result is the same as if they had come with the next tick. A test compares the two.
 - **Fixed step:** 30 ticks a second. The client accumulates real time, runs whole ticks, and interpolates `prevX/prevY` to
@@ -74,7 +74,14 @@ bot ───────────────┘                            
   - **To hear it without playing** (preview builds): `__game.scape.weather = 'rain'` or `'fog'`, `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
   - **For #27 (weather):** set `game.scape.weather` from the state before `Game.listen`. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. Every area with a `cave` is under ground, with its own music, bed and echo; put
     `cave` and `growth` on its floor for the steps. **For #21 (raids):** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
-- **Volumes** (`platform/volumes.ts`, page in `ui/volumes.ts`) belong to the phone, not to the game: they are not in the save.
+- **Settings** (`platform/settings.ts`, page in `ui/settings.ts`) belong to the phone, not to the game: they are not in the save. `settings.now` has what counts, `settings.set` keeps it, and `Game.obey` does what it says, at once.
+  Only what the player chose is kept, each part is checked by itself, and the rest goes by the phone (`prefers-reduced-motion`). Volumes and the smoother picture keep their own, older places (`volumes.ts`, `smooth.ts`).
+  A new one needs a line in `Chosen`, `VALID` and `count`, one in `TABS`, and what it does in `obey`.
+  - The size of the buttons is `--buttons`, and `--u` in `style.css` is what a px of the pad's drawing measures then, never so much that the pad would leave the screen. `less-shake` and `less-flash` are classes on `<html>`.
+  - **Whatever flashes, flickers or swells asks `flashes.steady` first** (`render/flashes.ts`), and then has to tell what it told in another way. **For #27:** lightning goes there. `tests/e2e/flashing.spec.ts` has a list of the moments: add yours.
+  - Vibration goes through `vibrate(moment)`. The moments and their lengths are `FEEL` in `data/feel.ts`. None of them may be the only sign of anything.
+- **Every screen is on one list**, `tests/helpers/screens.ts`: a line with a name and how to open it. `screens.spec.ts`, `contrast.spec.ts` and `flashing.spec.ts` go through all of them. A page that is missing (`PAGE_NAMES` in `ui/pages.ts`) and a rule in
+  `style.css` that none of the lines uses make the test fail. `audit` in `tests/helpers/audit.ts` is the one check of a layout, for every other test too.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and

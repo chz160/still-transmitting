@@ -21,6 +21,7 @@ import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
 import { FittingsView } from './fittings.ts';
+import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
@@ -44,6 +45,7 @@ const STAGE = 22;
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
   quality: 'auto' | number;
+  /** 1, or 0 for those who want the picture to keep still. */
   shake: number;
 }
 
@@ -454,9 +456,8 @@ export class Engine {
 
   /** Moves the leaves of a plant that somebody goes through. For those who asked for less motion it bends once and comes back. */
   brush(tile: number, tree: boolean, dx: number, dy: number): void {
-    this.props.brush(tile, dx, dy, { ...SWAY[tree ? 'tree' : 'plant'], ...(this.calm.matches && { beats: 0.5 }) });
+    this.props.brush(tile, dx, dy, { ...SWAY[tree ? 'tree' : 'plant'], ...(this.settings.shake === 0 && { beats: 0.5 }) });
   }
-  private calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   private chips(x: number, y: number, z: number, colors: number[], n: number): void {
     this.particles.burst(x, y, z, { n, speed: 1.8, up: 2.6, size: 0.08, colors });
@@ -602,7 +603,7 @@ export class Engine {
     const sim = this.sim!;
     const p = sim.state.player;
     const dark = darkness(sim);
-    const waver = Math.sin(this.time * 9.1) * 0.5 + Math.sin(this.time * 23.7) * 0.3 + Math.sin(this.time * 4.3) * 0.2;
+    const waver = flashes.steady ? 0 : Math.sin(this.time * 9.1) * 0.5 + Math.sin(this.time * 23.7) * 0.3 + Math.sin(this.time * 4.3) * 0.2;
     // Lights are for the dark. By day a fire only warms the ground around it a little.
     const strength = 0.12 + 0.88 * dark;
 
@@ -625,7 +626,7 @@ export class Engine {
     if (standing[0]?.carried) standing.shift();
     this.maps.update(standing, at.x, at.z, (x, y) => groundY(sim.area, x, y));
     const flicker = standing.reduce((n, l) => n + LIGHTS[l.kind].flicker, 0) / (standing.length || 1);
-    uniforms.uLampPower.value.set(standing.length ? strength : 0, flicker);
+    uniforms.uLampPower.value.set(standing.length ? strength : 0, flashes.steady ? 0 : flicker);
   }
 
   /** Opens the view onto the Kept that are raising an arm or were just hit, and boars likewise, most open first. */

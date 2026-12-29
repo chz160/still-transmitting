@@ -22,7 +22,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
   A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against seven.
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
-  plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. The pause page has three volumes.
+  plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. There are three volumes.
   **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
   Under the ground there is only the rock, with drops, an echo and music of its own. Sounds for rain and fog are there, but not heard in the game until #27.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
@@ -53,8 +53,13 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - After one visit the game starts and plays without a connection, and it can be put on the home screen. A new version comes in in the background and is there at the next start;
   the running game never changes. So **after a deploy the first start still shows the old version**, and the pause page says when the new one is ready.
   Browsers without full screen show the way to the home screen on the title page.
+- Settings (#37), from the title page and from the pause page: left hand, three sizes of buttons, vibration, picture quality (it adjusts itself unless one is chosen), the smoother picture, less shaking, less flashing
+  and the three volumes. They belong to the phone and outlive every game. Less shaking and flashing go by the phone's own setting for reduced motion until the player chooses. For the left hand everything
+  changes sides, also the bars and the corner buttons, and Watchers keep clear of the buttons where they are now.
+  One test opens every page and every state of the controls at 740x360 with a notch, for both hands and with the smallest and the largest buttons: targets, size of words, clipping, overlaps.
+  Another measures the contrast of all text as it is drawn, over white and over black. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
-- At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84, done and merged).
+- At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
 **In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
@@ -119,12 +124,18 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
 - Sound after a phone call, a locked screen or headphones that are pulled out has only been tried with a stand-in for the browser's audio, not on a phone.
+- Vibration has not been felt on any phone; the tests only see what the phone is told to do. iPhones cannot vibrate from a page, so there is no switch for it there.
+- The largest buttons are 125 % where the screen is at least 360 px high, and less on lower ones, where they would not fit. On a low screen the smallest are held at 48 px.
+- With the largest buttons on a small phone a Watcher by day is clear of the controls a good half of the time, against about 70 % with the normal ones: there is hardly any room beside the player.
 - Playing without a connection and installing have only been tried in Chromium on a computer.
 - The backup's pages have only been tried in Chromium with a keyboard that was thought of, not a real one.
 - Every issue that adds structures or animals must add them to the heaviest scene in `tests/e2e/budgets.spec.ts`. Whatever is tall enough to hide
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
+- Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
+- "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?
 - Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?

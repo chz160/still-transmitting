@@ -4,14 +4,15 @@ import { loudness, type PlayOptions, type Volumes } from '../../src/audio/mixer.
 import type { Stage } from '../../src/data/attention.ts';
 import { STAGE_SOUNDS } from '../../src/data/music.ts';
 import { BUSES, VOLUME, type Bus } from '../../src/data/sounds.ts';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { OLDER } from '../../src/ui/pages.ts';
+import { audit } from '../helpers/audit.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 /** Sound in the running game: when there is any, from which side, how loud the player wants it, and what is seen instead. How it sounds is in listen.spec.ts. */
 
 interface Inner {
   scape: Scape;
-  volumes: Volumes;
   playAt(name: string, x: number, y: number): void;
   onTrouble(t: string): void;
   onNewVersion(): void;
@@ -19,12 +20,17 @@ interface Inner {
   saves: { trouble: string | null };
   sound: { log: string[]; ctx: AudioContext | null; play(name: string, o?: PlayOptions): void; mixer: { counts: { effects: number; music: number; beds: number }; bus: Record<Bus, GainNode> } | null };
 }
-declare const window: Window & typeof globalThis & TestWindow & { __begun: number; __made: number; __hidden: boolean; __game: Inner };
+declare const window: Window & typeof globalThis & TestWindow & { __begun: number; __made: number; __hidden: boolean; __game: Inner; __settings: PhoneSettings };
 
 const expect = strict.configure({ timeout: 20_000 });
 test.describe.configure({ timeout: 180_000 });
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** From the pause page to the volumes. */
+const openVolumes = async (page: Page) => {
+  await button(page, 'Settings').tap();
+  await button(page, 'Sound').tap();
+};
 const frames = (page: Page, n: number, ms = 33) => page.evaluate(([n, ms]) => window.__frames(n, ms), [n, ms] as const);
 const audio = (page: Page) => page.evaluate(() => window.__game.sound.ctx?.state ?? null);
 const begun = (page: Page) => page.evaluate(() => window.__begun);
@@ -132,7 +138,7 @@ test('any touch brings back the sound that the phone has taken away in play, in 
   await touch();
   await frames(page, 5);
   expect(await audio(page)).toBe('suspended');
-  await button(page, 'Sound').tap();
+  await openVolumes(page);
   await expect.poll(() => audio(page)).toBe('running');
   await call();
   await touch();
@@ -190,11 +196,11 @@ test('the volumes are set with a thumb, heard at once, and kept on this phone', 
   await open(page);
   await button(page, 'Play').tap();
   await expect.poll(() => audio(page)).toBe('running');
-  const now = () => page.evaluate(() => ({ ...window.__game.volumes }));
+  const now = () => page.evaluate(() => ({ ...window.__settings.now.volumes }));
   const plays = async () => page.evaluate(() => window.__game.sound.log.filter((n) => n === 'pickup').length);
   expect(await now()).toEqual(VOLUME.first);
   await page.evaluate(() => window.__game.pause());
-  await button(page, 'Sound').tap();
+  await openVolumes(page);
   const slider = (name: string) => page.getByRole('slider', { name, exact: true });
   await expect(slider('Effects')).toHaveAttribute('aria-valuenow', `${VOLUME.first.effects}`);
   /** All three where the sound itself passes, so this also says that the other two are left alone. */
@@ -239,7 +245,7 @@ test('the volumes are set with a thumb, heard at once, and kept on this phone', 
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
 
   // The phone's own way back leads to the pause page as well, not out of it.
-  await button(page, 'Sound').tap();
+  await openVolumes(page);
   await expect(slider('Effects')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
@@ -307,8 +313,9 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0
   test(`the pause page and the volumes fit ${width}x${height} in both hands, with every note`, async ({ page }, info) => {
     await open(page);
     await page.setViewportSize({ width, height });
+    const inset = { left: side, right: side, top: 0, bottom };
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom } });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
     await button(page, 'Play').tap();
     await frames(page, 3);
     // The last one is what a player sees who comes back: the day and the longest button, and that something may be missing.
@@ -323,27 +330,14 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0
         else g.pause();
       }, [note, OLDER] as const);
       for (const name of ['pause', 'volumes'] as const) {
-        if (name === 'volumes') await page.evaluate(() => document.querySelector<HTMLElement>('[data-act=sound]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
-        if (name === 'volumes' && !(await page.locator('.volumes').count())) await button(page, 'Sound').tap();
+        if (name === 'volumes') await openVolumes(page);
         for (const [lefty, wide] of [[false, false], [true, false], [false, true], [true, true]]) {
-          const problems = await page.evaluate(([lefty, wide, side, bottom]) => {
+          await page.evaluate(([lefty, wide]) => {
             window.__game.hud.root.classList.toggle('lefty', lefty);
             // Some phones have a wider font than this machine, and so has the machine that runs CI.
             document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
-            const out: string[] = [];
-            const all = [...document.querySelectorAll<HTMLElement>('.page')].filter((p) => p.checkVisibility()).flatMap((p) => [...p.querySelectorAll<HTMLElement>('h2, p, button, .volume > span, .pull')]).filter((e) => e.checkVisibility() && e.getBoundingClientRect().height);
-            const rects = all.map((e) => ({ e, r: e.getBoundingClientRect(), what: (e.getAttribute('aria-label') ?? e.textContent!).trim().slice(0, 40) }));
-            for (const { e, r, what } of rects) {
-              if (r.left < side || r.right > innerWidth - side || r.top < 0 || r.bottom > innerHeight - bottom) out.push(`${what} leaves the screen: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
-              if (e.matches('button, .pull') && (r.width < 48 || r.height < 48)) out.push(`${what} is small: ${Math.round(r.width)} by ${Math.round(r.height)}`);
-              if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`${what} is hard to read`);
-              if (e.scrollWidth > e.clientWidth + 1) out.push(`${what} is cut off`);
-            }
-            rects.forEach((a, i) => {
-              for (const b of rects.slice(i + 1)) if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) out.push(`${a.what} overlaps ${b.what}`);
-            });
-            return out.concat(rects.length < 4 ? ['nothing there'] : []);
-          }, [lefty!, wide!, side, bottom] as const);
+          }, [lefty!, wide!] as const);
+          const problems = await audit(page, { inset, needs: name === 'pause' ? ['h2', 'button'] : ['.volume > span', '.pull', 'button', 'p'] });
           await page.screenshot({ path: info.outputPath(`${name}-${note}${lefty ? '-left' : ''}${wide ? '-wide' : ''}.png`) });
           expect.soft(problems, `${name} with ${note}, ${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
         }
