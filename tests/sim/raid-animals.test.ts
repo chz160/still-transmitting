@@ -271,6 +271,9 @@ it('nothing moves in by day because of the hush: after a raid night the animals 
   sim.state.visits = null;
   let heard = 0;
   let walked = 0;
+  // What the raid has left standing is not to be in its way.
+  sim.state.structures = [];
+  sim.base.refresh();
   // Close enough to be heard, and nobody frightens them.
   const p = sim.state.player;
   const an = Object.assign(spawnAnimal(sim, 'deer', p.x + 7, p.y), { until: 0.5 });

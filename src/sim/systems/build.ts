@@ -1,5 +1,5 @@
 import type { ItemId } from '../../data/items.ts';
-import { BOX, BUILD, COLLECTOR, FIRE, POLE, RACK, SNARE, STRUCTURES, type StructureKind } from '../../data/structures.ts';
+import { BOX, BUILD, COLLECTOR, FIRE, POLE, RACK, SNARE, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
 import { RECIPES } from '../../data/recipes.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { add, fits, has, stow, take } from '../pack.ts';
@@ -41,7 +41,7 @@ function patchWith(s: Structure): ItemId {
 function mended(s: Structure): number {
   const { hp } = STRUCTURES[s.kind];
   // What is left of a worn-out trap is no part of its health.
-  const next = (s.kind === 'spikeTrap' && !armed(s) ? 0 : s.hp) + hp / materials(s.kind).length;
+  const next = (USES[s.kind] && !armed(s) ? 0 : s.hp) + hp / materials(s.kind).length;
   // Adding thirds up again must not leave a sliver to repair.
   return hp - next < 1e-6 ? hp : next;
 }
@@ -61,6 +61,9 @@ export function repairNeeds(s: Structure): { item: ItemId; n: number }[] {
 const seconds = (n: number) => Math.round(n * TICK_RATE);
 /** How long a fire still burns, in ticks. */
 export const fuelLeft = (sim: Sim, s: Structure) => Math.max(0, (s.burns ?? 0) - sim.state.tick);
+
+/** Whether the player has what it takes to put some health back into a piece. */
+export const canMend = (sim: Sim, s: Structure): boolean => s.done && s.hp < STRUCTURES[s.kind].hp && has(sim.state.player.pack, patchWith(s));
 
 /** What the button can do at a piece. `item` is what goes in or comes out. */
 export interface Job {

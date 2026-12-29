@@ -71,7 +71,8 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
   that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → what can wait (cook, more wood for a good fire) → water → an animal that is only about → nothing. Then nearest, weighted
-  toward facing. An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
+  toward facing. In a raid it waits for a damaged piece that the player looks at and can repair, up to a metre out of reach, before it is for use, cooking, harvest or water.
+  An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
   (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
   straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
   wood, a rock without a pick), a tap at it says why, and an animal that the player does not look at is left alone,
@@ -176,7 +177,7 @@ dawn, except a boar that may hurt the player. They stay where they are and run f
 
 **A raid** begins 12 to 32 s after dark. From dusk on it hums and glows on the side that they will come from, louder and brighter until they are there. Three come at 75, one more for every 9 points
 above that and for every three days after the third, seven at most, and there is always a Breaker. They do not fear light, and go for the base also if the player runs. It is over when
-their nerve breaks or it gets light. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
+their nerve breaks or it gets light. While walls keep them out, Breakers go for a place that lets them in: near, and weak rather than strong. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
 as long as they sleep. If a need wakes them before the raid is due, it still comes.
 
 **Under the ground** the player is away from the island. Attention falls as it does far from the base, and what happens in a cave does not raise it: no blow, killing or broken door in there. Fires that burn at the
@@ -237,7 +238,7 @@ There is one for every captive who gets out. Others have one again only when the
 Snap to a 1-tile grid, 4 rotations. Place a ghost for free, then hold the context button to add one material at a time. The
 model shows 3 build stages. A ghost does not block movement; a finished piece does, except spike traps and
 snares, which work by being stepped on. Damaged pieces show 3 damage states
-and can be repaired for materials in proportion. A piece can be taken down for 50% back. What the bag cannot hold lies on the ground there, and the game says so.
+and can be repaired for materials in proportion, also from inside while somebody strikes at them. A piece shakes when it is hit, groans when it is about to fall, and comes down in pieces. A piece can be taken down for 50% back. What the bag cannot hold lies on the ground there, and the game says so.
 
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.
@@ -256,7 +257,7 @@ built can be taken down by hand, by whoever stands beside it, on either side. Ea
 | Gate | 1 | 5 wood, 1 rope | 180 | Opens for the player only |
 | Storage box | 1 | 8 wood | 100 | 16 stacks |
 | Spike trap | 1 | 4 wood, 2 rope | 60 | 35 damage to Kept, 5 uses, repairable |
-| Snare | 1 | 2 wood, 1 rope | 30 | Catches a hare, 40% per half day |
+| Snare | 1 | 2 wood, 1 rope | 30 | Catches a hare, 40% per half day, 5 times, repairable |
 | Water collector | 1 | 5 wood, 3 leaves | 60 | Fills 1 water per 60 s; 1 per 8 s in rain; holds 5 |
 | Drying rack | 1 | 5 wood, 1 rope | 60 | Dries up to 3 meat, 120 s each |
 | Workbench | 1 | 8 wood, 4 stone | 120 | Unlocks advanced recipes |

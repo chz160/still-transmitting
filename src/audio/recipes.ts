@@ -35,6 +35,14 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.noise('bandpass', 1000, 600, 1, 0.12, 0.6, 0.2, 0.01);
     v.noise('bandpass', 3200, 2200, 0.8, 0.3, 0.22, 0.12, 0.08);
   },
+  /** A piece that is about to fall: it groans, in jerks that come quicker and quicker, and something in it splits. */
+  creak: (v) => {
+    for (let i = 0, at = 0; i < 9; at += 0.085 - i * 0.006, i++) {
+      v.tone('sawtooth', 640 + i * 45, 560 + i * 45, 0.045, 0.16, at, 0.004);
+      v.noise('bandpass', 1150 + i * 70, 950 + i * 70, 7, 0.04, 0.9, at, 0.004);
+    }
+    v.noise('bandpass', 2400, 1100, 1.8, 0.09, 1.1, 0.56);
+  },
   rustle: (v) => {
     v.noise('highpass', 2200, 3600, 0.6, 0.1, 0.16);
     v.noise('highpass', 2600, 1800, 0.6, 0.12, 0.13, 0.08);
@@ -411,6 +419,9 @@ export const PART_SOUNDS: Record<Part, Recipe> = {
   'break/planks': (v) => {
     v.tone('triangle', 250, 90, 0.16, 0.25);
     for (const [i, at] of [0, 0.05, 0.13, 0.19, 0.3].entries()) v.noise('bandpass', 1600 - i * 150, 700, 3.5, 0.07, 1.2, at);
+    // It comes down, and the last of it rolls out.
+    v.noise('lowpass', 1100, 260, 0.6, 0.3, 0.7, 0.42, 0.02);
+    for (const [i, at] of [0.46, 0.55, 0.68, 0.84].entries()) v.noise('bandpass', 1250 - i * 110, 800, 4, 0.06, 0.9 - i * 0.18, at);
   },
   'break/apart': (v) => {
     for (const at of [0, 0.12]) v.tone('sawtooth', 240, 180, 0.07, 0.12, at);

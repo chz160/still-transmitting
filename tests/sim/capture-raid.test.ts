@@ -6,20 +6,23 @@ import { CAPTURE } from '../../src/data/caves.ts';
 import { SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
 import { QUIET_AGAIN, QUIET_OUT } from '../../src/data/regions.ts';
-import { STRUCTURES } from '../../src/data/structures.ts';
+import { SNARE, STRUCTURES } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { gathering, turnOf } from '../../src/sim/systems/attention.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
+import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
+import { preyFor } from '../../src/sim/systems/quarry.ts';
+import { damageState, gapTo, hurtStructure, middleOf, tilesAround } from '../../src/sim/systems/structures.ts';
 import { rob } from '../../src/sim/systems/theft.ts';
 import { dayNumber, dayTime } from '../../src/sim/systems/time.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
-import { idleInput, type SimEvent } from '../../src/sim/types.ts';
+import { idleInput, type SimEvent, type Structure } from '../../src/sim/types.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { atStage } from '../helpers/attention.ts';
-import { settle, shelf, standAt } from '../helpers/build.ts';
+import { raise, settle, shelf, standAt } from '../helpers/build.ts';
 import { untilCell } from '../helpers/captive.ts';
 
 /** How being taken alive meets attention, raids and the camp: GAME_DESIGN section 7. */
@@ -332,6 +335,144 @@ describe('a raid that is due while the player is under the ground', () => {
       expect(sim.state.attention).toMatchObject({ came: true, raid: { over: false } });
     }
     expect(came).toBeGreaterThan(3);
+  });
+});
+
+describe('the pieces of a base while the player is under the ground', () => {
+  const aboutPieces = (events: readonly SimEvent[]) => events.filter((e) => ['pieceHit', 'pieceGives', 'pieceGone', 'sprung'].includes(e.type)).map((e) => e.type);
+  const blows = (sim: Sim, s: Structure, n = 1): string[] => {
+    sim.events.length = 0;
+    for (let i = 0; i < n; i++) hurtStructure(sim, s, 30, 1, 0);
+    return aboutPieces(sim.events);
+  };
+
+  it('are struck, groan and fall without a word of it down there, and with all of it outside', () => {
+    const sim = based(4, 100);
+    const [one, two, three] = sim.state.structures.filter((s) => s.kind === 'wall') as [Structure, Structure, Structure];
+    const box = sim.state.structures.find((s) => s.kind === 'storage')!;
+    box.box = [{ item: 'wood', n: 7 }];
+    expect(blows(sim, one, 4)).toEqual(['pieceHit', 'pieceHit', 'pieceHit', 'pieceHit', 'pieceGives']);
+    goThrough(sim, 'tidewell');
+    expect(blows(sim, two, 4)).toEqual([]);
+    expect(damageState(two)).toBe(3);
+    expect(blows(sim, two, 2)).toEqual([]);
+    expect(blows(sim, box, 4)).toEqual([]);
+    expect(sim.state.structures).not.toContain(two);
+    // What was in it lies on the island, where it stood.
+    expect(sim.state.drops.filter((d) => d.item === 'wood')).toMatchObject([{ area: 'island', n: 7 }]);
+    out(sim);
+    expect(blows(sim, three, 6)).toEqual(['pieceHit', 'pieceHit', 'pieceHit', 'pieceHit', 'pieceGives', 'pieceHit', 'pieceHit', 'pieceGone']);
+  });
+
+  it('that a raid leaves about to fall still stand for whoever wakes in the cell, and nothing more is heard of them from the fall on', () => {
+    const sim = based(4, 420, 'watch');
+    const p = sim.state.player;
+    const wall = sim.state.structures.find((s) => s.kind === 'wall')!;
+    const m = middleOf(wall);
+    const { r, x, y } = sim.home!;
+    const d = Math.hypot(m.x - x, m.y - y);
+    const k = spawnKept(sim, 'breaker', x + ((m.x - x) / d) * (r + 1.5), y + ((m.y - y) / d) * (r + 1.5));
+    bind(sim, [k], true);
+    // Every wall takes one blow more until its last state, whichever it goes for.
+    for (const s of sim.state.structures) if (s.kind === 'wall') s.hp = STRUCTURES.wall.hp / 3 + 1;
+    let struck: Structure | undefined;
+    for (let i = 0; i < 1200 && !struck; i++) {
+      Object.assign(p, { hp: 100 });
+      sim.step(idleInput());
+      const e = sim.events.find((o) => o.type === 'pieceGives');
+      if (e) struck = sim.state.structures.find((s) => s.id === (e as { id: number }).id);
+    }
+    expect(damageState(struck!)).toBe(3);
+    const before = { hp: struck!.hp, n: sim.state.structures.length };
+    // Checks as well that the fall and the page after it are all that there is to hear.
+    fall(sim);
+    expect(sim.state.groups).toEqual({});
+    expect(aboutPieces(wait(sim, 30))).toEqual([]);
+    out(sim);
+    expect(aboutPieces(wait(sim, 5))).toEqual([]);
+    expect(struck!.hp).toBe(before.hp);
+    expect(sim.state.structures).toHaveLength(before.n);
+  });
+
+  it('are never broken in a night that nobody saw, however weak they are, nor left about to fall by it', () => {
+    let marked = 0;
+    for (const seed of [1, 2, 3]) {
+      for (const share of [1, 0.6, 0.35, 0.3, 0.1, 0.01]) {
+        for (const where of ['base', 'cell', 'cave'] as const) {
+          const sim = based(4, 380, 'probe', 60, { seed });
+          for (const s of sim.state.structures) s.hp = Math.max(1, STRUCTURES[s.kind].hp * share);
+          const was = new Map(sim.state.structures.map((s) => [s.id, { hp: s.hp, state: damageState(s) }]));
+          if (where === 'cell') fall(sim);
+          else if (where === 'cave') goThrough(sim, 'tidewell');
+          else {
+            // Far away on the island.
+            const far = mouthOf('tidewell');
+            standAt(sim, far.x, far.y + 1);
+          }
+          sim.state.visits!.lull = -1e9;
+          const events = where === 'cell' ? [] : wait(sim, TIME.day - dayTime(sim) + 1);
+          const what = `seed ${seed}, ${share}, ${where}`;
+          expect(dayNumber(sim), what).toBe(5);
+          expect(events.filter((e) => e.type === 'pieceGives' || e.type === 'pieceGone'), what).toEqual([]);
+          expect(sim.state.structures.map((s) => s.id), what).toEqual([...was.keys()]);
+          for (const s of sim.state.structures) {
+            const { hp, state } = was.get(s.id)!;
+            if (s.hp === hp) continue;
+            marked++;
+            expect(s.hp, what).toBeGreaterThanOrEqual(hp / 2);
+            // Whoever comes home finds it no worse than cracked, unless it was about to fall before.
+            if (state < 2) expect(damageState(s), what).toBeLessThan(3);
+          }
+        }
+      }
+    }
+    expect(marked).toBeGreaterThan(9);
+  });
+
+  it('go on by themselves: a snare catches and wears in the half day until the cell, and never more than it is good for', () => {
+    const sim = based(4, 100);
+    const gate = sim.state.structures.find((s) => s.kind === 'gate')!;
+    const free = shelf(SITES[0]!).filter((t) => !t.edge && !sim.base.at(sim.area, t.y * sim.area.w + t.x) && sim.paths.open(sim.area, t.x, t.y) && gapTo(gate, { x: t.x + 0.5, y: t.y + 0.5 }) > 1);
+    const p = sim.state.player;
+    const [good, spent] = free.filter((t) => Math.hypot(t.x + 0.5 - p.x, t.y + 0.5 - p.y) > 1.5).slice(0, 2).map((t) => raise(sim, 'snare', t.x, t.y)) as [Structure, Structure];
+    spent.hp = 1;
+    sim.rng.chance = () => true;
+    fall(sim);
+    expect([good.caught, good.hp]).toEqual([true, STRUCTURES.snare.hp * (1 - 1 / SNARE.uses)]);
+    expect([spent.caught, spent.hp]).toEqual([undefined, 1]);
+    expect(aboutPieces(wait(sim, SNARE.every + 1))).toEqual([]);
+    expect(good.hp).toBe(STRUCTURES.snare.hp * (1 - 1 / SNARE.uses));
+  });
+
+  it('are judged by the ways of the island: the player down there is behind none of its walls, and what broke meanwhile is known at once outside', () => {
+    const sim = based(4, 100);
+    const p = sim.state.player;
+    const home = { x: p.x, y: p.y };
+    const walls = sim.state.structures.filter((s) => s.kind === 'wall');
+    const { r, x, y } = sim.home!;
+    const outside = (() => {
+      for (let i = 0; i < 64; i++) {
+        const at = { x: x + Math.cos(i / 10) * (r + 3), y: y + Math.sin(i / 10) * (r + 3) };
+        if (sim.paths.shutOff(sim.area, at, p)) return at;
+      }
+      throw new Error('nobody is kept out');
+    })();
+    const k = spawnKept(sim, 'breaker', outside.x, outside.y);
+    bind(sim, [k], true);
+    const nearest = [...sim.breakables].sort((a, b) => gapTo(a, k) - gapTo(b, k))[0]!;
+    // A little farther on is one that a single blow would bring down.
+    const weak = walls.filter((s) => s !== nearest && sim.paths.joins(sim.area, tilesAround(sim, s), k, p)).sort((a, b) => gapTo(a, k) - gapTo(b, k))[2]!;
+    weak.hp = 5;
+    expect(preyFor(sim, k)).toBe(weak);
+    // On the other map they stand at a place whose numbers would be behind these walls. It keeps nobody from anything here.
+    Object.assign(p, { area: 'tidewell', ...home });
+    expect(preyFor(sim, k)).not.toBe(weak);
+    Object.assign(p, { area: 'island' });
+    goThrough(sim, 'tidewell');
+    hurtStructure(sim, weak, 99);
+    out(sim);
+    standAt(sim, home.x, home.y);
+    expect(sim.paths.shutOff(sim.area, outside, home)).toBe(false);
   });
 });
 

@@ -132,6 +132,10 @@ export const RAID = {
   regroup: 20,
   /** Seconds until they try again if there was no place for them to come from. */
   again: 5,
+  /** From how far off a Breaker sees where it could break in: farther than otherwise, but nearer than it gives up on (`BREAKER`). */
+  notices: 25,
+  /** It goes this many metres farther to a wall that takes one blow less. */
+  blow: 1.5,
   /** They stay on the heels of a player who runs until they are this far behind. Others lose interest sooner. */
   follows: 32,
 };

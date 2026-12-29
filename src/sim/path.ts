@@ -150,12 +150,45 @@ export class Paths {
     return false;
   }
 
+  /**
+   * The tile whose number counts for somebody who stands at a point. That is their own, but one can also stand beside a trunk or a rock, on its tile,
+   * which has no number. Then it is the free tile on the side of it that they stand on. One that is walled up will do only if there is no other.
+   */
+  private footing(a: Area, at: Point): number {
+    const x = Math.floor(at.x);
+    const y = Math.floor(at.y);
+    const own = y * a.w + x;
+    const bare = this.patchesOf(a, 'bare').of;
+    if (bare[own]) return own;
+    const now = this.patchesOf(a).of;
+    let best = own;
+    let least = Infinity;
+    for (let ty = Math.max(0, y - 1); ty <= Math.min(a.h - 1, y + 1); ty++) {
+      for (let tx = Math.max(0, x - 1); tx <= Math.min(a.w - 1, x + 1); tx++) {
+        const tile = ty * a.w + tx;
+        if (!bare[tile] || Math.abs(a.height[tile]! - a.height[own]!) > 1) continue;
+        const d = Math.hypot(Math.max(tx - at.x, 0, at.x - tx - 1), Math.max(ty - at.y, 0, at.y - ty - 1)) + (now[tile] ? 0 : 2);
+        if (d >= least) continue;
+        least = d;
+        best = tile;
+      }
+    }
+    return best;
+  }
+
   /** Whether nothing but what is built keeps someone out in the open from getting to a place: the player behind closed walls, for one. */
   shutOff(a: Area, from: Point, to: Point): boolean {
     const now = this.patchesOf(a);
     const bare = this.patchesOf(a, 'bare');
-    const tile = (at: Point) => Math.floor(at.y) * a.w + Math.floor(at.x);
-    return now.of[tile(from)] === now.main && now.of[tile(to)] !== now.main && bare.of[tile(from)] === bare.main && bare.of[tile(to)] === bare.main;
+    const [here, there] = [this.footing(a, from), this.footing(a, to)];
+    return now.of[here] === now.main && now.of[there] !== now.main && bare.of[here] === bare.main && bare.of[there] === bare.main;
+  }
+
+  /** Whether a way from one place to another would open if something that stands between these tiles were gone. */
+  joins(a: Area, tiles: readonly number[], from: Point, to: Point): boolean {
+    const { of } = this.patchesOf(a);
+    const [here, there] = [of[this.footing(a, from)], of[this.footing(a, to)]];
+    return here !== there && tiles.some((t) => of[t] === here) && tiles.some((t) => of[t] === there);
   }
 
   /** Whether something built keeps everyone in the open away from all of these tiles. */
