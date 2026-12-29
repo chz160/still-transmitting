@@ -1,3 +1,4 @@
+import type { HazardId } from '../data/hazards.ts';
 import { DAY_SIGHT } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import { DT } from '../data/tuning.ts';
@@ -16,6 +17,7 @@ import { stepLight, type Lamp } from './systems/light.ts';
 import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
 import { stepAttention } from './systems/attention.ts';
 import type { Home } from './systems/home.ts';
+import { stepHazards, wearsMask } from './systems/hazards.ts';
 import { stepNoise } from './systems/noise.ts';
 import { stepPlaces } from './systems/places.ts';
 import { stepNeeds } from './systems/needs.ts';
@@ -41,6 +43,9 @@ export class Sim {
   clearFor = DAY_SIGHT;
   /** How the picture is turned, if that is known. Every `Input` says it anew, so not saved. */
   view: number | null = null;
+  /** The tick at which the player was last near each hazard, so that words about it come only once in a while. And whether the mask is on. Neither changes anything, so not saved. */
+  told: Partial<Record<HazardId, number>> = {};
+  masked: boolean;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */
@@ -52,6 +57,7 @@ export class Sim {
     this.base.refresh();
     this.paths.prepare(this.area);
     prepareAnimals(this.area);
+    this.masked = wearsMask(this);
   }
 
   /** The area the player is in. Only this one is simulated. */
@@ -80,6 +86,7 @@ export class Sim {
     runCommands(this, input);
     stepPlayer(this, input);
     openRooms(this);
+    stepHazards(this);
     stepStructures(this);
     stepLight(this);
     stepNeeds(this);
@@ -105,7 +112,8 @@ export class Sim {
     const i = area.nodeAt[tile];
     if (i === undefined || i < 0) return null;
     // Reading must not change state: the renderer and HUD call this too. Only `regrow` brings nodes back.
-    return this.state.nodes[area.id]?.[tile]?.back === undefined ? area.nodes[i]! : null;
+    const c = this.state.nodes[area.id]?.[tile];
+    return c?.back === undefined && !c?.cleared ? area.nodes[i]! : null;
   }
 
   /** Brings back what is due, but never on top of someone or something built: a boulder returning around the player could trap them. */

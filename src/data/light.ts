@@ -38,6 +38,8 @@ export const LIGHTS = {
   standingTorch: { radius: 6, color: FLAME, power: 1.05, height: 1.9, flicker: 0.07 },
   /** A ship's lamp that the Kept have hung up in a cave. */
   cageLamp: { radius: 4.5, color: 0xffc27a, power: 1.05, height: 1.6, flicker: 0.03 },
+  /** The root under the mast, which has a light of its own. It swells with every breath (`BREATH`). */
+  rootLight: { radius: 5, color: 0xffb648, power: 1, height: 1.2, flicker: 0 },
   /** What falls into a cave from outside, by day and by night, so that the way out can be found by it. */
   mouth: { radius: 6, color: 0xb4d4e6, power: 1.7, height: 2.2, flicker: 0 },
 } satisfies Record<string, LightDef>;

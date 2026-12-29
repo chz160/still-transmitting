@@ -18,7 +18,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -75,6 +75,8 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     if (p.act && 'node' in p.act) p.act.node = moved(p.act.node);
     for (const at of [p.aim?.on === 'node' && p.aim, p.pressed?.verb === 'force' && p.pressed]) if (at) at.id = moved(at.id);
   },
+  // #25. Barriers that stay open, and three more caves. Nobody could open one before, and a cave that nobody has been in has no entry, so there is nothing to bring up to date.
+  9: () => {},
 };
 
 /** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
@@ -202,7 +204,14 @@ function fitToMap(s: GameState, id: AreaId): void {
   const a = getArea(id);
   const p = s.player;
   const changes = s.nodes[id];
-  for (const tile of Object.keys(changes ?? {}).map(Number)) if (!((a.nodeAt[tile] ?? -1) >= 0)) delete changes![tile];
+  for (const [key, c] of Object.entries(changes ?? {})) {
+    const n = a.nodes[a.nodeAt[Number(key)] ?? -1];
+    if (n && (c.cleared ? n.name === c.cleared : !n.name || c.back === undefined)) continue;
+    delete changes![Number(key)];
+    // What somebody has opened stays open, wherever it is now.
+    const now = c.cleared && a.nodes.find((o) => o.name === c.cleared);
+    if (now) changes![now.tile] = { cleared: c.cleared! };
+  }
   s.arrows = s.arrows.filter((o) => o.area !== id);
   // So does what they have left. There may be a cliff there now.
   s.traces = s.traces.filter((o) => o.area !== id);
@@ -212,7 +221,7 @@ function fitToMap(s: GameState, id: AreaId): void {
   // On a map of another size the same squares lie elsewhere.
   if (id === 'island' && s.known.seen.length !== Math.ceil(mapWidth(a) ** 2 / 4)) s.known.seen = '';
   const sim = new Sim(s);
-  const free = (x: number, y: number, r: number) => canStand(sim, a, x, y, r, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, r) === 0;
+  const free = (x: number, y: number, r: number) => canStand(sim, a, x, y, r, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, r, 'player') === 0;
   s.kept = s.kept.filter((k) => k.area !== id || (a.cave && k.post && [k, k.post].every((at) => free(at.x, at.y, KEPT[k.type].radius))));
   for (const k of s.kept) if (k.area === id) k.route = [];
   // What grows there now makes way for what was built, and comes back when that is gone.

@@ -53,6 +53,7 @@ for (let y = 0; y < h; y++) {
 const DOT: Record<NodeKind, [number, number]> = {
   pine: [0x173d2a, 0.42], birch: [0x7fae4a, 0.36], deadTree: [0x6e5c50, 0.3], paleTree: [0xf2f0dc, 0.42], driftwood: [0xb08d62, 0.25], boulder: [0x6f7278, 0.4],
   stones: [0xc6c9cc, 0.22], bush: [0xb5324a, 0.28], fern: [0x3f9a52, 0.2], reeds: [0xd9c46a, 0.25], herb: [0xb77be0, 0.25], crate: [0xff9b2f, 0.45], wreckage: [0xff5b3a, 0.3], cellDoor: [0x6f5a40, 0.5],
+  growth: [0x9ff0cf, 0.5], rubble: [0x9a9c94, 0.5], spores: [0xffc65c, 0.5], mouthGrowth: [0x9ff0cf, 0.9], mouthRubble: [0x9a9c94, 0.9],
 };
 const disc = (x: number, y: number, r: number, c: [number, number, number], ring = false) => {
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {

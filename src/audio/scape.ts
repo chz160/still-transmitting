@@ -2,6 +2,7 @@ import type { Stage } from '../data/attention.ts';
 import { CAPTURE, CAVES } from '../data/caves.ts';
 import { BEACON } from '../data/beacon.ts';
 import type { Mood } from '../data/music.ts';
+import { PLACES } from '../data/places.ts';
 import { REGION_IDS } from '../data/regions.ts';
 import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Bed } from '../data/sounds.ts';
 import type { Weather } from '../data/weather.ts';
@@ -47,7 +48,7 @@ export class Scape {
     // Not a moment of the sea in there, nor of the rock outside.
     if (under !== this.under) this.since = FOLLOW.every;
     this.under = under;
-    const own = (cave && CAVES[cave.id]?.sound) ?? CAVES[CAPTURE.cave]!.sound;
+    const own = CAVES[cave?.id ?? CAPTURE.cave].sound;
     this.bed = own.bed;
     this.mood = this.under ? own.mood : phase(sim);
     const { stage, raid } = sim.state.attention;
@@ -68,7 +69,7 @@ export class Scape {
     const { levels, t } = this;
     for (const b of BED_NAMES) levels[b].gain = 0;
     if (this.under) {
-      levels[this.bed].gain = BEDS[this.bed].gain;
+      Object.assign(levels[this.bed], { gain: BEDS[this.bed].gain, pan: 0 });
       this.fires(sim, yaw);
       return;
     }
@@ -85,9 +86,12 @@ export class Scape {
     this.fires(sim, yaw);
     const mast = sim.area.places.find((o) => o.id === 'mast');
     if (mast) this.place('mast', mast.x - p.x, mast.y - p.y, yaw, fall(Math.hypot(mast.x - p.x, mast.y - p.y), BEDS.mast.within!) * rest);
+    // The spores hum to somebody in front of them as well, and not only behind them.
+    const mouth = sim.area.places.find((o) => o.mouth && PLACES[o.id].cave === 'spores')?.mouth;
+    if (mouth) this.place('choir', mouth.x - p.x, mouth.y - p.y, yaw, fall(Math.hypot(mouth.x - p.x, mouth.y - p.y), BEDS.choir.within!));
   }
 
-  private place(bed: 'sea' | 'fire' | 'mast', dx: number, dy: number, yaw: number, gain: number): void {
+  private place(bed: 'sea' | 'fire' | 'mast' | 'choir', dx: number, dy: number, yaw: number, gain: number): void {
     const l = this.levels[bed];
     l.gain = gain * BEDS[bed].gain;
     const d = Math.hypot(dx, dy);

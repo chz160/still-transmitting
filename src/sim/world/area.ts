@@ -1,5 +1,7 @@
 import { NODES, type NodeKind } from '../../data/nodes.ts';
-import { KEPT } from '../../data/enemies.ts';
+import type { DecorKind, LaterId } from '../../data/caves.ts';
+import { KEPT, type KeptType } from '../../data/enemies.ts';
+import type { HazardId } from '../../data/hazards.ts';
 import type { Region } from '../../data/needs.ts';
 import type { CaveId, PlaceId } from '../../data/places.ts';
 import type { ClueId } from '../../data/clues.ts';
@@ -12,9 +14,15 @@ import type { AreaId } from '../types.ts';
 /** Ground types. Stored as bytes, so order matters only within one build: areas are never saved. */
 export const G = {
   deep: 0, shallow: 1, sand: 2, shingle: 3, grass: 4, forest: 5, mud: 6, rock: 7, ash: 8, pale: 9, path: 10, plank: 11, cave: 12, wall: 13,
-  dune: 14, sedge: 15, growth: 16, cinder: 17,
+  dune: 14, sedge: 15, growth: 16, cinder: 17, roots: 18, chill: 19, pores: 20,
 } as const;
 export type Ground = (typeof G)[keyof typeof G];
+
+/** The hazards of the caves are ground (`data/hazards.ts`). */
+export const HAZARD_GROUND: Readonly<Record<HazardId, Ground>> = { roots: G.roots, chill: G.chill, pores: G.pores };
+
+/** Whether whoever stands there is in water. */
+export const isWater = (ground: number): boolean => ground === G.deep || ground === G.shallow || ground === G.chill;
 
 /** Height of the water surface, in half-metre steps. */
 export const SEA = 2;
@@ -27,6 +35,8 @@ export interface MapNode {
   y: number;
   /** 0 to 1, for look only: rotation, scale and colour. */
   vary: number;
+  /** Of a barrier: the cave whose mouth it closes, or the digits of the rooms that it keeps apart. A saved game finds an open one by this, also on a map that has changed since. */
+  name?: string;
 }
 
 /** One map: the island or a cave. Immutable and shared between sims; changes live in GameState. */
@@ -65,8 +75,14 @@ export interface Cave {
   wake: { x: number; y: number } | null;
   heap: { x: number; y: number } | null;
   guards: { x: number; y: number }[];
-  /** Where others of the Hollow are, who have nothing to do with captives. */
-  hollows: { x: number; y: number }[];
+  /** Where others keep watch, who have nothing to do with captives. */
+  posts: { type: KeptType; x: number; y: number }[];
+  /** The middles of all tiles of its hazard, if it has one. */
+  hazard: { id: HazardId; at: { x: number; y: number }[] } | null;
+  /** Solid things that only make it look like itself. */
+  decor: { kind: DecorKind; x: number; y: number }[];
+  /** Where somebody or something will be that is not in the game yet. Nothing stands there. */
+  later: Partial<Record<LaterId, { x: number; y: number }>>;
   /** What lies there from the beginning. */
   gear: { item: ItemId; x: number; y: number }[];
   /** What there is to be looked at and remembered. */
@@ -83,6 +99,8 @@ export interface Place {
   half: { x: number; y: number };
   /** Where one goes in, for caves. */
   mouth?: { x: number; y: number };
+  /** The tile of what fills that mouth, if anything does. */
+  shut?: number;
 }
 
 export function createArea(id: AreaId, w: number, h: number): Area {

@@ -96,6 +96,12 @@ export const SOUND_CUES = {
   alarm: { mark: 'alarm', far: true },
   snort: { mark: 'threat', far: true },
   gallop: { mark: 'threat' },
+  /** Dry roots under the player's own feet. */
+  splinter: { mark: 'call' },
+  /** The root under the mast draws breath, and lets it go. */
+  swell: { mark: 'call' },
+  blow: { mark: 'call' },
+  mask: { told: 'a message, and the mask on the face' },
   eat: { told: 'the item leaves the hand and its meter fills' },
   warn: { told: 'a message and a label on the need', like: 'sign' },
   fizzle: { told: 'a message, and it gets darker' },
@@ -118,7 +124,7 @@ export const HEARING = {
  * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
-  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'worked',
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'worked', 'crack',
 ]);
 
 export type SignName = 'brush' | 'tread' | 'murmur';

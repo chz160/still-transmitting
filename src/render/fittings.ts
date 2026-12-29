@@ -5,6 +5,7 @@ import type { Area } from '../sim/world/area.ts';
 import { groundY } from './actors.ts';
 import type { Outlined } from './marker.ts';
 import { cageLampGeometry, CLUE_MODELS, lostPackGeometry, mouthGeometry } from './models/caves.ts';
+import { rootLightGeometry } from './models/underground.ts';
 import { castPart } from './voxel.ts';
 
 const made = new Map<string, BufferGeometry>();
@@ -37,7 +38,7 @@ export class FittingsView {
       this.area = area;
       this.group.clear();
       this.packs.clear();
-      this.fixed = (area.cave?.lamps ?? []).map((l) => (l.kind === 'mouth' ? this.stand(once('mouth', mouthGeometry), area, l.x, l.y - 0.38) : this.stand(once('lamp', cageLampGeometry), area, l.x, l.y)));
+      this.fixed = (area.cave?.lamps ?? []).map((l) => (l.kind === 'mouth' ? this.stand(once('mouth', mouthGeometry), area, l.x, l.y - 0.38) : this.stand(l.kind === 'rootLight' ? once('root light', rootLightGeometry) : once('lamp', cageLampGeometry), area, l.x, l.y)));
       this.clues = (area.cave?.clues ?? []).map(({ id, x, y }) => this.stand(once(`clue ${CLUES[id].look}`, CLUE_MODELS[CLUES[id].look]), area, x, y));
     }
     for (const k of state.packs) if (k.area === area.id && !this.packs.has(k.id)) this.packs.set(k.id, this.stand(once('pack', lostPackGeometry), area, k.x, k.y, k.id * 1.3));

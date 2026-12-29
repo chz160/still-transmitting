@@ -59,7 +59,8 @@ export function enter(k: Kept, mode: KeptMode, until = 0): void {
   if (mode !== 'strike' && mode !== 'recover' && mode !== 'wreck' && mode !== 'probe') k.prey = 0;
 }
 
-export const watchAgain = (sim: Sim, k: Kept) => enter(k, 'watch', sim.rng.range(AI.boldAfter[0], AI.boldAfter[1]));
+/** Whoever has a post goes back to it. */
+export const watchAgain = (sim: Sim, k: Kept) => (k.post ? enter(k, 'guard') : enter(k, 'watch', sim.rng.range(AI.boldAfter[0], AI.boldAfter[1])));
 
 /** Joins the fight, going round by whichever side leads behind the player's back. */
 export function circle(sim: Sim, k: Kept, wait: readonly [number, number]): void {

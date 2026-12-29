@@ -325,20 +325,16 @@ function cave(id: PlaceId, rock: number, top: number, barrier: Barrier | 'open')
     });
     v.paint((x, y, _z, c) => (y > 0 && y < 3 && c !== 0x0c0e10 && hash2(x, y, 6) < 0.4 ? 0x4c6b3c : c));
   }
+  // What fills these two can be cleared away, so it is a thing of its own (`underground.ts`). Behind it the way is trodden.
   if (barrier === 'growth') {
-    mouth((x, z) => {
-      const h = 3 + Math.floor(hash2(x >> 1, z >> 1, 121) * 5);
-      for (let y = 0; y < h; y++) v.set(x, y, z, y === h - 1 ? 0x9ff0cf : 0x4f8f7a, y === h - 1 && hash2(x >> 1, z >> 1, 122) < 0.7);
-    });
-    // Roots hang down over it
-    for (const x of [6, 9, 12, 16, 19, 22]) v.box(x, 3 + (x % 4), 11, 1, 7, 1, 0x7a6248);
+    mouth((x, z) => v.set(x, 0, z, shade(0x5d4a35, (hash2(x >> 1, z >> 1, 121) - 0.5) * 0.2)));
+    // Roots hang down over the back of it.
+    for (const x of [6, 9, 12, 16, 19, 22]) v.box(x, 5 + (x % 3), 11, 1, 5, 1, 0x7a6248);
   }
   if (barrier === 'rubble') {
-    mouth((x, z) => {
-      const h = 2 + Math.floor(hash2(x >> 1, z >> 1, 131) * 5) + (z < 14 ? 1 : 0);
-      for (let y = 0; y < h; y++) v.set(x, y, z, hash2(x >> 1, (z >> 1) + y * 5, 132) < 0.5 ? 0xa3a59d : 0x82857f);
-    });
-    v.box(8, 5, 14, 12, 1, 1, 0x8a6a45).box(10, 6, 13, 1, 3, 1, 0x8a6a45);
+    mouth((x, z) => v.set(x, 0, z, shade(0x6f6a58, (hash2(x >> 1, z >> 1, 131) - 0.5) * 0.2)));
+    // Planks that hold the shaft open.
+    v.box(5, 0, 11, 1, 9, 1, 0x8a6a45).box(22, 0, 11, 1, 9, 1, 0x8a6a45).box(5, 9, 11, 18, 1, 1, 0x8a6a45);
   }
   if (barrier === 'spores') {
     mouth((x, z) => {

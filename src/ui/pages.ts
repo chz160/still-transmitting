@@ -156,6 +156,7 @@ const DEFEATS: Record<Cause, [string, string]> = {
   thirst: ['You died of thirst', 'Nobody here lasts long without water. Once the drop is empty, your health runs out.'],
   hunger: ['You starved', 'Hunger takes your strength first, then your health. Eat before it gets that far.'],
   warmth: ['You froze', 'Nights are cold, and standing in water makes them deadly. Stay dry after dark, and stay near a fire.'],
+  spores: ['The spores choked you', 'The root swells and glows before it breathes out. Stay off its pores until it rests.'],
 };
 
 export const defeatPage = (cause: Cause) => `

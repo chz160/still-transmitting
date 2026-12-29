@@ -3,6 +3,7 @@ import { GLIMPSE, SIGHT } from '../data/cues.ts';
 import { KEPT, type KeptType } from '../data/enemies.ts';
 import type { ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
+import { keyTo } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
@@ -14,6 +15,7 @@ import { applyPose, restPose } from './anim.ts';
 import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
 import { lanternGeometry, toolGeometry } from './models/tools.ts';
+import { maskGeometry } from './models/underground.ts';
 
 /** Smooth ground height, so that steps are walked up rather than jumped. */
 export function groundY(a: Area, x: number, y: number): number {
@@ -168,6 +170,7 @@ export class ActorView {
 
 export class PlayerView extends ActorView {
   private lantern: Mesh | null = null;
+  private mask: Mesh | null = null;
 
   /** The lantern hangs from the other hand, whatever this one does. */
   private carry(on: boolean): void {
@@ -181,12 +184,24 @@ export class PlayerView extends ActorView {
     if (this.lantern) this.lantern.visible = on;
   }
 
+  /** The filter mask goes on by itself where there are spores. */
+  private wear(on: boolean): void {
+    if (on && !this.mask) {
+      this.mask = new Mesh(maskGeometry(), this.plain);
+      this.mask.castShadow = false;
+      this.mask.position.set(0, 0.06, 0.22);
+      this.figure.bones[2]!.add(this.mask);
+    }
+    if (this.mask) this.mask.visible = on;
+  }
+
   constructor(material: Material) {
     super(new Figure(personGeometry(PLAYER_OUTFIT), material, PLAYER_OUTFIT), material);
   }
 
-  sync(p: Player, a: Area, alpha: number, dt: number): void {
+  sync(p: Player, a: Area, alpha: number, dt: number, masked = false): void {
     this.place(a, p, alpha, dt);
+    this.wear(masked);
     const act = p.act;
     const o = this.pose;
     o.swing = act ? Math.min(1, act.t / act.dur) : -1;
@@ -200,6 +215,11 @@ export class PlayerView extends ActorView {
         case 'chop':
         case 'mine':
           item = bestTool(p, act.kind).item;
+          o.swingKind = 'chop';
+          break;
+        case 'cut':
+        case 'break':
+          item = keyTo(p.pack, act.kind === 'cut' ? 'growth' : 'rubble');
           o.swingKind = 'chop';
           break;
         case 'force':

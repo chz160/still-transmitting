@@ -1,9 +1,10 @@
 import type { Region } from '../data/needs.ts';
-import { MAP_CELL, PLACES, type PlaceId } from '../data/places.ts';
+import { BARRIERS, MAP_CELL, PLACES, type PlaceId } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import { screenToWorld, worldToScreen } from '../render/direction.ts';
 import { GROUND, WATER } from '../render/palette.ts';
 import { isSeen, mapWidth } from '../sim/systems/places.ts';
+import { shutBy } from '../sim/systems/ways.ts';
 import { G, regionAt, SEA, type Area } from '../sim/world/area.ts';
 import { make } from './hud.ts';
 import type { Shell, Tab } from './menu.ts';
@@ -226,7 +227,8 @@ export class MapTab implements Tab {
     let says: string;
     if (this.chosen) {
       const { name, about, region: where } = PLACES[this.chosen];
-      says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}</p>`;
+      const shut = shutBy(this.shell.sim, this.chosen);
+      says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}${shut ? ` ${BARRIERS[shut].shut}` : ''}</p>`;
     } else {
       says = !seen ? '<h2>No map</h2>' : `<h2>${region ? REGIONS[region].name : 'The island'}</h2><p>You are here.</p><p>${found.length ? 'Tap a mark to see what you found there.' : 'Places that you find are marked here.'}</p>`;
     }

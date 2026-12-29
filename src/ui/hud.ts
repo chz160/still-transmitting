@@ -1,7 +1,9 @@
 import { CLUES } from '../data/clues.ts';
 import type { MarkLook } from '../data/cues.ts';
+import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
+import { BARRIERS } from '../data/places.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
@@ -27,7 +29,7 @@ const MESSAGE_ROOM = 118;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
@@ -37,7 +39,7 @@ const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`
 const REFUSALS: Record<Obstacle, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
   tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', tooWet: 'Too wet: find a roof',
-  growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
+  growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks, spores: BARRIERS.spores.asks,
 };
 export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
@@ -50,6 +52,8 @@ const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, stri
   warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold and slow: light a torch', 'The cold is hurting you'] },
   hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
+/** What is said on coming near a hazard, before it does anything. */
+const HAZARD_SAID: Record<HazardId, string> = { roots: 'Dry roots: step softly', chill: 'Ice-cold water, deep and slow', pores: 'It breathes: cross when it rests' };
 const NAMES = { rain: 'Rain', fog: 'Fog' };
 /** What is said when the weather is on its way: what it will do, in time to do something about it. */
 const SKY_SAID = { rain: 'Rain soon: cold, no torches', fog: 'Fog soon: you see less far' };
@@ -130,6 +134,8 @@ export class Hud {
   private sky = this.q('.sky');
   /** What the weather sign says, and what is on its way. Both are empty for nothing. */
   private skyNow: { text: string; next: string; of: Sim | null } = { text: '', next: '', of: null };
+  /** A press at a barrier without its key gear, once for each time that it is said. */
+  onBarred: () => void = () => {};
   /** The joystick is out. */
   private steering = false;
   private told = '';
@@ -340,6 +346,8 @@ export class Hud {
       if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : 'You have your pack again');
       if (e.type === 'entered' && e.left) this.toast('Your pack is still in there');
       if (e.type === 'looked') this.toast(CLUES[e.clue].about);
+      if (e.type === 'masked') this.toast('Filter mask on');
+      if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
@@ -366,6 +374,7 @@ export class Hud {
     if (why === this.refused.now || (why === this.refused.why && now - this.refused.at < REPEAT)) return;
     this.refused = { now: why, why, at: now };
     this.toast(why);
+    if (cause in BARRIERS) this.onBarred();
   }
 
   toast(text: string): void {

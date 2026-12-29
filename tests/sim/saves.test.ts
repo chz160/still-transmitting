@@ -259,7 +259,7 @@ describe('older versions', () => {
       expect(events.filter((e) => e.type === 'nodeHit')).toHaveLength(3);
       expect(events.at(-1)).toMatchObject({ type: 'nodeGone', node: door.tile });
       expect(sim.state.caves.tidewell).toMatchObject({ laid: ['machete', 'lantern'] });
-      expect(sim.state.kept).toHaveLength(cave.cave!.guards.length + (peaceful ? 0 : cave.cave!.hollows.length));
+      expect(sim.state.kept).toHaveLength(cave.cave!.guards.length + (peaceful ? 0 : cave.cave!.posts.length));
       const { seconds } = breakOut(sim, 3, { max: 120 });
       expect(seconds).toBeGreaterThan(0);
       expect(sim.state.player).toMatchObject({ area: 'island', held: false });

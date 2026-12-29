@@ -1,5 +1,6 @@
 import type { CaveId } from '../../data/places.ts';
 import { CAPTURE } from '../../data/caves.ts';
+import { KEPT } from '../../data/enemies.ts';
 import type { ClueId } from '../../data/clues.ts';
 import type { Sim } from '../sim.ts';
 import type { CaveState } from '../types.ts';
@@ -50,13 +51,15 @@ export function layOut(sim: Sim): void {
   }
 }
 
-/** Puts one of the Hollow at each post in the cave that the player is in that nobody has. */
+/** Puts somebody at each post in the cave that the player is in that nobody has. The guards of captives are of the Hollow. */
 export function manCave(sim: Sim): void {
   const { cave } = sim.area;
   if (!cave) return;
-  for (const at of [...cave.guards.slice(0, CAPTURE.guards), ...cave.hollows]) {
+  for (const at of [...cave.guards.slice(0, CAPTURE.guards).map((g) => ({ type: 'hollow' as const, ...g })), ...cave.posts]) {
     if (sim.state.kept.some((k) => k.area === cave.id && k.post?.x === at.x && k.post.y === at.y)) continue;
-    spawnKept(sim, 'hollow', at.x, at.y).post = { x: at.x, y: at.y };
+    const k = spawnKept(sim, at.type, at.x, at.y);
+    k.post = { x: at.x, y: at.y };
+    if (!KEPT[at.type].blind) k.mode = 'guard';
   }
 }
 

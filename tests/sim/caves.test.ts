@@ -98,7 +98,7 @@ describe('the plan of a cave', () => {
     expect(own.clues.map((c) => c.id).sort()).toEqual([...CLUE_IDS].filter((id) => CLUES[id].cave === 'tidewell').sort());
     expect(own.clues).toHaveLength(3);
     expect(own.guards).toHaveLength(CAPTURE.guards);
-    expect(own.hollows.length).toBeGreaterThan(0);
+    expect(own.posts.length).toBeGreaterThan(0);
     // Every one of these is a plain sentence, not one of the notes that come with #32.
     for (const id of CLUE_IDS) expect(CLUES[id].about.length).toBeLessThan(70);
   });
@@ -187,7 +187,7 @@ describe('the Tidewell stands open', () => {
     const [guest, taken] = [inside({ alone: false }), captive()];
     const posts = (sim: Sim) => sim.state.kept.filter((k) => k.area === 'tidewell').map((k) => [k.type, k.mode, k.post]);
     expect(posts(guest)).toEqual(posts(taken));
-    expect(posts(guest)).toHaveLength(own.guards.length + own.hollows.length);
+    expect(posts(guest)).toHaveLength(own.guards.length + own.posts.length);
     // They are far enough from where somebody comes in that nobody is hit before the first step.
     for (const k of guest.state.kept) expect(Math.hypot(k.x - cave.spawn.x, k.y - cave.spawn.y)).toBeGreaterThan(8);
     // In a peaceful game nobody is there.
@@ -202,7 +202,7 @@ describe('the Tidewell stands open', () => {
     expect(sim.state.kept).toHaveLength(1);
     defeat(sim, 'kept');
     untilCell(sim);
-    expect(sim.state.kept.filter((k) => k.area === 'tidewell')).toHaveLength(own.guards.length + own.hollows.length);
+    expect(sim.state.kept.filter((k) => k.area === 'tidewell')).toHaveLength(own.guards.length + own.posts.length);
   });
 });
 
@@ -540,7 +540,7 @@ describe('from one end to the other', () => {
       defeat(sim, 'kept');
       untilCell(sim);
       expect(sim.nodeOn(cave, own.doors[0]!), `seed ${seed}`).not.toBeNull();
-      expect(s.kept.filter((k) => k.area === 'tidewell')).toHaveLength(own.guards.length + own.hollows.length);
+      expect(s.kept.filter((k) => k.area === 'tidewell')).toHaveLength(own.guards.length + own.posts.length);
       const out = breakOut(sim, seed, { ears: EARS(), max: 120 });
       expect(out.seconds, `seed ${seed}: ${out.bot.doing.why}`).toBeGreaterThan(0);
       expect(s.player, `seed ${seed}`).toMatchObject({ area: 'island', defeated: false, held: false });

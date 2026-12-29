@@ -1,6 +1,6 @@
 import { RAID } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
-import { BREAKER, CALLER, COMBAT, DT, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
+import { BREAKER, CALLER, COMBAT, DT, GUARD, HOLLOW, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
@@ -13,6 +13,7 @@ import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
 import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isCovered, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
 import { aimOf, ROLE_MODES } from './keptRoles.ts';
+import { hearFrom } from './noise.ts';
 import { hurtPlayer } from './player.ts';
 import { inItsWay, inTheLight, preyFor } from './quarry.ts';
 import { hurtStructure, pieceById } from './structures.ts';
@@ -27,6 +28,41 @@ export { spawnKept };
 const MODES: Record<KeptMode, Mode> = {
   ...ROLE_MODES,
   ...ERRAND_MODES,
+
+  /**
+   * Stands at its post, looks about, and goes to see what makes a noise nearby. It takes a moment to believe its eyes. That is the player's chance to step back round the corner.
+   */
+  guard(sim, k, s) {
+    const post = k.post ?? k;
+    if (s.see && s.d < GUARD.sees) {
+      still(k);
+      k.route = [];
+      k.facing = turnToward(k.facing, s.toPlayer, 6 * DT);
+      if (!k.bold) announce(sim, k);
+      k.bold += DT;
+      if (k.bold < GUARD.believes) return;
+      k.bold = 0;
+      sim.emit({ type: 'keptSpot', id: k.id, x: k.x, y: k.y });
+      rally(sim, k);
+      return circle(sim, k, AI.waitFirst);
+    }
+    k.bold = Math.max(0, k.bold - DT);
+    const n = hearFrom(sim, k);
+    k.quiet += DT;
+    if (n && Math.hypot(n.x - post.x, n.y - post.y) < GUARD.looks) {
+      if (k.quiet > HOLLOW.settled) sim.emit({ type: 'keptHear', id: k.id, x: k.x, y: k.y });
+      k.heard = { x: n.x, y: n.y };
+      k.quiet = 0;
+    }
+    const to = k.heard && k.quiet < GUARD.minds ? k.heard : post;
+    if (Math.hypot(to.x - k.x, to.y - k.y) > GUARD.near) {
+      if (chase(sim, k, to, s.def.speed * GUARD.pace, GUARD.near)) return;
+      // No way to it. It listens for something else.
+      k.quiet = GUARD.minds;
+    }
+    still(k);
+    k.facing += Math.sin(k.t * 0.7) * GUARD.turns * DT;
+  },
 
   /** Stands off and stares. Frozen while looked at; ignoring it makes it bolder. */
   watch(sim, k, s) {
@@ -282,7 +318,7 @@ export function stepKept(sim: Sim): void {
 }
 
 /** Modes in which it means to get somewhere. */
-const PUSHES: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck', 'scout', 'probe']);
+const PUSHES: ReadonlySet<KeptMode> = new Set(['guard', 'watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck', 'scout', 'probe']);
 
 function leave(sim: Sim, k: Kept): void {
   sim.state.kept.splice(sim.state.kept.indexOf(k), 1);

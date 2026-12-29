@@ -1,7 +1,8 @@
 import { NODES } from '../data/nodes.ts';
+import { keyTo } from './pack.ts';
 import type { Sim } from './sim.ts';
 import type { Body } from './types.ts';
-import { heightAt, solidGround, type Area } from './world/area.ts';
+import { heightAt, solidGround, type Area, type MapNode } from './world/area.ts';
 
 /** Who is asking. A gate is a wall to everyone but the player. */
 export type Walker = 'player' | 'kept';
@@ -34,8 +35,11 @@ export function canStand(sim: Sim, a: Area, x: number, y: number, r: number, fro
   return true;
 }
 
+/** Spores are in nobody's way who has the mask. The Kept keep out of them. */
+const passes = (sim: Sim, n: MapNode, who: Walker): boolean => who === 'player' && NODES[n.kind].harvest === 'pass' && keyTo(sim.state.player.pack, 'spores') !== null;
+
 /** Calls back for every standing round obstacle (tree, rock, crate) that a circle overlaps. */
-function overlaps(sim: Sim, a: Area, x: number, y: number, r: number, hit: (nx: number, ny: number, min: number, d: number) => void): void {
+function overlaps(sim: Sim, a: Area, x: number, y: number, r: number, who: Walker, hit: (nx: number, ny: number, min: number, d: number) => void): void {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   for (let cy = ty - 1; cy <= ty + 1; cy++) {
@@ -43,7 +47,7 @@ function overlaps(sim: Sim, a: Area, x: number, y: number, r: number, hit: (nx: 
       if (cx < 0 || cy < 0 || cx >= a.w || cy >= a.h) continue;
       const n = sim.nodeOn(a, cy * a.w + cx);
       const nr = n ? NODES[n.kind].radius : 0;
-      if (!n || !nr) continue;
+      if (!n || !nr || passes(sim, n, who)) continue;
       const d = Math.hypot(x - n.x, y - n.y);
       if (d < nr + r) hit(n.x, n.y, nr + r, d);
     }
@@ -51,9 +55,9 @@ function overlaps(sim: Sim, a: Area, x: number, y: number, r: number, hit: (nx: 
 }
 
 /** How deep a circle is inside the obstacle that it overlaps most. 0 when clear. */
-export function obstacleDepth(sim: Sim, a: Area, x: number, y: number, r: number): number {
+export function obstacleDepth(sim: Sim, a: Area, x: number, y: number, r: number, who: Walker = 'kept'): number {
   let depth = 0;
-  overlaps(sim, a, x, y, r, (_nx, _ny, min, d) => (depth = Math.max(depth, min - d)));
+  overlaps(sim, a, x, y, r, who, (_nx, _ny, min, d) => (depth = Math.max(depth, min - d)));
   return depth;
 }
 
@@ -73,12 +77,12 @@ export function moveBody(sim: Sim, a: Area, b: Body, dx: number, dy: number, r: 
   const who = b.id === sim.state.player.id ? 'player' : 'kept';
   for (let i = 0; i < steps; i++) {
     const h = heightAt(a, Math.floor(b.x), Math.floor(b.y));
-    const depth = obstacleDepth(sim, a, b.x, b.y, r);
+    const depth = obstacleDepth(sim, a, b.x, b.y, r, who);
     const attempt = (mx: number, my: number): boolean => {
       let x = b.x + mx;
       let y = b.y + my;
       for (let k = 0; k < 2; k++) {
-        overlaps(sim, a, x, y, r, (nx, ny, min) => {
+        overlaps(sim, a, x, y, r, who, (nx, ny, min) => {
           const ox = x - nx;
           const oy = y - ny;
           const d = Math.hypot(ox, oy);
@@ -91,7 +95,7 @@ export function moveBody(sim: Sim, a: Area, b: Body, dx: number, dy: number, r: 
       }
       // Being pushed back past the starting point means a dead end. Stopping there keeps the body from shaking in a narrow gap.
       if (depth < 0.002 && (x - b.x) * dx + (y - b.y) * dy < 0) return false;
-      if (!canStand(sim, a, x, y, r, h, who) || obstacleDepth(sim, a, x, y, r) > Math.max(depth - 1e-6, 0.002)) return false;
+      if (!canStand(sim, a, x, y, r, h, who) || obstacleDepth(sim, a, x, y, r, who) > Math.max(depth - 1e-6, 0.002)) return false;
       b.x = x;
       b.y = y;
       return true;

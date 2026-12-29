@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
+import { BREATH } from '../data/hazards.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
@@ -11,6 +12,7 @@ import type { Target } from '../sim/systems/context.ts';
 import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
+import { breathAt } from '../sim/systems/hazards.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -22,6 +24,7 @@ import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
+import { CavernsView, swollen } from './caverns.ts';
 import { FittingsView } from './fittings.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
@@ -116,6 +119,7 @@ export class Engine {
   readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
   readonly fittings = new FittingsView(this.mat);
+  readonly caverns = new CavernsView(this.mat);
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
@@ -156,7 +160,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -322,7 +326,12 @@ export class Engine {
           break;
         case 'nodeHit': {
           this.props.shake(e.node, e.dx, e.dy);
-          const rock = NODES[e.kind].harvest === 'mine';
+          const rock = ['mine', 'break'].includes(NODES[e.kind].harvest);
+          if (NODES[e.kind].barrier === 'growth') {
+            this.particles.burst(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, { n: 12, speed: 2, up: 2.8, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.7, size: 0.1, colors: GROWTH });
+            this.nudge(e.dx, e.dy, 0.07);
+            break;
+          }
           this.particles.burst(e.x - e.dx * 0.4, y(e.x, e.y) + 0.8, e.y - e.dy * 0.4, {
             n: 9, speed: 2.4, up: 3, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.6, size: rock ? 0.1 : 0.09, colors: rock ? [0x9b9d95, 0xb7b9b0, 0x6f726c] : [0xd6b27c, 0xb98f5a, 0x5b4433],
           });
@@ -332,9 +341,13 @@ export class Engine {
         }
         case 'nodeGone':
           if (NODES[e.kind].harvest === 'chop') this.props.fell(e.node, e.dx, e.dy);
+          else if (NODES[e.kind].barrier) this.particles.burst(e.x, y(e.x, e.y) + 0.6, e.y, { n: 34, speed: 2.4, up: 3, size: 0.13, life: 0.8, colors: NODES[e.kind].barrier === 'growth' ? GROWTH : [0x9b9d95, 0x7b7d76, 0xb7b9b0] });
           else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : e.kind === 'crate' || e.kind === 'driftwood' || e.kind === 'cellDoor' ? [0xa98050, 0x7d5d37, 0xb5a68c] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
           if (NODES[e.kind].harvest !== 'chop') this.nudge(e.dx, e.dy, e.kind === 'boulder' ? 0.14 : 0.05);
           this.dirty = true;
+          break;
+        case 'crack':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 7, speed: 1.3, up: 2.2, gravity: 9, life: 0.45, size: 0.08, colors: [0xd0b88c, 0x9c8056, 0x7a5c3c] });
           break;
         case 'worked':
           this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
@@ -492,7 +505,7 @@ export class Engine {
     const a = sim.area;
     const q = this.level;
 
-    this.player.sync(p, a, alpha, dt);
+    this.player.sync(p, a, alpha, dt, sim.masked);
     this.syncKept(sim, alpha, dt);
     this.syncAnimals(sim, alpha, dt);
     this.syncLoose(sim, alpha);
@@ -545,6 +558,7 @@ export class Engine {
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
     this.fittings.update(sim);
+    this.caverns.update(sim);
     this.traces.update(sim, this.view);
     this.particles.update(dt);
     this.placeMarker(target, dt);
@@ -639,7 +653,9 @@ export class Engine {
     if (standing[0]?.carried) standing.shift();
     this.maps.update(standing, at.x, at.z, (x, y) => groundY(sim.area, x, y));
     const flicker = standing.reduce((n, l) => n + LIGHTS[l.kind].flicker, 0) / (standing.length || 1);
-    uniforms.uLampPower.value.set(standing.length ? strength : 0, flicker);
+    // The root under the mast swells with light before it blows. Between two breaths it is dim.
+    const breath = cave?.hazard?.id === 'pores' ? 1 - BREATH.light / 3 + BREATH.light * swollen(breathAt(sim)) : 1;
+    uniforms.uLampPower.value.set(standing.length ? strength * breath : 0, flicker);
   }
 
   /** Opens the view onto the Kept that are raising an arm or were just hit, and boars likewise, most open first. */
@@ -786,6 +802,7 @@ const tint = new Color();
 const PALE = new Color(0x4a6470);
 const INK = new Color(0x1c2624);
 const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
+const GROWTH = [0x5fa58c, 0x4f8f7a, 0x9ff0cf, 0xb39468];
 const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
 const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });
