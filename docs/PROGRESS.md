@@ -78,12 +78,11 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
-| careful | 10 | 2 | 0.1 | 1.2 | 9.5 |
-| wakeful | 10 | 2 | 0 | 1.0 | 0 |
-| careless | 8, two were taken alive | 131 | 2.4 | 8.0 | 9.0 |
+| careful | 10 | 2 | 0 | 1.3 | 9.0 |
+| wakeful | 10 | 4 | 0 | 1.7 | 0 |
+| careless | 8, two were taken alive | 111 | 3.0 | 7.4 | 9.3 |
 
-Both who were taken got out of the cave with their pack. One lived to the end of the ten days, the other was killed by a boar on the last. A game in which the bot is taken counts as not lived, whatever comes after it.
-The careful and the wakeful one have not been run for ten days again since they can be taken (#22): neither fell once in those games.
+One was taken after a boar and one after the Kept. Both got out of the cave with their pack and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
@@ -95,7 +94,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
   All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
-  The careless one is charged about once in three days. When the bot is charged, it jumps aside and hits back.
+  The careless one is charged about once in two days, and every second charge hits it. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
