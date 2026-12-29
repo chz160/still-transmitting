@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemId } from '../../src/data/items.ts';
 import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
 import { KEPT } from '../../src/data/enemies.ts';
+import { TIME } from '../../src/data/light.ts';
 import { NODES } from '../../src/data/nodes.ts';
 import { PLAYER } from '../../src/data/tuning.ts';
 import { canStand } from '../../src/sim/move.ts';
@@ -604,6 +605,7 @@ describe('things that work by themselves', () => {
         if (!s.caught) continue;
         hits++;
         delete s.caught;
+        s.hp = STRUCTURES.snare.hp;
         s.next = sim.state.tick + SNARE.every * 30 - 2;
       }
     }
@@ -619,6 +621,44 @@ describe('things that work by themselves', () => {
     s.caught = true;
     tap(long);
     expect([have(long, 'rawMeat'), s.caught]).toEqual([SNARE.n, undefined]);
+  });
+
+  it('a snare wears with every hare, catches none once it is worn out, and can be repaired', () => {
+    const sim = field(4);
+    const s = raise(sim, 'snare', X, Y);
+    const states: number[] = [];
+    for (let day = 0; day < 60; day++) {
+      skipTime(sim, TIME.day);
+      run(sim, 1 / 30);
+      if (!s.caught) continue;
+      states.push(damageState(s));
+      tap(sim);
+      expect(s.caught).toBeUndefined();
+    }
+    // Every state can be told from the last, and the last means that it is of no use now.
+    expect(states).toEqual([1, 2, 2, 2, 3]);
+    expect([s.hp, have(sim, 'rawMeat')]).toEqual([1, 5 * SNARE.n]);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'repair', obstacle: 'noMaterial' });
+    carry(sim, { wood: 5, rope: 5 });
+    press(sim, 5);
+    expect([s.hp, damageState(s)]).toEqual([STRUCTURES.snare.hp, 0]);
+    expect(have(sim, 'wood') + have(sim, 'rope')).toBeLessThan(10);
+    skipTime(sim, 5 * TIME.day);
+    run(sim, 1 / 30);
+    expect(s.caught).toBe(true);
+  });
+
+  it('a piece says once that it is about to fall: when the blow lands that leaves it in its last state', () => {
+    const sim = field();
+    const s = raise(sim, 'wall', X, Y);
+    const said: number[] = [];
+    while (s.hp > 0) {
+      sim.events.length = 0;
+      hurtStructure(sim, s, 22);
+      if (sim.events.some((e) => e.type === 'pieceGives')) said.push(damageState(s));
+    }
+    expect(said).toEqual([3]);
+    expect(sim.events.map((e) => e.type)).toEqual(['pieceHit', 'pieceGone']);
   });
 
   it('a rack dries three pieces of meat in 120 seconds each, by the button or the recipe', () => {

@@ -1,4 +1,5 @@
 import type { BufferGeometry } from 'three';
+import type { ItemId } from '../../data/items.ts';
 import { STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
@@ -262,6 +263,13 @@ function wreck(v: Vox, damage: 1 | 2 | 3, thin: boolean): void {
   }
 }
 
+/** The loop of a snare comes apart bit by bit, while the post still stands. */
+function fray(v: Vox, damage: 1 | 2): void {
+  let i = 0;
+  carve(v, (x, y, z) => y < 2 && v.get(x, y, z) === ROPE && i++ % 4 < damage);
+  v.paint((_x, _y, _z, c) => shade(c, -0.12 * damage));
+}
+
 /** How a piece looks: 0 to 3 for how far it has come, and for how badly it is hurt. */
 export interface Look {
   kind: StructureKind;
@@ -276,7 +284,9 @@ function model({ kind, stage, damage, open }: Look): Vox {
   // A box without its lid looks as it did before it had one.
   const v = open ? (kind === 'storage' ? MAKERS.storage(2) : gate(3, true)) : MAKERS[kind](stage as Stage);
   if (stage < 3) return marks(widened(v, w * 10, d * 10));
-  if (damage) wreck(v, damage as 1 | 2 | 3, THIN.has(kind));
+  // It is so slight that a bit broken off would leave nothing of it, although it still works.
+  if (kind === 'snare' && (damage === 1 || damage === 2)) fray(v, damage);
+  else if (damage) wreck(v, damage as 1 | 2 | 3, THIN.has(kind));
   return v;
 }
 
@@ -288,6 +298,11 @@ function widened(v: Vox, w: number, d: number): Vox {
   for (let z = 0; z < v.d; z++) for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) out.set(x + dx, y, z + dz, v.get(x, y, z));
   return out;
 }
+
+const SPLINTERS: Partial<Record<ItemId, readonly number[]>> = { wood: [WOOD, CUT, BARK], stone: [STONE, shade(STONE, 0.2), shade(STONE, -0.25)], leaves: [LEAF, shade(LEAF, -0.2)], rope: [ROPE] };
+/** The colours of what flies off a piece: those of its materials, as often as it has them. */
+export const splinters = (kind: StructureKind): number[] =>
+  (Object.entries(STRUCTURES[kind].cost) as [ItemId, number][]).flatMap(([item, n]) => Array.from({ length: n }, () => SPLINTERS[item] ?? [])).flat();
 
 const cache = new Map<string, BufferGeometry>();
 export function structureGeometry(look: Look): BufferGeometry {

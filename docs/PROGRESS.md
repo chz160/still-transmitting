@@ -20,6 +20,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Attention (#18): noise, fires at night and blood make the Kept more interested, quiet and distance less. At dusk and dawn that decides whether they watch, scout the base, probe its
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
   open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
+  Raiders look for the weakest place near them that lets them in, and whoever stands behind it with wood can hold it (#21). Pieces shake, splinter, groan before they fall and come down in pieces.
+  Traps and snares wear and can be repaired.
   A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against seven.
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. The pause page has three volumes.
@@ -53,20 +55,19 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" on the pause page switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
-**In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
-during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
+**In the simulation and tested, but not there yet for a player:** the decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18) and the animals (#26). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26) and raids on a base (#21). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
 | careful | 20 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 0 | 0 | 0.1 | 0 |
-| careless | 20 | 27 | 0.5 | 2.0 | 2.9 |
+| wakeful: careful, but never sleeps | 20 | 0 | 0 | 0.3 | 0 |
+| careless | 20 | 24 | 0.5 | 1.9 | 2.9 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 26 health to blows on average, against 29 before #67, and all 120 lived.
 
@@ -86,8 +87,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **The bot hardly ever gets the Kept interested, so it meets no raid.** In six careful games of ten days attention at dusk was mostly 0 and never above 22, so every night was in the
   watch stage. In the twenty games of three days, 2 of 60 nights were in the scout stage.
   A day without work takes 28 points off, and the bot fells few trees once it has built everything. Whether people are as quiet, and see too little of scouts, probes and raids, is for the playtest and the balance (#40).
-- **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
-  All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
+- **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 18 raids, all of them by being woken, and the wakeful one 30.
+  All 20 lived and lost 10 and 16 health to blows on average in the five days, 47 at most. Their bases of about 45 pieces lost 5 and 12 each, as before #21 (5 and 13). The bot does not repair during an attack.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. Over three days none charged it. Over ten, one or more
   did in three of the ten games, and it was hit once.
   The careless one is charged about once in three days. When the bot is charged, it jumps aside and hits back.
@@ -101,7 +102,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids (#21) build on both.
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids on a base (#21) build on both.
 The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
 ## Known limits
@@ -118,6 +119,7 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
 - Watchers now stay away for longer by day, and stand farther out, mostly to the right in the picture, where no control covers them. Is that creepier, or did you stop minding them? Did you still see them? Were they too often in the same corner?
 - The Breaker has a blow that glows yellow, and that stepping aside does not avoid. Did you find out that you have to dodge, what told you, and how often were you hit before that? Was there time to get to the button?
 - A Kept that is badly hurt limps now. Did you see it, did you go after one, and was it too easy or too hard to catch?

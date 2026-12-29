@@ -1,3 +1,4 @@
+import { RAID } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
 import { BREAKER, TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
@@ -5,7 +6,7 @@ import type { Kept, Structure } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import type { Senses } from './keptBrain.ts';
 import { canHit, fearsLight, fireAt } from './keptMove.ts';
-import { gapTo, middleOf } from './structures.ts';
+import { gapTo, middleOf, tilesAround } from './structures.ts';
 
 /** What a Breaker goes for: `sim.breakables`, which is every finished piece that stands in the way. It walks over traps and snares like anyone else. */
 
@@ -18,14 +19,24 @@ export const inTheLight = (sim: Sim, k: Kept) => fearsLight(sim, k) && fireAt(si
 /** One that may be hit now. Whatever stands in the light of a fire is safe at night, like whoever sits there, unless this is a raid. */
 export const isPrey = (sim: Sim, k: Kept, s: Structure) => s.area === k.area && !k.spared?.some((o) => o.id === s.id && o.until > sim.state.tick) && !(fearsLight(sim, k) && fireAt(sim, middleOf(s)));
 
-/** The nearest piece that it notices and could get to. */
+/** The blows that one of them needs to break a piece. */
+const blowsFor = (k: Kept, s: Structure) => Math.ceil(s.hp / KEPT[k.type].damage);
+
+/**
+ * The piece that it goes for: the nearest that it notices and could get to. Raiders want to get in. As long as walls keep them from the player, they
+ * first go for what would open a way, whatever else stands about, and rather for what is weak than for what is near. So it is never a corner of the ring.
+ */
 export function preyFor(sim: Sim, k: Kept): Structure | null {
   const a = getArea(k.area);
+  const { player: p, groups } = sim.state;
   const far = wreckRange(k);
+  const raids = groups[k.group]?.raid === true && sim.paths.shutOff(a, k, p);
   const all: { s: Structure; d: number }[] = [];
   for (const s of sim.breakables) {
     const d = gapTo(s, k);
-    if (d < BREAKER.notices && isPrey(sim, k, s)) all.push({ s, d });
+    if (d >= (raids ? RAID.notices : BREAKER.notices) || !isPrey(sim, k, s)) continue;
+    if (raids && sim.paths.joins(a, tilesAround(sim, s), k, p)) all.push({ s, d: d + blowsFor(k, s) * RAID.blow - RAID.notices * 10 });
+    else if (d < BREAKER.notices) all.push({ s, d });
   }
   all.sort((x, y) => x.d - y.d);
   // Mostly the first one will do. Behind closed walls none of what stands inside does, but the walls themselves do.

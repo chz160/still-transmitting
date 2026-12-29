@@ -29,6 +29,8 @@ export interface Burst {
   dz?: number;
   spread?: number;
   drag?: number;
+  /** How far below its beginning it comes to rest. */
+  drop?: number;
 }
 
 const m = new Matrix4();
@@ -68,7 +70,7 @@ export class Particles {
         x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.3, z: z + (Math.random() - 0.5) * 0.3,
         vx: Math.cos(a) * v * spread + (b.dx ?? 0) * v, vy: (b.up ?? b.speed) * (0.5 + Math.random() * 0.7), vz: Math.sin(a) * v * spread + (b.dz ?? 0) * v,
         size: (b.size ?? 0.09) * (0.6 + Math.random() * 0.8), life: 0, max: (b.life ?? 0.6) * (0.7 + Math.random() * 0.6),
-        gravity: b.gravity ?? 14, floor: y - 1.2, spin: (Math.random() - 0.5) * 14, drag: b.drag ?? 0,
+        gravity: b.gravity ?? 14, floor: y - (b.drop ?? 1.2), spin: (Math.random() - 0.5) * 14, drag: b.drag ?? 0,
       };
       // A full ring overwrites the oldest bit.
       if (this.bits.length < this.capacity) this.bits.push(bit);

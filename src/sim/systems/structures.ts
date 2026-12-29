@@ -2,7 +2,7 @@ import { ANIMALS } from '../../data/animals.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { ItemId } from '../../data/items.ts';
 import { NODES } from '../../data/nodes.ts';
-import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURES, type StructureKind } from '../../data/structures.ts';
+import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
 import { PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { canStand, type Walker } from '../move.ts';
 import type { Point } from '../path.ts';
@@ -238,9 +238,11 @@ export function buildStage(s: Structure): 0 | 1 | 2 | 3 {
   return n === 0 ? 0 : n * 2 < sum(STRUCTURES[s.kind].cost) ? 1 : 2;
 }
 
-/** How badly a finished piece is hurt: 0 not at all, then three states. */
+/** How badly a finished piece is hurt: 0 not at all, then three states. In the last one it is about to fall, or it is a trap that is not good for another use. */
 export function damageState(s: Structure): 0 | 1 | 2 | 3 {
   const part = s.done ? s.hp / STRUCTURES[s.kind].hp : 1;
+  const uses = USES[s.kind];
+  if (uses && part <= 1 / 3) return s.hp * uses >= STRUCTURES[s.kind].hp ? 2 : 3;
   return part >= 1 ? 0 : part > 2 / 3 ? 1 : part > 1 / 3 ? 2 : 3;
 }
 
@@ -279,9 +281,14 @@ export function removePiece(sim: Sim, s: Structure, broken: boolean): void {
 /** Damage from any source. `dx`, `dy` is the way that the blow goes, and `knock` says that it is only to try the walls. A ghost cannot be hurt. Returns true if that broke it. */
 export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy = 0, knock = false): boolean {
   if (!s.done || s.hp <= 0) return false;
+  const was = damageState(s);
   s.hp -= damage;
   sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
-  if (s.hp > 0) return false;
+  if (s.hp > 0) {
+    // Those who only try the walls have a sound of their own, and never bring one down.
+    if (!knock && was < 3 && damageState(s) === 3) sim.emit({ type: 'pieceGives', id: s.id, kind: s.kind, ...middleOf(s) });
+    return false;
+  }
   s.hp = 0;
   const at = middleOf(s);
   const inside = contents(sim, s);
@@ -334,8 +341,11 @@ function beside(sim: Sim, a: Area, s: Structure): Point {
   return best;
 }
 
-/** Whether a trap would still hurt someone. Its last bit of health is what is left to repair. */
+/** Whether a trap would still work. Its last bit of health is what is left to repair. */
 export const armed = (s: Structure): boolean => s.hp > 1;
+
+/** One use of a trap. */
+const wear = (s: Structure): void => void (s.hp = Math.max(1, s.hp - STRUCTURES[s.kind].hp / USES[s.kind]!));
 
 function spring(sim: Sim, s: Structure, k: Kept): void {
   const at = middleOf(s);
@@ -343,7 +353,7 @@ function spring(sim: Sim, s: Structure, k: Kept): void {
   // Back the way it came, or off the spikes if it stood still.
   const out = v > 0.2 ? { x: -k.vx / v, y: -k.vy / v } : { x: k.x - at.x, y: k.y - at.y };
   const d = Math.hypot(out.x, out.y) || 1;
-  s.hp = Math.max(1, s.hp - STRUCTURES[s.kind].hp / SPIKES.uses);
+  wear(s);
   s.ready = sim.state.tick + seconds(SPIKES.rearm);
   sim.emit({ type: 'sprung', id: s.id, ...at });
   hurtKept(sim, k, SPIKES.damage, out.x / d, out.y / d, 'trap');
@@ -362,8 +372,10 @@ export function stepStructures(sim: Sim): void {
       s.since = tick;
     } else if (s.kind === 'snare') {
       while (!s.caught && tick >= s.next!) {
-        if (sim.rng.chance(SNARE.chance)) s.caught = true;
-        else s.next! += seconds(SNARE.every);
+        if (armed(s) && sim.rng.chance(SNARE.chance)) {
+          s.caught = true;
+          wear(s);
+        } else s.next! += seconds(SNARE.every);
       }
     } else if (s.kind === 'spikeTrap' && here && armed(s) && tick >= (s.ready ?? 0)) {
       const k = kept.find((o) => o.area === s.area && o.mode !== 'down' && gapTo(s, o) === 0);

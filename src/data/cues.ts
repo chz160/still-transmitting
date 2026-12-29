@@ -60,6 +60,7 @@ export const SOUND_CUES = {
   mine: { mark: 'call' },
   crack: { mark: 'call', far: true },
   thud: { mark: 'call', far: true },
+  creak: { mark: 'call', far: true },
   rustle: { mark: 'call' },
   open: { mark: 'call' },
   pickup: { mark: 'call' },
@@ -165,3 +166,9 @@ export const SWAY = {
   tree: { lean: 0.055, time: 1.1, beats: 3 },
   plant: { lean: 0.3, time: 0.9, beats: 3 },
 };
+
+/** How a piece of a base moves when it is struck: like a plant, but stiffer and quicker. `gives` is how much farther when that blow leaves it about to fall. */
+export const STRUCK = { lean: 0.07, time: 0.45, beats: 4, gives: 2.5 };
+
+/** And when it is broken: how quickly it comes down, in m/s², and how far it leans over by then, as a share of its height. */
+export const COLLAPSE = { gravity: 11, lean: 0.55 };

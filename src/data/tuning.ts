@@ -224,6 +224,8 @@ export const KEPT_AI = {
   /** The same for one that is about to turn up, and how many places it tries before it stays away. */
   arriveSearch: 2000,
   arriveTries: 6,
+  /** Of two that want the same place before a wall, one is ahead of the other by at least this much, in metres. */
+  level: 0.3,
   /** A way round to another part of the ring is short, or not worth it. */
   ringSearch: 150,
   waterCost: 4,

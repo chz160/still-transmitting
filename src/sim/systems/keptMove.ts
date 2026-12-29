@@ -321,11 +321,36 @@ const PLACES = [-0.4, -0.2, 0, 0.2, 0.4].flatMap((y) => [-0.4, -0.2, 0, 0.2, 0.4
 
 const NUDGES = [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
 
+/** Where somebody else stands to hit a piece, or is about to, and how wide they are. */
+interface Held extends Point {
+  r: number;
+}
+
+/**
+ * The places before a piece that others have. Between trees there may be room for only one, and two that both want it would push each other off it for
+ * as long as they like. Whoever strikes already has the place, then whoever is nearer to the piece.
+ */
+function placesHeld(sim: Sim, k: Kept, piece: Structure): Held[] {
+  const out: Held[] = [];
+  const own = gapTo(piece, k);
+  for (const o of sim.state.kept) {
+    if (o === k || o.area !== k.area || !o.prey) continue;
+    const { radius: r } = KEPT[o.type];
+    if (FIRM.has(o.mode)) out.push({ x: o.x, y: o.y, r });
+    else if (o.prey === k.prey) {
+      const ahead = own - gapTo(piece, o);
+      const end = o.route.at(-1);
+      if (end && (Math.abs(ahead) < AI.level ? o.id < k.id : ahead > 0)) out.push({ x: end.x, y: end.y, r });
+    }
+  }
+  return out;
+}
+
 /**
  * Where in a tile it could stand to get its hands on the target, or null. The target may be in a nook between trees or on a ledge that a
  * route cannot enter, but that an arm can: nobody is safe there. Of a structure, `piece`, it has to reach the side that it stands before.
  */
-export function reachFrom(sim: Sim, a: Area, k: Pick<Kept, 'type' | 'group'>, to: Point, far: number, tx: number, ty: number, piece: Structure | null): Point | null {
+export function reachFrom(sim: Sim, a: Area, k: Pick<Kept, 'type' | 'group'>, to: Point, far: number, tx: number, ty: number, piece: Structure | null, held: readonly Held[] = []): Point | null {
   const middle = { x: tx + 0.5, y: ty + 0.5 };
   if ((piece ? gapTo(piece, middle) : Math.hypot(middle.x - to.x, middle.y - to.y)) > far + 0.5) return null;
   const { radius } = KEPT[k.type];
@@ -334,6 +359,7 @@ export function reachFrom(sim: Sim, a: Area, k: Pick<Kept, 'type' | 'group'>, to
     const at = { x: tx + 0.5 + x, y: ty + 0.5 + y };
     const hand = piece ? faceOf(piece, at) : to;
     if (Math.hypot(at.x - hand.x, at.y - hand.y) > far - ON_THE_SPOT || !fits(sim, a, at, radius) || (shy && fireAt(sim, at))) continue;
+    if (held.some((o) => Math.hypot(at.x - o.x, at.y - o.y) < radius + o.r)) continue;
     // Not through a crack: a hand's breadth to any side must do as well, because it never stands quite still.
     if (canHit(sim, a, at, hand) && NUDGES.every(([nx, ny]) => canHit(sim, a, { x: at.x + nx, y: at.y + ny }, hand))) return at;
   }
@@ -360,7 +386,8 @@ export function chase(sim: Sim, k: Kept, to: Point, speed: number, within = stri
   if (k.plan <= 0) {
     k.plan = AI.replan;
     const out = wayOut(sim, a, k);
-    const route = sim.paths.find(a, out.at(-1)!, to, { limit: AI.searchLimit, accept: (tx, ty) => reachFrom(sim, a, k, to, within, tx, ty, piece), cost: dryCost(sim, a, k) });
+    const held = piece ? placesHeld(sim, k, piece) : [];
+    const route = sim.paths.find(a, out.at(-1)!, to, { limit: AI.searchLimit, accept: (tx, ty) => reachFrom(sim, a, k, to, within, tx, ty, piece, held), cost: dryCost(sim, a, k) });
     if (!route) {
       // As near as it can get, rather than standing wherever it happens to be.
       setOut(sim, k, sim.paths.nearest(a), out);

@@ -73,7 +73,7 @@ bot ───────────────┘                            
   - `LOUD` in `data/levels.ts` is how loud a sound is meant to be on a phone's speaker, `LEVELS` the factor that gets it there. After a change to a recipe `tests/e2e/listen.spec.ts` says which factor is right.
   - **To hear it without playing** (preview builds): `__game.scape.weather = 'rain'` or `'fog'`, `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
   - **For #27 (weather):** set `game.scape.weather` from the state before `Game.listen`. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. An area other than `island` and `test` counts as under ground, with its own music, bed and echo; put
-    `cave` and `growth` on its floor for the steps. **For #21 (raids):** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
+    `cave` and `growth` on its floor for the steps. **For raids:** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
 - **Volumes** (`platform/volumes.ts`, page in `ui/volumes.ts`) belong to the phone, not to the game: they are not in the save.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
@@ -129,7 +129,7 @@ bot ───────────────┘                            
   - `systems/raid.ts`: `state.attention.raid` exists from dusk to dawn on the night of a raid. `group` is 0 until they are there, `over` is true once they have had enough. Only `turnStage`
     takes it away, or there could be two in one night. `since` is where the glow and the hum begin to grow: whoever moves a raid does it with `putOff`, so that they
     never fall back. `attention.came` says that somebody has got to the base or come for the sleeper since the last turn: then `unseen.ts` adds nothing. Finer
-    rules for what they attack (#21) belong in `preyFor`, not here.
+    rules for what they attack belong in `preyFor`, not here.
   - `systems/traces.ts`: what lies on the ground is `state.traces`, always through `leaveTrace`, which keeps to the limits. `systems/unseen.ts` leaves the signs of a night that nobody
     saw. What those could get at is asked with `canGetAt`, as for those who are seen. `systems/theft.ts` has what goes missing. A new kind of trace needs its numbers in `TRACES` and a model in `render/models/traces.ts`.
   - Birds and the hum are only sound and picture (`audio/omens.ts`, `ui/gathering.ts`) and not in the save. Both ask `gathering` and `hushed`. The
@@ -137,7 +137,11 @@ bot ───────────────┘                            
     A boar that may hurt the player is never silent. On the night of a raid no animal strolls (`MODES.feed`), but it runs from whoever comes near.
 - **Structures as targets** (`systems/quarry.ts`): `sim.breakables` has every finished piece that stands in the way. A Breaker that is in a fight picks the nearest
   one that it could get to (`preyFor`), stays with it (`k.prey`) and hits it through `hurtStructure`, however far away the player is. One that only watches
-  leaves it alone. Distances go to the nearest edge (`gapTo`), because a piece can be two tiles wide. Raids (#21) can choose differently in `preyFor`.
+  leaves it alone. Distances go to the nearest edge (`gapTo`), because a piece can be two tiles wide. On a raid
+  `preyFor` prefers what opens a way to the player (`paths.joins`), by distance and the blows that it still takes (`RAID`). Where others stand to strike is not free (`placesHeld` in `keptMove.ts`).
+  `paths.shutOff` and `joins` also answer for somebody beside a trunk or rock, whose tile has no number of its own.
+- **Damage in the picture** (`render/structures.ts`): whole pieces are instances, damaged ones one mesh. `strike` and `collapse` move a single piece in either of them, and cost no draw call. The engine calls
+  them for `pieceHit`, `pieceGives` (the blow that leaves a piece about to fall) and `pieceGone`, only if the place can be seen. How far and how fast is `STRUCK` and `COLLAPSE` in `data/cues.ts`.
 - **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
   that two things about as near do not take turns. Water is all one there, so the marker keeps to its bank by itself: `main.ts` hands the last one back as `bank`. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.

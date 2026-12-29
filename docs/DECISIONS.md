@@ -48,8 +48,15 @@ Small choices made without asking. Newest last.
   in its way. Nobody stands in its way from behind a wall.
 - **A Breaker goes for the nearest finished piece that stands in the way**, whatever it is: walls, gates, boxes, a shelter. It leaves traps, snares and what is only marked
   out alone, and stays with one piece until that breaks. No other Kept breaks anything.
+- **On a raid it wants to get in** (#21). As long as walls keep it from the player, it goes for a piece that would open the way if it were gone, never a corner or a box outside. Of those it takes
+  the one that is nearest, but one blow less is worth 1.5 m of walking (`RAID.blow`). So it finds the weak place, and stone, repairs and mending the evening before decide where that is. Once there is
+  a way, it goes for the nearest piece as always.
+- **Where only one has room to strike, the other goes elsewhere.** Of two Breakers at one piece the place belongs to whoever strikes, then to whoever is nearer, and the other looks for another
+  place or another piece. Before that, two of them pushed each other about for more than 10 s in 17 of 74 raids, until they gave up after 30 s. Now the longest wait in those is 4 s.
+- **Repairs in the middle of an attack need no rule of their own.** One wood puts 40 health back into a wall in 0.35 s, and a Breaker takes 22 every 2 to 3 s. So whoever stands behind the wall and
+  holds the button keeps out one Breaker for as long as there is wood, about 15 pieces a minute, and two of them for a little over a minute with a full 60.
 - **What stands in the light of a fire is safe from Breakers at night, except in a raid.** GAME_DESIGN keeps all Kept out of the light unless they raid. By day, or
-  once the fire is out, it is not. Before raids exist (#21) a lit camp is therefore only broken into by day.
+  once the fire is out, it is not.
 - **A Breaker gives up on a piece** after 30 seconds, more than 26 m away from it, or when there is no way to it, and leaves it alone for 20 seconds. It notices pieces
   within 16 m, but the way round to one may lead farther off than that. If its piece is gone before the blow lands, the arm comes down without a blow.
 - **The Kept also come to a player who has shut themselves in**, and stop outside the walls. Otherwise four walls would end every visit.
@@ -146,8 +153,12 @@ Small choices made without asking. Newest last.
 - **Taking a finished piece down gives half of each material, rounded down, at any health.** An unfinished one gives back everything. What is in it always comes out whole, also
   when it is broken: stacks in a box, wood that has not burned yet, water, meat.
 - **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
-- **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
+- **A worn-out trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
+- **A snare wears like a spike trap**: five hares, and then it catches none until it is repaired (#21). That is about six days, and three materials. Wear alone never makes a trap that still
+  works look as bad as a worn-out one, so the last of its three states of damage means that it needs repair.
 - **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.
+- **A piece that breaks comes down over half a second** in that same mesh, and lumps in the colours of its materials roll out (#21). It is gone from the game at once, so nobody waits for the picture.
+  One that is struck shakes, and one that a blow has left about to fall groans as well, once. A load brings back how it looks, not the shaking.
 - **Someone is hidden only if both shoulders and the middle are covered, and sight is mutual.** So a thin trunk far off hides nobody, and no Kept can
   strike from where it cannot be seen. At its post by day a Watcher is in sight 97% of the time or more, on the test island and in every region of the
   island: 97.0% in the Pinewood, 98.6% on the Ridge, over 99% elsewhere (40 seeded runs in each, `tests/sim/sight.test.ts`).

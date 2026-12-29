@@ -1,5 +1,5 @@
 import type { ItemId } from '../../data/items.ts';
-import { BOX, BUILD, COLLECTOR, FIRE, POLE, RACK, SNARE, STRUCTURES, type StructureKind } from '../../data/structures.ts';
+import { BOX, BUILD, COLLECTOR, FIRE, POLE, RACK, SNARE, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { add, fits, has, stow, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
@@ -38,7 +38,7 @@ function patchWith(s: Structure): ItemId {
 function mended(s: Structure): number {
   const { hp } = STRUCTURES[s.kind];
   // What is left of a worn-out trap is no part of its health.
-  const next = (s.kind === 'spikeTrap' && !armed(s) ? 0 : s.hp) + hp / materials(s.kind).length;
+  const next = (USES[s.kind] && !armed(s) ? 0 : s.hp) + hp / materials(s.kind).length;
   // Adding thirds up again must not leave a sliver to repair.
   return hp - next < 1e-6 ? hp : next;
 }

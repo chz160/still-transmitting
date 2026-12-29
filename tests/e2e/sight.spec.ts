@@ -271,6 +271,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   worked: { type: 'worked', verb: 'build', id: 5, kind: 'wall', done: false },
   openBox: { type: 'openBox', id: 5 },
   pieceHit: { type: 'pieceHit', id: 5, kind: 'wall', dx: 1, dy: 0, damage: 22 },
+  pieceGives: { type: 'pieceGives', id: 5, kind: 'wall' },
   pieceGone: { type: 'pieceGone', id: 5, kind: 'wall', broken: true },
   sprung: { type: 'sprung', id: 5 },
   keptHit: { type: 'keptHit', id: 900, dx: 1, dy: 0, damage: 1, dead: false },
@@ -858,7 +859,7 @@ test('no dust, sparks or splinters fly where something happens that cannot be se
   })), [MIDNIGHT, Object.values(EVENTS).filter((e) => 'id' in e && !OWN_EVENTS.has(e.type))] as const);
   const [hidden, lit] = seen;
   for (const e of hidden!) expect(e.bits, e.type).toBe(0);
-  expect(lit!.filter((e) => e.bits).map((e) => e.type)).toEqual(['pieceHit', 'pieceGone', 'sprung', 'keptHit', 'keptStrike', 'keptCall', 'keptDrag', 'stolen']);
+  expect(lit!.filter((e) => e.bits).map((e) => e.type)).toEqual(['pieceHit', 'pieceGives', 'pieceGone', 'sprung', 'keptHit', 'keptStrike', 'keptCall', 'keptDrag', 'stolen']);
 });
 
 test('a mark keeps pointing at the same place when the camera turns', async ({ page }) => {
