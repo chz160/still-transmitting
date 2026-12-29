@@ -8,13 +8,15 @@ import { count, fits, has } from '../pack.ts';
 import { PLACES, type PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Aim, Animal, Drop, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
+import type { Aim, Animal, Drop, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { jobAt } from './build.ts';
+import { roomFor } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
 import { middleOf, nearestPoint } from './structures.ts';
+import { leftInside } from './ways.ts';
 
 interface Common {
   x: number;
@@ -28,6 +30,7 @@ export type Target = Common &
   (
     | { verb: 'attack'; foe: Foe } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill'; tile: number }
     | { verb: WorkVerb; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
+    | { verb: 'recover'; lost: LostPack }
   );
 
 /**
@@ -45,7 +48,7 @@ const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hun
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || (t.verb === 'attack' && t.foe.mode === 'down');
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
@@ -63,7 +66,7 @@ interface Choice {
 }
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, pieces, nodes, water, mouths];
+const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -94,6 +97,7 @@ export function aimAt(t: Target | null): Aim | null {
   if (t.verb === 'attack') return { on: isAnimal(t.foe) ? 'animal' : 'kept', id: t.foe.id };
   if (t.verb === 'fill') return { on: 'water', id: 0 };
   if (t.verb === 'enter') return { on: 'place', id: t.index };
+  if (t.verb === 'recover') return { on: 'pack', id: t.lost.id };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
 }
@@ -304,13 +308,33 @@ function water(sim: Sim, offer: Offer, bank: number): void {
   offer(RANK.water, near.d, near.d - WATER.reach, { verb: 'fill', x, y, tile, ...(obstacle && { obstacle }) });
 }
 
-/** The mouths of caves. Going in comes with the caves themselves (#24, #25): until then each only says what is in the way. */
+/** What was lost with a defeat. All of it is one thing, however much it is. */
+function lostPacks(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  for (const lost of sim.state.packs) {
+    const d = Math.hypot(lost.x - p.x, lost.y - p.y);
+    if (lost.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, lost)) continue;
+    offer(RANK.story, d, d - PICKUP.buttonRadius, { verb: 'recover', x: lost.x, y: lost.y, lost, ...(!roomFor(sim, lost) && { obstacle: 'bagFull' }) });
+  }
+}
+
+/**
+ * The mouths of caves, from outside and from inside. Each says what is in the way (#24, #25), but nothing is for one who comes out, nor for one whose
+ * pack is still in there.
+ */
 function mouths(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
+  const { cave, spawn } = sim.area;
+  if (cave) {
+    const d = Math.hypot(spawn.x - p.x, spawn.y - p.y);
+    if (d < PLACE.leaveReach + TARGET.linger && inArmsWay(sim, sim.area, p, spawn)) offer(RANK.story, d, d - PLACE.leaveReach, { verb: 'enter', x: spawn.x, y: spawn.y, place: cave.id, index: 0 });
+    return;
+  }
   sim.area.places.forEach(({ id, mouth }, index) => {
     if (!mouth) return;
     const d = Math.hypot(mouth.x - p.x, mouth.y - p.y);
-    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, obstacle: PLACES[id].cave });
+    const { cave: barrier } = PLACES[id];
+    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, ...(barrier && !leftInside(sim, id) && { obstacle: barrier }) });
   });
 }
 

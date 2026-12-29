@@ -71,6 +71,8 @@ export const BOT = {
   hears: 1.5,
   /** Tilt of the stick on a walk. */
   walk: 0.8,
+  /** And where nobody may hear it. */
+  creep: 0.5,
   /** Runs when it has farther to go than this, with this much stamina at least, down to the second number. */
   runFrom: 12,
   runWith: [60, 25] as const,
@@ -115,6 +117,18 @@ export const BOT = {
   chooses: 0.4,
   /** It goes this far to hit one that has to get its breath back, and otherwise waits for the next charge. */
   counter: 6,
+
+  /* Out of the cell */
+  /** A door this near to it is the one that keeps it in. */
+  cell: 8,
+  /** It gets out of the way of a guard that comes for it from this near, softly, or at a run if it is nearer than the second number. */
+  shakeOff: 6,
+  earshot: 2,
+  /** The least that it goes for that, in tiles. */
+  aside: 5,
+  /** Two sounds this near to each other come from the same guard, and it would rather look around this far from one. */
+  sameGuard: 4.5,
+  shy: 5,
 
   /* Camp */
   /** Level ground of this radius, the best first. */

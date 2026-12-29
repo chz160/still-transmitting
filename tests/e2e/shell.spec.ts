@@ -344,7 +344,11 @@ test.describe('interruptions', () => {
     await middle('a lost picture');
 
     await push();
-    await page.evaluate(() => (window as any).__game.react([{ type: 'defeat' }]));
+    await page.evaluate(() => {
+      const g = (window as any).__game;
+      Object.assign(g.sim.state.player, { defeated: true, captured: true });
+      g.react([{ type: 'defeat' }]);
+    });
     await page.getByRole('button', { name: 'Try again' }).click();
     await middle('Try again');
   });
@@ -717,8 +721,7 @@ test.describe('layout', () => {
         await page.evaluate(async () => {
           const { sim } = (window as any).__game;
           (window as any).__game.resume();
-          sim.state.player.hp = 0.01;
-          sim.state.player.grace = 0;
+          Object.assign(sim.state.player, { hp: 0, grace: 0, defeated: true, captured: true });
           (window as any).__game.react([{ type: 'defeat' }]);
         });
         await expect(page.getByRole('heading', { name: 'They got you' })).toBeVisible();

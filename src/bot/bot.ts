@@ -1,6 +1,7 @@
 import type { Sim } from '../sim/sim.ts';
 import type { Input } from '../sim/types.ts';
 import { loot, tidy } from './layers/bag.ts';
+import { Escape } from './layers/escape.ts';
 import { exploring } from './layers/explore.ts';
 import { Fight } from './layers/fight.ts';
 import { goals } from './layers/goals.ts';
@@ -16,7 +17,8 @@ import { Mind, type BotOptions, type Layer } from './mind.ts';
  */
 export class Bot {
   readonly mind: Mind;
-  readonly layers: readonly Layer[] = [new Fight(), needs, tidy, sleeping, loot, goals, exploring];
+  private fight = new Fight();
+  readonly layers: readonly Layer[] = [new Escape(this.fight), this.fight, needs, tidy, sleeping, loot, goals, exploring];
   /** The layer that had the thumbs in the last tick, and what for. */
   doing = { layer: '', why: '', rest: false };
 

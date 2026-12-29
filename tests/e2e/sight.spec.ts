@@ -304,21 +304,24 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   used: { type: 'used', item: 'berries' },
   fill: { type: 'fill' },
   crafted: { type: 'crafted', item: 'rope', n: 1 },
+  packBack: { type: 'packBack', left: 0 },
   burnedOut: { type: 'burnedOut', item: 'torch', next: null },
   need: { type: 'need', need: 'thirst', level: 1 },
   region: { type: 'region', region: 'coast' },
   found: { type: 'found', place: 'wreck' },
   defeat: { type: 'defeat' },
-  // The last, because it stops the game until the player gets up.
+  entered: { type: 'entered', area: 'tidewell' },
+  // The last two, because they stop the game until the player gets up.
+  captured: { type: 'captured', cause: 'kept' },
   woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 } },
 };
 /**
  * These make no sound: a message, a page that opens, a miss, the name of a place, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'keptDown', 'dodged', 'region', 'found', 'woke'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'keptDown', 'dodged', 'region', 'found', 'captured', 'woke'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat', 'entered'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);

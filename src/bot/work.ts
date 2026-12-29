@@ -100,6 +100,7 @@ function labour(m: Mind, n: KnownNode): number {
   const { harvest, hp } = NODES[n.kind];
   if (harvest === 'gather') return HARVEST.gatherTime;
   if (harvest === 'open') return HARVEST.openTime;
+  if (harvest === 'force') return hp * HARVEST.swing;
   const { power } = bestTool(m.view.me, harvest);
   return power ? Math.ceil(hp / power) * HARVEST.swing + HARVEST.woodDelay : Infinity;
 }
