@@ -28,6 +28,8 @@ export type Command =
   | { type: 'dismantle'; id: number }
   /** Puts one material into a damaged piece. The screen of a box needs this, because the button opens the box. */
   | { type: 'mend'; id: number }
+  /** Puts one piece of wood on a fire. The page for cooking needs this, because the button opens that page. */
+  | { type: 'feed'; id: number }
   /** Moves a stack, or part of it, from the bag into a storage box, and back. Places count from 0. */
   | { type: 'stash'; id: number; from: number; n?: number }
   | { type: 'fetch'; id: number; from: number; n?: number };
@@ -157,7 +159,7 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box, `slept` after a night and `moved` on another map. It does not go over to feeding a fire or finishing off a Kept by itself. */
+  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box or cooking, `slept` after a night and `moved` on another map. It does not go over to feeding a fire, cooking or finishing off a Kept by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
@@ -471,6 +473,8 @@ export type SimEvent =
   | { type: 'worked'; verb: WorkVerb; id: number; kind: StructureKind; x: number; y: number; done: boolean }
   /** The screen of a storage box should open. `taken` is what somebody has carried off since the last time. */
   | { type: 'openBox'; id: number; taken?: Loot }
+  /** The recipes should open, with this one chosen: the button was pressed at a fire. */
+  | { type: 'openCook'; id: number; recipe: RecipeId }
   /** `knock` is a blow of those who only try the walls. */
   | { type: 'pieceHit'; id: number; kind: StructureKind; x: number; y: number; dx: number; dy: number; damage: number; knock?: true }
   /** Taken down by the player, or broken. */

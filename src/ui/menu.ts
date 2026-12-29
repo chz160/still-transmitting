@@ -2,6 +2,7 @@ import type { PlayOptions, SoundName } from '../audio/sound.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Command } from '../sim/types.ts';
+import type { RecipeId } from '../data/recipes.ts';
 import { ItemsTab } from './bag.ts';
 import { CraftTab } from './craft.ts';
 import { BuildTab } from './blueprints.ts';
@@ -13,6 +14,8 @@ import type { Tool } from './placing.ts';
 
 /** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
 const SAID = 3000;
+/** How long the page does nothing after the action button has opened it, in ms. It comes up under that thumb, and the second half of a double tap must not cook or burn anything. */
+const ASLEEP = 350;
 
 /** What the menu needs from the game. It reads the sim, and only `send` changes it. */
 export interface GameLink {
@@ -71,15 +74,22 @@ export class Menu implements Shell {
     </section>`);
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
-  readonly tabs: Tab[] = [new ItemsTab(this), new CraftTab(this), new BuildTab(this), new MapTab(this)];
+  private craft = new CraftTab(this);
+  readonly tabs: Tab[] = [new ItemsTab(this), this.craft, new BuildTab(this), new MapTab(this)];
   private tab = this.tabs[0]!;
+  /** Where the player left it, while it is only open for cooking. */
+  private left: Tab | null = null;
   private buttons: HTMLElement[];
   private line = this.root.querySelector<HTMLElement>('.caption')!;
   private saying = 0;
+  /** A touch from before this moment does nothing, in ms. */
+  private asleep = 0;
 
   constructor(private game: GameLink) {
     this.buttons = this.tabs.map((t) => make(`<button data-tab="${t.id}">${icon(t.icon)}<span>${t.label}</span></button>`));
     this.root.querySelector('.rail')!.prepend(...this.buttons);
+    // Before any button hears of it. A slow phone may be late with it, so what counts is when the thumb came down.
+    this.root.addEventListener('pointerdown', (e) => e.timeStamp < this.asleep && e.stopPropagation(), { capture: true });
     onTap(this.root, (b) => {
       const to = this.tabs.find((t) => t.id === b.dataset.tab);
       if (to) this.turnTo(to);
@@ -88,16 +98,22 @@ export class Menu implements Shell {
     });
   }
 
-  /** Call once `root` is in the page. It comes back on the side where it was left. */
-  open(sim: Sim): void {
+  /** Call once `root` is in the page. It comes back on the side where it was left. With something to cook it shows that, and the next time the side from before. */
+  open(sim: Sim, cook?: { recipe: RecipeId; fire: number }): void {
     this.sim = sim;
+    this.asleep = cook ? performance.now() + ASLEEP : 0;
     for (const t of this.tabs) t.begin();
-    this.show(this.tab);
+    if (cook) {
+      this.left = this.tab;
+      this.craft.choose(cook.recipe, cook.fire);
+    }
+    this.show(cook ? this.craft : this.tab);
   }
 
   private turnTo(tab: Tab): void {
     if (tab === this.tab) return this.tab.release();
     this.sound('tap');
+    this.left = null;
     this.show(tab);
   }
 
@@ -131,6 +147,8 @@ export class Menu implements Shell {
     this.release();
     this.quiet();
     this.fresh.clear();
+    this.tab = this.left ?? this.tab;
+    this.left = null;
   }
 
   send(...commands: Command[]): void {

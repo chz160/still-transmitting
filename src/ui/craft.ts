@@ -1,18 +1,24 @@
 import { ITEMS } from '../data/items.ts';
+import { FIRE } from '../data/structures.ts';
+import { TICK_RATE } from '../data/tuning.ts';
 import { RECIPE_IDS, RECIPES, type RecipeId } from '../data/recipes.ts';
 import { vibrate } from '../platform/screen.ts';
 import { settings } from '../platform/settings.ts';
 import { count } from '../sim/pack.ts';
-import { recipeList, recipeState, type RecipeState } from '../sim/systems/crafting.ts';
+import { fuelLeft, fuelProblem } from '../sim/systems/build.ts';
+import { fireNear, recipeList, recipeState, type RecipeState } from '../sim/systems/crafting.ts';
 import { heading } from './bag.ts';
 import { make } from './hud.ts';
 import { icon, itemIcon } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
-import { firstChoice, inOrder, justCarry, STATIONS, whyNot, worthMaking } from './recipes.ts';
+import { atStation, firstChoice, inOrder, justCarry, STATIONS, whyNot, worthMaking } from './recipes.ts';
 import { Roll } from './roll.ts';
 
 /** Holding the button makes one at once, the next after the first wait, and then one after each of the shorter ones. In ms. */
 const HOLD = { first: 450, then: 170 };
+
+/** Minutes and seconds. */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${`${Math.floor(seconds % 60)}`.padStart(2, '0')}`;
 
 /** A small jump, to show that something happened here. */
 export function nudge(el: Element, frames: Keyframe[], duration: number): void {
@@ -30,10 +36,14 @@ export class CraftTab implements Tab {
   private scroller = this.roll.scroller;
   private recipe = this.panel.querySelector<HTMLElement>('.recipe')!;
   private button = this.panel.querySelector<HTMLElement>('[data-do=make]')!;
+  /** Only in the page at a fire. */
+  private feeder = make(`<button class="go quiet" data-do="feed">${icon('feed')}Add wood<b></b></button>`);
   private rows = new Map<RecipeId, HTMLElement>();
   private chosen: RecipeId | null = null;
   private ready = '';
   private timer = 0;
+  /** The fire that the button was on when it opened the page. Another one may be nearer. */
+  private fire: number | null = null;
   /** A press did not work, so the reason stands in the panel until something else happens. */
   private refused = false;
 
@@ -55,9 +65,12 @@ export class CraftTab implements Tab {
   caption(): string {
     const all = recipeList(this.shell.sim);
     const n = all.filter(worthMaking).length;
+    // What belongs to the station fills a small screen. The rest is easily missed below it.
+    const here = all.filter((r) => worthMaking(r) && atStation(r)).length;
+    const split = n > here && all.some(atStation);
     const blocked = all.filter((r) => r.full && r.near && !r.missing.length);
     const full = blocked.some((r) => r.station !== 'dryingRack') ? '. Bag full' : blocked.length ? '. Rack full' : '';
-    return `${n ? `Ready to make: ${n}` : 'Nothing ready yet'}${full}`;
+    return `${split ? `Ready: ${here} here, ${n - here} below` : n ? `Ready to make: ${n}` : 'Nothing ready yet'}${full}`;
   }
 
   open(): void {
@@ -75,8 +88,17 @@ export class CraftTab implements Tab {
   }
 
   begin(): void {
-    // What can no longer be made is hardly what the player comes for, and would hide what is at the top of the list.
-    if (this.chosen && !firstChoice(recipeState(this.shell.sim, this.chosen))) this.chosen = null;
+    this.fire = null;
+    if (!this.chosen) return;
+    // What can no longer be made is hardly what the player comes for, and would hide what is at the top of the list. The same goes for anything else once they stand at a station.
+    const r = recipeState(this.shell.sim, this.chosen);
+    if (!firstChoice(r) || (!atStation(r) && recipeList(this.shell.sim).some(atStation))) this.chosen = null;
+  }
+
+  /** Comes up with this one chosen, because the button at this fire was pressed. */
+  choose(recipe: RecipeId, fire: number): void {
+    this.chosen = recipe;
+    this.fire = fire;
   }
 
   private sort(keep?: RecipeId): void {
@@ -113,7 +135,9 @@ export class CraftTab implements Tab {
       const enough = m.have >= m.need;
       return `<div class="line ${enough ? 'enough' : 'short'}">${itemIcon(m.item)}<span>${ITEMS[m.item].name}</span><b>${m.have}/${m.need}</b>${icon(enough ? 'check' : 'close')}</div>`;
     });
-    if (r.station) lines.push(`<div class="line ${r.near ? 'enough' : 'short'}">${icon(r.station)}<span>${STATIONS[r.station].name}</span><b></b>${icon(r.near ? 'check' : 'close')}</div>`);
+    const fire = r.station === 'fire' ? fireNear(this.shell.sim, this.fire) : null;
+    const burns = fire && r.near ? clock(fuelLeft(this.shell.sim, fire) / TICK_RATE) : '';
+    if (r.station) lines.push(`<div class="line ${r.near ? 'enough' : 'short'}">${icon(r.station)}<span>${STATIONS[r.station].name}</span><b>${burns}</b>${icon(r.near ? 'check' : 'close')}</div>`);
     const take = !this.refused && r.owned > 0 && tool?.damage && p.weapon !== makes;
     // A full bag is the one reason that the lines below do not show, so it does not wait for a press.
     const said = this.refused || (r.full && !r.missing.length && r.near);
@@ -122,6 +146,14 @@ export class CraftTab implements Tab {
     const text = `${line && `<p${said && why ? ' class="why"' : ''}>${line}</p>`}${take ? `<button class="go quiet" data-do="equip">${icon('hand')}Take in hand</button>` : ''}`;
     this.recipe.innerHTML = `${heading(makes, `${n > 1 ? `Makes ${n}. ` : ''}You have ${r.owned}`)}${text}<div class="lines">${lines.join('')}</div>`;
     this.button.classList.toggle('off', !r.ready);
+    if (!fire) this.feeder.remove();
+    else {
+      if (!this.feeder.isConnected) this.button.before(this.feeder);
+      const wood = count(p.pack, FIRE.fuel);
+      this.feeder.classList.toggle('off', fuelProblem(this.shell.sim, fire) !== null);
+      this.feeder.querySelector('b')!.textContent = `${wood}`;
+      this.feeder.setAttribute('aria-label', `Add wood to the fire. You have ${wood}`);
+    }
     this.button.setAttribute('aria-label', `Make ${name.toLowerCase()}${why ? `. ${why}` : ''}`);
   }
 
@@ -152,6 +184,27 @@ export class CraftTab implements Tab {
       shell.say(`Made ${n > 1 ? `${n} × ` : ''}${ITEMS[makes].name.toLowerCase()}. Now ${count(shell.sim.state.player.pack, makes)}`);
     }
     return true;
+  }
+
+  /** Wood for the fire without closing the page. The sim makes the sound. */
+  private feed(): void {
+    const { shell } = this;
+    const fire = fireNear(shell.sim, this.fire);
+    if (!fire) return;
+    const why = fuelProblem(shell.sim, fire);
+    if (why) {
+      shell.say(why === 'enough' ? 'The fire has enough wood' : 'You need wood');
+      nudge(this.feeder, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
+      shell.sound('tap', { as: ['ui/no'] });
+      vibrate(25);
+      return;
+    }
+    const lit = fuelLeft(shell.sim, fire) > 0;
+    this.keep();
+    shell.send({ type: 'feed', id: fire.id });
+    shell.say(lit ? 'Wood on the fire' : 'The fire burns again');
+    // It may be the last wood of something else, or a fire to cook at again.
+    this.release();
   }
 
   private again = (): void => {
@@ -198,6 +251,10 @@ export class CraftTab implements Tab {
       // Only a keyboard or a screen reader gets here.
       this.make();
       return this.release();
+    }
+    if (b.dataset.do === 'feed') {
+      this.refused = false;
+      return this.feed();
     }
     if (b.dataset.do === 'equip') {
       const item = RECIPES[this.chosen!].makes;

@@ -15,6 +15,7 @@ import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { NODES } from './data/nodes.ts';
+import type { RecipeId } from './data/recipes.ts';
 import { Backup } from './platform/backup.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
@@ -491,6 +492,10 @@ class Game {
     this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim));
   }
 
+  private openCook(recipe: RecipeId, fire: number): void {
+    this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim, { recipe, fire }));
+  }
+
   private openBox(id: number, taken?: Loot): void {
     this.openMenu('box', this.box.root, () => this.box.open(this.sim, id, taken));
   }
@@ -923,6 +928,9 @@ class Game {
           break;
         case 'openBox':
           this.openBox(e.id, e.taken);
+          break;
+        case 'openCook':
+          this.openCook(e.recipe, e.id);
           break;
         case 'pieceHit':
           at(e.knock ? 'knock' : 'thud', e.x, e.y);

@@ -70,15 +70,20 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
-  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → an animal that is only about → nothing. Then nearest, weighted
+  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → what can wait (cook, more wood for a good fire) → water → an animal that is only about → nothing. Then nearest, weighted
   toward facing. An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
   (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
   straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
   wood, a rock without a pick), a tap at it says why, and an animal that the player does not look at is left alone,
   however long the thumb stays down.
-  Holding repeats, but finishing off a Kept, feeding a fire, hanging up meat and opening a box always need a press of their own:
+  Holding repeats, but finishing off a Kept, feeding a fire, cooking, hanging up meat and opening a box always need a press of their own:
   a thumb that went down for anything else goes on with harmless things and stops short of these. One that went down for work does not go on to shoot
   at an animal either.
+- **Cook or wood:** at a campfire the button offers the first of these that is possible. (1) Add wood, if the fire is out or has 90 s or less left. (2) Repair, if it is damaged.
+  (3) Cook, if it burns and something can be made at it right now. (4) Add wood, until it holds five. Without wood, a low fire can still be cooked at. Cook opens the craft list with one recipe
+  chosen: the one that gives most for the worse of thirst and hunger, or else for the other. That page has an "Add wood" button too, so more wood takes two presses and no step; it goes to the fire that was pressed. A thumb that adds wood goes
+  on adding wood while it stays down, and only the next press cooks. If only the bag is too full, the button is dim and says so. Cook is not offered while somebody whom the player sees within 8 m is
+  after them. Closing the page gives the same button back, and the bag still opens on the side where the player left it.
 - **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes after all other work
   because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
   gives 40 and costs nothing.
@@ -287,6 +292,10 @@ what the blow will come from; a bow without arrows is fists.
 
 A station has to stand within 3 m, and a fire has to burn. Making something takes no time of its own, and never starts if the bag has no room for
 the result. The first axe or pick should be a couple of minutes' work.
+
+**Order of the list:** recipes of a station that the player stands at (burning fire, workbench, drying rack) come first, then all others. Several stations in reach count as one group. Within each
+of the two groups: what can be made, then what lacks least, then the order above. Away from every station there is only the one group. While things are made the order stays as it is, so nothing moves
+under the thumb. The line above the list says how many are ready here and how many below.
 
 | By hand | Materials | At a station | Materials |
 |---|---|---|---|
