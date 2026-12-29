@@ -1,5 +1,8 @@
 import { build, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { versionOf } from './scripts/version.ts';
+
+const version = versionOf(import.meta.dirname);
 
 const START = /<!-- src\/start\.ts.*?-->/;
 
@@ -26,7 +29,8 @@ const startInPage = (define: Record<string, string>): Plugin => ({
 export default defineConfig(({ mode }) => {
   const define = {
     __PREVIEW__: JSON.stringify(mode !== 'production'),
-    __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
+    __BUILD__: JSON.stringify(version.time),
+    __COMMIT__: JSON.stringify(version.label),
   };
   return {
     define,

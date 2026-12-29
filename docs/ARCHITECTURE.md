@@ -371,12 +371,24 @@ Three things take long on a phone: building the game, building graphics programs
   two. If one file fails, or the phone is full, the browser drops the new worker, and the old one goes on. The next start tries again.
   For the same reason nothing between the Worker and the phone may change what the worker fetches, or no version would ever be stored. Cloudflare's statistics do not: they add their script only to
   what is asked for as a page (`accept: text/html`), and the worker does not ask like that. Nor may a changed page keep its etag: the browser would then take it for the one that the worker wants.
-- **The next start has the new version, the running game never changes.** A new worker takes over at once, but that means nothing to an open page: it has loaded
+- **The next start has the new version, a game that is played never changes.** A new worker takes over at once, but that means nothing to an open page: it has loaded
   everything already, and what it might still ask for has a hash in its name. `sw.js` finds such a file also among those of older versions, which stay until a page of the
   new one has started and no other page is open. So whatever the game loads later has to go through Vite into `/assets`, not into `public`.
-- **A start always shows what is on the phone.** Whoever opens the game after a deploy still sees the old version once, while the new one comes in. The pause page says when it is there.
+- **A start always shows what is on the phone**, so whoever opens the game after a deploy sees the old version first, while the new one comes in. What happens then is decided in one place, `decide` in
+  `src/platform/renewal.ts`, which gets plain facts and touches nothing. `ui/updates.ts` collects the facts, waits, and acts. `nextVersion` in `offline.ts` says what the next start gets. A version goes by the name of its script, which has a hash.
+  - **Before play it is loaded by itself**, on the page that a start leads to: the title, or the pause page with the game as it was left (`atStart` in `main.ts`). Not over a note that has to be read, not after the screen was turned, and on the pause page not once
+    another page was opened from it.
+  - **Everywhere else it is offered** by "Update now" on the pause page, and never loaded without that.
+  - **At most once per visit and version.** Every version that has run in this tab or was to be loaded is noted in sessionStorage *before* the reload. If that cannot be written and read back, nothing is loaded by itself. So neither a page that never matches the
+    worker, nor a server that answers with old and new in turns, can make a circle. Do not call `location.reload()` anywhere without a tap or this note.
+  - **A tap comes first.** Nothing happens while a finger is down or within a second after a touch. Then the button says "Wait…" for half a second and still works. A tap that comes even after `location.reload()` calls it off (`window.stop()`), and the version is offered from then on.
+  - Whether play has begun is known from `chosen` in `main.ts` alone. A tap on Play that still waits for the game counts as well: the title is there some seconds before it. Do not lean on full screen for it: an iPhone has none for pages, and Chromium hides the mistake in tests.
+  - **"Update now"** saves with `Saves.sure`, which knows whether this very state has arrived in one of the two places, and only then opens the new version, if it is still there (`startNext`). If the game cannot be saved, it asks first. If another tab takes the game meanwhile, it stops.
+    While the page is about to go, no button and no key leads back into play.
 - **A page says that it has started only if no version is on its way in** (`started` in `offline.ts`). The game registers its worker some seconds after the page has loaded, and if a new one is being stored by then, the browser answers
   just when it is about to take over. The message would wake the old worker, and Chrome then lets the new one wait for half a minute or so.
+- **The version on the settings page** is the beginning of the commit that was built, seven characters: `git show 4b5c88c`, or `/commit/4b5c88c` behind the address of the repository; GitHub also makes a link of it in an issue. A `+` means that something was changed since that
+  commit and not committed. "Version unknown" was built without git. `scripts/version.ts` finds it, for `vite.config.ts`. It needs only the last commit, so a shallow clone will do. It is part of the running script, so it is never that of a version that waits.
 - `/api/` and everything else that is not a built file goes past the worker.
 - **Without service workers**, or if any step fails, the game plays online and says nothing.
 - **Tests:** Playwright blocks service workers, so that no test gets the files of another build. `tests/e2e/offline.spec.ts` allows them and has a server of its own
@@ -438,7 +450,7 @@ An optional second copy of the game, reached from the pause page. `src/platform/
 `worker/backup.ts` the server. `backupCode.ts` (the code) and `backupBody.ts` (packing and sizes) in `src/platform` belong to both. The reasons are in `docs/DECISIONS.md`.
 
 **The code** is made on the phone: 23 random characters out of 31 without look-alikes (114 bits), and one that shows a typing mistake. It travels in the
-`authorization` header only. Never put it into an address, a log or a message.
+`authorization` header only. Never put it into an address, a log or a message. Cloudflare's logs hold every request with its headers and blank out this one by its name (`observability` in `wrangler.jsonc`).
 
 **`/api/backup`**, the code always as `Bearer`. Errors are `{ "error": word }` with one of the words that `Failure` in `src/platform/backup.ts` knows.
 

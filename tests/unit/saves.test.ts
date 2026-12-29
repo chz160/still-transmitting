@@ -90,6 +90,42 @@ describe('saving in turn', () => {
     await settle();
   });
 
+  it('knows for sure when a game is safe, for which one of the two places is enough', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const { saves, troubles } = await page(main, quick);
+    expect(await saves.sure(at(10))).toBe(true);
+    // Kept already.
+    expect(await saves.sure(at(10))).toBe(true);
+    // The database never answers.
+    main.hangs = true;
+    expect(await saves.sure(at(20))).toBe(true);
+    expect((await page(new Fake(), quick)).found.state?.tick).toBe(20);
+    main.hangs = false;
+    await settle();
+    quick.fails = 'QuotaExceededError';
+    expect(await saves.sure(at(30))).toBe(true);
+    expect(main.ticks).toContain(30);
+    main.fails = 'QuotaExceededError';
+    expect(await saves.sure(at(40))).toBe(false);
+    expect(troubles).toEqual(['full']);
+    // It gets better, and what was refused before is written after all.
+    main.fails = quick.fails = null;
+    expect(await saves.sure(at(40))).toBe(true);
+  });
+
+  it('is never sure of a game that another page has gone on with, or while there is one from a newer version', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const { saves, troubles } = await page(main, quick);
+    expect(await saves.sure(at(10))).toBe(true);
+    const other = await page(main, quick);
+    expect(await other.saves.sure(at(50))).toBe(true);
+    expect(await saves.sure(at(20))).toBe(false);
+    expect(troubles).toEqual(['taken']);
+    expect(await saves.sure(at(10))).toBe(false);
+    other.saves.trouble = 'newer';
+    expect(await other.saves.sure(at(50))).toBe(false);
+  });
+
   it('leaves out what is outdated already when the phone is slow', async () => {
     const main = new Fake();
     const { saves } = await page(main, new Fake(true));

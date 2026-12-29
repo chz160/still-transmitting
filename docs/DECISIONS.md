@@ -310,7 +310,7 @@ Small choices made without asking. Newest last.
 - **Only a boar that is after the player keeps them from lying down.** One that just lives nearby does not, and by the morning all animals have forgotten the evening.
 - **A new version is used at the next start, also if that is a reload.** The usual way, to wait until every tab is closed, can take weeks on a phone. A page keeps the files of
   its own version for as long as it is open, so two tabs may have different versions.
-- **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone.
+- **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone. (Before play has started it now opens by itself, see #117 below.)
 - **The game does not offer to be installed.** Where the browser would lay such an offer over the page (Android), it is held back, because that can happen in the middle of play. Whoever
   wants the game on the home screen finds it in the browser's menu. These browsers have full screen anyway.
 - **The guide to the home screen stands on the title page, beside Play, and nowhere else.** That is before the first game, which matters: on an iPhone the game on the home screen
@@ -334,8 +334,8 @@ Small choices made without asking. Newest last.
 - **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of
   the hash, so 5,120 of at most 96 KB, which stays under D1's 500 MB. When it is full, new codes are refused, and copies that exist can still be renewed. So a flood can keep new players from
   turning the backup on, but takes nothing from anybody. Cleaning up after one is by hand: `DELETE FROM backups WHERE updated_at = <day of the flood>` would also hit real copies of that day, so look first.
-- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The address is not stored or logged by us.
-- **Only the day of a backup is stored, not the time**, because the cleaning needs no more. The phone itself remembers when its last copy was made.
+- **The rate limiter counts by address**, for newer addresses (IPv6) by their first half, which is one line. Cloudflare holds the count in memory for a minute. The game stores no address. Cloudflare's logs hold it for up to 7 days, see "Logs".
+- **Only the day of a backup is stored with it, not the time** (Cloudflare's logs know the time for up to 7 days, see "Logs"), because the cleaning needs no more. The phone itself remembers when its last copy was made.
 - **A copy can undo a defeat.** Preventing it would mean that the server follows the game. It is the player's own game.
 - **Browsers that cannot compress (Safari before 16.4) get no backup**, and are told so. The game itself is the same there.
 - **The pause page says one thing at a time, the worst first**: that an older copy of the game had to be opened (once), that the game is not being saved, that it has no backup, that a
@@ -566,6 +566,25 @@ Small choices made without asking. Newest last.
 - **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
 - **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
 - **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own. With all of it on there is more orange to see than without.
+
+## New versions (#117)
+
+- **"Before play has started" includes the page with "Continue"** that a start leads to if there is a game. Whoever plays has a game, so on the bare title alone the new version would hardly ever open by itself. Nothing can be lost there: that game is the one on the phone. Once another page was opened from it, such as Backup
+  or Settings, the button on it offers the version instead. The title has no such button, so there it opens after Settings are closed.
+- **A tap always wins over a new version.** If both come at once, the game starts in the old one, and the pause page offers the new one. A player who reaches for a button must never have to press it twice. The price is one more pause, once.
+- **The button says "Wait…" for half a second before the page opens itself again**, so that nobody aims at a button that is about to go. In the moment after that the browser still shows this picture.
+- **"Update now" stands in the corner across from the button for a pause.** There it moves nothing when it appears, a second tap on that button does not hit it, and it has room beside the longest note also at 568x260. It stays beside a note: "This game is not saved because there is one from a newer version" is just when it helps.
+- **On phones up to 300 px high "Performance readout" stands in the corner across from "Update now".** It is only in preview builds. As a row of its own it pushed the page beyond the safe area beside a home bar, and the note under "Update now". Now the rest of the page is where it is in the real game.
+- **The version is the commit, not a number that is counted up.** Counting needs the whole history, which CI does not have, or somebody who thinks of it. A date is not exact. Seven characters of 0–9 and a–f have no O or l to mix up, and a slip leads to no commit rather than to a wrong one. The length is fixed, because git's own short form
+  depends on the clone.
+- **A new commit makes a new main script, also if only documents changed**, so a deploy of that has every phone load about 320 KB again. That was so for every build until now, because the time of the build was in the script. Leaving out commits that change nothing would need the history, and the label would then not be the commit that was
+  deployed. We deploy at milestones and not for documents. In return the time in the script is now that of the commit: two builds of the same commit are the same to the byte, and deploying one again costs nobody anything.
+- **What was built with changes that are not committed says so with a +**, and has the time of the build.
+
+## Logs
+- **Cloudflare keeps logs of the game's Worker** (asked for by chz160): one line per request, and any error that the Worker does not catch, for up to 7 days, for the preview and for production. A backup that fails is seen as an answer with status 503, but not why: `worker/backup.ts` keeps the reason to itself, because the message of an error may name the hash of a code.
+- **What is in them:** the address that was asked for, the answer's status, the time, and the request's headers with a few facts about the connection, so also the visitor's IP address, rough location and browser. With a backup comes the checksum of the copy that it replaces. **What is not:** the recovery code, which Cloudflare blanks out, the saved game and anything about play.
+- The Worker for the redirects has no logs, and `wrangler.www.jsonc` says so.
 
 ## Addresses
 

@@ -176,6 +176,9 @@ export class Saves {
   private kept = '';
   private next: Saved | null = null;
   private busy = false;
+  /** What is still being written, in the slower place and in the quick one. */
+  private slowly: Promise<void> = Promise.resolve();
+  private quickly: Promise<void> = Promise.resolve();
   /** Whether this page has saved since it last looked. Before that, the latest copy is naturally by another one. */
   private wrote = false;
 
@@ -268,10 +271,21 @@ export class Saves {
     this.sent = saved.text;
     this.count();
     this.wrote = true;
-    if (last) void this.put(this.quick, saved).catch(() => {});
+    if (last) this.quickly = this.put(this.quick, saved).catch(() => {});
     // If the phone is slow, only the latest one waits.
     this.next = saved;
-    if (!this.busy) void this.drain();
+    if (!this.busy) this.slowly = this.drain();
+  }
+
+  /** Keeps the game as `save` does with `last`, and says whether this state is safe on the phone. One of the two places is enough: the next start looks into both. */
+  async sure(state: GameState): Promise<boolean> {
+    this.save(state, true);
+    if (!this.ready || this.trouble === 'taken' || this.trouble === 'newer') return false;
+    const { sent } = this;
+    await this.quickly;
+    // It gives up by itself if the browser does not answer.
+    if (this.kept !== sent) await this.slowly;
+    return this.kept === sent;
   }
 
   private async drain(): Promise<void> {
