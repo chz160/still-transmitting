@@ -1,3 +1,6 @@
+import { FEEL, type Moment } from '../data/feel.ts';
+import { settings } from './settings.ts';
+
 type LockableOrientation = ScreenOrientation & { lock?: (o: string) => Promise<void> };
 /** Newer than TypeScript's list of browser calls. */
 type WithCloseWatcher = typeof globalThis & { CloseWatcher: new () => { onclose: (() => void) | null; destroy(): void } };
@@ -68,9 +71,14 @@ export function onBack(back: () => boolean): () => void {
 
 export const isPortrait = (): boolean => window.innerHeight > window.innerWidth;
 
-export function vibrate(ms: number | number[]): void {
+/** Whether there is anything to switch off. An iPhone has no such call. */
+export const canVibrate = (): boolean => typeof navigator.vibrate === 'function';
+
+export function vibrate(moment: Moment): void {
+  if (!settings.now.vibration) return;
   try {
-    navigator.vibrate?.(ms);
+    const ms: readonly number[] = FEEL[moment];
+    navigator.vibrate?.(ms.length > 1 ? [...ms] : ms[0]!);
   } catch {
     // Blocked before the first tap.
   }

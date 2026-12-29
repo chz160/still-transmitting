@@ -1,9 +1,10 @@
 import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambertMaterial, RedFormat, RGBAFormat, Vector2, Vector3, Vector4, type Material } from 'three';
-import { LIGHT_RANGE, LIGHTS, ROOM_OPENS } from '../data/light.ts';
+import { LIGHT_RANGE, LIGHTS, ROOM_OPENS, ROOM_OPENS_SLOWLY } from '../data/light.ts';
 import { KEPT_AI } from '../data/tuning.ts';
 import type { Lamp } from '../sim/systems/light.ts';
 import type { Area } from '../sim/world/area.ts';
 import { ELEVATION } from './direction.ts';
+import { flashes } from './flashes.ts';
 
 /** The lamp maps: texels along a side, and metres to a texel. */
 const MAP = 96;
@@ -158,7 +159,8 @@ export class RoomMap {
       this.shown = Array.from({ length: 16 }, (_, i) => now(i));
     } else {
       if (!area.cave || this.shown.every((v, i) => v === now(i))) return;
-      this.shown = this.shown.map((v, i) => (now(i) ? Math.min(1, v + dt / ROOM_OPENS) : 0));
+      const time = flashes.steady ? ROOM_OPENS_SLOWLY : ROOM_OPENS;
+      this.shown = this.shown.map((v, i) => (now(i) ? Math.min(1, v + dt / time) : 0));
     }
     const map = uniforms.uRooms.value;
     const data = map.image.data as Uint8Array;

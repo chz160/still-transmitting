@@ -117,7 +117,7 @@ test('a piece that is struck shakes and comes to rest, and one that is broken co
   const seen = await page.evaluate(({ x, y }) => {
     const { sim, engine } = window.__game;
     const s = sim.state;
-    const inside = engine as unknown as { structures: { worn: { visible: boolean; geometry: { getAttribute(n: string): { array: ArrayLike<number> } } } }; particles: { bits: unknown[]; amount: number }; calm: { matches: boolean } };
+    const inside = engine as unknown as { structures: { worn: { visible: boolean; geometry: { getAttribute(n: string): { array: ArrayLike<number> } } } }; particles: { bits: unknown[]; amount: number }; settings: { shake: number } };
     const { structures: view, particles } = inside;
     const put = (kind: StructureKind, dy: number, hp: number) => s.structures.push({ id: 700 + s.structures.length, kind, area: 'test', x, y: y + dy, rot: 0, put: {}, done: true, hp, solid: true });
     put('wall', 0, 160);
@@ -139,7 +139,7 @@ test('a piece that is struck shakes and comes to rest, and one that is broken co
     const moved = shake();
     // The blow that leaves it about to fall.
     const gives = shake(true);
-    inside.calm = { matches: true };
+    inside.settings.shake = 0;
     const calm = shake();
     const rest = [whole(), apart(corners(), still)];
     // Both are broken by the next blow, and are gone from the state at once.

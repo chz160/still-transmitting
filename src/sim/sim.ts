@@ -1,3 +1,4 @@
+import { LAYOUT, type Layout } from '../data/controls.ts';
 import { DAY_SIGHT } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import { DT } from '../data/tuning.ts';
@@ -41,6 +42,8 @@ export class Sim {
   clearFor = DAY_SIGHT;
   /** How the picture is turned, if that is known. Every `Input` says it anew, so not saved. */
   view: number | null = null;
+  /** Where the controls lie over it. In the same way. */
+  layout: Layout = LAYOUT;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */
@@ -68,6 +71,7 @@ export class Sim {
     s.tick++;
     this.events = [];
     this.view = input.view ?? null;
+    this.layout = input.layout ?? LAYOUT;
     for (const b of [s.player, ...s.kept, ...s.animals, ...s.arrows]) {
       b.prevX = b.x;
       b.prevY = b.y;

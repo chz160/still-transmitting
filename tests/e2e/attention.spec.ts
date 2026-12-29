@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { TraceKind } from '../../src/data/attention.ts';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
@@ -25,7 +26,7 @@ interface Inner {
   sound: { log: string[]; play(name: string, o?: { pan?: number }): void };
   signs: { step(): null };
 }
-declare const window: Window & TestWindow & { load(state: object, frames?: number): void };
+declare const window: Window & TestWindow & { __settings: PhoneSettings; load(state: object, frames?: number): void };
 
 async function open(page: Page, draw = true): Promise<void> {
   if (!draw) await countGl(page, false);
@@ -244,7 +245,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
       const p = g.sim.state.player;
       const [near] = g.sim.state.kept;
       for (const lefty of [false, true]) {
-        g.hud.root.classList.toggle('lefty', lefty);
+        window.__settings.set({ left: lefty });
         // The buttons for a fight are bigger than the others.
         for (const fight of [false, true]) {
           for (let i = 0; i < 48; i++) {

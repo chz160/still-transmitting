@@ -3,6 +3,7 @@ import { FIRE } from '../data/structures.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import { RECIPE_IDS, RECIPES, type RecipeId } from '../data/recipes.ts';
 import { vibrate } from '../platform/screen.ts';
+import { settings } from '../platform/settings.ts';
 import { count } from '../sim/pack.ts';
 import { fuelLeft, fuelProblem } from '../sim/systems/build.ts';
 import { fireNear, recipeList, recipeState, type RecipeState } from '../sim/systems/crafting.ts';
@@ -21,7 +22,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${`${Math.floor(
 
 /** A small jump, to show that something happened here. */
 export function nudge(el: Element, frames: Keyframe[], duration: number): void {
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(frames, { duration, easing: 'ease-out' });
+  if (!settings.now.lessShake) el.animate(frames, { duration, easing: 'ease-out' });
 }
 
 /** What can be made, and what is missing for the rest. */
@@ -169,14 +170,13 @@ export class CraftTab implements Tab {
       why.scrollIntoView({ block: 'nearest' });
       nudge(why, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
       shell.sound('tap', { as: ['ui/no'] });
-      vibrate(25);
+      vibrate('refused');
       return false;
     }
     this.refused = false;
     this.keep();
     shell.send({ type: 'craft', recipe: id });
     nudge(this.recipe.querySelector('.pic')!, [{ transform: 'scale(1.35)', background: 'var(--good)' }, { transform: 'none' }], 260);
-    vibrate(12);
     // Meat stays on the rack until it is dry.
     if (station === 'dryingRack') shell.say('Hung up to dry');
     else {
@@ -196,7 +196,7 @@ export class CraftTab implements Tab {
       shell.say(why === 'enough' ? 'The fire has enough wood' : 'You need wood');
       nudge(this.feeder, [0, -6, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 220);
       shell.sound('tap', { as: ['ui/no'] });
-      vibrate(25);
+      vibrate('refused');
       return;
     }
     const lit = fuelLeft(shell.sim, fire) > 0;

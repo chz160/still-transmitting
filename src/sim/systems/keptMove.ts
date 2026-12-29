@@ -1,7 +1,8 @@
+import { LAYOUT, type Layout } from '../../data/controls.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { NodeKind } from '../../data/nodes.ts';
 import { LIGHTS, TIME } from '../../data/light.ts';
-import { CALLER, COVERED, DT, KEPT_AI as AI, PACK, PLAYER, STEP_LIFTS } from '../../data/tuning.ts';
+import { CALLER, COVERED, DT, KEPT_AI as AI, OPEN, PACK, PLAYER, STEP_LIFTS } from '../../data/tuning.ts';
 import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../move.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
@@ -486,16 +487,24 @@ export function offRing(p: Point, at: Point, view: number | null = null): number
 }
 
 /** Whether the controls would cover somebody who stands there, or the picture ends before their head or feet do. */
-export function isCovered(a: Area, p: Point, at: Point, view: number): boolean {
+export function isCovered(a: Area, p: Point, at: Point, view: number, { left, buttons }: Layout = LAYOUT): boolean {
   const { right, up } = inPicture(p, at, view);
   const shown = up + (heightAt(a, Math.floor(at.x), Math.floor(at.y)) - heightAt(a, Math.floor(p.x), Math.floor(p.y))) * STEP_LIFTS;
-  return COVERED.some((c) => right > c.from && right < c.to && shown > c.low && shown < c.high);
+  const side = left ? -right : right;
+  return COVERED[buttons].some((c) => side > c.from && side < c.to && shown > c.low && shown < c.high);
 }
 
 /** Whether a place is on the ring now, neither too far nor too near. */
 export const isLookout = (p: Point, at: Point | undefined, view: number | null = null) => at !== undefined && offRing(p, at, view) <= 0 && Math.hypot(at.x - p.x, at.y - p.y) >= AI.watchMin;
 
 const TRIES = 32;
+
+/** A place in the picture that the controls leave free, on flat ground. */
+function between(sim: Sim, view: number, i: number): Point {
+  const { left, buttons } = sim.layout;
+  const { right, up } = OPEN[buttons][i % OPEN[buttons].length]!;
+  return onGround(sim.rng.range(...right) * (left ? -1 : 1), sim.rng.range(...up), view);
+}
 
 /** Finds the next place to stand and stare from: on the ring, in view, and beside a tree if there is one. Returns false if there is none. */
 export function planLookout(sim: Sim, k: Kept): boolean {
@@ -507,7 +516,7 @@ export function planLookout(sim: Sim, k: Kept): boolean {
   // Somebody who walks off has to be kept up with. Coming up to one who stays where they are, by day, it may as well make for the best place at once.
   const behind = outside && (view === null || Math.hypot(p.vx, p.vy) > AI.walksOff);
   // From under the controls only a place in the open is worth the walk.
-  const picky = !outside && view !== null && isCovered(a, p, k, view);
+  const picky = !outside && view !== null && isCovered(a, p, k, view, sim.layout);
   const shy = fearsLight(sim, k);
   // Where the others of its group stand or are going to stand.
   const taken = sim.state.kept.filter((o) => o !== k && k.group > 0 && o.group === k.group && o.mode === 'watch').map((o) => o.route.at(-1) ?? o);
@@ -519,16 +528,16 @@ export function planLookout(sim: Sim, k: Kept): boolean {
     const r = sim.rng.range(AI.watchMin, view === null ? AI.watchMax : AI.watchFar);
     const spot = i < TRIES
       ? { x: Math.cos(ang) * r, y: Math.sin(ang) * r }
-      // Then to the right in the picture, where there is the most room between the controls.
-      : onGround(sim.rng.range(AI.watchMin, AI.watchSide), sim.rng.range(AI.sideBand[0], AI.sideBand[1]), view!);
+      // Then where there is the most room between the controls.
+      : between(sim, view!, i);
     // The middle of the tile, because that is where a route ends.
     const at = { x: Math.floor(p.x + spot.x) + 0.5, y: Math.floor(p.y + spot.y) + 0.5 };
     const walk = Math.hypot(at.x - k.x, at.y - k.y);
     if (walk < AI.shiftBy || !isLookout(p, at, view) || !sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y) || !lineClear(sim, a, at, p, 'sight')) continue;
     if (shy && fireAt(sim, at, PACK.edge[0])) continue;
     if (taken.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < PACK.watchApart)) continue;
-    if (picky && isCovered(a, p, at, view)) continue;
-    const score = cover(sim, a, at) - walk * AI.walkCost + (view === null ? 0 : roomy(a, p, at, view, behind));
+    if (picky && isCovered(a, p, at, view, sim.layout)) continue;
+    const score = cover(sim, a, at) - walk * AI.walkCost + (view === null ? 0 : roomy(a, p, at, view, sim.layout, behind));
     if (score > bestScore) {
       bestScore = score;
       best = at;
@@ -546,8 +555,8 @@ export function planLookout(sim: Sim, k: Kept): boolean {
 }
 
 /** What a place in a wide picture is worth: far out, but not under the controls. After a player who walks off, any place will do that is soon reached. */
-const roomy = (a: Area, p: Point, at: Point, view: number, behind: boolean) =>
-  (behind ? 0 : (Math.hypot(at.x - p.x, at.y - p.y) - AI.watchMin) * AI.farWorth) - (isCovered(a, p, at, view) ? AI.coveredCost : 0);
+const roomy = (a: Area, p: Point, at: Point, view: number, layout: Layout, behind: boolean) =>
+  (behind ? 0 : (Math.hypot(at.x - p.x, at.y - p.y) - AI.watchMin) * AI.farWorth) - (isCovered(a, p, at, view, layout) ? AI.coveredCost : 0);
 
 /** The four sides that the picture can be taken from. It is always from a corner of the map, and the player may turn it at any moment. */
 const SIDES = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;

@@ -8,13 +8,21 @@
   --signal-ink: #24110a;
   --good: #8fd694;
   --bad: #ff7a6b;
-  --button: 1;
   --sl: env(safe-area-inset-left, 0px);
   --sr: env(safe-area-inset-right, 0px);
   --st: env(safe-area-inset-top, 0px);
   --sb: env(safe-area-inset-bottom, 0px);
   /* Rounded screen corners are not part of the safe area, so always keep a little distance. */
   --edge: 16px;
+  /* Set from the settings: how large the player wants the buttons (src/data/controls.ts). */
+  --buttons: 1;
+  /*
+   * One of the pixels that the play controls are drawn in. They get no larger than fits under the corner buttons, with "Not saved" below those, and than leaves
+   * room for a name between Dodge and the joystick, but no smaller than makes the smallest of them 48 px. 178 is the height of the pad, 46 that of a corner button,
+   * 182 how far Dodge reaches from the edge, and 118 px the longest word in a wide font.
+   */
+  --u: max(0.8px, min(1px * var(--buttons), (100dvh - var(--st) - var(--sb) - 59px) / 224, (100vw - var(--sl) - var(--sr) - 326px) / 182));
+  --corner: max(50px, 46 * var(--u));
   font-family: ui-rounded, 'SF Pro Rounded', 'Google Sans', Roboto, 'Segoe UI', system-ui, sans-serif;
   color: var(--ink);
   background: #0c1518;
@@ -107,6 +115,12 @@ svg {
   top: calc(100% - var(--sb) - 136px);
   opacity: 0.45;
 }
+/* Clear of the bars above it. */
+@media (max-height: 330px) {
+  .stick.hint {
+    top: calc(100% - var(--sb) - 102px);
+  }
+}
 .stick i {
   position: absolute;
   left: 50%;
@@ -120,13 +134,14 @@ svg {
 }
 .stick.run i {
   background: var(--signal);
+  border: 3px solid #fff;
 }
 .pad {
   position: absolute;
   right: calc(var(--sr) + var(--edge));
   bottom: calc(var(--sb) + var(--edge));
-  width: calc(208px * var(--button));
-  height: calc(178px * var(--button));
+  width: calc(208 * var(--u));
+  height: calc(178 * var(--u));
 }
 .btn {
   position: absolute;
@@ -149,14 +164,16 @@ svg {
 .btn.main {
   right: 0;
   bottom: 0;
-  width: calc(108px * var(--button));
-  height: calc(108px * var(--button));
+  width: calc(108 * var(--u));
+  height: calc(108 * var(--u));
   border-width: 3px;
 }
 .btn.main[data-verb='none'] {
   color: #ffffff66;
 }
 .btn.main[data-verb='attack'] {
+  /* Two rings, for those who see no red. */
+  border: 7px double;
   border-color: var(--bad);
   color: #ffd3cb;
   /* Red all over, because an axe that strikes at someone looks much like one that fells a tree. */
@@ -185,15 +202,16 @@ svg {
   }
 }
 .btn.small {
-  width: calc(60px * var(--button));
-  height: calc(60px * var(--button));
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
 }
 .btn.dodge {
-  right: calc(122px * var(--button));
+  right: calc(122 * var(--u));
   bottom: 0;
 }
 .btn.dodge.off {
   color: #ffffff66;
+  border-style: dashed;
 }
 .btn.dodge.now {
   background: #f2dc9a;
@@ -219,7 +237,7 @@ svg {
 }
 .btn.main.now {
   background: var(--bad);
-  border-color: #fff;
+  border: 6px solid #fff;
   color: #24110a;
 }
 /* A press still shows on a button that is lit. */
@@ -229,8 +247,8 @@ svg {
   color: #132024;
 }
 .btn.quick {
-  right: calc(110px * var(--button));
-  bottom: calc(76px * var(--button));
+  right: calc(110 * var(--u));
+  bottom: calc(76 * var(--u));
 }
 /* How many are left. In the corner that is farthest from the other buttons. */
 .btn.quick b {
@@ -248,16 +266,18 @@ svg {
   line-height: 22px;
   text-align: center;
 }
+.btn.quick.off {
+  border-style: dashed;
+}
 .btn.quick.off svg {
   opacity: 0.45;
 }
 .btn.bag {
-  right: calc(34px * var(--button));
-  bottom: calc(118px * var(--button));
+  right: calc(34 * var(--u));
+  bottom: calc(118 * var(--u));
 }
 /* Placing: three buttons in the places of dodge, the quick item and the bag */
 .pad[data-placing=''] :is(.place, .turn-piece, .cancel),
-.pad:not([data-placing]) :is(.place, .turn-piece, .cancel),
 .pad:is([data-placing='plan'], [data-placing='clear']) :is(.dodge, .quick, .bag),
 .pad[data-placing='clear'] .turn-piece {
   display: none;
@@ -271,10 +291,10 @@ svg {
   animation: pop 0.16s ease-out;
 }
 .btn.place {
-  right: calc(120px * var(--button));
+  right: calc(120 * var(--u));
   bottom: 0;
-  width: calc(72px * var(--button));
-  height: calc(72px * var(--button));
+  width: calc(72 * var(--u));
+  height: calc(72 * var(--u));
   border-color: #fff;
   background: var(--signal);
   color: var(--signal-ink);
@@ -318,12 +338,12 @@ svg {
   color: var(--signal-ink);
 }
 .btn.turn-piece {
-  right: calc(110px * var(--button));
-  bottom: calc(80px * var(--button));
+  right: calc(110 * var(--u));
+  bottom: calc(80 * var(--u));
 }
 .btn.cancel {
-  right: calc(34px * var(--button));
-  bottom: calc(118px * var(--button));
+  right: calc(34 * var(--u));
+  bottom: calc(118 * var(--u));
 }
 /* A few words in the world, next to an outline or to what is being built */
 .tag {
@@ -364,6 +384,18 @@ svg {
 .tag.away {
   border-color: var(--signal);
 }
+/* On the smallest phones there are only so many px between the edge of the screen and the pad. */
+@media (max-width: 620px) {
+  .tag {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 256px;
+    white-space: normal;
+  }
+  .tag.bad {
+    flex-wrap: nowrap;
+  }
+}
 
 /* Condition, messages and corner buttons share one row, so that messages take the room that is left whatever the phone's font. */
 .top {
@@ -394,10 +426,19 @@ svg {
   line-height: 24px;
   white-space: nowrap;
 }
+/* On the lowest screens it would touch the bag button, and with a home bar not only on those. */
+@media (max-height: 315px) {
+  .corner {
+    row-gap: 0;
+  }
+  .unsaved {
+    line-height: 20px;
+  }
+}
 .corner .btn {
   position: static;
-  width: 50px;
-  height: 50px;
+  width: var(--corner);
+  height: var(--corner);
 }
 .lefty .stick-zone {
   left: auto;
@@ -413,6 +454,24 @@ svg {
 }
 .lefty .pad .btn :is(svg, b) {
   transform: scaleX(-1);
+}
+
+/* The other way round as well, so that the bars stand above the joystick, where there is room, and never above the pad. */
+.lefty .top {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  direction: rtl;
+}
+.lefty .top > * {
+  direction: ltr;
+}
+.lefty .needs {
+  justify-content: flex-end;
+}
+.lefty .corner {
+  direction: rtl;
+}
+.lefty .corner > * {
+  direction: ltr;
 }
 
 /* Dimmed controls behind a menu only look like more buttons. */
@@ -496,7 +555,7 @@ svg {
 /* Time of day: a strip with dawn, day, dusk and night, and a marker for now. */
 .clock {
   display: grid;
-  grid-template-columns: 20px 76px auto auto;
+  grid-template-columns: 20px 76px auto;
   justify-content: start;
   align-items: center;
   gap: 6px;
@@ -509,6 +568,10 @@ svg {
   color: #b9cdf5;
 }
 .clock b {
+  justify-self: start;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--panel);
   color: var(--ink);
   white-space: nowrap;
 }
@@ -532,7 +595,10 @@ svg {
   background: #fff;
   box-shadow: 0 0 0 1.5px #0b1214;
 }
-/* The weather, on the same line. Messages make room for it, because on a small phone they would lie on it. */
+/* The weather, on the same line. Messages make room for it, because on a small phone they would lie on it. While there is none, not even a gap is left for it. */
+.clock:has(.sky:not([hidden])) {
+  grid-template-columns: 20px 76px auto auto;
+}
 .sky {
   margin-left: 2px;
   display: flex;
@@ -551,7 +617,27 @@ svg {
 }
 @media (max-width: 620px) {
   .clock:has(.sky:not([hidden])) {
-    grid-template-columns: 20px 40px auto auto;
+    grid-template-columns: 20px 40px auto;
+  }
+  /* Beside a notch there would be no room left for messages. The pause page says which day it is. */
+  .clock:has(.sky:not([hidden])) b {
+    display: none;
+  }
+}
+/* For the left hand it is on the inner side as well, so that nothing else moves when the weather comes. */
+.lefty .vitals {
+  justify-items: end;
+}
+.lefty .sky {
+  order: -1;
+  margin: 0 2px 0 0;
+}
+.lefty .clock:has(.sky:not([hidden])) {
+  grid-template-columns: auto 20px 76px auto;
+}
+@media (max-width: 620px) {
+  .lefty .clock:has(.sky:not([hidden])) {
+    grid-template-columns: auto 20px 40px;
   }
 }
 /* On its way: as a warning, and yet to come. */
@@ -647,7 +733,8 @@ svg {
 }
 @keyframes need {
   50% {
-    filter: brightness(1.35);
+    /* Darker and not brighter, or the words would pale. */
+    filter: brightness(0.78);
   }
 }
 @keyframes need-icon {
@@ -772,7 +859,7 @@ svg {
 .cues i[data-look='threat']::after {
   content: '!';
   rotate: calc(-225deg - var(--turn));
-  color: #fff;
+  color: #24110a;
   font: 900 24px/1 system-ui, sans-serif;
 }
 @keyframes mark {
@@ -829,11 +916,11 @@ svg {
 /* What the radio in the pack picks up, at the lower edge between the thumbs. Behind everything that has to be read. */
 .wire {
   position: absolute;
-  left: 50%;
+  /* In the middle, unless the buttons reach that far on a narrow screen. */
+  left: min(50% - 61px, 100% - var(--sr) - var(--edge) - 208 * var(--u) - 126px);
   bottom: calc(var(--sb) + 3px);
   width: 122px;
   height: 24px;
-  margin-left: -61px;
 }
 .wire svg {
   fill: none;
@@ -869,16 +956,27 @@ svg {
 /* Where one has come to. Below the player and between the thumbs, the only place that is free. */
 .banner {
   position: absolute;
-  left: 50%;
-  bottom: calc(var(--sb) + 26px);
+  /* In the middle between where the joystick rests and the Dodge button, which with a notch on a small phone is all the room there is. */
+  --from: calc(var(--sl) + 184px);
+  --to: calc(var(--sr) + var(--edge) + 182 * var(--u) + 8px);
+  left: calc((100% + var(--from) - var(--to)) / 2);
+  bottom: calc(var(--sb) + 28px);
   width: max-content;
-  /* Between the Dodge button and its place for the other hand. */
-  max-width: min(340px, 100% - 2 * (max(var(--sl), var(--sr)) + var(--edge) + 182px * var(--button) + 10px));
+  max-width: min(340px, 100% - var(--from) - var(--to));
   translate: -50%;
+  padding: 3px 12px 5px;
+  border-radius: 12px;
+  background: var(--panel);
   color: #fff8e6;
   text-align: center;
-  text-shadow: 0 0 3px #0c1518, 0 1px 10px #0c1518, 0 0 24px #0c1518;
   text-wrap: balance;
+}
+.lefty .wire {
+  left: max(50% - 61px, var(--sl) + var(--edge) + 208 * var(--u) + 4px);
+}
+.lefty .banner {
+  --from: calc(var(--sl) + var(--edge) + 182 * var(--u) + 8px);
+  --to: calc(var(--sr) + 184px);
 }
 .banner b {
   display: block;
@@ -890,6 +988,16 @@ svg {
   font-size: 16px;
   line-height: 20px;
   font-weight: 600;
+}
+/* So that the longest word still fits there. */
+@media (max-width: 660px) {
+  .banner {
+    padding: 2px 7px 3px;
+  }
+  .banner b {
+    font-size: 19px;
+    line-height: 22px;
+  }
 }
 
 /* The bag: tabs on one side, the list in the middle, and what can be done under the other thumb */
@@ -1058,8 +1166,20 @@ button.tile {
   border-color: var(--good);
   box-shadow: 0 0 10px #8fd69499;
 }
+/* New here: a folded corner. */
+.tile.fresh::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  border: 8px solid var(--good);
+  border-left-color: transparent;
+  border-bottom-color: transparent;
+  border-top-right-radius: 11px;
+}
 .menu [aria-pressed='true']:is(.tile, .row) {
   border-color: var(--signal);
+  box-shadow: inset 0 0 0 2px var(--signal);
   background: #41352f;
 }
 .panel {
@@ -1216,6 +1336,9 @@ button.tile {
 .gauge[data-low] {
   color: var(--bad);
 }
+.gauge[data-low] b::before {
+  content: 'Low ';
+}
 /* Recipes: the only list that scrolls, up and down */
 .roll {
   position: relative;
@@ -1292,7 +1415,7 @@ button.tile {
   color: #ff9d8f;
 }
 /* Not by colour alone */
-.row .needs-row .short {
+:is(.needs-row, .row) .short {
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1544,6 +1667,8 @@ button.tile {
 }
 .rail [data-do='mend'].off {
   background: #ffffff12;
+  outline: 2px dashed var(--line);
+  outline-offset: -2px;
   color: var(--ink);
 }
 .rail [data-do='mend'] span:not(:first-of-type) {
@@ -1581,7 +1706,8 @@ button.tile {
   font-weight: 700;
   line-height: 18px;
   white-space: nowrap;
-  text-shadow: 0 0 2px #0c1518, 0 0 4px #0c1518, 0 0 6px #0c1518;
+  /* A line all round, because sand and snow are as bright as the letters. */
+  text-shadow: 1.5px 0 #0c1518, -1.5px 0 #0c1518, 0 1.5px #0c1518, 0 -1.5px #0c1518, 1px 1px #0c1518, -1px 1px #0c1518, 1px -1px #0c1518, -1px -1px #0c1518, 0 0 4px #0c1518;
   pointer-events: none;
 }
 .map .name.two {
@@ -1795,7 +1921,7 @@ button.tile {
   justify-items: start;
   align-content: end;
   text-align: left;
-  background: linear-gradient(75deg, #081013e8 18%, #0810138f 45%, transparent 70%);
+  background: linear-gradient(75deg, #081013e8 32%, #081013bf 62%, transparent 86%);
 }
 .title h1 {
   margin: 0;
@@ -1806,11 +1932,11 @@ button.tile {
 }
 .title h1 span {
   display: block;
+  width: max-content;
 }
 .title p {
   margin: 0;
-  max-width: 34ch;
-  color: var(--dim);
+  color: #dfe8e2;
   font-size: 17px;
   line-height: 1.4;
 }
@@ -1823,13 +1949,37 @@ button.tile {
   max-width: 44ch;
   line-height: 1.45;
 }
+/* As far as the dark side of the picture reaches, whatever the font. */
+.title:not(:has(.home)) p:not(.note) {
+  max-width: min(44ch, 58vw);
+}
 .page.veil p {
   text-wrap: balance;
 }
 .page .dim {
   color: var(--dim);
 }
-/* The guide to the home screen, beside the title. */
+/* The settings, in the corner where the button for a pause is in play. */
+.gear {
+  position: absolute;
+  right: calc(var(--sr) + var(--edge));
+  top: calc(var(--st) + 12px);
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--line);
+}
+.gear.down {
+  background: #f4f6f1;
+  color: #132024;
+}
+/* The guide to the home screen, beside the title. It can be as high as the screen, so the settings stand beside the short first line of the title. */
+.title:has(.home) .gear {
+  right: auto;
+  left: calc(var(--sl) + var(--edge) + 150px);
+}
 .title:has(.home) {
   grid-template-columns: 1fr min(290px, 45%);
   grid-template-rows: 1fr auto auto;
@@ -1846,6 +1996,7 @@ button.tile {
   flex: none;
 }
 .title .go.quiet {
+  background: var(--panel);
   min-width: 0;
   padding: 0 18px;
 }
@@ -1878,6 +2029,11 @@ button.tile {
 }
 /* A small old iPhone under the browser's bar. */
 @media (max-height: 300px) {
+  .title:has(.home) .gear {
+    width: 48px;
+    height: 48px;
+    padding: 11px;
+  }
   .title:has(.home) {
     grid-template-columns: 1fr 54%;
     gap: 8px 12px;
@@ -1967,37 +2123,153 @@ button.tile {
     font-size: 19px;
   }
 }
-/* The volumes: what they are for on one side, a row for each on the other. Darker than other pages, because it reaches over the meters. */
-.page.volumes {
-  background: #0a1214ec;
-}
-.volumes {
-  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 2fr);
+/* The settings: the three sides of the page on the left, or on the right for the left hand, and a row for each setting beside them. Darker than other pages, because it reaches over the meters. */
+.page.settings {
+  grid-template-columns: 148px minmax(0, 1fr);
   align-items: center;
   gap: 20px;
+  background: #0a1214ec;
 }
-.lefty + .layer .volumes {
-  grid-template-columns: minmax(0, 2fr) minmax(150px, 0.8fr);
+.settings .side {
+  display: grid;
+  grid-template-rows: none;
+  gap: 8px;
 }
-.lefty + .layer .volumes .side {
+.settings .side button {
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 8px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 650;
+}
+.settings .side [data-tab] {
+  background: #ffffff12;
+  border: 2px solid transparent;
+}
+.settings .side [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--panel-solid);
+}
+.settings .side .go {
+  margin-top: 6px;
+  border-radius: 25px;
+}
+.settings .list {
+  justify-self: stretch;
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+}
+.settings .switch {
+  justify-content: space-between;
+}
+.lefty + .layer .settings {
+  grid-template-columns: minmax(0, 1fr) 148px;
+}
+.lefty + .layer .settings .side {
   order: 1;
 }
-.volumes .side {
+.lefty + .layer .settings .list {
+  justify-self: end;
+  width: 100%;
+}
+.choice {
   display: grid;
-  justify-items: center;
-  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding-left: 22px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: left;
 }
-.volumes .side .go {
-  min-width: 140px;
+.choice div {
+  display: flex;
+  gap: 5px;
+}
+.choice button {
+  flex: 1 1 auto;
+  min-width: 48px;
   min-height: 52px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: #ffffff1c;
+  border: 2px solid var(--line);
 }
-.volumes .list {
-  justify-self: stretch;
+/* Not by colour alone: a line under the word as well. */
+.choice [aria-checked='true'] {
+  background: var(--signal);
+  border-color: #fff;
+  color: var(--signal-ink);
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+.page .missing {
+  max-width: none;
+  padding: 8px 22px;
+  text-align: left;
+}
+/* A small phone with the controls as they lie now. */
+.sample {
+  --p: calc(0.36px * var(--part, 1));
+  position: relative;
+  justify-self: center;
+  width: 210px;
+  height: 92px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: #22343a;
+}
+.sample i {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: calc(60 * var(--p));
+  height: calc(60 * var(--p));
+  border-radius: 50%;
+  background: #ffffff4d;
+}
+.sample .thumb {
+  right: auto;
+  left: 26px;
+  bottom: 18px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 2px solid #ffffff80;
+}
+.sample .one {
+  width: calc(108 * var(--p));
+  height: calc(108 * var(--p));
+  background: var(--signal);
+}
+.sample .two {
+  right: calc(7px + 122 * var(--p));
+}
+.sample .three {
+  right: calc(7px + 110 * var(--p));
+  bottom: calc(7px + 76 * var(--p));
+}
+.sample .four {
+  right: calc(7px + 34 * var(--p));
+  bottom: calc(7px + 118 * var(--p));
+}
+.lefty + .layer .sample {
+  transform: scaleX(-1);
+}
+/* The volumes, a row for each */
+.volumes {
   display: grid;
   grid-template-columns: max-content 52px minmax(0, 1fr) 52px;
   align-items: center;
   gap: 10px 8px;
-  max-width: 620px;
+}
+.volumes .dim {
+  grid-column: 1 / -1;
+  max-width: none;
+  text-align: center;
 }
 .volume {
   /* Its parts stand in the columns of the list, so the longest name makes room for itself. */
@@ -2047,14 +2319,6 @@ button.tile {
   color: var(--dim);
   text-decoration: line-through;
 }
-@media (max-height: 300px) {
-  .volumes .side {
-    gap: 8px;
-  }
-  .volumes .list {
-    row-gap: 6px;
-  }
-}
 /* A setting that is on or off. */
 .switch {
   display: flex;
@@ -2099,6 +2363,55 @@ button.tile {
   margin-left: 25px;
   background: #fff;
 }
+@media (max-height: 345px), (max-width: 700px) {
+  .page.settings {
+    gap: 12px;
+    padding: calc(var(--st) + 8px) calc(var(--sr) + 10px) calc(var(--sb) + 8px) calc(var(--sl) + 10px);
+  }
+  .page.settings,
+  .lefty + .layer .settings {
+    --side: 112px;
+  }
+  .page.settings {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+  }
+  .lefty + .layer .settings {
+    grid-template-columns: minmax(0, 1fr) var(--side);
+  }
+  /* The tabs and the switches need the height. */
+  .settings h2,
+  .sample {
+    display: none;
+  }
+  .settings .side,
+  .settings .list,
+  .volumes {
+    gap: 6px;
+  }
+  .settings .side button,
+  .settings .switch,
+  .choice button {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .choice button {
+    padding: 0 3px;
+  }
+  .settings .side .go {
+    margin-top: 0;
+  }
+  .settings .switch {
+    padding: 2px 10px 2px 16px;
+  }
+  .choice {
+    gap: 8px;
+    padding-left: 10px;
+    font-size: 16px;
+  }
+  .settings .missing {
+    padding: 2px 10px;
+  }
+}
 /* Backup */
 .page.backup {
   gap: 10px;
@@ -2114,7 +2427,9 @@ button.tile {
   font-size: 18px;
 }
 .backup .go:disabled {
-  opacity: 0.45;
+  background: #ffffff14;
+  border: 2px dashed var(--line);
+  color: var(--dim);
 }
 .backup .row {
   flex-wrap: wrap;
@@ -2229,6 +2544,9 @@ button.tile {
   .title .go.quiet {
     padding: 0 12px;
   }
+  .title {
+    background: linear-gradient(75deg, #081013e8 35%, #081013bf 66%, transparent 92%);
+  }
 }
 .turn {
   z-index: 50;
@@ -2263,24 +2581,30 @@ button.tile {
   border-radius: 6px;
   white-space: pre;
 }
-@media (prefers-reduced-motion: reduce) {
-  .turn div,
-  .pad .btn > svg {
-    animation-duration: 0s;
-    animation-iteration-count: 1;
-  }
-  .btn.dodge.must::after,
-  .need,
-  .need svg {
-    animation: none !important;
-  }
-  .toast {
-    animation-name: toast-still;
-  }
-  .cues i {
-    animation-name: mark-still;
-  }
-  .wire svg {
-    animation-name: wire-still;
-  }
+/* "Less shaking": nothing jumps or slides. By itself it takes the phone's own setting for reduced motion (src/platform/settings.ts). */
+.less-shake :is(.turn div, .pad .btn > svg) {
+  animation-duration: 0s;
+  animation-iteration-count: 1;
+}
+.less-shake .toast {
+  animation-name: toast-still;
+}
+.less-shake .cues i {
+  animation-name: mark-still;
+}
+.less-shake .wire svg {
+  animation-name: wire-still;
+}
+/* "Less flashing": nothing blinks. What did is there all the time instead. */
+.less-flash :is(.need, .need svg),
+.less-flash .btn.dodge.must::after {
+  animation: none !important;
+}
+/* In place of the red flash: the bar says that it was hit. */
+.less-flash .health.struck div {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+.less-flash .health.struck svg {
+  scale: 1.35;
 }

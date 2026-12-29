@@ -17,6 +17,9 @@ export const LEVELS: readonly QualityLevel[] = [
   { name: 'high', pixels: 2, shadow: 1536, decor: 1, particles: 1, view: 23 },
 ];
 
+/** The level for each quality that a player can choose. The one between them is for the automatic choice alone: nobody could tell what to pick it for. */
+export const CHOSEN = { low: 0, medium: 2, high: 3 } as const;
+
 interface Goal {
   fps: 60 | 30;
   /** Average frame time above which the goal is being missed, in ms. */

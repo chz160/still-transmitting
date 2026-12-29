@@ -4,7 +4,8 @@ import type { Backup } from '../../src/platform/backup.ts';
 import { pack } from '../../src/platform/backupBody.ts';
 import { makeCode, showCode } from '../../src/platform/backupCode.ts';
 import { backupServer, newerCopy, type BackupServer } from '../helpers/backupServer.ts';
-import { countGl, holdFrames, pageProblems, type TestWindow } from '../helpers/page.ts';
+import { audit } from '../helpers/audit.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; backup: Backup; onNewVersion(): void }; __said: string[] };
 
@@ -569,7 +570,7 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 340, 47, 
         }, [lefty, wide] as const);
         const how = `${what}${lefty ? '-left' : ''}${wide ? '-wide' : ''}`;
         await page.screenshot({ path: info.outputPath(`${how}.png`) });
-        expect.soft(await pageProblems(page, side, bottom), how).toEqual([]);
+        expect.soft(await audit(page, { inset: { left: side, right: side, top: 0, bottom }, needs: ['h1, h2', 'button'] }), how).toEqual([]);
       }
     };
     await trouble('newer');
@@ -596,22 +597,13 @@ for (const [width, height] of [[740, 360], [640, 360], [600, 340], [568, 336], [
     const WIDE = ':root { --sl: 30px !important; font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
     await page.addStyleTag({ content: WIDE });
     const look = async (what: string) => {
-      const bad = await page.evaluate(() => [false, true].flatMap((spaced) => {
-        const out: string[] = [];
-        // The same as in the test above, and the widest that is allowed for.
-        document.body.style.letterSpacing = spaced ? '0.12em' : '';
-        for (const el of document.querySelectorAll('.page :is(button, p, h1, h2, input, .code)')) {
-          const r = el.getBoundingClientRect();
-          const name = `${spaced ? 'spaced: ' : ''}${el.textContent!.slice(0, 30)}`;
-          if (!r.width) continue;
-          if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} leaves the screen: ${JSON.stringify(r)}`);
-          if (el.scrollWidth > el.clientWidth + 1 && el.tagName !== 'INPUT') out.push(`${name} is cut off`);
-          if (parseFloat(getComputedStyle(el).fontSize) < 16) out.push(`${name} is small`);
-          if (el.matches('button, input') && (r.height < 48 || r.width < 48)) out.push(`${name} is hard to hit`);
-        }
-        document.body.style.letterSpacing = '';
-        return out;
-      }));
+      const bad: string[] = [];
+      // The same as in the test above, and the widest that is allowed for.
+      for (const spaced of ['', '0.12em']) {
+        await page.evaluate((spaced) => (document.body.style.letterSpacing = spaced), spaced);
+        bad.push(...(await audit(page)).map((b) => `${spaced && 'spaced: '}${b}`));
+      }
+      await page.evaluate(() => (document.body.style.letterSpacing = ''));
       await page.screenshot({ path: info.outputPath(`${what}.png`) });
       expect.soft(bad, what).toEqual([]);
     };

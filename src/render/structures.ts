@@ -6,6 +6,7 @@ import { buildStage, burning, damageState, footprint, gateOpen, middleOf, waterI
 import type { Structure } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
 import { outlineOf, type Standing } from './cover.ts';
+import { flashes } from './flashes.ts';
 import type { Outlined } from './marker.ts';
 import { flameGeometry, FULL, structureGeometry, type Look } from './models/structures.ts';
 import { Batch, type View } from './props.ts';
@@ -144,7 +145,7 @@ export class StructuresView {
     if (this.changed(sim, view)) this.fill(sim, view);
     for (const [id, m] of this.motions) this.move(id, m);
     this.fires.forEach((f, i) => {
-      const wave = Math.sin(time * 11 + i * 1.7) * 0.1 + Math.sin(time * 27 + i) * 0.06;
+      const wave = flashes.steady ? 0 : Math.sin(time * 11 + i * 1.7) * 0.1 + Math.sin(time * 27 + i) * 0.06;
       this.flames.setMatrixAt(i, m4.compose(pos.set(f.x, f.y, f.z), q.identity(), scl.set(f.size * (1 - wave * 0.4), f.size * (1 + wave), f.size * (1 - wave * 0.4))));
     });
     if (this.fires.length) this.flames.instanceMatrix.needsUpdate = true;

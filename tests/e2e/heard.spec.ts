@@ -161,6 +161,7 @@ test('music and surroundings are quieter in the bag and silent on the pause page
   await playOn(page, QUIET.rest * 10, 100);
   await expect.poll(audio).toBe('suspended');
 
+  await page.getByRole('button', { name: 'Settings', exact: true }).tap();
   await page.getByRole('button', { name: 'Sound', exact: true }).tap();
   await expect.poll(audio).toBe('running');
   await heard(page);
@@ -268,6 +269,7 @@ test('music and surroundings stay as they are while the player makes something, 
   }
 
   await page.evaluate(() => (window.__game.resume(), window.__game.pause()));
+  await button('Settings').tap();
   await button('Sound').tap();
   for (const name of ['Effects louder', 'Effects quieter']) {
     const set = await during(() => button(name).tap());
