@@ -66,14 +66,14 @@ describe('the picture of somebody who wears things, as large as on a phone', () 
     for (const part of PARTS) for (const o of LOOKS[part]) expect(SOME_LOOKS.filter((l) => l[part] === o).length, o).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows every piece from every side, under and over all of the others', () => {
-    const least = new Map<string, number>();
-    for (const { look, full } of all) for (const id of SHOWN) for (const [i, t] of TURNS.entries()) {
+  it.each(SHOWN)('shows the %s from every side, under and over all of the others', (id) => {
+    let least = Infinity;
+    for (const { look, full } of all) for (const [i, t] of TURNS.entries()) {
       const n = changed(full[i]!, draw(look, t, { worn: SHOWN.filter((o) => o !== id) }));
-      least.set(id, Math.min(least.get(id) ?? Infinity, n));
-      expect(n, `${id}, side ${i}, on ${name(look)}`).toBeGreaterThan(60);
+      least = Math.min(least, n);
+      expect(n, `side ${i}, on ${name(look)}`).toBeGreaterThan(60);
     }
-    console.log(`pixels of about ${first[0]!.body} that a piece changes, at least: ${[...least].map(([id, n]) => `${id} ${n}`).join(', ')}`);
+    console.log(`${id}: at least ${least} pixels of about ${first[0]!.body}`);
   });
 
   it('leaves so much of the orange that one finds them, also with the mask on the face', () => {

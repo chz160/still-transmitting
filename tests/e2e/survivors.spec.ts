@@ -88,6 +88,33 @@ test('the page says who it was, how long they lived and what ended it, and one l
   expect(await dark()).toBe(0);
 });
 
+test('the bag of the one before is theirs in every word, and what was in it shows on the next one', async ({ page }) => {
+  const first = await fall(page);
+  await frames(page, 60);
+  await button(page, 'Next survivor').tap();
+  await frames(page, 4);
+  const shows = () => page.evaluate(() => (window.__game.engine as unknown as { player: { figure: { mesh: { geometry: { index: { count: number } } } } } }).player.figure.mesh.geometry.index.count);
+  const bare = await shows();
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { packs, player: p } = sim.state;
+    const { x, y } = packs.at(-1)!;
+    packs.at(-1)!.pack.push({ item: 'hideCoat', n: 1 });
+    Object.assign(p, { x, y, prevX: x, prevY: y });
+  });
+  await frames(page, 3);
+  const main = page.locator('.btn.main');
+  await expect(main).toHaveAttribute('aria-label', 'Take the bag');
+  await expect(page.getByText('Your bag is full')).toHaveCount(0);
+  const at = (await main.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await frames(page, 6);
+  await expect(page.getByText(`You have what ${first.name.split(' ')[0]} left`)).toBeVisible();
+  await expect(page.getByText('You have your pack again')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__game.sim.state.player.pack.map((o) => o.item))).toContain('hideCoat');
+  expect(await shows()).toBeGreaterThan(bare);
+});
+
 test('closing the game at any moment between the last blow and the landing neither brings the dead back nor leaves out the page', async ({ page }) => {
   const first = await fall(page);
   // During the fall, before there is a page.

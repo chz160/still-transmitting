@@ -534,7 +534,7 @@ Small choices made without asking. Newest last.
 ## Gear (#28)
 
 - **One press, two throws.** Whoever stands throws the decoy where they face, whoever walks drops it at their feet. A second button or a drag to aim would take a thumb that is busy, and each of the two is right for its moment: to draw somebody away, or to leave something behind.
-- **The decoy is never on the quick button by itself.** It would take the place of the bandage in just the moment when that is needed. The player puts it there in the bag, or throws it from the page.
+- **The decoy is never on the quick button by itself.** It would take the place of the bandage in just the moment when that is needed. The player puts it there in the bag, or throws it from the page. The same goes for the bag of somebody who died: its tins are not on the quick button of the next one, whatever was chosen before (#29).
 - **Each of the Kept falls for a decoy once, and nobody on a raid does.** They were surveyors and engineers. Otherwise five tins, which cost ten scrap, would hold off every night. The Hollow fall for it every time, because sound is all that they have; three blows break it, so that it buys about ten seconds.
 - **"They go and look" and "They are not fooled"** are said when it matters, because the first throw has to teach what the thing does. Both are only about those in plain view, or they would tell who stands in the dark. The first counts the Hollow, for whom the tin is best. The second never does: one that waits its turn has not seen through anything. Nor is it said while somebody else is on their way out of sight.
 - **It flies 7 m, not 8.** The picture shows less than 8 m up and down, so a tin that was thrown straight down it lay under the edge.
@@ -545,7 +545,7 @@ Small choices made without asking. Newest last.
 - **"Settles the nerves" is gone.** There are no nerves in this game. Tea now gives all stamina back at once, which one feels at the first run, and its text says that. Stew, bandage and poultice say what they do, and the dried meat that it makes thirsty.
 - **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
 - **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
-- **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own. With all of it on there is more orange to see than without.
+- **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own.
 
 ## Addresses
 
@@ -574,4 +574,9 @@ Small choices made without asking. Newest last.
 - **A camp of the dead still counts as the camp** of the next one, until it becomes a ruin (#30): they can sleep there, and the Kept know where it is.
 - **Twelve are remembered.** That is 18 kB at the very most, and more than anybody is likely to lose. A heap of somebody who is forgotten goes, except for required things.
 - **The name of the player is said at the start and on the pause page.** Without that nobody would know who has died.
+- **Gear goes under what is their own.** The coat lies under the vest, the jacket or the bib, whichever they have, and shows as collar, sleeves and skirt; over bib trousers it is a little shorter, because their legs are orange. Straps go behind a coil of rope and binoculars. So two people in the same coat are still
+  two people. With everything on, everybody shows at least about two thirds of the orange that the first survivor has without anything.
+- **The mask sits on a hat, and its strap shows only at the sides** while it is pushed up. A strap all the way round looked like one more brim.
+- **A tin that rattles when somebody dies goes on.** It lies on another shore than the next one, and those who were after the dead are gone, so it does nothing but run down and leave its scrap.
+- **"You have what Maren left", not "You have your pack again".** Whoever takes the bag of somebody who died never had it. The button says "Take the bag" then, and on the way out of a cave the game says whose bag is still in there. Only their own is "your pack".
 - **"Fall again, and you will not wake"** in the cell, in place of "and it is over": for the game it is not.

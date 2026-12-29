@@ -19,7 +19,7 @@
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
-most triangles, and adds a base of sixty pieces, a raid of seven, all animals of the region (or 14, where it has none), a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
+most triangles, and adds a base of sixty pieces, a raid of seven, all animals of the region (or 14, where it has none), a fight, three falling trees, loot, arrows, decoys, the bags of twelve dead and a full set of particles. New content that can be on
 screen in numbers (structures, creatures) must be added to that scene.
 
 **The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces,
@@ -27,13 +27,15 @@ more footprints, flags and lids than there usually are, a raid, the animals and 
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 155,000 | 169 |
-| Pinewood | 187,000 | 154 |
-| Drowned Fen | 140,000 | 159 |
-| Pale Orchard | 163,000 | 162 |
-| Cinder Ridge | 147,000 | 158 |
+| Wreck Coast | 165,000 | 174 |
+| Pinewood | 197,000 | 159 |
+| Drowned Fen | 150,000 | 164 |
+| Pale Orchard | 172,000 | 167 |
+| Cinder Ridge | 157,000 | 163 |
 
-The heaviest scene on the test map has 188,000 triangles and 173 draw calls, which leaves 7. Crabs and hares cast no shadow, because each shadow is one more draw call.
+The heaviest scene on the test map has 198,000 triangles and 178 draw calls, which leaves 2. **Whatever comes next that can stand at a camp in numbers (the ruins and remains of #30) has to share a draw call with something, and to save its triangles elsewhere.**
+That scene has the survivor who costs the most with all gear on, five decoys that rattle and the bags of the twelve who are remembered, all at one camp. Bags are one draw call and one shadow, however many lie there: as single things they would take 24.
+ Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles

@@ -52,6 +52,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - After the second defeat somebody else goes on in the same world (#29). A page says who died, how long they lived, of what, and where their bag lies. Then another survivor with a name and a look of their own comes ashore in another region,
   with needs at 80, a torch, two rations and a bandage, and with a first defeat of their own. Everything done to the world stays: barriers, clues, the map, the camp, boxes, weather and time. The bag lies where the last one fell, or as near to it as bare hands
   can get, so that nothing that is needed to finish is ever lost. Closing the game at any moment leads back to the page or to the next survivor. A backup holds it too.
+  Whoever takes the bag of somebody else is told whose it was, and only their own is called theirs.
   The camp of the dead stands as it was. Ruins, the journal and the mark of the bag on the map are #30, for which each of the last twelve has a record.
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
@@ -79,6 +80,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
   blows; the waterskin, with which a drink gives 1.4 times as much; and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
+  They are cut to every survivor (#29): four builds, nine cuts of hair and hats, each piece in orange, and what they have of their own stays in front.
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -87,7 +89,7 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25) and the gear (#28). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28) and the survivors (#29). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
@@ -102,7 +104,7 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 110 | 9 | 0.1 | 11.4 | 9.8 |
+| careful | 10 | 110 | 9 | 0.1 | 11.5 | 9.8 |
 | wakeful | 10 | 99 | 1 | 0 | 15.8 | 0 |
 | careless | 9: one was taken alive after a boar | 146 | 55 | 4.0 | 9.2 | 7.9 |
 
@@ -149,7 +151,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
-- **With the survivors (#29) the games of three days are the same as before to the last number,** for all three ways to play: nobody dies in them. The same goes for ten days on seeds 31 to 40 (careful and careless; the wakeful one was not run again): whoever is taken in them gets out and lives.
+- **With the survivors (#29) both tables are the same as with the gear alone,** measured again after the two had been joined, all three ways to play over three and over ten days. Nobody dies for good in these games: the one who is taken gets out and lives.
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
 
 ## What comes next

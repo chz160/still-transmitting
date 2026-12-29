@@ -237,7 +237,7 @@ There is one for every captive who gets out. Others have one again only when the
    - **Attention** goes on from where it was, but from 24 at most, which is the stage of watchers. They hunted one person and have them; the island stays awake.
    - **Looks** are drawn from skin, hair, how it is worn, build, clothes, the piece in orange and something of their own. All wear the orange of the flotilla, as a vest, a jacket or bib trousers, because that is what the eye finds.
      Two who follow each other never have the same hair, clothes, orange piece or own thing. Names never come twice within the last 12.
-   - **What stays** is everything that was done to the world or found out about it: barriers, rooms, clues, landmarks, the map, structures, boxes, what lies about, plants, animals, weather, time. **What begins anew** is the body, the bag and the hands, and whether they were taken before.
+   - **What stays** is everything that was done to the world or found out about it: barriers, rooms, clues, landmarks, the map, structures, boxes, what lies about, decoys that still rattle, plants, animals, weather, time. **What begins anew** is the body, the bag and the hands, and whether they were taken before.
 4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed). Reachable means: on foot and with bare hands from where the next one lands, or from the mouth of a cave;
    not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. Whatever required thing lies loose out of reach is moved in the same way.
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
