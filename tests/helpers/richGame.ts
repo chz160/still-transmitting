@@ -44,7 +44,9 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   standAt(sim, X - 0.5, Y - 1.5, 0.75);
   Object.assign(one('snare'), { caught: true });
   p.pack = [{ item: 'stoneAxe', n: 1 }, { item: 'wood', n: 7 }, { item: 'torch', n: 1, wear: 77.25 }, { item: 'berries', n: 4 }, { item: 'bandage', n: 2 }, { item: 'rawMeat', n: 2 }, { item: 'bow', n: 1 }, { item: 'arrow', n: 9 }];
-  Object.assign(p, { weapon: 'torch', quick: 'berries' });
+  // In the middle of the rain, with fog on its way.
+  Object.assign(p, { weapon: 'torch', quick: 'berries', soaked: 12.5 });
+  s.weather = { now: 'rain', since: s.tick - 2400, until: s.tick + 600, next: 'fog', turn: 3 };
   const ghost = mark(sim, 'dryingRack', X - 2, Y - 3);
   ghost.put.wood = 2;
 

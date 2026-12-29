@@ -8,6 +8,7 @@ import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
+import { comingUp, rainedOn, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
 import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
@@ -34,10 +35,10 @@ const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`
 /** What a press says when the thing cannot be done. */
 const REFUSALS: Record<Obstacle, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
-  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close',
+  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', tooWet: 'Too wet to light. Get out of the rain',
   tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
 };
-const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
+export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
 /**
  * Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. In a wide font about
@@ -48,6 +49,10 @@ const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, stri
   warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold and slow: light a torch', 'The cold is hurting you'] },
   hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
+const NAMES = { rain: 'Rain', fog: 'Fog' };
+/** What is said when the weather is on its way: what it will do, in time to do something about it. */
+const SKY_SAID = { rain: 'Rain soon: cold, no torches', fog: 'Fog soon: you see less far' };
+
 const needMeter = (n: Need) =>
   `<div class="need" data-need="${n}" data-level="0" role="meter" aria-label="${NEED_TEXT[n].meter}" aria-valuemin="0" aria-valuemax="${NEEDS.full}">${icon(n)}<span></span><div><i></i></div></div>`;
 
@@ -73,6 +78,7 @@ export class Hud {
         <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i><u></u></div></div>
         <div class="clock" role="img" style="--dawn:${share(TIME.dawnEnds)};--dusk:${share(TIME.duskStarts)};--night:${share(TIME.nightStarts)}">
           <span></span><div><i></i></div><b></b>
+          <em class="sky" hidden></em>
         </div>
         <div class="needs"><div>${NEED_IDS.slice(0, 2).map(needMeter).join('')}</div>${NEED_IDS.slice(2).map(needMeter).join('')}</div>
       </div>
@@ -120,6 +126,9 @@ export class Hud {
   readonly marks = new Marks(this.q('.cues'), this.root);
   private clock = this.q('.clock');
   private hand = this.q('.clock i');
+  private sky = this.q('.sky');
+  /** What the weather sign says, and what is on its way. Both are empty for nothing. */
+  private skyNow: { text: string; next: string; of: Sim | null } = { text: '', next: '', of: null };
   /** The joystick is out. */
   private steering = false;
   private told = '';
@@ -161,6 +170,7 @@ export class Hud {
     });
     this.showNeeds(p);
     this.showTime(sim);
+    this.showSky(sim);
     this.showQuick(p);
     this.showOpenings(sim, target);
     // A quick pulse on a hit, and a steady edge when close to defeat.
@@ -221,9 +231,30 @@ export class Hud {
     if (this.told === day + now) return;
     this.told = day + now;
     this.clock.dataset.phase = now;
-    this.clock.setAttribute('aria-label', `${day}, ${PHASES[now]}`);
+    this.clock.setAttribute('aria-label', [day, PHASES[now], this.skyNow.text.toLowerCase()].filter(Boolean).join(', '));
     this.clock.querySelector('span')!.innerHTML = icon(now);
     this.clock.querySelector('b')!.textContent = day;
+  }
+
+  /**
+   * The weather, next to the hour: what it is, whether it chills, and what is on its way. The picture shows most of it, but not to somebody who watches a fight,
+   * and not that it will be over soon. Nothing is there while the sky is clear and stays so.
+   */
+  private showSky(sim: Sim): void {
+    const now = skyOver(sim);
+    const next = comingUp(sim)?.what ?? '';
+    const text = next === 'clear' ? 'Clearing' : next ? `${NAMES[next]} soon` : now === 'clear' ? '' : NAMES[now] + (rainedOn(sim) ? ': cold' : '');
+    const { of } = this.skyNow;
+    // Somebody who has just opened the game sees the sign. The words are for what is news.
+    if (next && next !== 'clear' && next !== this.skyNow.next && of === sim) this.toast(SKY_SAID[next]);
+    if (text === this.skyNow.text) return void Object.assign(this.skyNow, { next, of: sim });
+    this.skyNow = { text, next, of: sim };
+    this.marks.stale = true;
+    this.sky.hidden = !text;
+    this.sky.dataset.sky = now;
+    this.sky.classList.toggle('soon', next !== '' && next !== 'clear');
+    this.sky.innerHTML = text && icon(next && next !== 'clear' ? next : now === 'clear' ? 'day' : now) + `<span>${text}</span>`;
+    this.told = '';
   }
 
   /** The buttons themselves say when to use them: dodge while a blow or a charge is on its way and a dodge is possible, attack while whoever did it is open. */
@@ -306,6 +337,7 @@ export class Hud {
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
+      if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'playerHurt') this.hurtLevel = 1;

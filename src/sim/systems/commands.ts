@@ -6,6 +6,7 @@ import type { Command, Input, SimEvent } from '../types.ts';
 import { dismantle, isKind, mend, place, transfer } from './build.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
+import { tooWet } from './weather.ts';
 
 /** Applies menu actions. Anything impossible is ignored: the UI may be a frame out of date, so nothing that it sends is trusted. */
 export function runCommands(sim: Sim, input: Pick<Input, 'commands'>): void {
@@ -29,7 +30,8 @@ function run(sim: Sim, c: Command): void {
   const carried = (item: ItemId) => Object.hasOwn(ITEMS, item) && has(p.pack, item);
   switch (c.type) {
     case 'equip':
-      if (c.item === null || (carried(c.item) && ITEMS[c.item].tool?.damage)) p.weapon = c.item;
+      if (c.item === 'torch' && p.weapon !== 'torch' && carried('torch') && tooWet(sim)) sim.emit({ type: 'refused', why: 'tooWet' });
+      else if (c.item === null || (carried(c.item) && ITEMS[c.item].tool?.damage)) p.weapon = c.item;
       break;
     case 'setQuick':
       if (c.item === null || (carried(c.item) && ITEMS[c.item].use)) p.quick = c.item;

@@ -17,6 +17,7 @@ import type { Home } from './systems/home.ts';
 import { stepNoise } from './systems/noise.ts';
 import { stepPlaces } from './systems/places.ts';
 import { stepNeeds } from './systems/needs.ts';
+import { clearFor, stepWeather } from './systems/weather.ts';
 import { runCommands } from './systems/commands.ts';
 import type { StationAt } from './systems/crafting.ts';
 import { Paths } from './path.ts';
@@ -34,7 +35,7 @@ export class Sim {
   breakables: Structure[] = [];
   /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
   stations: StationAt[] = [];
-  /** How far one sees by day, in metres. Weather shortens it. Worked out from the state, like the lamps, so not saved. */
+  /** How far one sees by day, in metres. Fog shortens it, for the player and for everybody else. Worked out from the state, like the lamps, so not saved. */
   clearFor = DAY_SIGHT;
   /** How the picture is turned, if that is known. Every `Input` says it anew, so not saved. */
   view: number | null = null;
@@ -45,6 +46,7 @@ export class Sim {
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
+    this.clearFor = clearFor(this);
     this.base.refresh();
     this.paths.prepare(this.area);
     prepareAnimals(this.area);
@@ -70,6 +72,7 @@ export class Sim {
     }
     if (s.player.defeated) return;
     if (s.tick % 30 === 0) this.regrow();
+    stepWeather(this);
     runCommands(this, input);
     stepPlayer(this, input);
     stepStructures(this);

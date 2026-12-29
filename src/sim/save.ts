@@ -7,6 +7,7 @@ import { PLACES } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { PLAYER } from '../data/tuning.ts';
+import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
 import { Sim } from './sim.ts';
 import { mapWidth } from './systems/places.ts';
@@ -16,7 +17,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,6 +48,11 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   5: (s) => {
     s.attention = { value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false };
     s.traces = [];
+  },
+  // #27. Weather. It stays clear for a while, and for ever where nothing ever comes, as on the test map.
+  6: (s) => {
+    s.weather = { now: 'clear', since: s.tick, until: s.visits && s.player.area === 'island' ? s.tick + 3600 : null, next: null, turn: 0 };
+    s.player.soaked = 0;
   },
 };
 
@@ -157,6 +163,7 @@ function isKnown(s: GameState): boolean {
     s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
     s.traces.every((o) => Object.hasOwn(TRACES, o.kind)) &&
     Object.hasOwn(STAGES, s.attention.stage) &&
+    [s.weather.now, s.weather.next ?? 'clear'].every((o) => WEATHERS.includes(o)) &&
     [...s.animals, ...s.gone].every((o) => Object.hasOwn(ANIMALS, o.kind)) &&
     s.known.found.every((id) => Object.hasOwn(PLACES, id)) &&
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&

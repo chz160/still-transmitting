@@ -34,6 +34,11 @@ export const uniforms = {
   /** How completely. At night a trace of the outlines is left, and more of them at dusk and dawn. */
   uVeil: { value: 1 },
   uFog: { value: new Color(0x9fb4b8) },
+  /** Beyond this nothing is seen in fog, in no light at all. */
+  uClear: { value: 1e3 },
+  /** How much fog drifts through the picture, and how hard it rains, both 0 to 1. */
+  uMist: { value: 0 },
+  uRain: { value: 0 },
   /** The light that the player sees by: xyz position, w reach on the ground. */
   uOwn: { value: new Vector4(0, 0, 0, 0) },
   uOwnColor: { value: new Color(0, 0, 0) },
@@ -173,11 +178,25 @@ export function cutOpen(cut: 'scene' | 'ground', x: number, y: number, z: number
   return open(uniforms.uPlayer.value, 1) || (cut === 'scene' && uniforms.uFoes.value.some((f) => open(f, f.w)));
 }
 
+/** Drops that hit the ground: in each square now and then a ring that opens and fades, never twice in the same place. */
+export const SPLASHES = `
+        float splash(vec2 at) {
+          vec2 cell = floor(at * 2.2);
+          float t = uTime * 2.6 + grain(cell) * 7.0;
+          vec3 luck = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.14)), dot(cell, vec2(73.16, 52.24))) + floor(t) * 4.71) * 437.585);
+          float age = fract(t);
+          float ring = abs(length(at * 2.2 - cell - 0.25 - 0.5 * luck.xy) - 0.05 - 0.2 * age);
+          return luck.z > uRain * 0.3 ? 0.0 : (1.0 - smoothstep(0.02, 0.07, ring)) * (1.0 - age) * 0.9;
+        }`;
+
 const FOES = `for (int i = 0; i < ${MAX_FOES}; i++) {
             if (uFoes[i].w <= 0.0) continue;
             vec3 from = vWorld - uFoes[i].xyz;
             keep = min(keep, stays(mat3(viewMatrix) * (from - vec3(0.0, 0.85, 0.0)), from.y, uFoes[i].w));
           }`;
+
+/** Where the fog hides things for good they are left out, or a tree in front would stand as a pale shape before what is near enough to be seen. */
+const THINS = 'keep *= 1.0 - smoothstep(0.8, 0.95, distance(vWorld.xz, uPlayer.xz) / uClear);';
 
 /** For one figure, in a material of its own: x how much of it is there, y how far it is only a dark shape. */
 export const presenceOf = (mat: Material): Vector2 => ((mat.userData.uPresence ??= { value: new Vector2(1, 0) }) as { value: Vector2 }).value;
@@ -215,6 +234,9 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         uniform float uSight;
         uniform float uVeil;
         uniform vec3 uFog;
+        uniform float uClear;
+        uniform float uMist;
+        uniform float uRain;
         uniform vec4 uOwn;
         uniform vec3 uOwnColor;
         uniform highp sampler2D uLampGlow;
@@ -233,7 +255,8 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           return (0.45 + 0.55 * max(0.0, dot(normalize(vWorldNormal), normalize(to)))) / (1.0 + high * high);
         }
         float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-        ${cut === 'none' ? '' : STAYS(cut)}`,
+        ${cut === 'none' ? '' : STAYS(cut)}
+        ${cut === 'ground' ? SPLASHES : ''}`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
@@ -243,6 +266,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         {
           float keep = stays(-vViewPosition - uCut.xyz, vWorld.y - uCut.w, 1.0);
           ${cut === 'scene' ? FOES : cut === 'figure' ? 'keep *= uPresence.x;' : ''}
+          ${cut === 'scene' ? THINS : ''}
           if (keep < 0.999 && keep <= grain(gl_FragCoord.xy)) discard;
         }`,
       )
@@ -273,9 +297,19 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           }
           ${cut === 'scene' || cut === 'ground' ? '' : LIFT}
           outgoingLight += diffuseColor.rgb * extra;
+          ${cut === 'ground' ? 'if (uRain > 0.0) outgoingLight *= 1.0 - 0.24 * uRain + uRain * splash(vWorld.xz) * step(0.5, vWorldNormal.y);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);
           float far = distance(vWorld.xz, uPlayer.xz);
-          outgoingLight = mix(outgoingLight, uFog, smoothstep(uSight * 0.55, uSight, far) * dark * uVeil);
+          float veil = smoothstep(uSight * 0.55, uSight, far) * dark * uVeil;
+          if (uMist > 0.0) {
+            // Banks that drift by. Thin where people fight, and gone at the player's feet.
+            vec2 at = vWorld.xz * 0.42 + vec2(uTime * 0.16, uTime * 0.07);
+            float bank = 0.5 + 0.25 * (sin(at.x + 1.7 * sin(at.y * 0.8)) + sin(at.y * 1.3 - 1.4 * sin(at.x * 0.6 - uTime * 0.11)));
+            veil = max(veil, uMist * bank * 0.42 * smoothstep(1.5, 7.0, far));
+          }
+          // Somebody who can still be seen has to be noticed: a dark shape in the fog up to where the rules hide it.
+          veil = max(veil, smoothstep(uClear * ${cut === 'figure' ? '0.85' : '0.5'}, uClear, far));
+          outgoingLight = mix(outgoingLight, uFog, veil);
           ${cut === 'figure' ? SHAPE : ''}
         }
         #include <opaque_fragment>`,

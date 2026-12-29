@@ -3,8 +3,9 @@ import { NEEDS } from '../data/needs.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { count, packSize, secondsLeft } from '../sim/pack.ts';
 import { burningTorch } from '../sim/systems/light.ts';
+import { tooWet } from '../sim/systems/weather.ts';
 import type { Player, Stack } from '../sim/types.ts';
-import { make } from './hud.ts';
+import { make, refusal } from './hud.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
 import { justCarry, useVerb } from './recipes.ts';
@@ -129,6 +130,10 @@ export class ItemsTab implements Tab {
         shell.send({ type: 'use', item: s.item });
         return shell.close();
       case 'equip':
+        if (s.item === 'torch' && tooWet(shell.sim)) {
+          shell.say(refusal('tooWet'));
+          break;
+        }
         shell.send({ type: 'equip', item: s.item });
         shell.say(`${name} in hand`);
         break;

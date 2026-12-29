@@ -38,7 +38,7 @@ async function open(page: Page, draw = true): Promise<void> {
     const g = window.__game;
     const { engine } = g;
     const parts = engine as unknown as Record<'terrain' | 'props' | 'landmarks' | 'structures' | 'traces' | 'marker' | 'ghost', { group: Thing }> & {
-      particles: { mesh: Thing }; player: { group: Thing }; actors: Thing; kept: Map<number, { group: Thing }>; animals: Map<number, { group: Thing }>; swing: { jump(quarters: number): void };
+      particles: { mesh: Thing }; weather: { mesh: Thing }; player: { group: Thing }; actors: Thing; kept: Map<number, { group: Thing }>; animals: Map<number, { group: Thing }>; swing: { jump(quarters: number): void };
       terrain: { waiting: boolean; floor: Thing; group: Thing & { children: Thing[] } };
     };
     g.play();
@@ -50,7 +50,7 @@ async function open(page: Page, draw = true): Promise<void> {
       if (o === parts.terrain.floor) return 'floor';
       const groups: [string, Thing][] = [
         ...(['terrain', 'props', 'landmarks', 'structures', 'traces', 'marker', 'ghost'] as const).map((k): [string, Thing] => [k, parts[k].group]),
-        ['particles', parts.particles.mesh], ['player', parts.player.group],
+        ['particles', parts.particles.mesh], ['rain', parts.weather.mesh], ['player', parts.player.group],
         ...[...parts.kept.values()].map((v): [string, Thing] => ['kept', v.group]), ...[...parts.animals.values()].map((v): [string, Thing] => ['animal', v.group]),
         ['loose', parts.actors],
       ];
@@ -150,6 +150,7 @@ function busy(x: number, y: number, time: number): Sim {
   const area = state.player.area;
   state.traces = (['print', 'flag', 'lid', 'print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area, ...round(i, 6, 2.6), facing: i, until: 1e9 }));
   state.drops = (['wood', 'stone', 'fibre'] as const).map((item, i) => ({ id: 9000 + i, area, ...round(i, 3, 1.2), item, n: 1, delay: 0 }));
+  Object.assign(state.weather, { now: 'rain', since: state.tick - 900 });
   const from = { x, y: y + 1 };
   state.arrows = [{ id: 9100, area, ...from, prevX: from.x, prevY: from.y, vx: 18, vy: 0, left: 5, damage: 1 }];
   return sim;
@@ -184,7 +185,7 @@ test('the ground is drawn after everything solid and before everything see-throu
   }
   // All of it was really there.
   expect([...seen]).toEqual(expect.arrayContaining([
-    'animal', 'floor', 'ghost, see-through', 'ground', 'kept', 'landmarks', 'landmarks, see-through', 'loose', 'marker, see-through', 'particles', 'player', 'props', 'structures', 'traces',
+    'animal', 'floor', 'ghost, see-through', 'ground', 'kept', 'landmarks', 'landmarks, see-through', 'loose', 'marker, see-through', 'particles', 'player', 'props', 'rain, see-through', 'structures', 'traces',
     'water, see-through',
   ]));
 });
@@ -237,6 +238,14 @@ test('far less of the picture is worked out for nothing', async ({ page }) => {
     };
   });
   await open(page);
+  const shades = (sim: Sim) => page.evaluate((state) => (window.pose(state, 0), window.both().shaded[1]!), plain(sim));
+  const wet = at(...WOOD, 120);
+  Object.assign(wet.state.weather, { now: 'rain', since: wet.state.tick - 900 });
+  const [dry, rain] = [await shades(at(...WOOD, 120)), await shades(wet)];
+  console.log(`rain: ${dry.toFixed(3)} times without it, ${rain.toFixed(3)} with it`);
+  // Thin streaks, and nothing that lies over the whole picture.
+  expect(rain).toBeGreaterThan(dry);
+  expect(rain).toBeLessThan(dry + 0.1);
   for (const [name, sim, most] of [['wood', at(...WOOD, 120), 0.8], ['raid', busy(...BEACH, 289), 0.9]] as const) {
     const { shaded: [first, last] } = await page.evaluate((state) => {
       window.pose(state, 0);

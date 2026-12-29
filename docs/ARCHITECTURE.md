@@ -39,7 +39,7 @@ bot ───────────────┘                            
   ground, and the shader looks a place up there. Only the player's own light is worked out per pixel.
 - **Sight** (`sees` in `systems/light.ts`): the one answer to whether the player sees somebody at a point: enough light, or near enough (`inSight`),
   and nothing in between (`inTheOpen`). Drawing, health bar, context button, the call to dodge, the marks and the outline that makes room
-  for a fight (`hardPressed`) all ask it, so none gives away what another hides. Animals need nothing but a position, and an angry boar makes room as well. Weather (#27) sets `sim.clearFor`, how far one sees in full daylight.
+  for a fight (`hardPressed`) all ask it, so none gives away what another hides. Animals need nothing but a position, and an angry boar makes room as well. Fog shortens `sim.clearFor`, how far one sees in full daylight, and nothing is in sight beyond it then, in whatever light.
   Only the picture softens the answer: `ActorView.show` bridges short gaps and fades, and `engine.shows(id)` says what it came to.
   Walls, gates and roofs take part through `sim.base.tall` and `sim.base.pinched`, which arrows ask too. `seesPlace` (`systems/structures.ts`) is
   the same question about a place where a tall piece may stand, which hides its own middle: any side of it will do.
@@ -71,8 +71,8 @@ bot ───────────────┘                            
     `tests/e2e/heard.spec.ts` plays the game and looks at what reaches the browser's audio, so a part that is no longer joined to the rest fails there.
     A bed must come from something that is seen, and nothing in one may be alive.
   - `LOUD` in `data/levels.ts` is how loud a sound is meant to be on a phone's speaker, `LEVELS` the factor that gets it there. After a change to a recipe `tests/e2e/listen.spec.ts` says which factor is right.
-  - **To hear it without playing** (preview builds): `__game.scape.weather = 'rain'` or `'fog'`, `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
-  - **For #27 (weather):** set `game.scape.weather` from the state before `Game.listen`. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. An area other than `island` and `test` counts as under ground, with its own music, bed and echo; put
+  - **To hear it without playing** (preview builds): `__game.setWeather('rain')` or `'fog'` (seen as well), `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
+  - `Game.listen` hands the weather and its strength from the state to `Scape`, so it is heard for as long as it is seen. Rain and fog take their share of the rest (`WEATHER`). **For #24 (caves):** nothing to do. An area other than `island` and `test` counts as under ground, with its own music, bed and echo; put
     `cave` and `growth` on its floor for the steps. **For #21 (raids):** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
 - **Volumes** (`platform/volumes.ts`, page in `ui/volumes.ts`) belong to the phone, not to the game: they are not in the save.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
@@ -119,6 +119,10 @@ bot ───────────────┘                            
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
   Hollows ask `hearFrom`; attention takes the place of the last loud one from the same list.
+- **Weather** (`systems/weather.ts`, numbers in `data/weather.ts`): `state.weather` has what there is now, the ticks at which it began and ends, what comes next once that is decided, and the number of the spell.
+  Each spell has dice of its own, by the seed and that number, so weather never shifts anything that `sim.rng` decides. `stepWeather` comes first in a step and goes by the clock, over as many spells as have passed: it is right after sleep, after
+  `skipTime` and after a load. `until: null` means that it stays, as in `peaceful` games and on the test map. Rules ask `raining`, `inTheRain`, `rainedOn` (chilled, too), `carries` (noise) and `sim.clearFor`; pictures and sounds ask `strength` and `comingUp`.
+  Whatever fills at a rate that depends on the weather must be brought up to date before it changes, as `fillCollectors` does. In preview builds `__game.setWeather(what, soon?)` sets it for good, or only announces it.
 - **Attention** (`systems/attention.ts`, every number in `data/attention.ts`): `state.attention` has the hidden value and the stage. `stepAttention` comes after the
   noises: `gainOf` says what an event adds, `fade` what time does, and `turnStage` decides the stage at dusk and dawn (`turnOf` counts these). Behaviour asks for
   `stage` and never for `value`. A new way to raise it is a case in `gainOf`, one to lower it (the decoy of #28, `ATTENTION.decoy`) a term in `fade`. The value may only be shown in the
@@ -206,6 +210,8 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - All world materials share one shader patch (`render/lighting.ts`): light radius, fog, darkness, cut-away around the player.
   `Cut` says how a material takes part: `scene` opens fully, for the player and for a Kept that is winding up; `ground` opens for the
   player only; `figure` only thins out; `none` is left alone.
+- `render/weather.ts` dims that light under clouds and haze, and has the rain: one draw call of thin streaks that the vertex shader moves by `uTime`, so they fall equally fast at any frame rate. They keep their places in the world, and at night they
+  show only where light falls. Drops on ground and water are part of those shaders (`SPLASHES`). `uClear` is the fog of the rules: beyond it everything has its colour, and what stands in front of the player there is left out, or it would be a pale shape before what is near.
 - `render/environment.ts` blends sun, sky and fog colours through the day. How far one sees at night is not there: it comes from the sim.
   `SteadySun` moves the drawn sun on only while the player walks.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.

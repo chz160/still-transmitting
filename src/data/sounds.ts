@@ -4,6 +4,7 @@ import type { MarkLook } from './cues.ts';
 import type { ItemId } from './items.ts';
 import type { NodeKind } from './nodes.ts';
 import type { StructureKind } from './structures.ts';
+import type { Weather } from './weather.ts';
 
 /** What things sound like and how loud. How each sound is made is in `audio/recipes.ts`. Times are seconds, distances metres. */
 
@@ -112,6 +113,5 @@ export const SWELL = { sea: [7.3, 11.9, 0.55], wind: [13.7, 21.1, 0.5] } as cons
 export const WINDY = { coast: 0.8, pinewood: 1, fen: 0.6, orchard: 0.75, ridge: 1.3 };
 export const TORCH_FIRE = 0.35;
 
-/** #27 sets the weather. How much each lets through of the rest, and which bed it brings. */
-export type Weather = 'clear' | 'rain' | 'fog';
+/** How much each weather lets through of the rest, and which bed it brings. */
 export const WEATHER: Record<Weather, { bed: Bed | null; rest: number }> = { clear: { bed: null, rest: 1 }, rain: { bed: 'rain', rest: 0.5 }, fog: { bed: 'fog', rest: 0.45 } };

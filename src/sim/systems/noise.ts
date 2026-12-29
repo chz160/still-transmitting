@@ -1,6 +1,7 @@
 import { NODES } from '../../data/nodes.ts';
 import { NOISE } from '../../data/noise.ts';
 import type { Sim } from '../sim.ts';
+import { carries } from './weather.ts';
 import type { Body, Noise, SimEvent } from '../types.ts';
 
 /**
@@ -10,10 +11,11 @@ import type { Body, Noise, SimEvent } from '../types.ts';
 export function stepNoise(sim: Sim): void {
   const p = sim.state.player;
   const noises: Noise[] = [];
-  if (p.noise > 0) noises.push({ kind: 'step', x: p.x, y: p.y, radius: p.noise, of: p.id });
+  const share = carries(sim);
+  if (p.noise > 0) noises.push({ kind: 'step', x: p.x, y: p.y, radius: p.noise * share, of: p.id });
   for (const e of sim.events) {
     const kind = kindOf(e);
-    if (kind && 'x' in e) noises.push({ kind, x: e.x, y: e.y, radius: NOISE[kind], of: e.type === 'keptHit' || e.type === 'animalHit' || e.type === 'animalStop' ? e.id : kind === 'wreck' || kind === 'collapse' ? 0 : p.id });
+    if (kind && 'x' in e) noises.push({ kind, x: e.x, y: e.y, radius: NOISE[kind] * share, of: e.type === 'keptHit' || e.type === 'animalHit' || e.type === 'animalStop' ? e.id : kind === 'wreck' || kind === 'collapse' ? 0 : p.id });
   }
   sim.state.noises = noises;
 }

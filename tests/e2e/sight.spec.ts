@@ -304,17 +304,18 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   fill: { type: 'fill' },
   crafted: { type: 'crafted', item: 'rope', n: 1 },
   burnedOut: { type: 'burnedOut', item: 'torch', next: null },
+  doused: { type: 'doused', item: 'torch', next: null },
   need: { type: 'need', need: 'thirst', level: 1 },
   region: { type: 'region', region: 'coast' },
   found: { type: 'found', place: 'wreck' },
   defeat: { type: 'defeat' },
   // The last, because it stops the game until the player gets up.
-  woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 } },
+  woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 }, sky: 'clear' },
 };
 /** These make no sound: a message, a page that opens, a miss, the name of a place, and a fall that the blow before it is heard for. */
 const SILENT: SimEvent['type'][] = ['refused', 'openBox', 'keptDown', 'dodged', 'region', 'found', 'woke'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);

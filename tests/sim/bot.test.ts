@@ -24,6 +24,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { removePiece } from '../../src/sim/systems/structures.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
+import { setWeather } from '../../src/sim/systems/weather.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
@@ -175,6 +176,21 @@ describe('each layer on its own', () => {
     p.needs.thirst = 40;
     m.perceive(sim);
     expect(remedy(m, 'thirst')).toBeNull();
+  });
+
+  it('goes to its fire sooner on a wet night than on a dry one', () => {
+    const warmth = (what: 'clear' | 'rain', style: StyleId = 'careful') => {
+      const sim = field(TIME.nightStarts + 20);
+      setWeather(sim, what);
+      raise(sim, 'campfire', FIELD.x + 6, FIELD.y);
+      const p = sim.state.player;
+      p.needs.warmth = 22;
+      letPlay(sim, [needs], 12, { style });
+      return p.needs.warmth;
+    };
+    expect(warmth('rain')).toBeGreaterThan(35);
+    expect(warmth('clear')).toBeLessThan(22);
+    expect(warmth('rain', 'careless')).toBeLessThan(warmth('clear'));
   });
 
   it('throws out what it can spare, and does not pick it up again', () => {

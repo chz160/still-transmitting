@@ -15,6 +15,7 @@ import { canHit } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
 import { hurtPlayer } from './player.ts';
 import { gapTo } from './structures.ts';
+import { carries } from './weather.ts';
 
 /**
  * Crabs, hares, deer and boars. They live in the state for the whole island, and only those near the player do anything. They need no routes:
@@ -173,8 +174,10 @@ export function notices(sim: Sim, an: Animal): boolean {
   const p = sim.state.player;
   const d = dist(an, p);
   const { wary, fights } = ANIMALS[an.kind];
+  // Whoever moves is heard farther off than somebody who stands still is seen. Rain covers that part, and nobody looks through fog.
+  const reach = Math.min(sim.clearFor, wary.still + (wary[paceOf(p.noise)] - wary.still) * carries(sim));
   const behind = Math.abs(angleDiff(Math.atan2(p.y - an.y, p.x - an.x), an.facing)) > AI.blind;
-  if (d > wary[paceOf(p.noise)] * (behind && !fights && an.mode === 'feed' ? AI.behind : 1)) return false;
+  if (d > reach * (behind && !fights && an.mode === 'feed' ? AI.behind : 1)) return false;
   return lineClear(sim, getArea(an.area), an, p, 'sight');
 }
 
@@ -231,7 +234,7 @@ function heed(sim: Sim, an: Animal, def: AnimalDef): void {
   const startled = noise !== null && noise.radius - dist(noise, an) > AI.startle;
   // A loud noise makes it look up at once.
   const looks = startled || (sim.state.tick + an.id) % Math.round(AI.look * TICK_RATE) === 0;
-  const kept = looks ? nearestKept(sim, an, def.stares) : null;
+  const kept = looks ? nearestKept(sim, an, Math.min(def.stares, sim.clearFor)) : null;
   if (kept && dist(kept, an) < def.fears) {
     if (fleeing) an.from = { x: kept.x, y: kept.y };
     else bolt(sim, an, kept, 'kept');

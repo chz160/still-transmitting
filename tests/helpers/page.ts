@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
+import type { Weather } from '../../src/data/weather.ts';
 import type { Engine } from '../../src/render/engine.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { Hud } from '../../src/ui/hud.ts';
 
 /** What preview builds put on the window. */
 export interface TestWindow {
-  __game: { sim: Sim; engine: Engine; hud: Hud; mode: string; play(): void; pause(): void; resume(): void };
+  __game: { sim: Sim; engine: Engine; hud: Hud; mode: string; play(): void; pause(): void; resume(): void; setWeather(what: Weather, soon?: boolean): void };
   __gl: GlTally;
   /** With `holdFrames`: runs the game's next frames at once, each `ms` after the last. */
   __frames(n: number, ms?: number): void;

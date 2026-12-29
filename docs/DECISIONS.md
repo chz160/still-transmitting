@@ -375,3 +375,15 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+- **Weather is one for the whole island, and the Fen's fog counts where the player is (#27).** Five skies that differ would each need an edge in the picture and a sound of its own. So the chance goes by where the player stands when the next spell
+  is decided, half a minute ahead. Whoever hears of fog and walks out of the Fen still gets it.
+- **Every spell is drawn on its own, by 60, 25 and 15 in 100.** The same twice in a row simply goes on, so rain can last longer than 240 s. Forbidding that would have moved the shares. A new game begins clear, so that nobody's first minutes are the hardest.
+- **The weather has its own dice**, by the seed and the number of the spell. It moves none of the others, so a seed keeps its animals and its visits.
+- **It is announced for 30 s**: enough to get back from most of what is around a camp, or to finish what one is at. The words come once, the sign beside the hour stays.
+- **Rain puts out nothing but the torch in the hand.** The rule says "held in the open". Fires and standing torches would be the end of every base in a wet night, and nothing that is built has a roof. The lantern is closed.
+- **A torch that the rain has put out is wet, not gone.** It keeps the time that it has left, and cannot be lit until it is out of the rain. Otherwise one tap would light it for 40 s more. All torches share this, because they are in the same hand and bag.
+- **Rain takes 40% from how far a noise carries and from what it adds to attention.** So masking helps against ears nearby and over the whole day. Blood counts in full: whoever is missing is missed in any weather. The player's own sounds are not quieter, and rain is as loud under a roof.
+- **Fog hides at the same distance in both directions**, and also what stands beside a fire. In the picture a figure stays a dark shape up to there, because one that can be seen must be noticed, while the ground fades from half that distance on.
+- **Tall things beyond the fog are left out, not painted grey.** The camera looks over them, and they stood as pale shapes before what was near.
+- **A collector shows its water** through a gap in the barrel, in four steps. While it is not full it is drawn with the damaged pieces, so it costs no draw call of its own beside them.
+- **The strip of the day gets shorter beside the sign of the weather on small screens.** Below 620 px there is no room for both and a message.

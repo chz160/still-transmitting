@@ -14,6 +14,7 @@ import { KEPT } from './data/enemies.ts';
 import { NODES } from './data/nodes.ts';
 import { Backup } from './platform/backup.ts';
 import { QUIET, type Part } from './data/sounds.ts';
+import type { Weather } from './data/weather.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
@@ -31,6 +32,7 @@ import { pickTarget, type Target } from './sim/systems/context.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
+import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
 import type { AreaId, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { G } from './sim/world/area.ts';
@@ -728,6 +730,8 @@ class Game {
     const playing = this.mode === 'playing';
     if (playing || setting) {
       const { under } = this.scape;
+      this.scape.weather = skyOver(this.sim);
+      this.scape.much = strength(this.sim);
       const lit = this.scape.step(this.sim, this.engine.cameraYaw, dt);
       if (this.scape.under !== under) this.sound.setUnder(this.scape.under);
       const mast = lit && playing && this.sim.area.places.find((p) => p.id === 'mast');
@@ -971,6 +975,7 @@ class Game {
           at('shoot', e.x, e.y);
           break;
         case 'burnedOut':
+        case 'doused':
           this.sound.play('fizzle');
           break;
         case 'used':
@@ -1007,4 +1012,4 @@ const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;
 const game = new Game(document.getElementById('app')!);
 void keepOffline(() => game.onNewVersion());
 
-if (__PREVIEW__) Object.assign(window, { __game: game, __audio: new Lab() });
+if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __audio: new Lab() });
