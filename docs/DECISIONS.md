@@ -123,7 +123,7 @@ Small choices made without asking. Newest last.
 - **On the island each region keeps its own lull and its own watchers** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
   45 to 80 quiet seconds, two in the Pale Orchard after 25. What they come for goes by attention. Whoever is left 45 m behind is forgotten.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
-- **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
+- **"Go in" at a cave mouth only says what is in the way** until that cave is there. The Tidewell is (#24), the others come with #25.
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
   whoever stands there simply walks out. The same goes for a Kept or an animal, also one that lies on the ground: it is gone after 3 seconds, a Kept after 20 at most. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
@@ -403,18 +403,33 @@ Small choices made without asking. Newest last.
 - **Guards go back to their posts.** Elsewhere a Hollow stays where its hunt ended. Here that could be in the narrow way out.
 - **Only one page explains the escape,** the one between the fall and the cell: that they are blind, how to walk quietly, and that the next defeat is the last. After that the button says what it does.
 - **The way out is lit from outside,** and the light also lies on the floor, because from two of the four sides the camera looks at the back of the wall that the opening is in.
-- **A pack that was left behind keeps the Tidewell open** until it has been fetched. Otherwise the tide keeps it shut until #24.
+- **A pack that was left behind keeps its cave open** until it has been fetched, whatever bars it. For the Tidewell that no longer matters: since #24 it is always open.
 - **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
 - **A raid ends when it takes the player,** and attention is 30 afterwards. They came for the survivor and have one. If it went on without them, the base would lose five or so pieces that nobody could defend; if it left without a trace, falling
   would be the best way to save a base. So the base gets what a night leaves that the player slept through or spent elsewhere: tracks, flags, at most two blows and perhaps a robbed box, on top of what the raid had done already. It is the same code (`unseen.ts`).
 - **The half day counts as time far from the base for attention** (−28), without the 8 points off for sleep: nobody has rested. With the raid's own 30 that means about two calm nights after a defeat.
-- **Nothing that happens in a cave raises attention on the island.** Rock is above it, the Hollows in there belong to no group outside, and the only door is one that a captive has to break. #24 can change that for a cave
-  with another way in, in `stepAttention`.
-- **A raid that finds nobody costs nobody anything:** it is over for the night, attention stays as it is, and the base has the signs of an unseen night. A cave is a way out of a raid, but not a way to be rid of it, and it does not save the base from those signs.
+- **Nothing that happens in a cave raises attention on the island.** Rock is above it, the Hollows in there belong to no group outside, and the only door is one that a captive has to break. That stays so for
+  those who walk in (#24): the noise in there already has its price, because the Hollows hunt by it.
+- **A raid that finds nobody because the player lies in the cell** is over for the night, attention stays as it is, and the base has the signs of an unseen night.
+- **Slipping into a cave does not end a raid (#24).** Since everybody can walk into the Tidewell at any time, "it finds nobody and is over" would have made its mouth the cheapest defence in the game: two steps in, two steps out. So those who are still standing wait.
+  They are there again 20 s after the player comes out, with glow and hum from the first moment, so it is no trap either: one can hide, close wounds, and choose when to come out. The quiet minute does not hold these back, or most nights would be over before they came.
+  Whoever waits in there until dawn has given up the base for that night, which gets what an unseen night leaves. What was put down stays down, so breaking off a fight costs nothing that was won.
+- **The quiet minute is not for whoever goes in and out (#24).** A captive always gets it; others when the last ended half a day ago or longer (`QUIET_AGAIN`, 240 s). Otherwise two presses of the button a minute would keep everybody away for good. Not even the timer of the next
+  visit starts again without it.
+- **Visitors who are due in the quiet minute come at its end, unless that is at or after dawn.** Then the night that they belonged to is over.
 - **A quiet minute after coming out of a cave** (`QUIET_OUT`): 60 s in which nobody new comes, day or night. In one game that was tried, one of the Kept stood there 13 s after the first step out, at night, with the next defeat
-  the last. Whoever is due comes at the end of the minute and is not cancelled, so a cave gives time and not a free night. A new game has a quiet time for the same reason. It holds for every way out, because one rule is easier to keep than two.
+  the last. Whoever is due comes at the end of the minute and is not cancelled, so a cave gives time and not a free night. A new game has a quiet time for the same reason.
+- **Rooms are parts of the map with a name, not a distance (#24).** A room opens as a whole when somebody stands in it or in its doorway, so nothing in it can be missed by where one stood. A light in a black room stays unseen: otherwise its glow would show through the rock.
+- **The floor of a doorway is pale and worn.** In the first pictures nobody could have told a way on from rock, because the next room is black. It is the same in every cave.
+- **An open room keeps 40% of its little light, and that light is stronger than in #22.** At first it was 20% of half as much, and on the pictures one could not see where to walk with bare eyes. Whether it is right in daylight is a question for a phone.
+- **The lantern counts as key gear** and cannot be lost, although it opens nothing. It lies in only one place in the world, and rule 8 is easier to trust without an exception.
+- **The lantern needs no button.** Whoever has it has its light, in the off hand beside whatever is in the other. The Kept that shy away from a torch shy away from it too.
+- **The Hollows in a cave do not come back by themselves.** Whoever clears it has cleared it, until somebody is brought in again. A captive has four of them, as somebody who walks in does; only two are near their way.
+- **Machete and lantern lie on the floor like anything else** and go into the bag in walking past. A chest would be one more thing to explain.
+- **The three clues of the Tidewell stand where the way leads past them anyway**, one in the hall, one in the store beside the machete and one in the drowned room beside the lantern. None is behind the boulder.
 - **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
 - **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
+- **Whoever was in the Tidewell when it was redrawn (version 8 of the save)** finds everything where it was: the old rooms have kept their places, and only the numbers of the tiles are moved. A captive who is breaking the door goes on with the next stroke.
 - **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.
 
 ## Addresses

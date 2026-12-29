@@ -63,6 +63,8 @@ export const CARRY: Partial<Record<ItemId, number>> = {
 
 /** What goes first when the bag is full. */
 export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
+/** What is of no more use to somebody who has found the better one. A bag has few places. */
+export const OUTDONE: Partial<Record<ItemId, ItemId>> = { spear: 'machete', torch: 'lantern' };
 
 export const BOT = {
   /** Seconds between two looks around. */

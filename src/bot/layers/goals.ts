@@ -8,7 +8,7 @@ import { missing, repairNeeds } from '../../sim/systems/build.ts';
 import { waterIn } from '../../sim/systems/structures.ts';
 import type { Structure } from '../../sim/types.ts';
 import { campSite, middle, roomy } from '../places.ts';
-import { goNear, obtain, workAt, workOn } from '../work.ts';
+import { goNear, obtain, workAt, workOn, outdone } from '../work.ts';
 import { regionAt } from '../../sim/world/area.ts';
 import { explore } from './explore.ts';
 import { findFood, foodCarried } from './needs.ts';
@@ -23,7 +23,7 @@ export interface Goal {
   step(m: Mind): Act | null;
 }
 
-const own = (item: ItemId, n = 1): Goal => ({ name: item, step: (m) => obtain(m, item, n, ITEMS[item].name.toLowerCase()) });
+const own = (item: ItemId, n = 1): Goal => ({ name: item, step: (m) => (outdone(m, item) ? null : obtain(m, item, n, ITEMS[item].name.toLowerCase())) });
 
 /** Lays in supplies up to one number as soon as there are fewer than another. */
 function stock(name: ItemId, low: (m: Mind) => number, high: (m: Mind) => number, have: (m: Mind) => number, get: (m: Mind, n: number) => Act | null): Goal {

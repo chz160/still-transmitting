@@ -10,7 +10,7 @@ Milestone 2 (Survive) is built, and its playtest (#45) comes next.
 ## What works
 Milestone 2 is complete: one can live on the island, day and night. The automated player (#16) was its last part.
 
-- The island of the game (#23): five regions, 16 landmarks, four barred cave mouths, five landing points, and a map page in the bag that fills in
+- The island of the game (#23): five regions, 16 landmarks, four cave mouths, of which one is open, five landing points, and a map page in the bag that fills in
   as one walks. The small test island is only for tests now (`?map=test` in preview builds).
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
@@ -44,8 +44,11 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
   game is as before, and the copy is renewed on a pause once there is one again.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
-  to the light. That is the first place under the ground; "Under the ground" in `docs/ARCHITECTURE.md` says how to draw more. The second defeat is final and shows the page as before, until the legacy (#29).
+  to the light. The second defeat is final and shows the page as before, until the legacy (#29).
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
+- The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
+  without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
+  Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw the next cave (#25).
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -107,7 +110,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids (#21) build on both.
-The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (#29) go on from it.
+The Tidewell is complete (#22, #24). The other caves (#25), the notes and the journal (#32) and the legacy (#29) go on from it.
 The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
 ## Known limits
@@ -127,6 +130,8 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 ## To ask at the next playtest
 - Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
+- Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?
+- Did you ever hide in the cave from a raid? They are back 20 s after you come out: fair, or a trap?
 - The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?
 - Is half a day the right price? Did you mind coming back to a camp whose fire had gone out?
 - If a raid got you: what did you find at the base afterwards, and was that fair? Out of the cave, often at night: was there time to get your bearings before somebody came?

@@ -1,0 +1,321 @@
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { CAVE_GROUND, CAVES } from '../../src/data/caves.ts';
+import { CLUES, type ClueId } from '../../src/data/clues.ts';
+import { ROOM_OPENS } from '../../src/data/light.ts';
+import type { Saved } from '../../src/sim/save.ts';
+import type { GameState } from '../../src/sim/types.ts';
+import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+
+/** The Tidewell for somebody who walks in: the way in and out, rooms that come out of the black, and what is found there. Being taken there is in capture.spec.ts. */
+
+declare const window: Window & TestWindow;
+test.use(ON_ISLAND);
+test.setTimeout(180_000);
+
+const SAVE = 'still-transmitting/save';
+const frames = (page: Page, n: number, ms?: number) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const action = (page: Page) => page.locator('[data-b="action"]');
+const { rows } = CAVES.tidewell!;
+/** Where a letter of the plan is in the game. */
+const at = (letter: string): [number, number] => {
+  const y = rows.findIndex((r) => r.includes(letter));
+  return [rows[y]!.indexOf(letter) + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5];
+};
+/** The middle doorway between the way in and the hall, and a place in front of it. */
+const DOOR: [number, number] = [rows[16]!.indexOf(':::') + CAVE_GROUND.margin + 1.5, 16 + CAVE_GROUND.margin + 0.5];
+
+const put = (page: Page, [x, y]: readonly [number, number]) => page.evaluate(([x, y]) => void Object.assign(window.__game.sim.state.player, { x, y, prevX: x, prevY: y }), [x, y] as const);
+const where = (page: Page) => page.evaluate(() => {
+  const { area, x, y } = window.__game.sim.state.player;
+  return { area, x, y };
+});
+
+/** A finger has to be lifted by whoever put it down. */
+const fingers = new WeakMap<Page, CDPSession>();
+async function thumb(page: Page, down: boolean): Promise<void> {
+  const box = (await action(page).boundingBox())!;
+  const cdp = fingers.get(page) ?? (await page.context().newCDPSession(page));
+  fingers.set(page, cdp);
+  await cdp.send('Input.dispatchTouchEvent', down ? { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] } : { type: 'touchEnd', touchPoints: [] });
+}
+
+/** A game with the player in front of the mouth, on a morning on which nobody is about. */
+async function start(page: Page, draw = false): Promise<void> {
+  await countGl(page, draw);
+  await holdFrames(page);
+  await page.goto('/');
+  await button(page, 'Play').tap();
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { mouth } = sim.area.places.find((p) => p.id === 'tidewell')!;
+    Object.assign(sim.state, { kept: [], animals: [], visits: null });
+    Object.assign(sim.state.player, { x: mouth!.x, y: mouth!.y + 1, prevX: mouth!.x, prevY: mouth!.y + 1, pack: [{ item: 'spear', n: 1 }], weapon: 'spear' });
+  });
+  await frames(page, 3);
+}
+/** The same inside. */
+async function enter(page: Page, draw = false): Promise<void> {
+  await start(page, draw);
+  await expect(action(page)).toHaveAttribute('aria-label', 'Go in');
+  await thumb(page, true);
+  await frames(page, 3);
+  await thumb(page, false);
+  await frames(page, 3);
+  expect((await where(page)).area).toBe('tidewell');
+}
+
+/** Holds the button until the player is in another place, and says which copies there are at that very moment. With `close`, the page goes away in it. */
+async function pass(page: Page, close: boolean): Promise<{ area: string; copies: string[]; state: string }> {
+  await thumb(page, true);
+  return page.evaluate(([name, close]) => {
+    const { sim } = window.__game;
+    const from = sim.state.player.area;
+    for (let i = 0; i < 40 && sim.state.player.area === from; i++) window.__frames(1);
+    if (close) window.dispatchEvent(new Event('pagehide'));
+    return { area: sim.state.player.area, copies: [0, 1].map((i) => localStorage.getItem(`${name}/${i}`) ?? ''), state: JSON.stringify(sim.state) };
+  }, [SAVE, close] as const);
+}
+/** Where the player is in the newest copy that the game keeps by itself, without any help from the page going away. */
+async function kept(page: Page): Promise<string | undefined> {
+  const both = await page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((done, fail) => {
+      const r = indexedDB.open(name, 1);
+      r.onsuccess = () => done(r.result);
+      r.onerror = () => fail(r.error);
+    });
+    const store = db.transaction('saves').objectStore('saves');
+    const all = await Promise.all([0, 1].map((i) => new Promise<unknown>((done) => (store.get(i).onsuccess = (e) => done((e.target as IDBRequest).result)))));
+    db.close();
+    return all as (Saved | undefined)[];
+  }, SAVE.replace('/save', ''));
+  const last = both.filter((c) => c !== undefined).sort((a, b) => b.n - a.n)[0];
+  return last && (JSON.parse(last.text) as GameState).player.area;
+}
+
+test('one walks in and out with the large button, and either way the game saves itself', async ({ page }) => {
+  await start(page);
+  for (let i = 0; i < 2; i++) {
+    for (const [label, area, name] of [['Go in', 'tidewell', 'The Tidewell'], ['Go out', 'island', 'Wreck Coast']] as const) {
+      await expect(action(page)).toHaveAttribute('aria-label', label);
+      expect((await pass(page, false)).area).toBe(area);
+      await thumb(page, false);
+      await expect(page.locator('.banner')).toContainText(name);
+      await expect.poll(() => kept(page)).toBe(area);
+      await frames(page, 3);
+      // Still at the way through, but only another press goes back.
+      expect((await where(page)).area).toBe(area);
+    }
+  }
+});
+
+for (const [what, area] of [['going in', 'tidewell'], ['coming out', 'island']] as const) {
+  test(`when the page is closed in the very moment of ${what}, the game goes on from there`, async ({ page }) => {
+    await (area === 'tidewell' ? start(page) : enter(page));
+    const done = await pass(page, true);
+    expect(done.area).toBe(area);
+    // In the same breath. Whatever comes later may never come.
+    expect(done.copies.join()).toContain(done.state);
+    const was = await where(page);
+    await thumb(page, false);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+    await button(page, 'Continue').tap();
+    await frames(page, 3);
+    expect(await where(page)).toEqual(was);
+    // And the way back is still there.
+    await expect(action(page)).toHaveAttribute('aria-label', area === 'tidewell' ? 'Go out' : 'Go in');
+    expect((await pass(page, false)).area).not.toBe(area);
+  });
+}
+
+/** How bright the picture is around places on the floor, from 0 to 255 in the brightest channel. */
+const bright = (page: Page, spots: readonly (readonly [number, number])[], dt = 0) => page.evaluate(([spots, dt]) => {
+  const { engine } = window.__game;
+  engine.render(1, dt, null);
+  const gl = engine.renderer.getContext();
+  const n = 5;
+  const px = new Uint8Array(n * n * 4);
+  const { width, height } = engine.renderer.domElement;
+  const box = engine.renderer.domElement.getBoundingClientRect();
+  return spots.map(([x, y]) => {
+    const s = engine.onScreen(x, y, 0);
+    gl.readPixels(Math.round((s.x / box.width) * width) - 2, height - Math.round((s.y / box.height) * height) - 2, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0) / (n * n * 3);
+  });
+}, [spots, dt] as const);
+
+test('a room is black until somebody stands in its door, whatever burns in it, then it comes without a jump and stays', async ({ page }) => {
+  await enter(page, true);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.mode = 'held';
+    // Two things that would show from afar: one of the Hollow that glows, and what can be picked up.
+    g.engine.settings.quality = 1;
+    g.engine.applyQuality();
+  });
+  const [lx, ly] = [rows[14]!.indexOf('L') + CAVE_GROUND.margin + 0.5, 14 + CAVE_GROUND.margin + 0.5];
+  // Beside the lamp that burns at the near end of the hall, and further in.
+  const hall = [[lx, ly - 1.2], [lx + 1.5, ly - 2]] as const;
+  // One step short of the doorway.
+  await put(page, [DOOR[0], DOOR[1] + 1.2]);
+  await page.evaluate(() => window.__game.sim.step({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] }));
+  for (let i = 0; i < 12; i++) await bright(page, hall, 0.5);
+  const before = await bright(page, hall);
+  for (const b of before) expect(b).toBeLessThan(6);
+  // Into the doorway. The camera stays, so that nothing but the light can change these places.
+  await page.evaluate(([x, y]) => {
+    const { sim } = window.__game;
+    const p = sim.state.player;
+    const from = { x: p.x, y: p.y };
+    Object.assign(p, { x, y });
+    sim.step({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
+    Object.assign(p, { ...from, prevX: from.x, prevY: from.y });
+  }, DOOR);
+  const film = [before];
+  for (let i = 0; i < Math.ceil(ROOM_OPENS / 0.033) + 3; i++) film.push(await bright(page, hall, 0.033));
+  hall.forEach((_, k) => {
+    const curve = film.map((f) => f[k]!);
+    const rise = curve.at(-1)! - curve[0]!;
+    console.log(`place ${k}: ${curve.map((v) => v.toFixed(0)).join(' ')}`);
+    expect(rise).toBeGreaterThan(12);
+    curve.slice(1).forEach((v, i) => {
+      expect(v - curve[i]!, `frame ${i}`).toBeLessThan(rise * 0.25);
+      expect(v - curve[i]!, `frame ${i}`).toBeGreaterThan(-1.5);
+    });
+  });
+  // Another day, another page: it is open at once.
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.reload();
+  await button(page, 'Continue').tap();
+  await frames(page, 2);
+  await page.evaluate(() => {
+    window.__game.engine.settings.quality = 1;
+    window.__game.engine.applyQuality();
+  });
+  for (let i = 0; i < 4; i++) await bright(page, hall, 0.5);
+  (await bright(page, hall)).forEach((v, k) => expect(Math.abs(v - film.at(-1)![k]!)).toBeLessThan(4));
+});
+
+test('every clue is under the large button, says one sentence, and is found for good', async ({ page }) => {
+  await enter(page);
+  const { clues } = CAVES.tidewell!;
+  for (const [letter, id] of Object.entries(clues) as [string, ClueId][]) {
+    const [x, y] = at(letter);
+    // From whichever side there is floor.
+    const side = await page.evaluate(([x, y]) => {
+      const { area } = window.__game.sim;
+      return ([[0, 1], [0, -1], [1, 0], [-1, 0]] as const).find(([dx, dy]) => {
+        const t = Math.floor(y + dy) * area.w + Math.floor(x + dx);
+        return area.cave!.rooms[t] && !area.solid[t] && area.nodeAt[t]! < 0;
+      })!;
+    }, [x, y] as const);
+    await put(page, [x + side[0], y + side[1]]);
+    await frames(page, 3);
+    await expect(action(page), id).toHaveAttribute('aria-label', 'Look');
+    await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
+    await thumb(page, true);
+    // Read at once: a message goes by the real clock, and may be gone when a slow machine asks for it.
+    const says = await page.evaluate(() => {
+      window.__frames(3);
+      return [...document.querySelectorAll('.toast')].map((t) => t.textContent);
+    });
+    await thumb(page, false);
+    expect(says).toEqual([CLUES[id].about]);
+    expect(await page.evaluate(() => window.__game.sim.state.known.clues.at(-1))).toBe(id);
+    await frames(page, 3);
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.reload();
+  await button(page, 'Continue').tap();
+  await frames(page, 2);
+  expect(await page.evaluate(() => window.__game.sim.state.known.clues)).toEqual(Object.values(clues));
+});
+
+test('one of the Hollow in a black room is not in the picture and has a mark, and in an open one it is the other way round', async ({ page }) => {
+  await enter(page);
+  const seen = await page.evaluate(([hx, hy]) => {
+    const g = window.__game;
+    const { sim, engine } = g;
+    g.mode = 'held';
+    const model = { id: 9001, type: 'hollow', area: 'tidewell', x: hx, y: hy, prevX: hx, prevY: hy, vx: 0, vy: 0, facing: 0, hp: 40, mode: 'idle', t: 0, slot: 0, hurtT: 0, sees: 0 };
+    const tell = () => {
+      document.querySelectorAll('.cues i').forEach((e) => e.remove());
+      engine.render(1, 0.5, null);
+      engine.render(1, 0.5, null);
+      // It is heard: the page decides by whether it can be seen whether there is a mark as well.
+      (g as unknown as { react(events: object[]): void }).react([{ type: 'keptCharge', id: 9001, x: hx, y: hy }]);
+      return { shown: engine.shows(9001), marks: document.querySelectorAll('.cues i').length };
+    };
+    sim.state.kept = [model as never];
+    const black = tell();
+    sim.state.caves.tidewell!.rooms = 0xffff;
+    return { black, open: tell(), dist: engine.bearing(hx, hy).dist };
+  }, [DOOR[0], DOOR[1] - 1.5] as const);
+  expect(seen).toMatchObject({ black: { shown: false, marks: 1 }, open: { marks: 0 } });
+});
+
+test('the lantern shows more than a torch, a torch more than bare eyes, and it hangs from the other hand', async ({ page }) => {
+  await enter(page, true);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.mode = 'held';
+    g.engine.settings.quality = 1;
+    g.engine.applyQuality();
+    g.sim.state.caves.tidewell!.rooms = 0xffff;
+  });
+  // In the hall, away from its lamps. One place is near enough for a torch, the other only for the lantern.
+  await put(page, [CAVE_GROUND.margin + 6.5, CAVE_GROUND.margin + 7.5]);
+  const places = [4.5, 7.2].map((d) => [CAVE_GROUND.margin + 6.5 + d * 0.89, CAVE_GROUND.margin + 7.5 - d * 0.45] as const);
+  const light = async (pack: object[], weapon: string) => {
+    const things = await page.evaluate(([pack, weapon]) => {
+      const { sim, engine } = window.__game;
+      Object.assign(sim.state.player, { pack, weapon });
+      for (let i = 0; i < 6; i++) engine.render(1, 0.5, null);
+      let n = 0;
+      (engine as unknown as { player: { group: { traverseVisible(f: () => void): void } } }).player.group.traverseVisible(() => void n++);
+      return n;
+    }, [pack, weapon] as const);
+    const [near, far] = (await bright(page, places)) as [number, number];
+    return { near, far, things };
+  };
+  const spear = { item: 'spear', n: 1 };
+  const bare = await light([spear], 'spear');
+  const torch = await light([spear, { item: 'torch', n: 1, wear: 300 }], 'torch');
+  const lantern = await light([spear, { item: 'lantern', n: 1 }], 'spear');
+  console.log(`4.5 m and 7.2 m away: ${[bare, torch, lantern].map((l) => `${l.near.toFixed(0)} ${l.far.toFixed(0)}`).join(', ')}`);
+  expect(torch.near).toBeGreaterThan(bare.near * 1.5);
+  expect(lantern.near).toBeGreaterThan(bare.near * 1.5);
+  expect(torch.far).toBeLessThan(bare.far * 1.3);
+  expect(lantern.far).toBeGreaterThan(bare.far * 1.5);
+  // The spear is still in the hand, and there is one thing more.
+  expect(lantern.things).toBeGreaterThan(bare.things);
+});
+
+test('nothing of the island is drawn in there', async ({ page }) => {
+  await enter(page);
+  const drawn = () => page.evaluate(() => {
+    const g = window.__game;
+    g.mode = 'held';
+    for (let i = 0; i < 80; i++) g.engine.render(1, 0.1, null);
+    window.__gl.calls = window.__gl.triangles = 0;
+    g.engine.render(1, 0, null);
+    return { calls: window.__gl.calls, triangles: window.__gl.triangles };
+  });
+  const alone = await drawn();
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { x, y } = sim.state.player;
+    // Right where the player is, were it not for the rock in between.
+    sim.state.structures = Array.from({ length: 30 }, (_, i) => ({ id: 3000 + i, kind: 'stoneWall' as const, area: 'island' as const, x: Math.floor(x) - 3 + (i % 6), y: Math.floor(y) - 3 + Math.floor(i / 6), rot: 0 as const, put: {}, done: true, hp: 60, solid: true }));
+    sim.state.drops.push({ id: 4000, area: 'island', x, y, item: 'wood', n: 1, delay: 0 });
+    sim.base.refresh();
+  });
+  expect(await drawn()).toEqual(alone);
+  const { chunks, landmarks } = await page.evaluate(() => {
+    const e = window.__game.engine as unknown as { terrain: { group: { children: { geometry: { boundingSphere: { center: { x: number; z: number } } } }[] } }; landmarks: { group: { children: { visible: boolean }[] } } };
+    return { chunks: e.terrain.group.children.length, landmarks: e.landmarks.group.children.filter((c) => c.visible).length };
+  });
+  expect(chunks).toBeGreaterThan(0);
+  expect(landmarks).toBe(0);
+});
