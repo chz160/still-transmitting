@@ -51,7 +51,7 @@ export const WARMTH = {
   /** Points per second toward that warmth. */
   cooling: 1.2,
   /** The same in that water, and what it takes from health besides, once there is no warmth left. */
-  chilling: 3,
+  chilling: 5,
   freezing: 2.5,
   warming: 5,
 };

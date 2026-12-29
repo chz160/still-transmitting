@@ -66,6 +66,8 @@ export const CARRY: Partial<Record<ItemId, number>> = {
 
 /** What goes first when the bag is full. */
 export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
+/** What stays in the box at home when places in the bag are short: it has a use only much later, or there is better. */
+export const HOARD: readonly ItemId[] = ['modulator', 'filterMask', 'ration', 'driedMeat'];
 /** What is of no more use to somebody who has found the better one. A bag has few places. */
 export const OUTDONE: Partial<Record<ItemId, ItemId>> = { spear: 'machete', torch: 'lantern', stonePick: 'steelPick' };
 
@@ -171,6 +173,8 @@ export const BOT = {
   ring: 6,
   /** Sees to a piece that needs it if it comes this near to it. */
   onTheWay: 14,
+  /** Free places in the bag that it wants to have when it leaves its camp. */
+  spareStacks: 3,
   /** Mends what has less than this part of its health, and then all of it. */
   mendBelow: 0.6,
   /** Wood that it brings to the fire before the night, and how long before dusk it sees to that. */

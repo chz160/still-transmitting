@@ -130,6 +130,10 @@ export class Mind {
   have(item: ItemId): number {
     return count(this.view.me.pack, item);
   }
+  /** Whether it has this with it or in a box. */
+  owns(item: ItemId): boolean {
+    return this.have(item) > 0 || this.memory.pieces().some((s) => s.box?.some((o) => o.item === item));
+  }
   need(item: ItemId): void {
     this.needed.set(item, this.view.tick);
   }

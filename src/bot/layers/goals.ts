@@ -197,7 +197,7 @@ const cave = (id: CaveId): Goal => ({
     const { view: v, memory, style } = m;
     const { needs, hp, pack } = v.me;
     const { gear } = CAVE_AIMS[id];
-    if (style.cavesFrom === null || v.day < style.cavesFrom || v.time > BOT.setsOut || (gear.length ? gear.every((item) => m.have(item)) : m.through.has(id)) || memory.avoided(id)) return null;
+    if (style.cavesFrom === null || v.day < style.cavesFrom || v.time > BOT.setsOut || (gear.length ? gear.every((item) => m.owns(item)) : m.through.has(id)) || memory.avoided(id)) return null;
     if (hp < BOT.fit || Math.min(needs.thirst, needs.hunger, needs.warmth) < BOT.fed) return null;
     const { cave: barrier, name, region } = PLACES[id];
     if (barrier && barrier !== 'open' && !keyTo(pack, barrier)) return null;
