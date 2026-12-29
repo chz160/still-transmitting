@@ -78,6 +78,8 @@ export const TARGET = {
   steady: 0.12,
   /** During a raid the button waits for a damaged piece that the player looks at and that is this many metres out of reach, rather than turn to a tree beside them. */
   rescue: 1,
+  /** Nobody is asked to cook while someone who fights them is in sight and this near, in metres. */
+  fight: 8,
 };
 
 /** The landmarks and cave mouths, in metres. */

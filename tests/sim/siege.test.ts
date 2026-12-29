@@ -1103,4 +1103,26 @@ describe('the button for somebody who runs to a damaged wall', () => {
     });
     expect(verbs).toEqual([['repair', 'store'], ['store', 'store']]);
   });
+
+  it('does not offer to cook at the fire beside them before the wall has been seen to', () => {
+    const verbs = [true, false].map((raid) => {
+      const { sim, p, wall, tree, face } = besidePine(raid);
+      // The pine is felled, and they have something for the pot.
+      sim.nodeChange('test', tree.tile).back = 1e9;
+      sim.paths.changed('test');
+      const fire = raise(sim, 'campfire', wall.x - 1, wall.y + 1);
+      fire.burns = sim.state.tick + 30 * (FIRE.low + 60);
+      sim.base.refresh();
+      p.pack.push({ item: 'rawMeat', n: 2 });
+      p.x += 0.5;
+      p.y -= 0.1;
+      face(middleOf(wall));
+      wall.hp = STRUCTURES.wall.hp;
+      const whole = verb(sim);
+      wall.hp = 20;
+      p.x -= 0.2;
+      return [whole, verb(sim)];
+    });
+    expect(verbs).toEqual([['cook', null], ['cook', 'cook']]);
+  });
 });

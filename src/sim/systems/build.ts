@@ -1,10 +1,13 @@
 import type { ItemId } from '../../data/items.ts';
 import { BOX, BUILD, COLLECTOR, FIRE, POLE, RACK, SNARE, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
+import { RECIPES } from '../../data/recipes.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { add, fits, has, stow, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { Obstacle, Stack, Structure, Turn, WorkVerb } from '../types.ts';
+import type { Obstacle, Player, Stack, Structure, Turn, WorkVerb } from '../types.ts';
+import { cookFirst } from './crafting.ts';
 import { spill } from './drops.ts';
+import { inFight } from './foes.ts';
 import { armed, burning, canPlace, contents, dryOn, gapTo, middleOf, pieceById, removePiece, settlePiece, waterIn } from './structures.ts';
 import { sleep, sleepProblem } from './sleep.ts';
 import { closeBox } from './theft.ts';
@@ -56,14 +59,16 @@ export function repairNeeds(s: Structure): { item: ItemId; n: number }[] {
 }
 
 const seconds = (n: number) => Math.round(n * TICK_RATE);
-const fuelLeft = (sim: Sim, s: Structure) => Math.max(0, (s.burns ?? 0) - sim.state.tick);
+/** How long a fire still burns, in ticks. */
+export const fuelLeft = (sim: Sim, s: Structure) => Math.max(0, (s.burns ?? 0) - sim.state.tick);
 
 /** Whether the player has what it takes to put some health back into a piece. */
 export const canMend = (sim: Sim, s: Structure): boolean => s.done && s.hp < STRUCTURES[s.kind].hp && has(sim.state.player.pack, patchWith(s));
 
 /** What the button can do at a piece. `item` is what goes in or comes out. */
 export interface Job {
-  verb: WorkVerb;
+  /** Cooking is no work at the piece itself: the button only opens the page for it. */
+  verb: WorkVerb | 'cook';
   item?: ItemId;
   obstacle?: Obstacle;
   /** Can wait until there is nothing else to do nearby. */
@@ -99,17 +104,30 @@ function jobs(sim: Sim, s: Structure): Job[] {
     if (why) out.push({ verb: 'sleep', obstacle: why });
     else out.unshift({ verb: 'sleep' });
   }
-  if (s.kind === 'campfire' && left > seconds(FIRE.low) && left <= seconds(FIRE.burns * (FIRE.holds - 1)) && has(pack, FIRE.fuel)) put('feed', FIRE.fuel, { idle: true });
+  if (s.kind === 'campfire' && left > 0 && !inFight(sim)) {
+    const first = cookFirst(sim);
+    if (first === 'full') out.push({ verb: 'cook', obstacle: 'bagFull', idle: true });
+    else if (first) out.push({ verb: 'cook', item: RECIPES[first].makes, idle: true });
+  }
+  if (s.kind === 'campfire' && left > seconds(FIRE.low) && !fuelProblem(sim, s)) put('feed', FIRE.fuel, { idle: true });
   return out;
+}
+
+/** Why no wood can go into a campfire now, or null. */
+export function fuelProblem(sim: Sim, s: Structure): 'enough' | 'noMaterial' | null {
+  return fuelLeft(sim, s) > seconds(FIRE.burns * (FIRE.holds - 1)) ? 'enough' : has(sim.state.player.pack, FIRE.fuel) ? null : 'noMaterial';
 }
 
 /**
  * The one thing that the button offers at a piece, or null. What cannot be done is offered only if there is nothing else, to say why. Opening a box
- * takes a press of its own, so for one that is `spent` on something else a damaged box is there to be repaired.
+ * takes a press of its own, so for one that is spent on something else a damaged box is there to be repaired. `pressed` is what the thumb went down for,
+ * if it is still there. One that adds wood goes on with that, and only the next press is for cooking.
  */
-export function jobAt(sim: Sim, s: Structure, spent = false): Job | null {
-  const all = jobs(sim, s).filter((j) => !spent || j.verb !== 'store');
-  return all.find((j) => !j.obstacle) ?? all[0] ?? null;
+export function jobAt(sim: Sim, s: Structure, pressed: Player['pressed'] = null): Job | null {
+  const own = pressed?.id === s.id ? pressed.verb : null;
+  const all = jobs(sim, s).filter((j) => !pressed || j.verb !== 'store' || own === 'store');
+  const can = all.filter((j) => !j.obstacle);
+  return (own === 'feed' && can.find((j) => j.verb === 'feed')) || (can[0] ?? all[0] ?? null);
 }
 
 /** Carries out what the button began. Nothing happens if it is not possible any more. */
@@ -240,6 +258,11 @@ export function dismantle(sim: Sim, id: number): boolean {
 /** One bit of repair at a piece that is near enough, as the button does it. */
 export function mend(sim: Sim, id: number): void {
   if (within(sim, pieceById(sim, id), BUILD.placeReach)) work(sim, id, 'repair');
+}
+
+/** One piece of wood for a fire that is near enough, as the button does it. */
+export function stoke(sim: Sim, id: number): void {
+  if (within(sim, pieceById(sim, id), BUILD.placeReach)) work(sim, id, 'feed');
 }
 
 /** Moves up to n from one place of the bag into a box, or from the box into the bag. What does not fit stays where it was. */

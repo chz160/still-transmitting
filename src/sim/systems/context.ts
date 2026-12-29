@@ -29,7 +29,7 @@ interface Common {
 export type Target = Common &
   (
     | { verb: 'attack'; foe: Foe } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill'; tile: number }
-    | { verb: WorkVerb; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
+    | { verb: WorkVerb | 'cook'; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
     | { verb: 'recover'; lost: LostPack }
   );
 
@@ -39,19 +39,19 @@ export type Target = Common &
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
  * press is for the next one. `finish` is a Kept that is down but alive: it comes after all loose items. Water comes after everything that can be
  * used up, because it never is: before the reeds beside it, a held thumb would never get to them. Things that cannot be done come last. `tend`
- * is what can wait, such as more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
+ * is what can wait: cooking, and more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
  * that only happens to be about is `game`: after everything in reach, also water, or nobody with a bow in hand could drink with a deer in view.
  * It is `behind` even what cannot be done, if the player looks at that: a tap there asks why, and must not shoot at something at their back.
  * A thumb that stays down after such an answer leaves it alone altogether, because a fire or a shelter is no longer on offer then (`isDeliberate`).
  */
 const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, game: 13, obstacle: 14, behind: 15 };
 
-/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, or finish off a Kept. */
-const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store', 'sleep']);
+/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
+const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
 const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
-const SIDE_BY_SIDE: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
+const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
 
 /** What does not have to wait while raiders are at a wall: the fight, what lies about, and the walls themselves. */
 const URGENT: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['attack', 'pickup', 'recover', 'enter', 'build', 'repair']);
@@ -284,7 +284,7 @@ function pieces(sim: Sim, offer: Offer): void {
     const at = nearestPoint(s, p);
     const d = Math.hypot(at.x - p.x, at.y - p.y);
     if (d > BUILD.reach + TARGET.linger || !inArmsWay(sim, sim.area, p, at, s)) continue;
-    const job = jobAt(sim, s, p.pressed !== null && !(p.pressed.verb === 'store' && p.pressed.id === s.id));
+    const job = jobAt(sim, s, p.pressed);
     if (!job) continue;
     const { verb, item, obstacle, idle } = job;
     offer(idle ? RANK.tend : SIDE_BY_SIDE.has(verb) ? RANK.build : RANK.open, d, d - BUILD.reach, {
