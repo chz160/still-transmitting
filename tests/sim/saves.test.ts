@@ -352,7 +352,9 @@ describe('a map that has changed since', () => {
       expect(state.player.pack).toEqual(p.pack);
       expect(state.structures.map((s) => s.id)).toEqual(structures.map((s) => s.id));
       expect(state.drops).toHaveLength(drops.length);
-      expect(state.kept).toEqual([]);
+      // Only somebody at a post on another map is left.
+      expect(state.kept.map((k) => k.id)).toEqual(sim.state.kept.filter((k) => k.area !== p.area).map((k) => k.id));
+      expect(state.kept.every((k) => k.post)).toBe(true);
       // Out of there, and free to walk.
       const next = new Sim(state);
       const from = { x: state.player.x, y: state.player.y };

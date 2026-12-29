@@ -6,9 +6,7 @@ import { hash2 } from './noise.ts';
 
 /** Makes the map of a cave out of its text plan in `data/caves.ts`. */
 export function buildCave(id: CaveId): Area {
-  const plan = CAVES[id];
-  if (!plan) throw new Error(`Nobody has drawn ${id} yet`);
-  return raiseCave(id, plan);
+  return raiseCave(id, CAVES[id]);
 }
 
 /** The same for any plan. A mistake in one is an error here, and not something that a player finds. */

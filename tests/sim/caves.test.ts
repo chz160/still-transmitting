@@ -8,7 +8,7 @@ import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
 import { ITEMS } from '../../src/data/items.ts';
 import { LIGHTS, TIME } from '../../src/data/light.ts';
 import { NODES } from '../../src/data/nodes.ts';
-import { PLACES } from '../../src/data/places.ts';
+import { PLACES, type CaveId } from '../../src/data/places.ts';
 import { PLACE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { count } from '../../src/sim/pack.ts';
@@ -32,7 +32,8 @@ import { run, until } from '../helpers/inputs.ts';
 
 const cave = getArea('tidewell');
 const own = cave.cave!;
-const plan = CAVES.tidewell!;
+const plan = CAVES.tidewell;
+const ALL = Object.keys(CAVES) as CaveId[];
 const press: Partial<Input> = { action: true };
 
 /** A game in which the player stands before the mouth of the Tidewell on the third day. */
@@ -58,9 +59,9 @@ const reload = (sim: Sim): Sim => {
   return new Sim(open.state);
 };
 /** Where a letter stands in the plan. */
-const at = (letter: string) => {
-  const y = plan.rows.findIndex((r) => r.includes(letter));
-  return { x: plan.rows[y]!.indexOf(letter) + CAVE_GROUND.margin + 0.5, y: y + CAVE_GROUND.margin + 0.5 };
+const at = (letter: string, { rows } = plan) => {
+  const y = rows.findIndex((r) => r.includes(letter));
+  return { x: rows[y]!.indexOf(letter) + CAVE_GROUND.margin + 0.5, y: y + CAVE_GROUND.margin + 0.5 };
 };
 const bitsAt = (a: Area, x: number, y: number) => a.cave!.rooms[Math.floor(y) * a.w + Math.floor(x)]!;
 const isRock = (tile: number) => cave.ground[tile] === G.wall;
@@ -79,26 +80,30 @@ function walk(a: Area, from: { x: number; y: number }, shut: readonly string[]):
 const beside = (a: Area, all: Set<number>, { x, y }: { x: number; y: number }) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => all.has((Math.floor(y) + dy) * a.w + Math.floor(x) + dx)));
 
 describe('the plan of a cave', () => {
-  it('has a room for every step, and only a doorway is in two of them', () => {
+  it.each(ALL)('of %s has a room for every step, and only a doorway is in two of them', (id) => {
+    const a = getArea(id);
     const digits = new Set<number>();
-    for (let tile = 0; tile < cave.ground.length; tile++) {
-      const [x, y] = [(tile % cave.w) - CAVE_GROUND.margin, Math.floor(tile / cave.w) - CAVE_GROUND.margin];
-      const bits = own.rooms[tile]!;
-      expect(bits === 0, `${x},${y}`).toBe(isRock(tile));
+    for (let tile = 0; tile < a.ground.length; tile++) {
+      const [x, y] = [(tile % a.w) - CAVE_GROUND.margin, Math.floor(tile / a.w) - CAVE_GROUND.margin];
+      const bits = a.cave!.rooms[tile]!;
+      expect(bits === 0, `${x},${y}`).toBe(a.ground[tile] === G.wall);
       if (!bits) continue;
       const rooms = [...Array(10).keys()].filter((d) => bits & (1 << d));
       rooms.forEach((d) => digits.add(d));
-      expect(rooms.length, `${x},${y}`).toBe(CAVE_DOORWAYS.includes(plan.rows[y]![x]!) ? 2 : 1);
+      expect(rooms.length, `${x},${y}`).toBe(CAVE_DOORWAYS.includes(CAVES[id].rows[y]![x]!) ? 2 : 1);
     }
-    expect(digits.size).toBe(8);
+    // These are in saved games. A room may be added, but none goes and none gets another name.
+    expect([...digits].sort((p, q) => p - q)).toEqual({ tidewell: [1, 2, 3, 4, 5, 6, 7, 8], rootcellar: [0, 1, 2, 3, 4, 5, 6], sump: [0, 1, 2, 3, 4, 5, 6], choir: [0, 1, 2, 3, 4, 5] }[id]);
   });
 
-  it('holds what the design says: a cell, a machete, a lantern, three things to find out, and some of the Hollow', () => {
-    expect(own.gear.map((g) => g.item).sort()).toEqual(['lantern', 'machete']);
-    expect(own.clues.map((c) => c.id).sort()).toEqual([...CLUE_IDS].filter((id) => CLUES[id].cave === 'tidewell').sort());
-    expect(own.clues).toHaveLength(3);
+  it('holds what the design says', () => {
+    const holds = Object.fromEntries(ALL.map((id) => [id, getArea(id).cave!.gear.map((g) => g.item).sort()]));
+    expect(holds).toEqual({ tidewell: ['lantern', 'machete'], rootcellar: ['steelPick'], sump: ['filterMask', 'modulator'], choir: [] });
+    expect(ALL.map((id) => getArea(id).cave!.clues.length)).toEqual([3, 4, 4, 4]);
+    for (const id of ALL) expect(getArea(id).cave!.clues.map((c) => c.id).sort()).toEqual([...CLUE_IDS].filter((c) => CLUES[c].cave === id).sort());
     expect(own.guards).toHaveLength(CAPTURE.guards);
-    expect(own.posts.length).toBeGreaterThan(0);
+    // The holding cells are in the Tidewell alone.
+    expect(ALL.filter((id) => getArea(id).cave!.wake || getArea(id).cave!.heap || getArea(id).cave!.guards.length)).toEqual(['tidewell']);
     // Every one of these is a plain sentence, not one of the notes that come with #32.
     for (const id of CLUE_IDS) expect(CLUES[id].about.length).toBeLessThan(70);
   });
@@ -123,20 +128,25 @@ describe('the plan of a cave', () => {
     }
   });
 
-  it('hides nothing that lies on the floor behind rock, from whichever side the camera looks: there is floor all around it', () => {
-    for (const [id, { rows, gear }] of Object.entries(CAVES)) {
+  it('hides nothing that lies on the floor or can be looked at behind rock, from whichever side the camera looks: there is floor all around it', () => {
+    for (const [id, { rows, gear, clues }] of Object.entries(CAVES)) {
       const heap = rows.some((r) => r.includes('P')) ? ['P'] : [];
-      for (const letter of [...Object.keys(gear), ...heap]) {
+      for (const letter of [...Object.keys(gear), ...Object.keys(clues), ...heap]) {
         const y = rows.findIndex((r) => r.includes(letter));
         const x = rows[y]!.indexOf(letter);
         const around = [-1, 0, 1].map((dy) => rows[y + dy]!.slice(x - 1, x + 2));
         expect(around.join(''), `${letter} in ${id}`).not.toMatch(/[# ]/);
+        // Nor behind something that is as high as rock.
+        expect(around.join(''), `${letter} in ${id}`).not.toMatch(/[tQDGRO]/);
       }
     }
   });
 
   it('gives the button to what there is to look at, and to nothing else that is in reach there', () => {
-    for (const c of own.clues) for (const n of cave.nodes) expect(Math.hypot(n.x - c.x, n.y - c.y), `${c.id}, ${n.kind}`).toBeGreaterThan(PLACE.lookReach + 0.8);
+    for (const id of ALL) {
+      const a = getArea(id);
+      for (const c of a.cave!.clues) for (const n of [...a.nodes, a.spawn]) expect(Math.hypot(n.x - c.x, n.y - c.y), `${c.id}, ${JSON.stringify(n)}`).toBeGreaterThan(PLACE.lookReach + 0.8);
+    }
   });
 
   const small: CavePlan = { ...plan, rows: ['######', '#1:2M#', '#X##A#', '######'], gear: { M: 'filterMask' }, clues: { A: 'chart' } };
@@ -294,12 +304,16 @@ describe('a room that nobody has been in', () => {
 });
 
 describe('what there is to find out', () => {
-  it.each(own.clues)('$id is found by looking at it with the button, once, and is remembered in the saved game', ({ id, x, y }) => {
+  const spots = ALL.flatMap((area) => getArea(area).cave!.clues.map((c, index) => ({ ...c, area, index })));
+  it.each(spots)('$id in $area is found by looking at it with the button, once, and is remembered in the saved game', ({ id, x, y, area, index }) => {
     let sim = inside();
-    const from = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: x + dx!, y: y + dy! })).find((o) => !isRock(Math.floor(o.y) * cave.w + Math.floor(o.x)))!;
+    Object.assign(sim.state.player, { area, x, y: y + 1 });
+    sim.paths.prepare(sim.area);
+    run(sim, 0.1);
+    sim.state.kept = [];
+    const from = { x, y: y + 1 };
     standAt(sim, from.x, from.y, Math.atan2(y - from.y, x - from.x));
     run(sim, 0.1);
-    const index = own.clues.findIndex((c) => c.id === id);
     expect(pickTarget(sim)).toMatchObject({ verb: 'look', clue: id, index });
     const look = () => {
       const events: SimEvent[] = [];
@@ -321,11 +335,13 @@ describe('what there is to find out', () => {
 
   it('is not offered from the other side of a wall or from a room away', () => {
     const sim = inside();
-    for (const c of own.clues) for (let y = Math.floor(c.y) - 3; y <= c.y + 3; y++) for (let x = Math.floor(c.x) - 3; x <= c.x + 3; x++) {
-      const tile = y * cave.w + x;
-      if (isRock(tile) || cave.solid[tile] || cave.nodeAt[tile]! >= 0) continue;
+    for (const id of ALL) for (const c of getArea(id).cave!.clues) for (let y = Math.floor(c.y) - 3; y <= c.y + 3; y++) for (let x = Math.floor(c.x) - 3; x <= c.x + 3; x++) {
+      const a = getArea(id);
+      const tile = y * a.w + x;
+      sim.state.player.area = id;
+      if (a.ground[tile] === G.wall || a.solid[tile] || a.nodeAt[tile]! >= 0) continue;
       standAt(sim, x + 0.5, y + 0.5, Math.atan2(c.y - y - 0.5, c.x - x - 0.5));
-      if (pickTarget(sim)?.verb === 'look') expect(own.rooms[tile]! & bitsAt(cave, c.x, c.y), `${c.id} from ${x},${y}`).not.toBe(0);
+      if (pickTarget(sim)?.verb === 'look') expect(a.cave!.rooms[tile]! & bitsAt(a, c.x, c.y), `${c.id} from ${x},${y}`).not.toBe(0);
     }
   });
 });
