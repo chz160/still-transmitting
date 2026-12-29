@@ -9,7 +9,8 @@ import type { Bed } from './sounds.ts';
 /**
  * The places under the ground, drawn as text maps: one letter for each square metre, north at the top. "Under the ground" in docs/ARCHITECTURE.md says
  * what becomes of them. What is not drawn is solid rock, and the builder puts more of it all around, so that the picture never shows an edge. Another
- * cave is one more entry in `CAVES`: nothing else knows how many there are or how large they are.
+ * cave is one more entry in `CAVES`: nothing else knows how many there are or how large they are. What lies on the floor needs floor on all eight sides, or the
+ * rock beside it hides it from the camera (a test looks at that).
  */
 export interface CavePlan {
   rows: readonly string[];
@@ -57,7 +58,7 @@ export const CAVES: Partial<Record<CaveId, CavePlan>> = {
       '##############################################',
       '#L..###.C##################......L.###########',
       '#.@1#.......s.########..o#............########',
-      '#...D............L####....#...c....M..########',
+      '#...D............L.###....#...c....M..########',
       '#...##...........P.##...5.:.......h...########',
       '######.............###....:...6......#########',
       '#..s##.....2..........:...##.........#########',
@@ -71,8 +72,8 @@ export const CAVES: Partial<Record<CaveId, CavePlan>> = {
       '########L.......#####...~~~~~.....d###########',
       '##########.....######..7~~~~~~......##########',
       '###########:::#######...~~~~~~~.h.L..#########',
-      '##########o...#######....~~~~~~....T.#########',
-      '##########...#########...~~~~~......##########',
+      '##########o...#######....~~~~~~......#########',
+      '##########...#########...~~~~~...T..##########',
       '##########.4.o####...:......~~~......#########',
       '##########....:......:.......~~...B.##########',
       '###########...:....8..####..........##########',

@@ -123,6 +123,18 @@ describe('the plan of a cave', () => {
     }
   });
 
+  it('hides nothing that lies on the floor behind rock, from whichever side the camera looks: there is floor all around it', () => {
+    for (const [id, { rows, gear }] of Object.entries(CAVES)) {
+      const heap = rows.some((r) => r.includes('P')) ? ['P'] : [];
+      for (const letter of [...Object.keys(gear), ...heap]) {
+        const y = rows.findIndex((r) => r.includes(letter));
+        const x = rows[y]!.indexOf(letter);
+        const around = [-1, 0, 1].map((dy) => rows[y + dy]!.slice(x - 1, x + 2));
+        expect(around.join(''), `${letter} in ${id}`).not.toMatch(/[# ]/);
+      }
+    }
+  });
+
   it('gives the button to what there is to look at, and to nothing else that is in reach there', () => {
     for (const c of own.clues) for (const n of cave.nodes) expect(Math.hypot(n.x - c.x, n.y - c.y), `${c.id}, ${n.kind}`).toBeGreaterThan(PLACE.lookReach + 0.8);
   });

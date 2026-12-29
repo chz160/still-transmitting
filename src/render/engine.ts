@@ -23,6 +23,7 @@ import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
 import { FittingsView } from './fittings.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
+import { GlintView } from './glint.ts';
 import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
@@ -120,6 +121,7 @@ export class Engine {
   private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
+  private glints = new GlintView();
   private actors = new Group();
   private marker = new TargetMarker();
   private ghost = new GhostView();
@@ -151,7 +153,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -509,6 +511,7 @@ export class Engine {
     this.camera.position.set(fx + Math.sin(this.yaw) * flat, this.focus.y + Math.sin(ELEVATION) * DISTANCE, fz + Math.cos(this.yaw) * flat);
     this.camera.lookAt(fx, this.focus.y, fz);
     this.camera.updateMatrixWorld();
+    this.glints.update(sim, this.time, this.camera.quaternion);
 
     const changed = this.terrain.update(a, p.x, p.y, q.view);
     if (changed || this.dirty || sim.state.tick > this.refillAt) {

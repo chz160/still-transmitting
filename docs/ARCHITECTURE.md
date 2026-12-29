@@ -180,6 +180,7 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
   The picture gets it from `RoomMap` (`render/lighting.ts`): a small texture that every material multiplies its colour with last of all, so neither a lamp nor a glow comes through. It fades in over `ROOM_OPENS`.
 - **What lies there** is laid out once (`layOut`), as ordinary drops. `state.caves[id].laid` says what has been, item by item: a later version may add something to a cave that has been explored. From then on `required` items (`data/items.ts`) look after
   themselves: no way to drop them, no thief takes them, a broken box and a full bag leave them on the ground, and the bot's `check.ts` fails any game in which one is nowhere.
+  They glint (`render/glint.ts`). Whatever lies on the floor needs floor on all eight sides, or rock hides it from the camera: `caves.test.ts` checks that for every plan, and `caves.spec.ts` counts the pixels of each find and clue from all four sides.
 - **Clues** are solid things with a target of their own (`look`). `state.known.clues` has the ids that were found, in order, and the event `looked` says which and whether it was the first time. **For #32:** the note's text goes into `data/clues.ts`,
   the page opens on `looked`, and the journal lists `known.clues`. Nothing in the state has to change for that.
 - **Walls** are ground of the kind `G.wall`, three steps (1.5 m) higher than the floor. Nobody climbs that, and it blocks sight, blows and arrows. It is low enough that the cut-away

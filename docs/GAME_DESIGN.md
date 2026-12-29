@@ -184,7 +184,7 @@ base at night still do. The stage still turns at dusk and dawn. Glow, hum, birds
 **A cave is a place to hide from a raid, but not a way to be rid of it:**
 - Whoever slips away into a cave has the Kept that are still standing after them again. They are back 20 s after the player comes out, with their glow and hum at once, so there is time to get ready or to go back in.
   Those that were put down stay down, and a raid that had lost its nerve is over.
-- A raid that is due, or on its way, while the player is in there waits for them too, and comes at the earliest at the end of the quiet minute.
+- A raid that is due, or on its way, while the player is in there waits for them too. It comes at the earliest at the end of the quiet minute, or 20 s after they come out if they get none (see below).
 - Whoever stays in there until dawn is through with it, but the base has the signs of a night that nobody saw. The Kept are not calmed, so another raid may come the next night.
 - For a captive in the cell all of this is over for the night: they have whom they came for.
 
@@ -230,7 +230,7 @@ There is one for every captive who gets out. Others have one again only when the
 7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location.
 8. **Never unwinnable:** opened barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
    Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
-   source. A test checks this after every death.
+   source. A test checks this after every death. One that lies about glints now and then while the player can see it.
 
 ## 8. Building
 

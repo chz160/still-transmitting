@@ -239,7 +239,9 @@ describe('older versions', () => {
       expect(sim.state.kept).toHaveLength(cave.cave!.guards.length + (peaceful ? 0 : cave.cave!.hollows.length));
       const { seconds } = breakOut(sim, 3, { max: 120 });
       expect(seconds).toBeGreaterThan(0);
-      expect(sim.state.player).toMatchObject({ area: 'island', pack: past.packs[0]!.pack, held: false });
+      expect(sim.state.player).toMatchObject({ area: 'island', held: false });
+      // Whoever comes past the machete or the lantern takes them along.
+      expect(sim.state.player.pack.filter((s) => s.item !== 'machete' && s.item !== 'lantern')).toEqual(past.packs[0]!.pack);
     }
   });
 

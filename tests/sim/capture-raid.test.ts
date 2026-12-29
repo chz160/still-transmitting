@@ -499,7 +499,7 @@ describe('coming out', () => {
     }
   });
 
-  it('is neither a trap: in and out again and again puts nobody off for ever, and there is always the time to notice them', () => {
+  it('is neither a trap: whoever stays outside meets them each time, however often they were in there, and there is always the time to notice them', () => {
     const sim = chased();
     for (let i = 0; i < 3; i++) {
       goThrough(sim, 'tidewell');
@@ -528,6 +528,22 @@ describe('coming out', () => {
     expect(damage(sim) - before).toBeGreaterThan(0);
     out(sim);
     expect(wait(sim, 100).filter((e) => e.type === 'raid')).toEqual([]);
+  });
+
+  it('gives one who goes in again every time, just before they are there, the same as staying in there: the night is over at dawn, and the camp has the signs of it', () => {
+    const sim = chased();
+    const before = damage(sim);
+    const there: number[] = [];
+    while (dayTime(sim) > TIME.nightStarts) {
+      goThrough(sim, 'tidewell');
+      wait(sim, 5);
+      out(sim);
+      wait(sim, RAID.regroup - 1, () => there.push(sim.state.attention.raid?.group ?? 0));
+    }
+    expect(there.filter((g) => g)).toEqual([]);
+    expect(sim.state.attention.raid).toBeNull();
+    expect(sim.state.attention.value).toBeGreaterThan(ATTENTION.afterRaid);
+    expect(damage(sim) - before).toBeGreaterThan(0);
   });
 
   it('comes late also to a raid that was due while they were in there by their own will', () => {

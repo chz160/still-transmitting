@@ -413,6 +413,7 @@ Small choices made without asking. Newest last.
 - **A raid that finds nobody because the player lies in the cell** is over for the night, attention stays as it is, and the base has the signs of an unseen night.
 - **Slipping into a cave does not end a raid (#24).** Since everybody can walk into the Tidewell at any time, "it finds nobody and is over" would have made its mouth the cheapest defence in the game: two steps in, two steps out. So those who are still standing wait.
   They are there again 20 s after the player comes out, with glow and hum from the first moment, so it is no trap either: one can hide, close wounds, and choose when to come out. The quiet minute does not hold these back, or most nights would be over before they came.
+  Whoever goes in again every time before the 20 s are over never meets them, but it is no better than staying in there: at dawn the base gets the same.
   Whoever waits in there until dawn has given up the base for that night, which gets what an unseen night leaves. What was put down stays down, so breaking off a fight costs nothing that was won.
 - **The quiet minute is not for whoever goes in and out (#24).** A captive always gets it; others when the last ended half a day ago or longer (`QUIET_AGAIN`, 240 s). Otherwise two presses of the button a minute would keep everybody away for good. Not even the timer of the next
   visit starts again without it.
@@ -426,6 +427,9 @@ Small choices made without asking. Newest last.
 - **The lantern needs no button.** Whoever has it has its light, in the off hand beside whatever is in the other. The Kept that shy away from a torch shy away from it too.
 - **The Hollows in a cave do not come back by themselves.** Whoever clears it has cleared it, until somebody is brought in again. A captive has four of them, as somebody who walks in does; only two are near their way.
 - **Machete and lantern lie on the floor like anything else** and go into the bag in walking past. A chest would be one more thing to explain.
+- **What lies on the floor of a cave has floor on all eight sides.** Rock is 1.5 m high and the camera looks down at 38°, so rock right beside a thing hides it completely from that side. The lantern lay like that at first, and in the direction in which every game
+  starts nobody could have seen it from more than a step away. For the captive's pack one tile of rock beside it was taken away for the same reason.
+- **What there is only one of in the world glints now and then** (`render/glint.ts`), wherever it lies and only while the player sees it. Without that a crate or a clue drew more attention than the machete. It makes no sound: it says nothing that the picture of the thing does not say.
 - **The three clues of the Tidewell stand where the way leads past them anyway**, one in the hall, one in the store beside the machete and one in the drowned room beside the lantern. None is behind the boulder.
 - **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
 - **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
