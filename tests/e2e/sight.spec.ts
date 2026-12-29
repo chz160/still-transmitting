@@ -302,8 +302,14 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   playerHurt: { type: 'playerHurt', dx: 1, dy: 0, damage: 1 },
   dodge: { type: 'dodge' },
   dodged: { type: 'dodged' },
-  shoot: { type: 'shoot' },
+  shoot: { type: 'shoot', left: 3 },
   used: { type: 'used', item: 'berries' },
+  thrown: { type: 'thrown' },
+  rattle: { type: 'rattle', id: 6 },
+  decoyHit: { type: 'decoyHit', id: 6, broken: false },
+  keptLured: { type: 'keptLured', id: 900 },
+  fooled: { type: 'fooled' },
+  unmoved: { type: 'unmoved' },
   fill: { type: 'fill' },
   crafted: { type: 'crafted', item: 'rope', n: 1 },
   packBack: { type: 'packBack', left: 0 },
@@ -328,7 +334,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
  * These make no sound: a message, a page that opens, a miss, the name of a place, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'looked', 'hazard', 'captured', 'woke'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'looked', 'hazard', 'captured', 'woke', 'fooled', 'unmoved'];
 /** These are heard in the player's own head, without a direction. */
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked'];
 

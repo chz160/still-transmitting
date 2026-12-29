@@ -709,6 +709,9 @@ for (const map of ['island', 'test'] as const) {
         s.kept = kept.map((type, i) => ({ ...model, area: p.area, id: 900 + i, type, x: p.x + i, y: p.y + 3, prevX: p.x + i, prevY: p.y + 3 }));
         s.drops = items.map((item, i) => ({ id: 1000 + i, area: p.area, x: p.x + i / 9, y: p.y, item, n: 1, delay: 0 }));
         s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area: p.area, x: p.x + i, y: p.y, facing: 0, until: 1e9 }));
+        s.decoys = [{ id: 1200, area: p.area, x: p.x + 1, y: p.y, from: { x: p.x, y: p.y }, air: 0, left: 5, blows: 3, told: false }];
+        // With everything on that can be worn.
+        p.pack = items.map((item) => ({ item, n: 1 }));
         g.offer(s);
       }, { ...ALL, model: MODEL });
       await button(page, 'Continue').tap();
@@ -877,7 +880,12 @@ function everything(page: Page, quality: number) {
       s.drops = items.map((item, i) => ({ id: 1000 + i, area, ...around(i, items.length, 2), item, n: 1, delay: 0 }));
       s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area, ...around(i, 3, 1), facing: 0, until: 1e9 }));
       s.arrows = [0, 1].map((i) => ({ id: 1100 + i, area, x: p.x + 1, y: p.y + i, prevX: p.x, prevY: p.y + i, vx: 18, vy: 0, left: 5, damage: 1 }));
+      s.decoys = [0, 0.2].map((air, i) => ({ id: 1200 + i, area, x: p.x + 1, y: p.y + i, from: { x: p.x, y: p.y }, air, left: 5, blows: 3, told: false }));
       for (let i = 0; i < 4; i++) draw();
+      // With everything on that can be worn.
+      p.pack = items.map((item) => ({ item, n: 1 }));
+      draw();
+      p.pack = [];
       for (const k of s.kept) engine.onEvents([{ type: 'keptHit', id: k.id, x: k.x, y: k.y, dx: 1, dy: 0, damage: 1, dead: false }]);
       for (let i = 0; i < 4; i++) draw({ verb: 'attack', foe: s.kept[i]!, x: p.x, y: p.y });
       for (const drop of s.drops) draw({ verb: 'pickup', drop, x: drop.x, y: drop.y });
@@ -927,7 +935,7 @@ function everything(page: Page, quality: number) {
     }
     s.structures = [];
     sim.base.refresh();
-    s.kept = s.animals = s.drops = s.arrows = [] as never[];
+    s.kept = s.animals = s.drops = s.arrows = s.decoys = [] as never[];
 
     // To one of each thing that grows or lies on the map, and to each landmark. Falling, chopped down, as a target.
     const was = { x: p.x, y: p.y };

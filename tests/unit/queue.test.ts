@@ -12,9 +12,8 @@ import { FittingsView } from '../../src/render/fittings.ts';
 import { landmarkGeometry } from '../../src/render/models/landmarks.ts';
 import { animalGeometry } from '../../src/render/models/animals.ts';
 import { ModelQueue } from '../../src/render/models/queue.ts';
-import { dropGeometry, lanternGeometry, toolGeometry } from '../../src/render/models/tools.ts';
+import { dropGeometry, tinGeometry, toolGeometry } from '../../src/render/models/tools.ts';
 import { traceGeometry } from '../../src/render/models/traces.ts';
-import { maskGeometry } from '../../src/render/models/underground.ts';
 import { PropsView } from '../../src/render/props.ts';
 import { StructuresView } from '../../src/render/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -103,9 +102,9 @@ describe('once the queue is empty', () => {
     }
   });
 
-  it('nor what is held, worn, dropped or left on the ground', () => {
+  it('nor what is held, thrown, dropped or left on the ground', () => {
     for (const item of ITEM_IDS) expect(making(() => [toolGeometry(item), dropGeometry(item)]), item).toBe(0);
-    expect(making(() => [maskGeometry(), lanternGeometry(), ...(['print', 'flag', 'lid'] as const).map(traceGeometry)])).toBe(0);
+    expect(making(() => [tinGeometry(), ...(['print', 'flag', 'lid'] as const).map(traceGeometry)])).toBe(0);
   });
 
   it('nor a piece, unfinished, whole, damaged or open', () => {

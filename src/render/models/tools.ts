@@ -31,10 +31,18 @@ function make(item: ItemId): [Vox, number] | null {
       return [stick(10).box(4, 9, 1, 3, 3, 3, 0x5a4a3a).box(4, 12, 1, 3, 2, 3, 0xffb03a, true).set(5, 14, 2, 0xffe08a, true), 3];
     case 'machete':
       return [v.box(5, 0, 2, 1, 4, 1, 0x2d3034).box(4, 4, 2, 3, 1, 1, 0x2d3034).box(5, 5, 2, 2, 11, 1, STEEL).box(7, 8, 2, 1, 7, 1, shade(STEEL, 0.15)), 2];
+    case 'decoy':
+      return [v.box(3, 3, 0, 5, 6, 5, 0xb9c4c9).box(3, 5, 0, 5, 2, 5, 0xd8693f).box(5, 0, 2, 1, 3, 1, CORD), 1];
     default:
       return null;
   }
 }
+
+/** A dented tin on a cord, with what rattles in it showing at the top. Larger than life, like the finds. */
+export const tin = (): Vox => new Vox(7, 9, 7).box(1, 0, 1, 5, 6, 5, 0xb9c4c9).box(1, 2, 1, 5, 2, 5, 0xd8693f).box(1, 0, 1, 5, 1, 5, 0x7f8a90).box(2, 6, 2, 3, 1, 3, 0x7f8a90).box(3, 7, 3, 1, 2, 1, CORD).set(4, 8, 3, CORD).set(5, 7, 3, CORD);
+
+let rattles: BufferGeometry | null = null;
+export const tinGeometry = (): BufferGeometry => (rattles ??= toGeometry(meshVox(emptyMesh(), tin(), { size: 0.075, origin: [3.5, 0, 3.5] })));
 
 const cache = new Map<ItemId, BufferGeometry | null>();
 export function toolGeometry(item: ItemId): BufferGeometry | null {
@@ -48,15 +56,14 @@ export function toolGeometry(item: ItemId): BufferGeometry | null {
 }
 
 /** Hangs from its ring at the origin, as it is carried. */
-const lantern = () => new Vox(7, 11, 7).box(3, 9, 3, 1, 2, 1, IRON).box(1, 8, 1, 5, 1, 5, IRON).box(2, 3, 2, 3, 5, 3, 0xffe0a0, true)
+export const lantern = (): Vox => new Vox(7, 11, 7).box(3, 9, 3, 1, 2, 1, IRON).box(1, 8, 1, 5, 1, 5, IRON).box(2, 3, 2, 3, 5, 3, 0xffe0a0, true)
   .box(1, 3, 1, 1, 5, 1, IRON).box(5, 3, 1, 1, 5, 1, IRON).box(1, 3, 5, 1, 5, 1, IRON).box(5, 3, 5, 1, 5, 1, IRON).box(1, 1, 1, 5, 2, 5, shade(IRON, 0.15)).box(0, 0, 0, 7, 1, 7, IRON);
-let carried: BufferGeometry | null = null;
-export const lanternGeometry = (): BufferGeometry => (carried ??= toGeometry(meshVox(emptyMesh(), lantern(), { size: 0.045, origin: [3.5, 11, 3.5] })));
 
 /** What is found only once has to be known for what it is while it lies there: larger than life, and not in a bundle. */
 const FINDS: Partial<Record<ItemId, () => [Vox, number]>> = {
   machete: () => [new Vox(22, 2, 7).box(0, 0, 3, 5, 2, 1, 0x2d3034).box(5, 0, 2, 1, 2, 3, 0x2d3034).box(6, 0, 3, 14, 1, 2, STEEL).box(9, 0, 5, 9, 1, 1, shade(STEEL, 0.15)).box(6, 1, 3, 13, 1, 1, shade(STEEL, 0.3)), 0.055],
   lantern: () => [lantern(), 0.065],
+  decoy: () => [tin(), 0.065],
 };
 const found = new Map<ItemId, BufferGeometry>();
 
@@ -109,5 +116,5 @@ export function dropGeometry(item: ItemId): BufferGeometry {
 export const allItemModels: readonly (() => void)[] = [
   ...ITEM_IDS.map((item) => () => void (toolGeometry(item) ?? dropGeometry(item))),
   ...(Object.keys(FINDS) as ItemId[]).filter(make).map((item) => () => void dropGeometry(item)),
-  () => void lanternGeometry(),
+  () => void tinGeometry(),
 ];

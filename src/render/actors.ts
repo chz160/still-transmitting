@@ -1,13 +1,13 @@
 import { Group, Mesh, type BufferGeometry, type Material, type MeshLambertMaterial } from 'three';
 import { GLIMPSE, SIGHT } from '../data/cues.ts';
 import { KEPT, type KeptType } from '../data/enemies.ts';
-import type { ItemId } from '../data/items.ts';
+import { ITEMS, type ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
-import { keyTo } from '../sim/pack.ts';
+import { has, keyTo } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
-import { inSight, ownLight, sees } from '../sim/systems/light.ts';
+import { inSight, sees } from '../sim/systems/light.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
@@ -15,8 +15,8 @@ import { applyPose, restPose } from './anim.ts';
 import { flashes } from './flashes.ts';
 import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
-import { lanternGeometry, toolGeometry } from './models/tools.ts';
-import { maskGeometry } from './models/underground.ts';
+import { toolGeometry } from './models/tools.ts';
+import { dress, SHOWN, wornGeometry } from './models/worn.ts';
 
 /** Smooth ground height, so that steps are walked up rather than jumped. */
 export function groundY(a: Area, x: number, y: number): number {
@@ -61,11 +61,6 @@ export class ActorView {
 
   constructor(readonly figure: Figure, private material: Material) {
     this.group.add(figure.mesh);
-  }
-
-  /** What it is made of while nothing happens to it. */
-  protected get plain(): Material {
-    return this.material;
   }
 
   /**
@@ -171,39 +166,38 @@ export class ActorView {
 }
 
 export class PlayerView extends ActorView {
-  private lantern: Mesh | null = null;
-  private mask: Mesh | null = null;
-
-  /** The lantern hangs from the other hand, whatever this one does. */
-  private carry(on: boolean): void {
-    if (on && !this.lantern) {
-      this.lantern = new Mesh(lanternGeometry(), this.plain);
-      // It would stand in its own light.
-      this.lantern.castShadow = false;
-      this.lantern.position.set(-0.05, -0.55, 0.1);
-      this.figure.bones[3]!.add(this.lantern);
-    }
-    if (this.lantern) this.lantern.visible = on;
-  }
-
-  /** The filter mask goes on by itself where there are spores. */
-  private wear(on: boolean): void {
-    if (on && !this.mask) {
-      this.mask = new Mesh(maskGeometry(), this.plain);
-      this.mask.castShadow = false;
-      this.mask.position.set(0, 0.06, 0.35);
-      this.figure.bones[2]!.add(this.mask);
-    }
-    if (this.mask) this.mask.visible = on;
-  }
+  private readonly body: BufferGeometry;
+  private readonly on = new Set<ItemId>();
+  private masked = false;
 
   constructor(material: Material) {
-    super(new Figure(personGeometry(PLAYER_OUTFIT), material, PLAYER_OUTFIT), material);
+    const body = personGeometry(PLAYER_OUTFIT);
+    super(new Figure(body, material, PLAYER_OUTFIT), material);
+    this.body = body;
+  }
+
+  /** Puts on what is in the bag. That changes seldom, so the figure is made anew each time and stays one draw call. For the first picture of a game this is done ahead of it. */
+  wear(p: Player, masked: boolean): void {
+    let same = masked === this.masked;
+    for (const id of SHOWN) {
+      // Whoever lies there has let go of the lantern.
+      const on = has(p.pack, id) && !(id === 'lantern' && p.defeated);
+      if (on === this.on.has(id)) continue;
+      same = false;
+      if (on) this.on.add(id);
+      else this.on.delete(id);
+    }
+    if (same) return;
+    this.masked = masked;
+    const { mesh } = this.figure;
+    if (mesh.geometry !== this.body) mesh.geometry.dispose();
+    const worn = wornGeometry(this.on, masked);
+    mesh.geometry = worn ? dress(this.body, worn) : this.body;
   }
 
   sync(p: Player, a: Area, alpha: number, dt: number, masked = false): void {
     this.place(a, p, alpha, dt);
-    this.wear(masked);
+    this.wear(p, masked);
     const act = p.act;
     const o = this.pose;
     o.swing = act ? Math.min(1, act.t / act.dur) : -1;
@@ -229,8 +223,8 @@ export class PlayerView extends ActorView {
           o.swingKind = 'chop';
           break;
         case 'use':
-          item = null;
-          o.swingKind = 'eat';
+          item = ITEMS[act.item].kind === 'gadget' ? act.item : null;
+          o.swingKind = item ? 'slash' : 'eat';
           break;
         default:
           item = null;
@@ -239,7 +233,6 @@ export class PlayerView extends ActorView {
     }
     if (p.defeated) item = null;
     this.hold(item);
-    this.carry(!p.defeated && ownLight(p) === 'lantern');
     o.holding = item !== null;
     o.dodge = p.dodge ? Math.min(1, (p.dodge.t + alpha / 30) / DODGE.time) : -1;
     if (p.dodge) this.group.rotation.y = Math.atan2(p.dodge.dx, p.dodge.dy);

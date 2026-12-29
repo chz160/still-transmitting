@@ -24,7 +24,7 @@ export const ATTENTION = {
   afterRaid: 30,
   /** Taken off for a night that was slept through. */
   sleep: 8,
-  /** Per minute while a decoy rattles. No decoy can be set out before #28, which subtracts this in `fade`. */
+  /** Taken off per minute while a decoy rattles on the island, however many there are. */
   decoy: 6,
   /** The most that there can be on the first days. */
   caps: [30, 55] as readonly number[],

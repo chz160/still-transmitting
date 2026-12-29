@@ -23,6 +23,7 @@ import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
 import { ActorView, groundY, keptGeometry, KeptView, PlayerView } from './actors.ts';
+import { DecoysView } from './decoys.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
@@ -39,8 +40,7 @@ import { animalGeometry } from './models/animals.ts';
 import { outfitOf } from './models/people.ts';
 import { ModelQueue } from './models/queue.ts';
 import { splinters } from './models/structures.ts';
-import { dropGeometry, lanternGeometry, toolGeometry } from './models/tools.ts';
-import { maskGeometry } from './models/underground.ts';
+import { dropGeometry, toolGeometry } from './models/tools.ts';
 import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
@@ -153,6 +153,7 @@ export class Engine {
   private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
+  private decoys = new DecoysView(this.mat);
   private glints = new GlintView();
   private actors = new Group();
   private marker = new TargetMarker();
@@ -191,7 +192,7 @@ export class Engine {
   constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -371,6 +372,7 @@ export class Engine {
       for (const m of list.values()) m.removeFromParent();
       list.clear();
     }
+    this.decoys.reset();
     this.terrain.clear();
     this.structures.reset();
     this.particles.clear();
@@ -391,9 +393,9 @@ export class Engine {
 
   /** Whether there is something about that has a program of its own (`looks`, those for later). */
   private crowded(sim: Sim): boolean {
-    const { area, state: { player: p, kept, animals, drops, arrows, traces } } = sim;
+    const { area, state: { player: p, kept, animals, drops, arrows, traces, decoys } } = sim;
     const here = (o: { area: AreaId }) => o.area === area.id;
-    return Boolean(area.cave) || skyOver(sim) === 'rain' || animals.some((an) => onStage(an, p)) || [kept, arrows, traces, drops.filter((d) => ITEMS[d.item].required)].some((list) => list.some(here));
+    return Boolean(area.cave) || skyOver(sim) === 'rain' || animals.some((an) => onStage(an, p)) || [kept, arrows, traces, decoys, drops.filter((d) => ITEMS[d.item].required)].some((list) => list.some(here));
   }
 
   /**
@@ -416,8 +418,7 @@ export class Engine {
       ...drops.filter((d) => d.area === area.id).map((d) => () => void dropGeometry(d.item)),
       () => p.weapon && void toolGeometry(p.weapon),
       ...(packs.some((k) => k.area === area.id) ? [() => void lostPack()] : []),
-      ...(ownLight(p) === 'lantern' ? [() => void lanternGeometry()] : []),
-      ...(sim.masked ? [() => void maskGeometry()] : []),
+      () => this.player.wear(p, sim.masked),
     ];
   }
 
@@ -691,6 +692,7 @@ export class Engine {
     this.syncKept(sim, alpha, dt);
     this.syncAnimals(sim, alpha, dt);
     this.syncLoose(sim, alpha);
+    this.decoys.update(sim, alpha, this.settings.shake === 0);
 
     const at = this.player.group.position;
     // Look slightly ahead of the player, so there is more warning in the direction of travel.

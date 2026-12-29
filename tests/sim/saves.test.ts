@@ -405,6 +405,16 @@ describe('a map that has changed since', () => {
     expect(next.gone).toHaveLength(state.gone.length + state.animals.length - dead);
   });
 
+  it('takes away decoys and arrows, which could lie in a rock, but only on the map that has changed', () => {
+    const { state } = richGame('work', 'island');
+    state.decoys[1]!.area = 'tidewell';
+    expect([state.decoys.length, state.arrows.length]).toEqual([2, 1]);
+    const saved = seal(state, 5, 'a', BUILD);
+    const changed = { ...saved, land: { ...saved.land, island: 'another' } };
+    const next = opened({ ...changed, sum: sumOf(changed) });
+    expect([next.decoys, next.arrows]).toEqual([[state.decoys[1]], []]);
+  });
+
   it('changes nothing at all if the map is the same', () => {
     const sim = richGame();
     sim.state.player.x = 1.5;

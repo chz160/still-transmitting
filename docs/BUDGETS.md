@@ -106,7 +106,7 @@ Real frame rates come from the playtest phone with the on-screen readout in prev
 
 Measured for #87 on 29 December, with the four caves in both versions, in Chromium on the test machine. **All of this is emulated**: processor slowed down four times, nothing really drawn, a new player on the island, 12 runs of each kind, the two
 versions in turns. Browser tests and builds of other work ran on the same four cores the whole time (load 17 to 31), so the times are long. They compare two versions and say nothing about a phone.
-They were taken at commit e8c0a69 of the caves and the state of #87 on top of that, and not again after the last joins with the caves and `main`, nor after the cure for scripts of others in the page.
+They were taken at commit e8c0a69 of the caves and the state of #87 on top of that, and not again after the last joins with the caves, the gear (#28) and `main`, nor after the cure for scripts of others in the page.
 
 | From opening the page, shortest / middle / longest | Before | After |
 |---|---|---|
@@ -120,7 +120,7 @@ They were taken at commit e8c0a69 of the caves and the state of #87 on top of th
 - **If nobody taps, the first picture comes at about the same time.** It takes a little more work: 0.40 / 0.45 s of processor time instead of 0.38 / 0.42 s (shortest / middle of 10 runs, not slowed down).
 - **For whoever taps Play at once the first picture comes later than before**, by more than two seconds in these runs. All programs are built first, behind "Starting…", and before they came in the middle of play. The world begins to move no later,
   because it used to stand still after the tap while the picture was drawn for the first time.
-- What does not depend on the machine: there are 37 programs, 17 for each setting of shadows and 3 for the shadow map. The first picture waits for 9 of them.
+- What does not depend on the machine: there are 39 programs (37 before the decoys), 18 for each setting of shadows and 3 for the shadow map. The first picture waits for 9 of them.
 - The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 256 models of `ModelQueue` take 6.1 MB, those of the Kept 0.5 MB of it. Before, those of the Kept, of damaged pieces,
   of the open gate and of the caves were made when they were first seen.
 

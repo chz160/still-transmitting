@@ -310,9 +310,12 @@ test('the lantern shows more than a torch, a torch more than bare eyes, and it h
       const { sim, engine } = window.__game;
       Object.assign(sim.state.player, { pack, weapon });
       for (let i = 0; i < 6; i++) engine.render(1, 0.5, null);
-      let n = 0;
-      (engine as unknown as { player: { group: { traverseVisible(f: () => void): void } } }).player.group.traverseVisible(() => void n++);
-      return n;
+      type Part = { isMesh?: true; geometry?: { index: { count: number } } };
+      const { figure, group } = (engine as unknown as { player: { figure: { mesh: Part }; group: { traverseVisible(f: (o: Part) => void): void } } }).player;
+      const held: number[] = [];
+      group.traverseVisible((o) => void (o.isMesh && o !== figure.mesh && held.push(o.geometry!.index.count / 3)));
+      // The lantern is part of the figure's own mesh, what is in the right hand is not.
+      return { held, figure: figure.mesh.geometry!.index.count / 3 };
     }, [pack, weapon] as const);
     const [near, far] = (await bright(page, places)) as [number, number];
     return { near, far, things };
@@ -326,8 +329,12 @@ test('the lantern shows more than a torch, a torch more than bare eyes, and it h
   expect(lantern.near).toBeGreaterThan(bare.near * 1.5);
   expect(torch.far).toBeLessThan(bare.far * 1.3);
   expect(lantern.far).toBeGreaterThan(bare.far * 1.5);
-  // The spear is still in the hand, and there is one thing more.
-  expect(lantern.things).toBeGreaterThan(bare.things);
+  // The very same spear is still in the hand, and the figure carries more than before. That one sees it is in gear.spec.ts.
+  expect(bare.things.held).toHaveLength(1);
+  expect(lantern.things.held).toEqual(bare.things.held);
+  expect(torch.things.held).not.toEqual(bare.things.held);
+  expect(lantern.things.figure).toBeGreaterThan(bare.things.figure + 50);
+  expect(torch.things.figure).toBe(bare.things.figure);
 });
 
 test('nothing of the island is drawn in there', async ({ page }) => {

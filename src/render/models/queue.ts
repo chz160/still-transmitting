@@ -18,7 +18,6 @@ import { propGeometry, VARIANTS } from './props.ts';
 import { structureGeometry, type Look } from './structures.ts';
 import { allItemModels } from './tools.ts';
 import { traceGeometry } from './traces.ts';
-import { maskGeometry } from './underground.ts';
 
 /** `square` for what stands in quarter turns. */
 const withOutline = (g: BufferGeometry, square = false) => void outlineOf(g, square);
@@ -39,7 +38,6 @@ export class ModelQueue {
     ...(Object.keys(NODES) as NodeKind[]).flatMap((kind) => Array.from({ length: VARIANTS }, (_, v) => () => withOutline(propGeometry(kind, v)))),
     ...LOOKS.map(structure),
     ...allItemModels,
-    () => void maskGeometry(),
     ...TRACES.map((kind) => () => void traceGeometry(kind)),
     ...leftovers,
     ...allCavernModels,
