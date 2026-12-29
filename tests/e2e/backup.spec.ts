@@ -532,7 +532,7 @@ test('typing mistakes are noticed without asking the server, and the keys of the
 });
 
 /** Notes and lines on the pause page, in the order of what is at stake. There is only ever room for one. */
-for (const [width, height, side, bottom] of [[740, 360, 47, 21], [640, 360, 0, 0], [568, 336, 0, 0], [667, 375, 0, 0], [568, 320, 0, 0], [568, 310, 0, 0], [568, 301, 0, 0], [640, 301, 0, 0], [568, 260, 0, 0]] as const) {
+for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 340, 47, 21], [844, 336, 47, 21], [844, 331, 47, 21], [640, 360, 0, 0], [568, 336, 0, 0], [667, 375, 0, 0], [568, 320, 0, 0], [568, 310, 0, 0], [568, 301, 0, 0], [640, 301, 0, 0], [568, 260, 0, 0]] as const) {
   test(`the pause page tells the worst first and always fits ${width}×${height}, for either hand`, async ({ page }, info) => {
     await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
     await page.setViewportSize({ width, height });
