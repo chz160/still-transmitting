@@ -19,7 +19,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -78,9 +78,13 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   },
   // #25. Barriers that stay open, and three more caves. Nobody could open one before, and a cave that nobody has been in has no entry, so there is nothing to bring up to date.
   9: () => {},
+  // #28. Decoys that rattle.
+  10: (s) => {
+    s.decoys = [];
+  },
   // #29. The survivors. Whoever plays an older game is its first one, so all that has been done in it so far is their doing, as far as the state tells: nothing is said about the rest. One who
   // has died already stays where they are, and the page that tells of it leads on to the next.
-  10: (s) => {
+  11: (s) => {
     const p = s.player;
     const names = ['Ines Farrow', 'Tomas Quist', 'Maren Halloran', 'Idris Ekholm', 'Oona Varley', 'Bram Castell', 'Lina Westby', 'Eero Sandell'];
     p.name = names[(s.seed >>> 0) % names.length];
@@ -139,9 +143,10 @@ export interface Saved {
 /** The checksum over everything else in a copy. */
 export const sumOf = ({ n, by, v, build, land, text }: Omit<Saved, 'sum'>) => checksum(JSON.stringify([n, by, v, build, land]) + text);
 
-/** Every area that something in the state is in. It may be a state from before there were animals, packs that lie about, caves to go into, or others who came before. */
-function areasOf(s: Omit<GameState, 'animals' | 'packs' | 'caves' | 'fallen'> & Partial<GameState>): AreaId[] {
-  return [...new Set<AreaId>([...(s.fallen ?? []).map((o) => o.area), s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(s.animals ?? []).map((o) => o.area), ...(s.packs ?? []).map((o) => o.area), ...(s.kept ?? []).map((o) => o.area), ...(Object.keys({ ...s.nodes, ...s.caves }) as AreaId[])])].sort();
+/** Every area that something in the state is in. It may be a state from before there were animals, packs that lie about, caves to go into, decoys, or others who came before. */
+function areasOf(s: Omit<GameState, 'animals' | 'packs' | 'caves' | 'decoys' | 'fallen'> & Partial<GameState>): AreaId[] {
+  const things = [s.player, ...(s.fallen ?? []), ...s.structures, ...s.drops, ...(s.animals ?? []), ...(s.packs ?? []), ...(s.decoys ?? []), ...(s.kept ?? [])];
+  return [...new Set<AreaId>([...things.map((o) => o.area), ...(Object.keys({ ...s.nodes, ...s.caves }) as AreaId[])])].sort();
 }
 
 const prints = new WeakMap<Area, string>();
@@ -235,6 +240,7 @@ function fitToMap(s: GameState, id: AreaId): void {
     if (now) changes![now.tile] = { cleared: c.cleared! };
   }
   s.arrows = s.arrows.filter((o) => o.area !== id);
+  s.decoys = s.decoys.filter((o) => o.area !== id);
   // So does what they have left. There may be a cliff there now.
   s.traces = s.traces.filter((o) => o.area !== id);
   // Others are on their way already for those that lie there dead.

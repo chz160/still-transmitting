@@ -1,5 +1,6 @@
 import { BOT, CAVE_AIMS } from '../../data/bot.ts';
 import { KEPT } from '../../data/enemies.ts';
+import { DECOY } from '../../data/gear.ts';
 import { ITEMS } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
 import { NODES } from '../../data/nodes.ts';
@@ -32,6 +33,8 @@ export class Escape implements Layer {
   private inside: CaveId | null = null;
   /** Since when one of the blind is behind it, and when that was last so. */
   private hunt = { since: 0, last: -Infinity };
+  /** Until when the tin that it threw rattles. It hears that. */
+  private tin = -Infinity;
   /** What it has seen lying or standing there and means to go to, wherever it has got to since. */
   private spotted = new Map<string, Point & { why: string }>();
 
@@ -58,8 +61,10 @@ export class Escape implements Layer {
     const after = v.kept.find((k) => k.doing === 'hunt' && k.d < BOT.shakeOff);
     // Nobody finds the bag with one of the blind right behind them, but steps are what it goes by. So away, and then not a sound.
     if (after) {
-      if (v.tick - this.hunt.last > TICK_RATE) this.hunt.since = v.tick;
+      if (v.tick - this.hunt.last > TICK_RATE || v.tick < this.tin) this.hunt.since = v.tick;
       this.hunt.last = v.tick;
+      const lure = this.lure(m, after);
+      if (lure) return lure;
       // One that cannot be lost has to be fought. Whoever was taken has nothing to do that with.
       const blow = !p.held && v.tick - this.hunt.since > BOT.hunted * TICK_RATE ? this.fight.think(m) : null;
       return blow ?? this.shake(m, after);
@@ -148,6 +153,14 @@ export class Escape implements Layer {
     const far = k.d > BOT.earshot;
     const move = this.fight.leave(m, [k], !far, far);
     return { why: far ? 'creeps out of its way' : 'runs from the guard', move: move ?? { x: ((p.x - k.x) / (k.d || 1)) * PLAYER.quietTilt, y: ((p.y - k.y) / (k.d || 1)) * PLAYER.quietTilt } };
+  }
+
+  /** Lets a tin fall and goes on from there. The blind go by the loudest thing that they hear, and that is not the bot any more. */
+  private lure(m: Mind, k: SeenKept): Act | null {
+    const { me, tick } = m.view;
+    if (tick < this.tin || !m.have('decoy') || me.act) return null;
+    this.tin = tick + DECOY.rattles * TICK_RATE;
+    return { ...this.shake(m, k), why: 'leaves them a tin', commands: [{ type: 'use', item: 'decoy' }] };
   }
 
   /** Once there is nothing left to see without it: cuts or breaks what closes a gap, if it carries what that takes. */

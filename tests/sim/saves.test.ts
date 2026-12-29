@@ -273,7 +273,7 @@ describe('older versions', () => {
   });
 
   it('from before the survivors make the player the first of them, with what the state tells of what they did', () => {
-    for (const map of ['v10', 'v10.island']) {
+    for (const map of ['v10', 'v10.island', 'v11', 'v11.island']) {
       const before = json<GameState>(`${map}.json`);
       const old = seal(before, 1, 'a', BUILD);
       const state = opened(old);
@@ -285,6 +285,9 @@ describe('older versions', () => {
       expect(p.deeds).toMatchObject({ since: state.tick, read: ['logbook'], caves: expect.arrayContaining(['tidewell', 'rootcellar']), opened: expect.arrayContaining(['island rootcellar']), beaten: 0 });
       expect(p.deeds.built).toBeGreaterThan(20);
       expect(state.fallen).toEqual([]);
+      // Tins that rattled go on doing so. Before version 11 there were none.
+      expect(state.decoys).toEqual(before.v < 11 ? [] : before.decoys);
+      expect(state.decoys).toHaveLength(before.v < 11 ? 0 : 2);
       // They have been to the cell, and what lies there is what they have not fetched.
       expect(p.lost).toEqual({ pack: before.packs[0]!.id, carried: before.packs[0]!.pack });
 
@@ -440,6 +443,16 @@ describe('a map that has changed since', () => {
     const next = opened({ ...other(seal(state, 5, 'a', BUILD)) });
     expect(next.animals).toEqual([]);
     expect(next.gone).toHaveLength(state.gone.length + state.animals.length - dead);
+  });
+
+  it('takes away decoys and arrows, which could lie in a rock, but only on the map that has changed', () => {
+    const { state } = richGame('work', 'island');
+    state.decoys[1]!.area = 'tidewell';
+    expect([state.decoys.length, state.arrows.length]).toEqual([2, 1]);
+    const saved = seal(state, 5, 'a', BUILD);
+    const changed = { ...saved, land: { ...saved.land, island: 'another' } };
+    const next = opened({ ...changed, sum: sumOf(changed) });
+    expect([next.decoys, next.arrows]).toEqual([[state.decoys[1]], []]);
   });
 
   it('changes nothing at all if the map is the same', () => {

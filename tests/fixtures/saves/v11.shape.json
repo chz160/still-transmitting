@@ -3,9 +3,9 @@
   "animals": [
    {
     "angry": "number",
-    "area": "#20",
+    "area": "#10",
     "facing": "number",
-    "fright": "#28",
+    "fright": "#18",
     "from": {
      "or": [
       "null",
@@ -21,8 +21,8 @@
     },
     "hp": "number",
     "id": "number",
-    "kind": "#26",
-    "mode": "#27",
+    "kind": "#16",
+    "mode": "#17",
     "nerve": "number",
     "prevX": "number",
     "prevY": "number",
@@ -46,7 +46,7 @@
   ],
   "arrows": [
    {
-    "area": "#20",
+    "area": "#10",
     "damage": "number",
     "id": "number",
     "left": "number",
@@ -64,7 +64,7 @@
     "or": [
      "null",
      {
-      "area": "#20",
+      "area": "#10",
       "x": "number",
       "y": "number"
      }
@@ -78,32 +78,48 @@
       "from": "number",
       "group": "number",
       "left?": [
-       "#21"
+       "#11"
       ],
       "over": "boolean",
       "since": "number"
      }
     ]
    },
-   "stage": "#31",
+   "stage": "#21",
    "turned": "number",
    "value": "number"
   },
   "blowAt": "number",
   "caves": {
-   "#20?": {
+   "#10?": {
     "laid": [
-     "#12"
+     "#2"
     ],
     "rooms": "number"
    }
   },
+  "decoys": [
+   {
+    "air": "number",
+    "area": "#10",
+    "blows": "number",
+    "from": {
+     "x": "number",
+     "y": "number"
+    },
+    "id": "number",
+    "left": "number",
+    "told": "boolean",
+    "x": "number",
+    "y": "number"
+   }
+  ],
   "drops": [
    {
-    "area": "#20",
+    "area": "#10",
     "delay": "number",
     "id": "number",
-    "item": "#12",
+    "item": "#2",
     "left?": "true",
     "n": "number",
     "shed?": "true",
@@ -113,83 +129,10 @@
     "y": "number"
    }
   ],
-  "fallen": [
-   {
-    "area": "#20",
-    "ashore": {
-     "tick": "number",
-     "x": "number",
-     "y": "number"
-    },
-    "bags": [
-     {
-      "carried": [
-       {
-        "item": "#12",
-        "n": "number",
-        "wear?": "number"
-       }
-      ],
-      "pack": "number"
-     }
-    ],
-    "cause": "#19",
-    "deeds": {
-     "beaten": "number",
-     "built": "number",
-     "caves": [
-      "#8"
-     ],
-     "hunted": "number",
-     "nights": "number",
-     "opened": [
-      "string"
-     ],
-     "read": [
-      "#9"
-     ],
-     "regions": [
-      "#7"
-     ],
-     "since": "number",
-     "taken": {
-      "or": [
-       "null",
-       "number"
-      ]
-     }
-    },
-    "home": {
-     "or": [
-      "null",
-      {
-       "area": "#20",
-       "r": "number",
-       "x": "number",
-       "y": "number"
-      }
-     ]
-    },
-    "look": {
-     "build": "#3",
-     "clothes": "#4",
-     "cut": "#2",
-     "hair": "#1",
-     "orange": "#5",
-     "own": "#6",
-     "skin": "#0"
-    },
-    "name": "string",
-    "nth": "number",
-    "until": "number",
-    "x": "number",
-    "y": "number"
-   }
-  ],
   "gone": [
    {
     "back": "number",
-    "kind": "#26"
+    "kind": "#16"
    }
   ],
   "groups": {
@@ -197,7 +140,7 @@
     "broken": "boolean",
     "down": "number",
     "errand?": {
-     "do": "#25",
+     "do": "#15",
      "left": "number",
      "r": "number",
      "until": "number",
@@ -210,7 +153,7 @@
   },
   "kept": [
    {
-    "area": "#20",
+    "area": "#10",
     "bold": "number",
     "callIn": "number",
     "calls": "number",
@@ -232,11 +175,11 @@
     "hp": "number",
     "id": "number",
     "loot?": {
-     "item": "#12",
+     "item": "#2",
      "n": "number"
     },
-    "mode": "#22",
-    "next": "#23",
+    "mode": "#12",
+    "next": "#13",
     "plan": "number",
     "post?": {
      "x": "number",
@@ -258,28 +201,29 @@
       "until": "number"
      }
     ],
-    "spin": "#24",
+    "spin": "#14",
     "stuck": "number",
     "t": "number",
-    "type": "#21",
+    "type": "#11",
     "until": "number",
     "vx": "number",
     "vy": "number",
     "ward": "number",
+    "wise?": "true",
     "x": "number",
     "y": "number"
    }
   ],
   "known": {
    "clues": [
-    "#9"
+    "#25"
    ],
    "found": [
-    "#33"
+    "#24"
    ],
    "region": {
     "or": [
-     "#7",
+     "#23",
      "null"
     ]
    },
@@ -287,7 +231,7 @@
   },
   "nextId": "number",
   "nodes": {
-   "#20?": {
+   "#10?": {
     "*": {
      "back?": "number",
      "cleared?": "string",
@@ -297,7 +241,7 @@
   },
   "noises": [
    {
-    "kind": "#29",
+    "kind": "#19",
     "of": "number",
     "radius": "number",
     "x": "number",
@@ -306,24 +250,24 @@
   ],
   "packs": [
    {
-    "area": "#20",
+    "area": "#10",
     "id": "number",
     "pack": [
      {
-      "item": "#12",
+      "item": "#2",
       "n": "number",
       "wear?": "number"
      }
     ],
     "quick": {
      "or": [
-      "#12",
+      "#2",
       "null"
      ]
     },
     "weapon": {
      "or": [
-      "#12",
+      "#2",
       "null"
      ]
     },
@@ -338,18 +282,18 @@
      {
       "done": "boolean",
       "dur": "number",
-      "item": "#12",
-      "kind": "#14",
+      "item": "#2",
+      "kind": "#4",
       "t": "number"
      },
      {
       "done": "boolean",
       "dur": "number",
-      "kind": "#11",
+      "kind": "#1",
       "t": "number",
       "weapon": {
        "or": [
-        "#12",
+        "#2",
         "null"
        ]
       }
@@ -357,22 +301,22 @@
      {
       "done": "boolean",
       "dur": "number",
-      "kind": "#13",
+      "kind": "#3",
       "node": "number",
       "t": "number"
      },
      {
       "done": "boolean",
       "dur": "number",
-      "kind": "#15",
+      "kind": "#5",
       "piece": "number",
       "t": "number",
-      "verb": "#16"
+      "verb": "#6"
      },
      {
       "done": "boolean",
       "dur": "number",
-      "kind": "#17",
+      "kind": "#7",
       "t": "number"
      }
     ]
@@ -382,47 +326,17 @@
      "null",
      {
       "id": "number",
-      "on": "#18"
+      "on": "#8"
      }
     ]
    },
-   "area": "#20",
-   "ashore": {
-    "tick": "number",
-    "x": "number",
-    "y": "number"
-   },
+   "area": "#10",
    "captured": "boolean",
    "cause": {
     "or": [
-     "#19",
+     "#9",
      "null"
     ]
-   },
-   "deeds": {
-    "beaten": "number",
-    "built": "number",
-    "caves": [
-     "#8"
-    ],
-    "hunted": "number",
-    "nights": "number",
-    "opened": [
-     "string"
-    ],
-    "read": [
-     "#9"
-    ],
-    "regions": [
-     "#7"
-    ],
-    "since": "number",
-    "taken": {
-     "or": [
-      "null",
-      "number"
-     ]
-    }
    },
    "defeated": "boolean",
    "dodge": {
@@ -441,30 +355,6 @@
    "held": "boolean",
    "hp": "number",
    "id": "number",
-   "look": {
-    "build": "#3",
-    "clothes": "#4",
-    "cut": "#2",
-    "hair": "#1",
-    "orange": "#5",
-    "own": "#6",
-    "skin": "#0"
-   },
-   "lost": {
-    "or": [
-     "null",
-     {
-      "carried": [
-       {
-        "item": "#12",
-        "n": "number",
-        "wear?": "number"
-       }
-      ],
-      "pack": "number"
-     }
-    ]
-   },
    "name": "string",
    "needs": {
     "hunger": "number",
@@ -472,10 +362,9 @@
     "warmth": "number"
    },
    "noise": "number",
-   "nth": "number",
    "pack": [
     {
-     "item": "#12",
+     "item": "#2",
      "n": "number",
      "wear?": "number"
     }
@@ -493,7 +382,7 @@
    "prevY": "number",
    "quick": {
     "or": [
-     "#12",
+     "#2",
      "null"
     ]
    },
@@ -506,24 +395,24 @@
    "vy": "number",
    "waking": {
     "or": [
-     "#19",
+     "#9",
      "null"
     ]
    },
    "wants": {
     "or": [
-     "#12",
+     "#2",
      "null"
     ]
    },
    "warned": {
-    "hunger": "#10",
-    "thirst": "#10",
-    "warmth": "#10"
+    "hunger": "#0",
+    "thirst": "#0",
+    "warmth": "#0"
    },
    "weapon": {
     "or": [
-     "#12",
+     "#2",
      "null"
     ]
    },
@@ -542,10 +431,10 @@
   "seed": "number",
   "structures": [
    {
-    "area": "#20",
+    "area": "#10",
     "box?": [
      {
-      "item": "#12",
+      "item": "#2",
       "n": "number",
       "wear?": "number"
      }
@@ -558,17 +447,17 @@
      "number"
     ],
     "id": "number",
-    "kind": "#34",
+    "kind": "#26",
     "next?": "number",
     "put": {
-     "#12?": "number"
+     "#2?": "number"
     },
     "ready?": "number",
-    "rot": "#35",
+    "rot": "#27",
     "since?": "number",
     "solid": "boolean",
     "taken?": {
-     "item": "#12",
+     "item": "#2",
      "n": "number"
     },
     "water?": "number",
@@ -579,9 +468,9 @@
   "tick": "number",
   "traces": [
    {
-    "area": "#20",
+    "area": "#10",
     "facing": "number",
-    "kind": "#32",
+    "kind": "#22",
     "until": "number",
     "x": "number",
     "y": "number"
@@ -599,11 +488,11 @@
   "weather": {
    "next": {
     "or": [
-     "#30",
+     "#20",
      "null"
     ]
    },
-   "now": "#30",
+   "now": "#20",
    "since": "number",
    "turn": "number",
    "until": {
@@ -616,92 +505,6 @@
   "woken": "number"
  },
  "words": [
-  [
-   "brown",
-   "fair",
-   "olive",
-   "porcelain",
-   "tan",
-   "umber"
-  ],
-  [
-   "auburn",
-   "black",
-   "copper",
-   "dark",
-   "grey",
-   "straw"
-  ],
-  [
-   "bald",
-   "beard",
-   "braid",
-   "bun",
-   "curls",
-   "long",
-   "rainHat",
-   "short",
-   "woolHat"
-  ],
-  [
-   "broad",
-   "middle",
-   "slight",
-   "tall"
-  ],
-  [
-   "navy",
-   "oilskin",
-   "overalls",
-   "plum",
-   "teal",
-   "wetsuit",
-   "wine",
-   "wool"
-  ],
-  [
-   "bib",
-   "jacket",
-   "vest"
-  ],
-  [
-   "binoculars",
-   "earmuffs",
-   "goggles",
-   "none",
-   "ropeCoil",
-   "scarf"
-  ],
-  [
-   "coast",
-   "fen",
-   "orchard",
-   "pinewood",
-   "ridge"
-  ],
-  [
-   "choir",
-   "rootcellar",
-   "sump",
-   "tidewell"
-  ],
-  [
-   "chart",
-   "cutCoat",
-   "lastDiary",
-   "logbook",
-   "marks",
-   "nameRows",
-   "noteSheets",
-   "openRadio",
-   "pumpLog",
-   "rootSketch",
-   "seedJars",
-   "sixCoats",
-   "storeBook",
-   "waterMarks",
-   "wiringPlan"
-  ],
   [
    0,
    1,
@@ -825,6 +628,7 @@
    "hunt",
    "lead",
    "listen",
+   "lured",
    "probe",
    "recover",
    "retreat",
@@ -879,6 +683,7 @@
    "fight",
    "force",
    "mine",
+   "rattle",
    "rockBreak",
    "rummage",
    "shoot",
@@ -905,6 +710,13 @@
    "print"
   ],
   [
+   "coast",
+   "fen",
+   "orchard",
+   "pinewood",
+   "ridge"
+  ],
+  [
    "cabin",
    "camp",
    "choir",
@@ -921,6 +733,23 @@
    "tower",
    "wreck",
    "yacht"
+  ],
+  [
+   "chart",
+   "cutCoat",
+   "lastDiary",
+   "logbook",
+   "marks",
+   "nameRows",
+   "noteSheets",
+   "openRadio",
+   "pumpLog",
+   "rootSketch",
+   "seedJars",
+   "sixCoats",
+   "storeBook",
+   "waterMarks",
+   "wiringPlan"
   ],
   [
    "campfire",

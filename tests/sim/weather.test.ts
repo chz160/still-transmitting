@@ -345,11 +345,13 @@ describe('rain', () => {
     const hit = { type: 'keptHit', id: 99, ...at, dx: 1, dy: 0, damage: 5, dead: false } as const;
     const piece = { id: 98, kind: 'wall', ...at } as const;
     return {
-      swing: { type: 'swing', ...at }, shoot: { type: 'shoot', ...at }, rummage: { type: 'rummage', node: 1, kind: 'bush', ...at, dx: 1, dy: 0 },
+      swing: { type: 'swing', ...at }, shoot: { type: 'shoot', ...at, left: 0 }, rummage: { type: 'rummage', node: 1, kind: 'bush', ...at, dx: 1, dy: 0 },
       chop: node('nodeHit', 'pine'), treeFall: node('nodeGone', 'pine'), mine: node('nodeHit', 'boulder'), rockBreak: node('nodeGone', 'boulder'),
       fight: hit, trap: { ...hit, trap: true }, build: { type: 'worked', verb: 'build', ...piece, done: false },
       force: node('nodeHit', 'cellDoor'), cut: node('nodeHit', 'growth'), crack: { type: 'crack', ...at },
       wreck: { type: 'pieceHit', ...piece, dx: 1, dy: 0, damage: 5 }, collapse: { type: 'pieceGone', ...piece, broken: true },
+      // Heard for as long as it lies there and not because of the event.
+      rattle: { type: 'rattle', id: 97, ...at },
     };
   })();
 
@@ -358,6 +360,7 @@ describe('rain', () => {
     const heard = (what: Weather, away: number) => {
       const sim = field(what);
       sim.events = [LOUD[kind]];
+      if (kind === 'rattle') sim.state.decoys.push({ id: 97, area: sim.state.player.area, x: FIELD.x, y: FIELD.y, from: { x: FIELD.x, y: FIELD.y }, air: 0, left: 9, blows: 3, told: false });
       stepNoise(sim);
       expect(sim.state.noises.map((n) => n.kind)).toEqual([kind]);
       return hearFrom(sim, { id: 50, x: FIELD.x + away, y: FIELD.y } as Body) !== null;

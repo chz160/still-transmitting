@@ -10,6 +10,7 @@ import { passNight } from './animals.ts';
 import { passTime, turnStage } from './attention.ts';
 import { runCommands } from './commands.ts';
 import { manCave, postGuards } from './caves.ts';
+import { runDown } from './decoy.ts';
 import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
@@ -51,6 +52,7 @@ function takeAway(sim: Sim): void {
   else sendOff(sim, p.area);
   sendOff(sim, cell.id);
   s.blowAt = 0;
+  runDown(sim);
   passNight(sim);
 
   p.lost = p.pack.length ? { carried: p.pack.map((o) => ({ ...o })), pack: throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick }).id } : null;

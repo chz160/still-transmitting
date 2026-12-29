@@ -22,6 +22,7 @@ import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
+import { DecoysView } from './decoys.ts';
 import { outfitFor } from './models/people.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
@@ -138,6 +139,7 @@ export class Engine {
   private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
+  private decoys = new DecoysView(this.mat);
   private glints = new GlintView();
   private actors = new Group();
   private marker = new TargetMarker();
@@ -172,7 +174,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -273,6 +275,7 @@ export class Engine {
       for (const m of list.values()) m.removeFromParent();
       list.clear();
     }
+    this.decoys.reset();
     this.terrain.clear();
     this.structures.reset();
     this.particles.clear();
@@ -565,6 +568,7 @@ export class Engine {
     this.syncKept(sim, alpha, dt);
     this.syncAnimals(sim, alpha, dt);
     this.syncLoose(sim, alpha);
+    this.decoys.update(sim, alpha, this.settings.shake === 0);
 
     const at = this.player.group.position;
     // Look slightly ahead of the player, so there is more warning in the direction of travel.

@@ -70,6 +70,8 @@ function put(sim: Sim, area: AreaId, at: { x: number; y: number }): void {
 type Whose = 'world' | 'person' | 'changed';
 const WHOSE: Record<keyof GameState, Whose> = {
   v: 'world', seed: 'world', rng: 'world', tick: 'world', weather: 'world', structures: 'world', nodes: 'world', caves: 'world', traces: 'world', drops: 'world',
+  // A tin goes on rattling where it lies until its cord has run down. It is on another shore than the next one, and calls nobody who could be after them.
+  decoys: 'world',
   player: 'person', woken: 'person',
   // Ids go on, noises have died away, and arrows that fly under the ground are gone with the cave.
   nextId: 'changed', noises: 'changed', arrows: 'changed', blowAt: 'changed',

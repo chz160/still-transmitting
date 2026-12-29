@@ -9,6 +9,7 @@ import { getArea } from '../world/world.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
 import { stepIslandVisits } from './islandVisits.ts';
 import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, seesFor, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
+import { beatDecoy, fallsFor, LURED_MODES } from './decoy.ts';
 import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
 import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isCovered, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
@@ -28,6 +29,7 @@ export { spawnKept };
 const MODES: Record<KeptMode, Mode> = {
   ...ROLE_MODES,
   ...ERRAND_MODES,
+  ...LURED_MODES,
 
   /**
    * Stands at its post, looks about, and goes to see what makes a noise nearby. It takes a moment to believe its eyes. That is the player's chance to step back round the corner.
@@ -47,7 +49,8 @@ const MODES: Record<KeptMode, Mode> = {
       return circle(sim, k, AI.waitFirst);
     }
     k.bold = Math.max(0, k.bold - DT);
-    const n = hearFrom(sim, k);
+    // Whether it goes to look at a decoy is up to `fallsFor`. Otherwise it would go to every one, however often it has seen what that is.
+    const n = hearFrom(sim, k, 'rattle');
     k.quiet += DT;
     if (n && Math.hypot(n.x - post.x, n.y - post.y) < GUARD.looks) {
       if (k.quiet > HOLLOW.settled) sim.emit({ type: 'keptHear', id: k.id, x: k.x, y: k.y });
@@ -194,6 +197,7 @@ const MODES: Record<KeptMode, Mode> = {
       sim.emit({ type: 'keptStrike', id: k.id, x: k.x, y: k.y, hit: true });
       return enter(k, 'recover', s.def.recover);
     }
+    beatDecoy(sim, k);
     const p = sim.state.player;
     const now = sense(sim, k);
     const lands = now.d < s.def.reach + PLAYER.radius && Math.abs(angleDiff(now.toPlayer, k.facing)) < AI.strikeArc / 2 && canHit(sim, a, k, p);
@@ -303,7 +307,9 @@ export function stepKept(sim: Sim): void {
     k.t += DT;
     k.plan -= DT;
     k.grudge = Math.max(0, k.grudge - DT);
-    if (!panics(sim, k)) MODES[k.mode](sim, k, sense(sim, k));
+    if (panics(sim, k)) continue;
+    const s = sense(sim, k);
+    if (!fallsFor(sim, k, s)) MODES[k.mode](sim, k, s);
   }
   separate(sim);
   here.forEach((k, i) => {
@@ -318,7 +324,7 @@ export function stepKept(sim: Sim): void {
 }
 
 /** Modes in which it means to get somewhere. */
-const PUSHES: ReadonlySet<KeptMode> = new Set(['guard', 'watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck', 'scout', 'probe']);
+const PUSHES: ReadonlySet<KeptMode> = new Set(['guard', 'watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck', 'scout', 'probe', 'lured']);
 
 function leave(sim: Sim, k: Kept): void {
   sim.state.kept.splice(sim.state.kept.indexOf(k), 1);

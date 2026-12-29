@@ -174,13 +174,15 @@ export class Hud {
     const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
-    if (verb + weapon + dim !== this.face) {
-      this.face = verb + weapon + dim;
+    const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
+    if (verb + weapon + dim + left !== this.face) {
+      this.face = verb + weapon + dim + left;
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
       this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((weapon || verb) as IconName);
-      this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}`);
+      if (left) this.main.insertAdjacentHTML('beforeend', `<b>${left}</b>`);
+      this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}${left && `, ${left} ${left === '1' ? 'arrow' : 'arrows'} left`}`);
       this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : (verb === 'enter' && sim.area.cave ? 'Go out' : LABELS[target.verb]) + (dim && `: ${dim}`));
     }
     [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {
@@ -249,7 +251,7 @@ export class Hud {
     this.quick.classList.toggle('off', busy !== null);
     this.quick.dataset.item = item;
     this.quick.innerHTML = `${itemIcon(item)}<b>${n}</b>`;
-    this.quick.setAttribute('aria-label', `Use ${ITEMS[item].name.toLowerCase()}, ${n} left`);
+    this.quick.setAttribute('aria-label', `${ITEMS[item].kind === 'gadget' ? 'Throw' : 'Use'} ${ITEMS[item].name.toLowerCase()}, ${n} left`);
   }
 
   /** The marker moves along a strip from dawn to the end of the night, so that a player sees how much light is left. */
@@ -400,6 +402,9 @@ export class Hud {
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
+      if (e.type === 'fooled') this.toast('They go and look');
+      if (e.type === 'unmoved') this.toast('They are not fooled');
+      if (e.type === 'shoot' && e.left === 0) this.toast('That was your last arrow');
       if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');
       if (e.type !== 'playerHurt') continue;

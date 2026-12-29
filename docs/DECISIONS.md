@@ -110,7 +110,6 @@ Small choices made without asking. Newest last.
 - **What the player puts down stays down** until they have stepped away from it, or press the button. Otherwise it would jump back into the bag.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
-- **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.
 - **Eating from the bag closes it.** Eating takes a moment of play in which one can be hit, so it cannot happen while the game is paused. For a second
   helping there is the quick button. Everything else in the bag happens at once and leaves it open.
 - **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
@@ -494,6 +493,20 @@ Small choices made without asking. Newest last.
   sees, or the button would give away who hides.
 - **Several stations in reach are one group in the list (#104).** An order among the stations would hide what can be made at the second one below what cannot be made at the first.
 - **The recipe chosen before is dropped at a station that it does not belong to (#104).** The list scrolls to what is chosen, and would open below the station's own recipes.
+- **How dear it is to find out who can be seen is judged beside a yardstick (#114).** 0.4 ms a tick alone said as much about the machine as about the game: on 26 CI runs of nearly the same code it took 0.14 to 0.43 ms in the Pinewood, and twice that was red.
+  Now a fixed piece of the same kind of work, which uses nothing of the game (`tests/helpers/yardstick.ts`), is measured in the same ticks. Seeing may take 1.4 times what it takes today, counted in that. So twice as much fails on any
+  machine, also on a quick one, where the 0.4 ms let it pass, and a slow machine alone changes nothing. The 0.4 ms stay, as they would be on the test machine; a quicker one is given nothing for it. What was measured:
+  - The red runs were slow machines and nothing else. Seeing took 2.0 and 2.1 times as long as in the middle run, and walking about, which has nothing to do with it, 1.8 and 2.2 times.
+  - They could turn it red because the limit was close, for three reasons. One was work that nobody needed. Every line was looked along from both ends, although only the higher end can see more. Now only that one looks. That is 31% of the time in the test and 37% in the game as it is
+    built, and the answers are the same (`tests/sim/sight-sides.test.ts`).
+  - Another was where the test stood. After the other time tests the same looks take 1.3 times as long, because the compiler has then seen the code used in more ways. Now the test has a file of its own, and so a process
+    of its own (`tests/sim/budget-sight.test.ts`). In the game the code is used in all those ways, so this figure is good for noticing a change and not for what a player pays.
+  - The last was how it was measured. The test runner makes every call from one file to another dearer: the same looks take 72 µs there and 52 as the game is built. And with three runs, of which the first is slow because the code is only being compiled, the same code came to 0.21 and to 0.32 ms on one busy machine. Now there are eight.
+- **The yardstick is a copy of the looking itself, as it was when it was made (#114),** in a wood of its own and with nothing of the game. The first one only did something similar, and shorter. On the test machine that was good enough, but on the
+  processors of CI the same code came to a quarter more yards, and once to more than the limit on a machine that was quick. The copy has the same steps and look-ups, spread over files in the same way, so a processor, a compiler or a busy neighbour that makes
+  the one dearer makes the other dearer as well. It must not follow the game: then nothing would be left to compare with.
+- **The other times in `tests/sim/budget.test.ts` keep their plain limits (#114).** On the same 26 CI runs, the two red ones among them, the dearest tick test took 0.5 of the 4 ms in the mean and 2.3 of the 12 ms at the 99th percentile, and a save 2.7 of the 5 ms.
+  A machine at half speed does not reach any of them. Of the save that is the least, 1.8 times on the slowest machine seen so far; it is the one to look at if a slow machine ever turns CI red again.
 
 ## Settings
 
@@ -517,6 +530,22 @@ Small choices made without asking. Newest last.
   If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
 - **The dark never gets lighter on its way to darker.** Whoever falls or lies down within the 0.8 or 2 s in which the dark of a cave or a night still goes stays in it until the new one is as dark. To begin again at the light was one flash, with the setting and without.
 - **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
+
+## Gear (#28)
+
+- **One press, two throws.** Whoever stands throws the decoy where they face, whoever walks drops it at their feet. A second button or a drag to aim would take a thumb that is busy, and each of the two is right for its moment: to draw somebody away, or to leave something behind.
+- **The decoy is never on the quick button by itself.** It would take the place of the bandage in just the moment when that is needed. The player puts it there in the bag, or throws it from the page.
+- **Each of the Kept falls for a decoy once, and nobody on a raid does.** They were surveyors and engineers. Otherwise five tins, which cost ten scrap, would hold off every night. The Hollow fall for it every time, because sound is all that they have; three blows break it, so that it buys about ten seconds.
+- **"They go and look" and "They are not fooled"** are said when it matters, because the first throw has to teach what the thing does. Both are only about those in plain view, or they would tell who stands in the dark. The first counts the Hollow, for whom the tin is best. The second never does: one that waits its turn has not seen through anything. Nor is it said while somebody else is on their way out of sight.
+- **It flies 7 m, not 8.** The picture shows less than 8 m up and down, so a tin that was thrown straight down it lay under the edge.
+- **A decoy leaves one scrap and cannot be picked up again.** Two scrap and a rope for twenty seconds is a price. A tin that comes back would be thrown without a thought.
+- **It takes 6 a minute off attention only above ground.** Under the ground nobody at the base can hear it.
+- **The padded vest takes a quarter off blows and charges.** With a third a Breaker would hit no harder than a Hollow; with less than a fifth nobody would notice. It does nothing against cold, thirst, bad water or spores.
+- **The waterskin makes a drink give 1.4 times as much.** The alternatives were more places for water, which the satchel is for, or slower thirst, which nobody sees. The bag page shows the larger number before the drink.
+- **"Settles the nerves" is gone.** There are no nerves in this game. Tea now gives all stamina back at once, which one feels at the first run, and its text says that. Stew, bandage and poultice say what they do, and the dried meat that it makes thirsty.
+- **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
+- **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
+- **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own. With all of it on there is more orange to see than without.
 
 ## Addresses
 

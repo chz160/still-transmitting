@@ -15,6 +15,7 @@ import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
+import { stepDecoys } from './systems/decoy.ts';
 import { stepLight, type Lamp } from './systems/light.ts';
 import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
 import { stepAttention } from './systems/attention.ts';
@@ -95,6 +96,7 @@ export class Sim {
     stepStructures(this);
     stepLight(this);
     stepNeeds(this);
+    stepDecoys(this);
     stepKept(this);
     stepAnimals(this);
     stepArrows(this);
