@@ -1,74 +1,97 @@
-/** A plant or a stone in the wood below. */
-interface Thing { x: number; y: number; kind: 'trunk' | 'stone' }
-interface Spot { x: number; y: number }
-
-const THINGS = { trunk: { r: 0.35, hides: true }, stone: { r: 0.45, hides: false } } as const;
-const W = 64;
-const EYE = { x: W / 2 + 0.7, y: W / 2 + 0.7 };
-const FOLK = 21;
+import { DAY, heightOn, KINDS, LAMPS, lineOpen, LOOK, REACH, Wood, type Spot } from './yardWood.ts';
 
 /** What `Yardstick.look` takes on the test machine while that has nothing else to do, in ms. See `docs/BUDGETS.md`. */
-export const YARD_MS = 0.022;
+export const YARD_MS = 0.04;
+
+interface Folk extends Spot { prevX: number; prevY: number }
+interface Trail { hidden: number; since: number; tile: number }
+
+const FOLK = 7;
+
+const has = (pack: { item: string }[], item: string) => pack.some((s) => s.item === item);
+const inHand = (wood: Wood) => (has(wood.state.player.pack, 'lantern') ? 'lantern' : wood.state.player.weapon === 'torch' ? 'torch' : 'bare');
+
+function dark(wood: Wood): number {
+  if (wood.area.cave) return 1;
+  const t = ((wood.state.tick + 1200) % (DAY.length * 30)) / 30;
+  const k = t < DAY.dawnEnds ? 1 - t / DAY.dawnEnds : Math.max(0, Math.min(1, (t - DAY.duskStarts) / (DAY.nightStarts - DAY.duskStarts)));
+  return k * k * (3 - 2 * k);
+}
+
+function near(wood: Wood, at: Spot): boolean {
+  const p = wood.state.player;
+  if (wood.area.cave) return false;
+  const d = Math.hypot(at.x - p.x, at.y - p.y);
+  if (wood.clearFor < LOOK.day && d >= wood.clearFor) return false;
+  return d < wood.clearFor * (LAMPS[inHand(wood)]!.radius / wood.clearFor) ** dark(wood) || wood.state.lamps.some((l) => Math.hypot(l.x - at.x, l.y - at.y) < LAMPS[l.kind]!.radius);
+}
+
+function uncovered(wood: Wood, at: Spot): boolean {
+  const p = wood.state.player;
+  const d = Math.hypot(at.x - p.x, at.y - p.y);
+  if (d < 0.5) return true;
+  const [sx, sy] = [-(at.y - p.y) / d, (at.x - p.x) / d];
+  const height = (q: Spot) => heightOn(wood.area, Math.floor(q.x), Math.floor(q.y));
+  for (const side of [0, 1, -1]) {
+    const eye = { x: p.x + sx * side * LOOK.lean, y: p.y + sy * side * LOOK.lean };
+    const body = { x: at.x + sx * side * LOOK.shoulder, y: at.y + sy * side * LOOK.shoulder };
+    const [from, to] = height(eye) > height(body) ? [eye, body] : [body, eye];
+    if (lineOpen(wood, wood.area, from, to, 'sight')) return true;
+  }
+  return false;
+}
+
+const seen = (wood: Wood, at: Spot): boolean => near(wood, at) && uncovered(wood, at);
 
 /**
- * A fixed piece of work, to tell a slow machine from slow code. It is the same kind of work as finding out who can be seen: lines through a wood, step
- * by step, with a look at the ground and at what grows there each time. A machine that is slower at one is slower at the other by as much.
+ * A fixed piece of work, to tell a slow machine from slow code. It is what finding out who can be seen was when it was made (#114), in a wood of its own: for each of a
+ * raid what it brushes against, and three times whether it is seen. A machine, a processor or a compiler that makes the one slower makes the other slower by as much.
  *
- * It has a wood of its own and uses nothing of the game, so no change to the game can make it slower. That is all that it is good for, so
- * do not tidy it up or make it faster: every limit that is counted in it would then mean something else.
+ * It uses nothing of the game, so no change to the game can make it slower. That is all that it is good for, so do not tidy it up, make it
+ * faster or let it follow the game: every limit that is counted in it would then mean something else.
  */
 export class Yardstick {
-  private things: Thing[] = [];
-  private at = new Int32Array(W * W).fill(-1);
-  private height = new Uint8Array(W * W);
-  private gone: Record<number, { back?: number }> = {};
+  private wood = new Wood();
+  private folk: Folk[] = Array.from({ length: FOLK }, () => ({ x: 0, y: 0, prevX: 0, prevY: 0 }));
+  private trails = new WeakMap<Folk, Trail>();
 
-  constructor() {
-    let seed = 7;
-    const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    for (let tile = 0; tile < W * W; tile++) {
-      this.height[tile] = 4 + Math.floor(rnd() * 3);
-      if (rnd() < 0.09) {
-        this.at[tile] = this.things.length;
-        this.things.push({ x: (tile % W) + 0.2 + rnd() * 0.6, y: Math.floor(tile / W) + 0.2 + rnd() * 0.6, kind: rnd() < 0.7 ? 'trunk' : 'stone' });
-      }
-      if (rnd() < 0.01) this.gone[tile] = { back: 1 };
-    }
-  }
-
-  /** Looks out for a ring of people who go round, three lines for each. Returns how many lines were clear, so that no compiler can leave the work out. */
+  /** Looks out for a ring of people who go round. Returns how often one was seen or touched something, so that no compiler can leave the work out. */
   look(tick: number): number {
-    let clear = 0;
-    for (let n = 0; n < FOLK; n++) {
-      const a = n * 0.3 + tick * 0.01;
-      const [sx, sy] = [-Math.sin(a), Math.cos(a)];
-      for (const side of [0, 1, -1]) {
-        const from = { x: EYE.x + Math.cos(a) * 12 + sx * side * 0.3, y: EYE.y + Math.sin(a) * 12 + sy * side * 0.3 };
-        if (this.clear(from, { x: EYE.x + sx * side * 0.15, y: EYE.y + sy * side * 0.15 })) clear++;
+    const { wood } = this;
+    const p = wood.state.player;
+    this.folk.forEach((f, n) => {
+      const a = n * 0.9 + tick * 0.01;
+      Object.assign(f, { prevX: f.x, prevY: f.y, x: p.x + Math.cos(a) * 13, y: p.y + Math.sin(a) * 13 });
+    });
+    let count = 0;
+    for (const f of this.folk) {
+      let trail = this.trails.get(f);
+      if (!trail) this.trails.set(f, (trail = { hidden: 0, since: 99, tile: -1 }));
+      trail.since += 1 / 30;
+      if (Math.hypot(f.x - f.prevX, f.y - f.prevY) > LOOK.moves / 30) count += this.touch(f, trail);
+      if (seen(wood, f)) trail.hidden = 0;
+      else trail.hidden += 1 / 30;
+    }
+    for (let frame = 0; frame < 2; frame++) for (const f of this.folk) if (seen(wood, f)) count++;
+    return count;
+  }
+
+  private touch(f: Folk, trail: Trail): number {
+    const a = this.wood.area;
+    const tx = Math.floor(f.x);
+    const ty = Math.floor(f.y);
+    let touched = 0;
+    for (let y = Math.max(0, ty - 1); y <= Math.min(a.h - 1, ty + 1); y++) {
+      for (let x = Math.max(0, tx - 1); x <= Math.min(a.w - 1, tx + 1); x++) {
+        const n = this.wood.thingOn(a, y * a.w + x);
+        const reach = n && KINDS[n.kind] && REACH[n.kind];
+        if (!reach || Math.hypot(n.x - f.x, n.y - f.y) > reach) continue;
+        trail.since = 0;
+        trail.tile = n.tile;
+        touched++;
       }
     }
-    return clear;
-  }
-
-  private thing(tile: number): Thing | null {
-    const i = this.at[tile]!;
-    return i < 0 || this.gone[tile]?.back !== undefined ? null : this.things[i]!;
-  }
-
-  private clear(from: Spot, to: Spot): boolean {
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const steps = Math.ceil(Math.hypot(dx, dy) / 0.4);
-    const eye = this.height[Math.floor(from.y) * W + Math.floor(from.x)]! + 3;
-    for (let i = 1; i < steps; i++) {
-      const x = from.x + (dx * i) / steps;
-      const y = from.y + (dy * i) / steps;
-      const tile = Math.floor(y) * W + Math.floor(x);
-      const thing = this.thing(tile);
-      if (this.height[tile]! > eye) return false;
-      if (thing && THINGS[thing.kind].hides && Math.hypot(x - thing.x, y - thing.y) < THINGS[thing.kind].r) return false;
-    }
-    return true;
+    return touched;
   }
 }
 

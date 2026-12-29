@@ -24,10 +24,10 @@ const SHARE = 0.1;
  * And this many yards (`helpers/yardstick.ts`), 1.4 times what it takes. Twice as much is too much on any machine, also on one that is so quick that
  * the time above would let it pass, and a slow machine alone changes nothing. Raise one only for something that the player gets for it.
  */
-const YARDS = { wood: 3.8, base: 3.8, Pinewood: 8.8 };
+const YARDS = { wood: 2.2, base: 2.05, Pinewood: 4.8 };
 const TICKS = 4000;
 /** The first is slow, because the code is only being compiled. */
-const RUNS = 6;
+const RUNS = 8;
 
 it.each(['wood', 'base', 'Pinewood'] as const)('finds out who of a full raid can be seen in a small part of the time for a tick, in a %s', (where) => {
   const sim = newGame({ seed: 5, peaceful: true, area: where === 'Pinewood' ? 'island' : 'test' });

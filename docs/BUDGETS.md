@@ -9,7 +9,7 @@
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
 | Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base among animals on both maps, real raids at night on the island, and nights with four and seven Kept who shun the fires |
-| Finding out who can be seen | 3.8 yards a tick in the wood of the test map and at a base, 8.8 in the Pinewood; 0.4 ms mean, 1.2 ms p99 | `tests/sim/budget-sight.test.ts`, a raid of seven, in the Pinewood also 14 animals |
+| Finding out who can be seen | 2.2 yards a tick in the wood of the test map, 2.05 at a base, 4.8 in the Pinewood; 0.4 ms mean, 1.2 ms p99 | `tests/sim/budget-sight.test.ts`, a raid of seven, in the Pinewood also 14 animals |
 | Garbage of a search for a way | 100 KB in the mean | `tests/sim/budget.test.ts`, the same nights |
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
@@ -95,8 +95,8 @@ visible to the page and not counted; phones that resolve antialiasing on the fly
 **Sim time** takes the shortest of three identical runs for each tick, so that other programs on the machine do not count.
 On the island, for the night that passes in one tick, and for saving, the tests count processor time (`tests/helpers/busy.ts`), which goes on only while the code itself runs.
 
-**Yards.** Where a limit is close, a slow machine must not pass for slow code. So the test does a fixed piece of similar work in every tick as well (`tests/helpers/yardstick.ts`, 0.022 ms on the test machine), and counts how many times that the
-real work takes. Seeing takes 2.7 yards in the wood and at a base and 6.2 in the Pinewood, up to 3.2 and 7.4 while other programs keep the machine very busy. Twice the lines are 4.5 and 10.6. Raise a limit in yards only for something that
+**Yards.** Where a limit is close, a slow machine must not pass for slow code. So the test does a fixed piece of similar work in every tick as well (`tests/helpers/yardstick.ts`, 0.04 ms on the test machine), and counts how many times that the
+real work takes. On the test machine seeing takes 1.6 yards in the wood, 1.5 at a base and 3.5 in the Pinewood, within 5% however busy it is. With every line walked twice it is 2.7, 2.5 and 5.8, and the limits lie between the two. Raise a limit in yards only for something that
 the player gets for it, with a reason in `DECISIONS.md`.
 
 Frame rate is not in this table on purpose. Headless browsers render in software, so their frame rate says nothing about a phone.

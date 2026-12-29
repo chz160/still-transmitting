@@ -491,7 +491,10 @@ Small choices made without asking. Newest last.
     built, and the answers are the same (`tests/sim/sight-sides.test.ts`).
   - Another was where the test stood. After the other time tests the same looks take 1.3 times as long, because the compiler has then seen the code used in more ways. Now the test has a file of its own, and so a process
     of its own (`tests/sim/budget-sight.test.ts`). In the game the code is used in all those ways, so this figure is good for noticing a change and not for what a player pays.
-  - The last was how it was measured. The test runner makes every call from one file to another dearer: the same looks take 72 µs there and 52 as the game is built. And with three runs, of which the first is slow because the code is only being compiled, the same code came to 0.21 and to 0.32 ms on one busy machine. Now there are six.
+  - The last was how it was measured. The test runner makes every call from one file to another dearer: the same looks take 72 µs there and 52 as the game is built. And with three runs, of which the first is slow because the code is only being compiled, the same code came to 0.21 and to 0.32 ms on one busy machine. Now there are eight.
+- **The yardstick is a copy of the looking itself, as it was when it was made (#114),** in a wood of its own and with nothing of the game. The first one only did something similar, and shorter. On the test machine that was good enough, but on the
+  processors of CI the same code came to a quarter more yards, and once to more than the limit on a machine that was quick. The copy has the same steps and look-ups, spread over files in the same way, so a processor, a compiler or a busy neighbour that makes
+  the one dearer makes the other dearer as well. It must not follow the game: then nothing would be left to compare with.
 - **The other times in `tests/sim/budget.test.ts` keep their plain limits (#114).** On the same 26 CI runs, the two red ones among them, the dearest tick test took 0.5 of the 4 ms in the mean and 2.3 of the 12 ms at the 99th percentile, and a save 2.7 of the 5 ms.
   A machine at half speed does not reach any of them. Of the save that is the least, 1.8 times on the slowest machine seen so far; it is the one to look at if a slow machine ever turns CI red again.
 
