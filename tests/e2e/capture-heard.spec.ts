@@ -1,6 +1,9 @@
 import { expect as strict, test, type Page } from '@playwright/test';
+import { TIME } from '../../src/data/light.ts';
 import { ECHO, type Bed } from '../../src/data/sounds.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { turnOf } from '../../src/sim/systems/attention.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { heard, openAndListen, playOn, type HeardWindow } from '../helpers/heard.ts';
@@ -89,4 +92,80 @@ test('at the fall and on the page after it, in the cell and on coming out, what 
   await expect.poll(async () => (await playOn(page, 5), (await beds(page)).cave)).toBeLessThan(0.03);
   await expect.poll(async () => (await playOn(page, 5), (await beds(page)).sea)).toBeGreaterThan(0.1);
   await expect.poll(() => page.evaluate(() => window.__game.sound.mixer!.echo.gain.value)).toBeLessThan(0.05);
+});
+
+/** The parts of the picture that a piece moves which is struck or falls. */
+interface Moving {
+  structures: { motions: Map<number, { falls?: object }>; worn: { visible: boolean } };
+  particles: { bits: unknown[] };
+  bump: { x: number; y: number };
+}
+/** Plays on frame by frame, and says after each of them what moves in the picture and what became of the pieces. */
+const watch = (page: Page, n: number) => page.evaluate((n) => Array.from({ length: n }, () => {
+  window.__frames(1);
+  const { sim, engine } = window.__game;
+  const { structures, particles, bump } = engine as unknown as Moving;
+  const all = [...structures.motions.values()];
+  return {
+    area: sim.state.player.area, shakes: all.length, falls: all.filter((m) => m.falls).length, worn: structures.worn.visible, lumps: particles.bits.length, jump: Math.hypot(bump.x, bump.y),
+    pieces: sim.state.structures.length, hp: sim.state.structures.reduce((sum, s) => sum + s.hp, 0),
+  };
+}), n);
+const OF_PIECES = ['thud', 'knock', 'creak', 'crack', 'with/', 'on/', 'break/'];
+const ofPieces = async (page: Page) => (await heard(page)).map((h) => h.name).filter((n) => OF_PIECES.some((o) => n.startsWith(o)));
+
+test('a wall that raiders bring down is heard and seen until the player is taken, and nothing of it, nor of what is done to the base later, under the ground', async ({ page }) => {
+  // The moment before a blow of a Breaker leaves a wall beside the player about to fall. The next few bring it down.
+  const sim = untilThen(evening('raid', { value: 92, fires: 1, site: 3, seed: 6 }), (s) => dayTime(s) > 367.9);
+  await openAndListen(page, plain(sim));
+  const before = sim.state.structures.length;
+  await playOn(page, 20);
+  expect(await ofPieces(page)).toContain('creak');
+  const names: string[] = [];
+  for (let i = 0; i < 40 && (await page.evaluate(() => window.__game.sim.state.structures.length)) === before; i++) {
+    await page.evaluate(() => void (window.__game.sim.state.player.hp = 100));
+    await playOn(page, 10);
+    names.push(...(await ofPieces(page)));
+  }
+  expect(names).toContain('break/planks');
+
+  // They fall while it still comes down.
+  await fell(page);
+  const fallen = await watch(page, 60);
+  const left = fallen.findIndex((f) => f.area === 'tidewell');
+  expect(left).toBeGreaterThan(5);
+  expect(fallen[0]).toMatchObject({ falls: 1, worn: true });
+  expect(fallen[left - 1]!.lumps).toBeGreaterThan(0);
+  for (const f of fallen.slice(left)) expect(f).toMatchObject({ shakes: 0, falls: 0, lumps: 0, jump: 0 });
+  await expect(page.getByRole('heading', { name: 'Taken alive' })).toBeVisible();
+
+  // The cell, in the last seconds of a night in which somebody was to try the walls.
+  await heard(page);
+  const dawn = Math.round((TIME.day * 8 - 2 - TIME.start) * TICK_RATE);
+  sim.state.tick = dawn;
+  await page.evaluate(([tick, turned]) => {
+    const s = window.__game.sim.state;
+    s.kept = [];
+    s.tick = tick!;
+    Object.assign(s.attention, { value: 60, stage: 'probe', turned, raid: null, came: false });
+  }, [dawn, turnOf(sim)]);
+  await page.getByRole('button', { name: 'Get up', exact: true }).tap();
+  const cell = await watch(page, 90);
+  // Up there a wall was struck in that time.
+  expect(cell.at(-1)!.hp).toBeLessThan(cell[0]!.hp);
+  expect(cell.at(-1)!.pieces).toBe(before - 1);
+  for (const f of cell) expect(f).toMatchObject({ area: 'tidewell', shakes: 0, falls: 0, worn: false, lumps: 0, jump: 0 });
+  expect(await ofPieces(page)).toEqual([]);
+  expect((await seen(page)).marks).toBe(0);
+
+  // Outside, what is left of the base stands still.
+  await page.evaluate(() => {
+    const { state, area } = window.__game.sim;
+    Object.assign(state.player, { x: area.spawn.x, y: area.spawn.y - 0.5, prevX: area.spawn.x, prevY: area.spawn.y - 0.5 });
+    window.__input = { action: true };
+  });
+  const outside = (await watch(page, 40)).filter((f) => f.area === 'island');
+  expect(outside.length).toBeGreaterThan(20);
+  for (const f of outside) expect(f).toMatchObject({ shakes: 0, falls: 0, jump: 0 });
+  expect(await ofPieces(page)).toEqual([]);
 });

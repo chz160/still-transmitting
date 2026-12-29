@@ -133,6 +133,22 @@ test('what blinks stands out without it: a low need, and a blow that only a dodg
   expect(ring.wide).toBeGreaterThanOrEqual(2);
 });
 
+test('the flames of a fire stand still with less flashing', async ({ page }) => {
+  await stage(page);
+  const moves = async (lessFlash: boolean) => {
+    await show(page, SCREENS.find((s) => s.name === 'a fire to cook at')!, { lessFlash });
+    return page.evaluate(() => {
+      const { flames } = (window.__game.engine as unknown as { structures: { flames: { count: number; instanceMatrix: { array: ArrayLike<number> } } } }).structures;
+      window.__stage.draw(true);
+      const tall = Array.from({ length: 12 }, () => (window.__frames(1, 50), flames.instanceMatrix.array[5]!));
+      window.__stage.draw(false);
+      return { fires: flames.count, by: Math.max(...tall) - Math.min(...tall) };
+    });
+  };
+  expect(await moves(true)).toEqual({ fires: 1, by: 0 });
+  expect((await moves(false)).by).toBeGreaterThan(0.05);
+});
+
 test('the light of a torch burns evenly with less flashing', async ({ page }) => {
   await stage(page, 420, 240);
   const wavers = async (lessFlash: boolean) => {

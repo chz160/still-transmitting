@@ -21,6 +21,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
   open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
   A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against three (five before the weather, because rain hides noise).
+  Raiders look for the weakest place near them that lets them in, and whoever stands behind it with wood can hold it (#21). Pieces shake, splinter, groan before they fall and come down in pieces.
+  Traps and snares wear and can be repaired.
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. There are three volumes.
   **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
@@ -64,20 +66,19 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
-**In the simulation and tested, but not there yet for a player:** which piece a raid goes for first, and repairs
-during an attack, are for #21. The decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
+**In the simulation and tested, but not there yet for a player:** the decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26) and weather (#27). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21) and weather (#27). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 0 | 1 | 0 | 0 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 2 | 0.3 | 0 | 0.3 | 0 |
-| careless | 20 | 30 | 14 | 0.5 | 2.1 | 2.6 |
+| careful | 20 | 0 | 1 | 0 | 0.1 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 1 | 0.3 | 0 | 0.2 | 0 |
+| careless | 20 | 23 | 10 | 0.3 | 1.8 | 2.6 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
@@ -86,13 +87,13 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 1 | 0 | 0 | 1.3 | 9.7 |
-| wakeful | 10 | 8 | 2 | 0.1 | 2.5 | 0 |
-| careless | 6: three were taken alive after a boar, one after the cold | 141 | 64 | 4.0 | 9.3 | 7.3 |
+| careful | 10 | 4 | 0 | 0 | 1.2 | 9.6 |
+| wakeful | 10 | 3 | 2 | 0 | 1.4 | 0 |
+| careless | 8: one was taken alive after the cold, one after the Kept | 144 | 59 | 3.5 | 8.3 | 7.6 |
 
-All four got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
+Both got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
-Before the weather 8 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
+Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
 
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
@@ -102,8 +103,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **The bot hardly ever gets the Kept interested, so it meets no raid.** In six careful games of ten days attention at dusk was mostly 0 and never above 22, so every night was in the
   watch stage. In the twenty games of three days, 2 of 60 nights were in the scout stage.
   A day without work takes 28 points off, and the bot fells few trees once it has built everything. Whether people are as quiet, and see too little of scouts, probes and raids, is for the playtest and the balance (#40).
-- **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, 18 of them by being woken, and the wakeful one 30.
-  All 20 lived and lost at most 41 health to blows in the five days. Their bases lost about 6 and 10 pieces each.
+- **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, all of them by being woken, and the wakeful one 30.
+  All 20 lived and lost 5 and 19 health to blows on average in the five days, 50 at most. Their bases of about 45 pieces lost 6 and 10 each. Without #21 that was 6 and 11 pieces, and 9 and 23 health, which is no clear difference. The bot does not repair during an attack.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
   The careless one is charged about once in two days, and every second charge hits it. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
@@ -116,7 +117,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
 ## What comes next
-Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids (#21) build on both.
+Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids on a base (#21) build on both.
 The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (#29) go on from it.
 The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
@@ -141,6 +142,7 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?
+- When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
 - Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Did you change your plans when rain or fog was announced, and was half a minute enough? Did you know why your torch went out, and that it was the rain that made you cold?
 - Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Did the fog feel dangerous, or only grey? Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
 - Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?

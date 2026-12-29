@@ -27,6 +27,7 @@ import { GhostView, type GhostLook } from './ghost.ts';
 import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
+import { splinters } from './models/structures.ts';
 import { dropGeometry } from './models/tools.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
@@ -257,6 +258,8 @@ export class Engine {
     }
     this.terrain.clear();
     this.structures.reset();
+    this.particles.clear();
+    this.bump.x = this.bump.y = 0;
     this.own.radius = 0;
     this.steady.reset();
     this.air.reset();
@@ -343,12 +346,25 @@ export class Engine {
           break;
         case 'pieceGone':
           this.dirty = true;
-          if (seesPlace(this.sim!, e)) this.chips(e.x, y(e.x, e.y) + 0.6, e.y, CHIPS, e.broken ? 30 : 12);
+          if (!seesPlace(this.sim!, e)) break;
+          if (!e.broken) this.chips(e.x, y(e.x, e.y) + 0.6, e.y, CHIPS, 12);
+          else {
+            this.structures.collapse(e.id);
+            // Lumps that roll out and lie there for a moment, and the dust that they raise.
+            this.particles.burst(e.x, y(e.x, e.y) + 0.6, e.y, { n: 22, speed: 1.7, up: 2.2, size: 0.2, life: 1.7, drop: 0.52, colors: splinters(e.kind) });
+            this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: 12, speed: 1.5, up: 0.7, size: 0.17, life: 0.9, gravity: 0.6, drag: 1.5, drop: 0.2, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+          }
+          break;
+        case 'pieceGives':
+          if (!seesPlace(this.sim!, e)) break;
+          this.structures.strike(e.id, 0.7, 0.7, this.settings.shake === 0, true);
+          this.particles.burst(e.x, y(e.x, e.y) + 0.9, e.y, { n: 10, speed: 1.6, up: 1.8, size: 0.14, life: 1.1, drop: 0.84, colors: splinters(e.kind) });
           break;
         case 'pieceHit':
           // In the dark it is only heard. The slam on the ground that comes with it can still be felt.
           if (!seesPlace(this.sim!, e)) break;
-          this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, CHIPS, 9);
+          this.structures.strike(e.id, e.dx, e.dy, this.settings.shake === 0);
+          this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, splinters(e.kind), 9);
           this.nudge(e.dx, e.dy, 0.1 * this.felt(e.x, e.y));
           break;
         case 'sprung':
