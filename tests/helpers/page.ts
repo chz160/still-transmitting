@@ -73,6 +73,13 @@ export function waitForGame(page: Page): void {
     page[how] = async (...a: unknown[]) => {
       const answer = await real(...a);
       await gameThere(page);
+      // A saved game may be found only after that, and what is seen there has to be built as well. In play it comes with the frames, which a test may hold.
+      await page.waitForFunction(() => !document.querySelector('.title .late'), null, { polling: 50 });
+      const built = await page.evaluate(() => {
+        const g = (window as unknown as Partial<TestWindow>).__game;
+        return !g || g.engine.lost || (g.engine.ready && g.engine.stocked);
+      });
+      if (!built) await gameThere(page);
       return answer;
     };
   }
