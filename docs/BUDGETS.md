@@ -9,6 +9,7 @@
 | Triangles per frame, shadows included | 350,000 | `tests/e2e/budgets.spec.ts`, heaviest scene |
 | Texture memory | 72 MB | `tests/e2e/budgets.spec.ts`, every quality level |
 | Sim time per tick | 4 ms mean, 12 ms p99 on CI | `tests/sim/budget.test.ts`, wandering, a full raid, a raid on a base among animals on both maps, real raids at night on the island, and nights with four and seven Kept who shun the fires |
+| Finding out who can be seen | 3.8 yards a tick in the wood of the test map and at a base, 8.8 in the Pinewood; 0.4 ms mean, 1.2 ms p99 | `tests/sim/budget-sight.test.ts`, a raid of seven, in the Pinewood also 14 animals |
 | Garbage of a search for a way | 100 KB in the mean | `tests/sim/budget.test.ts`, the same nights |
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
@@ -44,13 +45,12 @@ A night slept on the island is one tick of 15 to 40 ms there, with a raid and ev
 **Rain** is one draw call and 1,800 triangles, and nothing at all while it is dry. Its streaks cover about 2% of the picture by day and 0.5% at night, which `tests/e2e/draw-order.spec.ts` sees as 1.19 pixels worked out for each one shown
 instead of 1.17. Fog and the drops on the ground have no pass of their own: they are a few more sums in shaders that run anyway. What they cost a phone has not been measured, because no phone has shown them yet.
 
-**Sight and cover.** In the thickest part of the Pinewood it takes 0.08 ms a tick on the test machine to find out who of a raid can be seen, no more than in the wood of the
-test map (`tests/sim/budget.test.ts` allows 0.4 ms). Whether somebody is covered from the camera is asked only when something is heard, and takes 0.04 ms there and up to 0.03 ms beside a
+**Sight and cover.** In the thickest part of the Pinewood it takes 0.14 ms a tick on the test machine to find out who of a raid and of 14 animals can be seen, and 0.06 ms in the wood of the
+test map or behind the walls of a base, without animals. `tests/sim/budget-sight.test.ts` allows 0.4 ms as it would be on the test machine, and 1.4 times what it takes now, counted in yards: see below. Whether somebody is covered from the camera is asked only when something is heard, and takes 0.04 ms there and up to 0.03 ms beside a
 landmark. The blocks of all landmarks are kept for that, 0.8 MB.
 
 **Animals.** A raid on a base of 64 pieces with 14 animals close by, ten of them running at a time, takes 0.12 to 0.20 ms a tick on the test machine, and 1.1 ms in the slowest hundredth. The other 32 of
 the island stand still, at next to nothing.
-With 14 animals as well as a raid it takes 0.22 ms a tick to find out who can be seen.
 
 **A wall that stands or breaks** changes which patches of ground hang together, and all 43,000 tiles are numbered anew in the next tick that asks. That takes
 0.7 to 1 ms on the test machine (2.3 ms before it was made for a map of this size; the very first time, about 1 ms, is spent while loading). In a raid on a base of 64 pieces in the
@@ -94,6 +94,10 @@ visible to the page and not counted; phones that resolve antialiasing on the fly
 
 **Sim time** takes the shortest of three identical runs for each tick, so that other programs on the machine do not count.
 On the island, for the night that passes in one tick, and for saving, the tests count processor time (`tests/helpers/busy.ts`), which goes on only while the code itself runs.
+
+**Yards.** Where a limit is close, a slow machine must not pass for slow code. So the test does a fixed piece of similar work in every tick as well (`tests/helpers/yardstick.ts`, 0.022 ms on the test machine), and counts how many times that the
+real work takes. Seeing takes 2.7 yards in the wood and at a base and 6.2 in the Pinewood, up to 3.2 and 7.4 while other programs keep the machine very busy. Twice the lines are 4.5 and 10.6. Raise a limit in yards only for something that
+the player gets for it, with a reason in `DECISIONS.md`.
 
 Frame rate is not in this table on purpose. Headless browsers render in software, so their frame rate says nothing about a phone.
 Real frame rates come from the playtest phone with the on-screen readout in preview builds.
