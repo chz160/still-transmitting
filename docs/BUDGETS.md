@@ -35,7 +35,7 @@ more footprints, flags and lids than there usually are, a raid, the animals and 
 
 The heaviest scene on the test map has 198,000 triangles and 178 draw calls, which leaves 2. **Whatever comes next that can stand at a camp in numbers (the ruins and remains of #30) has to share a draw call with something, and to save its triangles elsewhere.**
 That scene has the survivor who costs the most with all gear on, five decoys that rattle and the bags of the twelve who are remembered, all at one camp. Bags are one draw call and one shadow, however many lie there: as single things they would take 24.
- Crabs and hares cast no shadow, because each shadow is one more draw call.
+Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
