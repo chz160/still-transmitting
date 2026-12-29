@@ -155,12 +155,13 @@ test('a decoy is thrown with the quick button, flies, rattles where everybody ca
   await page.touchscreen.tap(before.x, before.y);
   const seen = await page.evaluate(() => {
     const { sim, engine } = window.__game;
-    const { group } = (engine as unknown as { decoys: { group: { children: { visible: boolean; position: { x: number; y: number } }[] } } }).decoys;
+    const { tins, rings } = (engine as unknown as { decoys: { tins: { n: number; mesh: { instanceMatrix: { array: ArrayLike<number> } } }; rings: { mesh: { visible: boolean } } } }).decoys;
+    const height = () => (tins.n ? tins.mesh.instanceMatrix.array[13]! : 0);
     let highest = 0;
     let marks = 0;
     for (let i = 0; i < 90 && sim.state.decoys[0]?.air !== 0; i++) {
       window.__frames(1);
-      highest = Math.max(highest, group.children[0]?.position.y ?? 0);
+      highest = Math.max(highest, height());
     }
     const [down] = sim.state.decoys;
     if (!down) throw new Error('nothing was thrown');
@@ -168,9 +169,8 @@ test('a decoy is thrown with the quick button, flies, rattles where everybody ca
       window.__frames(1);
       marks = Math.max(marks, document.querySelectorAll('.cues i').length);
     }
-    const [tin, ring] = group.children;
     return {
-      away: down.x - sim.state.player.x, rose: highest - tin!.position.y, ring: ring!.visible, marks, goes: sim.state.kept[0]!.mode,
+      away: down.x - sim.state.player.x, rose: highest - height(), ring: rings.mesh.visible, marks, goes: sim.state.kept[0]!.mode,
       label: document.querySelector('.btn.quick')!.getAttribute('aria-label'), toasts: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join(),
     };
   });

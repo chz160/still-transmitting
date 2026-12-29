@@ -63,8 +63,11 @@ describe('a decoy on the ground', () => {
     flashes.steady = steady;
     view.update(sim, 0, calm);
     flashes.steady = false;
-    const [tin, ring] = view.group.children as Mesh[];
-    return { lean: Math.abs(tin!.rotation.z), hop: tin!.position.y, ring: ring!.scale.x, shine: (ring!.material as MeshBasicMaterial).opacity, seen: ring!.visible };
+    const m = view.tins.mesh.instanceMatrix.array;
+    const { visible, geometry } = view.rings.mesh;
+    const { position, color } = geometry.attributes;
+    // Every second corner is on the outside.
+    return { lean: Math.acos(Math.min(1, m[5]!)), hop: m[13]!, ring: Math.hypot(position!.getX(1) - x - 1, position!.getZ(1) - y), shine: color!.getW(1), seen: visible };
   };
   const beats = Array.from({ length: 40 }, (_, i) => i / 40);
   const range = (all: number[]) => Math.max(...all) - Math.min(...all);
@@ -82,6 +85,24 @@ describe('a decoy on the ground', () => {
     expect(range(all.map((o) => o.ring))).toBe(0);
     expect(range(all.map((o) => o.shine))).toBe(0);
     expect(all[0]!.shine).toBeGreaterThan(0.4);
+  });
+
+  it('is three draw calls with its shadow, however many there are, and none when they are gone', () => {
+    const sim = newGame({ seed: 1, peaceful: true });
+    const { x, y } = sim.state.player;
+    const view = new DecoysView(new MeshBasicMaterial());
+    const drawn = () => (view.group.children as Mesh[]).filter((m) => m.visible).length;
+    expect(drawn()).toBe(0);
+    for (const n of [1, 5, 12]) {
+      sim.state.decoys = Array.from({ length: n }, (_, i) => ({ id: i + 1, area: sim.area.id, x: x + i * 0.1, y, from: { x, y }, air: 0, left: 5, blows: 3 }));
+      view.update(sim, 0, false);
+      // One for the tins, which are drawn once more for their shadows, and one for the rings.
+      expect(drawn(), `${n}`).toBe(2);
+      expect(view.tins.mesh.count).toBe(n);
+      expect(view.rings.mesh.geometry.drawRange.count).toBe(n * 24 * 6);
+    }
+    view.reset();
+    expect(drawn()).toBe(0);
   });
 
   it('only leans over once a beat with less shaking', () => {

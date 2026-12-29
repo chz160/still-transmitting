@@ -38,7 +38,7 @@ export const heading = (item: ItemId, note: string) => `<div class="head"><div c
 export function takeInHand(shell: Shell, item: ItemId): void {
   if (item === 'torch' && tooWet(shell.sim)) return shell.say(refusal('tooWet'), true);
   shell.send({ type: 'equip', item });
-  shell.say(`${ITEMS[item].name} in hand${item === 'bow' && !count(shell.sim.state.player.pack, 'arrow') ? '. You have no arrows' : ''}`);
+  shell.say(`${ITEMS[item].name} in hand${item === 'bow' && !count(shell.sim.state.player.pack, 'arrow') ? ', but no arrows' : ''}`);
 }
 
 /** What is carried, and what can be done with it. */
