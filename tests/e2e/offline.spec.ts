@@ -252,6 +252,7 @@ test('two tabs with different versions do not get in each other’s way', async 
   await two.evaluate(() => window.__game.pause());
   const kept = await state(two);
   await button(one, 'Play here').tap();
+  await expect(button(one, 'Continue')).toBeVisible();
   // The other game stands elsewhere, and what is seen there is built first.
   await gameThere(one);
   await button(one, 'Continue').tap();
