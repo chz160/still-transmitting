@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { audit, NOTCH } from '../helpers/audit.ts';
 import { contrasts } from '../helpers/contrast.ts';
-import { ON_ISLAND } from '../helpers/page.ts';
+import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { HUD_SCREENS, MENU_SCREENS, PAGE_SCREENS, show, stage, WIDE } from '../helpers/screens.ts';
+
+declare const window: Window & TestWindow;
 
 /** The contrast of all text, as it is drawn, on every page and in every state of helpers/screens.ts. */
 
@@ -18,12 +20,18 @@ for (const [group, screens] of Object.entries({ play: HUD_SCREENS, menus: MENU_S
     let read = 0;
     for (const screen of screens) {
       await show(page, screen);
+      const words: string[][] = [];
       for (const behind of ['white', 'black']) {
         const all = await contrasts(page, behind);
         read += all.length;
+        words.push(all.map((d) => d.text));
         const weak = all.filter((d) => d.ratio < LEAST).map((d) => `"${d.text}" ${d.ratio.toFixed(2)}`);
         expect.soft(weak, `${screen.name}, over ${behind}`).toEqual([]);
       }
+      // Words that have gone cannot be told from words that are easy to read.
+      expect.soft(words[1], `${screen.name}: the same words over both`).toEqual(words[0]);
+      // The rim of the health bar is in place of a flash, and there are flashes here.
+      if (screen.sees && screen.sees !== '.health.struck') expect.soft(await page.locator(screen.sees).filter({ visible: true }).count(), `${screen.name}: ${screen.sees}`).toBeGreaterThan(0);
     }
     expect(read).toBeGreaterThan(screens.length * 2);
   });
@@ -39,6 +47,49 @@ test('the words on the title page stand out on every phone and in a wide font, w
       expect.soft(weak, `${screen.name}, ${width}x${height} ${font}`).toEqual([]);
     }
   }
+});
+
+test('what is said waits to be measured, however long a slow machine takes for its pictures', async ({ page }) => {
+  await stage(page);
+  await show(page, HUD_SCREENS.find((s) => s.name === 'needs empty, health low, not saved')!);
+  for (const behind of ['white', 'black']) {
+    // Longer than a message lasts in the game.
+    await page.waitForTimeout(2200);
+    const all = await contrasts(page, behind);
+    for (const text of ['Hunger is hurting you', 'No room to save your game']) expect(all.find((d) => d.text === text)?.ratio, `${text}, over ${behind}`).toBeGreaterThan(LEAST);
+  }
+});
+
+test('the time to read a message or a mark begins when it can be seen, not in the slow frame in which it is said', async ({ page }) => {
+  await stage(page);
+  await show(page, { name: '', open: () => {} });
+  const there = await page.evaluate(async () => {
+    const { hud } = window.__game;
+    const busy = (ms: number) => {
+      for (const end = performance.now() + ms; performance.now() < end; );
+    };
+    const now = () => ({ said: document.querySelectorAll('.toast').length, marks: document.querySelectorAll('.cues i').length });
+    hud.toast('Your bag is full');
+    hud.cue(1, 0, 'threat');
+    // The rest of the frame takes longer than either of them lasts.
+    busy(2200);
+    window.__frames(1);
+    // Whatever was due by now has its turn first. Without a delay of its own this would go ahead of it.
+    await new Promise((done) => setTimeout(done, 20));
+    const drawn = now();
+    for (const a of document.getAnimations()) a.pause();
+    // And so does drawing it.
+    busy(1000);
+    window.__frames(1);
+    const next = now();
+    busy(1000);
+    window.__frames(1);
+    return { drawn, next, later: now() };
+  });
+  expect(there).toEqual({ drawn: { said: 1, marks: 1 }, next: { said: 1, marks: 1 }, later: { said: 1, marks: 0 } });
+  // Then it goes by itself.
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.play()));
+  await expect(page.locator('.toast')).toHaveCount(0);
 });
 
 test('the measure itself: finds pale letters, and knows an outline and a see-through panel', async ({ page }) => {

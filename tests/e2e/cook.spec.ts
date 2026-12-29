@@ -1,4 +1,4 @@
-import { expect as strict, test, type Page } from '@playwright/test';
+import { expect as strict, test, type CDPSession, type Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Structure } from '../../src/sim/types.ts';
@@ -66,9 +66,21 @@ async function press(page: Page): Promise<void> {
   await button(page).tap();
   await frames(page);
 }
-/** The page sleeps for a moment after the button has opened the page. */
-const awake = (page: Page) => page.waitForTimeout(400);
+/** The page sleeps until it has been drawn, and for a moment after that. */
+async function awake(page: Page): Promise<void> {
+  await frames(page, 1);
+  await page.waitForTimeout(400);
+}
+/** Seconds, as the browser counts them for touches. */
+const now = (page: Page) => page.evaluate(() => (performance.timeOrigin + performance.now()) / 1000);
+/** A tap that came at a time of its own, whenever the page gets to hear of it. */
+async function touch(cdp: CDPSession, x: number, y: number, at: number): Promise<void> {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }], timestamp: at });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at + 0.04 });
+}
 
+/** Seconds from one tap to the next in an unhurried double tap. */
+const DOUBLE = 0.3;
 const FOOD: [ItemId, number][] = [['wood', 9], ['stone', 9], ['fibre', 9], ['rawMeat', 3], ['dirtyWater', 3], ['herbs', 1]];
 
 for (const lefty of [false, true]) {
@@ -177,12 +189,6 @@ for (const lefty of [false, true]) {
   test(`the second half of a double tap does nothing, wherever on the button it falls, ${lefty ? 'left' : 'right'}-handed`, async ({ page }) => {
     await start(page);
     const cdp = await page.context().newCDPSession(page);
-    /** Seconds, as the browser counts them for touches. */
-    const now = () => page.evaluate(() => (performance.timeOrigin + performance.now()) / 1000);
-    const touch = async (x: number, y: number, at: number) => {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }], timestamp: at });
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at + 0.04 });
-    };
     const hits: (string | undefined)[] = [];
     // From the top of the button to its bottom.
     for (const part of [0.08, 0.2, 0.35, 0.5, 0.7, 0.92]) {
@@ -191,17 +197,17 @@ for (const lefty of [false, true]) {
       const [x, y] = [b.x + b.width / 2, b.y + b.height * part];
       const packed = () => page.evaluate(() => JSON.stringify(window.__game.sim.state.player.pack));
       const before = await packed();
-      await touch(x, y, await now());
+      const first = await now(page);
+      await touch(cdp, x, y, first);
       await frames(page);
-      const opened = await now();
       await expect(menu(page)).toBeVisible();
       hits.push(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.dataset.do, [x, y] as const));
-      // A slow phone may be late with a tap that was quick, so what counts is when the thumb came down.
+      // A slow phone may be late with a tap that was quick, so what counts is when the thumb came down. Not when this test gets round to it either.
       await awake(page);
-      await touch(x, y, opened);
+      await touch(cdp, x, y, first + DOUBLE);
       expect(await packed()).toBe(before);
       await expect(menu(page)).toBeVisible();
-      await touch(x, y, await now());
+      await touch(cdp, x, y, await now(page));
       if (hits.at(-1)) expect(await packed()).not.toBe(before);
       await does(page, 'close').tap();
       await frames(page);
@@ -210,6 +216,33 @@ for (const lefty of [false, true]) {
     expect([...new Set(hits.filter(Boolean))].sort()).toEqual(['feed', 'make']);
   });
 }
+
+test('until the page has been drawn a press does nothing either, however long a slow phone takes for that', async ({ page }) => {
+  await start(page);
+  await pose(page, { pack: FOOD });
+  const cdp = await page.context().newCDPSession(page);
+  const b = (await button(page).boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  const packed = () => page.evaluate(() => JSON.stringify(window.__game.sim.state.player.pack));
+  const before = await packed();
+  await touch(cdp, x, y, await now(page));
+  // One frame at a time, up to the one that opens the page. It ends when the next one comes.
+  await expect(async () => {
+    await frames(page, 1);
+    expect(await menu(page).isVisible()).toBe(true);
+  }).toPass();
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.dataset.do, [x, y] as const)).toMatch(/feed|make/);
+  await page.waitForTimeout(600);
+  await touch(cdp, x, y, await now(page));
+  expect(await packed()).toBe(before);
+  // Nor for a moment after that, in which nobody has seen yet what has come up under the thumb.
+  const drawn = await now(page);
+  await awake(page);
+  await touch(cdp, x, y, drawn + DOUBLE);
+  expect(await packed()).toBe(before);
+  await touch(cdp, x, y, await now(page));
+  expect(await packed()).not.toBe(before);
+});
 
 test('with two fires in reach the page is about the one that was pressed', async ({ page }) => {
   await start(page);
@@ -315,6 +348,8 @@ test('a full bag and a fire that goes out are named as such', async ({ page }) =
   await pose(page, { pack: [['rawMeat', 2], ...stuff] });
   await expect(button(page)).toHaveAttribute('aria-label', 'Cook: your bag is full');
   await expect(button(page)).toHaveClass(/off/);
+  // It waits until it has been read, also on a slow machine.
+  await page.addStyleTag({ content: '.toast { animation-play-state: paused }' });
   await press(page);
   await expect(page.locator('.toast').last()).toHaveText('Your bag is full');
   await expect(menu(page)).toBeHidden();

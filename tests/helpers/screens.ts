@@ -333,6 +333,10 @@ export async function show(page: Page, screen: Screen, set: Partial<Settings> = 
     (new Function(`return (${open})`)() as Screen['open'])(s);
     // Long enough for a name to have come up.
     window.__frames(6, 100);
+    // What goes by stays until it has been looked at, however long the machine takes for that.
+    for (const a of document.getAnimations()) if (/^(toast|mark|wire)/.test((a as CSSAnimation).animationName ?? '')) a.pause();
+    for (const m of (s.g.hud.marks as unknown as { live: { until: number }[] }).live) m.until += 1e6;
+    clearTimeout((s.g as unknown as { menu: { saying: number } }).menu.saying);
     return s.g.pages.name;
   }, [screen.open.toString(), set] as const);
 }

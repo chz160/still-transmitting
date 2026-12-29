@@ -425,7 +425,8 @@ export class Hud {
     this.toasts.append(el);
     this.trim();
     this.marks.stale = true;
-    setTimeout(() => el.remove(), 1900);
+    // Not after a time of its own: that would run while a slow frame keeps the message from being drawn, and take it away half read or before it was ever seen.
+    el.addEventListener('animationend', () => el.remove());
   }
 
   /** Lets the oldest messages go if there is no room for all. */
