@@ -16,6 +16,7 @@ import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { preyFor } from '../../src/sim/systems/quarry.ts';
+import { sleep, sleepProblem } from '../../src/sim/systems/sleep.ts';
 import { damageState, gapTo, hurtStructure, middleOf, tilesAround } from '../../src/sim/systems/structures.ts';
 import { rob } from '../../src/sim/systems/theft.ts';
 import { dayNumber, dayTime } from '../../src/sim/systems/time.ts';
@@ -894,6 +895,147 @@ describe('coming out', () => {
     expect(sim.state.attention.raid).toMatchObject({ over: true });
     out(sim);
     expect(wait(sim, 90).filter((e) => e.type === 'raid')).toEqual([]);
+  });
+
+  describe('and does not let the player sleep', () => {
+    const shelterOf = (sim: Sim) => sim.state.structures.find((s) => s.kind === 'shelter')!;
+    /** Beside their bed, looking at it, where nothing else has the button. */
+    function toBed(sim: Sim): void {
+      // The thumb has come up since the way out of the cave.
+      sim.step(idleInput());
+      const s = shelterOf(sim);
+      const m = middleOf(s);
+      const { w } = sim.area;
+      for (const t of tilesAround(sim, s)) {
+        const [x, y] = [(t % w) + 0.5, Math.floor(t / w) + 0.5];
+        if (!sim.paths.open(sim.area, t % w, Math.floor(t / w))) continue;
+        standAt(sim, x, y, Math.atan2(m.y - y, m.x - x));
+        if (pickTarget(sim)?.verb === 'sleep') return;
+      }
+      throw new Error('no way to the bed');
+    }
+    const types = (sim: Sim) => about(sim).filter((k) => k.mode !== 'down').map((k) => k.type).sort();
+    /** Puts one of those down who have come, slips away from the others, and is home again long before they are back. Returns who is left. */
+    function slipHome(sim: Sim) {
+      hurtKept(sim, about(sim).find((k) => k.type === 'watcher')!, 999, 1, 0);
+      expect(sim.state.groups[sim.state.attention.raid!.group]!.broken).toBe(false);
+      const left = types(sim);
+      goThrough(sim, 'tidewell');
+      wait(sim, 5);
+      out(sim);
+      toBed(sim);
+      return left;
+    }
+    /** Presses the button at the bed once, and holds still for as long as lying down takes. */
+    function lieDown(sim: Sim): SimEvent[] {
+      sim.step({ ...idleInput(), action: true });
+      return [...sim.events, ...wait(sim, 1.5)];
+    }
+    const said = (events: SimEvent[]) => events.flatMap((e) => (e.type === 'refused' ? [e.why] : e.type === 'woke' ? [`woke by ${e.by}`] : e.type === 'raid' ? ['raid'] : []));
+
+    it('while those who are left are on their way back: it says why each time, and nobody is there again who has been put down', () => {
+      for (const seed of [1, 2, 3, 4]) {
+        // A raid that came by itself, or one that has woken a sleeper.
+        for (const woken of [false, true]) {
+          const sim = woken ? based(4, TIME.nightStarts - 5, 'raid', 90, { seed }) : chased(4, seed);
+          if (woken) {
+            sim.state.attention.raid = { since: sim.state.tick, at: sim.state.tick + 60 * TICK_RATE, from: 0, group: 0, over: false };
+            toBed(sim);
+            // The luck of another night, if this one has none.
+            for (let day = 4; !sim.state.attention.raid?.group && day < 40; day++) {
+              clock(sim, day, TIME.nightStarts + 5);
+              sim.state.attention = { ...sim.state.attention, turned: turnOf(sim), stage: 'raid', raid: { since: sim.state.tick, at: sim.state.tick + 60 * TICK_RATE, from: 0, group: 0, over: false } };
+              sleep(sim, shelterOf(sim), 'raid');
+            }
+            expect(sim.state.woken).toBe(dayNumber(sim));
+          }
+          const came = types(sim);
+          expect(came.length).toBeGreaterThan(2);
+          const left = slipHome(sim);
+          expect(left).toHaveLength(came.length - 1);
+          const start = sim.state.tick;
+          expect(pickTarget(sim)).toMatchObject({ verb: 'sleep', obstacle: 'onTheirWay' });
+          const heard: string[] = [];
+          while (!heard.includes('raid') && sim.state.tick - start < (RAID.regroup + 6) * TICK_RATE) heard.push(...said(lieDown(sim)));
+          expect(heard.filter((w) => w === 'onTheirWay').length, heard.join()).toBeGreaterThan(8);
+          expect(heard.filter((w) => w.startsWith('woke'))).toEqual([]);
+          expect(heard.at(-1)).toBe('raid');
+          expect(types(sim), `seed ${seed}`).toEqual(left);
+          // They are at the walls now, and that is another reason.
+          toBed(sim);
+          expect(said(lieDown(sim))).toEqual(['enemyNear']);
+        }
+      }
+    });
+
+    it('but does once they have given up: until dawn, or until a need wakes them, and nobody comes any more', () => {
+      const why = { dawn: 0, need: 0 };
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const sim = chased(4, seed);
+        slipHome(sim);
+        wait(sim, RAID.regroup + 6);
+        for (const k of about(sim)) hurtKept(sim, k, 999, 1, 0);
+        wait(sim, 1);
+        expect(sim.state.attention.raid).toMatchObject({ over: true });
+        toBed(sim);
+        if (seed % 2) sim.state.player.needs.thirst = 0;
+        expect(sleepProblem(sim)).toBeNull();
+        const { stage } = sim.state.attention;
+        expect(stage).toBe('raid');
+        const before = new Set(about(sim).map((k) => k.id));
+        const night = dayNumber(sim);
+        sleep(sim, shelterOf(sim));
+        const [woke] = said([...sim.events]);
+        expect(woke).toBe(seed % 2 ? 'woke by need' : 'woke by dawn');
+        why[seed % 2 ? 'need' : 'dawn']++;
+        // One who is up again in the same night is left alone too.
+        const events = dayNumber(sim) === night ? wait(sim, Math.min(60, TIME.day - dayTime(sim) - 1)) : [];
+        expect(events.filter((e) => e.type === 'raid')).toEqual([]);
+        expect(about(sim).filter((k) => !before.has(k.id))).toEqual([]);
+      }
+      expect(why).toEqual({ dawn: 3, need: 3 });
+    });
+
+    it('for ever: if they do not find the way there, or the player waits in the cave, it is over at dawn', () => {
+      for (const inside of [false, true]) {
+        const sim = chased();
+        slipHome(sim);
+        // Nobody can get there.
+        sim.state.attention.raid!.at = Infinity;
+        expect(sleepProblem(sim)).toBe('onTheirWay');
+        if (inside) goThrough(sim, 'tidewell');
+        wait(sim, TIME.day - dayTime(sim) - 1);
+        // Whoever else has come by meanwhile.
+        sim.state.kept = [];
+        expect(sleepProblem(sim)).toBe('onTheirWay');
+        wait(sim, 2);
+        expect(sim.state.attention.raid).toBeNull();
+        expect(sleepProblem(sim)).toBe('tooEarly');
+        // And in the evening they may, also if there is to be another raid.
+        if (inside) out(sim);
+        clock(sim, 5, TIME.duskStarts + 1);
+        Object.assign(sim.state, { kept: [], animals: [] });
+        Object.assign(sim.state.attention, { value: 90 });
+        toBed(sim);
+        sim.step(idleInput());
+        Object.assign(sim.state, { kept: [], animals: [] });
+        expect(sim.state.attention.raid).toMatchObject({ group: 0, over: false });
+        expect(sleepProblem(sim)).toBeNull();
+      }
+    });
+
+    it('except where nobody has met it yet: the night of a raid that was due while they were in there is a night like that of any raid', () => {
+      const sim = based(4, TIME.nightStarts + 5, 'raid', 90);
+      sim.state.attention.raid = { since: sim.state.tick, at: sim.state.tick + 20 * TICK_RATE, from: 0, group: 0, over: false };
+      toBed(sim);
+      expect(sleepProblem(sim)).toBeNull();
+      goThrough(sim, 'tidewell');
+      wait(sim, 60);
+      out(sim);
+      toBed(sim);
+      expect(sim.state.attention.raid).toMatchObject({ group: 0, over: false });
+      expect(sleepProblem(sim)).toBeNull();
+    });
   });
 
   it('does not make birds fly up that sang before the player was taken', () => {

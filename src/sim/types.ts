@@ -138,7 +138,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'tooWet' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | 'boar' | Need;

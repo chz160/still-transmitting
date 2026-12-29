@@ -616,6 +616,31 @@ test('sleeping: the picture fades, a page tells about the night, and the game is
   expect(await tick(page)).toBeGreaterThan((JSON.parse(before) as { tick: number }).tick);
 });
 
+test('no sleep while raiders are on their way back: the button and a message say why, and both let go when the raid is over', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const s = window.__game.sim.state;
+    s.kept = [];
+    // A tick, so that the evening has begun before the raid is set up.
+    window.__frames(3);
+    s.attention.raid = { since: s.tick, at: s.tick + 600, from: 0, group: 0, over: false, left: ['breaker', 'watcher'] };
+    window.__frames(3);
+  });
+  const action = page.locator('[data-b="action"]');
+  await expect(action).toHaveAttribute('aria-label', 'Sleep: they are on their way back');
+  await expect(action).toHaveClass(/off/);
+  await action.tap();
+  await frames(page, 3);
+  await expect(page.locator('.toasts')).toContainText('They are on their way back');
+  // As long as lying down would take.
+  await frames(page, 45);
+  expect(await page.evaluate(() => window.__game.sim.state.player.act)).toBeNull();
+  expect(await mode(page)).toBe('playing');
+  await page.evaluate(() => (window.__game.sim.state.attention.raid!.over = true));
+  await frames(page, 3);
+  await expect(action).toHaveAttribute('aria-label', 'Sleep');
+});
+
 test('waking to an attack: it is said, and a mark at the edge points at them, also after closing the game', async ({ page }) => {
   await start(page);
   await page.evaluate(() => {

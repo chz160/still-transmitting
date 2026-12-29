@@ -80,6 +80,9 @@ export const TARGET = {
   rescue: 1,
   /** Unless what they look at goes through this much of a tree or a box that stands in the way, as a share of its width. */
   squarely: 0.25,
+  /** Or unless they cannot get past it: they touch it, or nearly do, which is this many metres, and a step ahead takes them less than this share of its length. */
+  touch: 0.15,
+  wedged: 0.1,
   /** Nobody is asked to cook while someone who fights them is in sight and this near, in metres. */
   fight: 8,
 };

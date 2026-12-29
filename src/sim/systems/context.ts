@@ -135,7 +135,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
-    if (rescue && aside(c) >= rescue.off && !URGENT.has(c.target.verb) && !inTheWay(p, c, rescue.gap)) continue;
+    if (rescue && aside(c) >= rescue.off && !URGENT.has(c.target.verb) && !inTheWay(sim, c, rescue.gap)) continue;
     const stray = c.rank === RANK.hunt && !means(p, c, all);
     if (stray && p.pressed?.verb === 'refused') continue;
     const rank = stray ? about : c.rank;
@@ -169,12 +169,22 @@ function toRescue(sim: Sim): { off: number; gap: number } | null {
 
 /**
  * Whether something solid stands right between the player and a piece that is so far off and still out of reach. Whoever looks at both and pushes on is held up by it, and if the button
- * did not offer it either, nothing at all would happen there. One that they meet with their shoulder is not meant: they are round it long before a tree would be down.
+ * did not offer it either, nothing at all would happen there. One that they meet with their shoulder is not meant: they are round it long before a tree would be down. Unless there is
+ * something else on their other side, a second trunk or a ledge, and they cannot get any farther.
  */
-function inTheWay(p: Player, { target: t, dist, off }: Choice, gap: number): boolean {
+function inTheWay(sim: Sim, { target: t, dist, off }: Choice, gap: number): boolean {
   if (gap <= BUILD.reach || dist >= gap || off >= Math.PI / 2) return false;
   const half = 'node' in t ? NODES[t.kind].radius : 'piece' in t && t.piece.solid && STRUCTURES[t.piece.kind].blocks === 'all' ? 0.5 : 0;
-  return Math.hypot(t.x - p.x, t.y - p.y) * Math.sin(off) < half * TARGET.squarely;
+  if (!half) return false;
+  const p = sim.state.player;
+  return Math.hypot(t.x - p.x, t.y - p.y) * Math.sin(off) < half * TARGET.squarely || (dist < PLAYER.radius + TARGET.touch && isWedged(sim));
+}
+
+/** Whether a step straight ahead would take the player nowhere. It is only tried, on a copy, so whoever stands there without pushing gets the same answer. */
+function isWedged(sim: Sim): boolean {
+  const p = sim.state.player;
+  const step = Math.max(PLAYER.walkSpeed, Math.hypot(p.vx, p.vy)) * DT;
+  return moveBody(sim, sim.area, { ...p }, Math.cos(p.facing) * step, Math.sin(p.facing) * step, PLAYER.radius) < step * TARGET.wedged;
 }
 
 /** Whether the thumb went down for some work and is still there. It does not go on to shoot at an animal that the player never meant. */

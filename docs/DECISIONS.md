@@ -62,6 +62,9 @@ Small choices made without asking. Newest last.
   A Breaker strikes every 2 to 3 s, so that can be the wall. With the rule it is 1 of 392 and 4 of 108. Whoever looks at the tree or the box still gets it, and so does everybody who has no wood.
 - **What stands right in the way to that piece is offered all the same (#24).** With a tree exactly between the player and the wall both are straight ahead, so the tree waited, the button showed nothing, and whoever pushed on with the thumb held
   stood there for a second or more with nothing happening. Only the middle quarter of a trunk counts (`TARGET.squarely`): anywhere else pushing on slides past it in less time than felling takes. With half of it, 29 of 163 runs through thick forest took longer than without the rule, with a quarter 6.
+- **What the player touches is offered too, if a step ahead takes them nowhere (#111).** Between two trunks, or a boulder and a ledge, neither is right in the way, and with the wall just out of reach the button stayed empty for as long as they pushed: 11 of 500 starts beside
+  a trunk or a boulder on the test map, and now none. The step is tried on a copy of the player each time, so nothing has to be remembered or saved, and it does not matter whether they push at that moment. Over 10,000 such starts 171 got to the wall sooner and 2 later. Those two were
+  2 cm short of it. What stays empty is a wall on a ledge too high to reach with nothing else at hand, but there the button is empty without a raid as well (43 of 20,000).
 - **The wall also has the button while raiders are on their way back (#24),** in the 20 s after the player comes out of a cave. That is the time in which one repairs, and a pine felled by mistake costs the most of it. Once the raid is over trees come first again.
 - **What stands in the light of a fire is safe from Breakers at night, except in a raid.** GAME_DESIGN keeps all Kept out of the light unless they raid. By day, or
   once the fire is out, it is not.
@@ -256,6 +259,9 @@ Small choices made without asking. Newest last.
 - **A raid follows a player who runs up to 32 m, and Breakers turn to the base.** Running saves the player and costs the base.
 - **The luck of a night covers its raid for the time that was slept.** Who sleeps through a raid night has the 70% (35% behind walls) of section 2. If a need wakes them, whoever that luck sends
   is still on the way, and otherwise the raid comes when it was due, unless that has passed. So lying down for a moment does not call it off.
+- **Nobody sleeps while raiders whom they have slipped away from are on their way back (#111).** In those 20 s one could run home and lie down, and in 9 of 12 tries woke at dawn without the raid. If somebody did come, it was a whole new party and not those
+  who were left. So the shelter refuses, and says "They are on their way back". That ends when they are there (then they have to be beaten or kept out, as in every raid) or at dawn, also if they find no way or the player waits in the cave. A raid that was only
+  due while the player was in the cave is not refused: nobody has met it yet, and it is in for the luck of the night like that of anybody who goes to bed at dusk.
 - **A raid that has been beaten stays beaten until dawn**, whatever wakes the player, and nobody is at the walls or the box behind their back afterwards. The signs of a night that was not seen
   (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
 - **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
