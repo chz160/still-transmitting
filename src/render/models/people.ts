@@ -77,10 +77,12 @@ function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' 
     return;
   }
   switch (what) {
-    case 'scarf':
-      // Close round the neck, with one end in front.
-      v.box(4, 9, 2, tw - 4, 2, td, color).box(3, 6, td + 3, 2, 4, 1, color).box(3, 6, td + 3, 2, 1, 1, shade(color, -0.25));
+    case 'scarf': {
+      // Close round the neck, with one end in front. On broad shoulders it lies one block farther out, or its sides would be in one plane with those of the head.
+      const out = tw > 8 ? 1 : 0;
+      v.box(4 - out, 9, 2 - out, tw - 4 + out * 2, 2, td + out * 2, color).box(3, 6, td + 3, 2, 4, 1, color).box(3, 6, td + 3, 2, 1, 1, shade(color, -0.25));
       break;
+    }
     case 'ropeCoil':
       // From one shoulder to the other hip, where the coil hangs.
       for (let i = 1; i < 9; i++) v.set(2 + Math.round((i * (tw - 1)) / 8), 1 + i, td + 3, color);
@@ -92,15 +94,14 @@ function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' 
   }
 }
 
-export function personGeometry(o: Outfit): BufferGeometry {
-  const m = emptyMesh();
-  const g = o.growth ?? 0;
-  const bulk = o.bulk ?? 0;
-  const seed = o.coat % 97;
-  const tw = 8 + bulk * 2;
-  const td = 5 + bulk;
+/** How many blocks around the trunk its model has room for, on each side. */
+export const EDGE = 2;
+/** How wide and deep the trunk is, in blocks. */
+export const trunkSize = ({ bulk = 0 }: Outfit) => ({ w: 8 + bulk * 2, d: 5 + bulk });
 
-  // Head: faces +z
+/** The head as blocks, with hair, hat and what is on it. It faces +z. */
+export function headVox(o: Outfit): Vox {
+  const g = o.growth ?? 0;
   const head = new Vox(10, 11, 10);
   head.box(2, 1, 2, 6, 7, 6, o.skin);
   head.box(4, 0, 3, 2, 1, 3, shade(o.skin, -0.12));
@@ -144,11 +145,13 @@ export function personGeometry(o: Outfit): BufferGeometry {
   }
   if (o.own) wear(head, o.own, 'head');
   if (o.headset) head.box(1, 4, 3, 1, 3, 3, 0x2d3034).box(8, 4, 3, 1, 3, 3, 0x2d3034).box(2, 9, 4, 6, 1, 1, 0x2d3034).box(8, 2, 6, 1, 1, 3, 0x2d3034);
-  grow(head, g, seed + 1);
-  meshVox(m, head, { size: S, origin: [5, 0.5, 5], bone: B.head });
+  return head;
+}
 
-  // Body
-  const body = new Vox(tw + 4, 11, td + 4);
+/** The trunk as blocks, from the hips to the shoulders, with all that belongs to the person. */
+export function trunkVox(o: Outfit): Vox {
+  const { w: tw, d: td } = trunkSize(o);
+  const body = new Vox(tw + EDGE * 2, 11, td + EDGE * 2);
   body.box(2, 1, 2, tw, 8, td, o.coat).box(2, 0, 2, tw, 1, td, shade(o.coat, -0.25));
   body.box(2 + tw / 2 - 1, 1, 2 + td - 1, 1, 8, 1, o.coatTrim);
   body.box(3, 8, 3, tw - 2, 1, td - 1, o.coatTrim);
@@ -178,8 +181,23 @@ export function personGeometry(o: Outfit): BufferGeometry {
     body.box(3, 2, 0, tw - 2, 6, 2, shade(c, 0.15)).box(3, 6, 0, tw - 2, 2, 2, c);
   }
   if (o.own) wear(body, o.own, 'body', tw, td);
+  return body;
+}
+
+export function personGeometry(o: Outfit): BufferGeometry {
+  const m = emptyMesh();
+  const g = o.growth ?? 0;
+  const bulk = o.bulk ?? 0;
+  const seed = o.coat % 97;
+  const { w: tw, d: td } = trunkSize(o);
+  const c = o.overColor;
+
+  const head = headVox(o);
+  grow(head, g, seed + 1);
+  meshVox(m, head, { size: S, origin: [5, 0.5, 5], bone: B.head });
+  const body = trunkVox(o);
   grow(body, g, seed + 2);
-  meshVox(m, body, { size: S, origin: [2 + tw / 2, 0, 2 + td / 2], bone: B.body });
+  meshVox(m, body, { size: S, origin: [EDGE + tw / 2, 0, EDGE + td / 2], bone: B.body });
 
   for (const side of [-1, 1] as const) {
     const arm = new Vox(3, 9, 3);

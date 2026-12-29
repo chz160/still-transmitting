@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { CaveId } from '../../src/data/places.ts';
 import { G } from '../../src/sim/world/area.ts';
+import { SHOWN } from '../../src/render/models/worn.ts';
 import { MANY_LOOKS } from './looks.ts';
 import { countGl, holdFrames, type TestWindow } from './page.ts';
 import { goInto } from './underground.ts';
@@ -25,7 +26,7 @@ export function fromEveryPlace(ids: readonly CaveId[]): void {
         await countGl(page, true);
         await holdFrames(page);
         await goInto(page, id);
-        const { views, places, calls, triangles } = await page.evaluate(([id, part, parts, wall, looks]) => {
+        const { views, places, calls, triangles } = await page.evaluate(([id, part, parts, wall, looks, worn]) => {
           const g = window.__game;
           const { sim, engine } = g;
           const { area, state } = sim;
@@ -40,7 +41,8 @@ export function fromEveryPlace(ids: readonly CaveId[]): void {
           const p = state.player;
           // All rooms seen, and with the lantern, which shows the most that there can be in the picture. The mask would cover a part of the face.
           state.caves[id]!.rooms = 0xffff;
-          p.pack = [{ item: 'spear', n: 1 }, { item: 'lantern', n: 1 }];
+          const bare = [{ item: 'spear' as const, n: 1 }, { item: 'lantern' as const, n: 1 }];
+          const dressed = [...bare, ...worn.filter((item) => item !== 'lantern').map((item) => ({ item, n: 1 }))];
           const out = { views: [] as { at: string; open: number; shut: number }[], places: 0, calls: 0, triangles: 0 };
           const w = 60;
           const pixels = new Uint8Array(w * w * 4);
@@ -64,6 +66,8 @@ export function fromEveryPlace(ids: readonly CaveId[]): void {
           const mine = Array.from({ length: Math.floor(spots.length / each) }, (_, i) => spots[Math.floor(i * each)]!).filter((_, i) => i % parts === part);
           const { become } = engine as unknown as { become(look: object): void };
           for (const { x, y } of mine) {
+            // Every third of them wears all that can be worn.
+            p.pack = out.places % 3 === 1 ? dressed : bare;
             // Somebody else in every place, so that the check is about all who may come.
             become.call(engine, looks[(out.places + part) % looks.length]!);
             Object.assign(p, { x: x + 0.5, y: y + 0.5, prevX: x + 0.5, prevY: y + 0.5 });
@@ -81,7 +85,7 @@ export function fromEveryPlace(ids: readonly CaveId[]): void {
             }
           }
           return out;
-        }, [id, part, PARTS, G.wall, MANY_LOOKS] as const);
+        }, [id, part, PARTS, G.wall, MANY_LOOKS, SHOWN] as const);
         const hidden = views.filter((v) => v.open < COAT).map((v) => `${v.at}: ${v.open}`);
         const opened = views.filter((v) => v.shut < v.open * 0.8);
         console.log(`${id}: ${views.length} views from ${places} places, ${calls} draw calls and ${triangles} triangles at most. Walls would cover more than a fifth of the player in ${opened.length} of them, and leave ${Math.min(...views.map((v) => v.shut))} pixels in the worst`);

@@ -1,14 +1,16 @@
 import { Color, MeshBasicMaterial, Vector3 } from 'three';
+import type { ItemId } from '../../src/data/items.ts';
 import type { Look } from '../../src/data/survivors.ts';
 import { FLOTILLA } from '../../src/data/survivors.ts';
 import { ELEVATION } from '../../src/render/direction.ts';
 import { Figure, outfitFor, personGeometry } from '../../src/render/models/people.ts';
+import { dress, wornGeometry } from '../../src/render/models/worn.ts';
 
 /** Draws survivors without a browser, as large as they are on a phone, so that every look there can be is held against every other in seconds. */
 
 /** Pixels, of which the first survivor is about sixty high, as on a phone. */
-const SIZE = 80;
-const PER_METRE = 40;
+export const PIXELS = 100;
+const SCALE = 40;
 /** How bright a side is by the way that it faces: up, to the right of the picture, and to the left. */
 const LIGHT = { up: 1, right: 0.82, left: 0.66 };
 
@@ -22,10 +24,23 @@ export interface Picture {
 
 const FLOTILLA_RGB = [(FLOTILLA >> 16) & 255, (FLOTILLA >> 8) & 255, FLOTILLA & 255];
 
+export interface Dressed {
+  /** What they carry, of that which shows. */
+  worn?: readonly ItemId[];
+  /** The mask is on the face. */
+  masked?: boolean;
+  /** Times as large as on a phone, to look at. */
+  zoom?: number;
+}
+
 /** `turn` is where they look, in quarters of a circle from the camera. */
-export function draw(look: Look, turn = 0): Picture {
+export function draw(look: Look, turn = 0, { worn = [], masked = false, zoom = 1 }: Dressed = {}): Picture {
   const outfit = outfitFor(look);
-  const geometry = personGeometry(outfit);
+  const SIZE = PIXELS * zoom;
+  const PER_METRE = SCALE * zoom;
+  const body = personGeometry(outfit);
+  const gear = wornGeometry(new Set(worn), outfit, masked);
+  const geometry = gear ? dress(body, gear) : body;
   const material = new MeshBasicMaterial();
   const { mesh, bones } = new Figure(geometry, material, outfit);
   // The world is seen from the corner.
@@ -34,10 +49,10 @@ export function draw(look: Look, turn = 0): Picture {
   const [pos, col, bone, index] = [geometry.getAttribute('position'), geometry.getAttribute('color'), geometry.getAttribute('skinIndex'), geometry.getIndex()!];
   const rgb = new Float32Array(SIZE * SIZE * 3).fill(-1);
   const depth = new Float32Array(SIZE * SIZE).fill(-Infinity);
-  const worn = new Uint8Array(SIZE * SIZE);
+  const flag = new Uint8Array(SIZE * SIZE);
   const color = new Color();
   const world = Array.from({ length: pos.count }, (_, i) => new Vector3().fromBufferAttribute(pos as never, i).applyMatrix4(bones[bone.getX(i)]!.matrixWorld));
-  const at = world.map(({ x, y, z }) => ({ x: SIZE / 2 + x * PER_METRE, y: SIZE - 8 - (y * Math.cos(ELEVATION) - z * Math.sin(ELEVATION)) * PER_METRE, d: z * Math.cos(ELEVATION) + y * Math.sin(ELEVATION) }));
+  const at = world.map(({ x, y, z }) => ({ x: SIZE / 2 + x * PER_METRE, y: SIZE - 8 * zoom - (y * Math.cos(ELEVATION) - z * Math.sin(ELEVATION)) * PER_METRE, d: z * Math.cos(ELEVATION) + y * Math.sin(ELEVATION) }));
   const [u, v, n] = [new Vector3(), new Vector3(), new Vector3()];
   for (let i = 0; i < index.count; i += 3) {
     const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)] as [number, number, number];
@@ -59,24 +74,27 @@ export function draw(look: Look, turn = 0): Picture {
         const o = y * SIZE + x;
         if (s < 0 || t < 0 || s + t > 1 || d <= depth[o]!) continue;
         depth[o] = d;
-        worn[o] = Number(orange);
+        flag[o] = Number(orange);
         own.forEach((k, e) => (rgb[o * 3 + e] = k * light));
       }
     }
   }
-  geometry.dispose();
+  for (const g of [geometry, body, gear]) g?.dispose();
   material.dispose();
-  return { rgb, orange: worn.reduce((sum, o) => sum + o, 0), body: depth.reduce((sum, d) => sum + Number(d > -Infinity), 0) };
+  return { rgb, orange: flag.reduce((sum, o) => sum + o, 0), body: depth.reduce((sum, d) => sum + Number(d > -Infinity), 0) };
+}
+
+const other = (a: Picture, b: Picture, i: number): boolean => a.rgb[i]! >= 0 !== b.rgb[i]! >= 0 || (a.rgb[i]! >= 0 && Math.hypot(a.rgb[i]! - b.rgb[i]!, a.rgb[i + 1]! - b.rgb[i + 1]!, a.rgb[i + 2]! - b.rgb[i + 2]!) > 60);
+/** How many pixels are plainly another colour in one than in the other. */
+export function changed(a: Picture, b: Picture): number {
+  let n = 0;
+  for (let i = 0; i < a.rgb.length; i += 3) n += Number(other(a, b, i));
+  return n;
 }
 
 /** Pixels that are plainly another colour in one than in the other, as a part of all that either of them covers. 1 if they have nothing in common. */
 export function unlike(a: Picture, b: Picture): number {
-  let [other, all] = [0, 0];
-  for (let i = 0; i < a.rgb.length; i += 3) {
-    const [one, two] = [a.rgb[i]! >= 0, b.rgb[i]! >= 0];
-    if (!one && !two) continue;
-    all++;
-    if (one !== two || Math.hypot(a.rgb[i]! - b.rgb[i]!, a.rgb[i + 1]! - b.rgb[i + 1]!, a.rgb[i + 2]! - b.rgb[i + 2]!) > 60) other++;
-  }
-  return other / all;
+  let all = 0;
+  for (let i = 0; i < a.rgb.length; i += 3) all += Number(a.rgb[i]! >= 0 || b.rgb[i]! >= 0);
+  return changed(a, b) / all;
 }

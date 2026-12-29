@@ -3,7 +3,7 @@ import { defeatPage } from '../../src/ui/pages.ts';
 import { FIRST_LOOK, FIRST_NAMES, LAST_NAMES, LOOKS, NEVER_TWICE, REMEMBERED, type Look } from '../../src/data/survivors.ts';
 import { B, outfitFor, personGeometry } from '../../src/render/models/people.ts';
 import { lookFor, nameFor } from '../../src/sim/person.ts';
-import { draw, unlike } from '../helpers/likeness.ts';
+import { draw, PIXELS, unlike } from '../helpers/likeness.ts';
 
 const PARTS = Object.keys(LOOKS) as (keyof Look)[];
 const drawn = (look: Look): string => {
@@ -65,7 +65,7 @@ describe('the picture of a survivor, as large as on a phone', () => {
   const sixty = (h: number) => h > 55 && h < 85;
 
   it('is about sixty pixels high here, as on a phone, or this would be about something else', () => {
-    const rows = Array.from({ length: 80 }, (_, y) => first[0]!.rgb.slice(y * 240, (y + 1) * 240).some((n) => n >= 0));
+    const rows = Array.from({ length: PIXELS }, (_, y) => first[0]!.rgb.slice(y * PIXELS * 3, (y + 1) * PIXELS * 3).some((n) => n >= 0));
     expect(rows.filter(Boolean).length).toSatisfy(sixty);
   });
 

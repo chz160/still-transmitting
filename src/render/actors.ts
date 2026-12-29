@@ -170,7 +170,7 @@ export class PlayerView extends ActorView {
   private readonly on = new Set<ItemId>();
   private masked = false;
 
-  constructor(material: Material, outfit = PLAYER_OUTFIT) {
+  constructor(material: Material, private readonly outfit = PLAYER_OUTFIT) {
     const body = personGeometry(outfit);
     super(new Figure(body, material, outfit), material);
     this.body = body;
@@ -198,7 +198,7 @@ export class PlayerView extends ActorView {
     this.masked = masked;
     const { mesh } = this.figure;
     if (mesh.geometry !== this.body) mesh.geometry.dispose();
-    const worn = wornGeometry(this.on, masked);
+    const worn = wornGeometry(this.on, this.outfit, masked);
     mesh.geometry = worn ? dress(this.body, worn) : this.body;
   }
 
