@@ -218,6 +218,7 @@ export const MENU_SCREENS: Screen[] = [
 export const PAGE_SCREENS: Screen[] = [
   { name: 'title', open: (s) => s.g.showTitle() },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
+  { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
@@ -282,6 +283,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
       g,
       fresh() {
         window.early.turn.hidden = true;
+        delete (g as { startable?: boolean }).startable;
         g.engine.lost = false;
         g.dark.hidden = true;
         g.placing.stop();

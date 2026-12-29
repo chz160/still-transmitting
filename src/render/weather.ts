@@ -133,8 +133,11 @@ export class WeatherView {
 
   /** Lets it fall around the middle of the picture. */
   fall(x: number, y: number, z: number, camera: OrthographicCamera): void {
-    const n = (this.mesh.geometry.instanceCount = Math.round(DROPS * this.amount * uniforms.uRain.value));
-    this.mesh.visible = n > 0;
+    const g = this.mesh.geometry;
+    const [before, n] = [g.instanceCount, Math.round(DROPS * this.amount * uniforms.uRain.value)];
+    g.instanceCount = n;
+    // Without a drop it is out of the scene, or the first picture would wait for its program.
+    if (n > 0 !== before > 0) this.mesh.visible = n > 0;
     this.own.uMiddle.value.set(x, y, z);
     this.own.uAcross.value.setFromMatrixColumn(camera.matrixWorld, 0);
   }
