@@ -5,7 +5,7 @@ import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { reinforce } from './keptArrive.ts';
-import { circle, cornered, enter, evade, flee, mayAttack, readsSwing, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
+import { circle, cornered, enter, evade, flee, mayAttack, readsSwing, seesFor, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
 import { canBeSaved, groupOf, playerGuards } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, fits, follow, keepsToTheDark, orbit, setOut, still, strikeRange, wayOut } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
@@ -38,7 +38,7 @@ function lieBehind(sim: Sim, k: Kept, ang: number): { x: number; y: number } {
 export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'drag' | 'listen' | 'hunt' | 'wreck'>, Mode> = {
   /** Keeps back, calls the others in, and hits out only when somebody gets hold of it. */
   lead(sim, k, s) {
-    if (s.d > AI.sightRange + 4) {
+    if (s.d > seesFor(sim) + 4) {
       k.bold = 0;
       return watchAgain(sim, k);
     }

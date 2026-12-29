@@ -7,7 +7,7 @@ import { settings } from '../platform/settings.ts';
 import { count } from '../sim/pack.ts';
 import { fuelLeft, fuelProblem } from '../sim/systems/build.ts';
 import { fireNear, recipeList, recipeState, type RecipeState } from '../sim/systems/crafting.ts';
-import { heading } from './bag.ts';
+import { heading, takeInHand } from './bag.ts';
 import { make } from './hud.ts';
 import { icon, itemIcon } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
@@ -256,11 +256,7 @@ export class CraftTab implements Tab {
       this.refused = false;
       return this.feed();
     }
-    if (b.dataset.do === 'equip') {
-      const item = RECIPES[this.chosen!].makes;
-      shell.send({ type: 'equip', item });
-      shell.say(`${ITEMS[item].name} in hand`);
-    }
+    if (b.dataset.do === 'equip') takeInHand(shell, RECIPES[this.chosen!].makes);
     if (b.dataset.recipe) this.chosen = b.dataset.recipe as RecipeId;
     this.refused = false;
     shell.sound('tap');

@@ -1,12 +1,12 @@
 import { BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material } from 'three';
-import { STRUCTURE_IDS } from '../data/structures.ts';
+import { COLLECTOR, STRUCTURE_IDS } from '../data/structures.ts';
 import type { Sim } from '../sim/sim.ts';
-import { buildStage, burning, damageState, footprint, gateOpen, middleOf } from '../sim/systems/structures.ts';
+import { buildStage, burning, damageState, footprint, gateOpen, middleOf, waterIn } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
 import { outlineOf, type Standing } from './cover.ts';
 import type { Outlined } from './marker.ts';
-import { flameGeometry, structureGeometry, type Look } from './models/structures.ts';
+import { flameGeometry, FULL, structureGeometry, type Look } from './models/structures.ts';
 import { Batch, type View } from './props.ts';
 import { mergeUpright } from './voxel.ts';
 
@@ -24,14 +24,18 @@ const REACH = 2;
 /** Most fires that are drawn at once. */
 const FLAMES = 48;
 
+/** How full a collector looks: dry, a third, two thirds, full. */
+const levelOf = (s: Structure): number => (s.kind === 'collector' && s.done ? Math.ceil((waterIn(s) / COLLECTOR.holds) * FULL) : 0);
+
 /** A look as one number, so that comparing what is shown with the state leaves nothing to clean up. */
 const codeOf = (sim: Sim, s: Structure): number =>
-  STRUCTURE_IDS.indexOf(s.kind) * 100 + buildStage(s) * 20 + damageState(s) * 4 + ((s.kind === 'gate' && s.done && gateOpen(sim, s)) || s.taken ? 2 : 0) + (burning(sim, s) ? 1 : 0);
+  STRUCTURE_IDS.indexOf(s.kind) * 1000 + levelOf(s) * 100 + buildStage(s) * 20 + damageState(s) * 4 + ((s.kind === 'gate' && s.done && gateOpen(sim, s)) || s.taken ? 2 : 0) + (burning(sim, s) ? 1 : 0);
 
-const isWhole = (s: Structure) => s.done && damageState(s) === 0;
+/** Looks as most of its kind do. A collector does while it is full. */
+const isWhole = (s: Structure) => s.done && damageState(s) === 0 && (s.kind !== 'collector' || levelOf(s) === FULL);
 
 /** Whether it burns does not change the model, only the flame on it. */
-const lookOf = (code: number): Look => ({ kind: STRUCTURE_IDS[Math.floor(code / 100)]!, stage: Math.floor((code % 100) / 20), damage: Math.floor((code % 20) / 4), open: (code & 2) !== 0 });
+const lookOf = (code: number): Look => ({ kind: STRUCTURE_IDS[Math.floor(code / 1000)]!, stage: Math.floor((code % 100) / 20), damage: Math.floor((code % 20) / 4), open: ((code % 4) & 2) !== 0, water: Math.floor((code % 1000) / 100) });
 
 interface Shown {
   piece: Structure;
@@ -136,7 +140,7 @@ export class StructuresView {
 
   /** The one that draws whole pieces like this one. */
   private batch(code: number): Batch {
-    const look = { ...lookOf(code), damage: 0 };
+    const look = { ...lookOf(code), damage: 0, water: FULL };
     const key = STRUCTURE_IDS.indexOf(look.kind) * 2 + Number(look.open);
     let batch = this.batches.get(key);
     if (!batch) this.batches.set(key, (batch = new Batch(this.group, structureGeometry(look), this.material, true, 8)));

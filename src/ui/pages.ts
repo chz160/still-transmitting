@@ -135,13 +135,15 @@ const RESTLESS: Record<Need, string> = { thirst: 'Thirst does not let you sleep 
 const some = (n: number, one: string, more: string) => (n === 1 ? one : more.replace('#', `${n}`));
 
 /** What a sleeper wakes to. `day` is the one that it is now. */
-export function wokePage({ by, need, night }: Extract<SimEvent, { type: 'woke' }>, day: number): string {
+export function wokePage({ by, need, night, sky }: Extract<SimEvent, { type: 'woke' }>, day: number): string {
   const water = Math.floor(night.water);
   const news = [
     night.fires && some(night.fires, 'A fire went out.', '# fires went out.'),
     night.meat && some(night.meat, 'A piece of meat is dry.', '# pieces of meat are dry.'),
     night.hares && some(night.hares, 'A snare has caught a hare.', '# snares have caught a hare.'),
     water && 'There is fresh water in the collector.',
+    sky === 'rain' && 'It is raining.',
+    sky === 'fog' && 'There is thick fog.',
   ].filter(Boolean);
   const [title, text] =
     by === 'kept' ? ['A noise in the dark', 'It is still night, and somebody is coming. You have a moment to get ready.'] : by === 'need' ? ['You wake up', RESTLESS[need!]] : [`Day ${day}`, 'You slept until dawn.'];

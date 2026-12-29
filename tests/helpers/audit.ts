@@ -76,7 +76,7 @@ export const install = (page: Page): Promise<void> =>
       const was = lists.map((l) => l.scrollTop);
 
       const TARGETS = 'button, .tile, .pull, input';
-      const parts = all.filter((e) => e.matches(`${TARGETS}, h1, h2, p, .code, .choice > span, .volume > span, .sample, .home, .panel, .hold, .caption, .roll, .map, .vitals, .bar, .clock, .need, .toast, .tag, .banner, .unsaved, .wire, .stick`));
+      const parts = all.filter((e) => e.matches(`${TARGETS}, h1, h2, p, .code, .choice > span, .volume > span, .sample, .home, .panel, .hold, .caption, .roll, .map, .vitals, .bar, .clock, .sky, .need, .toast, .tag, .banner, .unsaved, .wire, .stick`));
       for (const e of parts) {
         const list = e.closest<HTMLElement>('.scroll');
         const target = e.matches(TARGETS);

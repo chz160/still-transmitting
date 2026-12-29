@@ -20,11 +20,13 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Attention (#18): noise, fires at night and blood make the Kept more interested, quiet and distance less. At dusk and dawn that decides whether they watch, scout the base, probe its
   walls or raid it. There is no meter. Signs are birds that stop singing, a twig that snaps, radio clicks, glowing footprints, survey flags, knocks, damaged walls, a box that stands
   open, and before a raid a hum and a green glow on the side that they will come from. Animals fall silent with the birds and lie low. Raids damage the base, once a night at most, and end when their nerve breaks or at dawn.
-  A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against seven.
+  A test plays six days as somebody quiet and as somebody loud on four seeds: no raids against three (five before the weather, because rain hides noise).
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. There are three volumes.
   **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
-  Under the ground there is only the rock, with drops, an echo and music of its own. Sounds for rain and fog are there, but not heard in the game until #27.
+  Under the ground there is only the rock, with drops, an echo and music of its own.
+- Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
+  Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
@@ -69,26 +71,29 @@ during an attack, are for #21. The decoy is for #28; its number is in `src/data/
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18) and the animals (#26). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26) and weather (#27). The numbers are about the bot and say nothing about fun. All but the first are means:
 
-| | lived | health lost to blows | hits by boars | Kept put down | nights slept |
-|---|---:|---:|---:|---:|---:|
-| careful | 20 | 0 | 0 | 0 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0.2 | 0 |
-| careless | 20 | 37 | 0.8 | 2.2 | 2.7 |
+| | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
+|---|---:|---:|---:|---:|---:|---:|
+| careful | 20 | 0 | 1 | 0 | 0 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 2 | 0.3 | 0 | 0.3 | 0 |
+| careless | 20 | 30 | 14 | 0.5 | 2.1 | 2.6 |
 
-The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
+The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
 
 And ten days on seeds 31 to 40:
 
-| | lived | health lost to blows | hits by boars | Kept put down | nights slept |
-|---|---:|---:|---:|---:|---:|
-| careful | 10 | 2 | 0 | 1.3 | 9.0 |
-| wakeful | 10 | 4 | 0 | 1.7 | 0 |
-| careless | 8, two were taken alive | 111 | 3.0 | 7.4 | 9.3 |
+| | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
+|---|---:|---:|---:|---:|---:|---:|
+| careful | 10 | 1 | 0 | 0 | 1.3 | 9.7 |
+| wakeful | 10 | 8 | 2 | 0.1 | 2.5 | 0 |
+| careless | 6: three were taken alive after a boar, one after the cold | 141 | 64 | 4.0 | 9.3 | 7.3 |
 
-One was taken after a boar and one after the Kept. Both got out of the cave with their pack and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
+All four got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
+
+Before the weather 8 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
+its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
 
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
@@ -136,6 +141,8 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?
+- Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Did you change your plans when rain or fog was announced, and was half a minute enough? Did you know why your torch went out, and that it was the rain that made you cold?
+- Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Did the fog feel dangerous, or only grey? Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
 - Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?

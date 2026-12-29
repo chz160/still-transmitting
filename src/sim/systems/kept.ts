@@ -8,7 +8,7 @@ import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
 import { stepIslandVisits } from './islandVisits.ts';
-import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
+import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, seesFor, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
 import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, follow, hop, isCovered, isLookout, keepsToTheDark, offRing, orbit, planLookout, ringOf, separate, still, strikeRange, viewFor, go } from './keptMove.ts';
@@ -83,7 +83,7 @@ const MODES: Record<KeptMode, Mode> = {
   circle(sim, k, s) {
     if (s.def.calls) return enter(k, 'lead');
     // Raiders are not so easily shaken off.
-    const gone = s.d > (groupOf(sim, k)?.raid ? RAID.follows : AI.sightRange + 4);
+    const gone = s.d > (groupOf(sim, k)?.raid ? RAID.follows : seesFor(sim) + 4);
     if (gone) k.grudge = 0;
     // First of all, because the player may be far from what it came for.
     if (s.def.wrecks && k.grudge <= 0 && !inItsWay(sim, k, s) && !inTheLight(sim, k) && preyFor(sim, k)) return enter(k, 'wreck');

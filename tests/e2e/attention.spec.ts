@@ -5,6 +5,7 @@ import type { PhoneSettings } from '../../src/platform/settings.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
+import { setWeather } from '../../src/sim/systems/weather.ts';
 import type { GameState, SimEvent } from '../../src/sim/types.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
@@ -348,6 +349,8 @@ test('a real raid on a base with fires stays inside the drawing budgets', async 
     const herd = (['deer', 'deer', 'deer', 'deer', 'deer', 'deer', 'boar', 'boar', 'hare', 'hare', 'hare', 'hare', 'hare', 'hare'] as const).map((kind, i) => spawnAnimal(sim, kind, x + Math.cos(i * 2.4) * 8, y + Math.sin(i * 2.4) * 8));
     const moments: GameState[] = [];
     untilThen(sim, (s) => s.events.some((e) => e.type === 'raid'));
+    // In heavy rain, which is one more thing to draw.
+    setWeather(sim, 'rain');
     for (const seconds of [6, 12, 20, 30]) {
       const until = sim.state.tick + seconds * 30;
       untilThen(sim, (s) => s.state.tick >= until);

@@ -22,17 +22,17 @@ most triangles, and adds a base of sixty pieces, a raid of seven, all animals of
 screen in numbers (structures, creatures) must be added to that scene.
 
 **The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces,
-more footprints, flags and lids than there usually are, a raid and the animals in the heaviest view:
+more footprints, flags and lids than there usually are, a raid, the animals and heavy rain in the heaviest view:
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 153,000 | 168 |
-| Pinewood | 185,000 | 153 |
-| Drowned Fen | 138,000 | 158 |
-| Pale Orchard | 161,000 | 161 |
-| Cinder Ridge | 145,000 | 157 |
+| Wreck Coast | 155,000 | 169 |
+| Pinewood | 187,000 | 154 |
+| Drowned Fen | 140,000 | 159 |
+| Pale Orchard | 163,000 | 162 |
+| Cinder Ridge | 147,000 | 158 |
 
-The heaviest scene on the test map has 172 draw calls, which leaves 8. Crabs and hares cast no shadow, because each shadow is one more draw call.
+The heaviest scene on the test map has 188,000 triangles and 173 draw calls, which leaves 7. Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
@@ -40,6 +40,9 @@ at most, however far the goal is. The save is 93 KB with all 1,700 things on the
 of which the map page takes under 1 KB, and 206 KB with 200 loose items, 60 pieces, a raid that knocks and steals, every footprint, flag and lid there can be, and all animals as well.
 Writing it out takes 1.2 to 1.4 ms in the middle on this kind of computer. The first save after the page is opened also takes the fingerprint of the map: 4 to 11 ms there, once, at the tap that starts the game.
 A night slept on the island is one tick of 15 to 40 ms there, with a raid and everything grown back at once, and the picture is black by then.
+
+**Rain** is one draw call and 1,800 triangles, and nothing at all while it is dry. Its streaks cover about 2% of the picture by day and 0.5% at night, which `tests/e2e/draw-order.spec.ts` sees as 1.19 pixels worked out for each one shown
+instead of 1.17. Fog and the drops on the ground have no pass of their own: they are a few more sums in shaders that run anyway. What they cost a phone has not been measured, because no phone has shown them yet.
 
 **Sight and cover.** In the thickest part of the Pinewood it takes 0.08 ms a tick on the test machine to find out who of a raid can be seen, no more than in the wood of the
 test map (`tests/sim/budget.test.ts` allows 0.4 ms). Whether somebody is covered from the camera is asked only when something is heard, and takes 0.04 ms there and up to 0.03 ms beside a
@@ -54,7 +57,7 @@ With 14 animals as well as a raid it takes 0.22 ms a tick to find out who can be
 Pinewood the longest tick took 1.7 ms with the walls shut, 2.2 ms broken open, and 3.1 ms with a wall coming and going three times a second (`tests/sim/budget.test.ts`).
 
 **A real raid at night**, seven Kept against a base with six fires, 14 animals around it and somebody who fights or runs, takes 0.07 to 0.09 ms a tick in the mean on the test machine and 0.5 to 0.9 ms at
-the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls and 101,000 triangles from the player's place, with all 14 animals in the picture (`tests/e2e/attention.spec.ts`).
+the 99th percentile. The longest tick took 3.0 ms. It draws at most 109 calls and 101,000 triangles, in heavy rain too, from the player's place, with all 14 animals in the picture (`tests/e2e/attention.spec.ts`).
 
 **A night with fires.** Kept who are not on a raid go round firelight, so each search asks for every tile whether it is lit, and a whole group may search in the same tick. Four and seven of them
 around a base with three fires take 0.13 and 0.17 ms a tick in the mean on the test machine. The longest tick takes 3.7 and 7.6 ms (7.5 and 15.6 ms before the fires were worked out once for each search). A search leaves

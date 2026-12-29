@@ -34,8 +34,8 @@ export interface Shell {
   /** What has been made since the menu was opened, so that it stands out in the bag. */
   readonly fresh: Set<ItemId>;
   send(...commands: Command[]): void;
-  /** Tells the player what just happened. The line is short: about 27 letters fit on a small phone with a wide font. */
-  say(text: string): void;
+  /** Tells the player what just happened, or with `not` why it did not. The line is short: about 27 letters fit on a small phone with a wide font. */
+  say(text: string, not?: boolean): void;
   /** Takes back what was last said, because it is no longer the news. */
   unsay(): void;
   close(): void;
@@ -135,7 +135,7 @@ export class Menu implements Shell {
   private quiet(): void {
     clearTimeout(this.saying);
     this.saying = 0;
-    this.line.classList.remove('said');
+    this.line.classList.remove('said', 'not');
   }
 
   release(): void {
@@ -157,10 +157,11 @@ export class Menu implements Shell {
     this.caption();
   }
 
-  say(text: string): void {
+  say(text: string, not = false): void {
     this.quiet();
     this.line.textContent = text;
     this.line.classList.add('said');
+    this.line.classList.toggle('not', not);
     this.saying = window.setTimeout(() => this.unsay(), SAID);
   }
 

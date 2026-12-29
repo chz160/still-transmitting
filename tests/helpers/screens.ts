@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
+import type { Weather } from '../../src/data/weather.ts';
 import type { PhoneSettings, Settings } from '../../src/platform/settings.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
@@ -40,6 +41,7 @@ type Game = TestWindow['__game'] & {
   wire: { show(f: string): void };
   glow: { root: HTMLElement };
   gathering: { root: HTMLElement };
+  setWeather(what: Weather, soon?: boolean): void;
   statsOn: boolean;
   wakeInCell(cause: string): void;
   defeat(): void;
@@ -81,6 +83,9 @@ declare const c: Consts;
 export const HUD_SCREENS: Screen[] = [
   { name: 'at the start', open: (s) => s.g.controls.hint() },
   { name: 'at night', open: (s) => void (s.g.sim.state.tick = 420 * 30) },
+  { name: 'rain, and what it does to the needs', open: (s) => (s.g.setWeather('rain'), s.needs(12)), sees: '.sky' },
+  { name: 'fog on its way', open: (s) => (s.g.setWeather('clear'), s.g.setWeather('fog', true)), sees: '.sky.soon' },
+  { name: 'fog', open: (s) => (s.g.setWeather('fog'), s.g.sim.state.tick += 9 * 480 * 30), sees: '.sky' },
   { name: 'joystick out, at a run', open: (s) => s.g.hud.stick.setAttribute('class', 'stick hint on run') },
   { name: 'needs getting low, with what is said', open: (s) => (s.needs(20), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 1 })))), sees: '.toast' },
   { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
@@ -115,6 +120,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'bag, food', open: (s) => s.bag('bag', '[data-item=stew]') },
   { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
   { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },
+  { name: 'bag, too wet for a torch', open: (s) => (s.pack(['torch', 1]), s.g.setWeather('rain'), (s.g.sim.state.player.soaked = 1e6), s.bag('bag', '[data-item=torch]'), s.tap('.menu [data-do=equip]')), sees: '.caption.not' },
   { name: 'bag, on the quick button', open: (s) => (s.bag('bag', '[data-item=berries]'), s.tap('.menu [data-do=quick]')) },
   { name: 'bag, half burned, and what is only carried', open: (s) => (s.pack(['torch', 1], ['satchel', 1]), (s.g.sim.state.player.pack[0]!.wear = 60), s.bag('bag', '[data-item=satchel]')) },
   { name: 'craft', open: (s) => s.bag('craft', '[data-recipe=rope]') },
@@ -208,6 +214,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.hud.stick.classList.remove('hint');
         const { sim } = g;
         const { state } = sim;
+        g.setWeather('clear');
         Object.assign(state, { kept: [], animals: [], visits: null });
         const wide = Math.ceil(sim.area.w / 4);
         Object.assign(state.known, { seen: 'f'.repeat((wide * wide) / 4), found: sim.area.places.map((p) => p.id) });
