@@ -47,7 +47,8 @@ const verb = (sim: Sim) => pickTarget(sim)?.verb;
 const doorGone = (sim: Sim) => sim.nodeOn(cave, door.tile) === null;
 
 describe('the Tidewell under the ground', () => {
-  it('is one closed room after another: everything in it can be walked to, and only the door keeps the cell shut', () => {
+  it('is one room after another: everything in it can be walked to, and only the door keeps the cell shut, and a boulder the nook', () => {
+    const boulder = cave.nodes.find((n) => n.kind === 'boulder' && CAVES.tidewell!.rows[Math.floor(n.y) - CAVE_GROUND.margin]![Math.floor(n.x) - CAVE_GROUND.margin] === 'O')!;
     const flood = (shut: boolean) => {
       const seen = new Set<number>();
       const next = [Math.floor(cells.wake!.y) * cave.w + Math.floor(cells.wake!.x)];
@@ -67,6 +68,7 @@ describe('the Tidewell under the ground', () => {
       expect(all.has(Math.floor(at.y) * cave.w + Math.floor(at.x))).toBe(true);
       expect(cell.has(Math.floor(at.y) * cave.w + Math.floor(at.x))).toBe(false);
     }
+    expect(all.has(boulder.tile)).toBe(true);
     expect(cells.guards).toHaveLength(CAPTURE.guards);
   });
 
@@ -114,7 +116,7 @@ describe('the first defeat', () => {
     expect(s.player.needs.warmth).toBe(71);
     // The pack is one heap, with every stack as it was.
     expect(s.packs).toEqual([{ id: s.packs[0]!.id, area: 'tidewell', ...cells.heap, pack: FULL_PACK, weapon: 'spear', quick: 'berries' }]);
-    expect(s.kept.filter((k) => k.area === 'tidewell').map((k) => [k.type, k.mode, k.post])).toEqual(cells.guards.map((g) => ['hollow', 'listen', g]));
+    expect(s.kept.filter((k) => k.area === 'tidewell').map((k) => [k.type, k.mode, k.post])).toEqual([...cells.guards, ...cells.hollows].map((g) => ['hollow', 'listen', g]));
     expect(wrongWith(sim, true)).toBeNull();
     // Wounds close there. Nobody is stuck at 40.
     run(sim, 10);
@@ -216,7 +218,7 @@ describe('the first defeat', () => {
     expect(doorGone(sim)).toBe(false);
     expect(s.packs).toHaveLength(1);
     expect(s.packs[0]!.pack).toEqual([{ item: 'rope', n: 1 }, ...FULL_PACK]);
-    expect(s.kept).toHaveLength(CAPTURE.guards);
+    expect(s.kept).toHaveLength(CAPTURE.guards + cells.hollows.length);
   });
 });
 
@@ -340,7 +342,7 @@ describe('the way out', () => {
     }
   });
 
-  it('ends at the mouth of the cave on the island, where nobody follows, and the tide keeps it shut after that', () => {
+  it('ends at the mouth of the cave on the island, where nobody follows, and from where one can go in again', () => {
     const sim = captive({ pack: false });
     sim.state.kept.forEach((k) => Object.assign(k, { mode: 'hunt', heard: { x: cave.spawn.x, y: cave.spawn.y }, x: cave.spawn.x, y: cave.spawn.y - 3 }));
     put(sim, cave.spawn);
@@ -359,7 +361,10 @@ describe('the way out', () => {
     expect(Math.hypot(p.x - mouth.x, p.y - mouth.y)).toBeLessThan(1.5);
     expect(canStand(sim, sim.area, p.x, p.y, PLAYER.radius, heightAt(sim.area, Math.floor(p.x), Math.floor(p.y)), 'player')).toBe(true);
     run(sim, 0.1);
-    expect(pickTarget(sim)).toMatchObject({ verb: 'enter', obstacle: 'tide' });
+    expect(pickTarget(sim)).toMatchObject({ verb: 'enter', place: 'tidewell' });
+    expect(pickTarget(sim)!.obstacle).toBeUndefined();
+    // It holds nobody any more, so from now on they come and go as they like.
+    expect(p.held).toBe(false);
     expect(sim.state.kept.filter((k) => k.area === 'island')).toEqual([]);
     expect(wrongWith(sim, true)).toBeNull();
   });
@@ -464,7 +469,8 @@ describe('getting out with nothing', () => {
       expect(out.seconds, `seed ${seed}: ${out.bot.doing.why}`).toBeGreaterThan(0);
       expect(sim.state.player.area).toBe('island');
       expect(sim.state.player.defeated).toBe(false);
-      expect(sim.state.player.pack, `seed ${seed}`).toEqual(FULL_PACK);
+      // Whoever comes past the machete or the lantern takes them along.
+      expect(sim.state.player.pack.filter((s) => s.item !== 'machete' && s.item !== 'lantern'), `seed ${seed}`).toEqual(FULL_PACK);
       seconds.push(out.seconds);
     }
     seconds.sort((a, b) => a - b);
@@ -548,7 +554,7 @@ describe('the dodge and the last breath (#94) around a capture', () => {
       const events = untilCell(sim, { ...idleInput(), action: true, dodge: true });
       expect(events.filter((e) => e.type === 'keptStrike' || e.type === 'playerHurt' || e.type === 'dodge')).toEqual([]);
       expect(p).toMatchObject({ area: 'tidewell', dodge: null, act: null, dodgeCd: 0, hp: CAPTURE.health, stamina: staminaCap(p) });
-      expect(sim.state.kept.map((o) => [o.type, o.area])).toEqual([['hollow', 'tidewell'], ['hollow', 'tidewell']]);
+      expect(sim.state.kept.map((o) => [o.type, o.area])).toEqual([...cells.guards, ...cells.hollows].map(() => ['hollow', 'tidewell']));
       expect(canDodge(p)).toBe(true);
       expect(wrongWith(sim, true)).toBeNull();
       // Nor does a sweep on another map keep anything back in here.

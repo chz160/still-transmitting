@@ -6,8 +6,8 @@ export type PlaceId =
   | 'wreck' | 'yacht' | 'lifeboats' | 'cabin' | 'tower' | 'giant' | 'seaplane' | 'gauge' | 'camp' | 'glasshouse' | 'mast' | 'pipes'
   | CaveId;
 
-/** What closes a cave, and what the player is told on trying. The Tidewell opens with #24, the others with their key gear (#25). */
-export type Barrier = 'tide' | 'growth' | 'rubble' | 'spores';
+/** What closes a cave, and what the player is told on trying. The others open with their key gear (#25). */
+export type Barrier = 'growth' | 'rubble' | 'spores';
 
 export interface PlaceDef {
   name: string;
@@ -23,7 +23,8 @@ export interface PlaceDef {
    * Whatever is drawn higher than a person's eyes needs a `#`, unless it is as thin as a post, or a Kept would be shown through it.
    */
   plan: readonly string[];
-  cave?: Barrier;
+  /** Set for a cave: what is in the way there. */
+  cave?: Barrier | 'open';
 }
 
 export const PLACES: Record<PlaceId, PlaceDef> = {
@@ -94,7 +95,7 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
     plan: ['.##.o.', '####..', '.###oo', '..o.o.'],
   },
   tidewell: {
-    name: 'The Tidewell', about: 'A cave at the foot of the rocks. It floods with the tide.', region: 'coast', x: 42, y: 156, cave: 'tide',
+    name: 'The Tidewell', about: 'A cave at the foot of the rocks. It smells of the sea.', region: 'coast', x: 42, y: 156, cave: 'open',
     plan: ['.#####.', '#######', '##***##', 'oo***oo'],
   },
   rootcellar: {

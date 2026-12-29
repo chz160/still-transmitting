@@ -6,6 +6,7 @@ import { has, secondsLeft } from '../pack.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
+import { isOpen } from './caves.ts';
 import { darkness } from './time.ts';
 
 /** A light that stands somewhere in the world. */
@@ -87,10 +88,10 @@ export function sightRadius(sim: Sim): number {
   return sim.clearFor * ((own === 'bare' && sim.area.cave ? CAVE_SIGHT : LIGHTS[own].radius) / sim.clearFor) ** darkness(sim);
 }
 
-/** Whether there is light enough for the player to make out something at this point. Says nothing about what stands in between: see `sees`. */
+/** Whether there is light enough for the player to make out something at this point, in a room that is not black. Says nothing about what stands in between: see `sees`. */
 export function inSight(sim: Sim, x: number, y: number): boolean {
   const p = sim.state.player;
-  return Math.hypot(x - p.x, y - p.y) < sightRadius(sim) || reached(sim, { x, y });
+  return isOpen(sim, x, y) && (Math.hypot(x - p.x, y - p.y) < sightRadius(sim) || reached(sim, { x, y }));
 }
 
 /**

@@ -29,7 +29,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
       name: 'Survivor', hp: PLAYER.maxHealth, stamina: PLAYER.maxStamina, rest: 9,
       needs: { thirst: NEEDS.full, warmth: WARMTH.day, hunger: NEEDS.full }, warned: { thirst: 0, warmth: 0, hunger: 0 },
       act: null, aim: null, striking: false, pressed: null, dodge: null, dodgeCd: 0, grace: 0,
-      sinceHurt: 99, noise: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: false, waking: null,
+      sinceHurt: 99, noise: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: false, held: false, waking: null,
     },
     kept: [],
     groups: {},
@@ -41,12 +41,13 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     quiet: 0,
     attention: { value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false },
     traces: [],
-    known: { region: null, seen: '', found: [] },
+    known: { region: null, seen: '', found: [], clues: [] },
     drops: [],
     packs: [],
     arrows: [],
     structures: [],
     nodes: {},
+    caves: {},
     woken: 0,
   };
   const sim = new Sim(state);

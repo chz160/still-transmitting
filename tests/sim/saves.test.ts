@@ -7,6 +7,8 @@ import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { idleInput, type GameState, type Input } from '../../src/sim/types.ts';
+import { getArea } from '../../src/sim/world/world.ts';
+import { breakOut } from '../helpers/captive.ts';
 import { bout, fighter } from '../helpers/fighter.ts';
 import { run, scriptedInputs } from '../helpers/inputs.ts';
 import { ACTS, MAPS, richGame } from '../helpers/richGame.ts';
@@ -19,6 +21,8 @@ type OldGame = GameState;
 const VERSIONS = Array.from({ length: SAVE_VERSION }, (_, i) => i + 1);
 /** The stored games by name. From version 3 on there is one on each map. */
 const GAMES = VERSIONS.flatMap((v) => (v < 3 ? [`v${v}`] : MAPS.map((map) => (map === 'test' ? `v${v}` : `v${v}.${map}`))));
+/** One more of version 7: somebody who was just breaking the door of the cell when the page was closed. Their guards are where they were, and their pack is a heap in the hall. */
+const CELL = 'v7.cell';
 const BUILD = '2026-12-01 10:00';
 
 const opened = (saved: unknown, build = BUILD): GameState => {
@@ -64,7 +68,7 @@ describe('the shape of the state', () => {
 
 describe('older versions', () => {
   it('have a stored game and its shape each, and nothing is stored for one that does not exist', () => {
-    expect(readdirSync(DIR).sort()).toEqual([...GAMES.map((g) => `${g}.json`), ...VERSIONS.map((v) => `v${v}.shape.json`)].sort());
+    expect(readdirSync(DIR).sort()).toEqual([...[...GAMES, CELL].map((g) => `${g}.json`), ...VERSIONS.map((v) => `v${v}.shape.json`)].sort());
   });
 
   it.each(GAMES)('%s loads, is brought up to date and can be played on', (game) => {
@@ -79,7 +83,8 @@ describe('older versions', () => {
     for (const what of ['pack', 'needs', 'hp', 'weapon', 'x', 'y'] as const) expect(state.player[what]).toEqual(old.player[what]);
     expect(state.structures).toEqual(old.structures);
     expect(state.nodes).toEqual(old.nodes);
-    expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
+    expect(state.known).toEqual({ ...(v < 3 ? { region: null, seen: '', found: [] } : old.known), clues: v < 8 ? [] : old.known.clues });
+    expect(state.caves).toEqual(v < 8 ? {} : old.caves);
     expect([state.attention, state.traces]).toEqual(v < 6 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
@@ -203,6 +208,38 @@ describe('older versions', () => {
           expect(misfits(shape, cloneState(sim.state)), where).toEqual([]);
         }
       }
+    }
+  });
+
+  it('has somebody in the middle of an escape go on from there: the same door with the same blows, the same guards, and now with the rest of the cave around them', () => {
+    const past = json<GameState>(`${CELL}.json`);
+    const state = opened(seal(past, 1, 'a', BUILD));
+    const cave = getArea('tidewell');
+    const door = cave.nodes.find((n) => n.kind === 'cellDoor')!;
+    expect(state).toMatchObject({
+      nodes: { tidewell: { [door.tile]: { hp: 3 } } }, packs: past.packs, caves: {},
+      player: { held: true, x: past.player.x, y: past.player.y, act: { node: door.tile }, aim: { on: 'node', id: door.tile }, pressed: { verb: 'force', id: door.tile } },
+    });
+    // The guards may stand where they stood, and so may the pack.
+    expect(state.kept.map(({ id, x, y, post }) => [id, x, y, post])).toEqual(past.kept.map(({ id, x, y, post }) => [id, x, y, post]));
+    expect(state.kept.map((k) => k.post)).toEqual(cave.cave!.guards);
+    expect(past.packs.map(({ x, y }) => ({ x, y }))).toEqual([cave.cave!.heap]);
+    // In a game that is not a peaceful one the others of the Hollow come to their posts.
+    for (const peaceful of [true, false]) {
+      const sim = new Sim(structuredClone({ ...state, visits: peaceful ? null : { next: 9e9, lull: 0 } }) as GameState);
+      const events = [];
+      for (let i = 0; i < 90 && sim.nodeOn(cave, door.tile); i++) {
+        sim.step({ ...idleInput(), action: true });
+        events.push(...sim.events);
+      }
+      // It had three blows left to take.
+      expect(events.filter((e) => e.type === 'nodeHit')).toHaveLength(3);
+      expect(events.at(-1)).toMatchObject({ type: 'nodeGone', node: door.tile });
+      expect(sim.state.caves.tidewell).toMatchObject({ laid: ['machete', 'lantern'] });
+      expect(sim.state.kept).toHaveLength(cave.cave!.guards.length + (peaceful ? 0 : cave.cave!.hollows.length));
+      const { seconds } = breakOut(sim, 3, { max: 120 });
+      expect(seconds).toBeGreaterThan(0);
+      expect(sim.state.player).toMatchObject({ area: 'island', pack: past.packs[0]!.pack, held: false });
     }
   });
 

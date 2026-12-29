@@ -8,7 +8,8 @@ import type { LostPack } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { passNight } from './animals.ts';
 import { passTime, turnStage } from './attention.ts';
-import { sendOff, spawnKept } from './keptArrive.ts';
+import { manCave } from './caves.ts';
+import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { stepStructures } from './structures.ts';
@@ -37,7 +38,7 @@ function takeAway(sim: Sim): void {
   const p = s.player;
   const cause = p.cause ?? 'kept';
   const cell = getArea(CAPTURE.cave);
-  const { wake, heap, guards, doors } = cell.cave!;
+  const { wake, heap, doors } = cell.cave!;
 
   // For a game whose clock was moved by hand, as in `sleep`.
   turnStage(sim);
@@ -50,7 +51,7 @@ function takeAway(sim: Sim): void {
   if (p.pack.length) throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick });
   for (const tile of doors) delete s.nodes[cell.id]?.[tile];
   sim.paths.changed(cell.id);
-  Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true, waking: cause });
+  Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true, held: true, waking: cause });
   for (const need of NEED_IDS) {
     p.needs[need] = Math.max(CAPTURE.needs, p.needs[need]);
     p.warned[need] = needLevel(p, need);
@@ -64,7 +65,7 @@ function takeAway(sim: Sim): void {
     stepStructures(sim);
     passTime(sim, ticks / TICK_RATE);
   }
-  for (const at of guards.slice(0, CAPTURE.guards)) spawnKept(sim, 'hollow', at.x, at.y).post = { x: at.x, y: at.y };
+  manCave(sim);
   sim.regrow();
   sim.emit({ type: 'captured', cause });
 }

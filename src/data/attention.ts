@@ -128,6 +128,8 @@ export const RAID = {
   party: ['breaker', 'watcher', 'watcher', 'caller', 'watcher', 'breaker', 'watcher'] as readonly KeptType[],
   /** They come from about this direction, in radians to either side. */
   side: 0.7,
+  /** Whoever slips away from them into a cave has at least so many seconds after coming out until they are there again. The hum and the glow are there at once. */
+  regroup: 20,
   /** Seconds until they try again if there was no place for them to come from. */
   again: 5,
   /** They stay on the heels of a player who runs until they are this far behind. Others lose interest sooner. */

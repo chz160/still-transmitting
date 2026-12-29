@@ -61,7 +61,7 @@ describe('a copy', () => {
     states.push(cloneState(sim.state));
     goThrough(sim, 'tidewell');
     states.push(cloneState(sim.state));
-    expect(states.map((o) => [o.v, o.player.area, o.player.defeated, o.player.waking, o.packs.length])).toEqual([[7, 'island', true, null, 0], [7, 'tidewell', false, 'kept', 1], [7, 'tidewell', false, null, 1], [7, 'island', false, null, 1]]);
+    expect(states.map((o) => [o.v, o.player.area, o.player.defeated, o.player.waking, o.packs.length])).toEqual([[8, 'island', true, null, 0], [8, 'tidewell', false, 'kept', 1], [8, 'tidewell', false, null, 1], [8, 'island', false, null, 1]]);
     for (const o of states) {
       const code = makeCode();
       const saved = seal(o, 4, 'a', '2026-12-01 10:00');

@@ -5,6 +5,7 @@ import { Rng } from './rng.ts';
 import type { AreaId, GameState, Input, NodeChange, SimEvent, Structure } from './types.ts';
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
+import { openRooms } from './systems/caves.ts';
 import { stepFallen } from './systems/capture.ts';
 import { stepPlayer } from './systems/player.ts';
 import { prepareAnimals, stepAnimals } from './systems/animals.ts';
@@ -75,6 +76,7 @@ export class Sim {
     if (s.tick % 30 === 0) this.regrow();
     runCommands(this, input);
     stepPlayer(this, input);
+    openRooms(this);
     stepStructures(this);
     stepLight(this);
     stepNeeds(this);

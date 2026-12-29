@@ -1,5 +1,7 @@
 import { Color } from 'three';
+import { CAVES } from '../data/caves.ts';
 import { TIME } from '../data/light.ts';
+import type { CaveId } from '../data/places.ts';
 
 /** Light and air for one moment. How far one sees comes from the sim. */
 export interface Environment {
@@ -105,14 +107,14 @@ export class SteadySun {
   }
 }
 
-const CAVE = look(0x8fb0e0, 0, 0x8ea6c0, 0x4a4540, 0.62, 0x030405);
-/** The same under the ground, where no hour of the day makes a difference. */
-export function underGround(out: Environment): Environment {
-  out.sun.copy(CAVE.sun);
-  out.sky.copy(CAVE.sky);
-  out.ground.copy(CAVE.ground);
-  out.fog.copy(CAVE.fog);
-  return Object.assign(out, { sunPower: CAVE.sunPower, ambient: CAVE.ambient, sunHeight: HIGH, sunTurn: EAST });
+/** The same under the ground, where no hour of the day makes a difference. Each cave has colours of its own. */
+export function underGround(id: CaveId, out: Environment): Environment {
+  const { sky, ground, ambient, dark } = CAVES[id]!.look;
+  out.sun.setHex(sky);
+  out.sky.setHex(sky);
+  out.ground.setHex(ground);
+  out.fog.setHex(dark);
+  return Object.assign(out, { sunPower: 0, ambient, sunHeight: HIGH, sunTurn: EAST });
 }
 
 export const blankEnvironment = (): Environment => ({

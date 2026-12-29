@@ -1,8 +1,9 @@
 import type { Stage } from '../data/attention.ts';
+import { CAPTURE, CAVES } from '../data/caves.ts';
 import { BEACON } from '../data/beacon.ts';
 import type { Mood } from '../data/music.ts';
 import { REGION_IDS } from '../data/regions.ts';
-import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Weather } from '../data/sounds.ts';
+import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Bed, type Weather } from '../data/sounds.ts';
 import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
 import { gathering } from '../sim/systems/attention.ts';
@@ -23,6 +24,8 @@ export class Scape {
   mood: Mood = 'day';
   stage: Stage = 'watch';
   under = false;
+  /** What is always there in the cave that the player is in. */
+  private bed: Bed = 'cave';
   /** A raid is on its way and hums. That is the voice of the stage until they are there: the figure on the radio would cover it. */
   hums = false;
   /** #27 sets this from the game. Until then only tests and the debug hook of preview builds do. */
@@ -37,11 +40,14 @@ export class Scape {
   step(sim: Sim, yaw: number, dt: number): boolean {
     this.t += dt;
     this.since += dt;
-    const under = this.pretend.under ?? sim.area.cave !== undefined;
+    const { cave } = sim.area;
+    const under = this.pretend.under ?? cave !== undefined;
     // Not a moment of the sea in there, nor of the rock outside.
     if (under !== this.under) this.since = FOLLOW.every;
     this.under = under;
-    this.mood = this.under ? 'cave' : phase(sim);
+    const own = (cave && CAVES[cave.id]?.sound) ?? CAVES[CAPTURE.cave]!.sound;
+    this.bed = own.bed;
+    this.mood = this.under ? own.mood : phase(sim);
     const { stage, raid } = sim.state.attention;
     // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.
     this.stage = this.pretend.stage ?? (this.under || raid?.over ? 'watch' : stage);
@@ -60,7 +66,7 @@ export class Scape {
     const { levels, t } = this;
     for (const b of BED_NAMES) levels[b].gain = 0;
     if (this.under) {
-      levels.cave.gain = BEDS.cave.gain;
+      levels[this.bed].gain = BEDS[this.bed].gain;
       this.fires(sim, yaw);
       return;
     }

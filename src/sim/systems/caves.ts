@@ -1,0 +1,73 @@
+import type { CaveId } from '../../data/places.ts';
+import { CAPTURE } from '../../data/caves.ts';
+import type { ClueId } from '../../data/clues.ts';
+import type { Sim } from '../sim.ts';
+import type { CaveState } from '../types.ts';
+import { getArea } from '../world/world.ts';
+import { spawnKept } from './keptArrive.ts';
+
+/**
+ * What has become of the caves. All of it belongs to the world and not to the survivor: which rooms somebody has been in, and what has been laid out. A cave that nobody
+ * has been in has no entry, so a new one needs no migration.
+ */
+export const caveState = (sim: Sim, id: CaveId): CaveState => (sim.state.caves[id] ??= { rooms: 0, laid: [] });
+
+/** Whether somebody has been in the room that a point is in, or it is no room at all. Under the open sky there are none. A doorway belongs to both of its rooms. */
+export function isOpen(sim: Sim, x: number, y: number): boolean {
+  const { cave, w } = sim.area;
+  if (!cave) return true;
+  const bits = cave.rooms[Math.floor(y) * w + Math.floor(x)] ?? 0;
+  return !bits || (bits & (sim.state.caves[cave.id]?.rooms ?? 0)) !== 0;
+}
+
+/** Opens the room that the player has come into. The whole of it, so that nothing that is there can be missed by where one stands. */
+export function openRooms(sim: Sim): void {
+  const { cave, w } = sim.area;
+  if (!cave) return;
+  const p = sim.state.player;
+  const bits = cave.rooms[Math.floor(p.y) * w + Math.floor(p.x)] ?? 0;
+  // The first who comes here, or somebody who was here in a version of the game that knew less about it.
+  if (!sim.state.caves[cave.id]) {
+    layOut(sim);
+    if (sim.state.visits) manCave(sim);
+  }
+  const state = caveState(sim, cave.id);
+  if (bits & ~state.rooms) state.rooms |= bits;
+}
+
+/**
+ * Lays out what belongs in the cave that the player has come to and has never been laid there, as loose things that lie there until somebody takes them. A list instead of
+ * a yes or no, because a later version may put more into a cave that somebody has been in already.
+ */
+export function layOut(sim: Sim): void {
+  const { cave } = sim.area;
+  if (!cave) return;
+  const { laid } = caveState(sim, cave.id);
+  for (const { item, x, y } of cave.gear) {
+    if (laid.includes(item)) continue;
+    laid.push(item);
+    sim.state.drops.push({ id: sim.id(), area: cave.id, x, y, item, n: 1, delay: 0 });
+  }
+}
+
+/** Puts one of the Hollow at each post in the cave that the player is in that nobody has. */
+export function manCave(sim: Sim): void {
+  const { cave } = sim.area;
+  if (!cave) return;
+  for (const at of [...cave.guards.slice(0, CAPTURE.guards), ...cave.hollows]) {
+    if (sim.state.kept.some((k) => k.area === cave.id && k.post?.x === at.x && k.post.y === at.y)) continue;
+    spawnKept(sim, 'hollow', at.x, at.y).post = { x: at.x, y: at.y };
+  }
+}
+
+/** Whether what is to be looked at there has been found already. */
+export const isKnownClue = (sim: Sim, id: ClueId): boolean => sim.state.known.clues.includes(id);
+
+export function lookAt(sim: Sim, index: number): void {
+  const clue = getArea(sim.state.player.area).cave?.clues[index];
+  if (!clue) return;
+  const { clues } = sim.state.known;
+  const first = !clues.includes(clue.id);
+  if (first) clues.push(clue.id);
+  sim.emit({ type: 'looked', clue: clue.id, first, x: clue.x, y: clue.y });
+}

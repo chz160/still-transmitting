@@ -1,10 +1,12 @@
+import { RAID } from '../../data/attention.ts';
 import type { PlaceId } from '../../data/places.ts';
-import { QUIET_OUT } from '../../data/regions.ts';
+import { QUIET_AGAIN, QUIET_OUT } from '../../data/regions.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
+import { layOut, openRooms } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
 import { loseSight, nearness, putOff } from './raid.ts';
 
@@ -23,10 +25,10 @@ export function putDown(sim: Sim, area: AreaId, at: { x: number; y: number }, fa
   s.arrows = s.arrows.filter((a) => a.area === area);
   s.noises = [];
   Object.assign(p, { area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, vx: 0, vy: 0, facing, act: null, aim: null, dodge: null, striking: false, noise: 0, pressed: { verb: 'moved', id: 0 } });
-  // Nobody has been waiting at the door.
-  if (s.visits) s.visits.lull = 0;
   sim.paths.prepare(sim.area);
   prepareAnimals(sim.area);
+  openRooms(sim);
+  layOut(sim);
 }
 
 /** Whether something in there still belongs to the player, so that they may go back for it whatever else keeps the cave shut. */
@@ -45,11 +47,21 @@ export function goThrough(sim: Sim, id: PlaceId): void {
   sim.emit({ type: 'entered', area: sim.state.player.area, ...(!sim.area.cave && leftInside(sim, id) && { left: true }) });
 }
 
-/** Nobody comes for a moment, and a raid that is on its way takes that long as well: they have only just seen where the player is, and its signs have to be noticed first. */
-function comeOut(sim: Sim, mouth: { x: number; y: number }): void {
+/**
+ * Nobody new comes for a moment, but not again and again for whoever goes in and out. A raid that is on its way takes at least as long. One that the player has slipped away from is
+ * nobody new. If it held to that moment as well, the night would mostly be over by then, and a cave would be the way to be rid of every raid. But its signs have to be noticed first.
+ */
+function comeOut(sim: Sim, mouth: { area: AreaId; x: number; y: number }): void {
   const s = sim.state;
-  putDown(sim, 'island', { x: mouth.x, y: mouth.y + OUTSIDE }, Math.PI / 2);
-  s.quiet = s.tick + QUIET_OUT * TICK_RATE;
+  const p = s.player;
+  putDown(sim, mouth.area, { x: mouth.x, y: mouth.y + OUTSIDE }, Math.PI / 2);
+  if (p.held || !s.quiet || s.tick - s.quiet >= QUIET_AGAIN * TICK_RATE) {
+    s.quiet = s.tick + QUIET_OUT * TICK_RATE;
+    // Nobody has been waiting at the door.
+    if (s.visits) s.visits.lull = 0;
+  }
+  p.held = false;
   const { raid } = s.attention;
-  if (raid && !raid.group && !raid.over && raid.at < s.quiet) putOff(sim, raid, s.quiet, nearness(sim, raid));
+  const soonest = Math.max(raid?.left ? 0 : s.quiet, s.tick + RAID.regroup * TICK_RATE);
+  if (raid && !raid.group && !raid.over && raid.at < soonest) putOff(sim, raid, soonest, nearness(sim, raid));
 }

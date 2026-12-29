@@ -36,13 +36,15 @@ export interface Style {
   food: number;
   water: number;
   bandages: number;
+  /** The day from which on it goes into a cave for what is there. Null for one that stays out of them. */
+  cavesFrom: number | null;
   /** Seconds that it stands around and looks before it goes for the next thing. */
   dawdle: number;
 }
 
 export type StyleId = 'careful' | 'careless' | 'wakeful';
 const CAREFUL: Style = {
-  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, dawdle: 0.4,
+  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4,
 };
 export const STYLES: Record<StyleId, Style> = {
   careful: CAREFUL,
@@ -50,7 +52,7 @@ export const STYLES: Record<StyleId, Style> = {
   wakeful: { ...CAREFUL, sleeps: false },
   /** Notices half of the blows, eats when the game warns, drinks from the pond, ignores whoever stares, runs into boars, and lets the night come. */
   careless: {
-    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, dawdle: 1.2,
+    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, cavesFrom: null, dawdle: 1.2,
   },
 };
 
@@ -129,6 +131,18 @@ export const BOT = {
   /** Two sounds this near to each other come from the same guard, and it would rather look around this far from one. */
   sameGuard: 4.5,
   shy: 5,
+
+  /** Somebody with empty hands looks for a pack for so many seconds after waking, and then only for the way out. */
+  misses: 60,
+
+  /* Into a cave by its own will */
+  /** It sets out early enough in the day to be out again before dusk, with this much health and enough food and drink inside it. */
+  setsOut: 170,
+  fit: 75,
+  fed: 45,
+  /** Stays in there for so many seconds at most, and leaves below this much health. */
+  visit: 150,
+  hurt: 45,
 
   /* Camp */
   /** Level ground of this radius, the best first. */

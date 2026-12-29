@@ -301,7 +301,7 @@ function pipes(): Vox {
 }
 
 /** A mound of rock with a dark mouth to the south, and what closes it. */
-function cave(id: PlaceId, rock: number, top: number, barrier: Barrier): Vox {
+function cave(id: PlaceId, rock: number, top: number, barrier: Barrier | 'open'): Vox {
   const { v, at, depth, each } = ground(id, 14);
   each((x, z, kind) => {
     if (kind === '.') return;
@@ -317,10 +317,13 @@ function cave(id: PlaceId, rock: number, top: number, barrier: Barrier): Vox {
     for (let y = 0; y < high; y++) v.set(x, y, z, y === high - 1 ? top : hash2(x >> 1, y * 3 + (z >> 1), 113) < 0.25 ? shade(rock, -0.14) : rock);
   });
   const mouth = (f: (x: number, z: number) => void) => each((x, z) => void (at(x, z) === '*' && z >= 11 && f(x, z)));
-  if (barrier === 'tide') {
-    mouth((x, z) => void v.set(x, 1, z, hash2(x, z, 5) < 0.12 ? 0xd9ece4 : 0x4d9a98).set(x, 0, z, 0x1f5663));
-    // Weed as high as the water comes
-    v.paint((x, y, _z, c) => (y < 3 && c !== 0x4d9a98 && c !== 0x1f5663 && c !== 0xd9ece4 && hash2(x, y, 6) < 0.4 ? 0x4c6b3c : c));
+  if (barrier === 'open') {
+    // Wet sand that the tide has carried in, with a few pools left in it, and weed as high as the water comes.
+    mouth((x, z) => {
+      const n = hash2(x >> 1, z >> 1, 5);
+      v.set(x, 0, z, n < 0.2 ? 0x4d9a98 : z < 13 ? 0x4a463a : shade(0x7d735a, (n - 0.5) * 0.2));
+    });
+    v.paint((x, y, _z, c) => (y > 0 && y < 3 && c !== 0x0c0e10 && hash2(x, y, 6) < 0.4 ? 0x4c6b3c : c));
   }
   if (barrier === 'growth') {
     mouth((x, z) => {
@@ -352,7 +355,7 @@ function cave(id: PlaceId, rock: number, top: number, barrier: Barrier): Vox {
 
 const MAKERS: Record<PlaceId, () => Vox> = {
   wreck, yacht, lifeboats, cabin, tower, giant, seaplane, gauge, camp, glasshouse, mast, pipes,
-  tidewell: () => cave('tidewell', 0x7c7a70, 0x8f8f7a, 'tide'),
+  tidewell: () => cave('tidewell', 0x7c7a70, 0x8f8f7a, 'open'),
   rootcellar: () => cave('rootcellar', 0x5f5a4a, 0x5f7a45, 'growth'),
   sump: () => cave('sump', 0x5c5f55, 0x77743f, 'rubble'),
   choir: () => cave('choir', 0x4a464a, 0x6b6466, 'spores'),

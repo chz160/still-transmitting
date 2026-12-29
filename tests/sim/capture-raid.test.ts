@@ -5,7 +5,7 @@ import { ATTENTION, BY_NIGHT, PROBE, RAID, STAGES, type Stage } from '../../src/
 import { CAPTURE } from '../../src/data/caves.ts';
 import { SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
-import { QUIET_OUT } from '../../src/data/regions.ts';
+import { QUIET_AGAIN, QUIET_OUT } from '../../src/data/regions.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -72,6 +72,8 @@ function fall(sim: Sim): SimEvent[] {
   return events;
 }
 const out = (sim: Sim) => goThrough(sim, 'tidewell');
+/** Those who are on the island. The Hollow at their posts in the cave are none of these tests' business. */
+const about = (sim: Sim) => sim.state.kept.filter((k) => k.area === 'island');
 
 const damage = (sim: Sim) => sim.state.structures.reduce((n, s) => n + STRUCTURES[s.kind].hp - s.hp, 0);
 const signs = (sim: Sim) => ({
@@ -216,7 +218,7 @@ describe('a raid that gets the player', () => {
     fall(sim);
     expect(box.box).toEqual(left);
     expect(box.taken).toEqual(loot);
-    expect(sim.state.drops).toEqual([]);
+    expect(sim.state.drops.filter((d) => d.area === 'island')).toEqual([]);
     expect(sim.state.traces.filter((t) => t.kind === 'lid')).toHaveLength(1);
   });
 });
@@ -367,10 +369,10 @@ describe('coming out', () => {
         const start = sim.state.tick;
         const late = (due - time) * TICK_RATE < QUIET_OUT * TICK_RATE;
         wait(sim, QUIET_OUT - 0.1);
-        expect(sim.state.kept, `${stage} at ${time}, seed ${seed}`).toEqual([]);
+        expect(about(sim), `${stage} at ${time}, seed ${seed}`).toEqual([]);
         expect(late).toBe(true);
         wait(sim, 0.2);
-        expect(sim.state.kept.length, `${stage} at ${time}, seed ${seed}`).toBeGreaterThan(0);
+        expect(about(sim).length, `${stage} at ${time}, seed ${seed}`).toBeGreaterThan(0);
         expect(sim.state.tick - start).toBeLessThan((QUIET_OUT + 1) * TICK_RATE);
       }
     }
@@ -393,13 +395,13 @@ describe('coming out', () => {
         // Those who come at any hour are not meant.
         sim.state.visits!.lull = -1000;
         const what = `${stage}, due at ${due}, ${early} ticks after coming out`;
-        expect(sim.state.kept, what).toEqual([]);
+        expect(about(sim), what).toEqual([]);
         wait(sim, QUIET_OUT - 1 / TICK_RATE);
-        expect(sim.state.kept, what).toEqual([]);
+        expect(about(sim), what).toEqual([]);
         wait(sim, 2 / TICK_RATE);
         // Whoever was due before that came for nobody, and that is not made up for. And at dawn it is too late for them.
-        if (early >= 0 && due + QUIET_OUT - early / TICK_RATE < TIME.day) expect(sim.state.kept.length, what).toBeGreaterThan(0);
-        else expect(sim.state.kept, what).toEqual([]);
+        if (early >= 0 && due + QUIET_OUT - early / TICK_RATE < TIME.day) expect(about(sim).length, what).toBeGreaterThan(0);
+        else expect(about(sim), what).toEqual([]);
       }
     }
   });
@@ -411,7 +413,8 @@ describe('coming out', () => {
     standAt(sim, m.x, m.y + 1);
     Object.assign(spawnKept(sim, 'watcher', m.x + 1, m.y + 2), { mode: 'strike', t: 0.4 });
     goThrough(sim, 'tidewell');
-    expect(sim.state.kept).toEqual([]);
+    expect(about(sim)).toEqual([]);
+    sim.state.kept = [];
     const post = cave.cave!.guards[0]!;
     const k = spawnKept(sim, 'hollow', p.x, p.y - 1);
     Object.assign(k, { post: { ...post }, mode: 'strike', heard: { x: p.x, y: p.y } });
@@ -421,20 +424,130 @@ describe('coming out', () => {
     expect(k).toMatchObject({ x: post.x, y: post.y, mode: 'listen', heard: null });
   });
 
-  it('is no way to be rid of raiders for free: that night is over, but not their interest, and the camp has its signs at dawn', () => {
-    const sim = based(4, TIME.duskStarts - 1, 'raid', 90);
-    sim.state.attention.stage = 'watch';
-    wait(sim, TIME.nightStarts + RAID.after[1] + 4 - TIME.duskStarts);
-    expect(sim.state.attention.raid!.group).toBeGreaterThan(0);
-    const { value } = sim.state.attention;
+  it('gives a quiet minute once in half a day, and to somebody who was held always: whoever goes in and out all the time is found like anybody else', () => {
+    const sim = at(4, 100);
+    const { state: s } = sim;
+    const quiet = () => (s.quiet - s.tick) / TICK_RATE;
+    s.visits!.lull = 1000;
     goThrough(sim, 'tidewell');
-    expect(sim.state.attention).toMatchObject({ value, came: false, raid: { over: true } });
     out(sim);
+    expect(quiet()).toBe(QUIET_OUT);
+    expect(s.visits!.lull).toBe(0);
+    // In and out again at once, and later, and the minute runs out as it would have.
+    for (const seconds of [5, 20, 60]) {
+      wait(sim, seconds);
+      const [left, lull] = [s.quiet, s.visits!.lull];
+      goThrough(sim, 'tidewell');
+      out(sim);
+      expect([s.quiet, s.visits!.lull]).toEqual([left, lull]);
+    }
+    s.tick = s.quiet + QUIET_AGAIN * TICK_RATE - 1;
+    goThrough(sim, 'tidewell');
+    out(sim);
+    expect(quiet()).toBeLessThan(0);
+    s.tick = s.quiet + QUIET_AGAIN * TICK_RATE;
+    goThrough(sim, 'tidewell');
+    out(sim);
+    expect(quiet()).toBe(QUIET_OUT);
+    // The next defeat would be the last, so a captive gets one whatever was before it.
+    wait(sim, 90);
+    fall(sim);
+    s.quiet = s.tick - 1;
+    out(sim);
+    expect(quiet()).toBe(QUIET_OUT);
+  });
+
+  /** A raid on the camp that has been there for some seconds. The player has run to the mouth of the cave in the meantime. */
+  const chased = (seconds = 4, seed = 1) => {
+    const sim = based(4, TIME.duskStarts - 1, 'raid', 90, { seed });
+    sim.state.attention.stage = 'watch';
+    wait(sim, TIME.nightStarts + RAID.after[1] + seconds - TIME.duskStarts);
+    expect(sim.state.attention.raid!.group).toBeGreaterThan(0);
+    return sim;
+  };
+
+  it('does not end a raid for whoever has slipped away from it: those who are left are there again, not at once, not unheard, and no more of them', () => {
+    for (const seconds of [0, 30, 60]) {
+      const sim = chased();
+      const [first] = about(sim);
+      // One of them has had enough and runs.
+      first!.mode = 'flee';
+      const { value } = sim.state.attention;
+      const left = about(sim).filter((k) => k !== first).map((k) => k.type).sort();
+      expect(left.length).toBeGreaterThan(0);
+      goThrough(sim, 'tidewell');
+      expect(about(sim)).toEqual([]);
+      expect(gathering(sim), 'nothing of it is heard in there').toBeNull();
+      wait(sim, seconds);
+      expect(sim.state.attention).toMatchObject({ raid: { over: false, group: 0 } });
+      expect(sim.state.attention.value).toBeLessThanOrEqual(value);
+      out(sim);
+      // The glow and the hum say so in the first moment.
+      const start = sim.state.tick;
+      expect(gathering(sim)!.near).toBeGreaterThan(0.5);
+      let there = 0;
+      const events = wait(sim, RAID.regroup + 6, () => {
+        if (!there && sim.state.attention.raid?.group) {
+          there = (sim.state.tick - start) / TICK_RATE;
+          expect(about(sim).filter((k) => k.group === sim.state.attention.raid!.group).map((k) => k.type).sort(), `${seconds}`).toEqual(left);
+        }
+      });
+      expect(events.filter((e) => e.type === 'raid'), `${seconds}`).toHaveLength(1);
+      // Whoever has just come out has a quiet minute from everybody else, but these have seen them.
+      expect(sim.state.quiet).toBeGreaterThan(sim.state.tick);
+      expect(there, `${seconds}`).toBeGreaterThanOrEqual(RAID.regroup);
+    }
+  });
+
+  it('is neither a trap: in and out again and again puts nobody off for ever, and there is always the time to notice them', () => {
+    const sim = chased();
+    for (let i = 0; i < 3; i++) {
+      goThrough(sim, 'tidewell');
+      wait(sim, 5);
+      out(sim);
+      expect(gathering(sim)).not.toBeNull();
+      expect(sim.state.attention.raid!.group).toBe(0);
+      const from = sim.state.tick;
+      let there = 0;
+      wait(sim, RAID.regroup + 6, () => (there ||= sim.state.attention.raid?.group ? (sim.state.tick - from) / TICK_RATE : 0));
+      expect(there, `${i}`).toBeGreaterThanOrEqual(RAID.regroup);
+      expect(there, `${i}`).toBeLessThan(RAID.regroup + 6);
+    }
+  });
+
+  it('is over for one who stays in there until dawn, but not their interest, and the camp has the signs of a night that nobody saw', () => {
+    const sim = chased();
     const before = damage(sim);
-    const events = wait(sim, TIME.day - dayTime(sim) + 1);
-    expect(events.filter((e) => e.type === 'raid')).toEqual([]);
-    expect(damage(sim) - before).toBeGreaterThan(0);
+    const value = sim.state.attention.value;
+    goThrough(sim, 'tidewell');
+    wait(sim, TIME.day - dayTime(sim) + 1);
     expect(sim.state.attention.raid).toBeNull();
+    // It fell with the time and by nothing else: a raid that was fought would have left 30.
+    expect(sim.state.attention.value).toBeGreaterThan(ATTENTION.afterRaid);
+    expect(sim.state.attention.value).toBeLessThan(value);
+    expect(damage(sim) - before).toBeGreaterThan(0);
+    out(sim);
+    expect(wait(sim, 100).filter((e) => e.type === 'raid')).toEqual([]);
+  });
+
+  it('comes late also to a raid that was due while they were in there by their own will', () => {
+    const sim = at(4, TIME.nightStarts + 5, 'raid', 90);
+    sim.state.attention.raid = { since: sim.state.tick, at: sim.state.tick + 20 * TICK_RATE, from: 0, group: 0, over: false };
+    goThrough(sim, 'tidewell');
+    wait(sim, 60);
+    expect(sim.state.attention.raid).toMatchObject({ group: 0, over: false });
+    out(sim);
+    const events = wait(sim, QUIET_OUT + 10);
+    expect(events.filter((e) => e.type === 'raid')).toHaveLength(1);
+  });
+
+  it('is of no use against a raid that has had enough: that one is over, as it is when it runs', () => {
+    const sim = chased();
+    sim.state.groups[sim.state.attention.raid!.group]!.broken = true;
+    goThrough(sim, 'tidewell');
+    expect(sim.state.attention.raid).toMatchObject({ over: true });
+    out(sim);
+    expect(wait(sim, 90).filter((e) => e.type === 'raid')).toEqual([]);
   });
 
   it('does not make birds fly up that sang before the player was taken', () => {

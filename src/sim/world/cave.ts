@@ -1,4 +1,4 @@
-import { CAVE_FLOOR, CAVE_GROUND, CAVE_LIGHTS, CAVE_THINGS, CAVES } from '../../data/caves.ts';
+import { CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
 import type { CaveId } from '../../data/places.ts';
 import { addNode, createArea, G, SEA, shutCracks, type Area, type Cave } from './area.ts';
 import { hash2 } from './noise.ts';
@@ -7,12 +7,16 @@ import { hash2 } from './noise.ts';
 export function buildCave(id: CaveId): Area {
   const plan = CAVES[id];
   if (!plan) throw new Error(`Nobody has drawn ${id} yet`);
-  const { rows } = plan;
+  return raiseCave(id, plan);
+}
+
+/** The same for any plan. A mistake in one is an error here, and not something that a player finds. */
+export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
   const m = CAVE_GROUND.margin;
   const a = createArea(id, Math.max(...rows.map((r) => r.length)) + m * 2, rows.length + m * 2);
   a.ground.fill(G.wall);
   a.height.fill(SEA + CAVE_GROUND.wall);
-  const cave: Cave = { id, lamps: [], wake: null, heap: null, guards: [], doors: [] };
+  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], hollows: [], gear: [], clues: [], doors: [] };
   a.cave = cave;
   rows.forEach((row, y) => {
     [...row].forEach((c, x) => {
@@ -27,24 +31,75 @@ export function buildCave(id: CaveId): Area {
       const thing = CAVE_THINGS[c];
       const light = CAVE_LIGHTS[c];
       if (thing) {
-        // Doors have to fill their gap, so they stand exactly in the middle and look along the wall that they are in.
-        const door = c === 'D';
+        // What closes a gap has to fill it, so it stands exactly in the middle. A door looks along the wall that it is in.
+        const shuts = CAVE_DOORWAYS.includes(c);
         const across = row[x - 1] !== '#' && row[x - 1] !== undefined;
-        addNode(a, thing, tx, ty, door ? 0.5 : hash2(x, y, 11), door ? 0.5 : hash2(x, y, 12), door ? (across ? 0.25 : 0) : hash2(x, y, 13));
-        if (door) cave.doors.push(tile);
+        const turn = thing === 'cellDoor' ? (across ? 0.25 : 0) : hash2(x, y, 13);
+        addNode(a, thing, tx, ty, shuts ? 0.5 : hash2(x, y, 11), shuts ? 0.5 : hash2(x, y, 12), turn);
+        if (thing === 'cellDoor') cave.doors.push(tile);
       } else if (light) {
         cave.lamps.push({ kind: light, area: id, ...at });
         // The way out, and where the map puts whoever has lost their place.
         if (light === 'mouth') a.spawn = at;
         // A post with a lamp on it can be seen past, but not walked through.
         else a.solid[tile] = 1;
-      } else if (c === '@') cave.wake = at;
+      } else if (gear[c]) cave.gear.push({ item: gear[c], ...at });
+      else if (clues[c]) {
+        cave.clues.push({ id: clues[c], ...at });
+        // It stands on something, a chest or a table.
+        a.solid[tile] = 1;
+      }
+      else if (c === '@') cave.wake = at;
       else if (c === 'P') cave.heap = at;
       else if (c === 'H') cave.guards.push(at);
+      else if (c === 'h') cave.hollows.push(at);
       else if (!water && !CAVE_FLOOR.includes(c)) throw new Error(`${id}: nobody knows what ${c} is`);
     });
   });
+  for (const [what, all, there] of [['gear', gear, cave.gear], ['clue', clues, cave.clues]] as const) {
+    if (Object.keys(all).length !== there.length) throw new Error(`${id}: some ${what} of the list is not in the plan, or twice`);
+  }
   shutCracks(a);
   a.doors = [a.spawn];
+  nameRooms(a, cave, rows);
   return a;
+}
+
+/** Finds out what belongs together between the doorways. Each room goes by the digit on its floor, and a doorway belongs to all rooms that it touches. */
+function nameRooms(a: Area, cave: Cave, rows: CavePlan['rows']): void {
+  const m = CAVE_GROUND.margin;
+  const letter = (tile: number) => rows[Math.floor(tile / a.w) - m]?.[(tile % a.w) - m] ?? '#';
+  const free = (tile: number) => !'# '.includes(letter(tile));
+  const isDoorway = (tile: number) => CAVE_DOORWAYS.includes(letter(tile));
+  /** Everything that hangs together with a tile and is of its sort. */
+  const flood = (from: number): number[] => {
+    const all = new Set([from]);
+    for (const t of all) for (const n of [t - 1, t + 1, t - a.w, t + a.w]) if (free(n) && isDoorway(n) === isDoorway(from)) all.add(n);
+    return [...all];
+  };
+  const seen = new Set<number>();
+  const doorways: number[] = [];
+  for (let tile = 0; tile < a.ground.length; tile++) {
+    if (!free(tile) || seen.has(tile)) continue;
+    if (isDoorway(tile)) {
+      doorways.push(tile);
+      continue;
+    }
+    const room = flood(tile);
+    const names = room.map(letter).filter((c) => /\d/.test(c));
+    const where = `${cave.id}: the room at ${(tile % a.w) - m},${Math.floor(tile / a.w) - m}`;
+    if (names.length !== 1) throw new Error(`${where} has ${names.length || 'no'} digits`);
+    const bit = 1 << Number(names[0]);
+    if (cave.rooms.includes(bit)) throw new Error(`${where} has the digit of another one`);
+    for (const t of room) {
+      seen.add(t);
+      cave.rooms[t] = bit;
+    }
+  }
+  for (const tile of doorways) {
+    if (cave.rooms[tile]) continue;
+    const all = flood(tile);
+    const bits = all.reduce((sum, t) => [t - 1, t + 1, t - a.w, t + a.w].reduce((s, n) => s | (isDoorway(n) ? 0 : cave.rooms[n]!), sum), 0);
+    for (const t of all) cave.rooms[t] = bits;
+  }
 }

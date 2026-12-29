@@ -79,7 +79,7 @@ export const TARGET = {
 };
 
 /** The landmarks and cave mouths, in metres. */
-export const PLACE = { enterReach: 2.4, leaveReach: 1.6 };
+export const PLACE = { enterReach: 2.4, leaveReach: 1.6, /** The same for what there is to look at in a cave. */ lookReach: 1.6 };
 
 export const PICKUP = { autoRadius: 0.95, buttonRadius: 1.9, delay: 0.35 };
 

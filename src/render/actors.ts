@@ -6,14 +6,14 @@ import { DODGE } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
-import { inSight, sees } from '../sim/systems/light.ts';
+import { inSight, ownLight, sees } from '../sim/systems/light.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
 import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
-import { toolGeometry } from './models/tools.ts';
+import { lanternGeometry, toolGeometry } from './models/tools.ts';
 
 /** Smooth ground height, so that steps are walked up rather than jumped. */
 export function groundY(a: Area, x: number, y: number): number {
@@ -57,6 +57,11 @@ export class ActorView {
 
   constructor(readonly figure: Figure, private material: Material) {
     this.group.add(figure.mesh);
+  }
+
+  /** What it is made of while nothing happens to it. */
+  protected get plain(): Material {
+    return this.material;
   }
 
   /**
@@ -162,6 +167,20 @@ export class ActorView {
 }
 
 export class PlayerView extends ActorView {
+  private lantern: Mesh | null = null;
+
+  /** The lantern hangs from the other hand, whatever this one does. */
+  private carry(on: boolean): void {
+    if (on && !this.lantern) {
+      this.lantern = new Mesh(lanternGeometry(), this.plain);
+      // It would stand in its own light.
+      this.lantern.castShadow = false;
+      this.lantern.position.set(-0.05, -0.55, 0.1);
+      this.figure.bones[3]!.add(this.lantern);
+    }
+    if (this.lantern) this.lantern.visible = on;
+  }
+
   constructor(material: Material) {
     super(new Figure(personGeometry(PLAYER_OUTFIT), material, PLAYER_OUTFIT), material);
   }
@@ -198,6 +217,7 @@ export class PlayerView extends ActorView {
     }
     if (p.defeated) item = null;
     this.hold(item);
+    this.carry(!p.defeated && ownLight(p) === 'lantern');
     o.holding = item !== null;
     o.dodge = p.dodge ? Math.min(1, (p.dodge.t + alpha / 30) / DODGE.time) : -1;
     if (p.dodge) this.group.rotation.y = Math.atan2(p.dodge.dx, p.dodge.dy);
