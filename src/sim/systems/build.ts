@@ -58,6 +58,9 @@ export function repairNeeds(s: Structure): { item: ItemId; n: number }[] {
 const seconds = (n: number) => Math.round(n * TICK_RATE);
 const fuelLeft = (sim: Sim, s: Structure) => Math.max(0, (s.burns ?? 0) - sim.state.tick);
 
+/** Whether the player has what it takes to put some health back into a piece. */
+export const canMend = (sim: Sim, s: Structure): boolean => s.done && s.hp < STRUCTURES[s.kind].hp && has(sim.state.player.pack, patchWith(s));
+
 /** What the button can do at a piece. `item` is what goes in or comes out. */
 export interface Job {
   verb: WorkVerb;

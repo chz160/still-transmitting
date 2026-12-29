@@ -132,11 +132,13 @@ test('a piece that is struck shakes and comes to rest, and one that is broken co
     const still = corners();
     const hit = (i: number): SimEvent => ({ type: 'pieceHit', ...at(i), dx: 1, dy: 0, damage: 22 });
     /** How far the whole one and the damaged one go to the side in each frame after both are struck. */
-    const shake = () => {
-      engine.onEvents([hit(0), hit(1)]);
+    const shake = (gives = false) => {
+      engine.onEvents([0, 1].flatMap((i): SimEvent[] => (gives ? [hit(i), { type: 'pieceGives', ...at(i) }] : [hit(i)])));
       return Array.from({ length: 20 }, () => (window.__frames(1), [whole()!, apart(corners(), still)] as const));
     };
     const moved = shake();
+    // The blow that leaves it about to fall.
+    const gives = shake(true);
     inside.calm = { matches: true };
     const calm = shake();
     const rest = [whole(), apart(corners(), still)];
@@ -162,7 +164,7 @@ test('a piece that is struck shakes and comes to rest, and one that is broken co
     sim.base.refresh();
     engine.onEvents([taken]);
     window.__frames(1);
-    return { moved, calm, rest, lumps, heights, taken: view.worn.visible };
+    return { moved, gives, calm, rest, lumps, heights, taken: view.worn.visible };
   }, AT);
   const [whole, worn] = [0, 1].map((k) => seen.moved.map((m) => m[k]!)) as [number[], number[]];
   // To one side and to the other, and then it stands as before.
@@ -171,6 +173,13 @@ test('a piece that is struck shakes and comes to rest, and one that is broken co
   expect(Math.max(...worn)).toBeGreaterThan(0.02);
   expect(whole.at(-1)).toBe(0);
   expect(worn.at(-1)).toBe(0);
+  // About to fall, it shakes more than twice as far, the same way first, and comes to rest as well.
+  for (const k of [0, 1] as const) {
+    const [far, once] = [seen.gives, seen.moved].map((all) => Math.max(...all.map((m) => Math.abs(m[k]))));
+    expect(far! / once!).toBeGreaterThan(2);
+    expect(seen.gives.at(-1)![k]).toBe(0);
+  }
+  expect(seen.gives.find(([w]) => w !== 0)![0]).toBeGreaterThan(0);
   // Whoever asked for less motion sees it lean once.
   expect(Math.max(...seen.calm.map(([w]) => w))).toBeGreaterThan(0.02);
   expect(Math.min(...seen.calm.map(([w]) => w))).toBeGreaterThanOrEqual(0);

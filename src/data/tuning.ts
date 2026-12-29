@@ -76,6 +76,8 @@ export const TARGET = {
   square: 0.35,
   /** What the button is on may be this much farther to the side, so that it does not change with every small turn. */
   steady: 0.12,
+  /** During a raid the button waits for a damaged piece that the player looks at and that is this many metres out of reach, rather than turn to a tree beside them. */
+  rescue: 1,
 };
 
 /** The landmarks and cave mouths, in metres. */

@@ -71,7 +71,8 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
   that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → water → an animal that is only about → nothing. Then nearest, weighted
-  toward facing. An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
+  toward facing. In a raid it waits for a damaged piece that the player looks at and can repair, up to a metre out of reach, before it is for use, harvest or water.
+  An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
   (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
   straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
   wood, a rock without a pick), a tap at it says why, and an animal that the player does not look at is left alone,

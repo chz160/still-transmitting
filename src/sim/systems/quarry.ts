@@ -24,13 +24,14 @@ const blowsFor = (k: Kept, s: Structure) => Math.ceil(s.hp / KEPT[k.type].damage
 
 /**
  * The piece that it goes for: the nearest that it notices and could get to. Raiders want to get in. As long as walls keep them from the player, they
- * first go for what would open a way, whatever else stands about, and rather for what is weak than for what is near. So it is never a corner of the ring.
+ * first go for what would open a way, whatever else stands about, and rather for what is weak than for what is near. In a single ring that is never a corner. Where no one piece
+ * would open a way, as with a second ring or boxes all around the first, they take the nearest as at any other time, and that may be a corner.
  */
 export function preyFor(sim: Sim, k: Kept): Structure | null {
   const a = getArea(k.area);
   const { player: p, groups } = sim.state;
   const far = wreckRange(k);
-  const raids = groups[k.group]?.raid === true && sim.paths.shutOff(a, k, p);
+  const raids = groups[k.group]?.raid === true && p.area === k.area && sim.paths.shutOff(a, k, p);
   const all: { s: Structure; d: number }[] = [];
   for (const s of sim.breakables) {
     const d = gapTo(s, k);

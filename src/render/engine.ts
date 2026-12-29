@@ -253,6 +253,8 @@ export class Engine {
     }
     this.terrain.clear();
     this.structures.reset();
+    this.particles.clear();
+    this.bump.x = this.bump.y = 0;
     this.own.radius = 0;
     this.steady.reset();
     this.air.reset();

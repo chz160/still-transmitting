@@ -142,10 +142,12 @@ bot ───────────────┘                            
   `preyFor` prefers what opens a way to the player (`paths.joins`), by distance and the blows that it still takes (`RAID`). Where others stand to strike is not free (`placesHeld` in `keptMove.ts`).
   `paths.shutOff` and `joins` also answer for somebody beside a trunk or rock, whose tile has no number of its own.
 - **Damage in the picture** (`render/structures.ts`): whole pieces are instances, damaged ones one mesh. `strike` and `collapse` move a single piece in either of them, and cost no draw call. The engine calls
-  them for `pieceHit`, `pieceGives` (the blow that leaves a piece about to fall) and `pieceGone`, only if the place can be seen. How far and how fast is `STRUCK` and `COLLAPSE` in `data/cues.ts`.
+  them for `pieceHit`, `pieceGives` (the blow that leaves a piece about to fall) and `pieceGone`, only if the place can be seen. The sim emits none
+  of the three for a piece on another map than the player's (`tell` in `structures.ts`), and `setSim` clears whatever still moves or flies when they change maps. How far and how fast is `STRUCK` and `COLLAPSE` in `data/cues.ts`.
 - **The context button** has one source of truth, `pickTarget` (`src/sim/systems/context.ts`): the sim acts on it, the HUD draws its icon and
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
   that two things about as near do not take turns. Water is all one there, so the marker keeps to its bank by itself: `main.ts` hands the last one back as `bank`. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.
+  So is what has to wait in a raid for a damaged piece that they are on their way to (`toRescue`).
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
 
 ## Areas

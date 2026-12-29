@@ -81,6 +81,11 @@ export class Particles {
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
+  /** Another game or map. */
+  clear(): void {
+    this.bits.length = this.next = 0;
+  }
+
   update(dt: number): void {
     let last = -1;
     this.bits.forEach((b, i) => {

@@ -7,7 +7,7 @@ import { PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { canStand, type Walker } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { AreaId, Kept, Stack, Structure, Turn } from '../types.ts';
+import type { AreaId, Kept, SimEvent, Stack, Structure, Turn } from '../types.ts';
 import { G, heightAt, type Area, type MapNode } from '../world/area.ts';
 import { spill } from './drops.ts';
 import { homeFrom } from './home.ts';
@@ -273,11 +273,14 @@ export function contents(sim: Sim, s: Structure): Stack[] {
   return out.filter((o) => o.n > 0);
 }
 
+/** What happens to a piece is only told on the map that the player is on: under the ground nobody hears what goes on above. */
+const tell = (sim: Sim, s: Structure, e: SimEvent): void => void (s.area === sim.state.player.area && sim.emit(e));
+
 /** Takes a piece off the map. What was in it is up to the caller. */
 export function removePiece(sim: Sim, s: Structure, broken: boolean): void {
   sim.state.structures.splice(sim.state.structures.indexOf(s), 1);
   sim.base.refresh();
-  sim.emit({ type: 'pieceGone', id: s.id, kind: s.kind, ...middleOf(s), broken });
+  tell(sim, s, { type: 'pieceGone', id: s.id, kind: s.kind, ...middleOf(s), broken });
 }
 
 /** Damage from any source. `dx`, `dy` is the way that the blow goes, and `knock` says that it is only to try the walls. A ghost cannot be hurt. Returns true if that broke it. */
@@ -285,12 +288,10 @@ export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy
   if (!s.done || s.hp <= 0) return false;
   const was = damageState(s);
   s.hp -= damage;
-  // Under the ground nobody hears what goes on above.
-  const near = s.area === sim.state.player.area;
-  if (near) sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
+  tell(sim, s, { type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
   if (s.hp > 0) {
     // Those who only try the walls have a sound of their own, and never bring one down.
-    if (near && !knock && was < 3 && damageState(s) === 3) sim.emit({ type: 'pieceGives', id: s.id, kind: s.kind, ...middleOf(s) });
+    if (!knock && was < 3 && damageState(s) === 3) tell(sim, s, { type: 'pieceGives', id: s.id, kind: s.kind, ...middleOf(s) });
     return false;
   }
   s.hp = 0;

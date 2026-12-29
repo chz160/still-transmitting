@@ -222,7 +222,8 @@ describe('what a Breaker goes for', () => {
   });
 
   it('is struck at without long waits in raids of six on a camp among trees', () => {
-    for (const seed of [8, 15, 17, 24, 26, 38]) {
+    // In 44 one that is only on its way there would take the place of one that is nearer.
+    for (const seed of [8, 15, 17, 24, 26, 38, 44]) {
       const sim = newGame({ seed, peaceful: true });
       night(sim);
       camp(sim, X, Y);
@@ -1010,5 +1011,96 @@ describe('the button among Kept, loose items and pieces', () => {
     k.x = p.x - 6;
     run(sim, 0.6, { action: true });
     expect(wall.put.wood).toBeGreaterThan(0);
+  });
+});
+
+describe('the button for somebody who runs to a damaged wall', () => {
+  /** A damaged wall straight ahead that is half a metre out of reach, and a pine at arm's length beside the player. Raiders are about, but not near. */
+  function besidePine(raid = true) {
+    for (const n of newGame({ seed: 1, peaceful: true }).area.nodes) {
+      if (n.kind !== 'pine') continue;
+      const sim = field();
+      const [x, y] = [Math.floor(n.x), Math.floor(n.y)];
+      const wall = tryRaise(sim, 'wall', x + 2, y + 1);
+      if (!wall || ![0, 1].every((i) => heightAt(sim.area, x + i, y + 1) === heightAt(sim.area, x, y))) continue;
+      delete sim.state.nodes.test![n.tile];
+      sim.paths.changed('test');
+      wall.hp = 20;
+      const k = kept(sim, 'watcher', x + 12.5, y + 1.5, { mode: 'recover', until: 1e9 });
+      if (raid) bind(sim, [k], true);
+      const p = sim.state.player;
+      p.pack = [{ item: 'wood', n: 9 }, { item: 'stoneAxe', n: 1 }];
+      const face = (at: { x: number; y: number }) => (p.facing = Math.atan2(at.y - p.y, at.x - p.x));
+      standAt(sim, x + 0.4, y + 1.5);
+      face(middleOf(wall));
+      return { sim, p, wall, k, tree: n, face };
+    }
+    throw new Error('no pine with level ground beside it');
+  }
+  const verb = (sim: Sim) => pickTarget(sim)?.verb ?? null;
+
+  it('waits for the wall in a raid instead of turning to a tree beside them', () => {
+    const calm = besidePine(false);
+    expect(verb(calm.sim)).toBe('chop');
+    const { sim, p, wall, k, tree, face } = besidePine();
+    expect(gapTo(wall, p)).toBeGreaterThan(1.15);
+    expect(verb(sim)).toBeNull();
+    // It is for whatever they look at. A few steps on it is for the wall.
+    face(tree);
+    expect(verb(sim)).toBe('chop');
+    // And for the tree as well if they look at neither.
+    p.facing = 1;
+    expect(verb(sim)).toBe('chop');
+    face(middleOf(wall));
+    p.x += 0.6;
+    expect(verb(sim)).toBe('repair');
+    p.x -= 0.6;
+    // It does not wait for a wall that is whole, that they could do nothing about, or that nobody is after any more.
+    for (const change of [() => (wall.hp = STRUCTURES.wall.hp), () => (p.pack = p.pack.filter((o) => o.item !== 'wood')), () => (sim.state.groups[k.group]!.broken = true)]) {
+      const was = structuredClone(sim.state);
+      change();
+      expect(verb(sim), String(change)).toBe('chop');
+      wall.hp = 20;
+      p.pack = was.player.pack;
+      Object.assign(sim.state.groups, was.groups);
+      expect(verb(sim)).toBeNull();
+    }
+  });
+
+  it('still takes what is urgent, in the same place', () => {
+    const { sim, p, k } = besidePine();
+    sim.state.drops.push({ id: sim.id(), area: 'test', x: p.x, y: p.y + 1.2, item: 'wood', n: 1, delay: 0 });
+    expect(verb(sim)).toBe('pickup');
+    Object.assign(k, { x: p.x + 0.9, y: p.y, prevX: p.x + 0.9, prevY: p.y });
+    expect(verb(sim)).toBe('attack');
+  });
+
+  it('with the thumb down on the way repairs as soon as they are there, and fells nothing', () => {
+    const seconds = (raid: boolean) => {
+      const { sim, wall, tree } = besidePine(raid);
+      const t = until(sim, 9, () => wall.hp > 20, () => ({ move: { x: gapTo(wall, sim.state.player) > 0.5 ? 1 : 0, y: 0 }, action: true }));
+      return { t, tree: sim.state.nodes.test?.[tree.tile] };
+    };
+    const { t, tree } = seconds(true);
+    expect(t).toBeGreaterThan(0);
+    expect(t).toBeLessThan(1);
+    expect(tree).toBeUndefined();
+    // Otherwise the tree comes first, as at any other time of work.
+    expect(seconds(false).t).toBeGreaterThan(t + 0.5);
+  });
+
+  it('does not open the box that stands in front of the wall, unless there is no raid or they look at the box', () => {
+    const verbs = [true, false].map((raid) => {
+      const { sim, p, wall, face } = besidePine(raid);
+      const box = raise(sim, 'storage', wall.x - 1, wall.y + 1);
+      p.x += 0.5;
+      p.y += 0.2;
+      face(middleOf(wall));
+      expect(gapTo(box, p)).toBeLessThan(1);
+      const ahead = verb(sim);
+      face(middleOf(box));
+      return [ahead, verb(sim)];
+    });
+    expect(verbs).toEqual([['repair', 'store'], ['store', 'store']]);
   });
 });

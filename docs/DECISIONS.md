@@ -48,13 +48,18 @@ Small choices made without asking. Newest last.
   in its way. Nobody stands in its way from behind a wall.
 - **A Breaker goes for the nearest finished piece that stands in the way**, whatever it is: walls, gates, boxes, a shelter. It leaves traps, snares and what is only marked
   out alone, and stays with one piece until that breaks. No other Kept breaks anything.
-- **On a raid it wants to get in** (#21). As long as walls keep it from the player, it goes for a piece that would open the way if it were gone, never a corner or a box outside. Of those it takes
+- **On a raid it wants to get in** (#21). As long as walls keep it from the player, it goes for a piece that would open the way if it were gone, and not for a corner or a box outside. Of those it takes
   the one that is nearest, but one blow less is worth 1.5 m of walking (`RAID.blow`). So it finds the weak place, and stone, repairs and mending the evening before decide where that is. Once there is
-  a way, it goes for the nearest piece as always.
+  a way, it goes for the nearest piece as always. So it does if no single piece would open one, as with two rings of walls or with boxes all around the walls: then a corner of the outer ring may well be
+  the first to go. To look for the best way through several pieces would cost much, and be hard to read for a player.
 - **Where only one has room to strike, the other goes elsewhere.** Of two Breakers at one piece the place belongs to whoever strikes, then to whoever is nearer, and the other looks for another
   place or another piece. Before that, two of them pushed each other about for more than 10 s in 17 of 74 raids, until they gave up after 30 s. Now the longest wait in those is 4 s.
 - **Repairs in the middle of an attack need no rule of their own.** One wood puts 40 health back into a wall in 0.35 s, and a Breaker takes 22 every 2 to 3 s. So whoever stands behind the wall and
   holds the button keeps out one Breaker for as long as there is wood, about 15 pieces a minute, and two of them for a little over a minute with a full 60.
+- **In a raid the button waits for a damaged piece that the player looks at**, if they have what the repair takes and it is no more than a metre out of reach (`TARGET.rescue`). Within reach a repair has always
+  gone before trees and plants. But just short of the wall the button was for the pine beside the player, or for the box in front of it, and a thumb that was down on the way there felled the whole tree. Tried
+  with a thumb held or tapping, from 1.9 m to a damaged wall, on the four sites for a base: more than 0.6 s lost in 40 of 392 runs, up to 3 s, or the box opened instead. In a camp in thick forest it was 37 of 108.
+  A Breaker strikes every 2 to 3 s, so that can be the wall. With the rule it is 1 of 392 and 4 of 108. Whoever looks at the tree or the box still gets it, and so does everybody who has no wood.
 - **What stands in the light of a fire is safe from Breakers at night, except in a raid.** GAME_DESIGN keeps all Kept out of the light unless they raid. By day, or
   once the fire is out, it is not.
 - **A Breaker gives up on a piece** after 30 seconds, more than 26 m away from it, or when there is no way to it, and leaves it alone for 20 seconds. It notices pieces
