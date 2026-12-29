@@ -140,7 +140,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
-2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
+2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with the caves, and waits for its review.
 3. **Milestone 4 (Island):** what gear and the remaining items do (#28). Then its playtest (#47).
 4. After that the legacy (#29, milestone 5), the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 

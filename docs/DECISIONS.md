@@ -385,6 +385,10 @@ Small choices made without asking. Newest last.
   not waited for, except those of the picture itself: one a frame is little, and the Kept come first. Only a tap on Play makes this hurry, not one that closes the guide or asks for a backup.
 - **The game is built in pieces, the island's map in six** (#87), so that a tap on the title gets its answer after one of them. The page is painted between two pieces only if something was tapped: each time costs a few
   hundredths of a second, and whoever just waits wants the game. A game that is opened again shows its page at once, and the old picture behind it until the new one is all there.
+- **On the way into a cave or out of it the world waits in the dark until the picture is ready** (#87), instead of standing still on the old one for one long frame. It is as long in all, a tap has its answer meanwhile, and the
+  Kept inside do not move before they can be seen. The ground is not made ahead of time: it would take memory for four caves that may never be entered.
+- **With less flashing the first picture behind the title comes out of the dark in two seconds** (#87), like the day after a cave. Before, daylight lit up most of the screen at once.
+- **A tool on the ground always looks like the one in the hand** (#87). Before, one that was thrown away before it was ever held lay there as a bundle, and was a bundle in the hand from then on.
 - **After a lost picture the page that says so stays until everything is built again**, not only until the browser gives the context back. Before, the first picture took that long to come, and the screen was empty meanwhile.
 - **If the game itself cannot be loaded or fails while it starts, the title says so and Play opens the page again.** Without this the new title would wait for ever, where there was only an empty page before.
 - **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.
