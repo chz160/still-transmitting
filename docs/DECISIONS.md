@@ -375,6 +375,18 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+- **On the smallest phones (up to 315 px high or 620 px wide) the tabs of the bag stand in a row at the top (#96).** Five buttons of 48 px do not fit below each other in 260 px, and beside a notch a rail leaves room for three places in a row. With
+  the row, five fit, and all 14 places can be seen at once even at 568x260. Everywhere else the rail stays where it was. A storage box has one or two buttons, so it keeps its rail.
+- **Places never get smaller than 48 px.** First fewer of them stand beside each other, and then they scroll. A thin bar beside them says so.
+- **In a panel that is too low the buttons stay and the words scroll.** What a thing does comes before what it is.
+- **A name on the map never stands on a mark, nor where it would seem to be the name of another region (#96).** Where one line does not fit beside its region it takes two, and if the names are in each other's way, all orders of placing them
+  are tried. On the smallest phones all five then fit in the fonts of most phones. In a wider font one may still be left out, because a wrong name is worse than none, and the panel says in which region each mark is. It is never the region where
+  the player stands.
+- **A side of a storage box that is under 270 px wide always has two lines to say something**, also while one is empty. Otherwise a longer message would push the places away from under the thumb.
+  For the same reason the count beside the heading has a fixed width: in some fonts "Storage box" fits in one line beside "Full", but not beside "15/16".
+  The news of a theft is longer than one line on most phones. It gets the lines that it needs, and they stay free until the page is closed, for the same reason. The places are a little smaller during that visit.
+- **In the widest test font (DejaVu Sans at 0.12em spacing) the line above a list may end in dots** where there is no room for it beside the panel. It is meant to be wider than the font of any phone, and the panel or the list says the same.
+- **Up to 620 px wide, messages in play are drawn closer together (#96).** Beside a notch there are only about 130 px for them, and "The rest is on the ground" would push away the message that says what did fit.
 - **A dodge without the stick looks for room (#94).** It goes straight away from the blow as before, but if a ledge, trunk or water stops it there, or another arm is up on that side, it turns aside in steps of 22.5 degrees, and no farther than it
   has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
   whoever steers does not want to be corrected.

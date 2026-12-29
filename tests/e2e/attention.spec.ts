@@ -155,7 +155,7 @@ test('before a raid there is a glow on the side that they come from, together wi
   expect(seen.after).toBe(0);
 });
 
-for (const [width, height] of [[740, 360], [915, 412], [568, 260]] as const) {
+for (const [width, height] of [[740, 360], [915, 412], [568, 260], [360, 740], [412, 915], [320, 568]] as const) {
   test(`nothing can push the game out of its place on a screen of ${width} by ${height}, not even while the glow before a raid hangs over the edge`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, false);
