@@ -67,12 +67,12 @@ during an attack, are for #21. The decoy is for #28; its number is in `src/data/
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18) and the animals (#26). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26) and the Tidewell (#24). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
-| careful | 20 | 0 | 0 | 0 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0.2 | 0 |
+| careful | 20 | 4 | 0 | 0.1 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 5 | 0 | 0.6 | 0 |
 | careless | 20 | 37 | 0.8 | 2.2 | 2.7 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
@@ -82,11 +82,15 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|
-| careful | 10 | 2 | 0 | 1.3 | 9.0 |
-| wakeful | 10 | 4 | 0 | 1.7 | 0 |
-| careless | 8, two were taken alive | 111 | 3.0 | 7.4 | 9.3 |
+| careful | 10 | 4 | 0 | 1.8 | 9.8 |
+| wakeful | 10 | 11 | 0 | 4.4 | 0 |
+| careless | 8, two were taken alive | 110 | 2.9 | 7.5 | 9.3 |
 
-One was taken after a boar and one after the Kept. Both got out of the cave with their pack and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
+The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these 60 games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
+That visit is where nearly all of the 4 or 5 health in the first table goes: before #24 it was 0 and 1. The careless one stays out of caves.
+With the machete the wakeful one puts down more of the Kept than before (4.4 in ten days instead of 1.7) and is hit more often (0.8 blows instead of 0.3). Whether the machete makes nights too bloody or too easy for people is for the balance (#40).
+
+In the careless style one was taken after a boar and one after the Kept. Both got out of the cave with their pack and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
@@ -105,6 +109,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   added.
 - By the second evening tools and supplies take 11 of the 14 places in its bag, which leaves little room for the parts of a bow. In that trial one of two bots
   never got one together in four days, because it did not think of leaving things in the box.
+- Machete and lantern take two more places, for good. So once it has them it leaves the spear and the torch behind (`OUTDONE` in `src/data/bot.ts`). Before it did, its bag was so full that it threw out and picked up the same wood for days and slept
+  beside a dead fire. People may feel the same squeeze: ask.
 - What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
