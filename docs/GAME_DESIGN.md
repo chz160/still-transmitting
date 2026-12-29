@@ -342,7 +342,7 @@ after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 1
 - **A torch put out by rain** goes back into the bag with the time that it has left. It gutters for its last 15 s. It cannot be lit again in the same rain in the open. Under a roof it dries eight times as fast as it gets wet.
   Fires, standing torches and the lantern go on burning.
 - **Noise in rain** carries 60% as far and adds 60% as much to attention. A kill counts in full. Animals hear somebody who moves from less far, but see somebody who stands still as before.
-- **Fog is the same for everybody:** beyond 11 m the player sees nobody, not even beside a fire, and no Kept and no animal sees the player.
+- **Fog is the same for everybody:** beyond 11 m the player sees nobody, not even beside a fire or as a dark shape that calls, and no Kept and no animal sees the player.
 
 **Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day,
 wreckage 3 days, boulders 6 days, crates 8 days.

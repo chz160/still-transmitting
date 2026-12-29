@@ -6,6 +6,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { stepWeather } from '../../src/sim/systems/weather.ts';
 import { idleInput, type GameState, type Input } from '../../src/sim/types.ts';
 import { bout, fighter } from '../helpers/fighter.ts';
 import { run, scriptedInputs } from '../helpers/inputs.ts';
@@ -81,6 +82,7 @@ describe('older versions', () => {
     expect(state.nodes).toEqual(old.nodes);
     expect(state.known).toEqual(v < 3 ? { region: null, seen: '', found: [] } : old.known);
     expect([state.attention, state.traces]).toEqual(v < 6 ? [{ value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false }, []] : [old.attention, old.traces]);
+    if (v >= 7) expect([state.weather, state.player.soaked]).toEqual([old.weather, old.player.soaked]);
     expect(state.kept.map((k) => k.type)).toEqual(old.kept.map((k) => k.type));
     const sim = new Sim(state);
     const next = scriptedInputs(3);
@@ -101,6 +103,22 @@ describe('older versions', () => {
       for (const an of come) expect(Math.hypot(an.x - sim.state.player.x, an.y - sim.state.player.y)).toBeGreaterThan(ARRIVAL.player - 1);
     }
     for (const kind of ANIMAL_KINDS) expect(sim.state.animals.filter((an) => an.kind === kind), kind).toHaveLength(LIVES[kind].n);
+  });
+
+  it.each(GAMES.filter((g) => Number(/\d+/.exec(g)![0]) < 7))('%s, from before the weather, is dry and stays clear for two minutes; after that weather comes, but not to the test map', (game) => {
+    const old = json<OldGame>(`${game}.json`);
+    const sim = new Sim(opened(seal(old, 1, 'a', BUILD)));
+    const { state } = sim;
+    expect(state.player.soaked).toBe(0);
+    expect(state.weather).toMatchObject({ now: 'clear', since: old.tick, next: null });
+    const seen = new Set<string>();
+    for (let s = 0; s < 6000; s += 10) {
+      if (s <= 120) expect(state.weather.now).toBe('clear');
+      seen.add(state.weather.now);
+      state.tick += 300;
+      stepWeather(sim);
+    }
+    expect([...seen].sort()).toEqual(game.endsWith('.island') ? ['clear', 'fog', 'rain'] : ['clear']);
   });
 
   it.each(['v5', 'v5.island'])('%s, from before attention, goes on at every hour of its day, also in the middle of a night, lying down, and with raiders about', (game) => {

@@ -3,6 +3,7 @@ import { ANIMALS } from '../../src/data/animals.ts';
 import { ATTENTION } from '../../src/data/attention.ts';
 import { DAY_SIGHT, LIGHTS } from '../../src/data/light.ts';
 import type { NodeKind } from '../../src/data/nodes.ts';
+import { NOISE } from '../../src/data/noise.ts';
 import { REGION_IDS } from '../../src/data/regions.ts';
 import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { FOG, SPELL, WEATHERS, type Weather } from '../../src/data/weather.ts';
@@ -14,11 +15,12 @@ import { stepAttention } from '../../src/sim/systems/attention.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { sense } from '../../src/sim/systems/keptBrain.ts';
 import { sees, sightRadius } from '../../src/sim/systems/light.ts';
+import { hearFrom, stepNoise } from '../../src/sim/systems/noise.ts';
 import { sleep } from '../../src/sim/systems/sleep.ts';
-import { waterIn } from '../../src/sim/systems/structures.ts';
+import { stepStructures, waterIn } from '../../src/sim/systems/structures.ts';
 import { dayTime, skipTime, untilDawn } from '../../src/sim/systems/time.ts';
 import { clearFor, comingUp, firstSky, raining, setWeather, skyOver, stepWeather, strength } from '../../src/sim/systems/weather.ts';
-import type { SimEvent } from '../../src/sim/types.ts';
+import type { Body, SimEvent } from '../../src/sim/types.ts';
 import { regionAt } from '../../src/sim/world/area.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { run, until } from '../helpers/inputs.ts';
@@ -197,6 +199,17 @@ describe('rain', () => {
     expect(s.water).toBeCloseTo(3, 1);
   });
 
+  it('fills those on the island also while the player is under ground', () => {
+    for (const [what, pieces] of [['clear', 0], ['rain', 2]] as const) {
+      const sim = field(what);
+      const s = collect(sim);
+      sim.state.player.area = 'tidewell';
+      sim.state.tick += 17 * TICK_RATE;
+      stepStructures(sim);
+      expect(waterIn(s), what).toBe(pieces);
+    }
+  });
+
   const withTorch = (sim: Sim) => {
     sim.state.player.pack = [{ item: 'torch', n: 1, wear: 300 }, { item: 'spear', n: 1 }];
     sim.state.player.weapon = 'torch';
@@ -223,6 +236,18 @@ describe('rain', () => {
     run(sim, 1);
     sim.step({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [{ type: 'equip', item: 'torch' }] });
     expect(p.weapon).toBe('torch');
+  });
+
+  it('leaves the hand empty if there is nothing in the bag but torches', () => {
+    const sim = withTorch(field('rain'));
+    const p = sim.state.player;
+    p.pack = [{ item: 'torch', n: 1, wear: 300 }, { item: 'torch', n: 1 }];
+    let said: ReturnType<typeof dousedIn>;
+    until(sim, 41, (s) => (said = dousedIn(s.events)) !== undefined);
+    expect(said).toEqual({ type: 'doused', item: 'torch', next: null });
+    expect(p.weapon).toBeNull();
+    run(sim, 1);
+    expect(p.weapon).toBeNull();
   });
 
   it('does not touch a torch under a roof, one in the bag, or a fire', () => {
@@ -310,6 +335,49 @@ describe('rain', () => {
     near(gained('rain'), [chop * 0.6, treeFall * 0.6, mine * 0.6, fight * 0.6, fight * 0.6 + kill]);
   });
 
+  /** One thing that makes each of the noises. The player is number 1 and stands at the same place as all of them. */
+  const LOUD: Record<keyof typeof NOISE, SimEvent> = (() => {
+    const at = { x: FIELD.x, y: FIELD.y };
+    const node = (type: 'nodeHit' | 'nodeGone', kind: NodeKind) => ({ type, node: 1, kind, ...at, dx: 1, dy: 0, weak: false }) as SimEvent;
+    const hit = { type: 'keptHit', id: 99, ...at, dx: 1, dy: 0, damage: 5, dead: false } as const;
+    const piece = { id: 98, kind: 'wall', ...at } as const;
+    return {
+      swing: { type: 'swing', ...at }, shoot: { type: 'shoot', ...at }, rummage: { type: 'rummage', node: 1, kind: 'bush', ...at, dx: 1, dy: 0 },
+      chop: node('nodeHit', 'pine'), treeFall: node('nodeGone', 'pine'), mine: node('nodeHit', 'boulder'), rockBreak: node('nodeGone', 'boulder'),
+      fight: hit, trap: { ...hit, trap: true }, build: { type: 'worked', verb: 'build', ...piece, done: false },
+      wreck: { type: 'pieceHit', ...piece, dx: 1, dy: 0, damage: 5 }, collapse: { type: 'pieceGone', ...piece, broken: true },
+    };
+  })();
+
+  it.each(Object.entries(NOISE) as [keyof typeof NOISE, number][])('hides a %s, which carries %i m in clear air, beyond 60 of 100 of that', (kind, radius) => {
+    /** Whether somebody so far off hears it. */
+    const heard = (what: Weather, away: number) => {
+      const sim = field(what);
+      sim.events = [LOUD[kind]];
+      stepNoise(sim);
+      expect(sim.state.noises.map((n) => n.kind)).toEqual([kind]);
+      return hearFrom(sim, { id: 50, x: FIELD.x + away, y: FIELD.y } as Body) !== null;
+    };
+    for (const [what, reach] of [['clear', radius], ['fog', radius], ['rain', radius * 0.6]] as const) {
+      expect([heard(what, reach - 0.1), heard(what, reach + 0.1)], what).toEqual([true, false]);
+    }
+  });
+
+  it('lets a Hollow miss somebody who cuts down a tree, whom it hears in clear air', () => {
+    const comes = (what: Weather, away: number) => {
+      const sim = field(what);
+      const hollow = spawnKept(sim, 'hollow', FIELD.x, FIELD.y - away);
+      hollow.until = 999;
+      const sound = LOUD.chop;
+      // Heard one tick after it was made.
+      sim.events = [sound];
+      stepNoise(sim);
+      sim.step({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
+      return hollow.heard !== null;
+    };
+    expect([comes('clear', 10), comes('rain', 10), comes('rain', 6)]).toEqual([true, false, true]);
+  });
+
   it('lets somebody who runs get nearer to a deer, but not somebody whom it sees anyway', () => {
     /** How far off it is when it first looks up. */
     const noticed = (what: Weather) => {
@@ -381,6 +449,31 @@ describe('fog', () => {
     const k = spawnKept(sim, 'watcher', p.x + 1.4, p.y);
     k.mode = 'strike';
     expect(sees(sim, k)).toBe(true);
+  });
+
+  it('lets one that circles lose the player sooner', () => {
+    const lost = (what: Weather, away: number) => {
+      const sim = field(what);
+      const p = sim.state.player;
+      const k = spawnKept(sim, 'watcher', p.x + away, p.y);
+      Object.assign(k, { mode: 'circle', until: 999, bold: 5 });
+      sim.step({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
+      return k.mode === 'watch';
+    };
+    // Four metres beyond what it sees.
+    expect([lost('fog', 14.7), lost('fog', 15.3), lost('clear', 15.3)]).toEqual([false, true, false]);
+  });
+
+  it('hides the Kept from animals too, which stare at them in clear air', () => {
+    const stares = (what: Weather, away: number) => {
+      const sim = field(what);
+      Object.assign(sim.state.player, { x: 5, y: 5 });
+      const an = spawnAnimal(sim, 'deer', FIELD.x, FIELD.y);
+      const k = spawnKept(sim, 'watcher', FIELD.x, FIELD.y + away);
+      return until(sim, 1, () => an.fright === 'kept' && an.mode === 'alert', () => (Object.assign(k, { x: FIELD.x, y: FIELD.y + away, until: 999 }), Object.assign(an, { x: FIELD.x, y: FIELD.y }), {})) >= 0;
+    };
+    expect(ANIMALS.deer.stares).toBeGreaterThan(12);
+    expect([stares('clear', 12), stares('fog', 12), stares('fog', 10)]).toEqual([true, false, true]);
   });
 
   it('hides the player from animals as well, however loud they are', () => {

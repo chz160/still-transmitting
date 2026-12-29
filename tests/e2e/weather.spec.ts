@@ -26,6 +26,8 @@ declare const window: Window & TestWindow & {
   /** The colour at so many metres to the right of the player and up from them, on the ground. */
   colour(at: Picture, right: number, up: number): number[];
   drops(): number;
+  /** What the line above the list has said. */
+  said: string[];
 };
 
 const NOON = 150;
@@ -160,44 +162,63 @@ test('fog is told ahead, seen and heard likewise, and a game that is opened in t
   expect(seen.again.changed).toBeGreaterThan(0.5);
 });
 
-test('rain shows by day, and at night where light falls, and moves as far in the same time at any rate of pictures', async ({ page }) => {
+test('rain shows by day, and at night where light falls, and falls as far in the same time at any rate of pictures', async ({ page }) => {
   await open(page);
   const seen = await page.evaluate(([noon, night]) => {
     const { engine, sim } = window.__game;
     const { mesh } = (engine as unknown as Inside).weather as unknown as { mesh: { visible: boolean } };
-    /** Pixels that the streaks change, in all and by how far they are from the player across the screen. */
+    /** Where the streaks are, and nothing else that moves in the rain: the same moment with them and without. */
     const streaks = () => {
       const all = window.grab();
       mesh.visible = false;
       const none = window.grab();
       mesh.visible = true;
+      const { w, h } = all;
+      const on = new Uint8Array(w * h);
       let [n, far] = [0, 0];
-      for (let i = 0; i < all.data.length; i += 4) {
-        if ([0, 1, 2].reduce((sum, k) => sum + Math.abs(all.data[i + k]! - none.data[i + k]!), 0) <= 24) continue;
+      for (let i = 0; i < on.length; i++) {
+        if ([0, 1, 2].reduce((sum, k) => sum + Math.abs(all.data[i * 4 + k]! - none.data[i * 4 + k]!), 0) <= 24) continue;
+        on[i] = 1;
         n++;
-        if (Math.abs((i / 4) % all.w - all.w / 2) > all.w * 0.4) far++;
+        if (Math.abs((i % w) - w / 2) > w * 0.4) far++;
       }
-      return { n, far, share: n / (all.data.length / 4) };
+      return { on, w, h, n, far, share: n / on.length };
+    };
+    type Streaks = ReturnType<typeof streaks>;
+    /** The share of the first that is also in the second, if that is moved up by so many pixels. */
+    const common = (a: Streaks, b: Streaks, up = 0) => {
+      let n = 0;
+      for (let y = Math.max(0, up); y < Math.min(a.h, a.h + up); y++) for (let x = 0; x < a.w; x++) n += a.on[y * a.w + x]! & b.on[(y - up) * a.w + x]!;
+      return n / a.n;
     };
     window.sky('rain', noon);
     const day = streaks();
-    // The rain of half a second, in 30 pictures and in 15.
-    const from = window.grab();
-    const run = (n: number) => {
-      const { time } = engine as unknown as { time: number };
-      for (let i = 0; i < n; i++) engine.render(1, 0.5 / n, null);
-      const shot = window.grab();
+    const { time } = engine as unknown as { time: number };
+    /** The streaks so many seconds later, after so many pictures. */
+    const after = (seconds: number, pictures: number) => {
       Object.assign(engine, { time });
-      return shot;
+      for (let i = 0; i < pictures; i++) engine.render(1, seconds / pictures, null);
+      const s = streaks();
+      Object.assign(engine, { time });
+      return s;
     };
-    const [fine, coarse] = [run(30), run(15)];
-    const moved = window.differ(from, fine);
-    const apart = window.differ(fine, coarse);
+    // Half a second in 30 pictures and in 15. A streak is somewhere else after it, and in the same place in both.
+    const [fine, coarse] = [after(0.5, 30), after(0.5, 15)];
+    // So short a time that each is still near where it was: how far down the picture they went, in metres of height.
+    const moment = 1 / 50;
+    const next = after(moment, 1);
+    const metre = (day.h / ((engine.camera.top - engine.camera.bottom) / engine.camera.zoom)) * engine.camera.matrixWorld.elements[5]!;
+    let [best, down] = [0, 0];
+    for (let up = -Math.round(metre); up <= metre; up++) {
+      const c = common(day, next, up);
+      if (c > best) [best, down] = [c, up];
+    }
+    const brief = ({ n, far, share }: Streaks) => ({ n, far, share });
     Object.assign(sim.state.player, { pack: [{ item: 'torch', n: 1, wear: 300 }], weapon: 'torch' });
     window.sky('rain', night);
-    return { day, moved, apart, night: streaks() };
+    return { day: brief(day), stayed: common(day, fine), same: common(fine, coarse), fell: down / metre / moment, best, night: brief(streaks()) };
   }, [NOON, NIGHT] as const);
-  console.log(`streaks cover ${(seen.day.share * 100).toFixed(2)}% of the picture by day, ${(seen.night.share * 100).toFixed(2)}% at night; ${seen.moved} pixels change in half a second, ${seen.apart} with half the pictures`);
+  console.log(`streaks cover ${(seen.day.share * 100).toFixed(2)}% of the picture by day, ${(seen.night.share * 100).toFixed(2)}% at night; they fall ${seen.fell.toFixed(1)} m/s (${seen.best.toFixed(2)} alike); after half a second ${(seen.stayed * 100).toFixed(1)}% is where a streak was, and ${(seen.same * 100).toFixed(1)}% the same with half the pictures`);
   // Easy to see, and little to draw.
   expect(seen.day.share).toBeGreaterThan(0.004);
   expect(seen.day.share).toBeLessThan(0.05);
@@ -205,8 +226,11 @@ test('rain shows by day, and at night where light falls, and moves as far in the
   expect(seen.night.n).toBeGreaterThan(300);
   // Out in the dark there is nothing to see it by.
   expect(seen.night.far).toBeLessThan(seen.day.far * 0.1);
-  expect(seen.moved).toBeGreaterThan(1000);
-  expect(seen.apart).toBeLessThan(seen.moved * 0.02);
+  // It falls, and as fast as rain does.
+  expect(seen.stayed).toBeLessThan(0.2);
+  expect(seen.fell).toBeGreaterThan(10);
+  expect(seen.fell).toBeLessThan(20);
+  expect(seen.same).toBeGreaterThan(0.98);
 });
 
 test('nothing shows through the fog beyond the distance of the rules, by day or beside a fire, and an arm that is raised nearby shows as in clear air', async ({ page }) => {
@@ -349,6 +373,39 @@ test('the torch gutters before the rain puts it out, and the end of it is seen, 
   expect(seen.weapon).toBe('spear');
 });
 
+test('a call in the fog gives nobody away beyond the distance of the rules, and in clear air at night it does', async ({ page }) => {
+  await open(page);
+  const seen = await page.evaluate(([noon, night]) => {
+    const { engine, sim } = window.__game;
+    const { state } = sim;
+    const p = state.player;
+    const inner = engine as unknown as Inside;
+    const yaw = engine.cameraYaw;
+    /** How many pixels show of one so many metres to the right on the screen, a moment after it called. */
+    const calls = (what: Weather, second: number, d: number) => {
+      window.sky(what, second);
+      const at = { x: p.x + Math.cos(yaw) * d, y: p.y - Math.sin(yaw) * d };
+      const k = { id: 5000 + Math.round(d * 10), type: 'caller', area: p.area, ...at, prevX: at.x, prevY: at.y, vx: 0, vy: 0, facing: 0, hp: 60, mode: 'watch', t: 0.4, until: 9 } as unknown as (typeof state.kept)[number];
+      state.kept = [k];
+      for (let i = 0; i < 20; i++) engine.render(1, 0.05, null);
+      engine.onEvents([{ type: 'keptCall', id: k.id, x: k.x, y: k.y, seconds: 1 }]);
+      engine.render(1, 0.2, null);
+      const all = window.grab();
+      const { group } = inner.kept.get(k.id)!;
+      group.visible = false;
+      const n = window.differ(all, window.grab());
+      group.visible = true;
+      state.kept = [];
+      return n;
+    };
+    return { clear: calls('clear', night, 11.3), day: calls('fog', noon, 11.3), night: calls('fog', night, 11.3), near: calls('fog', night, 9) };
+  }, [NOON, NIGHT] as const);
+  console.log(JSON.stringify(seen));
+  expect(seen.clear).toBeGreaterThan(50);
+  expect(seen.near).toBeGreaterThan(100);
+  expect([seen.day, seen.night]).toEqual([0, 0]);
+});
+
 test('the bag says why a wet torch does not light', async ({ page }) => {
   await open(page, 0);
   await page.evaluate(() => {
@@ -360,8 +417,45 @@ test('the bag says why a wet torch does not light', async ({ page }) => {
   await page.locator('[data-b="bag"]').tap();
   await page.locator('[data-item="torch"]').tap();
   await page.getByRole('button', { name: 'Take in hand' }).tap();
-  await expect(page.getByText('Too wet to light. Get out of the rain')).toBeVisible();
+  await expect(page.getByText('Too wet: get under a roof')).toBeVisible();
   expect(await page.evaluate(() => window.__game.sim.state.player.weapon)).toBeNull();
+});
+
+test('so does the page where a new one was made, and it says that it is in the hand only once it is', async ({ page }) => {
+  // A small phone, where the line is shortest.
+  await page.setViewportSize({ width: 568, height: 320 });
+  await open(page, 0);
+  await page.evaluate(() => {
+    const p = window.__game.sim.state.player;
+    window.sky('rain');
+    Object.assign(p, { pack: [{ item: 'wood', n: 5 }, { item: 'resin', n: 5 }, { item: 'fibre', n: 5 }], weapon: null, soaked: 40 });
+    window.__frames(2);
+  });
+  await page.locator('[data-b="bag"]').tap();
+  await page.locator('[data-tab="craft"]').tap();
+  // Written down, because a line stands for only three seconds, and a slow machine might look too late.
+  await page.evaluate(() => {
+    window.said = [];
+    const line = document.querySelector('.caption')!;
+    new MutationObserver(() => window.said.push(line.textContent! + (line.classList.contains('not') ? ' (refused)' : '') + (line.scrollWidth > line.clientWidth ? ' (cut off)' : ''))).observe(line, { childList: true, characterData: true, subtree: true });
+  });
+  const take = async () => {
+    await page.evaluate(() => void (window.said = []));
+    await page.getByRole('button', { name: 'Take in hand' }).tap();
+    await expect.poll(() => page.evaluate(() => window.said.length)).toBeGreaterThan(0);
+    return page.evaluate(() => ({ said: window.said, held: window.__game.sim.state.player.weapon }));
+  };
+  await page.locator('[data-recipe="torch"]').tap();
+  await page.locator('[data-do="make"]').tap();
+  const wet = await take();
+  expect(wet.held).toBeNull();
+  expect(wet.said).toContain('Too wet: get under a roof (refused)');
+  expect(wet.said.filter((t) => t.startsWith('Torch in hand'))).toEqual([]);
+  // It has dried.
+  await page.evaluate(() => void (window.__game.sim.state.player.soaked = 0));
+  const dry = await take();
+  expect(dry.held).toBe('torch');
+  expect(dry.said).toContain('Torch in hand');
 });
 
 for (const [width, height, left] of [[915, 412, false], [740, 360, true], [568, 320, false], [568, 260, true]] as const) {

@@ -162,7 +162,7 @@ Small choices made without asking. Newest last.
   else: campfires, boxes, workbenches, racks, collectors, standing torches and traps. Unfinished pieces and open gates hide nobody.
 - **What the player gets instead of a hidden Kept:** while it moves, a tread or leaves about every 3 seconds, and the plant that it goes through
   sways; while it stands, a murmur of static every 7. The 0.6 s silhouette is kept for the two moments that decide a night: a Kept that has made up its
-  mind, and a call for others. It shows only where the dark or fog hides the Kept, never through a tree.
+  mind, and a call for others. It shows only where the dark hides the Kept, never through a tree or beyond the fog.
 - **Every directional sound makes its own mark**, so they cannot drift apart. Three looks for what is not an animal: a small pale drop (somebody is there), a larger one (something
   happened), a red one with an exclamation mark (a blow or a charge). At most 5 at once, two in the same place become one, and signs are at least 0.6 s apart.
 - **Marks make room for everything else.** They slide in along their direction until they cover no button, bar or message, and past the player's own
@@ -386,7 +386,7 @@ Small choices made without asking. Newest last.
   are heard in the same moment.
 - **Weather is one for the whole island, and the Fen's fog counts where the player is (#27).** Five skies that differ would each need an edge in the picture and a sound of its own. So the chance goes by where the player stands when the next spell
   is decided, half a minute ahead. Whoever hears of fog and walks out of the Fen still gets it.
-- **Every spell is drawn on its own, by 60, 25 and 15 in 100.** The same twice in a row simply goes on, so rain can last longer than 240 s. Forbidding that would have moved the shares. A new game begins clear, so that nobody's first minutes are the hardest.
+- **Every spell is drawn on its own, by 60, 25 and 15 in 100.** The same twice in a row simply goes on, so rain can last longer than 240 s: over twenty thousand rains, half were over within 190 s, 23 in 100 took longer than 240 s, 4 in 100 longer than 480 s (a whole day), and the longest 24 minutes. Forbidding that would have moved the shares. A new game begins clear, so that nobody's first minutes are the hardest.
 - **The weather has its own dice**, by the seed and the number of the spell. It moves none of the others, so a seed keeps its animals and its visits.
 - **It is announced for 30 s**: enough to get back from most of what is around a camp, or to finish what one is at. The words come once, the sign beside the hour stays.
 - **Rain puts out nothing but the torch in the hand.** The rule says "held in the open". Fires and standing torches would be the end of every base in a wet night, and nothing that is built has a roof. The lantern is closed.

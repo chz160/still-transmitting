@@ -436,11 +436,11 @@ export class Engine {
     return coveredFromCamera(area, [], x, y, groundY(area, x, y), this.cameraYaw);
   }
 
-  /** The dark shape of one that only the dark hides. Behind a tree there is nothing to see of it. */
+  /** The dark shape of one that only the dark hides. Behind a tree or beyond the fog there is nothing to see of it. */
   private glimpse(id: number): void {
     const sim = this.sim!;
     const k = sim.state.kept.find((o) => o.id === id);
-    if (k && this.bearing(k.x, k.y).dist < GLIMPSE.within && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
+    if (k && this.bearing(k.x, k.y).dist < Math.min(GLIMPSE.within, sim.clearFor) && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
   }
 
   /** Birds leave a tree. Two or three are enough to be seen as birds. */

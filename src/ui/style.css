@@ -953,6 +953,9 @@ svg {
   color: var(--good);
   font-weight: 650;
 }
+.caption.said.not {
+  color: #ffc9bf;
+}
 .body {
   container-type: size;
 }

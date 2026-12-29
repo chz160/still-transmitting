@@ -29,6 +29,13 @@ const clock = (seconds: number) => `${Math.floor(Math.ceil(seconds) / 60)}:${Str
 /** The head of a panel: what this is, large, with its name. */
 export const heading = (item: ItemId, note: string) => `<div class="head"><div class="pic">${itemIcon(item)}</div><div><h2>${ITEMS[item].name}</h2>${note && `<p>${note}</p>`}</div></div>`;
 
+/** For every tab with such a button: takes it in the hand, or says why that does not work. */
+export function takeInHand(shell: Shell, item: ItemId): void {
+  if (item === 'torch' && tooWet(shell.sim)) return shell.say(refusal('tooWet'), true);
+  shell.send({ type: 'equip', item });
+  shell.say(`${ITEMS[item].name} in hand`);
+}
+
 /** What is carried, and what can be done with it. */
 export class ItemsTab implements Tab {
   readonly id = 'bag';
@@ -130,12 +137,7 @@ export class ItemsTab implements Tab {
         shell.send({ type: 'use', item: s.item });
         return shell.close();
       case 'equip':
-        if (s.item === 'torch' && tooWet(shell.sim)) {
-          shell.say(refusal('tooWet'));
-          break;
-        }
-        shell.send({ type: 'equip', item: s.item });
-        shell.say(`${name} in hand`);
+        takeInHand(shell, s.item);
         break;
       case 'away':
         shell.send({ type: 'equip', item: null });
