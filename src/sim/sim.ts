@@ -1,3 +1,4 @@
+import { LAYOUT, type Layout } from '../data/controls.ts';
 import type { HazardId } from '../data/hazards.ts';
 import { DAY_SIGHT } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
@@ -43,6 +44,8 @@ export class Sim {
   clearFor = DAY_SIGHT;
   /** How the picture is turned, if that is known. Every `Input` says it anew, so not saved. */
   view: number | null = null;
+  /** Where the controls lie over it. In the same way. */
+  layout: Layout = LAYOUT;
   /** The tick at which the player was last near each hazard, or had the mask on, so that words about it come only once in a while. And whether the mask is on. Neither changes anything, so not saved. */
   told: Partial<Record<HazardId | 'mask', number>> = {};
   masked: boolean;
@@ -74,6 +77,7 @@ export class Sim {
     s.tick++;
     this.events = [];
     this.view = input.view ?? null;
+    this.layout = input.layout ?? LAYOUT;
     for (const b of [s.player, ...s.kept, ...s.animals, ...s.arrows]) {
       b.prevX = b.x;
       b.prevY = b.y;

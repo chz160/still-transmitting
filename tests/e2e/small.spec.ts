@@ -1,15 +1,18 @@
 import { expect as strict, test, type Page } from '@playwright/test';
 import { ITEMS, type ItemId } from '../../src/data/items.ts';
 import type { Region } from '../../src/data/needs.ts';
-import { REGIONS } from '../../src/data/regions.ts';
+import { REGION_IDS, REGIONS } from '../../src/data/regions.ts';
 import type { Loot, Structure } from '../../src/sim/types.ts';
 import type { Placing } from '../../src/ui/placing.ts';
+import { install } from '../helpers/audit.ts';
 import { holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 /** The pages of the bag and of a storage box on the smallest phones: an old one is 568 by 260 with the browser's bars showing. */
 
-declare const window: Window & TestWindow & { __game: { react(events: object[]): void; sound: { log: string[] }; placing: Placing }; __look(what: string, spaced: boolean, inset: Inset): string[]; __heard: string[] };
+declare const window: Window & TestWindow & { __game: { react(events: object[]): void; sound: { log: string[] }; placing: Placing }; __heard: string[] };
 
+/** One of the marks on the map: where it is on the island, and where it is on the screen. */
+interface Mark { x: number; y: number; px: number; py: number }
 const expect = strict.configure({ timeout: 20_000 });
 
 // With everything on the map.
@@ -60,85 +63,6 @@ const openBox = (page: Page, taken?: Loot) => page.evaluate(([id, taken]) => win
 const tab = (page: Page, id: string) => page.locator(`[data-tab=${id}]`);
 const does = (page: Page, what: string) => page.locator(`.menu [data-do=${what}]`);
 
-/**
- * Puts `__look` on the page. It finds what is wrong with the menu that is open: something cannot be reached, is under 48 px, or its words are small, cut
- * off or on top of others. What is in a list is scrolled to first, all else has to be on the screen as it is.
- */
-const looking = (page: Page) =>
-  page.evaluate(() => {
-    window.__look = (what, spaced, inset) => {
-      const out: string[] = [];
-      const root = document.querySelector<HTMLElement>('.menu')!;
-      // What shakes its head or jumps is looked at when it stands still again.
-      for (const a of root.getAnimations({ subtree: true })) a.finish();
-      const safe = new DOMRect(inset.left, 0, innerWidth - inset.left - inset.right, innerHeight - inset.bottom);
-      const name = (e: Element) => e.getAttribute('aria-label') ?? (e.textContent!.trim().slice(0, 40) || e.className);
-      const says = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
-      const wide = (r: DOMRect, o: DOMRect) => r.left >= o.left - 0.6 && r.right <= o.right + 0.6;
-      const inside = (r: DOMRect, o: DOMRect) => wide(r, o) && r.top >= o.top - 0.6 && r.bottom <= o.bottom + 0.6;
-      const over = (a: DOMRect, b: DOMRect, by: number) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > by;
-      const shown = [...root.querySelectorAll<HTMLElement>('*')].filter((e) => e.checkVisibility());
-
-      const lists = shown.filter((e) => e.matches('.scroll'));
-      for (const list of lists) {
-        const { overflowY, touchAction } = getComputedStyle(list);
-        if (list.scrollHeight > list.clientHeight + 1 && (overflowY !== 'auto' || touchAction !== 'pan-y')) out.push(`${name(list)} does not scroll by touch`);
-        if (list.scrollWidth > list.clientWidth) out.push(`${name(list)} scrolls sideways`);
-      }
-
-      for (const e of shown.filter((e) => e.matches('button, .tile, .panel, .hold, .caption, .roll, .map'))) {
-        const list = e.closest<HTMLElement>('.scroll');
-        if (list) e.scrollIntoView({ block: 'nearest' });
-        const r = e.getBoundingClientRect();
-        if (!inside(r, safe)) out.push(`${name(e)} leaves the screen: ${says(r)}`);
-        if (list && !inside(r, list.getBoundingClientRect())) out.push(`${name(e)} cannot be scrolled into view: ${says(r)}`);
-        if (e.matches('button, .tile') && (r.width < 47.95 || r.height < 47.95)) out.push(`${name(e)} is ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
-        // Two marks on the map may lie under one thumb, and a second tap goes on to the other.
-        if (!e.matches('button:not(.pin)')) continue;
-        for (const [dx, dy] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23]] as const) {
-          if (!e.contains(document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy))) out.push(`${name(e)} is covered at ${dx},${dy}`);
-        }
-      }
-      for (const list of lists) list.scrollTop = 0;
-
-      const texts: { text: string; r: DOMRect; list: Element | null }[] = [];
-      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      while (walk.nextNode()) {
-        const node = walk.currentNode;
-        const e = node.parentElement!;
-        const text = node.textContent!.trim();
-        if (!text || !e.checkVisibility()) continue;
-        if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`"${text}" is under 16 px`);
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const r = range.getBoundingClientRect();
-        const list = e.closest('.scroll');
-        const box = e.closest('button, .panel, .hold, .caption, .map')!;
-        // The widest font of all has no room for 29 letters beside the panel, so there the line above a list may end in dots.
-        const dots = box.matches('.caption') && spaced;
-        if (!dots) {
-          // What a list has is as high as it needs, and the list has been looked at above.
-          const fits = list && !box.matches('button') ? wide : inside;
-          if (!fits(r, box.getBoundingClientRect())) out.push(`"${text}" ${says(r)} leaves its box ${says(box.getBoundingClientRect())}`);
-          // The arrow at the N reaches over its circle on purpose.
-          if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.matches('.north')) out.push(`"${text}" is cut off`);
-          if (e.matches('.hold p') && e.scrollHeight > e.clientHeight + 1) out.push(`"${text}" has too many lines`);
-        }
-        for (const o of texts) if (o.list === list && over(o.r, r, 4)) out.push(`"${o.text}" overlaps "${text}"`);
-        texts.push({ text, r, list });
-      }
-      for (const n of root.querySelectorAll('.map .name')) {
-        for (const o of root.querySelectorAll('.map :is(.pin, .north, .me)')) {
-          const r = o.getBoundingClientRect();
-          // Of a mark only the middle is to be seen. The rest is for the thumb.
-          const rim = o.matches('.pin') ? 15 : 4;
-          if (over(n.getBoundingClientRect(), new DOMRect(r.x + rim, r.y + rim, r.width - 2 * rim, r.height - 2 * rim), 0)) out.push(`the name ${n.textContent} is on ${name(o)}`);
-        }
-      }
-      return out.map((o) => `${what}: ${o}`);
-    };
-  });
-
 const PACKS: ItemId[][] = [
   ['wood', 'stone', 'fibre', 'leaves', 'resin', 'hide', 'feather', 'scrap', 'rope', 'berries', 'rawMeat', 'cookedMeat', 'driedMeat', 'dirtyWater', 'cleanWater', 'herbTea', 'stew', 'herbs', 'ration', 'satchel'],
   ['bandage', 'poultice', 'arrow', 'decoy', 'hideCoat', 'paddedVest', 'waterskin', 'modulator', 'club', 'stoneAxe', 'stonePick', 'spear', 'bow', 'torch', 'machete', 'steelPick', 'lantern', 'filterMask', 'rope', 'satchel'],
@@ -170,7 +94,7 @@ for (const [width, height] of SIZES) {
     test(`everything in the bag and the box can be reached, hit and read on ${width}x${height} with ${inset.left ? 'a notch and home bar' : 'no insets'}`, async ({ page }, info) => {
       test.slow();
       await start(page, width, height, inset);
-      await looking(page);
+      await install(page);
       for (const [lefty, font] of HOW) {
         await dress(page, lefty, font);
         const spaced = font === 'spaced';
@@ -179,16 +103,17 @@ for (const [width, height] of SIZES) {
         /** Looks at the page as it is, and after a press on each of `buttons`. Presses like a keyboard does, which takes no time. */
         const look = (what: string, buttons = '') =>
           page.evaluate(([what, buttons, spaced, inset]) => {
-            const out = window.__look(what, spaced, inset);
+            const look = (what: string) => window.__audit({ inset: { ...inset, top: 0 }, root: '.menu', dots: spaced, scrolls: true }).map((o) => `${what}: ${o}`);
+            const out = look(what);
             for (let i = 0; buttons && i < document.querySelectorAll(buttons).length; i++) {
               const b = document.querySelectorAll<HTMLElement>(buttons)[i]!;
               b.click();
-              out.push(...window.__look(`${what}, ${b.getAttribute('aria-label')}`, spaced, inset));
+              out.push(...look(`${what}, ${b.getAttribute('aria-label')}`));
               // With the reason why not, or with what has been made.
               const make = document.querySelector<HTMLElement>('.menu [data-do=make]');
               if (!make?.checkVisibility() || !b.isConnected) continue;
               make.click();
-              out.push(...window.__look(`${what}, made ${b.getAttribute('aria-label')}`, spaced, inset));
+              out.push(...look(`${what}, made ${b.getAttribute('aria-label')}`));
             }
             return out;
           }, [what, buttons, spaced, inset] as const);
@@ -463,7 +388,7 @@ test('on the smallest phone the map always names the region where the player sta
   await expect(page.locator('.map .pin')).not.toHaveCount(0);
   // Letters as wide as those of most phones, of a wide font and of the widest. So it does not matter which fonts this machine has.
   for (const [letter, turned, least] of [[9, 0, 5], [9, 1, 5], [9, 2, 5], [9, 3, 5], [10.3, 0, 5], [10.3, 1, 4], [12.2, 0, 4], [12.2, 1, 4]] as const) {
-    const maps = await page.evaluate(([letter, turned, stands]) => {
+    const maps = await page.evaluate(([letter, turned, stands, regions]) => {
       const { sim, engine } = window.__game;
       document.querySelector('#letters')?.remove();
       document.head.append(Object.assign(document.createElement('style'), { id: 'letters', textContent: `.map .name { font: 700 16px/18px monospace; letter-spacing: calc(${letter}px - 1ch) }` }));
@@ -472,14 +397,49 @@ test('on the smallest phone the map always names the region where the player sta
         Object.assign(sim.state.player, { x, y });
         sim.state.known.region = region;
         for (const t of ['bag', 'map']) document.querySelector<HTMLElement>(`[data-tab=${t}]`)!.click();
-        return { id, region, title: document.querySelector('.panel h2')!.textContent, names: [...document.querySelectorAll('.map .name')].map((n) => n.textContent) };
+        return { id, region, title: document.querySelector('.panel h2')!.textContent, names: [...document.querySelectorAll('.map .name')].map((n) => n.textContent), astray: astray() };
       });
-    }, [letter, turned, stands] as const);
+
+      /** By how many px each name stands nearer to the land of another region than to its own, measured from its middle over every tile of the island. */
+      function astray(): { name: string; by: number }[] {
+        const a = sim.area;
+        const middle = (e: Element) => {
+          const r = e.getBoundingClientRect();
+          return [r.x + r.width / 2, r.y + r.height / 2] as const;
+        };
+        // Three marks tell how the island lies on the screen. The map itself is not asked.
+        const [o, u, v] = ['giant', 'wreck', 'mast'].map((id) => {
+          const { x, y } = a.places.find((p) => p.id === id)!;
+          const [px, py] = middle(document.querySelector(`.pin[data-place=${id}]`)!);
+          return { x, y, px, py };
+        }) as [Mark, Mark, Mark];
+        const det = (u.x - o.x) * (v.y - o.y) - (v.x - o.x) * (u.y - o.y);
+        const on = (x: number, y: number) => {
+          const s = ((x - o.x) * (v.y - o.y) - (v.x - o.x) * (y - o.y)) / det;
+          const t = ((u.x - o.x) * (y - o.y) - (x - o.x) * (u.y - o.y)) / det;
+          return [o.px + s * (u.px - o.px) + t * (v.px - o.px), o.py + s * (u.py - o.py) + t * (v.py - o.py)] as const;
+        };
+        const names = [...document.querySelectorAll('.map .name')].map((e) => ({ name: e.textContent!, at: middle(e), near: new Map<number, number>() }));
+        for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
+          // 2 is the height of the sea.
+          if (a.height[y * a.w + x]! < 2) continue;
+          const [px, py] = on(x + 0.5, y + 0.5);
+          const region = a.region[y * a.w + x]!;
+          for (const n of names) n.near.set(region, Math.min(n.near.get(region) ?? Infinity, Math.hypot(px - n.at[0], py - n.at[1])));
+        }
+        return names.map(({ name, near }) => {
+          const own = regions.findIndex((r) => r === name);
+          return { name, by: near.get(own)! - Math.min(...[...near].filter(([r]) => r !== own).map(([, d]) => d)) };
+        });
+      }
+    }, [letter, turned, stands, REGION_IDS.map((r) => REGIONS[r].name)] as const);
     await page.screenshot({ path: info.outputPath(`${letter}-${turned}.png`) });
-    for (const { id, region, title, names } of maps) {
+    for (const { id, region, title, names, astray } of maps) {
       const how = `${id}, ${letter} px, turned ${turned}: ${names.join()}`;
       expect.soft(title, how).toBe(REGIONS[region].name);
       expect.soft(names, how).toContain(REGIONS[region].name);
+      // So much is not seen, and the marks that it is measured by stand on whole px.
+      expect.soft(astray.filter((n) => !(n.by < 5)), how).toEqual([]);
       expect.soft(new Set(names).size, how).toBeGreaterThanOrEqual(least);
     }
   }

@@ -1,4 +1,5 @@
 import type { Errand, Stage, TraceKind } from '../data/attention.ts';
+import type { Layout } from '../data/controls.ts';
 import type { AnimalKind } from '../data/animals.ts';
 import type { ClueId } from '../data/clues.ts';
 import type { ItemId } from '../data/items.ts';
@@ -51,6 +52,8 @@ export interface Input {
    * Only for those who watch: they want to be seen.
    */
   view?: number;
+  /** Where the controls lie over that picture, also only for them. Without it they take it to be the way it is at first. */
+  layout?: Layout;
 }
 
 export const idleInput = (): Input => ({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });

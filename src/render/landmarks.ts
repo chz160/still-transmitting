@@ -3,11 +3,13 @@ import { BEACON } from '../data/beacon.ts';
 import { heightAt, type Area, type Place } from '../sim/world/area.ts';
 import { toPlace } from '../sim/world/island.ts';
 import type { Bulk } from './cover.ts';
+import { flashes } from './flashes.ts';
 import { isBuilt, LANDMARK_BLOCK, landmarkGeometry, landmarkModel, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
 import { castPart } from './voxel.ts';
 
 /** How brightly the beacon shines at a moment, 0 to 1. It swells and fades rather than switching. */
 export function beaconAt(seconds: number): number {
+  if (flashes.steady) return BEACON.steady;
   const t = seconds % BEACON.every;
   return t > BEACON.flash ? 0 : Math.sin((t / BEACON.flash) * Math.PI) ** 0.6;
 }

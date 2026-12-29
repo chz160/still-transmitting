@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the debug hook on window is untyped on purpose. */
 import { expect as strict, test, type CDPSession, type Page } from '@playwright/test';
+import { audit } from '../helpers/audit.ts';
 
 // Shared CI machines draw in software and can take seconds over a frame.
 const expect = strict.configure({ timeout: 20_000 });
@@ -229,7 +230,7 @@ test.describe('portrait', () => {
       await turn.tap();
       await expect(hint).toBeVisible();
       await expect(turn).toBeVisible();
-      expect(await audit(page, ['.turn h2', '.turn p', '.turn button'], { left: 0, right: 0, top: 0, bottom: 0 })).toEqual([]);
+      expect(await audit(page, { needs: ['.turn h2', '.turn p', '.turn button'] })).toEqual([]);
 
       // The phone turned after all, so the next time starts with the button alone.
       await page.setViewportSize({ width: 915, height: 412 });
@@ -358,6 +359,8 @@ test('short messages are readable for just as long with reduced motion', async (
   await play(page);
   const seen = async (reducedMotion: 'reduce' | 'no-preference') => {
     await page.emulateMedia({ reducedMotion });
+    // The browser tells the game a moment later.
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('less-shake'))).toBe(reducedMotion === 'reduce');
     return page.evaluate(() => {
       const { hud } = (window as any).__game;
       hud.toast('Your bag is full');
@@ -609,45 +612,6 @@ test('the player goes where the thumb points at all four camera angles', async (
   expect(yaws.size).toBe(4);
 });
 
-/** Everything on screen that must keep clear of the edges and of each other. */
-const audit = (page: Page, parts: string[], insets: { left: number; right: number; top: number; bottom: number }) =>
-  page.evaluate(
-    ([parts, inset]) => {
-      const problems: string[] = [];
-      const shown = (e: Element) => (e as HTMLElement).checkVisibility() && !e.closest('.readout');
-      const name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent?.trim() ?? e.className;
-      const all = parts.flatMap((s) => [...document.querySelectorAll(s)]).filter(shown);
-      if (parts.some((s) => ![...document.querySelectorAll(s)].some(shown))) problems.push(`missing one of ${parts}`);
-      const rects = all.map((e) => ({ e, r: e.getBoundingClientRect() }));
-      for (const { e, r } of rects) {
-        if (r.left < inset.left || r.top < inset.top || r.right > innerWidth - inset.right || r.bottom > innerHeight - inset.bottom)
-          problems.push(`${name(e)} leaves the safe area: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
-        if (e.matches('button')) {
-          if (r.width < 48 || r.height < 48) problems.push(`${name(e)} is ${r.width}x${r.height}`);
-          const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
-          // A 48 px circle around the middle must belong to the button.
-          for (const [dx, dy] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23]] as const) {
-            if (!e.contains(document.elementFromPoint(x + dx, y + dy))) problems.push(`${name(e)} is covered at ${dx},${dy}`);
-          }
-        }
-      }
-      rects.forEach((a, i) => {
-        for (const b of rects.slice(i + 1)) {
-          if (a.r.left < b.r.right && b.r.left < a.r.right && a.r.top < b.r.bottom && b.r.top < a.r.bottom) problems.push(`${name(a.e)} overlaps ${name(b.e)}`);
-        }
-      });
-      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walk.nextNode()) {
-        const e = walk.currentNode.parentElement!;
-        if (!walk.currentNode.textContent!.trim() || !shown(e) || e.closest('script, style')) continue;
-        if (parseFloat(getComputedStyle(e).fontSize) < 16) problems.push(`"${e.textContent}" is under 16 px`);
-        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') problems.push(`"${e.textContent}" is clipped`);
-      }
-      return problems;
-    },
-    [parts, insets] as const,
-  );
-
 test.describe('layout', () => {
   for (const [width, height] of [[915, 412], [740, 360], [844, 390]] as const) {
     for (const inset of [{ left: 0, right: 0, top: 0, bottom: 0 }, { left: 47, right: 47, top: 0, bottom: 21 }]) {
@@ -658,7 +622,7 @@ test.describe('layout', () => {
         await fakeScreen(page, 'works');
         await page.goto('/');
         await skipDrawing(page);
-        expect(await audit(page, ['.title h1', '.title p', '.title button'], inset)).toEqual([]);
+        expect(await audit(page, { inset, needs: ['.title h1', '.title p', '.title button'] })).toEqual([]);
 
         await page.getByRole('button', { name: 'Play' }).tap();
         await page.locator(button('quick')).evaluate((b) => b.toggleAttribute('hidden', false));
@@ -681,7 +645,7 @@ test.describe('layout', () => {
             }
           }, lefty);
           const how = `${lefty ? 'left' : 'right'}-handed, ${font}`;
-          expect(await audit(page, [...hud, '.stick.hint'], inset), how).toEqual([]);
+          expect(await audit(page, { inset, needs: [...hud, '.stick.hint'] }), how).toEqual([]);
           // The needs take the most room when all of them are empty. The clock is stopped meanwhile, or the day would warm the player.
           await page.evaluate(() => {
             const { sim, hud, clock } = (window as any).__game;
@@ -704,7 +668,7 @@ test.describe('layout', () => {
             }, level);
             // None of them pushes another off the screen before it can be read.
             if (font !== 'widest font') expect(shown, `${how}, messages of level ${level}`).toBe(3);
-            expect(await audit(page, ['.bar', '.clock', '.need', ...hud.slice(1), '.stick.hint'], inset), `${how}, all needs empty, messages of level ${level}`).toEqual([]);
+            expect(await audit(page, { inset, needs: ['.bar', '.clock', '.need', ...hud.slice(1), '.stick.hint'] }), `${how}, all needs empty, messages of level ${level}`).toEqual([]);
           }
           await page.evaluate(() => {
             const { sim, hud, clock } = (window as any).__game;
@@ -716,7 +680,7 @@ test.describe('layout', () => {
         await page.evaluate(() => document.body.removeAttribute('style'));
 
         await page.evaluate(() => (window as any).__game.pause());
-        expect(await audit(page, ['.page h2', '.page button'], inset)).toEqual([]);
+        expect(await audit(page, { inset, needs: ['.page h2', '.page button'] })).toEqual([]);
 
         await page.evaluate(async () => {
           const { sim } = (window as any).__game;
@@ -725,13 +689,13 @@ test.describe('layout', () => {
           (window as any).__game.react([{ type: 'defeat' }]);
         });
         await expect(page.getByRole('heading', { name: 'They got you' })).toBeVisible();
-        expect(await audit(page, ['.page h2', '.page p', '.page button'], inset)).toEqual([]);
+        expect(await audit(page, { inset, needs: ['.page h2', '.page p', '.page button'] })).toEqual([]);
 
         const tall = { left: 0, right: 0, top: inset.left, bottom: inset.bottom };
         await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: tall });
         await page.setViewportSize({ width: height, height: width });
         await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
-        expect(await audit(page, ['.turn h2', '.turn p', '.turn button'], tall)).toEqual([]);
+        expect(await audit(page, { inset: tall, needs: ['.turn h2', '.turn p', '.turn button'] })).toEqual([]);
       });
     }
   }

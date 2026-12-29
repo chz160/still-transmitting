@@ -71,7 +71,8 @@ test('with reduced motion a low need stands out without moving', async ({ page }
   await after(page, { thirst: 0 });
   expect(await moving()).toBe(2);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await moving()).toBe(0);
+  // The browser tells the game a moment later.
+  await expect.poll(moving).toBe(0);
   // As grey, so that it does not depend on telling colours apart: bright letters on a dark label with a bright rim.
   const grey = await page.locator('[data-need=thirst]').evaluate((e) => {
     const s = getComputedStyle(e);

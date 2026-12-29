@@ -79,7 +79,7 @@ const MODES: Record<KeptMode, Mode> = {
     const p = sim.state.player;
     const view = viewFor(sim);
     const off = offRing(p, k, view);
-    const covered = (at: Point) => view !== null && isCovered(sim.area, p, at, view);
+    const covered = (at: Point) => view !== null && isCovered(sim.area, p, at, view, sim.layout);
     const under = covered(k);
     // Well outside the ring it is out of the picture, or it is under the controls, so nobody is really staring at it there.
     if (!s.watched || off > AI.watchSlack || under) {

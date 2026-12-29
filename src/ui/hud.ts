@@ -17,6 +17,8 @@ import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { CAP } from '../render/pace.ts';
+import { settings } from '../platform/settings.ts';
+import { flashes } from '../render/flashes.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
@@ -26,6 +28,13 @@ import { clearLabel, type Tag } from './tag.ts';
 const REPEAT = 1500;
 /** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
 const MESSAGE_ROOM = 118;
+
+/** With less flashing: how fast the red edge comes and goes, in parts of its strength a second, and seconds that a hit is shown on the health bar. */
+const SLOWLY = 0.4;
+const STRUCK = 1.5;
+
+/** Between a few words in the world and the buttons above or below them, in CSS px. */
+const TAG_GAP = 4;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
@@ -94,7 +103,7 @@ export class Hud {
         <p class="unsaved" role="status" hidden>Not saved</p>
       </div>
       </div>
-      <div class="pad">
+      <div class="pad" data-placing="">
         <button class="btn small bag" data-b="bag" aria-label="Bag">${icon('bag')}</button>
         <button class="btn small quick" data-b="quick" aria-label="Quick item" hidden></button>
         <button class="btn small dodge" data-b="dodge" aria-label="Dodge">${icon('dodge')}</button>
@@ -109,6 +118,9 @@ export class Hud {
   readonly stick = this.q('.stick');
   private hurt = this.q('.hurt');
   private hurtLevel = 0;
+  private health = this.q('.health');
+  /** Seconds that the bar goes on to say that there was a hit, for those who see no flash. */
+  private struck = 0;
   private main = this.button('action');
   private dodge = this.button('dodge');
   private quick = this.button('quick');
@@ -118,6 +130,7 @@ export class Hud {
   private placer = this.button('place');
   private tag = this.q('.tag');
   private vitals = this.q('.vitals');
+  private corner = this.q('.corner');
   private tagged = { html: '', width: 0, height: 0, x: 0, y: 0 };
   private waited = false;
   private bars = [this.q('.health i'), this.q('.stamina i')];
@@ -138,6 +151,8 @@ export class Hud {
   onBarred: () => void = () => {};
   /** The joystick is out. */
   private steering = false;
+  /** Dodge is lit, because a blow or a charge is on its way. */
+  warns = false;
   private told = '';
   private face = '';
   private offered = '';
@@ -180,13 +195,19 @@ export class Hud {
     this.showSky(sim);
     this.showQuick(p);
     this.showOpenings(sim, target);
-    // A quick pulse on a hit, and a steady edge when close to defeat.
+    // A quick pulse on a hit, or a mark on the bar instead, and a steady edge when close to defeat.
     const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
-    this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : draining ? 0.35 : 0, this.hurtLevel - dt * 1.8);
+    const edge = p.hp < 30 ? 0.5 : draining ? 0.35 : 0;
+    if (flashes.steady) this.hurtLevel += Math.max(-dt * SLOWLY, Math.min(dt * SLOWLY, edge - this.hurtLevel));
+    else this.hurtLevel = Math.max(edge, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);
+    this.struck = Math.max(0, this.struck - dt);
+    this.health.classList.toggle('struck', this.struck > 0);
     const steering = this.stick.classList.contains('on');
     if (steering && !this.steering) this.marks.stale = true;
     this.steering = steering;
+    // A label that has grown takes room from the messages.
+    if (this.marks.stale) this.trim();
     this.marks.update();
   }
 
@@ -271,7 +292,7 @@ export class Hud {
     const lit = ready && incoming(sim, true) !== null;
     // A lit button is larger.
     if (lit !== this.dodge.classList.contains('now')) this.marks.stale = true;
-    this.dodge.classList.toggle('now', lit);
+    this.dodge.classList.toggle('now', (this.warns = lit));
     // Nothing else helps against this one.
     this.dodge.classList.toggle('must', lit && mustDodge(sim));
     this.dodge.classList.toggle('off', !ready);
@@ -320,23 +341,50 @@ export class Hud {
       Object.assign(this.tagged, { html: tag.html, width: this.tag.offsetWidth, height: this.tag.offsetHeight });
       this.marks.stale = true;
     }
-    // Not under the thumb, on whichever side that is.
-    const pad = this.pad.getBoundingClientRect();
-    const half = this.tagged.width / 2 + 6;
-    let x = pad.left < window.innerWidth / 2 ? Math.max(at.x, pad.right + half) : Math.min(at.x, pad.left - half);
-    // Nor on the bars, which matter more.
-    const bars = this.vitals.getBoundingClientRect();
-    if ((below ? at.y : at.y - this.tagged.height) < bars.bottom + 4) x = Math.max(x, bars.right + half);
-    if (Math.hypot(x - this.tagged.x, at.y - this.tagged.y) > 1) {
-      Object.assign(this.tagged, { x, y: at.y });
+    const { x, y } = this.roomFor(at, this.tagged.width, this.tagged.height, below);
+    if (Math.hypot(x - this.tagged.x, y - this.tagged.y) > 1) {
+      Object.assign(this.tagged, { x, y });
       this.marks.stale = true;
     }
-    this.tag.style.transform = `translate(${x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
+    this.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
+  }
+
+  /**
+   * Where a few words fit that should stand at `at`: beside the pad and its thumb, and not on the bars or the corner buttons. The largest buttons leave no room
+   * between the pad and the bars. Then the words go above the pad, or on the lowest phones under the bars. Below them there has to be room for the trace of the radio.
+   */
+  private roomFor(at: { x: number; y: number }, width: number, height: number, below: boolean): { x: number; y: number } {
+    const [pad, bars, corner] = [this.pad, this.vitals, this.corner].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+    const middle = window.innerWidth / 2;
+    const edges = [Math.min(bars.left, corner.left), Math.max(bars.right, corner.right)] as const;
+    /** How far left and right their middle may stand, with their upper edge at `top`. */
+    const span = (top: number, beside: boolean) => {
+      let [from, to]: [number, number] = [...edges];
+      for (const b of [bars, corner, pad]) {
+        if (b === pad ? !beside && top + height <= pad.top - TAG_GAP : top >= b.bottom + TAG_GAP) continue;
+        if (b.left < middle) from = Math.max(from, b.right + 6);
+        else to = Math.min(to, b.left - 6);
+      }
+      return [from + width / 2, to - width / 2] as const;
+    };
+    const top = Math.max(4, Math.min(below ? at.y : at.y - height, pad.bottom - 14 - height));
+    const above = Math.max(4, Math.min(top, pad.top - TAG_GAP - height));
+    const lowest = pad.bottom - 14 - height;
+    const [[from, to], y] = ([[span(top, true), top], [span(top, false), top], [span(above, false), above], [span(lowest, true), lowest]] as const).find(([[a, b]]) => a <= b) ?? [span(lowest, true), lowest];
+    return { x: Math.max(from, Math.min(to, at.x)), y: below ? y : y + height };
   }
 
   /** A press that did nothing: the reason is already there, so it only has to be noticed. */
   shakeTag(): void {
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.tag.animate([0, -7, 7, -4, 0].map((x) => ({ marginLeft: `${x}px` })), { duration: 220, easing: 'ease-out' });
+    if (!settings.now.lessShake) this.tag.animate([0, -7, 7, -4, 0].map((x) => ({ marginLeft: `${x}px` })), { duration: 220, easing: 'ease-out' });
+  }
+
+  /** Another game: nobody has been hit in it, and nothing said. */
+  forget(): void {
+    this.hurtLevel = this.struck = 0;
+    this.hurt.style.opacity = '0';
+    this.health.classList.remove('struck');
+    this.toasts.replaceChildren();
   }
 
   onEvents(events: readonly SimEvent[]): void {
@@ -353,7 +401,9 @@ export class Hud {
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');
-      if (e.type === 'playerHurt') this.hurtLevel = 1;
+      if (e.type !== 'playerHurt') continue;
+      if (flashes.steady) this.struck = STRUCK;
+      else this.hurtLevel = 1;
     }
     const last = events.find((e) => e.type === 'refused');
     this.refused.now = last ? refusal(last.why, last.item) : '';
@@ -382,10 +432,19 @@ export class Hud {
     el.className = 'toast';
     el.textContent = text;
     this.toasts.append(el);
-    const { children } = this.toasts;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > MESSAGE_ROOM)) children[0]!.remove();
+    this.trim();
     this.marks.stale = true;
     setTimeout(() => el.remove(), 1900);
+  }
+
+  /** Lets the oldest messages go if there is no room for all. */
+  private trim(): void {
+    const { children } = this.toasts;
+    if (!children.length) return;
+    // On the lowest phones the quick button is right below them.
+    const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
+    const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) children[0]!.remove();
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */
