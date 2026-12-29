@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ANIMAL_KINDS, ANIMALS } from '../../src/data/animals.ts';
+import { CAVES } from '../../src/data/caves.ts';
 import { ITEM_IDS, ITEMS, TOOL_IDS, type ItemId } from '../../src/data/items.ts';
 import { NODES, type NodeKind } from '../../src/data/nodes.ts';
 import { AWAITED, RECIPE_IDS, RECIPES, STATION_REACH, type RecipeId, type Station } from '../../src/data/recipes.ts';
@@ -43,7 +44,7 @@ describe('the data', () => {
     expect(RECIPE_IDS).toHaveLength(20);
     for (const [at, ids] of Object.entries(DESIGN)) expect(RECIPE_IDS.filter((id) => (RECIPES[id].station ?? 'hand') === at), at).toEqual(ids);
     expect(RECIPES.arrows.n).toBe(5);
-    expect([ITEMS.machete, ITEMS.steelPick, ITEMS.filterMask, ITEMS.modulator].every((i) => i.required)).toBe(true);
+    expect([ITEMS.machete, ITEMS.lantern, ITEMS.steelPick, ITEMS.filterMask, ITEMS.modulator].every((i) => i.required)).toBe(true);
   });
 
   it('has every item of the design, in stacks of 30 for resources and 10 for food', () => {
@@ -60,18 +61,16 @@ describe('the data', () => {
 describe('where things come from', () => {
   const map = peaceful().area;
   const standing = [...new Set(map.nodes.map((n) => n.kind))] as NodeKind[];
-  // Caves (#24, #25) belong in here too, once they give something.
-  const given = new Set<ItemId>([...ANIMAL_KINDS.flatMap((k) => ANIMALS[k].drops.map((d) => d.item)), ...standing.flatMap((k) => NODES[k].drops.map((d) => d.item)), ...(map.fresh.some((f) => f) ? (['dirtyWater'] as const) : [])]);
+  // And what lies in the caves.
+  const given = new Set<ItemId>([...Object.values(CAVES).flatMap((c) => Object.values(c.gear)), ...ANIMAL_KINDS.flatMap((k) => ANIMALS[k].drops.map((d) => d.item)), ...standing.flatMap((k) => NODES[k].drops.map((d) => d.item)), ...(map.fresh.some((f) => f) ? (['dirtyWater'] as const) : [])]);
 
   it('every item has a source on this map, or is a named exception with the issue that brings one', () => {
     for (const id of ITEM_IDS) {
       const got = given.has(id) || RECIPE_IDS.some((r) => RECIPES[r].makes === id);
       expect(got !== !!AWAITED[id], `${id}: ${got ? 'has a source, so it must not be listed in AWAITED' : 'comes from nowhere'}`).toBe(true);
     }
-    // Grows shorter with each of these issues, never longer.
-    expect(Object.fromEntries(Object.entries(AWAITED).map(([id, a]) => [id, a.issue]))).toEqual({
-      machete: 24, lantern: 24, steelPick: 25, filterMask: 25, modulator: 25,
-    });
+    // It grew shorter with each issue. Since #25 nothing is on it, and nothing should come back.
+    expect(AWAITED).toEqual({});
   });
 
   it('every one of the twenty recipes can be made by a player who starts with nothing, and gathers and hunts for it all', () => {

@@ -1,8 +1,10 @@
-import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambertMaterial, RGBAFormat, Vector2, Vector3, Vector4, type Material } from 'three';
-import { LIGHT_RANGE, LIGHTS } from '../data/light.ts';
+import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambertMaterial, RedFormat, RGBAFormat, Vector2, Vector3, Vector4, type Material } from 'three';
+import { LIGHT_RANGE, LIGHTS, ROOM_OPENS, ROOM_OPENS_SLOWLY } from '../data/light.ts';
 import { KEPT_AI } from '../data/tuning.ts';
 import type { Lamp } from '../sim/systems/light.ts';
+import type { Area } from '../sim/world/area.ts';
 import { ELEVATION } from './direction.ts';
+import { flashes } from './flashes.ts';
 
 /** The lamp maps: texels along a side, and metres to a texel. */
 const MAP = 96;
@@ -34,6 +36,11 @@ export const uniforms = {
   /** How completely. At night a trace of the outlines is left, and more of them at dusk and dawn. */
   uVeil: { value: 1 },
   uFog: { value: new Color(0x9fb4b8) },
+  /** Beyond this nothing is seen in fog, in no light at all. */
+  uClear: { value: 1e3 },
+  /** How much fog drifts through the picture, and how hard it rains, both 0 to 1. */
+  uMist: { value: 0 },
+  uRain: { value: 0 },
   /** The light that the player sees by: xyz position, w reach on the ground. */
   uOwn: { value: new Vector4(0, 0, 0, 0) },
   uOwnColor: { value: new Color(0, 0, 0) },
@@ -44,6 +51,9 @@ export const uniforms = {
   uLampAt: { value: new Vector3() },
   /** x how bright the lamps are, 0 for none; y how much they flicker. */
   uLampPower: { value: new Vector2() },
+  /** How far each square metre of a cave has come out of the black, and one over the size of its map, or zeros under the open sky. */
+  uRooms: { value: new DataTexture(new Uint8Array(4), 2, 2, RedFormat) },
+  uRoomSize: { value: new Vector2() },
   /** Player's position in camera space; w is the feet height in the world. */
   uCut: { value: new Vector4(0, 0, -1e6, 0) },
   /** Colour of a figure of which only the dark shape shows. */
@@ -117,6 +127,63 @@ export class LampMaps {
   }
 }
 
+/**
+ * Keeps the rooms of a cave black until somebody has been in them (GAME_DESIGN section 6). A small map with a texel for each square metre, that every material looks into
+ * last of all, so that nothing in such a room can shine through: no lamp, no water, no line around a thing. The rock shows as soon as one of the rooms that it borders on does.
+ */
+export class RoomMap {
+  private area: Area | null = null;
+  /** The rooms that each texel shows with. */
+  private bits = new Uint16Array(0);
+  private shown: number[] = [];
+
+  /** `open` are the rooms that somebody has been in. They come out of the black softly, but whoever comes to another map finds them as they are. */
+  update(area: Area, open: number, dt: number): void {
+    const now = (i: number) => ((open >> i) & 1);
+    if (area !== this.area) {
+      this.area = area;
+      uniforms.uRoomSize.value.set(0, 0);
+      if (!area.cave) return;
+      const { rooms } = area.cave;
+      const { w, h } = area;
+      this.bits = rooms.map((own, i) => {
+        if (own) return own;
+        let all = 0;
+        for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if (i % w + dx >= 0 && i % w + dx < w) all |= rooms[i + dy * w + dx] ?? 0;
+        return all;
+      });
+      uniforms.uRooms.value.dispose();
+      const map = (uniforms.uRooms.value = new DataTexture(new Uint8Array(w * h), w, h, RedFormat));
+      map.magFilter = map.minFilter = LinearFilter;
+      uniforms.uRoomSize.value.set(1 / w, 1 / h);
+      this.shown = Array.from({ length: 16 }, (_, i) => now(i));
+    } else {
+      if (!area.cave || this.shown.every((v, i) => v === now(i))) return;
+      const time = flashes.steady ? ROOM_OPENS_SLOWLY : ROOM_OPENS;
+      this.shown = this.shown.map((v, i) => (now(i) ? Math.min(1, v + dt / time) : 0));
+    }
+    const map = uniforms.uRooms.value;
+    const data = map.image.data as Uint8Array;
+    const value = this.shown.map((v) => Math.round(smoothstep(0, 1, v) * 255));
+    this.bits.forEach((b, i) => {
+      let most = 0;
+      for (let k = 0; b >> k; k++) if ((b >> k) & 1) most = Math.max(most, value[k]!);
+      data[i] = most;
+    });
+    map.needsUpdate = true;
+  }
+
+  /** Another game may be in the same cave with other rooms. */
+  reset(): void {
+    this.area = null;
+  }
+
+  /** Whether a room is on its way out of the black. A paused game goes on drawing until it is there. */
+  get opening(): boolean {
+    return this.shown.some((v) => v > 0 && v < 1);
+  }
+}
+
 const tint = new Color();
 const smoothstep = (from: number, to: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
@@ -173,11 +240,25 @@ export function cutOpen(cut: 'scene' | 'ground', x: number, y: number, z: number
   return open(uniforms.uPlayer.value, 1) || (cut === 'scene' && uniforms.uFoes.value.some((f) => open(f, f.w)));
 }
 
+/** Drops that hit the ground: in each square now and then a ring that opens and fades, never twice in the same place. */
+export const SPLASHES = `
+        float splash(vec2 at) {
+          vec2 cell = floor(at * 2.2);
+          float t = uTime * 2.6 + grain(cell) * 7.0;
+          vec3 luck = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.14)), dot(cell, vec2(73.16, 52.24))) + floor(t) * 4.71) * 437.585);
+          float age = fract(t);
+          float ring = abs(length(at * 2.2 - cell - 0.25 - 0.5 * luck.xy) - 0.05 - 0.2 * age);
+          return luck.z > uRain * 0.3 ? 0.0 : (1.0 - smoothstep(0.02, 0.07, ring)) * (1.0 - age) * 0.9;
+        }`;
+
 const FOES = `for (int i = 0; i < ${MAX_FOES}; i++) {
             if (uFoes[i].w <= 0.0) continue;
             vec3 from = vWorld - uFoes[i].xyz;
             keep = min(keep, stays(mat3(viewMatrix) * (from - vec3(0.0, 0.85, 0.0)), from.y, uFoes[i].w));
           }`;
+
+/** Where the fog hides things for good they are left out, or a tree in front would stand as a pale shape before what is near enough to be seen. */
+const THINS = 'keep *= 1.0 - smoothstep(0.8, 0.95, distance(vWorld.xz, uPlayer.xz) / uClear);';
 
 /** For one figure, in a material of its own: x how much of it is there, y how far it is only a dark shape. */
 export const presenceOf = (mat: Material): Vector2 => ((mat.userData.uPresence ??= { value: new Vector2(1, 0) }) as { value: Vector2 }).value;
@@ -215,12 +296,17 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         uniform float uSight;
         uniform float uVeil;
         uniform vec3 uFog;
+        uniform float uClear;
+        uniform float uMist;
+        uniform float uRain;
         uniform vec4 uOwn;
         uniform vec3 uOwnColor;
         uniform highp sampler2D uLampGlow;
         uniform highp sampler2D uLampFrom;
         uniform vec3 uLampAt;
         uniform vec2 uLampPower;
+        uniform sampler2D uRooms;
+        uniform vec2 uRoomSize;
         uniform vec4 uCut;
         uniform vec4 uFoes[${MAX_FOES}];
         ${cut === 'figure' ? 'uniform vec2 uPresence;\n        uniform vec3 uShape;' : ''}
@@ -233,7 +319,8 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           return (0.45 + 0.55 * max(0.0, dot(normalize(vWorldNormal), normalize(to)))) / (1.0 + high * high);
         }
         float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-        ${cut === 'none' ? '' : STAYS(cut)}`,
+        ${cut === 'none' ? '' : STAYS(cut)}
+        ${cut === 'ground' ? SPLASHES : ''}`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
@@ -243,6 +330,7 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
         {
           float keep = stays(-vViewPosition - uCut.xyz, vWorld.y - uCut.w, 1.0);
           ${cut === 'scene' ? FOES : cut === 'figure' ? 'keep *= uPresence.x;' : ''}
+          ${cut === 'scene' ? THINS : ''}
           if (keep < 0.999 && keep <= grain(gl_FragCoord.xy)) discard;
         }`,
       )
@@ -273,10 +361,26 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
           }
           ${cut === 'scene' || cut === 'ground' ? '' : LIFT}
           outgoingLight += diffuseColor.rgb * extra;
+          ${cut === 'ground' ? 'if (uRain > 0.0) outgoingLight *= 1.0 - 0.24 * uRain + uRain * splash(vWorld.xz) * step(0.5, vWorldNormal.y);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);
           float far = distance(vWorld.xz, uPlayer.xz);
-          outgoingLight = mix(outgoingLight, uFog, smoothstep(uSight * 0.55, uSight, far) * dark * uVeil);
+          ${
+            // Where fog and not the dark is what limits sight, the soft edge of the night must not pale a figure that is still in sight.
+            cut === 'figure' ? 'float soft = uSight * mix(0.55, 0.85, smoothstep(0.7, 1.0, uSight / uClear));' : 'float soft = uSight * 0.55;'
+          }
+          float veil = smoothstep(soft, uSight, far) * dark * uVeil;
+          if (uMist > 0.0) {
+            // Banks that drift by. Thin where people fight, and gone at the player's feet.
+            vec2 at = vWorld.xz * 0.42 + vec2(uTime * 0.16, uTime * 0.07);
+            float bank = 0.5 + 0.25 * (sin(at.x + 1.7 * sin(at.y * 0.8)) + sin(at.y * 1.3 - 1.4 * sin(at.x * 0.6 - uTime * 0.11)));
+            veil = max(veil, uMist * bank * 0.42 * smoothstep(1.5, 7.0, far));
+          }
+          // Somebody who can still be seen has to be noticed: a shape in the fog up to where the rules hide it.
+          veil = max(veil, smoothstep(uClear * ${cut === 'figure' ? '0.85' : '0.5'}, uClear, far));
+          outgoingLight = mix(outgoingLight, uFog, veil);
           ${cut === 'figure' ? SHAPE : ''}
+          // The side of a rock is part of the room that it looks into.
+          if (uRoomSize.x > 0.0) outgoingLight = mix(uFog, outgoingLight, texture2D(uRooms, (vWorld.xz + vWorldNormal.xz * 0.5) * uRoomSize).r);
         }
         #include <opaque_fragment>`,
       )

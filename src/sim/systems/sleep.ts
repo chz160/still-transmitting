@@ -8,21 +8,25 @@ import type { Sim } from '../sim.ts';
 import type { Animal, Kept, Night, Structure } from '../types.ts';
 import { isAngryMode, passNight } from './animals.ts';
 import { fade, stir, turnStage } from './attention.ts';
-import { arriveTogether } from './keptArrive.ts';
+import { arriveTogether, sendOff } from './keptArrive.ts';
 import { circle } from './keptBrain.ts';
 import { comeFor, nearness, putOff } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
 import { burning, dryOn, stepStructures, tilesAround, waterIn } from './structures.ts';
 import { dayNumber, phase, untilDawn } from './time.ts';
+import { skyOver, stepWeather } from './weather.ts';
 
 /** Why the player cannot lie down now, or null. */
-export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
+export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'onTheirWay' | null {
   if (!['dusk', 'night'].includes(phase(sim))) return 'tooEarly';
   const { attention: { raid }, player: p } = sim.state;
   // Nobody sleeps while they are at the walls.
   if (raid?.group && !raid.over && sim.state.kept.some((k) => k.group === raid.group && k.mode !== 'down')) return 'enemyNear';
   const near = (k: Kept | Animal) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
-  return sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an)) ? 'enemyNear' : null;
+  if (sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an))) return 'enemyNear';
+  // Nor while those whom they have slipped away from are coming back. The luck of the night would mostly let them sleep through it, and otherwise send a whole new raid, also those who have been put down.
+  // It lasts until they are there or, if they do not come, until dawn. A raid that nobody has met yet is what that luck is about.
+  return raid?.left && !raid.over ? 'onTheirWay' : null;
 }
 
 /** How interested the Kept are now. Where nobody comes by themselves, nobody comes to a sleeper either. After a raid has been beaten the night is quiet. */
@@ -74,8 +78,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   const attack = attacked ? Math.round(dark + (dawn - dark) * sim.rng.range(SLEEP.when[0], SLEEP.when[1])) : -1;
 
   // Whoever was farther off has gone somewhere else by the time that the player wakes.
-  s.kept = s.kept.filter((k) => k.area !== p.area);
-  for (const id of Object.keys(s.groups).map(Number)) if (!s.kept.some((k) => k.group === id)) delete s.groups[id];
+  sendOff(sim, p.area);
   s.arrows = s.arrows.filter((a) => a.area !== p.area);
   passNight(sim);
   Object.assign(p, { vx: 0, vy: 0, noise: 0, wants: null });
@@ -87,6 +90,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     const next = attack > s.tick ? attack : dawn;
     const ticks = Math.min(TICK_RATE, next - s.tick);
     s.tick += ticks;
+    stepWeather(sim);
     stepStructures(sim);
     fade(sim, ticks / TICK_RATE);
     const need = passNeeds(sim, ticks / TICK_RATE, true);
@@ -121,6 +125,6 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   const news = (what: keyof Night) => Math.max(0, after[what] - before[what]);
   sim.emit({
     type: 'woke', by: foe ? 'kept' : hurts ? 'need' : 'dawn', x: foe?.x ?? p.x, y: foe?.y ?? p.y, ...(hurts && { need: hurts }),
-    night: { fires: news('fires'), water: news('water'), meat: news('meat'), hares: news('hares') },
+    night: { fires: news('fires'), water: news('water'), meat: news('meat'), hares: news('hares') }, sky: skyOver(sim),
   });
 }

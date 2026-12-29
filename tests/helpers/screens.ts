@@ -1,0 +1,359 @@
+import type { Page } from '@playwright/test';
+import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
+import type { ItemId } from '../../src/data/items.ts';
+import type { StructureKind } from '../../src/data/structures.ts';
+import type { Weather } from '../../src/data/weather.ts';
+import type { PhoneSettings, Settings } from '../../src/platform/settings.ts';
+import type { CaveId, PlaceId } from '../../src/data/places.ts';
+import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
+import type { PageName } from '../../src/ui/pages.ts';
+import type { SettingsTab } from '../../src/ui/settings.ts';
+import { holdFrames, type TestWindow } from './page.ts';
+
+/**
+ * Every page and every state of what lies over the picture, each opened in one line. Whoever adds one adds a line here, and all checks of the layout, of contrast
+ * and of the settings look at it too. The test fails for a page that is not opened here (`PAGE_NAMES`), and for a rule in the stylesheet that nothing here uses.
+ */
+
+type Game = TestWindow['__game'] & {
+  react(events: object[]): void;
+  restart(): void;
+  offer(state: object): void;
+  showTitle(wait?: boolean, note?: string): void;
+  showSilent(older?: object): void;
+  showNewer(): void;
+  onTrouble(t: string): void;
+  onNewVersion(): void;
+  openSettings(again: () => void): void;
+  openPause(note?: string, day?: string): void;
+  begun: boolean;
+  shade: number;
+  saves: { trouble: string | null; save(): void };
+  pages: { name: PageName | ''; open(name: PageName, html: string): void; root: HTMLElement };
+  turn: HTMLElement;
+  dark: HTMLElement;
+  engine: { lost: boolean };
+  clock: { advance(s: number): number };
+  controls: { hint(): void; take(yaw: number): Input };
+  placing: { start(sim: object, tool: StructureKind | 'clear'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null };
+  settingsPage: { open(tab: SettingsTab): void };
+  backup: { memory: object | null; aside(): object | null };
+  backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
+  banner: { onEvents(e: object[]): void; clear(): void };
+  wire: { show(f: string): void };
+  glow: { root: HTMLElement };
+  gathering: { root: HTMLElement };
+  setWeather(what: Weather, soon?: boolean): void;
+  statsOn: boolean;
+  wakeInCell(cause: string): void;
+  defeat(): void;
+};
+export interface Stage {
+  g: Game;
+  /** A new game on open ground where nobody comes and no time passes, with the bag full of food and every place on the map known. */
+  fresh(): Game;
+  pack(...items: [ItemId, number][]): void;
+  needs(value: number): void;
+  /** One of the Kept, so far to the right of the player in the picture. */
+  foe(mode: string, more?: object): void;
+  /** A piece in front of the player. */
+  piece(kind: StructureKind, more?: Partial<Structure>): void;
+  say(...words: string[]): void;
+  on(...events: (SimEvent | object)[]): void;
+  /** Lets so many ticks pass, with the large button held or not. */
+  play(ticks: number, action?: boolean): void;
+  /** Puts the player there, or if something solid is there a step away from it and looking at it. */
+  before(at: readonly [number, number]): void;
+  /** In front of the way into a cave, on the island. */
+  mouth(of: PlaceId): void;
+  /** Goes into the Tidewell or another cave by its mouth, and there to a letter in its plan (`data/caves.ts`). It is black but for the room that this is in. What closes the mouth is gone, and the mask is in the bag where it takes one. */
+  cave(to?: string, of?: CaveId): void;
+  bag(tab: string, press?: string): void;
+  tap(selector: string): void;
+  /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
+  draw(on: boolean): void;
+}
+declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings };
+
+export interface Screen {
+  name: string;
+  /** Runs in the page, on a fresh stage. */
+  open: (s: Stage) => void;
+  /** What this line is there for. The check fails if it has gone before it was looked at. */
+  sees?: string;
+}
+
+const EATING = { kind: 'use', item: 'berries', t: 0.1, dur: 1 };
+const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0, tried: 0, failed: null };
+/** Where the letters in the plan of each cave are in the game, and one place of its hazard. */
+const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Z@r^*]/.test(c)))) as Record<string, [number, number]>;
+const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
+const consts = { EATING, LINK, IN, CAVE: IN.tidewell };
+type Consts = typeof consts;
+declare const c: Consts;
+
+/** In play. */
+export const HUD_SCREENS: Screen[] = [
+  { name: 'at the start', open: (s) => s.g.controls.hint() },
+  { name: 'at night', open: (s) => void (s.g.sim.state.tick = 420 * 30) },
+  { name: 'rain, and what it does to the needs', open: (s) => (s.g.setWeather('rain'), s.needs(12)), sees: '.sky' },
+  { name: 'fog on its way', open: (s) => (s.g.setWeather('clear'), s.g.setWeather('fog', true)), sees: '.sky.soon' },
+  { name: 'fog', open: (s) => (s.g.setWeather('fog'), s.g.sim.state.tick += 9 * 480 * 30), sees: '.sky' },
+  { name: 'joystick out, at a run', open: (s) => s.g.hud.stick.setAttribute('class', 'stick hint on run') },
+  { name: 'needs getting low, with what is said', open: (s) => (s.needs(20), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 1 })))), sees: '.toast' },
+  { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
+  { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm'), sees: '.toast' },
+  { name: 'three messages beside the quick button', open: (s) => (s.needs(20), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
+  { name: 'eating', open: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, act: c.EATING }) },
+  { name: 'just hit, without a flash', open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }), sees: '.health.struck' },
+  { name: 'something in reach', open: (s) => s.piece('storage') },
+  { name: 'something in reach that cannot be done', open: (s) => (s.pack(), s.piece('wall', { done: false, solid: false, put: {} })), sees: '.btn.main.off, .btn.main[data-verb=build]' },
+  { name: 'a fire to cook at', open: (s) => (s.pack(['rawMeat', 2]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 })) },
+  { name: 'a blow is coming', open: (s) => s.foe('strike'), sees: '.btn.dodge.now' },
+  { name: 'a blow that only a dodge avoids', open: (s) => s.foe('sweep', { type: 'breaker' }), sees: '.btn.dodge.must' },
+  { name: 'too tired to dodge', open: (s) => (s.foe('strike'), (s.g.sim.state.player.stamina = 0)), sees: '.btn.dodge' },
+  { name: 'open for a blow, with its health', open: (s) => (s.foe('recover'), s.on({ type: 'keptHit', id: 77, x: 0, y: 0, dx: 1, dy: 0, damage: 20, dead: false })), sees: '.foe' },
+  { name: 'placing', open: (s) => s.g.placing.start(s.g.sim, 'shelter'), sees: '.tag' },
+  { name: 'placing where it cannot stand', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'gate')), sees: '.tag.bad' },
+  { name: 'just placed', open: (s) => (s.g.placing.start(s.g.sim, 'wall'), (s.g.placing.laid = { ...s.g.placing.spot! }), s.g.placing.aim(s.g.sim)) },
+  { name: 'taking down, nothing near', open: (s) => s.g.placing.start(s.g.sim, 'clear'), sees: '.tag' },
+  { name: 'taking down a full box', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag.away' },
+  { name: 'taking down, let go too soon', open: (s) => (s.piece('wall'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.hasty = true)) },
+  { name: 'a region', open: (s) => ((s.g.sim.state.known.region = 'orchard'), s.on({ type: 'region', region: 'orchard' })), sees: '.banner' },
+  { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
+  { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
+  { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
+  { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')) },
+  { name: 'the way into a cave', open: (s) => s.mouth('tidewell'), sees: '.btn.main[data-verb=enter]:not(.off)' },
+  { name: 'a cave that is barred, and why', open: (s) => (s.mouth('rootcellar'), s.play(2, true)), sees: '.toast' },
+  { name: 'a cave that is barred, at its mouth', open: (s) => s.mouth('sump'), sees: '.btn.main.off[data-verb=break]' },
+  { name: 'a cave that is barred by its air', open: (s) => s.mouth('choir'), sees: '.btn.main.off[data-verb=enter]' },
+  { name: 'growth that can be cut', open: (s) => (s.pack(['machete', 1]), s.mouth('rootcellar')), sees: '.btn.main[data-verb=cut]:not(.off)' },
+  { name: 'rubble that can be broken', open: (s) => (s.pack(['steelPick', 1]), s.mouth('sump')), sees: '.btn.main[data-verb=break]:not(.off)' },
+  { name: 'spores in a gap, without the mask', open: (s) => (s.cave('S', 'sump'), s.play(2, true)), sees: '.btn.main.off[data-verb=pass]' },
+  { name: 'dry roots', open: (s) => (s.cave('r', 'rootcellar'), s.play(7)), sees: '.toast' },
+  { name: 'ice-cold water', open: (s) => (s.cave('^', 'sump'), s.play(7)), sees: '.toast' },
+  { name: 'the root that breathes, and the mask', open: (s) => (s.cave('*', 'choir'), s.play(7)), sees: '.toast' },
+  { name: 'in a dark cave, its name, and the way out', open: (s) => s.cave(), sees: '.banner' },
+  { name: 'the way out of a cave', open: (s) => (s.cave(), s.g.banner.clear()), sees: '.btn.main[data-verb=enter]' },
+  { name: 'out of a cave, where the pack still lies', open: (s) => (s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 1, y: 1, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), s.play(20, true), s.play(1)), sees: '.toast' },
+  { name: 'something to look at in a cave', open: (s) => s.cave('B'), sees: '.btn.main[data-verb=look]' },
+  { name: 'what is looked at, in the longest words', open: (s) => (s.cave('B'), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at in the Choir, in the longest words of all', open: (s) => (s.cave('C', 'choir'), document.querySelectorAll('.toast').forEach((e) => e.remove()), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
+  { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: c.CAVE.P![0], y: c.CAVE.P![1], pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null })), sees: '.btn.main[data-verb=recover]' },
+  { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
+  { name: 'somebody in a black room is heard', open: (s) => (s.cave(), s.foe('charge', { type: 'hollow', area: 'tidewell', x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 }), s.on({ type: 'keptCharge', id: 77, x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 })), sees: '.cues i' },
+  { name: 'placing under the ground', open: (s) => (s.cave(), s.g.placing.start(s.g.sim, 'campfire')), sees: '.tag.bad' },
+  { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
+];
+
+/** With the bag or a box open. */
+export const MENU_SCREENS: Screen[] = [
+  { name: 'bag', open: (s) => s.bag('bag') },
+  { name: 'bag, empty', open: (s) => (s.pack(), s.needs(12), s.bag('bag')) },
+  { name: 'bag, food', open: (s) => s.bag('bag', '[data-item=stew]') },
+  { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
+  { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },
+  { name: 'bag, too wet for a torch', open: (s) => (s.pack(['torch', 1]), s.g.setWeather('rain'), (s.g.sim.state.player.soaked = 1e6), s.bag('bag', '[data-item=torch]'), s.tap('.menu [data-do=equip]')), sees: '.caption.not' },
+  { name: 'bag, key gear that stays with the player', open: (s) => (s.pack(['machete', 1], ['lantern', 1]), s.bag('bag', '[data-item=machete]')) },
+  { name: 'bag, on the quick button', open: (s) => (s.bag('bag', '[data-item=berries]'), s.tap('.menu [data-do=quick]')) },
+  { name: 'bag, half burned, and what is only carried', open: (s) => (s.pack(['torch', 1], ['satchel', 1]), (s.g.sim.state.player.pack[0]!.wear = 60), s.bag('bag', '[data-item=satchel]')) },
+  { name: 'craft', open: (s) => s.bag('craft', '[data-recipe=rope]') },
+  { name: 'craft, made', open: (s) => (s.bag('craft', '[data-recipe=rope]'), s.tap('.menu [data-do=make]'), s.tap('[data-tab=bag]')) },
+  { name: 'craft, refused', open: (s) => (s.pack(['wood', 1]), s.bag('craft', '[data-recipe=stoneAxe]'), s.tap('.menu [data-do=make]')) },
+  { name: 'cooking at a fire', open: (s) => (s.pack(['rawMeat', 2], ['wood', 3]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 }), s.on({ type: 'openCook', id: 900, recipe: 'cookedMeat' }), window.__frames(2)) },
+  { name: 'cooking at a fire that needs no wood', open: (s) => (s.pack(['rawMeat', 2]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 }), s.on({ type: 'openCook', id: 900, recipe: 'cookedMeat' }), s.tap('.menu [data-do=feed]')) },
+  { name: 'blueprints', open: (s) => (s.piece('wall'), s.bag('build')) },
+  { name: 'blueprints, with pieces marked out', open: (s) => (s.pack(['wood', 1]), s.piece('wall', { done: false, solid: false, put: {} }), s.bag('build')) },
+  { name: 'map', open: (s) => s.bag('map', '.pin.cave') },
+  { name: 'map, a cave that is barred', open: (s) => s.bag('map', '.pin[data-place=sump]') },
+  { name: 'map, in a cave', open: (s) => (s.cave(), s.bag('map')) },
+  { name: 'box, damaged', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 })) },
+  { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
+  { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
+  { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },
+];
+
+/** Full-screen pages. */
+export const PAGE_SCREENS: Screen[] = [
+  { name: 'title', open: (s) => s.g.showTitle() },
+  { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
+  { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
+  { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
+  { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
+  { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
+  { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
+  { name: 'pause', open: (s) => s.g.pause() },
+  { name: 'pause, not saved', open: (s) => ((s.g.saves.trouble = 'full'), s.g.pause()), sees: '.note' },
+  { name: 'pause, new version', open: (s) => (s.g.pause(), s.g.onNewVersion()), sees: '.news' },
+  { name: 'coming back', open: (s) => s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave') },
+  { name: 'start over', open: (s) => (s.g.pause(), s.tap('[data-act=new]')) },
+  { name: 'silent', open: (s) => s.g.showSilent(s.g.sim.state) },
+  { name: 'newer', open: (s) => s.g.showNewer() },
+  { name: 'taken', open: (s) => ((s.g.begun = true), s.g.onTrouble('taken')) },
+  { name: 'a new day', open: (s) => s.on({ type: 'woke', by: 'need', need: 'warmth', x: 0, y: 0, night: { fires: 2, meat: 3, hares: 2, water: 1 } }) },
+  { name: 'in the cell', open: (s) => s.g.wakeInCell('hunger') },
+  { name: 'in the cell, after the spores', open: (s) => s.g.wakeInCell('spores') },
+  { name: 'defeat', open: (s) => ((s.g.sim.state.player.cause = 'boar'), s.g.defeat()) },
+  { name: 'defeat by the spores', open: (s) => ((s.g.sim.state.player.cause = 'spores'), s.g.defeat()) },
+  { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
+  { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
+  { name: 'backup, forget', open: (s) => (s.g.pause(), s.g.backupPages.askForget()) },
+  { name: 'backup, replace', open: (s) => (s.g.pause(), s.g.backupPages.askReplace(s.g.sim.state, true)) },
+  { name: 'backup, typing', open: (s) => (s.g.pause(), s.g.backupPages.typing('ABCD-EFGH')) },
+  { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
+  { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
+  { name: 'turn the phone', open: (s) => void (s.g.turn.hidden = false) },
+  { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
+];
+
+export const SCREENS = [...HUD_SCREENS, ...MENU_SCREENS, ...PAGE_SCREENS];
+
+/** Wider than that of most phones, and not that of every machine that runs the tests. */
+export const WIDE = 'DejaVu Sans';
+
+/** Opens the game with everything known on the map, where nothing is drawn and time passes only through `__frames`. */
+export async function stage(page: Page, width = 740, height = 360, inset = { left: 0, right: 0, top: 0, bottom: 0 }, font = ''): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+  await page.setViewportSize({ width, height });
+  await holdFrames(page);
+  await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
+  await page.goto('/');
+  if (font) await page.evaluate((font) => (document.body.style.fontFamily = `"${font}"`), font);
+  await page.evaluate((consts) => {
+    Object.assign(window, { c: consts });
+    const g = window.__game;
+    // A save that ends well would take "Not saved" away again.
+    g.saves.save = () => {};
+    const { renderer } = g.engine;
+    const { render } = renderer;
+    renderer.render = () => {};
+    const tap = (selector: string) => {
+      const b = document.querySelector<HTMLElement>(selector);
+      if (!b) throw new Error(`no ${selector}`);
+      b.click();
+    };
+    const FOOD: [ItemId, number][] = [['stew', 2], ['dirtyWater', 3], ['berries', 4], ['bow', 1], ['fibre', 30], ['wood', 30], ['stone', 30], ['rope', 6], ['leaves', 20], ['cookedMeat', 5]];
+    const s: Stage = {
+      g,
+      fresh() {
+        g.turn.hidden = true;
+        g.engine.lost = false;
+        g.dark.hidden = true;
+        g.placing.stop();
+        // No tick passes in which its buttons could go.
+        g.placing.settle = 0;
+        g.saves.trouble = null;
+        g.backup.memory = null;
+        g.shade = 0;
+        delete (navigator as { vibrate?: unknown }).vibrate;
+        g.hud.stick.className = 'stick';
+        for (const e of [g.glow, g.gathering]) (e.root.firstElementChild as HTMLElement).style.opacity = '0';
+        document.querySelectorAll('.toast, .cues i').forEach((e) => e.remove());
+        g.restart();
+        g.clock.advance = () => 0;
+        // It is only there until the first touch.
+        g.hud.stick.classList.remove('hint');
+        const { sim } = g;
+        const { state } = sim;
+        g.setWeather('clear');
+        Object.assign(state, { kept: [], animals: [], visits: null });
+        const wide = Math.ceil(sim.area.w / 4);
+        Object.assign(state.known, { seen: 'f'.repeat((wide * wide) / 4), found: sim.area.places.map((p) => p.id) });
+        const at = { x: 72.5, y: 110.5 };
+        for (const n of sim.area.nodes) if (Math.hypot(n.x - at.x, n.y - at.y) < 9) sim.nodeChange('island', n.tile).back = 1e9;
+        Object.assign(state.player, { ...at, prevX: at.x, prevY: at.y, facing: 0, hp: 64 });
+        s.pack(...FOOD);
+        // The camera is there at once.
+        g.engine.setSim(sim);
+        window.__frames(3);
+        return g;
+      },
+      pack: (...items) => void g.sim.state.player.pack.splice(0, 99, ...items.map(([item, n]) => ({ item, n }))),
+      needs: (value) => void Object.assign(g.sim.state.player.needs, { hunger: value, thirst: value, warmth: value }),
+      foe(mode, more = {}) {
+        const { player: p } = g.sim.state;
+        const at = { x: p.x + 1.6, y: p.y };
+        g.sim.state.kept.push({
+          id: 77, area: 'island', ...at, prevX: at.x, prevY: at.y, facing: Math.PI, vx: 0, vy: 0, type: 'watcher', hp: 40, mode, t: 0.3, until: 9, next: 'circle', spin: 1, feint: false, bold: 0, chased: 0,
+          route: [], plan: 0, stuck: 0, group: 0, dead: false, ward: 0, prey: 0, heard: null, quiet: 99, calls: 0, callIn: 0, grudge: 0, ...more,
+        } as never);
+      },
+      piece(kind, more = {}) {
+        const p = g.sim.state.player;
+        const box = kind === 'storage' ? { box: Array.from({ length: 16 }, () => ({ item: 'wood' as const, n: 30 })) } : {};
+        g.sim.state.structures.push({ id: 900, kind, area: 'island', x: Math.floor(p.x) + 1, y: Math.floor(p.y), rot: 1, put: { wood: 8 }, done: true, solid: true, hp: 5, ...box, ...more } as Structure);
+        g.sim.base.refresh();
+      },
+      say: (...words) => words.forEach((w) => g.hud.toast(w)),
+      on(...events) {
+        g.hud.onEvents(events as SimEvent[]);
+        g.banner.onEvents(events);
+        g.react(events);
+      },
+      play(ticks, action = false) {
+        for (let i = 0; i < ticks; i++) {
+          g.sim.step({ move: { x: 0, y: 0 }, action, dodge: false, quick: false, commands: [] });
+          const events = [...g.sim.events];
+          g.engine.onEvents(events);
+          s.on(...events);
+        }
+      },
+      before([x, y]) {
+        const { area, state } = g.sim;
+        const free = (tile: number) => !area.solid[tile] && area.nodeAt[tile]! < 0 && (!area.cave || area.cave.rooms[tile]! > 0);
+        const [dx, dy] = ([[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]] as const).find(([dx, dy]) => free(Math.floor(y + dy) * area.w + Math.floor(x + dx)))!;
+        Object.assign(state.player, { x: x + dx, y: y + dy, prevX: x + dx, prevY: y + dy, facing: dx || dy ? Math.atan2(-dy, -dx) : -Math.PI / 2 });
+        s.play(1);
+      },
+      mouth(of) {
+        const { mouth } = g.sim.area.places.find((p) => p.id === of)!;
+        s.before([mouth!.x, mouth!.y]);
+        g.engine.setSim(g.sim);
+      },
+      cave(to, of = 'tidewell') {
+        const { state } = g.sim;
+        if (state.player.area === 'island') {
+          const { shut } = g.sim.area.places.find((p) => p.id === of)!;
+          if (shut !== undefined) g.sim.nodeChange('island', shut).cleared = of;
+          if (of === 'choir') state.player.pack.push({ item: 'filterMask', n: 1 });
+          s.mouth(of);
+          for (let i = 0; i < 40 && state.player.area === 'island'; i++) s.play(1, true);
+          s.play(2);
+          if (state.player.area === 'island') throw new Error('the button does not lead into the cave');
+        }
+        if (to) s.before(consts.IN[of][to]!);
+      },
+      bag(tab, press) {
+        tap('[data-b=bag]');
+        tap(`[data-tab=${tab}]`);
+        if (press) tap(`.menu ${press}`);
+      },
+      tap,
+      draw: (on) => void (renderer.render = on ? render : () => {}),
+    };
+    window.__stage = s;
+  }, consts);
+}
+
+/** Puts one of them on the screen, with these settings, and returns the page that is open. */
+export async function show(page: Page, screen: Screen, set: Partial<Settings> = {}): Promise<string> {
+  return page.evaluate(([open, set]) => {
+    const { __stage: s, __settings: settings } = window;
+    settings.set({ left: false, buttons: 'normal', lessFlash: false, lessShake: false, ...(set as Partial<Settings>) });
+    s.fresh();
+    (new Function(`return (${open})`)() as Screen['open'])(s);
+    // Long enough for a name to have come up.
+    window.__frames(6, 100);
+    return s.g.pages.name;
+  }, [screen.open.toString(), set] as const);
+}
+
+/** Other settings while it is open. They have to show at once. */
+export const settle = (page: Page, set: Partial<Settings>): Promise<void> =>
+  page.evaluate((set) => {
+    window.__settings.set(set);
+    window.__frames(2, 1);
+  }, set);

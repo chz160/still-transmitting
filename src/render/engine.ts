@@ -4,11 +4,16 @@ import {
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
-import { GUTTER, LIGHTS } from '../data/light.ts';
+import { BREATH } from '../data/hazards.ts';
+import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
+import { PLACES } from '../data/places.ts';
 import { NODES } from '../data/nodes.ts';
+import { RAIN } from '../data/weather.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
+import { breathAt } from '../sim/systems/hazards.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Animal, Player, SimEvent } from '../sim/types.ts';
@@ -19,14 +24,19 @@ import { ActorView, groundY, keptGeometry, KeptView, PlayerView } from './actors
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
-import { blankEnvironment, environmentAt, SteadySun } from './environment.ts';
+import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
+import { CavernsView, swollen } from './caverns.ts';
+import { FittingsView } from './fittings.ts';
+import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
+import { GlintView } from './glint.ts';
 import { LandmarksView } from './landmarks.ts';
-import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
+import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { animalGeometry } from './models/animals.ts';
 import { outfitOf } from './models/people.ts';
 import { ModelQueue } from './models/queue.ts';
+import { splinters } from './models/structures.ts';
 import { dropGeometry, toolGeometry } from './models/tools.ts';
 import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
@@ -34,6 +44,7 @@ import { AutoQuality, LEVELS } from './quality.ts';
 import { TracesView } from './traces.ts';
 import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y } from './terrain.ts';
+import { WeatherView } from './weather.ts';
 
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
@@ -49,6 +60,7 @@ const onStage = (an: Animal, p: Player) => an.area === p.area && Math.hypot(an.x
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
   quality: 'auto' | number;
+  /** 1, or 0 for those who want the picture to keep still. */
   shake: number;
 }
 
@@ -85,13 +97,16 @@ const targetBytes = (t: RenderTarget) => {
   return t.textures.length * one * (t.samples ? t.samples + 1 : 1) + (t.depthBuffer ? one * (t.samples || 1) : 0);
 };
 
+/** Seconds between two flakes from the same spores, and from how far away they are drawn. */
+const SMOKE = { every: 0.16, within: 16 };
+
 export class Engine {
   /** Missing only while `lost` is true because the browser has refused a picture from the start. */
   renderer!: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   readonly quality = new AutoQuality();
-  readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
+  readonly settings: EngineSettings;
   readonly stats: FrameStats = { fps: 0, asked: 0, capped: true, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
   readonly env = blankEnvironment();
   /** The browser has taken the graphics context away or never gave one. Nothing is drawn until it comes back or `renew` gets a new one. */
@@ -122,6 +137,8 @@ export class Engine {
   private props = new PropsView(this.mat);
   readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
+  readonly fittings = new FittingsView(this.mat);
+  readonly caverns = new CavernsView(this.mat);
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
@@ -129,6 +146,7 @@ export class Engine {
   private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
+  private glints = new GlintView();
   private actors = new Group();
   private marker = new TargetMarker();
   private ghost = new GhostView();
@@ -141,13 +159,16 @@ export class Engine {
   private unfit = true;
   private refillAt = 0;
   private time = 0;
+  private smoking: { area: string; at: { x: number; y: number; wide: number }[]; wait: number } = { area: '', at: [], wait: 0 };
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
   private middle = new Vector3();
   private lamps: Lamp[] = [];
   private maps = new LampMaps();
+  private rooms = new RoomMap();
   private steady = new SteadySun();
   private air = new RegionAir();
+  private weather = new WeatherView();
   /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
   private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
@@ -159,9 +180,11 @@ export class Engine {
     this.onTreeDown(x + dx * 2, z + dz * 2);
   };
 
-  constructor(private canvas: HTMLCanvasElement) {
+  /** `quality` as it will be in the first picture, because its programs depend on that. */
+  constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
+    this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -337,9 +360,13 @@ export class Engine {
     }
     this.terrain.clear();
     this.structures.reset();
+    this.particles.clear();
+    this.bump.x = this.bump.y = this.shake = 0;
     this.own.radius = 0;
+    this.rooms.reset();
     this.steady.reset();
     this.air.reset();
+    this.weather.reset();
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
@@ -396,7 +423,7 @@ export class Engine {
     if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
     this.programs.settle(this.renderer);
     this.props.density = q.decor;
-    this.particles.amount = q.particles;
+    this.particles.amount = this.weather.amount = q.particles;
     this.dirty = true;
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
@@ -420,7 +447,12 @@ export class Engine {
           break;
         case 'nodeHit': {
           this.props.shake(e.node, e.dx, e.dy);
-          const rock = NODES[e.kind].harvest === 'mine';
+          const rock = ['mine', 'break'].includes(NODES[e.kind].harvest);
+          if (NODES[e.kind].barrier === 'growth') {
+            this.particles.burst(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, { n: 12, speed: 2, up: 2.8, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.7, size: 0.1, colors: GROWTH });
+            this.nudge(e.dx, e.dy, 0.07);
+            break;
+          }
           this.particles.burst(e.x - e.dx * 0.4, y(e.x, e.y) + 0.8, e.y - e.dy * 0.4, {
             n: 9, speed: 2.4, up: 3, dx: -e.dx * 0.8, dz: -e.dy * 0.8, spread: 0.6, size: rock ? 0.1 : 0.09, colors: rock ? [0x9b9d95, 0xb7b9b0, 0x6f726c] : [0xd6b27c, 0xb98f5a, 0x5b4433],
           });
@@ -430,9 +462,13 @@ export class Engine {
         }
         case 'nodeGone':
           if (NODES[e.kind].harvest === 'chop') this.props.fell(e.node, e.dx, e.dy);
-          else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : e.kind === 'crate' || e.kind === 'driftwood' ? [0xa98050, 0x7d5d37, 0xb5a68c] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
+          else if (NODES[e.kind].barrier) this.particles.burst(e.x, y(e.x, e.y) + 0.6, e.y, { n: 34, speed: 2.4, up: 3, size: 0.13, life: 0.8, colors: NODES[e.kind].barrier === 'growth' ? GROWTH : [0x9b9d95, 0x7b7d76, 0xb7b9b0] });
+          else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : e.kind === 'crate' || e.kind === 'driftwood' || e.kind === 'cellDoor' ? [0xa98050, 0x7d5d37, 0xb5a68c] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
           if (NODES[e.kind].harvest !== 'chop') this.nudge(e.dx, e.dy, e.kind === 'boulder' ? 0.14 : 0.05);
           this.dirty = true;
+          break;
+        case 'crack':
+          this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 7, speed: 1.3, up: 2.2, gravity: 9, life: 0.45, size: 0.08, colors: [0xd0b88c, 0x9c8056, 0x7a5c3c] });
           break;
         case 'worked':
           this.chips(e.x, y(e.x, e.y) + 0.4, e.y, e.verb === 'feed' ? EMBERS : CHIPS, e.done ? 18 : 6);
@@ -444,12 +480,25 @@ export class Engine {
           break;
         case 'pieceGone':
           this.dirty = true;
-          if (seesPlace(this.sim!, e)) this.chips(e.x, y(e.x, e.y) + 0.6, e.y, CHIPS, e.broken ? 30 : 12);
+          if (!seesPlace(this.sim!, e)) break;
+          if (!e.broken) this.chips(e.x, y(e.x, e.y) + 0.6, e.y, CHIPS, 12);
+          else {
+            this.structures.collapse(e.id);
+            // Lumps that roll out and lie there for a moment, and the dust that they raise.
+            this.particles.burst(e.x, y(e.x, e.y) + 0.6, e.y, { n: 22, speed: 1.7, up: 2.2, size: 0.2, life: 1.7, drop: 0.52, colors: splinters(e.kind) });
+            this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: 12, speed: 1.5, up: 0.7, size: 0.17, life: 0.9, gravity: 0.6, drag: 1.5, drop: 0.2, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+          }
+          break;
+        case 'pieceGives':
+          if (!seesPlace(this.sim!, e)) break;
+          this.structures.strike(e.id, 0.7, 0.7, this.settings.shake === 0, true);
+          this.particles.burst(e.x, y(e.x, e.y) + 0.9, e.y, { n: 10, speed: 1.6, up: 1.8, size: 0.14, life: 1.1, drop: 0.84, colors: splinters(e.kind) });
           break;
         case 'pieceHit':
           // In the dark it is only heard. The slam on the ground that comes with it can still be felt.
           if (!seesPlace(this.sim!, e)) break;
-          this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, CHIPS, 9);
+          this.structures.strike(e.id, e.dx, e.dy, this.settings.shake === 0);
+          this.chips(e.x - e.dx * 0.5, y(e.x, e.y) + 0.8, e.y - e.dy * 0.5, splinters(e.kind), 9);
           this.nudge(e.dx, e.dy, 0.1 * this.felt(e.x, e.y));
           break;
         case 'sprung':
@@ -508,6 +557,12 @@ export class Engine {
         case 'step':
           if (e.type === 'dodge' || e.loud >= 8) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: e.type === 'dodge' ? 7 : 2, speed: 0.9, up: 0.8, gravity: 3, life: 0.45, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
           break;
+        // Another map, or another place on it. Nothing of the old one may be left in the picture, and the camera must not fly there.
+        case 'captured':
+        case 'entered':
+          this.setSim(this.sim!);
+          break;
+        case 'packBack':
         case 'pickup':
           this.particles.burst(e.x, y(e.x, e.y) + 0.4, e.y, { n: 4, speed: 0.6, up: 2.2, gravity: 4, life: 0.4, size: 0.06, colors: [0xfff1c4, 0xf6d98a] });
           break;
@@ -541,11 +596,11 @@ export class Engine {
     return coveredFromCamera(area, [], x, y, groundY(area, x, y), this.cameraYaw);
   }
 
-  /** The dark shape of one that only the dark hides. Behind a tree there is nothing to see of it. */
+  /** The dark shape of one that only the dark hides. Behind a tree or beyond the fog there is nothing to see of it. */
   private glimpse(id: number): void {
     const sim = this.sim!;
     const k = sim.state.kept.find((o) => o.id === id);
-    if (k && this.bearing(k.x, k.y).dist < GLIMPSE.within && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
+    if (k && this.bearing(k.x, k.y).dist < Math.min(GLIMPSE.within, sim.clearFor) && isOpen(sim, k.x, k.y) && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
   }
 
   /** Birds leave a tree. Two or three are enough to be seen as birds. */
@@ -555,9 +610,8 @@ export class Engine {
 
   /** Moves the leaves of a plant that somebody goes through. For those who asked for less motion it bends once and comes back. */
   brush(tile: number, tree: boolean, dx: number, dy: number): void {
-    this.props.brush(tile, dx, dy, { ...SWAY[tree ? 'tree' : 'plant'], ...(this.calm.matches && { beats: 0.5 }) });
+    this.props.brush(tile, dx, dy, { ...SWAY[tree ? 'tree' : 'plant'], ...(this.settings.shake === 0 && { beats: 0.5 }) });
   }
-  private calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   private chips(x: number, y: number, z: number, colors: number[], n: number): void {
     this.particles.burst(x, y, z, { n, speed: 1.8, up: 2.6, size: 0.08, colors });
@@ -567,6 +621,24 @@ export class Engine {
   felt(x: number, y: number): number {
     const { dist } = this.bearing(x, y);
     return Math.max(0, Math.min(1, (JOLT - dist) / (JOLT - JOLT_FULL)));
+  }
+
+  /** Spores that stand in a gap or a mouth never stop drifting. That is what tells them from a plant that only looks strange. */
+  private smoke(sim: Sim, dt: number): void {
+    const a = sim.area;
+    if (this.smoking.area !== a.id) {
+      const inside = a.nodes.filter((n) => n.kind === 'spores').map(({ x, y }) => ({ x, y, wide: 0.5 }));
+      const mouths = a.places.filter((o) => o.mouth && PLACES[o.id].cave === 'spores').map((o) => ({ x: o.mouth!.x, y: o.mouth!.y - 0.6, wide: 1.3 }));
+      this.smoking = { area: a.id, at: [...inside, ...mouths], wait: 0 };
+    }
+    this.smoking.wait -= dt;
+    if (this.smoking.wait > 0) return;
+    this.smoking.wait = SMOKE.every;
+    const p = sim.state.player;
+    for (const o of this.smoking.at) {
+      if (Math.hypot(o.x - p.x, o.y - p.y) > SMOKE.within || !isOpen(sim, o.x, o.y)) continue;
+      this.particles.burst(o.x + (Math.random() - 0.5) * 2 * o.wide, groundY(a, o.x, o.y) + 0.5 + Math.random() * 0.7, o.y, { n: 1, speed: 0.35, up: 0.5, gravity: 0.1, life: 2.4, size: 0.11, drag: 0.2, colors: [0xffd27a, 0xffe7b0, 0xd9a53a] });
+    }
   }
 
   private nudge(dx: number, dy: number, by: number): void {
@@ -586,7 +658,7 @@ export class Engine {
     const a = sim.area;
     const q = this.level;
 
-    this.player.sync(p, a, alpha, dt);
+    this.player.sync(p, a, alpha, dt, sim.masked);
     this.syncKept(sim, alpha, dt);
     this.syncAnimals(sim, alpha, dt);
     this.syncLoose(sim, alpha);
@@ -609,6 +681,7 @@ export class Engine {
     this.camera.position.set(fx + Math.sin(this.yaw) * flat, this.focus.y + Math.sin(ELEVATION) * DISTANCE, fz + Math.cos(this.yaw) * flat);
     this.camera.lookAt(fx, this.focus.y, fz);
     this.camera.updateMatrixWorld();
+    this.glints.update(sim, this.time, this.camera.quaternion);
 
     this.models.enter(a);
     // From here on whatever is still missing is made by those who need it.
@@ -626,9 +699,12 @@ export class Engine {
     this.view.yaw = this.yaw;
     this.view.halfW = this.camera.right / this.camera.zoom;
     this.view.halfH = this.camera.top / this.camera.zoom;
-    environmentAt(dayTime(sim), this.env);
+    if (a.cave) underGround(a.cave.id, this.env);
+    else environmentAt(dayTime(sim), this.env);
     this.steady.hold(this.env, dayTime(sim), at.x, at.z);
-    this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
+    if (!a.cave) this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
+    this.weather.apply(sim, this.env, darkness(sim), dt);
+    this.weather.fall(fx, this.focus.y, fz, this.camera);
     this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), sim.seconds);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
@@ -637,7 +713,10 @@ export class Engine {
     this.props.cull(this.view);
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
+    this.fittings.update(sim);
+    this.caverns.update(sim);
     this.traces.update(sim, this.view);
+    this.smoke(sim, dt);
     this.particles.update(dt);
     this.placeMarker(target, dt);
     const o = this.outline;
@@ -655,7 +734,7 @@ export class Engine {
     }
     if (__PREVIEW__) this.programs.watch(this.renderer);
     // Ground arrives one piece a frame, so a paused game goes on drawing until it is all there.
-    this.stale = this.terrain.waiting;
+    this.stale = this.terrain.waiting || this.rooms.opening;
     const info = this.renderer.info;
     this.stats.calls = info.render.calls;
     this.stats.triangles = info.render.triangles;
@@ -677,7 +756,7 @@ export class Engine {
     this.scene.traverse((o) => {
       if (o instanceof SkinnedMesh && o.skeleton.boneTexture) bytes += dataBytes(o.skeleton.boneTexture);
     });
-    bytes += dataBytes(uniforms.uLampGlow.value) + dataBytes(uniforms.uLampFrom.value);
+    bytes += dataBytes(uniforms.uLampGlow.value) + dataBytes(uniforms.uLampFrom.value) + dataBytes(uniforms.uRooms.value);
     this.stats.textureBytes = bytes;
   }
 
@@ -714,14 +793,14 @@ export class Engine {
     const sim = this.sim!;
     const p = sim.state.player;
     const dark = darkness(sim);
-    const waver = Math.sin(this.time * 9.1) * 0.5 + Math.sin(this.time * 23.7) * 0.3 + Math.sin(this.time * 4.3) * 0.2;
+    const waver = flashes.steady ? 0 : Math.sin(this.time * 9.1) * 0.5 + Math.sin(this.time * 23.7) * 0.3 + Math.sin(this.time * 4.3) * 0.2;
     // Lights are for the dark. By day a fire only warms the ground around it a little.
     const strength = 0.12 + 0.88 * dark;
 
     const def = LIGHTS[ownLight(p)];
     const torch = burningTorch(p);
-    // A torch that is about to go out says so.
-    const weak = torch?.wear === undefined ? 0 : Math.max(0, 1 - torch.wear / GUTTER);
+    // A torch that is about to go out says so, burned down or wet.
+    const weak = torch?.wear === undefined ? 0 : Math.max(0, 1 - Math.min(torch.wear, RAIN.douses - p.soaked) / GUTTER);
     const power = def.power * strength * (1 + waver * (def.flicker + weak * 0.2) - weak * 0.35);
     const k = this.own.radius ? 1 - Math.exp(-dt * 9) : 1;
     this.own.radius += (def.radius - this.own.radius) * k;
@@ -729,14 +808,19 @@ export class Engine {
 
     // The sim's own distance, except in the moment after a torch is lit or lost.
     uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
-    uniforms.uVeil.value = 1 - 0.1 * dark - dark * (1 - dark);
+    // A little of everything comes through, but in a cave only of the rooms that somebody has been in.
+    const { cave } = sim.area;
+    this.rooms.update(sim.area, (cave && sim.state.caves[cave.id]?.rooms) ?? 0, dt);
+    uniforms.uVeil.value = cave ? 1 - CAVE_DIM : 1 - 0.1 * dark - dark * (1 - dark);
     uniforms.uOwn.value.set(at.x, at.y + def.height, at.z, this.own.radius);
     uniforms.uOwnColor.value.copy(this.own.color);
     const standing = lightsAround(sim, this.lamps);
     if (standing[0]?.carried) standing.shift();
     this.maps.update(standing, at.x, at.z, (x, y) => groundY(sim.area, x, y));
     const flicker = standing.reduce((n, l) => n + LIGHTS[l.kind].flicker, 0) / (standing.length || 1);
-    uniforms.uLampPower.value.set(standing.length ? strength : 0, flicker);
+    // The root under the mast swells with light before it blows. Between two breaths it is dim. With less flashing its light is even, and the pores that rise, the sound and the mark tell of the breath.
+    const breath = cave?.hazard?.id === 'pores' && !flashes.steady ? 1 - BREATH.light / 3 + BREATH.light * swollen(breathAt(sim)) : 1;
+    uniforms.uLampPower.value.set(standing.length ? strength * breath : 0, flashes.steady ? 0 : flicker);
   }
 
   /** Opens the view onto the Kept that are raising an arm or were just hit, and boars likewise, most open first. */
@@ -852,7 +936,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = t.verb === 'recover' ? this.fittings.modelOf(t.lost.id) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 
@@ -883,6 +967,7 @@ const tint = new Color();
 const PALE = new Color(0x4a6470);
 const INK = new Color(0x1c2624);
 const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
+const GROWTH = [0x5fa58c, 0x4f8f7a, 0x9ff0cf, 0xb39468];
 const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
 const arrowMaterial = new MeshBasicMaterial({ name: 'arrow', color: 0xd9c9a0 });

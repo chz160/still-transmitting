@@ -24,16 +24,21 @@ const TOUCH = 0.05;
 
 /** The first thing that is wrong, or null. `thorough` looks at every number in the state, which takes a moment. */
 export function wrongWith(sim: Sim, thorough = false): string | null {
-  const { player: p, kept, animals, structures, drops } = sim.state;
+  const { player: p, kept, animals, structures, drops, packs, caves } = sim.state;
   const [bad] = badNumbers(thorough ? sim.state : { player: p, kept, animals });
   if (bad) return bad;
   if (p.hp < 0 || p.hp > PLAYER.maxHealth || Object.values(p.needs).some((n) => n < 0 || n > 100)) return `health ${p.hp}, needs ${JSON.stringify(p.needs)}`;
   const most = packSize(p);
   if (p.pack.length > most) return `${p.pack.length} stacks in a bag for ${most}`;
-  for (const [where, stacks] of [['bag', p.pack], ['box', structures.flatMap((s) => s.box ?? [])], ['drop', drops]] as const) {
+  for (const [where, stacks] of [['bag', p.pack], ['box', structures.flatMap((s) => s.box ?? [])], ['drop', drops], ['lost pack', packs.flatMap((k) => k.pack)]] as const) {
     const odd = stacks.find((s) => !Number.isInteger(s.n) || s.n < 1 || (where !== 'drop' && s.n > ITEMS[s.item].stack));
     if (odd) return `${odd.n} ${odd.item} in one stack (${where})`;
   }
+  if (packs.some((k) => !k.pack.length)) return 'a lost pack with nothing in it';
+  // GAME_DESIGN section 7, rule 8. What the way out depends on is always somewhere that one can get to.
+  const everywhere = [...p.pack, ...drops, ...structures.flatMap((s) => s.box ?? []), ...packs.flatMap((k) => k.pack)];
+  const lost = Object.values(caves).flatMap((c) => c.laid).find((item) => ITEMS[item].required && !everywhere.some((s) => s.item === item));
+  if (lost) return `the ${lost} is nowhere any more`;
   const area = sim.area;
   const bodies: [string, Body, number, 'player' | 'kept'][] = [
     ['the player', p, PLAYER.radius, 'player'],
@@ -44,7 +49,7 @@ export function wrongWith(sim: Sim, thorough = false): string | null {
     if (b.area !== p.area) continue;
     const at = `${b.x.toFixed(2)}, ${b.y.toFixed(2)}`;
     if (blockedTile(sim, area, Math.floor(b.x), Math.floor(b.y), who)) return `${name} is inside a wall or in deep water at ${at}`;
-    if (obstacleDepth(sim, area, b.x, b.y, r) > TOUCH) return `${name} is inside a tree or rock at ${at}`;
+    if (obstacleDepth(sim, area, b.x, b.y, r, who) > TOUCH) return `${name} is inside a tree or rock at ${at}`;
   }
   return null;
 }

@@ -1,5 +1,5 @@
 import { STYLES } from '../data/bot.ts';
-import { TOOL_IDS } from '../data/items.ts';
+import { ITEM_IDS, TOOL_IDS } from '../data/items.ts';
 import { NEED_IDS } from '../sim/systems/needs.ts';
 import type { Result } from './play.ts';
 
@@ -33,6 +33,11 @@ const COLUMNS: readonly [string, (r: Result) => string | number][] = [
   ['beaten', (r) => r.beaten],
   ['charged', (r) => r.charged],
   ['gored', (r) => r.gored],
+  ['taken', (r) => r.captured],
+  ['got out', (r) => r.escaped],
+  ['caves', (r) => r.visits],
+  ['clues', (r) => r.clues],
+  ['gear', (r) => r.gear.join(' ') || '-'],
   ['missed', (r) => missed(r).join(' ') || '-'],
 ];
 
@@ -88,6 +93,7 @@ export function summary(results: readonly Result[], title: string): string {
     `- Fights, mean: ${mean((r) => r.fights)}, blows taken ${mean((r) => r.hitBy)}, Kept put down ${mean((r) => r.beaten)}. Charges of boars ${mean((r) => r.charged)}, of which hit ${mean((r) => r.gored)}. Animals killed ${mean((r) => r.hunted)}. Nights slept: ${mean((r) => r.nights)}.`,
     `- Seeds that built: ${built.join(', ') || 'nothing'}.`,
     `- Seeds that made: ${made.join(', ') || 'nothing'}.`,
+    `- Went into a cave: ${count((r) => r.visits > 0)}. Have what is there: ${ITEM_IDS.filter((id) => results.some((r) => r.gear.includes(id))).map((id) => `${id} ${count((r) => r.gear.includes(id))}`).join(', ') || 'nobody'}. Looked at in there, mean: ${mean((r) => r.clues)}.`,
     `- Stuck, mean: ${mean((r) => r.stuck)} s${spots.length ? `; mostly at ${spots.join(', ')}` : ''}.`,
   ].join('\n');
 }

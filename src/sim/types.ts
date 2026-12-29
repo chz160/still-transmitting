@@ -1,13 +1,17 @@
 import type { Errand, Stage, TraceKind } from '../data/attention.ts';
+import type { Layout } from '../data/controls.ts';
 import type { AnimalKind } from '../data/animals.ts';
+import type { ClueId } from '../data/clues.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Harvest, NodeKind } from '../data/nodes.ts';
 import type { KeptType } from '../data/enemies.ts';
+import type { HazardId } from '../data/hazards.ts';
 import type { NoiseKind } from '../data/noise.ts';
 import type { Need, Region } from '../data/needs.ts';
 import type { Barrier, PlaceId } from '../data/places.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
+import type { Weather } from '../data/weather.ts';
 import type { RngState } from './rng.ts';
 
 export type AreaId = 'test' | 'island' | 'tidewell' | 'rootcellar' | 'sump' | 'choir';
@@ -27,6 +31,8 @@ export type Command =
   | { type: 'dismantle'; id: number }
   /** Puts one material into a damaged piece. The screen of a box needs this, because the button opens the box. */
   | { type: 'mend'; id: number }
+  /** Puts one piece of wood on a fire. The page for cooking needs this, because the button opens that page. */
+  | { type: 'feed'; id: number }
   /** Moves a stack, or part of it, from the bag into a storage box, and back. Places count from 0. */
   | { type: 'stash'; id: number; from: number; n?: number }
   | { type: 'fetch'; id: number; from: number; n?: number };
@@ -46,6 +52,8 @@ export interface Input {
    * Only for those who watch: they want to be seen.
    */
   view?: number;
+  /** Where the controls lie over that picture, also only for them. Without it they take it to be the way it is at first. */
+  layout?: Layout;
 }
 
 export const idleInput = (): Input => ({ move: { x: 0, y: 0 }, action: false, dodge: false, quick: false, commands: [] });
@@ -128,16 +136,16 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place';
-  /** An id, the tile for a node, or the place in the list of the area's places. Water is all one, so it is always 0. */
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue';
+  /** An id, the tile for a node, or the place in the list of the area's places or clues. Water is all one, and a cave has one way out, so these are always 0. */
   id: number;
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
-export type Cause = 'kept' | 'boar' | Need;
+export type Cause = 'kept' | 'boar' | 'spores' | Need;
 
 export interface Player extends Body {
   name: string;
@@ -154,14 +162,16 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box and `slept` after a night. It does not go over to feeding a fire or finishing off a Kept by itself. */
+  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box or cooking, `looked` after a clue, `slept` after a night and `moved` on another map. It does not go over to feeding a fire, cooking or finishing off a Kept by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
   /** Seconds of protection left after taking a hit. */
   grace: number;
-  /** Seconds since anything last took health. */
+  /** Seconds since anything last took health, or since the fall. */
   sinceHurt: number;
+  /** Seconds that the rain has fallen on the torch in their hand. Out of the rain it dries again. */
+  soaked: number;
   /** Noise made this tick, as a radius in metres. */
   noise: number;
   pack: Stack[];
@@ -173,9 +183,16 @@ export interface Player extends Body {
   defeated: boolean;
   /** Set with `defeated`. */
   cause: Cause | null;
+  /** This survivor has been taken to the cells once, so the next defeat is the last. */
+  captured: boolean;
+  /** They were carried off and have not been out since. Until then the Kept take them for caught, and no raid waits for them outside. */
+  held: boolean;
+  /** They lie in the cell and have not got up yet, and this is what brought them down. The page that explains it all goes by it, also after the game was closed. */
+  waking: Cause | null;
 }
 
 export type KeptMode =
+  | 'guard' // at its post in a cave, until it sees or hears somebody
   | 'watch' // stand off and stare
   | 'retreat' // back away from an approaching player
   | 'circle' // in a fight, waiting for an opening
@@ -239,6 +256,8 @@ export interface Kept extends Body {
   callIn: number;
   /** Seconds that it goes on after whoever hit it, before it turns to structures again. */
   grudge: number;
+  /** Where it keeps guard. While it hears nothing it stays near there. */
+  post?: { x: number; y: number };
   /** What it carries off. It drops that when it goes down. */
   loot?: Loot;
 }
@@ -322,9 +341,9 @@ export interface Attention {
   loud: { area: AreaId; x: number; y: number } | null;
   /**
    * The raid of this night, or null. They come at a tick, from a direction, and are this group once they are there. One that is `over` stays until dawn.
-   * `since` is the tick from which on its signs grow.
+   * `since` is the tick from which on its signs grow. `left` are those who are still after a player who slipped away from them into a cave.
    */
-  raid: { since: number; at: number; from: number; group: number; over: boolean } | null;
+  raid: { since: number; at: number; from: number; group: number; over: boolean; left?: KeptType[] } | null;
   /** Somebody has got to the base or come for the sleeper since the last turn. Whoever really came leaves their own signs, and nobody else's are added. */
   came: boolean;
 }
@@ -359,6 +378,18 @@ export interface Drop {
   shed?: true;
 }
 
+/** Everything that a survivor carried, in one heap that is taken up at once. What was thrown down for a captive, and later what lies beside the dead (#29). */
+export interface LostPack {
+  id: number;
+  area: AreaId;
+  x: number;
+  y: number;
+  pack: Stack[];
+  /** What was in the hand and on the quick button. */
+  weapon: ItemId | null;
+  quick: ItemId | null;
+}
+
 export interface Arrow {
   id: number;
   area: AreaId;
@@ -377,6 +408,8 @@ export interface NodeChange {
   hp?: number;
   /** Tick when it grows back. Present means it is gone now. */
   back?: number;
+  /** The name of a barrier that is open. It stays that for good, for whoever comes after as well. */
+  cleared?: string;
 }
 
 /** What went on around someone who slept: fires that went out, water that ran together, meat that got dry, hares that were caught. */
@@ -387,6 +420,18 @@ export interface Night {
   hares: number;
 }
 
+/** The weather of the island. */
+export interface Sky {
+  now: Weather;
+  /** The ticks at which it began and at which it ends. With null it stays. */
+  since: number;
+  until: number | null;
+  /** What comes after it, once that is decided. */
+  next: Weather | null;
+  /** Spells that have passed. The dice of each go by its number. */
+  turn: number;
+}
+
 /** What the survivors have seen of the island. */
 export interface Known {
   /** The region that the player was last told they are in. Null before the first time. */
@@ -395,6 +440,16 @@ export interface Known {
   seen: string;
   /** In the order in which they were found. */
   found: PlaceId[];
+  /** What was looked at in the caves, in the same order. The journal goes by this (#32). */
+  clues: ClueId[];
+}
+
+/** What is different in a cave since somebody was there, besides what lies about in it and what stands on its map. */
+export interface CaveState {
+  /** The rooms that somebody has been in: one bit each, by the digit of the room in the plan. */
+  rooms: number;
+  /** What has been laid out there. From then on it is a thing like any other, wherever it is. */
+  laid: ItemId[];
 }
 
 /**
@@ -417,15 +472,21 @@ export interface GameState {
   /** Tick at which the last blow lands that a Kept or a boar has begun. The next one has to leave room for a dodge. */
   blowAt: number;
   noises: Noise[];
+  weather: Sky;
   /** Seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
   visits: { lull: number } | null;
+  /** The tick until which nobody new comes, because the player has just come out from under the ground. Of no meaning once it has passed. */
+  quiet: number;
   attention: Attention;
   traces: Trace[];
   known: Known;
   drops: Drop[];
+  packs: LostPack[];
   arrows: Arrow[];
   structures: Structure[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
+  /** Those that somebody has been in. */
+  caves: Partial<Record<AreaId, CaveState>>;
   /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
   woken: number;
 }
@@ -447,8 +508,12 @@ export type SimEvent =
   | { type: 'worked'; verb: WorkVerb; id: number; kind: StructureKind; x: number; y: number; done: boolean }
   /** The screen of a storage box should open. `taken` is what somebody has carried off since the last time. */
   | { type: 'openBox'; id: number; taken?: Loot }
+  /** The recipes should open, with this one chosen: the button was pressed at a fire. */
+  | { type: 'openCook'; id: number; recipe: RecipeId }
   /** `knock` is a blow of those who only try the walls. */
   | { type: 'pieceHit'; id: number; kind: StructureKind; x: number; y: number; dx: number; dy: number; damage: number; knock?: true }
+  /** That blow has left it so weak that the next few bring it down. */
+  | { type: 'pieceGives'; id: number; kind: StructureKind; x: number; y: number }
   /** Taken down by the player, or broken. */
   | { type: 'pieceGone'; id: number; kind: StructureKind; x: number; y: number; broken: boolean }
   /** A spike trap went off under someone. */
@@ -495,11 +560,31 @@ export type SimEvent =
   | { type: 'crafted'; item: ItemId; n: number }
   /** `next` is what the hand holds now. */
   | { type: 'burnedOut'; item: ItemId; next: ItemId | null }
+  /** The rain has put out the torch in the player's hand. It goes back into the bag. */
+  | { type: 'doused'; item: ItemId; next: ItemId | null }
   | { type: 'need'; need: Need; level: 1 | 2 }
-  /** The player has slept. `x`, `y` is where the first of those who came stands. `need` is what hurt too much to sleep on. */
-  | { type: 'woke'; by: 'dawn' | 'kept' | 'need'; need?: Need; x: number; y: number; night: Night }
+  /** The player has slept. `x`, `y` is where the first of those who came stands. `need` is what hurt too much to sleep on, `sky` the weather that they wake to. */
+  | { type: 'woke'; by: 'dawn' | 'kept' | 'need'; need?: Need; x: number; y: number; night: Night; sky: Weather }
   /** The player has come into another part of the island. */
   | { type: 'region'; region: Region }
   /** A landmark has been reached for the first time. */
   | { type: 'found'; place: PlaceId; x: number; y: number }
-  | { type: 'defeat' };
+  /** The player has fallen. For one who has been taken before it is the end, else `captured` comes next. */
+  | { type: 'defeat' }
+  /** The player has woken in a cell, half a day after what brought them down. */
+  | { type: 'captured'; cause: Cause }
+  /** They have their things back, but for so many stacks that did not fit. */
+  | { type: 'packBack'; x: number; y: number; left: number }
+  /** They have gone into a cave or come out of one. `left`: their pack is still in there. */
+  | { type: 'entered'; area: AreaId; left?: true }
+  /** A dry root broke under the player's foot. */
+  | { type: 'crack'; x: number; y: number }
+  /** The root begins to swell, and blows. `x`, `y` is the nearest of its pores. */
+  | { type: 'swell'; x: number; y: number }
+  | { type: 'breath'; x: number; y: number }
+  /** The player has come near something that they should know about before they step on it. */
+  | { type: 'hazard'; what: HazardId; x: number; y: number }
+  /** The mask has gone on, by itself. */
+  | { type: 'masked' }
+  /** `first`: nobody had looked at this before. */
+  | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number };

@@ -1,17 +1,17 @@
 import type { Stage } from '../data/attention.ts';
+import { CAPTURE, CAVES } from '../data/caves.ts';
 import { BEACON } from '../data/beacon.ts';
 import type { Mood } from '../data/music.ts';
+import { PLACES } from '../data/places.ts';
 import { REGION_IDS } from '../data/regions.ts';
-import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Weather } from '../data/sounds.ts';
+import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Bed } from '../data/sounds.ts';
+import type { Weather } from '../data/weather.ts';
 import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
 import { gathering } from '../sim/systems/attention.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
-import type { AreaId } from '../sim/types.ts';
 import { G, type Area } from '../sim/world/area.ts';
 import { silence, type Levels } from './mixer.ts';
-
-const OPEN_AIR: ReadonlySet<AreaId> = new Set<AreaId>(['test', 'island']);
 
 /** Near is loud, and it is gone at the end of its reach. */
 const fall = (away: number, within: number) => Math.max(0, 1 - away / within) ** 1.5;
@@ -26,11 +26,14 @@ export class Scape {
   mood: Mood = 'day';
   stage: Stage = 'watch';
   under = false;
+  /** What is always there in the cave that the player is in. */
+  private bed: Bed = 'cave';
   /** A raid is on its way and hums. That is the voice of the stage until they are there: the figure on the radio would cover it. */
   hums = false;
-  /** #27 sets this from the game. Until then only tests and the debug hook of preview builds do. */
+  /** Both come from the game in every frame: what the sky does, and how much of it is there yet, from 0 to 1. */
   weather: Weather = 'clear';
-  /** The debug hook of preview builds. `null` asks the game, which is what happens in caves (#24) without any change here. */
+  much = 1;
+  /** The debug hook of preview builds. `null` asks the game. */
   pretend: { under: boolean | null; stage: Stage | null } = { under: null, stage: null };
   private t = 0;
   private since: number = FOLLOW.every;
@@ -40,8 +43,14 @@ export class Scape {
   step(sim: Sim, yaw: number, dt: number): boolean {
     this.t += dt;
     this.since += dt;
-    this.under = this.pretend.under ?? !OPEN_AIR.has(sim.area.id);
-    this.mood = this.under ? 'cave' : phase(sim);
+    const { cave } = sim.area;
+    const under = this.pretend.under ?? cave !== undefined;
+    // Not a moment of the sea in there, nor of the rock outside.
+    if (under !== this.under) this.since = FOLLOW.every;
+    this.under = under;
+    const own = CAVES[cave?.id ?? CAPTURE.cave].sound;
+    this.bed = own.bed;
+    this.mood = this.under ? own.mood : phase(sim);
     const { stage, raid } = sim.state.attention;
     // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.
     this.stage = this.pretend.stage ?? (this.under || raid?.over ? 'watch' : stage);
@@ -60,13 +69,14 @@ export class Scape {
     const { levels, t } = this;
     for (const b of BED_NAMES) levels[b].gain = 0;
     if (this.under) {
-      levels.cave.gain = BEDS.cave.gain;
+      Object.assign(levels[this.bed], { gain: BEDS[this.bed].gain, pan: 0 });
       this.fires(sim, yaw);
       return;
     }
     const p = sim.state.player;
-    const { bed, rest } = WEATHER[this.weather];
-    if (bed) levels[bed].gain = BEDS[bed].gain;
+    const { bed, rest: left } = WEATHER[this.weather];
+    const rest = 1 - (1 - left) * this.much;
+    if (bed) levels[bed].gain = BEDS[bed].gain * this.much;
     const dark = darkness(sim);
     const region = REGION_IDS[sim.area.region[Math.floor(p.y) * sim.area.w + Math.floor(p.x)] ?? 0]!;
     const wind = WINDY[region] * swell(t, SWELL.wind) * rest;
@@ -76,9 +86,12 @@ export class Scape {
     this.fires(sim, yaw);
     const mast = sim.area.places.find((o) => o.id === 'mast');
     if (mast) this.place('mast', mast.x - p.x, mast.y - p.y, yaw, fall(Math.hypot(mast.x - p.x, mast.y - p.y), BEDS.mast.within!) * rest);
+    // The spores hum to somebody in front of them as well, and not only behind them.
+    const mouth = sim.area.places.find((o) => o.mouth && PLACES[o.id].cave === 'spores')?.mouth;
+    if (mouth) this.place('choir', mouth.x - p.x, mouth.y - p.y, yaw, fall(Math.hypot(mouth.x - p.x, mouth.y - p.y), BEDS.choir.within!));
   }
 
-  private place(bed: 'sea' | 'fire' | 'mast', dx: number, dy: number, yaw: number, gain: number): void {
+  private place(bed: 'sea' | 'fire' | 'mast' | 'choir', dx: number, dy: number, yaw: number, gain: number): void {
     const l = this.levels[bed];
     l.gain = gain * BEDS[bed].gain;
     const d = Math.hypot(dx, dy);

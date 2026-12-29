@@ -1,6 +1,7 @@
 import { ITEM_PARTS, DRINKS, GROUND_STEPS, HIDES, NODE_PARTS, PIECE_PARTS, SWING_RATES, TOOL_PARTS, type Part } from '../data/sounds.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
+import { keyTo } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -23,7 +24,9 @@ export function partsOf(sim: Sim, e: SimEvent): readonly Part[] | undefined {
       return [BY_GROUND[e.ground] ?? 'step/earth'];
     case 'nodeHit': {
       const job = NODES[e.kind].harvest;
-      return [job === 'chop' || job === 'mine' ? tool(bestTool(sim.state.player, job).item) : 'with/hands', NODE_PARTS[e.kind].hit];
+      const { barrier } = NODES[e.kind];
+      const used = barrier ? keyTo(sim.state.player.pack, barrier) : job === 'chop' || job === 'mine' ? bestTool(sim.state.player, job).item : null;
+      return [tool(used), NODE_PARTS[e.kind].hit];
     }
     case 'rummage':
       return [NODE_PARTS[e.kind].hit];

@@ -37,14 +37,21 @@ export const WARMTH = {
   day: 80,
   /** Low enough to weaken but not to harm: that takes water, rain or the ridge as well. A torch is just enough to prevent it. */
   night: 15,
+  /** Under the ground, whatever the hour. Cool, but nobody has to hurry. */
+  cave: 50,
   region: { coast: 0, pinewood: 0, fen: 0, orchard: 0, ridge: -25 } satisfies Record<Region, number>,
   rain: -25,
   wading: -15,
+  /** Up to the chest in the black water of the Sump. Nobody settles at anything there, with a coat either: it is a matter of seconds. */
+  chill: -100,
   torch: 15,
   coat: 30,
   /** What gives off heat, and how near one has to be in metres. */
   heat: { campfire: { warmth: 80, within: 5 } } as Partial<Record<LightKind, { warmth: number; within: number }>>,
   /** Points per second toward that warmth. */
   cooling: 1.2,
+  /** The same in that water, and what it takes from health besides, once there is no warmth left. */
+  chilling: 5,
+  freezing: 2.5,
   warming: 5,
 };

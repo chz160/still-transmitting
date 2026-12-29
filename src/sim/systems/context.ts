@@ -1,20 +1,24 @@
 import { ANIMALS } from '../../data/animals.ts';
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
-import { BUILD } from '../../data/structures.ts';
+import { BUILD, STRUCTURES } from '../../data/structures.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
-import { count, fits, has } from '../pack.ts';
-import { PLACES, type PlaceId } from '../../data/places.ts';
+import { count, fits, has, keyTo } from '../pack.ts';
+import type { ClueId } from '../../data/clues.ts';
+import type { PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Aim, Animal, Drop, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
+import type { Aim, Animal, Drop, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
 import { blindGround, heightAt, type Area } from '../world/area.ts';
-import { jobAt } from './build.ts';
+import { canMend, jobAt } from './build.ts';
+import { isKnownClue } from './caves.ts';
+import { roomFor } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
-import { middleOf, nearestPoint } from './structures.ts';
+import { gapTo, middleOf, nearestPoint } from './structures.ts';
+import { leftInside, shutBy } from './ways.ts';
 
 interface Common {
   x: number;
@@ -27,7 +31,8 @@ interface Common {
 export type Target = Common &
   (
     | { verb: 'attack'; foe: Foe } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill'; tile: number }
-    | { verb: WorkVerb; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
+    | { verb: WorkVerb | 'cook'; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
+    | { verb: 'recover'; lost: LostPack } | { verb: 'look'; clue: ClueId; index: number }
   );
 
 /**
@@ -36,19 +41,22 @@ export type Target = Common &
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
  * press is for the next one. `finish` is a Kept that is down but alive: it comes after all loose items. Water comes after everything that can be
  * used up, because it never is: before the reeds beside it, a held thumb would never get to them. Things that cannot be done come last. `tend`
- * is what can wait, such as more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
+ * is what can wait: cooking, and more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
  * that only happens to be about is `game`: after everything in reach, also water, or nobody with a bow in hand could drink with a deer in view.
  * It is `behind` even what cannot be done, if the player looks at that: a tap there asks why, and must not shoot at something at their back.
  * A thumb that stays down after such an answer leaves it alone altogether, because a fire or a shelter is no longer on offer then (`isDeliberate`).
  */
 const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, game: 13, obstacle: 14, behind: 15 };
 
-/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, or finish off a Kept. */
-const DELIBERATE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['feed', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || (t.verb === 'attack' && t.foe.mode === 'down');
+/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
+const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || t.verb === 'look' || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
-const SIDE_BY_SIDE: ReadonlySet<WorkVerb> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
+const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
+
+/** What does not have to wait while raiders are at a wall: the fight, what lies about, and the walls themselves. */
+const URGENT: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['attack', 'pickup', 'recover', 'enter', 'build', 'repair']);
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
@@ -63,7 +71,7 @@ interface Choice {
 }
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, pieces, nodes, water, mouths];
+const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -94,6 +102,8 @@ export function aimAt(t: Target | null): Aim | null {
   if (t.verb === 'attack') return { on: isAnimal(t.foe) ? 'animal' : 'kept', id: t.foe.id };
   if (t.verb === 'fill') return { on: 'water', id: 0 };
   if (t.verb === 'enter') return { on: 'place', id: t.index };
+  if (t.verb === 'look') return { on: 'clue', id: t.index };
+  if (t.verb === 'recover') return { on: 'pack', id: t.lost.id };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
 }
@@ -120,10 +130,12 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     all.push({ rank: first, dist, off: Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)), kept, target });
   };
   for (const source of SOURCES) source(sim, offer, bank);
+  const rescue = toRescue(sim);
   const about = all.some((c) => c.target.obstacle && aside(c) < TARGET.meant) ? RANK.behind : RANK.game;
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
+    if (rescue && aside(c) >= rescue.off && !URGENT.has(c.target.verb) && !inTheWay(sim, c, rescue.gap)) continue;
     const stray = c.rank === RANK.hunt && !means(p, c, all);
     if (stray && p.pressed?.verb === 'refused') continue;
     const rank = stray ? about : c.rank;
@@ -133,6 +145,46 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     best = c.target;
   }
   return best;
+}
+
+/**
+ * The damaged piece that the player is on their way to in a raid: how far they would have to turn to look straight at it, and how far off it is. Null if there is none. Without this a
+ * thumb that is down on the way there fells a whole tree or opens a box, while the wall comes down. Whoever looks at the tree or the box still gets it.
+ */
+function toRescue(sim: Sim): { off: number; gap: number } | null {
+  const { attention: { raid }, groups, player: p, structures } = sim.state;
+  // Raiders whom the player has slipped away from are still about: they are there again in a moment.
+  if (!(raid?.left && !raid.over) && !Object.values(groups).some((g) => g.raid && !g.broken)) return null;
+  let best: { off: number; gap: number } | null = null;
+  for (const s of structures) {
+    if (s.area !== p.area || !canMend(sim, s)) continue;
+    const gap = gapTo(s, p);
+    if (gap > BUILD.reach + TARGET.rescue) continue;
+    const at = middleOf(s);
+    const off = Math.abs(angleDiff(Math.atan2(at.y - p.y, at.x - p.x), p.facing));
+    if (off < Math.min(best?.off ?? Infinity, TARGET.meant) && inArmsWay(sim, sim.area, p, nearestPoint(s, p), s)) best = { off, gap };
+  }
+  return best;
+}
+
+/**
+ * Whether something solid stands right between the player and a piece that is so far off and still out of reach. Whoever looks at both and pushes on is held up by it, and if the button
+ * did not offer it either, nothing at all would happen there. One that they meet with their shoulder is not meant: they are round it long before a tree would be down. Unless there is
+ * something else on their other side, a second trunk or a ledge, and they cannot get any farther.
+ */
+function inTheWay(sim: Sim, { target: t, dist, off }: Choice, gap: number): boolean {
+  if (gap <= BUILD.reach || dist >= gap || off >= Math.PI / 2) return false;
+  const half = 'node' in t ? NODES[t.kind].radius : 'piece' in t && t.piece.solid && STRUCTURES[t.piece.kind].blocks === 'all' ? 0.5 : 0;
+  if (!half) return false;
+  const p = sim.state.player;
+  return Math.hypot(t.x - p.x, t.y - p.y) * Math.sin(off) < half * TARGET.squarely || (dist < PLAYER.radius + TARGET.touch && isWedged(sim));
+}
+
+/** Whether a step straight ahead would take the player nowhere. It is only tried, on a copy, so whoever stands there without pushing gets the same answer. */
+function isWedged(sim: Sim): boolean {
+  const p = sim.state.player;
+  const step = Math.max(PLAYER.walkSpeed, Math.hypot(p.vx, p.vy)) * DT;
+  return moveBody(sim, sim.area, { ...p }, Math.cos(p.facing) * step, Math.sin(p.facing) * step, PLAYER.radius) < step * TARGET.wedged;
 }
 
 /** Whether the thumb went down for some work and is still there. It does not go on to shoot at an animal that the player never meant. */
@@ -241,11 +293,13 @@ function nodes(sim: Sim, offer: Offer): void {
       if (!n) continue;
       const def = NODES[n.kind];
       const d = Math.hypot(n.x - p.x, n.y - p.y) - def.radius;
-      if (d > HARVEST.reach + TARGET.linger || !inArmsWay(sim, a, p, n)) continue;
-      const bare = def.harvest === 'mine' && !bestTool(p, 'mine').power;
-      offer(def.harvest === 'open' ? RANK.open : RANK.harvest, d, d - HARVEST.reach, {
-        verb: def.harvest, x: n.x, y: n.y, node: n.tile, kind: n.kind, ...(bare && { obstacle: 'noPick' }),
-      });
+      // What it takes for a barrier is said from a little farther off, because a figure that stands right in front of it covers it.
+      const reach = def.barrier ? PLACE.barrierReach : HARVEST.reach;
+      if (d > reach + TARGET.linger || !inArmsWay(sim, a, p, n)) continue;
+      const key = def.barrier && keyTo(p.pack, def.barrier);
+      if (key && def.harvest === 'pass') continue;
+      const lacks = def.barrier ? !key && def.barrier : def.harvest === 'mine' && !bestTool(p, 'mine').power && ('noPick' as const);
+      offer(def.harvest === 'open' ? RANK.open : RANK.harvest, d, d - reach, { verb: def.harvest, x: n.x, y: n.y, node: n.tile, kind: n.kind, ...(lacks && { obstacle: lacks }) });
     }
   }
 }
@@ -258,7 +312,7 @@ function pieces(sim: Sim, offer: Offer): void {
     const at = nearestPoint(s, p);
     const d = Math.hypot(at.x - p.x, at.y - p.y);
     if (d > BUILD.reach + TARGET.linger || !inArmsWay(sim, sim.area, p, at, s)) continue;
-    const job = jobAt(sim, s, p.pressed !== null && !(p.pressed.verb === 'store' && p.pressed.id === s.id));
+    const job = jobAt(sim, s, p.pressed);
     if (!job) continue;
     const { verb, item, obstacle, idle } = job;
     offer(idle ? RANK.tend : SIDE_BY_SIDE.has(verb) ? RANK.build : RANK.open, d, d - BUILD.reach, {
@@ -304,13 +358,44 @@ function water(sim: Sim, offer: Offer, bank: number): void {
   offer(RANK.water, near.d, near.d - WATER.reach, { verb: 'fill', x, y, tile, ...(obstacle && { obstacle }) });
 }
 
-/** The mouths of caves. Going in comes with the caves themselves (#24, #25): until then each only says what is in the way. */
+/** What was lost with a defeat. All of it is one thing, however much it is. */
+function lostPacks(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  for (const lost of sim.state.packs) {
+    const d = Math.hypot(lost.x - p.x, lost.y - p.y);
+    if (lost.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, lost)) continue;
+    offer(RANK.story, d, d - PICKUP.buttonRadius, { verb: 'recover', x: lost.x, y: lost.y, lost, ...(!roomFor(sim, lost) && { obstacle: 'bagFull' }) });
+  }
+}
+
+/**
+ * The mouths of caves, from outside and from inside. What fills one is a thing like any other that the button works on (`nodes`), and as long as it stands there nobody goes in. Only
+ * spores are nothing that could be cleared away. Nothing is in the way of one who comes out, nor of one whose pack is still in there.
+ */
 function mouths(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
-  sim.area.places.forEach(({ id, mouth }, index) => {
+  const { cave, spawn } = sim.area;
+  if (cave) {
+    const d = Math.hypot(spawn.x - p.x, spawn.y - p.y);
+    if (d < PLACE.leaveReach + TARGET.linger && inArmsWay(sim, sim.area, p, spawn)) offer(RANK.story, d, d - PLACE.leaveReach, { verb: 'enter', x: spawn.x, y: spawn.y, place: cave.id, index: 0 });
+    return;
+  }
+  sim.area.places.forEach(({ id, mouth, shut }, index) => {
     if (!mouth) return;
+    const by = leftInside(sim, id) ? null : shutBy(sim, id);
+    // What stands in the way is something to work on itself.
+    if (by && shut !== undefined) return;
     const d = Math.hypot(mouth.x - p.x, mouth.y - p.y);
-    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, obstacle: PLACES[id].cave });
+    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, ...(by && { obstacle: by }) });
+  });
+}
+
+/** What there is to look at. Once that is done it can still be looked at, but it is nothing that anybody is waiting for. */
+function clues(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  sim.area.cave?.clues.forEach(({ id, x, y }, index) => {
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d < PLACE.lookReach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) offer(isKnownClue(sim, id) ? RANK.tend : RANK.story, d, d - PLACE.lookReach, { verb: 'look', x, y, clue: id, index });
   });
 }
 

@@ -21,7 +21,7 @@ export const SIGHT = {
 };
 
 /**
- * A dark shape, shown for a moment at the place of someone whom only the dark or fog hides. It is kept for the two moments that decide a
+ * A dark shape, shown for a moment at the place of someone whom only the dark hides. It is kept for the two moments that decide a
  * night: one that has watched long enough and comes for the player, and one that calls others.
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
@@ -60,6 +60,7 @@ export const SOUND_CUES = {
   mine: { mark: 'call' },
   crack: { mark: 'call', far: true },
   thud: { mark: 'call', far: true },
+  creak: { mark: 'call', far: true },
   rustle: { mark: 'call' },
   open: { mark: 'call' },
   pickup: { mark: 'call' },
@@ -96,6 +97,12 @@ export const SOUND_CUES = {
   alarm: { mark: 'alarm', far: true },
   snort: { mark: 'threat', far: true },
   gallop: { mark: 'threat' },
+  /** Dry roots under the player's own feet. */
+  splinter: { mark: 'call' },
+  /** The root under the mast draws breath, and lets it go. */
+  swell: { mark: 'call' },
+  blow: { mark: 'call' },
+  mask: { told: 'a message, and the mask on the face' },
   eat: { told: 'the item leaves the hand and its meter fills' },
   warn: { told: 'a message and a label on the need', like: 'sign' },
   fizzle: { told: 'a message, and it gets darker' },
@@ -118,7 +125,7 @@ export const HEARING = {
  * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
-  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'worked',
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'worked', 'crack',
 ]);
 
 export type SignName = 'brush' | 'tread' | 'murmur';
@@ -165,3 +172,9 @@ export const SWAY = {
   tree: { lean: 0.055, time: 1.1, beats: 3 },
   plant: { lean: 0.3, time: 0.9, beats: 3 },
 };
+
+/** How a piece of a base moves when it is struck: like a plant, but stiffer and quicker. `gives` is how much farther when that blow leaves it about to fall. */
+export const STRUCK = { lean: 0.07, time: 0.45, beats: 4, gives: 2.5 };
+
+/** And when it is broken: how quickly it comes down, in m/s², and how far it leans over by then, as a share of its height. */
+export const COLLAPSE = { gravity: 11, lean: 0.55 };

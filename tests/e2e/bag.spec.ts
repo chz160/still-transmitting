@@ -2,6 +2,7 @@ import { expect as strict, test, type Locator, type Page } from '@playwright/tes
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Player, Stack, Structure } from '../../src/sim/types.ts';
+import { audit } from '../helpers/audit.ts';
 import { holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { sound: { log: string[] }; menu: { open(sim: object): void } } };
@@ -183,7 +184,7 @@ test('dropping the satchel says that more fell out', async ({ page }) => {
   await does(page, 'drop').tap();
   expect((await player(page)).pack).toHaveLength(14);
   await expect(page.locator('.caption')).toHaveText('Dropped satchel, 5 fell out');
-  expect(await faults(page, { left: 0, right: 0, top: 0, bottom: 0 })).toEqual([]);
+  expect(await audit(page, { root: '.menu' })).toEqual([]);
 });
 
 test('recipes: what can be made comes first, and each shows its materials and its station', async ({ page }) => {
@@ -683,61 +684,6 @@ test.describe('interruptions while the bag is open', () => {
   });
 });
 
-/** What is wrong with the page as it stands: size, place, covered buttons, small, clipped or overlapping text. */
-const faults = (page: Page, inset: { left: number; right: number; top: number; bottom: number }) =>
-  page.evaluate((inset) => {
-    const out: string[] = [];
-    const root = document.querySelector('.menu')!;
-    const list = root.querySelector('.roll .scroll')?.getBoundingClientRect();
-    // Rows that are scrolled away, or partly, are not on the page.
-    const away = (e: Element) => {
-      const r = e.closest('.row')?.getBoundingClientRect();
-      return Boolean(r && list && (r.top < list.top - 1 || r.bottom > list.bottom + 1));
-    };
-    const name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
-    const says = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
-    const inside = (r: DOMRect, o: { left: number; right: number; top: number; bottom: number }) => r.left >= o.left - 0.6 && r.right <= o.right + 0.6 && r.top >= o.top - 0.6 && r.bottom <= o.bottom + 0.6;
-    const safe = { left: inset.left, right: innerWidth - inset.right, top: inset.top, bottom: innerHeight - inset.bottom };
-    for (const e of root.querySelectorAll('button, .panel, .caption, .tile, .roll')) {
-      const r = e.getBoundingClientRect();
-      if (!away(e) && !inside(r, safe)) out.push(`${name(e)} leaves the safe area: ${says(r)}`);
-    }
-    const buttons = [...root.querySelectorAll('button')].filter((b) => !away(b));
-    for (const b of buttons) {
-      const r = b.getBoundingClientRect();
-      if (r.width < 48 || r.height < 48) out.push(`${name(b)} is ${r.width}x${r.height}`);
-      for (const [dx, dy] of [[0, 0], [23, 0], [-23, 0], [0, 23], [0, -23]] as const) {
-        if (!b.contains(document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy))) out.push(`${name(b)} is covered at ${dx},${dy}`);
-      }
-    }
-    const line = root.querySelector('.caption')!;
-    if (line.scrollWidth > line.clientWidth) out.push(`"${line.textContent}" is cut off`);
-    const texts: { text: string; r: DOMRect }[] = [];
-    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) {
-      const node = walk.currentNode;
-      const e = node.parentElement!;
-      const text = node.textContent!.trim();
-      if (!text || away(e)) continue;
-      if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`"${text}" is under 16 px`);
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const r = range.getBoundingClientRect();
-      const box = e.closest('button, .panel, .caption')!.getBoundingClientRect();
-      if (!inside(r, box)) out.push(`"${text}" ${says(r)} leaves its box ${says(box)}`);
-      texts.push({ text, r });
-    }
-    // The last line of text or of a list must end above the buttons below it, not only avoid other text.
-    const acts = root.querySelector('.acts')?.getBoundingClientRect();
-    if (acts) for (const e of root.querySelectorAll('.about > :not(.acts), .recipe > *')) if (e.getBoundingClientRect().bottom > acts.top) out.push(`"${e.textContent!.trim()}" runs into the buttons`);
-    texts.forEach((a, i) => {
-      for (const b of texts.slice(i + 1)) {
-        if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(`"${a.text}" overlaps "${b.text}"`);
-      }
-    });
-    return out;
-  }, inset);
-
 const EVERYTHING: ItemId[] = [
   'wood', 'stone', 'fibre', 'leaves', 'resin', 'hide', 'feather', 'scrap', 'rope', 'berries', 'rawMeat', 'cookedMeat', 'driedMeat', 'dirtyWater', 'cleanWater', 'herbTea', 'stew', 'herbs', 'ration',
   'bandage', 'poultice', 'arrow', 'decoy', 'hideCoat', 'paddedVest', 'waterskin', 'modulator', 'club', 'stoneAxe', 'stonePick', 'spear', 'bow', 'torch', 'machete', 'steelPick', 'lantern', 'filterMask',
@@ -760,7 +706,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         const how = `${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`;
         await carry(page, [], { needs: { hunger: 100, thirst: 100, warmth: 100 }, hp: 100, weapon: null, quick: null });
         await open(page);
-        expect(await faults(page, inset), `${how}, empty`).toEqual([]);
+        expect(await audit(page, { inset, root: '.menu' }), `${how}, empty`).toEqual([]);
         const panel = (await page.locator('.panel').boundingBox())!;
         expect(panel.x < width / 2, how).toBe(lefty);
         await does(page, 'close').tap();
@@ -770,7 +716,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
           await open(page);
           for (const item of part) {
             await tile(page, item).tap();
-            expect(await faults(page, inset), `${how}, ${item}`).toEqual([]);
+            expect(await audit(page, { inset, root: '.menu' }), `${how}, ${item}`).toEqual([]);
           }
           // And what is said about them. The hands and the quick button take only what they can.
           for (const item of wide ? part : []) {
@@ -779,7 +725,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
               if ((await tile(page, item).getAttribute('aria-pressed')) === 'false') await tile(page, item).tap();
               if (!(await does(page, what).count())) continue;
               await does(page, what).tap();
-              expect(await faults(page, inset), `${how}, ${what} ${item}`).toEqual([]);
+              expect(await audit(page, { inset, root: '.menu' }), `${how}, ${what} ${item}`).toEqual([]);
             }
           }
           await does(page, 'close').tap();
@@ -791,10 +737,10 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         expect(all).toHaveLength(20);
         for (const recipe of all) {
           await row(page, recipe!).tap();
-          expect(await faults(page, inset), `${how}, ${recipe}`).toEqual([]);
+          expect(await audit(page, { inset, root: '.menu' }), `${how}, ${recipe}`).toEqual([]);
           if (await does(page, 'make').evaluate((b) => b.classList.contains('off'))) {
             await does(page, 'make').tap();
-            expect(await faults(page, inset), `${how}, ${recipe} refused`).toEqual([]);
+            expect(await audit(page, { inset, root: '.menu' }), `${how}, ${recipe} refused`).toEqual([]);
           }
         }
         // The longest names, just made: the button to take a weapon in hand has to fit as well.
@@ -805,7 +751,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
           await row(page, recipe).tap();
           await does(page, 'make').tap();
           await expect(does(page, 'equip')).toBeVisible();
-          expect(await faults(page, inset), `${how}, ${recipe} made`).toEqual([]);
+          expect(await audit(page, { inset, root: '.menu' }), `${how}, ${recipe} made`).toEqual([]);
         }
         await page.locator('[data-tab=bag]').tap();
         await does(page, 'close').tap();
@@ -841,7 +787,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
       await expect(page.locator('.rail button')).toHaveCount(5);
       for (const tab of ['bag', 'craft', 'map']) {
         await page.locator(`[data-tab=${tab}]`).tap();
-        expect(await faults(page, inset), `${tab}, ${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
+        expect(await audit(page, { inset, root: '.menu' }), `${tab}, ${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
       }
       await page.locator('[data-tab=bag]').tap();
       await does(page, 'close').tap();

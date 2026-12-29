@@ -1,6 +1,9 @@
+import { CLUES } from '../data/clues.ts';
 import type { MarkLook } from '../data/cues.ts';
+import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
+import { BARRIERS } from '../data/places.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
@@ -8,11 +11,14 @@ import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
+import { comingUp, rainedOn, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
 import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
 import type { FrameStats } from '../render/engine.ts';
 import { CAP } from '../render/pace.ts';
+import { settings } from '../platform/settings.ts';
+import { flashes } from '../render/flashes.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import { make } from './make.ts';
 import { Marks } from './marks.ts';
@@ -24,9 +30,16 @@ const REPEAT = 1500;
 /** Most room for messages in CSS px: three, one of them on two lines. With more, they would reach the joystick of a small phone with a wide font. */
 const MESSAGE_ROOM = 118;
 
+/** With less flashing: how fast the red edge comes and goes, in parts of its strength a second, and seconds that a hit is shown on the health bar. */
+const SLOWLY = 0.4;
+const STRUCK = 1.5;
+
+/** Between a few words in the world and the buttons above or below them, in CSS px. */
+const TAG_GAP = 4;
+
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
@@ -35,10 +48,10 @@ const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`
 /** What a press says when the thing cannot be done. */
 const REFUSALS: Record<Obstacle, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
-  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close',
-  tide: 'The tide is in. You cannot get in yet', growth: 'Glowing growth fills the way in', rubble: 'Rubble blocks the way down', spores: 'You cannot breathe in there',
+  tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
+  growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks, spores: BARRIERS.spores.asks,
 };
-const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
+export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
 /**
  * Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. In a wide font about
@@ -49,6 +62,12 @@ const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, stri
   warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold and slow: light a torch', 'The cold is hurting you'] },
   hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
+/** What is said on coming near a hazard, before it does anything. */
+const HAZARD_SAID: Record<HazardId, string> = { roots: 'Dry roots: step softly', chill: 'Ice-cold water, deep and slow', pores: 'It breathes: cross when it rests' };
+const NAMES = { rain: 'Rain', fog: 'Fog' };
+/** What is said when the weather is on its way: what it will do, in time to do something about it. */
+const SKY_SAID = { rain: 'Rain soon: cold, no torches', fog: 'Fog soon: you see less far' };
+
 const needMeter = (n: Need) =>
   `<div class="need" data-need="${n}" data-level="0" role="meter" aria-label="${NEED_TEXT[n].meter}" aria-valuemin="0" aria-valuemax="${NEEDS.full}">${icon(n)}<span></span><div><i></i></div></div>`;
 
@@ -68,6 +87,7 @@ export class Hud {
         <div class="bar stamina" role="meter" aria-label="Stamina">${icon('bolt')}<div><i></i><u></u></div></div>
         <div class="clock" role="img" style="--dawn:${share(TIME.dawnEnds)};--dusk:${share(TIME.duskStarts)};--night:${share(TIME.nightStarts)}">
           <span></span><div><i></i></div><b></b>
+          <em class="sky" hidden></em>
         </div>
         <div class="needs"><div>${NEED_IDS.slice(0, 2).map(needMeter).join('')}</div>${NEED_IDS.slice(2).map(needMeter).join('')}</div>
       </div>
@@ -78,7 +98,7 @@ export class Hud {
         <p class="unsaved" role="status" hidden>Not saved</p>
       </div>
       </div>
-      <div class="pad">
+      <div class="pad" data-placing="">
         <button class="btn small bag" data-b="bag" aria-label="Bag">${icon('bag')}</button>
         <button class="btn small quick" data-b="quick" aria-label="Quick item" hidden></button>
         <button class="btn small dodge" data-b="dodge" aria-label="Dodge">${icon('dodge')}</button>
@@ -93,6 +113,9 @@ export class Hud {
   readonly stick = this.q('.stick');
   private hurt = this.q('.hurt');
   private hurtLevel = 0;
+  private health = this.q('.health');
+  /** Seconds that the bar goes on to say that there was a hit, for those who see no flash. */
+  private struck = 0;
   private main = this.button('action');
   private dodge = this.button('dodge');
   private quick = this.button('quick');
@@ -102,6 +125,7 @@ export class Hud {
   private placer = this.button('place');
   private tag = this.q('.tag');
   private vitals = this.q('.vitals');
+  private corner = this.q('.corner');
   private tagged = { html: '', width: 0, height: 0, x: 0, y: 0 };
   private waited = false;
   private bars = [this.q('.health i'), this.q('.stamina i')];
@@ -115,8 +139,15 @@ export class Hud {
   readonly marks = new Marks(this.q('.cues'), this.root);
   private clock = this.q('.clock');
   private hand = this.q('.clock i');
+  private sky = this.q('.sky');
+  /** What the weather sign says, and what is on its way. Both are empty for nothing. */
+  private skyNow: { text: string; next: string; of: Sim | null } = { text: '', next: '', of: null };
+  /** A press at a barrier without its key gear, once for each time that it is said. */
+  onBarred: () => void = () => {};
   /** The joystick is out. */
   private steering = false;
+  /** Dodge is lit, because a blow or a charge is on its way. */
+  warns = false;
   private told = '';
   private face = '';
   private offered = '';
@@ -145,7 +176,7 @@ export class Hud {
       this.main.dataset.weapon = weapon;
       this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((weapon || verb) as IconName);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}`);
-      this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : LABELS[target.verb] + (dim && `: ${dim}`));
+      this.main.setAttribute('aria-label', !target ? 'Nothing nearby' : (verb === 'enter' && sim.area.cave ? 'Go out' : LABELS[target.verb]) + (dim && `: ${dim}`));
     }
     [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {
       if (Math.abs(v - this.shown[i]!) < 0.004 && v > 0) return;
@@ -156,15 +187,22 @@ export class Hud {
     });
     this.showNeeds(p);
     this.showTime(sim);
+    this.showSky(sim);
     this.showQuick(p);
     this.showOpenings(sim, target);
-    // A quick pulse on a hit, and a steady edge when close to defeat.
+    // A quick pulse on a hit, or a mark on the bar instead, and a steady edge when close to defeat.
     const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
-    this.hurtLevel = Math.max(p.hp < 30 ? 0.5 : draining ? 0.35 : 0, this.hurtLevel - dt * 1.8);
+    const edge = p.hp < 30 ? 0.5 : draining ? 0.35 : 0;
+    if (flashes.steady) this.hurtLevel += Math.max(-dt * SLOWLY, Math.min(dt * SLOWLY, edge - this.hurtLevel));
+    else this.hurtLevel = Math.max(edge, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);
+    this.struck = Math.max(0, this.struck - dt);
+    this.health.classList.toggle('struck', this.struck > 0);
     const steering = this.stick.classList.contains('on');
     if (steering && !this.steering) this.marks.stale = true;
     this.steering = steering;
+    // A label that has grown takes room from the messages.
+    if (this.marks.stale) this.trim();
     this.marks.update();
   }
 
@@ -216,9 +254,30 @@ export class Hud {
     if (this.told === day + now) return;
     this.told = day + now;
     this.clock.dataset.phase = now;
-    this.clock.setAttribute('aria-label', `${day}, ${PHASES[now]}`);
+    this.clock.setAttribute('aria-label', [day, PHASES[now], this.skyNow.text.toLowerCase()].filter(Boolean).join(', '));
     this.clock.querySelector('span')!.innerHTML = icon(now);
     this.clock.querySelector('b')!.textContent = day;
+  }
+
+  /**
+   * The weather, next to the hour: what it is, whether it chills, and what is on its way. The picture shows most of it, but not to somebody who watches a fight,
+   * and not that it will be over soon. Nothing is there while the sky is clear and stays so.
+   */
+  private showSky(sim: Sim): void {
+    const now = skyOver(sim);
+    const next = comingUp(sim)?.what ?? '';
+    const text = next === 'clear' ? 'Clearing' : next ? `${NAMES[next]} soon` : now === 'clear' ? '' : NAMES[now] + (rainedOn(sim) ? ': cold' : '');
+    const { of } = this.skyNow;
+    // Somebody who has just opened the game sees the sign. The words are for what is news.
+    if (next && next !== 'clear' && next !== this.skyNow.next && of === sim) this.toast(SKY_SAID[next]);
+    if (text === this.skyNow.text) return void Object.assign(this.skyNow, { next, of: sim });
+    this.skyNow = { text, next, of: sim };
+    this.marks.stale = true;
+    this.sky.hidden = !text;
+    this.sky.dataset.sky = now;
+    this.sky.classList.toggle('soon', next !== '' && next !== 'clear');
+    this.sky.innerHTML = text && icon(next && next !== 'clear' ? next : now === 'clear' ? 'day' : now) + `<span>${text}</span>`;
+    this.told = '';
   }
 
   /** The buttons themselves say when to use them: dodge while a blow or a charge is on its way and a dodge is possible, attack while whoever did it is open. */
@@ -228,7 +287,7 @@ export class Hud {
     const lit = ready && incoming(sim, true) !== null;
     // A lit button is larger.
     if (lit !== this.dodge.classList.contains('now')) this.marks.stale = true;
-    this.dodge.classList.toggle('now', lit);
+    this.dodge.classList.toggle('now', (this.warns = lit));
     // Nothing else helps against this one.
     this.dodge.classList.toggle('must', lit && mustDodge(sim));
     this.dodge.classList.toggle('off', !ready);
@@ -277,34 +336,69 @@ export class Hud {
       Object.assign(this.tagged, { html: tag.html, width: this.tag.offsetWidth, height: this.tag.offsetHeight });
       this.marks.stale = true;
     }
-    // Not under the thumb, on whichever side that is.
-    const pad = this.pad.getBoundingClientRect();
-    const half = this.tagged.width / 2 + 6;
-    let x = pad.left < window.innerWidth / 2 ? Math.max(at.x, pad.right + half) : Math.min(at.x, pad.left - half);
-    // Nor on the bars, which matter more.
-    const bars = this.vitals.getBoundingClientRect();
-    if ((below ? at.y : at.y - this.tagged.height) < bars.bottom + 4) x = Math.max(x, bars.right + half);
-    if (Math.hypot(x - this.tagged.x, at.y - this.tagged.y) > 1) {
-      Object.assign(this.tagged, { x, y: at.y });
+    const { x, y } = this.roomFor(at, this.tagged.width, this.tagged.height, below);
+    if (Math.hypot(x - this.tagged.x, y - this.tagged.y) > 1) {
+      Object.assign(this.tagged, { x, y });
       this.marks.stale = true;
     }
-    this.tag.style.transform = `translate(${x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
+    this.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
+  }
+
+  /**
+   * Where a few words fit that should stand at `at`: beside the pad and its thumb, and not on the bars or the corner buttons. The largest buttons leave no room
+   * between the pad and the bars. Then the words go above the pad, or on the lowest phones under the bars. Below them there has to be room for the trace of the radio.
+   */
+  private roomFor(at: { x: number; y: number }, width: number, height: number, below: boolean): { x: number; y: number } {
+    const [pad, bars, corner] = [this.pad, this.vitals, this.corner].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+    const middle = window.innerWidth / 2;
+    const edges = [Math.min(bars.left, corner.left), Math.max(bars.right, corner.right)] as const;
+    /** How far left and right their middle may stand, with their upper edge at `top`. */
+    const span = (top: number, beside: boolean) => {
+      let [from, to]: [number, number] = [...edges];
+      for (const b of [bars, corner, pad]) {
+        if (b === pad ? !beside && top + height <= pad.top - TAG_GAP : top >= b.bottom + TAG_GAP) continue;
+        if (b.left < middle) from = Math.max(from, b.right + 6);
+        else to = Math.min(to, b.left - 6);
+      }
+      return [from + width / 2, to - width / 2] as const;
+    };
+    const top = Math.max(4, Math.min(below ? at.y : at.y - height, pad.bottom - 14 - height));
+    const above = Math.max(4, Math.min(top, pad.top - TAG_GAP - height));
+    const lowest = pad.bottom - 14 - height;
+    const [[from, to], y] = ([[span(top, true), top], [span(top, false), top], [span(above, false), above], [span(lowest, true), lowest]] as const).find(([[a, b]]) => a <= b) ?? [span(lowest, true), lowest];
+    return { x: Math.max(from, Math.min(to, at.x)), y: below ? y : y + height };
   }
 
   /** A press that did nothing: the reason is already there, so it only has to be noticed. */
   shakeTag(): void {
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.tag.animate([0, -7, 7, -4, 0].map((x) => ({ marginLeft: `${x}px` })), { duration: 220, easing: 'ease-out' });
+    if (!settings.now.lessShake) this.tag.animate([0, -7, 7, -4, 0].map((x) => ({ marginLeft: `${x}px` })), { duration: 220, easing: 'ease-out' });
+  }
+
+  /** Another game: nobody has been hit in it, and nothing said. */
+  forget(): void {
+    this.hurtLevel = this.struck = 0;
+    this.hurt.style.opacity = '0';
+    this.health.classList.remove('struck');
+    this.toasts.replaceChildren();
   }
 
   onEvents(events: readonly SimEvent[]): void {
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
+      if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : 'You have your pack again');
+      if (e.type === 'entered' && e.left) this.toast('Your pack is still in there');
+      if (e.type === 'looked') this.toast(CLUES[e.clue].about);
+      if (e.type === 'masked') this.toast('Filter mask on');
+      if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
+      if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');
-      if (e.type === 'playerHurt') this.hurtLevel = 1;
+      if (e.type !== 'playerHurt') continue;
+      if (flashes.steady) this.struck = STRUCK;
+      else this.hurtLevel = 1;
     }
     const last = events.find((e) => e.type === 'refused');
     this.refused.now = last ? refusal(last.why, last.item) : '';
@@ -325,6 +419,7 @@ export class Hud {
     if (why === this.refused.now || (why === this.refused.why && now - this.refused.at < REPEAT)) return;
     this.refused = { now: why, why, at: now };
     this.toast(why);
+    if (cause in BARRIERS) this.onBarred();
   }
 
   toast(text: string): void {
@@ -332,10 +427,19 @@ export class Hud {
     el.className = 'toast';
     el.textContent = text;
     this.toasts.append(el);
-    const { children } = this.toasts;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > MESSAGE_ROOM)) children[0]!.remove();
+    this.trim();
     this.marks.stale = true;
     setTimeout(() => el.remove(), 1900);
+  }
+
+  /** Lets the oldest messages go if there is no room for all. */
+  private trim(): void {
+    const { children } = this.toasts;
+    if (!children.length) return;
+    // On the lowest phones the quick button is right below them.
+    const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
+    const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) children[0]!.remove();
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */

@@ -6,7 +6,9 @@ import { hash2 } from '../sim/world/noise.ts';
 import type { Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
+import { brokenDoorGeometry } from './models/caves.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
+import { BARRIER_REMAINS } from './models/underground.ts';
 import { CHUNK } from './terrain.ts';
 import { rangesOf, wholeGeometry } from './voxel.ts';
 
@@ -80,7 +82,8 @@ const TUFTS: Partial<Record<number, number>> = {
 const BARE: ReadonlySet<NodeKind> = new Set(['deadTree', 'reeds']);
 
 /** What stays on the ground afterwards. Everything else is carried off whole. */
-const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry };
+const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry, force: brokenDoorGeometry };
+const remainsOf = (kind: NodeKind) => BARRIER_REMAINS[kind] ?? REMAINS[NODES[kind].harvest];
 
 const variantOf = (n: MapNode) => Math.floor(n.vary * 997) % VARIANTS;
 /** The name of the batch that draws a node, or what it left behind. */
@@ -234,7 +237,7 @@ export class PropsView {
             this.byTile.set(it.node.tile, it);
             const standing = sim.nodeOn(area, it.node.tile) !== null;
             if (standing !== it.standing) this.dress(it, standing);
-            if (!standing && (!REMAINS[NODES[it.node.kind].harvest] || sim.base.at(area, it.node.tile))) continue;
+            if (!standing && (!remainsOf(it.node.kind) || sim.base.at(area, it.node.tile))) continue;
           } else if (it.rank >= this.density || sim.base.at(area, Math.floor(it.z) * area.w + Math.floor(it.x))) continue;
           this.items.push(it);
         }
@@ -325,7 +328,8 @@ export class PropsView {
     // Quarter turns keep the blocks lined up with the ground.
     q.setFromAxisAngle(UP, (Math.floor(n.vary * 4) * Math.PI) / 2);
     if (lean) q.premultiply(q2.setFromAxisAngle(axis.set(dy, 0, -dx), lean));
-    const s = 0.88 + ((n.vary * 37) % 1) * 0.28;
+    // A door fits its gap, and so does a barrier. Everything else grew as it liked.
+    const s = NODES[n.kind].harvest === 'force' || NODES[n.kind].barrier ? 1 : 0.88 + ((n.vary * 37) % 1) * 0.28;
     return m4.compose(pos.set(n.x, y, n.y), q, scl.setScalar(s));
   }
 

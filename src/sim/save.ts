@@ -1,4 +1,5 @@
 import { STAGES, TRACES } from '../data/attention.ts';
+import { CLUES } from '../data/clues.ts';
 import { ANIMALS } from '../data/animals.ts';
 import { KEPT } from '../data/enemies.ts';
 import { ITEMS } from '../data/items.ts';
@@ -7,16 +8,17 @@ import { PLACES } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { PLAYER } from '../data/tuning.ts';
+import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
 import { Sim } from './sim.ts';
 import { mapWidth } from './systems/places.ts';
 import { tilesUnder } from './systems/structures.ts';
 import { idleInput, type AreaId, type GameState } from './types.ts';
 import { heightAt, type Area } from './world/area.ts';
-import { getArea } from './world/world.ts';
+import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 10;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -48,6 +50,33 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     s.attention = { value: 0, stage: 'watch', turned: 0, loud: null, raid: null, came: false };
     s.traces = [];
   },
+  // #22. The first defeat is not the end. Nobody has been taken yet, so whoever was defeated before this wakes in the cell as well.
+  6: (s) => {
+    s.player.captured = false;
+    s.player.waking = null;
+    s.packs = [];
+    s.quiet = 0;
+  },
+  // #27. Weather. It stays clear for a while, and for ever where nothing ever comes, as on the test map. Whoever is in a cave comes out under a sky.
+  7: (s) => {
+    s.weather = { now: 'clear', since: s.tick, until: s.visits && s.player.area !== 'test' ? s.tick + 3600 : null, next: null, turn: 0 };
+    s.player.soaked = 0;
+  },
+  // #24. The rest of the Tidewell, whose map grew from 54 to 78 tiles across. Everything that was there has kept its place, but a tile goes by another number now. Only a captive
+  // can have been in there. What is new in it is laid out when the player next takes a step there.
+  8: (s) => {
+    const p = s.player;
+    s.known.clues = [];
+    s.caves = {};
+    p.held = p.captured && p.area === 'tidewell';
+    const moved = (tile: number) => Math.floor(tile / 54) * 78 + (tile % 54);
+    if (s.nodes.tidewell) s.nodes.tidewell = Object.fromEntries(Object.entries(s.nodes.tidewell).map(([tile, change]) => [moved(Number(tile)), change]));
+    if (p.area !== 'tidewell') return;
+    if (p.act && 'node' in p.act) p.act.node = moved(p.act.node);
+    for (const at of [p.aim?.on === 'node' && p.aim, p.pressed?.verb === 'force' && p.pressed]) if (at) at.id = moved(at.id);
+  },
+  // #25. Barriers that stay open, and three more caves. Nobody could open one before, and a cave that nobody has been in has no entry, so there is nothing to bring up to date.
+  9: () => {},
 };
 
 /** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
@@ -89,9 +118,9 @@ export interface Saved {
 /** The checksum over everything else in a copy. */
 export const sumOf = ({ n, by, v, build, land, text }: Omit<Saved, 'sum'>) => checksum(JSON.stringify([n, by, v, build, land]) + text);
 
-/** Every area that something in the state is in. It may be a state from before there were animals. */
-function areasOf(s: Omit<GameState, 'animals'> & Partial<GameState>): AreaId[] {
-  return [...new Set<AreaId>([s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(s.animals ?? []).map((o) => o.area), ...(Object.keys(s.nodes) as AreaId[])])].sort();
+/** Every area that something in the state is in. It may be a state from before there were animals, packs that lie about, or caves to go into. */
+function areasOf(s: Omit<GameState, 'animals' | 'packs' | 'caves'> & Partial<GameState>): AreaId[] {
+  return [...new Set<AreaId>([s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(s.animals ?? []).map((o) => o.area), ...(s.packs ?? []).map((o) => o.area), ...(s.kept ?? []).map((o) => o.area), ...(Object.keys({ ...s.nodes, ...s.caves }) as AreaId[])])].sort();
 }
 
 const prints = new WeakMap<Area, string>();
@@ -150,15 +179,18 @@ export function migrate(state: GameState): void {
 /** Whether everything that the state names exists here. Items and the like may be added without a new version. */
 function isKnown(s: GameState): boolean {
   const p = s.player;
-  const items = [...p.pack, ...s.drops, ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
+  const items = [...p.pack, ...s.drops, ...s.packs.flatMap((o) => o.pack), ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
   return (
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
-    s.kept.every((o) => Object.hasOwn(KEPT, o.type)) &&
+    [...s.kept.map((o) => o.type), ...(s.attention.raid?.left ?? [])].every((type) => Object.hasOwn(KEPT, type)) &&
     s.traces.every((o) => Object.hasOwn(TRACES, o.kind)) &&
     Object.hasOwn(STAGES, s.attention.stage) &&
+    [s.weather.now, s.weather.next ?? 'clear'].every((o) => WEATHERS.includes(o)) &&
     [...s.animals, ...s.gone].every((o) => Object.hasOwn(ANIMALS, o.kind)) &&
     s.known.found.every((id) => Object.hasOwn(PLACES, id)) &&
+    s.known.clues.every((id) => Object.hasOwn(CLUES, id)) &&
+    Object.entries(s.caves).every(([id, o]) => isArea(id) && o.laid.every((item) => Object.hasOwn(ITEMS, item))) &&
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
   );
@@ -166,14 +198,20 @@ function isKnown(s: GameState): boolean {
 
 /**
  * Makes a state fit a map that has changed since. Nobody may end up inside a rock, and nothing that was built or put down may be lost. The Kept
- * and the animals of the area go: they come again by themselves.
+ * and the animals of the area go: they come again by themselves. Only those who keep a post in a cave stay, because nobody would come in their place.
  */
 function fitToMap(s: GameState, id: AreaId): void {
   const a = getArea(id);
   const p = s.player;
   const changes = s.nodes[id];
-  for (const tile of Object.keys(changes ?? {}).map(Number)) if (!((a.nodeAt[tile] ?? -1) >= 0)) delete changes![tile];
-  s.kept = s.kept.filter((k) => k.area !== id);
+  for (const [key, c] of Object.entries(changes ?? {})) {
+    const n = a.nodes[a.nodeAt[Number(key)] ?? -1];
+    if (n && (c.cleared ? n.name === c.cleared : !n.name || c.back === undefined)) continue;
+    delete changes![Number(key)];
+    // What somebody has opened stays open, wherever it is now.
+    const now = c.cleared && a.nodes.find((o) => o.name === c.cleared);
+    if (now) changes![now.tile] = { cleared: c.cleared! };
+  }
   s.arrows = s.arrows.filter((o) => o.area !== id);
   // So does what they have left. There may be a cliff there now.
   s.traces = s.traces.filter((o) => o.area !== id);
@@ -183,9 +221,11 @@ function fitToMap(s: GameState, id: AreaId): void {
   // On a map of another size the same squares lie elsewhere.
   if (id === 'island' && s.known.seen.length !== Math.ceil(mapWidth(a) ** 2 / 4)) s.known.seen = '';
   const sim = new Sim(s);
+  const free = (x: number, y: number, r: number) => canStand(sim, a, x, y, r, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, r, 'player') === 0;
+  s.kept = s.kept.filter((k) => k.area !== id || (a.cave && k.post && [k, k.post].every((at) => free(at.x, at.y, KEPT[k.type].radius))));
+  for (const k of s.kept) if (k.area === id) k.route = [];
   // What grows there now makes way for what was built, and comes back when that is gone.
   for (const o of s.structures) if (o.area === id) for (const tile of tilesUnder(sim, o)) if (sim.nodeOn(a, tile)) sim.nodeChange(id, tile).back = s.tick;
-  const free = (x: number, y: number, r: number) => canStand(sim, a, x, y, r, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, r) === 0;
   if (p.area === id && !free(p.x, p.y, PLAYER.radius)) {
     let least = Infinity;
     const to = { ...a.spawn };
@@ -199,9 +239,14 @@ function fitToMap(s: GameState, id: AreaId): void {
     }
     Object.assign(p, { ...to, prevX: to.x, prevY: to.y, vx: 0, vy: 0, act: null, aim: null, dodge: null });
   }
+  // What was lost must be where one can get at it. The way in is.
+  for (const k of s.packs) if (k.area === id && !free(k.x, k.y, PLAYER.radius)) Object.assign(k, a.spawn);
   for (const d of s.drops) {
     const n = sim.nodeOn(a, Math.floor(d.y) * a.w + Math.floor(d.x));
     const buried = n !== null && Math.hypot(n.x - d.x, n.y - d.y) < NODES[n.kind].radius;
-    if (d.area === id && p.area === id && (buried || !canStand(sim, a, d.x, d.y, 0.15, heightAt(a, Math.floor(d.x), Math.floor(d.y))))) Object.assign(d, { x: p.x, y: p.y });
+    if (d.area !== id || (!buried && canStand(sim, a, d.x, d.y, 0.15, heightAt(a, Math.floor(d.x), Math.floor(d.y))))) continue;
+    // In a cave also while the player is elsewhere: it may be what opens the next one.
+    if (p.area === id) Object.assign(d, { x: p.x, y: p.y });
+    else if (a.cave) Object.assign(d, a.spawn);
   }
 }

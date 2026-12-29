@@ -8,32 +8,40 @@ import { Score } from './audio/score.ts';
 import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
+import { CAPTURE } from './data/caves.ts';
+import { BUTTON_SIZES } from './data/controls.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
-import { NODES } from './data/nodes.ts';
+import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
+import { isStroke, NODES } from './data/nodes.ts';
+import type { RecipeId } from './data/recipes.ts';
 import { Backup } from './platform/backup.ts';
 import { QUIET, type Part } from './data/sounds.ts';
+import type { Weather } from './data/weather.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { startPlace } from './platform/place.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
-import { keepSmooth, readSmooth } from './platform/smooth.ts';
-import { keepVolumes, readVolumes } from './platform/volumes.ts';
+import { settings, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { Engine } from './render/engine.ts';
+import { flashes } from './render/flashes.ts';
 import { Pace } from './render/pace.ts';
+import { CHOSEN } from './render/quality.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { gathering } from './sim/systems/attention.ts';
+import { isFinal } from './sim/systems/capture.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
+import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
-import type { GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
-import { G } from './sim/world/area.ts';
+import type { Cause, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
+import { isWater } from './sim/world/area.ts';
 import { areaInSteps } from './sim/world/world.ts';
 import type { Early } from './start.ts';
 import { BackupPages } from './ui/backup.ts';
@@ -45,11 +53,11 @@ import { BoxPage } from './ui/box.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
+import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, NEW_VERSION, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
-import { VolumePage } from './ui/volumes.ts';
+import { SettingsPage } from './ui/settings.ts';
 import { Wire } from './ui/wire.ts';
 import { Placing, type Tool } from './ui/placing.ts';
-import { showSmooth } from './ui/smooth.ts';
 import { tagFor } from './ui/tag.ts';
 import { starting, titlePage } from './ui/title.ts';
 
@@ -57,7 +65,9 @@ import { starting, titlePage } from './ui/title.ts';
 const RETRY_PICTURE = 5000;
 
 /** Seconds that the fall is shown before the defeat page. */
-const FALL_TIME = 1.4;
+const FALL_TIME = CAPTURE.fall;
+
+const levelOf = (quality: Quality) => (quality === 'auto' ? quality : CHOSEN[quality]);
 
 const { map: MAP, name: PLACE } = startPlace();
 const firstGame = () => newGame({ seed: randomWord(), area: MAP });
@@ -79,6 +89,8 @@ const SAVE_EVERY = 60;
 
 /** Seconds until the world can be seen again after sleep, and ms that the marks stay toward those who come in the night. */
 const WAKE_TIME = 0.8;
+/** The same for those who want less flashing. They also come to another map like that, because broad daylight after a cave would light up the whole screen. */
+const WAKE_SLOWLY = 2;
 const NIGHT_CUE = 4000;
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat';
@@ -127,16 +139,11 @@ class Game {
       this.wire.show(n[0]);
     },
   };
-  private volumes = readVolumes();
-  private volumePage = new VolumePage(
-    (v, bus) => {
-      this.volumes = v;
-      keepVolumes(v);
-      this.sound.setVolumes(v);
-      // The other two can be heard by themselves, and must stay as loud as they are while the three are compared.
-      if (bus === 'effects') this.sound.play('pickup', { own: true });
-    },
-    () => this.shutVolumes(),
+  private settingsPage = new SettingsPage(
+    // The other two can be heard by themselves, and must stay as loud as they are while the three are compared.
+    (bus) => bus === 'effects' && this.sound.play('pickup', { own: true }),
+    () => this.shutSettings(),
+    () => this.sound.play('tap'),
   );
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
@@ -161,6 +168,9 @@ class Game {
   /** Seconds of play left until the defeat page, or null while standing. */
   private falling: number | null = null;
   private foe = { id: -1, left: 0 };
+  /** Dodge was lit in the last frame, and seconds until that is felt again. */
+  private warned = false;
+  private quiet = 0;
   /** The tile of water that the marker is on, or -1. */
   private bank = -1;
   private statsOn = false;
@@ -191,7 +201,6 @@ class Game {
       unsaved: () => this.saves.trouble !== null,
       reload: () => void reloadNewest(),
     });
-    this.pace.capped = !readSmooth();
     // Behind everything that can be read or pressed.
     this.hud.root.prepend(this.glow.root, this.gathering.root, this.wire.root);
     this.hud.root.append(this.banner.root);
@@ -199,7 +208,6 @@ class Game {
     early.layer.before(canvas, this.night, this.hud.root);
     early.layer.after(this.dark);
     blockGestures(app);
-    this.sound.setVolumes(this.volumes);
     this.pages.onPress = () => this.sound.play('tap');
     this.engine.setSim(this.sim);
     // The world stands still without a picture, and only a tap starts it again, so the player can look around first.
@@ -211,7 +219,7 @@ class Game {
     };
     this.engine.onTreeDown = (x, y) => {
       this.playAt('thud', x, y, 1, 1, true);
-      vibrate(35);
+      vibrate('treeDown');
     };
     this.engine.onBack = () => {
       this.seen = true;
@@ -240,8 +248,9 @@ class Game {
       this.engine.rotate(by);
       this.hud.marks.turn(by);
     };
-    this.controls.onPause = () => (this.pages.name === 'volumes' ? this.shutVolumes() : this.mode === 'paused' ? this.resume() : this.pause());
+    this.controls.onPause = () => (this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'paused' ? this.resume() : this.pause());
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
+    this.hud.onBarred = () => this.sound.play('tap', { as: ['ui/no'] });
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
     onTap(this.hud.button('bag'), () => this.placing.settled && this.controls.onBag());
@@ -253,7 +262,7 @@ class Game {
       else this.pause();
     });
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
-    document.addEventListener('touchend', () => (this.mode === 'playing' || this.inMenu || this.pages.name === 'volumes') && this.sound.unlock());
+    document.addEventListener('touchend', () => (this.mode === 'playing' || this.inMenu || this.pages.name === 'settings') && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
@@ -272,6 +281,8 @@ class Game {
     window.addEventListener('pageshow', () => this.lookForOthers());
     window.addEventListener('storage', (e) => this.begun && this.saves.heard(e.key, e.newValue));
     this.saves.onTrouble = (t) => this.onTrouble(t);
+    settings.onChange = () => this.obey();
+    this.obey();
     this.takeTitle(early);
     void this.look();
     this.layout();
@@ -289,6 +300,7 @@ class Game {
       play: this.soon(() => this.play()),
       load: () => this.backupPages.openLoad(() => this.showTitle(false, note)),
       closeGuide: () => closeHomeGuide(this.pages.root),
+      settings: () => this.openSettings(() => this.showTitle(false, note)),
     };
   }
 
@@ -341,12 +353,38 @@ class Game {
     this.entered = false;
   }
 
+  /** Does what the settings of this phone say, at once. Whatever is new in them belongs in here. */
+  private obey(): void {
+    const { left, buttons, lessShake, lessFlash, quality, smooth, volumes } = settings.now;
+    const page = document.documentElement;
+    page.classList.toggle('less-shake', lessShake);
+    page.classList.toggle('less-flash', lessFlash);
+    page.style.setProperty('--buttons', `${BUTTON_SIZES[buttons]}`);
+    this.hud.root.classList.toggle('lefty', left);
+    this.hud.marks.stale = true;
+    // The Kept learn where the controls are.
+    this.controls.layout = { left, buttons };
+    flashes.steady = lessFlash;
+    this.engine.settings.shake = lessShake ? 0 : 1;
+    const level = levelOf(quality);
+    if (level !== this.engine.settings.quality) {
+      this.engine.settings.quality = level;
+      this.engine.quality.settle();
+      this.engine.applyQuality();
+    }
+    this.pace.capped = !smooth;
+    this.sound.setVolumes(volumes);
+    this.settingsPage.update();
+    this.showStats();
+  }
+
   /** Looks for a game to go on with, and offers it. */
   private async look(): Promise<void> {
     const found = await this.saves.load();
     if (found.problem === 'newer') return this.showNewer();
-    // A game that has ended is nothing to go on with.
-    const state = found.state?.player.defeated ? undefined : found.state;
+    // A game that has ended is nothing to go on with. One in which they have only fallen for the first time is.
+    const { player } = found.state ?? {};
+    const state = player?.defeated && player.captured ? undefined : found.state;
     if (found.problem === 'silent') return this.showSilent(state);
     if (state) return this.offer(state, found.older);
     // They have not waited for this.
@@ -362,7 +400,7 @@ class Game {
     this.begun = false;
     this.hud.root.hidden = false;
     this.hud.update(this.sim, null, 0);
-    this.openPause(older ? OLDER : '', dayOf(this.sim));
+    this.openPause(older ? OLDER : '', dayOf(this.sim) + (this.sim.area.cave ? '. You are in a cave' : ''));
   }
 
   /** The latest game cannot be read now. Nothing takes its place before the player has agreed to that. */
@@ -400,7 +438,7 @@ class Game {
   }
 
   /**
-   * Keeps the game. Everything that is worth a save of its own calls this: sleep, and later on the way in or out of a cave (#22). `last` if the
+   * Keeps the game. Everything that is worth a save of its own calls this: sleep, a defeat, and the way in or out of a cave. `last` if the
    * page may be gone at any moment.
    */
   autosave(last = false): void {
@@ -430,6 +468,7 @@ class Game {
     } else if (this.pages.name === 'pause') this.pages.note(this.pauseNote());
     // The news of the night leaves no room for all of it.
     else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
+    else if (this.pages.name === 'captured') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}.` : '');
     else return;
     this.said = trouble;
   }
@@ -456,6 +495,9 @@ class Game {
     this.sound.unlock();
     this.engine.finish();
     this.shutBag();
+    // Also after the game was closed on that page: nothing else says how to get out, and that the next defeat is the last.
+    const { waking } = this.sim.state.player;
+    if (waking && this.pages.name !== 'captured') return this.wakeInCell(waking);
     this.pages.close();
     this.mode = 'playing';
     this.controls.enabled = !this.sim.state.player.defeated;
@@ -505,6 +547,10 @@ class Game {
     this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim));
   }
 
+  private openCook(recipe: RecipeId, fire: number): void {
+    this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim, { recipe, fire }));
+  }
+
   private openBox(id: number, taken?: Loot): void {
     this.openMenu('box', this.box.root, () => this.box.open(this.sim, id, taken));
   }
@@ -515,7 +561,7 @@ class Game {
   }
 
   private openMenu(name: 'bag' | 'box', page: HTMLElement, fill: () => void): void {
-    if (this.mode !== 'playing' || this.falling !== null) return;
+    if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
     this.halt();
     this.pages.show(name, page);
     this.sound.play('tap', { as: ['ui/open'] });
@@ -533,22 +579,23 @@ class Game {
     this.placing.start(this.sim, tool);
   }
 
-  private openVolumes(again: () => void): void {
+  private openSettings(again: () => void): void {
     this.sound.unlock();
-    this.volumePage.show(this.volumes);
-    this.pages.show('volumes', this.volumePage.root);
-    this.shutVolumes = () => {
+    // In this order, because the page measures what there is room for.
+    this.pages.show('settings', this.settingsPage.root);
+    this.settingsPage.open();
+    this.shutSettings = () => {
       this.forgetBack();
       this.forgetBack = () => {};
       // Something more urgent may have taken its place.
-      if (this.pages.name === 'volumes') again();
+      if (this.pages.name === 'settings') again();
     };
     this.forgetBack = onBack(() => {
-      this.shutVolumes();
+      this.shutSettings();
       return true;
     });
   }
-  private shutVolumes = () => {};
+  private shutSettings = () => {};
 
   private shutBag(): void {
     if (this.inMenu) this.sound.play('tap', { as: ['ui/close'] });
@@ -565,18 +612,11 @@ class Game {
     // It is there only while it sounds.
     this.wire.clear();
     this.shutBag();
-    this.pages.open('pause', pausePage(day, !this.pace.capped), {
+    this.pages.open('pause', pausePage(day), {
       resume: this.soon(() => this.resume()),
-      sound: () => this.openVolumes(again),
+      settings: () => this.openSettings(again),
       backup: () => this.backupPages.open(again),
       new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: again, over: this.soon(() => this.restart()) }),
-      smooth: () => {
-        const on = this.pace.capped;
-        this.pace.capped = !on;
-        keepSmooth(on);
-        showSmooth(this.pages.root, on);
-        this.showStats();
-      },
       stats: () => {
         this.statsOn = !this.statsOn;
         this.showStats();
@@ -623,12 +663,12 @@ class Game {
     this.sim = sim;
     this.engine.setSim(sim);
     this.banner.clear();
-    // What told of the evening in the other game. The next frame of play shows and sounds what belongs to this one.
-    this.gathering.update(null, 0, 0);
+    // The next frame of play shows and sounds what belongs to this game.
+    this.leaveMap();
+    this.hud.forget();
     this.omens = new Omens();
     this.placing.stop();
     this.falling = null;
-    this.wire.clear();
     this.foe.left = this.shade = this.unsaved = 0;
     this.stepping = false;
   }
@@ -642,8 +682,27 @@ class Game {
     this.said = null;
   }
 
+  /** The same after the first defeat, but for where they are. */
+  private wakeInCell(cause: Cause): void {
+    this.halt();
+    this.shade = 1;
+    this.leaveMap();
+    this.pages.open('captured', capturedPage(cause), { up: this.soon(() => this.resume()) });
+    this.said = null;
+  }
+
+  /** Whatever told of the other map or game: the glow of its beacon and in its trees, a trace of its radio, marks for its sounds. */
+  private leaveMap(): void {
+    this.glow.update(null, 0, 0);
+    this.gathering.update(null, 0, 0);
+    this.wire.clear();
+    this.hud.marks.clear();
+  }
+
   private layout(): void {
     this.engine.resize();
+    // It says whether there is room for larger buttons.
+    this.settingsPage.update();
     if (!isPortrait()) return;
     this.forget();
     this.pause();
@@ -701,11 +760,12 @@ class Game {
     this.sayTrouble();
     if (this.mode === 'playing') {
       // Before the marks, which make room for it in the same frame.
-      if (this.banner.update(this.sim, dt)) this.hud.marks.stale = true;
+      if (this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
       this.showFoe(dt);
       this.showTag(target);
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt);
+      this.warn(dt);
       this.showBeacon();
       this.showGathering();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
@@ -716,10 +776,22 @@ class Game {
     this.measure(ms, performance.now() - start);
   };
 
+  /** A blow is coming: felt when the Dodge button lights up, which is what says so on the screen. */
+  private warn(dt: number): void {
+    this.quiet -= dt;
+    const { warns } = this.hud;
+    if (warns && !this.warned && this.quiet <= 0) {
+      vibrate('coming');
+      this.quiet = COMING_AGAIN;
+    }
+    this.warned = warns;
+  }
+
   /** The picture goes dark while the player lies down, and comes back once they get up. */
   private closeEyes(dt: number): void {
-    const { act } = this.sim.state.player;
-    if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / WAKE_TIME);
+    const { act, defeated, captured, sinceHurt } = this.sim.state.player;
+    if (this.mode === 'playing' && defeated && !captured) this.shade = Math.min(1, sinceHurt / FALL_TIME);
+    else if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME));
     const now = this.shade.toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
   }
@@ -760,28 +832,30 @@ class Game {
     this.placing.refused = false;
     this.hud.shakeTag();
     this.sound.play('tap', { as: ['ui/no'] });
-    vibrate(25);
+    vibrate('refused');
   }
 
   /**
-   * Music and surroundings. The world is quiet in the bag, where no figure is played because nobody could see it, and silent on other pages. On the page with
+   * Music and surroundings. The world is quiet in the bag, where no figure is played because nobody could see it, and silent on other pages. Beside
    * the volumes one hears what one sets.
    *
    * Only calls with a picture come here, and `dt` is the time since the last of them, so everything runs as fast with the cap of 60 as without. Each sound of the game is played
    * right after the tick that made it, and ticks are only run in such calls too, so a call that is skipped has none to lose.
    */
   private listen(dt: number): void {
-    const setting = this.pages.name === 'volumes';
+    const setting = this.pages.name === 'settings' && this.settingsPage.tab === 'sound';
     const playing = this.mode === 'playing';
     if (playing || setting) {
       const { under } = this.scape;
+      this.scape.weather = skyOver(this.sim);
+      this.scape.much = strength(this.sim);
       const lit = this.scape.step(this.sim, this.engine.cameraYaw, dt);
       if (this.scape.under !== under) this.sound.setUnder(this.scape.under);
       const mast = lit && playing && this.sim.area.places.find((p) => p.id === 'mast');
       if (mast) this.playAt('ping', mast.x, mast.y);
     }
     // Without effects there is no hum to wait for.
-    const hums = this.scape.hums && this.volumes.effects > 0;
+    const hums = this.scape.hums && settings.now.volumes.effects > 0;
     if (playing || setting || this.inMenu) this.score.step(this.scape.mood, playing ? this.scape.stage : 'watch', dt, this.players, hums);
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
   }
@@ -883,44 +957,62 @@ class Game {
       const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own, as);
       switch (e.type) {
         case 'step':
-          at(e.ground === G.shallow ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);
+          at(isWater(e.ground) ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);
           break;
         case 'swing':
           at('swing', e.x, e.y, 1, swingRate(this.sim));
           break;
         case 'nodeHit':
-          at(NODES[e.kind].harvest === 'mine' ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
-          vibrate(e.weak ? 8 : 14);
+          at(['mine', 'break'].includes(NODES[e.kind].harvest) ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
+          vibrate(e.weak ? 'weakStroke' : 'stroke');
           break;
         case 'rummage':
           at(e.kind === 'crate' ? 'open' : 'rustle', e.x, e.y, 0.5, 0.8);
           break;
         case 'nodeGone': {
           const h = NODES[e.kind].harvest;
-          at(h === 'chop' || h === 'mine' ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
-          vibrate(h === 'chop' || h === 'mine' ? 20 : 10);
+          at(isStroke(h) ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
           break;
         }
+        case 'crack':
+          at('splinter', e.x, e.y);
+          vibrate('underfoot');
+          break;
+        case 'swell':
+          at('swell', e.x, e.y);
+          break;
+        case 'breath':
+          at('blow', e.x, e.y);
+          break;
+        case 'masked':
+          this.sound.play('mask');
+          break;
         case 'fill':
           at('splash', e.x, e.y, 0.7);
           break;
         case 'worked':
           at(WORK_SOUNDS[e.verb], e.x, e.y, e.done ? 1 : 0.6, e.done ? 0.8 : 1.2);
-          vibrate(e.done ? 25 : 8);
           break;
         case 'placed':
           at('rustle', e.x, e.y, 0.6);
-          vibrate(12);
+          vibrate('placed');
           break;
         case 'openBox':
           this.openBox(e.id, e.taken);
           break;
+        case 'openCook':
+          this.openCook(e.recipe, e.id);
+          break;
         case 'pieceHit':
           at(e.knock ? 'knock' : 'thud', e.x, e.y);
           break;
+        case 'pieceGives':
+          at('creak', e.x, e.y);
+          break;
         case 'pieceGone':
           at('crack', e.x, e.y);
-          if (!e.broken) vibrate(20);
+          if (!e.broken) vibrate('takenDown');
+          else if (this.engine.bearing(e.x, e.y).dist < FALLS_WITHIN) vibrate('falls');
           break;
         case 'sprung':
           at('crack', e.x, e.y);
@@ -936,7 +1028,7 @@ class Game {
           // A trap does this without the player, and perhaps far away in the dark.
           if (e.trap && !this.engine.felt(e.x, e.y)) break;
           this.foe = { id: e.id, left: SIGHT.struck };
-          vibrate(20);
+          vibrate('struck');
           break;
         case 'keptSpot':
         case 'keptFlee':
@@ -970,7 +1062,7 @@ class Game {
           const b = this.engine.bearing(e.x, e.y);
           this.hud.cue(b.right, b.up, 'threat', NIGHT_CUE);
           this.sound.play('surge', { pan: b.right / (b.dist || 1) });
-          vibrate([40, 60, 40]);
+          vibrate('raid');
           break;
         }
         case 'keptCall':
@@ -989,7 +1081,7 @@ class Game {
         case 'animalHit':
           at('hit', e.x, e.y, 1, e.dead ? 0.8 : 1.2);
           this.foe = { id: e.id, left: SIGHT.struck };
-          vibrate(20);
+          vibrate('struck');
           break;
         // Only a boar says so. The others fall silent.
         case 'animalAlert':
@@ -1009,7 +1101,7 @@ class Game {
           break;
         case 'playerHurt':
           at('hurt', e.x, e.y);
-          vibrate([30, 30, 50]);
+          vibrate('hurt');
           break;
         case 'dodge':
           at('dodge', e.x, e.y);
@@ -1018,6 +1110,7 @@ class Game {
           at('shoot', e.x, e.y);
           break;
         case 'burnedOut':
+        case 'doused':
           this.sound.play('fizzle');
           break;
         case 'used':
@@ -1025,12 +1118,25 @@ class Game {
           break;
         case 'need':
           this.sound.play('warn', { rate: e.level === 2 ? 0.75 : 1 });
-          vibrate(e.level === 2 ? [40, 60, 40] : 25);
           break;
         case 'woke':
           this.wake(e);
           this.autosave();
           this.copyAway();
+          break;
+        case 'captured':
+          this.wakeInCell(e.cause);
+          this.autosave();
+          this.copyAway();
+          break;
+        case 'entered':
+          this.leaveMap();
+          if (flashes.steady) this.shade = 1;
+          this.sound.play('open');
+          this.autosave();
+          break;
+        case 'packBack':
+          at('pickup', e.x, e.y);
           break;
         case 'defeat':
           // At once, so that closing the game does not undo it.
@@ -1039,7 +1145,8 @@ class Game {
           this.placing.stop();
           this.controls.enabled = false;
           this.controls.release();
-          this.falling = FALL_TIME;
+          // Only the last one ends the game. After the first, the simulation goes on by itself.
+          if (isFinal(this.sim)) this.falling = FALL_TIME;
           break;
         default:
       }
@@ -1063,7 +1170,7 @@ async function begin(): Promise<void> {
   };
   // Before the map, so that the browser can build the graphics programs meanwhile.
   const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
-  const engine = await piece('engine', () => new Engine(canvas));
+  const engine = await piece('engine', () => new Engine(canvas, levelOf(settings.now.quality)));
   const prepare = () => engine.prepare(READY.first, window.early.tapped.some((b) => b.dataset.act === 'play'));
   while (!engine.waiting) await piece('programs', prepare);
   const map = areaInSteps(MAP);
@@ -1072,7 +1179,7 @@ async function begin(): Promise<void> {
   // The frames could do this as well, but each of them would wait for the screen first.
   while (!engine.stocked && !engine.lost) await piece('models', prepare);
   void keepOffline(() => game.onNewVersion());
-  if (__PREVIEW__) Object.assign(window, { __game: game, __audio: new Lab() });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __audio: new Lab(), __settings: settings });
 }
 
 /**

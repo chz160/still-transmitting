@@ -233,23 +233,28 @@ test('a ruined base far away costs nothing to draw', async ({ page }) => {
   expect(await drawn()).toEqual(without);
 });
 
-test('a cave mouth offers to go in, and says what bars the way', async ({ page }) => {
+test('a cave mouth offers to go in, and one that cannot be entered yet says what bars the way', async ({ page }) => {
   await start(page);
   const says: string[] = [];
-  for (const id of ['tidewell', 'rootcellar', 'sump', 'choir'] as const) {
+  for (const id of ['rootcellar', 'sump', 'choir', 'tidewell'] as const) {
     const mouth = await page.evaluate((id) => window.__game.sim.area.places.find((p) => p.id === id)!.mouth!, id);
     await visit(page, mouth.x, mouth.y + 1.2);
-    const action = page.getByRole('button', { name: 'Go in' });
+    // What closes it has to be cut or broken first. Spores are only walked through.
+    const action = page.getByRole('button', { name: { rootcellar: /^Cut/, sump: /^Break/, choir: /^Go in/, tidewell: /^Go in/ }[id] });
     await expect(action).toBeVisible();
     await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
     await action.tap();
     // Read at once: a message goes by the real clock, and may be gone when a slow machine asks for it.
-    says.push(await page.evaluate(() => {
+    const said = await page.evaluate(() => {
       window.__frames(4);
-      return [...document.querySelectorAll('.toast')].at(-1)!.textContent;
-    }));
+      return [...document.querySelectorAll('.toast')].map((t) => t.textContent);
+    });
+    // The first of them is open.
+    expect(said.length, id).toBe(id === 'tidewell' ? 0 : 1);
+    expect(await page.evaluate(() => window.__game.sim.state.player.area), id).toBe(id === 'tidewell' ? 'tidewell' : 'island');
+    says.push(...said);
   }
-  expect(new Set(says).size).toBe(4);
+  expect(new Set(says).size).toBe(3);
   for (const s of says) expect(s.length).toBeLessThan(48);
 });
 

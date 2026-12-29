@@ -3,23 +3,28 @@ import { NEEDS } from '../../data/needs.ts';
 import { TIME } from '../../data/light.ts';
 import { SLEEP } from '../../data/sleep.ts';
 import { BUILD } from '../../data/structures.ts';
-import { NODES } from '../../data/nodes.ts';
+import { CHILL } from '../../data/hazards.ts';
+import { isStroke, NODES, type Harvest } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
-import { has, stow, take } from '../pack.ts';
+import { has, keyTo, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Input, Player } from '../types.ts';
-import { G, groundAt } from '../world/area.ts';
+import { G, groundAt, isWater } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
 import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
+import { takeBack } from './capture.ts';
+import { lookAt } from './caves.ts';
+import { cookFirst } from './crafting.ts';
 import { collect, spill } from './drops.ts';
 import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
+import { goThrough } from './ways.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
   const p = sim.state.player;
@@ -121,7 +126,8 @@ function walk(sim: Sim, p: Player, input: Input): void {
       noise = PLAYER.noise.walk;
     }
   }
-  if (groundAt(a, p.x, p.y) === G.shallow) speed *= PLAYER.wadeFactor;
+  const ground = groundAt(a, p.x, p.y);
+  if (isWater(ground)) speed *= ground === G.chill ? CHILL.wade : PLAYER.wadeFactor;
   speed *= pace(p);
   // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
   if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : 0.2;
@@ -192,6 +198,8 @@ function grab(sim: Sim, t: Target | null): void {
 /** Returns whom a blow is meant for, if this starts one that has to come close. */
 function startAct(sim: Sim, t: Target | null): Foe | null {
   const p = sim.state.player;
+  // The thumb was still down when they came to another place. Whatever there is here needs a press of its own.
+  if (p.pressed?.verb === 'moved') return null;
   heed(p, t);
   if (!t) return null;
   if (t.obstacle) {
@@ -218,8 +226,14 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'pickup':
       collect(sim, t.drop);
       break;
+    case 'recover':
+      takeBack(sim, t.lost);
+      break;
     case 'chop':
     case 'mine':
+    case 'force':
+    case 'cut':
+    case 'break':
       p.act = { kind: t.verb, t: 0, dur: HARVEST.swing * slow, done: false, node: t.node };
       spend(sim, p, STAMINA.chop);
       sim.emit({ type: 'swing', x: p.x, y: p.y });
@@ -229,6 +243,13 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.act = { kind: t.verb, t: 0, dur: t.verb === 'gather' ? HARVEST.gatherTime : HARVEST.openTime, done: false, node: t.node };
       sim.emit({ type: 'rummage', node: t.node, kind: t.kind, x: t.x, y: t.y, dx: Math.cos(p.facing), dy: Math.sin(p.facing) });
       break;
+    case 'cook': {
+      const recipe = cookFirst(sim);
+      // Holding on must not open the page again once it is closed.
+      p.pressed = { verb: 'opened', id: t.piece.id };
+      if (recipe && recipe !== 'full') sim.emit({ type: 'openCook', id: t.piece.id, recipe });
+      break;
+    }
     case 'store':
     case 'sleep':
       // Holding on after this must not open it a second time, and whoever wakes with the thumb still down does not lie down again.
@@ -242,8 +263,13 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'take':
       p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
       break;
-    // The caves are not there yet, so there is always something in the way and nothing gets here.
+    case 'look':
+      // Once for each press.
+      p.pressed = { verb: 'looked', id: t.index };
+      lookAt(sim, t.index);
+      break;
     case 'enter':
+      goThrough(sim, t.place);
       break;
     case 'fill':
       p.act = { kind: 'fill', t: 0, dur: WATER.time, done: false };
@@ -272,7 +298,7 @@ function stepAct(sim: Sim, p: Player): Foe | null {
   const act = p.act!;
   act.t += DT;
   const foe = act.kind === 'attack' && !act.done ? trackFoe(sim, p, weaponStats(act.weapon).ranged === true) : null;
-  const at = act.kind === 'attack' ? COMBAT.hitAt : act.kind === 'chop' || act.kind === 'mine' ? HARVEST.hitAt : 1;
+  const at = act.kind === 'attack' ? COMBAT.hitAt : isStroke(act.kind) ? HARVEST.hitAt : 1;
   if (!act.done && act.t >= act.dur * at) {
     act.done = true;
     if (act.kind === 'attack') strike(sim, p, act.weapon);
@@ -311,7 +337,7 @@ function strike(sim: Sim, p: Player, weapon: ItemId | null): void {
   }
 }
 
-function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open'): void {
+function hitNode(sim: Sim, tile: number, job: Harvest): void {
   const p = sim.state.player;
   const a = getArea(p.area);
   const n = sim.nodeOn(a, tile);
@@ -320,14 +346,17 @@ function hitNode(sim: Sim, tile: number, job: 'chop' | 'mine' | 'gather' | 'open
   const d = Math.hypot(n.x - p.x, n.y - p.y) || 1;
   const dir = { dx: (n.x - p.x) / d, dy: (n.y - p.y) / d };
   const change = sim.nodeChange(a.id, tile);
-  if (job === 'chop' || job === 'mine') {
-    const { power } = bestTool(p, job);
+  if (def.barrier && !keyTo(p.pack, def.barrier)) return;
+  if (isStroke(job)) {
+    // Bare hands open a door as fast as anything else, so that nobody can be shut in by what they do not carry.
+    const power = job === 'chop' || job === 'mine' ? bestTool(p, job).power : 1;
     change.hp = (change.hp ?? def.hp) - power;
-    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: power < HARVEST.weakBelow });
+    sim.emit({ type: 'nodeHit', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir, weak: (job === 'chop' || job === 'mine') && power < HARVEST.weakBelow });
     if (change.hp > 0) return;
   }
   delete change.hp;
-  change.back = sim.state.tick + Math.round(def.regrowDays * TIME.day * TICK_RATE);
+  if (n.name) change.cleared = n.name;
+  else change.back = sim.state.tick + Math.round(def.regrowDays * TIME.day * TICK_RATE);
   sim.paths.changed(a.id);
   sim.emit({ type: 'nodeGone', node: tile, kind: n.kind, x: n.x, y: n.y, ...dir });
   for (const drop of def.drops) {

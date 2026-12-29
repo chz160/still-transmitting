@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
-import { G, SEA, type Area } from '../sim/world/area.ts';
+import { CAVES } from '../data/caves.ts';
+import { G, HAZARD_GROUND, SEA, type Area } from '../sim/world/area.ts';
 import { hash2, noise2 } from '../sim/world/noise.ts';
-import { blockMaterial, patch } from './lighting.ts';
+import { blockMaterial, patch, SPLASHES } from './lighting.ts';
 import { GROUND, WATER } from './palette.ts';
 import { block } from './prepare.ts';
 import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } from './voxel.ts';
@@ -9,6 +10,19 @@ import { castPart, emptyMesh, setRanges, toGeometry, toLinear, type MeshData } f
 export const CHUNK = 16;
 /** Height of the water surface in metres. */
 export const WATER_Y = SEA / 2 - 0.14;
+
+/** Each cave has a rock of its own. */
+function coloursOf({ cave }: Area): typeof GROUND {
+  if (!cave) return GROUND;
+  const { floor, rock, hazard } = CAVES[cave.id].look;
+  return { ...GROUND, ...(cave.hazard && hazard && { [HAZARD_GROUND[cave.hazard.id]]: hazard }), [G.cave]: { top: [...floor.top, floor.worn], side: floor.side }, [G.wall]: rock };
+}
+/** The tone of a doorway: the floor is worn there, so that one can see where a room goes on while the next one is black. */
+const WORN = 3;
+const isWorn = ({ cave }: Area, tile: number, sx: number, sy: number) => {
+  const bits = cave?.rooms[tile] ?? 0;
+  return (bits & (bits - 1)) !== 0 && hash2(sx, sy, 47) < 0.8;
+};
 
 /** Which of a ground's three tones a half-metre block has. */
 function tone(sx: number, sy: number): number {
@@ -44,7 +58,7 @@ const N = CHUNK * 2;
 const LAP = 0.002;
 
 /** Merges neighbouring tops that look the same. Cells hold a packed look, or -1. */
-function mergeTops(m: MeshData, look: Int32Array, x0: number, z0: number): void {
+function mergeTops(m: MeshData, colours: typeof GROUND, look: Int32Array, x0: number, z0: number): void {
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; ) {
       const l = look[j * N + i]!;
@@ -69,7 +83,7 @@ function mergeTops(m: MeshData, look: Int32Array, x0: number, z0: number): void 
       const xb = x0 + (i + run) / 2 + LAP;
       const za = z0 + j / 2 - LAP;
       const zb = z0 + (j + rows) / 2 + LAP;
-      const c = toLinear(GROUND[(l >> 8) & 31]!.top[(l >> 13) & 3]!);
+      const c = toLinear(colours[(l >> 8) & 31]!.top[(l >> 13) & 3]!);
       push(m, [[xa, y, za], [xa, y, zb], [xb, y, zb], [xb, y, za]], [0, 1, 0], c, [SHADE[nw]!, SHADE[sw]!, SHADE[se]!, SHADE[ne]!]);
       i += run;
     }
@@ -77,7 +91,8 @@ function mergeTops(m: MeshData, look: Int32Array, x0: number, z0: number): void 
 }
 
 /** The deeper the bottom, the darker. */
-function waterColor(h: number): number[] {
+function waterColor(h: number, ground: number): number[] {
+  if (ground === G.chill) return toLinear(WATER.black);
   const depth = Math.min(1, (SEA - h) / 4);
   const a = toLinear(WATER.shallow);
   const b = toLinear(WATER.deep);
@@ -87,6 +102,7 @@ function waterColor(h: number): number[] {
 /** Builds one 16×16 block of ground. Each tile is four small blocks so that the surface has some grain. */
 export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferGeometry; water: BufferGeometry | null } {
   const m = emptyMesh();
+  const colours = coloursOf(area);
   const wpos: number[] = [];
   const wcol: number[] = [];
   const wfoam: number[] = [];
@@ -114,11 +130,11 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       for (let v = 0; v < 2; v++) {
         for (let u = 0; u < 2; u++) {
           const shades = grid[v]![u]! | (grid[v + 1]![u]! << 2) | (grid[v + 1]![u + 1]! << 4) | (grid[v]![u + 1]! << 6);
-          look[((ty - cy * CHUNK) * 2 + v) * N + (tx - cx * CHUNK) * 2 + u] = shades | (ground << 8) | (shadeOf(ground, tx * 2 + u, ty * 2 + v) << 13) | ((h + 64) << 15);
+          look[((ty - cy * CHUNK) * 2 + v) * N + (tx - cx * CHUNK) * 2 + u] = shades | (ground << 8) | ((isWorn(area, i, tx * 2 + u, ty * 2 + v) ? WORN : shadeOf(ground, tx * 2 + u, ty * 2 + v)) << 13) | ((h + 64) << 15);
         }
       }
       // Sides, one half-metre block at a time.
-      const pal = GROUND[ground]!;
+      const pal = colours[ground]!;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const nh = H(tx + dx, ty + dy);
         for (let k = nh; k < h; k++) {
@@ -148,7 +164,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
           open[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] = h;
           continue;
         }
-        const c = waterColor(h);
+        const c = waterColor(h, ground);
         const f = (u: number, v: number) => {
           const sx = u === 0 ? -1 : u === 2 ? 1 : 0;
           const sy = v === 0 ? -1 : v === 2 ? 1 : 0;
@@ -182,7 +198,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       while (j + rows < CHUNK && open.subarray((j + rows) * CHUNK + i, (j + rows) * CHUNK + i + run).every((o) => o === h)) rows++;
       for (let b = 0; b < rows; b++) open.fill(99, (j + b) * CHUNK + i, (j + b) * CHUNK + i + run);
       const base = wpos.length / 3;
-      const c = waterColor(h);
+      const c = waterColor(h, area.ground[(cy * CHUNK + j) * area.w + cx * CHUNK + i]!);
       for (const [u, v] of [[0, 0], [0, rows], [run, rows], [run, 0]] as const) {
         wpos.push(cx * CHUNK + i + u, WATER_Y, cy * CHUNK + j + v);
         wcol.push(...c);
@@ -193,7 +209,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
   }
   // Flat ground hides nothing from the sun, so only the sides go into the shadow map. They come first in the index.
   const sides = m.idx.length;
-  mergeTops(m, look, cx * CHUNK, cy * CHUNK);
+  mergeTops(m, colours, look, cx * CHUNK, cy * CHUNK);
   const geometry = toGeometry(m);
   setRanges(geometry, { main: [0, m.idx.length], whole: [0, m.idx.length], shadow: [0, sides] });
   let water: BufferGeometry | null = null;
@@ -217,6 +233,7 @@ function waterMaterial(): MeshLambertMaterial {
     compile(shader, renderer);
     const foam = toLinear(WATER.foam).map((v) => v.toFixed(4)).join(', ');
     shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `${SPLASHES}\n      void main() {`)
       .replace('outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.25, vGlow);', '')
       .replace(
         '#include <color_fragment>',
@@ -228,6 +245,7 @@ function waterMaterial(): MeshLambertMaterial {
           float glint = step(0.985, sin(cell.x * 2.1 + uTime * 0.7) * sin(cell.y * 1.7 - uTime * 0.5));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${foam}), max(line * 0.9, glint * 0.35));
           diffuseColor.a = mix(diffuseColor.a, 0.95, line);
+          if (uRain > 0.0) diffuseColor.rgb += splash(vWorld.xz) * 0.3;
         }`,
       );
   };
@@ -294,12 +312,13 @@ export class TerrainView {
     const g = this.floor.geometry;
     const pos = g.getAttribute('position') as BufferAttribute;
     const col = g.getAttribute('color') as BufferAttribute;
+    const colours = coloursOf(area);
     let n = 0;
     for (let ty = Math.max(0, py - REACH); ty <= Math.min(area.h - 1, py + REACH); ty++) {
       for (let tx = Math.max(0, px - REACH); tx <= Math.min(area.w - 1, px + REACH); tx++) {
         const i = ty * area.w + tx;
         if (area.height[i]! <= feet) continue;
-        const [r, gr, b] = toLinear(GROUND[area.ground[i]!]!.side);
+        const [r, gr, b] = toLinear(colours[area.ground[i]!]!.side);
         for (let k = 0; k < 4; k++) {
           pos.setXYZ(n, tx + (k > 1 ? 1 : 0), feet / 2, ty + (k === 1 || k === 2 ? 1 : 0));
           col.setXYZ(n++, r * 0.45, gr * 0.45, b * 0.45);

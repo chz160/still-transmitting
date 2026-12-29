@@ -31,7 +31,7 @@ export class Legs {
    * a search for a way: 0 for the tile itself, 1 for one that touches it. Past the end of the way it goes on straight. Whoever keeps clear of boars
    * finds no way to a place beside one.
    */
-  toward(key: string, to: Point, near: number, { hurry = false, shun = [] as readonly Point[] } = {}): Point | null {
+  toward(key: string, to: Point, near: number, { hurry = false, quiet = false, shun = [] as readonly Point[] } = {}): Point | null {
     const { m } = this;
     const { me: p, tick } = m.view;
     const boars = m.style.shunsBoars ? m.memory.boars : [];
@@ -73,15 +73,20 @@ export class Legs {
     }
     const at = this.route[0] ?? to;
     const left = this.route.length;
-    this.running = (hurry || left > BOT.runFrom) && p.stamina > (this.running ? BOT.runWith[1] : BOT.runWith[0]);
+    this.running = !quiet && (hurry || left > BOT.runFrom) && p.stamina > (this.running ? BOT.runWith[1] : BOT.runWith[0]);
     const d = Math.hypot(at.x - p.x, at.y - p.y);
     if (d < 0.05) return { x: 0, y: 0 };
-    return this.stick(at.x - p.x, at.y - p.y, this.running ? 1 : BOT.walk);
+    return this.stick(at.x - p.x, at.y - p.y, this.running ? 1 : quiet ? BOT.creep : BOT.walk);
   }
 
   private stick(x: number, y: number, tilt: number): Point {
     const d = Math.hypot(x, y) || 1;
     return { x: (x / d) * tilt, y: (y / d) * tilt };
+  }
+
+  /** It stands still because it wants to. */
+  rest(): void {
+    this.settle();
   }
 
   private settle(): void {

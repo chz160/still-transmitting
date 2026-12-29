@@ -11,9 +11,12 @@ export const titlePage = (wait = false, note = '', backup = true) => `
     <h1><span>Still</span><span>Transmitting</span></h1>
     ${note ? `<p class="note">${note}</p>` : '<p>Her beacon never stopped. You followed it, and the sea took your boat.</p>'}
     ${wait ? '<p class="late">Looking for your game…</p>' : `<div class="row"><button class="go" data-act="play">Play</button>${backup ? '<button class="go quiet" data-act="load">Load a backup</button>' : ''}</div>`}
+    ${wait || !backup ? '' : `<button class="gear" data-act="settings" aria-label="Settings">${GEAR}</button>`}
     ${wait || note ? '' : homeGuide()}
   </section>`;
 
+const GEAR =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="2.800"/><circle cx="10" cy="17" r="2.800"/></svg>';
 const PHONE =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>';
 

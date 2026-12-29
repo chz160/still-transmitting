@@ -1,19 +1,22 @@
-import { BOT, CAMP } from '../../data/bot.ts';
+import { BOT, CAMP, CAVE_AIMS } from '../../data/bot.ts';
 import { TIME } from '../../data/light.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
+import { PLACES, type CaveId } from '../../data/places.ts';
 import { STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
+import { keyTo } from '../../sim/pack.ts';
 import { missing, repairNeeds } from '../../sim/systems/build.ts';
 import { waterIn } from '../../sim/systems/structures.ts';
 import type { Structure } from '../../sim/types.ts';
 import { campSite, middle, roomy } from '../places.ts';
-import { goNear, obtain, workAt, workOn } from '../work.ts';
+import { goNear, obtain, workAt, workOn, outdone } from '../work.ts';
+import { regionAt } from '../../sim/world/area.ts';
 import { explore } from './explore.ts';
 import { findFood, foodCarried } from './needs.ts';
 
 /**
  * What the bot is working towards, the most important first. The first goal that is not reached yet and that it can do something for is what it
- * does. A later milestone adds its goals here: getting out of the cells (#22), the caves and the story (#35).
+ * does. A later milestone adds its goals here: the story (#35).
  */
 export interface Goal {
   name: string;
@@ -21,7 +24,7 @@ export interface Goal {
   step(m: Mind): Act | null;
 }
 
-const own = (item: ItemId, n = 1): Goal => ({ name: item, step: (m) => obtain(m, item, n, ITEMS[item].name.toLowerCase()) });
+const own = (item: ItemId, n = 1): Goal => ({ name: item, step: (m) => (outdone(m, item) ? null : obtain(m, item, n, ITEMS[item].name.toLowerCase())) });
 
 /** Lays in supplies up to one number as soon as there are fewer than another. */
 function stock(name: ItemId, low: (m: Mind) => number, high: (m: Mind) => number, have: (m: Mind) => number, get: (m: Mind, n: number) => Act | null): Goal {
@@ -131,7 +134,13 @@ const walls: Goal = {
       const act = workAt(m, `node ${tile}`, node, (t) => 'node' in t && t.node === tile, `clears the ground: ${node.kind}`);
       if (act) return act;
     }
-    if (why === 'player') return { why: 'steps aside', move: { x: (camp.x - at.x) / r, y: (camp.y - at.y) / r } };
+    if (why === 'player') {
+      // Into the camp, but not from a corner whose neighbours both stand: nobody gets through between those, so it steps out of the ring instead.
+      const [dx, dy] = [Math.sign(cx - next.x), Math.sign(cy - next.y)];
+      const stands = (x: number, y: number) => pieces.some((s) => s.x === x && s.y === y && s.done);
+      const way = Math.abs(cx - next.x) === r && Math.abs(cy - next.y) === r && stands(next.x + dx, next.y) && stands(next.x, next.y + dy) ? -1 : 1;
+      return { why: 'steps aside', move: { x: (way * (camp.x - at.x)) / r, y: (way * (camp.y - at.y)) / r } };
+    }
     memory.avoid(`wall ${tile}`, 1e6);
     return { why: `no wall there: ${why}` };
   },
@@ -184,10 +193,34 @@ const camp = (kind: StructureKind): Goal => {
   return build(kind, from, to);
 };
 
+/**
+ * What lies in a cave, for whoever has settled in. Everybody has read that the Tidewell is at the west end of the Wreck Coast. The mouths of the others it knows once it has walked past
+ * them, and it goes back to one when it has what opens it.
+ */
+const cave = (id: CaveId): Goal => ({
+  name: id,
+  step(m) {
+    const { view: v, memory, style } = m;
+    const { needs, hp, pack } = v.me;
+    const { gear } = CAVE_AIMS[id];
+    if (style.cavesFrom === null || v.day < style.cavesFrom || v.time > BOT.setsOut || (gear.length ? gear.every((item) => m.owns(item)) : m.through.has(id)) || memory.avoided(id)) return null;
+    if (hp < BOT.fit || Math.min(needs.thirst, needs.hunger, needs.warmth) < BOT.fed) return null;
+    const { cave: barrier, name, region } = PLACES[id];
+    if (barrier && barrier !== 'open' && !keyTo(pack, barrier)) return null;
+    const mouth = memory.mouths.get(id);
+    if (!mouth && barrier !== 'open') return explore(m, 'looks for a way under the ground');
+    // Along the beach, and rather to the west.
+    if (!mouth) return explore(m, 'looks for the cave on the Wreck Coast', (x, y) => (regionAt(memory.area, x, y) === region ? 0 : 80) + x);
+    const act = workAt(m, `mouth ${id}`, mouth, (t) => (t.verb === 'enter' && t.place === id) || t.verb === 'cut' || t.verb === 'break', `goes into ${name}`);
+    // It opens with a press of its own.
+    return act && v.target?.verb === 'enter' ? { ...act, action: (act.action ?? false) && !m.held } : act;
+  },
+});
+
 export const GOALS: readonly Goal[] = [
   own('stoneAxe'), camp('campfire'), camp('shelter'), upkeep, nightWood, water, pondWater, meat, food, own('spear'), bandages,
   camp('collector'), own('torch'), camp('workbench'), own('stonePick'), camp('storage'), camp('snare'), camp('dryingRack'), camp('standingTorch'), camp('spikeTrap'),
-  own('poultice'), own('decoy'), walls,
+  own('poultice'), own('decoy'), cave('tidewell'), walls, cave('rootcellar'), cave('sump'), cave('choir'),
 ];
 
 export const goals: Layer = {

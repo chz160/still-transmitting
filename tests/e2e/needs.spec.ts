@@ -71,7 +71,8 @@ test('with reduced motion a low need stands out without moving', async ({ page }
   await after(page, { thirst: 0 });
   expect(await moving()).toBe(2);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await moving()).toBe(0);
+  // The browser tells the game a moment later.
+  await expect.poll(moving).toBe(0);
   // As grey, so that it does not depend on telling colours apart: bright letters on a dark label with a bright rim.
   const grey = await page.locator('[data-need=thirst]').evaluate((e) => {
     const s = getComputedStyle(e);
@@ -92,7 +93,8 @@ for (const [need, title] of [['thirst', 'You died of thirst'], ['hunger', 'You s
     await page.evaluate((need) => {
       const { sim } = window.__game;
       const p = sim.state.player;
-      Object.assign(p, { hp: 0.01 });
+      // Only the second defeat is the end.
+      Object.assign(p, { hp: 0.01, captured: true });
       // The cold only stays at nothing in the middle of the night, in water.
       sim.state.tick = 340 * 30;
       const { ground, w, nodeAt } = sim.area;

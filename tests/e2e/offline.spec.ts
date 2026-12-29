@@ -1,5 +1,6 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
-import { countGl, gameThere, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
+import { audit } from '../helpers/audit.ts';
+import { countGl, gameThere, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import type { Saved } from '../../src/sim/save.ts';
@@ -341,7 +342,7 @@ test('a first visit that is cut off in the middle does no harm, and the next one
   await page.goto(site.url);
   expect(await version(page)).toBeUndefined();
   await expect(page.locator('.title')).toContainText('The game could not be loaded.');
-  expect(await pageProblems(page)).toEqual([]);
+  expect(await audit(page)).toEqual([]);
   // It does, but the rest of what is to be stored does not.
   site.faults.clear();
   site.faults.set('/icon-512.png', 'cut');

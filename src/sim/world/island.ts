@@ -2,7 +2,7 @@ import {
   BASE, CELL, CLEARINGS, COVES, DRAWING, GROUPS, GROWTH, HILLS, LANDINGS, LETTERS, ORCHARD, PONDS, REEFS, SEED, SHORE, SITES, SIZE, STREAM, TERRACE, TRAILS, type Surface,
 } from '../../data/island.ts';
 import type { Region } from '../../data/needs.ts';
-import { NODES, type NodeKind } from '../../data/nodes.ts';
+import { MOUTH_NODES, NODES, type NodeKind } from '../../data/nodes.ts';
 import { PLACE_IDS, PLACES } from '../../data/places.ts';
 import { REGION_IDS } from '../../data/regions.ts';
 import { addNode, createArea, G, SEA, shutCracks, solidGround, type Area, type Ground } from './area.ts';
@@ -37,6 +37,7 @@ export function* islandInSteps(): Generator<void, Area> {
   yield;
   settle(a, h, letter, water, trail);
   raisePlaces(a);
+  shutMouths(a);
   a.doors = [...a.places.flatMap((p) => p.mouth ?? []), ...Object.values(LANDINGS).map((l) => ({ x: l.x + 0.5, y: l.y + 0.5 }))];
   a.spawn = { x: LANDINGS.coast.x + 0.5, y: LANDINGS.coast.y + 0.5 };
   yield;
@@ -407,6 +408,19 @@ function raisePlaces(a: Area): void {
     }
     const mean = (c: 0 | 1) => mouths.reduce((s, m) => s + m[c], 0) / mouths.length;
     a.places.push({ id, x: x0 + w / 2, y: y0 + d / 2, half: { x: w / 2, y: d / 2 }, ...(mouths.length && { mouth: { x: mean(0), y: Math.max(...mouths.map((m) => m[1])) } }) });
+  }
+}
+
+/** Puts what fills the mouth of a cave into it. In the front row, so that it is within reach from outside. */
+function shutMouths(a: Area): void {
+  for (const p of a.places) {
+    const { cave } = PLACES[p.id];
+    const kind = cave && cave !== 'open' && MOUTH_NODES[cave];
+    if (!kind || !p.mouth) continue;
+    const [tx, ty] = [Math.floor(p.mouth.x), p.mouth.y - 1];
+    addNode(a, kind, tx, ty, 0.5, 0.5, 0);
+    p.shut = ty * a.w + tx;
+    a.nodes.at(-1)!.name = p.id;
   }
 }
 

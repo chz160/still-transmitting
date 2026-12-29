@@ -9,7 +9,8 @@ import { newGame } from '../../src/sim/newGame.ts';
 import type { Target } from '../../src/sim/systems/context.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { Animal, GameState, Kept, Structure } from '../../src/sim/types.ts';
-import { compare, countGl, gameThere, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
+import { audit } from '../helpers/audit.ts';
+import { compare, countGl, gameThere, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: { name: string; at: number; painted: boolean }[]; __made: number; __drawing: number; __asked: number; __answer(): void };
 
@@ -135,7 +136,7 @@ test.describe('the title is there before the game', () => {
       await page.goto('/', { waitUntil: 'commit' });
       await expect(page.locator('.title h1')).toBeVisible();
       expect(await page.evaluate(() => '__game' in window)).toBe(false);
-      if (size.height < size.width) expect(await pageProblems(page)).toEqual([]);
+      if (size.height < size.width) expect(await audit(page)).toEqual([]);
       else await expect(page.getByRole('heading', { name: 'Turn your phone' })).toBeVisible();
       if (played) {
         // Nobody may start a new game before the old one has been looked for.
@@ -184,7 +185,7 @@ test.describe('the title is there before the game', () => {
     expect(await button(page, 'Starting…').boundingBox()).toEqual(play);
     expect(await offCentre(button(page, 'Starting…')), 'px that the words are off the middle').toBeLessThan(1);
     expect(await button(page, 'Load a backup').boundingBox()).toEqual(load);
-    expect(await pageProblems(page)).toEqual([]);
+    expect(await audit(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('pressed.png') });
     // Only a tap may ask for this, and the browser may have forgotten it by the time that the game is there.
     expect(await page.evaluate(() => window.__asked)).toBe(1);
@@ -207,7 +208,7 @@ test.describe('the title is there before the game', () => {
     await expect(button(page, 'Wait…')).toBeVisible();
     expect(await button(page, 'Wait…').boundingBox()).toEqual(play);
     expect(await offCentre(button(page, 'Wait…')), 'px that the words are off the middle').toBeLessThan(1);
-    expect(await pageProblems(page)).toEqual([]);
+    expect(await audit(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('pressed.png') });
 
     await page.route('**/assets/*.js', (route) => route.abort());
@@ -216,7 +217,7 @@ test.describe('the title is there before the game', () => {
     await expect(page.locator('.title')).toContainText('could not be loaded');
     // Without the game there is no page for a backup.
     await expect(page.getByRole('button')).toHaveText(['Play']);
-    expect(await pageProblems(page)).toEqual([]);
+    expect(await audit(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath('failed.png') });
     await page.unrouteAll();
     await button(page, 'Play').tap();
@@ -239,7 +240,7 @@ test.describe('the title is there before the game', () => {
       go();
       await expect(page.locator('.title')).toContainText('could not be started');
       await expect(button(page, 'Play')).toBeVisible();
-      expect(await pageProblems(page)).toEqual([]);
+      expect(await audit(page)).toEqual([]);
       await page.screenshot({ path: test.info().outputPath('failed.png') });
       // Whoever looks for the reason still finds it.
       expect(errors).toEqual(['on purpose']);

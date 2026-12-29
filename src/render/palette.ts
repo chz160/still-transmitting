@@ -1,7 +1,7 @@
 import { G } from '../sim/world/area.ts';
 
 /** Top colours per ground type: base and two accents. */
-export const GROUND: Record<number, { top: [number, number, number]; side: number }> = {
+export const GROUND: Record<number, { top: readonly number[]; side: number }> = {
   [G.deep]: { top: [0x1d3b44, 0x1b3740, 0x204049], side: 0x18323a },
   [G.shallow]: { top: [0x8a8a68, 0x7f8262, 0x959270], side: 0x6c6d52 },
   [G.sand]: { top: [0xc9b78a, 0xc1ad7f, 0xd3c296], side: 0xa08d63 },
@@ -19,7 +19,11 @@ export const GROUND: Record<number, { top: [number, number, number]; side: numbe
   [G.dune]: { top: [0xb3ab69, 0xa89f5f, 0xbfb878], side: 0xa08d63 },
   [G.sedge]: { top: [0x82763e, 0x746937, 0x908348], side: 0x453f2a },
   [G.growth]: { top: [0x86b39a, 0x78a68e, 0x98c2aa], side: 0x5d7568 },
+  // The hazards. Each cave has its own (`data/caves.ts`).
+  [G.roots]: { top: [0x8d7348, 0x7d653f, 0x9c8154], side: 0x5c4a2e },
+  [G.chill]: { top: [0x0d1a26, 0x0b1620, 0x10202e], side: 0x1a2a38 },
+  [G.pores]: { top: [0x7a5232, 0x6c482b, 0x875d3a], side: 0x4c321e },
   [G.cinder]: { top: [0x86604f, 0x7b5747, 0x916a58], side: 0x573c32 },
 };
 
-export const WATER = { shallow: 0x4d9a98, deep: 0x1f5663, foam: 0xd9ece4 };
+export const WATER = { shallow: 0x4d9a98, deep: 0x1f5663, foam: 0xd9ece4, /** In the basin of the Sump, where it is as cold as ice. */ black: 0x0b1a26 };

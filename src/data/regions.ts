@@ -24,6 +24,10 @@ export const REGIONS: Record<Region, RegionDef> = {
 
 /** Nobody comes to the coast for so many seconds of a new game, so that the first lesson is the island and not a fight. */
 export const QUIET_START = 240;
+/** Nor for so many seconds after somebody has come out from under the ground. Whoever has just got away must be able to look round first. */
+export const QUIET_OUT = 60;
+/** Another such moment comes only this long after the end of the last one, or whoever goes in and out would never be found. Half a day, so there is one in a night. */
+export const QUIET_AGAIN = 240;
 
 /** Nobody new comes after dark while this many are about. */
 export const NIGHT_CROWD = 3;

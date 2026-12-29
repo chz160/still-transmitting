@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { TraceKind } from '../../src/data/attention.ts';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
+import { setWeather } from '../../src/sim/systems/weather.ts';
 import type { GameState, SimEvent } from '../../src/sim/types.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
@@ -24,7 +26,7 @@ interface Inner {
   sound: { log: string[]; play(name: string, o?: { pan?: number }): void };
   signs: { step(): null };
 }
-declare const window: Window & TestWindow & { load(state: object, frames?: number): void };
+declare const window: Window & TestWindow & { __settings: PhoneSettings; load(state: object, frames?: number): void };
 
 async function open(page: Page, draw = true): Promise<void> {
   if (!draw) await countGl(page, false);
@@ -154,7 +156,7 @@ test('before a raid there is a glow on the side that they come from, together wi
   expect(seen.after).toBe(0);
 });
 
-for (const [width, height] of [[740, 360], [915, 412], [568, 260]] as const) {
+for (const [width, height] of [[740, 360], [915, 412], [568, 260], [360, 740], [412, 915], [320, 568]] as const) {
   test(`nothing can push the game out of its place on a screen of ${width} by ${height}, not even while the glow before a raid hangs over the edge`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, false);
@@ -243,7 +245,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
       const p = g.sim.state.player;
       const [near] = g.sim.state.kept;
       for (const lefty of [false, true]) {
-        g.hud.root.classList.toggle('lefty', lefty);
+        window.__settings.set({ left: lefty });
         // The buttons for a fight are bigger than the others.
         for (const fight of [false, true]) {
           for (let i = 0; i < 48; i++) {
@@ -347,6 +349,8 @@ test('a real raid on a base with fires stays inside the drawing budgets', async 
     const herd = (['deer', 'deer', 'deer', 'deer', 'deer', 'deer', 'boar', 'boar', 'hare', 'hare', 'hare', 'hare', 'hare', 'hare'] as const).map((kind, i) => spawnAnimal(sim, kind, x + Math.cos(i * 2.4) * 8, y + Math.sin(i * 2.4) * 8));
     const moments: GameState[] = [];
     untilThen(sim, (s) => s.events.some((e) => e.type === 'raid'));
+    // In heavy rain, which is one more thing to draw.
+    setWeather(sim, 'rain');
     for (const seconds of [6, 12, 20, 30]) {
       const until = sim.state.tick + seconds * 30;
       untilThen(sim, (s) => s.state.tick >= until);

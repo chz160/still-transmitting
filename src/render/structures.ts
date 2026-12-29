@@ -1,12 +1,14 @@
-import { BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Material } from 'three';
-import { STRUCTURE_IDS } from '../data/structures.ts';
+import { BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferAttribute, type Material } from 'three';
+import { COLLAPSE, STRUCK } from '../data/cues.ts';
+import { COLLECTOR, STRUCTURE_IDS, type StructureKind } from '../data/structures.ts';
 import type { Sim } from '../sim/sim.ts';
-import { buildStage, burning, damageState, footprint, gateOpen, middleOf } from '../sim/systems/structures.ts';
+import { buildStage, burning, damageState, footprint, gateOpen, middleOf, waterIn } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
 import type { Standing } from './cover.ts';
+import { flashes } from './flashes.ts';
 import type { Outlined } from './marker.ts';
-import { flameGeometry, structureGeometry, type Look } from './models/structures.ts';
+import { flameGeometry, FULL, structureGeometry, type Look } from './models/structures.ts';
 import { Batch, type View } from './props.ts';
 import { mergeUpright } from './voxel.ts';
 
@@ -21,24 +23,37 @@ const at = new Matrix4();
 const MARGIN = 6;
 const REACH = 2;
 
+/** No piece is higher than this, in metres. */
+const HIGHEST = 2.4;
+/** How far one that falls has come down after so many seconds. */
+const sunk = (t: number) => 0.5 * COLLAPSE.gravity * t * t;
+
 /** Most fires that are drawn at once. */
 const FLAMES = 48;
 
+/** How full a collector looks: dry, a third, two thirds, full. */
+const levelOf = (s: Structure): number => (s.kind === 'collector' && s.done ? Math.ceil((waterIn(s) / COLLECTOR.holds) * FULL) : 0);
+
 /** A look as one number, so that comparing what is shown with the state leaves nothing to clean up. */
 const codeOf = (sim: Sim, s: Structure): number =>
-  STRUCTURE_IDS.indexOf(s.kind) * 100 + buildStage(s) * 20 + damageState(s) * 4 + ((s.kind === 'gate' && s.done && gateOpen(sim, s)) || s.taken ? 2 : 0) + (burning(sim, s) ? 1 : 0);
+  STRUCTURE_IDS.indexOf(s.kind) * 1000 + levelOf(s) * 100 + buildStage(s) * 20 + damageState(s) * 4 + ((s.kind === 'gate' && s.done && gateOpen(sim, s)) || s.taken ? 2 : 0) + (burning(sim, s) ? 1 : 0);
 
-const isWhole = (s: Structure) => s.done && damageState(s) === 0;
+/** Looks as most of its kind do. A collector does while it is full. */
+const isWhole = (s: Structure) => s.done && damageState(s) === 0 && (s.kind !== 'collector' || levelOf(s) === FULL);
 
 /** Whether it burns does not change the model, only the flame on it. */
-const lookOf = (code: number): Look => ({ kind: STRUCTURE_IDS[Math.floor(code / 100)]!, stage: Math.floor((code % 100) / 20), damage: Math.floor((code % 20) / 4), open: (code & 2) !== 0 });
+const lookOf = (code: number): Look => ({ kind: STRUCTURE_IDS[Math.floor(code / 1000)]!, stage: Math.floor((code % 100) / 20), damage: Math.floor((code % 20) / 4), open: ((code % 4) & 2) !== 0, water: Math.floor((code % 1000) / 100) });
+
+/** A finished piece, and a collector with as much water in it as there can be. */
+const finished = (kind: StructureKind, damage: number, open = false): Look[] =>
+  (kind === 'collector' ? [FULL, 2, 1, 0] : [FULL]).map((water) => ({ kind, stage: 3, damage, open, water }));
 
 /** Every way that a piece can look, with those first that are seen the most: whole, then damaged and open where it can be, then unfinished. */
 export const LOOKS: readonly Look[] = [
-  ...STRUCTURE_IDS.map((kind) => ({ kind, stage: 3, damage: 0, open: false })),
-  ...STRUCTURE_IDS.flatMap((kind) => [1, 2, 3].map((damage) => ({ kind, stage: 3, damage, open: false }))),
-  ...(['gate', 'storage'] as const).flatMap((kind) => [0, 1, 2, 3].map((damage) => ({ kind, stage: 3, damage, open: true }))),
-  ...STRUCTURE_IDS.flatMap((kind) => [2, 1, 0].map((stage) => ({ kind, stage, damage: 0, open: false }))),
+  ...STRUCTURE_IDS.flatMap((kind) => finished(kind, 0)),
+  ...STRUCTURE_IDS.flatMap((kind) => [1, 2, 3].flatMap((damage) => finished(kind, damage))),
+  ...(['gate', 'storage'] as const).flatMap((kind) => [0, 1, 2, 3].flatMap((damage) => finished(kind, damage, true))),
+  ...STRUCTURE_IDS.flatMap((kind) => [2, 1, 0].map((stage) => ({ kind, stage, damage: 0, open: false, water: 0 }))),
 ];
 
 interface Shown {
@@ -46,6 +61,29 @@ interface Shown {
   code: number;
   geometry: BufferGeometry;
   matrix: Matrix4;
+  /** Where it is among those that are drawn together, unless it is `worn`. */
+  batch?: Batch;
+  index?: number;
+}
+
+/** A piece that shakes, or one that is gone already and comes down. */
+interface Motion {
+  since: number;
+  /** Which way, and how far. */
+  dx: number;
+  dz: number;
+  by: number;
+  beats: number;
+  falls?: { s: Structure; code: number };
+}
+
+/** Where a piece is in the mesh of the damaged ones. */
+interface Span {
+  from: number;
+  n: number;
+  x: number;
+  y: number;
+  z: number;
 }
 
 /**
@@ -63,6 +101,11 @@ export class StructuresView {
   readonly fires: { x: number; y: number; z: number; size: number }[] = [];
   private from = { x: 1e9, z: 1e9 };
   private stale = true;
+  private motions = new Map<number, Motion>();
+  private spans = new Map<number, Span>();
+  /** The corners of `worn` as they are at rest. Only needed once something in it moves. */
+  private rest: Float32Array | null = null;
+  private time = 0;
 
   constructor(private material: Material) {
     this.flames = new InstancedMesh(flameGeometry(), material, FLAMES);
@@ -79,6 +122,25 @@ export class StructuresView {
   /** Another game or area. */
   reset(): void {
     this.stale = true;
+    this.motions.clear();
+  }
+
+  /** It is struck from one side and shakes. `gives` if it is about to fall. For those who asked for less motion it leans once and comes back. */
+  strike(id: number, dx: number, dz: number, calm: boolean, gives = false): void {
+    const known = this.motions.get(id);
+    if (known?.falls) return;
+    // The groan comes with the blow itself, which knows the direction.
+    const [x, z] = gives && known ? [known.dx, known.dz] : [dx, dz];
+    this.motions.set(id, { since: this.time, dx: x, dz: z, by: STRUCK.lean * (gives ? STRUCK.gives : 1), beats: calm ? 0.5 : STRUCK.beats });
+  }
+
+  /** It is broken and comes down, leaning the way that it was struck. What the state no longer holds is drawn until it lies on the ground. */
+  collapse(id: number): void {
+    const s = this.shown.get(id);
+    if (!s) return;
+    const { dx, dz } = this.motions.get(id) ?? { dx: 0, dz: 0 };
+    this.motions.set(id, { since: this.time, dx, dz, by: COLLAPSE.lean, beats: 0, falls: { s: { ...s.piece }, code: s.code & ~1 } });
+    this.stale = true;
   }
 
   /** Makes each model that this game asks for at first, one at a time. Those of the whole area, because what is worn is drawn in one piece. */
@@ -89,12 +151,49 @@ export class StructuresView {
   }
 
   update(sim: Sim, view: View, time: number): void {
+    this.time = time;
+    for (const [id, m] of this.motions) {
+      if (!m.falls || sunk(time - m.since) < HIGHEST) continue;
+      this.motions.delete(id);
+      this.stale = true;
+    }
     if (this.changed(sim, view)) this.fill(sim, view);
+    for (const [id, m] of this.motions) this.move(id, m);
     this.fires.forEach((f, i) => {
-      const wave = Math.sin(time * 11 + i * 1.7) * 0.1 + Math.sin(time * 27 + i) * 0.06;
+      const wave = flashes.steady ? 0 : Math.sin(time * 11 + i * 1.7) * 0.1 + Math.sin(time * 27 + i) * 0.06;
       this.flames.setMatrixAt(i, m4.compose(pos.set(f.x, f.y, f.z), q.identity(), scl.set(f.size * (1 - wave * 0.4), f.size * (1 + wave), f.size * (1 - wave * 0.4))));
     });
     if (this.fires.length) this.flames.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Moves everything about a piece except its foot. */
+  private move(id: number, m: Motion): void {
+    const t = this.time - m.since;
+    const left = 1 - t / STRUCK.time;
+    if (!m.falls && left <= 0) this.motions.delete(id);
+    const lean = m.falls ? m.by * Math.min(1, t * 2) : left > 0 ? m.by * left ** 2 * Math.sin((1 - left) * m.beats * Math.PI * 2) : 0;
+    const [lx, lz] = [m.dx * lean, m.dz * lean];
+    const shown = this.shown.get(id);
+    if (shown) {
+      // Up stays up, but the higher a point is the farther it goes to the side. The outline around it follows.
+      shown.matrix.elements[4] = lx;
+      shown.matrix.elements[6] = lz;
+      if (shown.batch) shown.batch.write(shown.index!, shown.matrix.elements);
+    }
+    const span = this.spans.get(id);
+    if (!span) return;
+    const corners = this.worn.geometry.getAttribute('position') as BufferAttribute;
+    const now = corners.array as Float32Array;
+    this.rest ??= now.slice();
+    const down = m.falls ? sunk(t) : 0;
+    for (let i = span.from; i < span.from + span.n; i += 3) {
+      const h = this.rest[i + 1]! - span.y;
+      now[i] = this.rest[i]! + lx * h;
+      now[i + 1] = span.y + Math.max(0, h - down);
+      now[i + 2] = this.rest[i + 2]! + lz * h;
+    }
+    corners.addUpdateRange(span.from, span.n);
+    corners.needsUpdate = true;
   }
 
   private changed(sim: Sim, view: View): boolean {
@@ -133,21 +232,25 @@ export class StructuresView {
       this.shown.set(s.id, { piece: s, code, geometry: structureGeometry(lookOf(code)), matrix });
       if (code & 1 && this.fires.length < FLAMES) this.fires.push(s.kind === 'standingTorch' ? { x, y: y + 1.6, z, size: 0.7 } : { x, y: y + 0.2, z, size: 1.05 });
     }
-    for (const { s, code, matrix } of near) if (isWhole(s)) this.batch(code).add(matrix.elements);
+    for (const { s, code, matrix } of near) {
+      if (!isWhole(s)) continue;
+      const batch = this.batch(code);
+      Object.assign(this.shown.get(s.id)!, { batch, index: batch.add(matrix.elements) });
+    }
     for (const b of this.batches.values()) b.seen = b.n;
     // The damaged ones cast the shadow of a whole one.
     for (const { s, code, matrix } of near) if (s.done && !isWhole(s)) this.batch(code).add(matrix.elements);
     for (const b of this.batches.values()) b.flush();
     this.fillWorn(sim);
     // A base left behind on the other side of the island costs nothing.
-    this.worn.visible = near.some(({ s }) => !isWhole(s));
+    this.worn.visible = near.some(({ s }) => !isWhole(s)) || [...this.motions.values()].some((m) => m.falls);
     this.flames.count = this.fires.length;
     this.flames.visible = this.fires.length > 0;
   }
 
   /** The one that draws whole pieces like this one. */
   private batch(code: number): Batch {
-    const look = { ...lookOf(code), damage: 0 };
+    const look = { ...lookOf(code), damage: 0, water: FULL };
     const key = STRUCTURE_IDS.indexOf(look.kind) * 2 + Number(look.open);
     let batch = this.batches.get(key);
     if (!batch) this.batches.set(key, (batch = new Batch(this.group, structureGeometry(look), this.material, true, 8)));
@@ -157,14 +260,23 @@ export class StructuresView {
   /** Holds those of the whole area, so that it does not have to be made again when the player walks. */
   private fillWorn(sim: Sim): void {
     const list = sim.state.structures.filter((s) => s.area === sim.area.id && !isWhole(s)).map((s) => ({ s, code: codeOf(sim, s) & ~1 }));
+    for (const { falls } of this.motions.values()) if (falls) list.push(falls);
     const key = `${sim.area.id} ${list.map(({ s, code }) => `${s.id}:${code}:${s.x}:${s.y}:${s.rot}`).join()}`;
     if (key === this.wornKey) return;
     this.wornKey = key;
     this.worn.geometry.dispose();
+    this.spans.clear();
+    this.rest = null;
+    let from = 0;
     this.worn.geometry = mergeUpright(
       list.map(({ s, code }) => {
         const { x, y: z } = middleOf(s);
-        return { geometry: structureGeometry(lookOf(code)), x, y: heightAt(sim.area, s.x, s.y) / 2, z, quarters: s.rot };
+        const y = heightAt(sim.area, s.x, s.y) / 2;
+        const geometry = structureGeometry(lookOf(code));
+        const n = geometry.getAttribute('position').array.length;
+        this.spans.set(s.id, { from, n, x, y, z });
+        from += n;
+        return { geometry, x, y, z, quarters: s.rot };
       }),
     );
   }

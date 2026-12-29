@@ -11,8 +11,10 @@ import type { StructureKind } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { goThrough } from '../../src/sim/systems/ways.ts';
 import { G } from '../../src/sim/world/area.ts';
 import { atStage } from '../helpers/attention.ts';
+import { captive } from '../helpers/captive.ts';
 
 const QUARTER = Math.PI / 2;
 /** As the game starts. */
@@ -95,6 +97,12 @@ describe('what is around the player', () => {
       expect(on(s)).toContain(WEATHER[w].bed);
       expect(s.levels.breeze.gain).toBeLessThan(day.levels.breeze.gain);
     }
+    // It swells as it comes, and the wind gives way in the same measure.
+    const some = (much: number) => hear(sim, YAW, (s) => Object.assign(s, { weather: 'rain', much })).levels;
+    expect(some(0).rain.gain).toBe(0);
+    expect(some(0).breeze.gain).toBe(day.levels.breeze.gain);
+    expect(some(0.5).rain.gain).toBeCloseTo(BEDS.rain.gain / 2);
+    expect(some(0.5).breeze.gain).toBeGreaterThan(some(1).breeze.gain);
     atStage(sim, 'probe');
     const cave = hear(sim, YAW, (s) => (s.pretend.under = true));
     expect([cave.mood, cave.stage, on(cave)]).toEqual(['cave', 'watch', ['cave']]);
@@ -107,6 +115,27 @@ describe('what is around the player', () => {
       if (s.mood === 'night') expect(s.levels.dark.gain).toBeGreaterThan(s.levels.breeze.gain);
     }
     expect([...moods].sort()).toEqual(['dawn', 'day', 'dusk', 'night']);
+  });
+
+  it('in the cell and in all of the cave there is only the rock, from the very first moment, and outside everything is back as soon', () => {
+    const sim = captive();
+    atStage(sim, 'raid');
+    sim.state.attention.raid = { over: false, group: 0, from: 0, since: 0, at: 1e9 };
+    const s = new Scape();
+    for (const { x, y } of [sim.area.cave!.wake!, sim.area.cave!.heap!, { x: 32, y: 26 }, sim.area.spawn]) {
+      stand(sim, x, y);
+      s.step(sim, YAW, 1 / 30);
+      expect([s.under, s.mood, s.stage, s.hums, on(s)]).toEqual([true, 'cave', 'watch', false, ['cave']]);
+    }
+    goThrough(sim, 'tidewell');
+    s.step(sim, YAW, 1 / 30);
+    expect([s.under, s.stage, s.hums]).toEqual([false, 'raid', true]);
+    // The mouth is at the shore.
+    expect(on(s)).toContain('sea');
+    expect(on(s)).not.toContain('cave');
+    goThrough(sim, 'tidewell');
+    s.step(sim, YAW, 1 / 30);
+    expect(on(s)).toEqual(['cave']);
   });
 
   it('knows the stage, until a raid is over', () => {

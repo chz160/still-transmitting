@@ -48,8 +48,26 @@ Small choices made without asking. Newest last.
   in its way. Nobody stands in its way from behind a wall.
 - **A Breaker goes for the nearest finished piece that stands in the way**, whatever it is: walls, gates, boxes, a shelter. It leaves traps, snares and what is only marked
   out alone, and stays with one piece until that breaks. No other Kept breaks anything.
+- **On a raid it wants to get in** (#21). As long as walls keep it from the player, it goes for a piece that would open the way if it were gone, and not for a corner or a box outside. Of those it takes
+  the one that is nearest, but one blow less is worth 1.5 m of walking (`RAID.blow`). So it finds the weak place, and stone, repairs and mending the evening before decide where that is. Once there is
+  a way, it goes for the nearest piece as always. So it does if no single piece would open one, as with two rings of walls or with boxes all around the walls: then a corner of the outer ring may well be
+  the first to go. To look for the best way through several pieces would cost much, and be hard to read for a player.
+- **Where only one has room to strike, the other goes elsewhere.** Of two Breakers at one piece the place belongs to whoever strikes, then to whoever is nearer, and the other looks for another
+  place or another piece. Before that, two of them pushed each other about for more than 10 s in 17 of 74 raids, until they gave up after 30 s. Now the longest wait in those is 4 s.
+- **Repairs in the middle of an attack need no rule of their own.** One wood puts 40 health back into a wall in 0.35 s, and a Breaker takes 22 every 2 to 3 s. So whoever stands behind the wall and
+  holds the button keeps out one Breaker for as long as there is wood, about 15 pieces a minute, and two of them for a little over a minute with a full 60.
+- **In a raid the button waits for a damaged piece that the player looks at**, if they have what the repair takes and it is no more than a metre out of reach (`TARGET.rescue`). Within reach a repair has always
+  gone before trees and plants. But just short of the wall the button was for the pine beside the player, or for the box in front of it, and a thumb that was down on the way there felled the whole tree. Tried
+  with a thumb held or tapping, from 1.9 m to a damaged wall, on the four sites for a base: more than 0.6 s lost in 40 of 392 runs, up to 3 s, or the box opened instead. In a camp in thick forest it was 37 of 108.
+  A Breaker strikes every 2 to 3 s, so that can be the wall. With the rule it is 1 of 392 and 4 of 108. Whoever looks at the tree or the box still gets it, and so does everybody who has no wood.
+- **What stands right in the way to that piece is offered all the same (#24).** With a tree exactly between the player and the wall both are straight ahead, so the tree waited, the button showed nothing, and whoever pushed on with the thumb held
+  stood there for a second or more with nothing happening. Only the middle quarter of a trunk counts (`TARGET.squarely`): anywhere else pushing on slides past it in less time than felling takes. With half of it, 29 of 163 runs through thick forest took longer than without the rule, with a quarter 6.
+- **What the player touches is offered too, if a step ahead takes them nowhere (#111).** Between two trunks, or a boulder and a ledge, neither is right in the way, and with the wall just out of reach the button stayed empty for as long as they pushed: 11 of 500 starts beside
+  a trunk or a boulder on the test map, and now none. The step is tried on a copy of the player each time, so nothing has to be remembered or saved, and it does not matter whether they push at that moment. Over 10,000 such starts 171 got to the wall sooner and 2 later. Those two were
+  2 cm short of it. What stays empty is a wall on a ledge too high to reach with nothing else at hand, but there the button is empty without a raid as well (43 of 20,000).
+- **The wall also has the button while raiders are on their way back (#24),** in the 20 s after the player comes out of a cave. That is the time in which one repairs, and a pine felled by mistake costs the most of it. Once the raid is over trees come first again.
 - **What stands in the light of a fire is safe from Breakers at night, except in a raid.** GAME_DESIGN keeps all Kept out of the light unless they raid. By day, or
-  once the fire is out, it is not. Before raids exist (#21) a lit camp is therefore only broken into by day.
+  once the fire is out, it is not.
 - **A Breaker gives up on a piece** after 30 seconds, more than 26 m away from it, or when there is no way to it, and leaves it alone for 20 seconds. It notices pieces
   within 16 m, but the way round to one may lead farther off than that. If its piece is gone before the blow lands, the arm comes down without a blow.
 - **The Kept also come to a player who has shut themselves in**, and stop outside the walls. Otherwise four walls would end every visit.
@@ -123,7 +141,7 @@ Small choices made without asking. Newest last.
 - **On the island each region keeps its own lull and its own watchers** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
   45 to 80 quiet seconds, two in the Pale Orchard after 25. What they come for goes by attention. Whoever is left 45 m behind is forgotten.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
-- **"Go in" at a cave mouth only says what is in the way** until the caves are there (#24, #25).
+- **A cave mouth says what it takes, not where that is (#25).** The words name the tool and nothing else, and the page of the map says the same once the mouth has been seen. Where the tool lies would be the end of looking for it.
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
   whoever stands there simply walks out. The same goes for a Kept or an animal, also one that lies on the ground: it is gone after 3 seconds, a Kept after 20 at most. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
@@ -146,8 +164,12 @@ Small choices made without asking. Newest last.
 - **Taking a finished piece down gives half of each material, rounded down, at any health.** An unfinished one gives back everything. What is in it always comes out whole, also
   when it is broken: stacks in a box, wood that has not burned yet, water, meat.
 - **Drying is the one recipe that takes time**, because GAME_DESIGN gives it 120 seconds on the rack. Crafting it hangs the meat up, like the button does.
-- **A worn-out spike trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
+- **A worn-out trap stays** with its last bit of health, so that it can be repaired. Breakers walk past it.
+- **A snare wears like a spike trap**: five hares, and then it catches none until it is repaired (#21). That is about six days, and three materials. Wear alone never makes a trap that still
+  works look as bad as a worn-out one, so the last of its three states of damage means that it needs repair.
 - **Damaged and unfinished pieces are drawn as one mesh.** One draw call for each look and its shadow took a base after a raid over the budget.
+- **A piece that breaks comes down over half a second** in that same mesh, and lumps in the colours of its materials roll out (#21). It is gone from the game at once, so nobody waits for the picture.
+  One that is struck shakes, and one that a blow has left about to fall groans as well, once. A load brings back how it looks, not the shaking.
 - **Someone is hidden only if both shoulders and the middle are covered, and sight is mutual.** So a thin trunk far off hides nobody, and no Kept can
   strike from where it cannot be seen. At its post by day a Watcher is in sight 97% of the time or more, on the test island and in every region of the
   island: 97.0% in the Pinewood, 98.6% on the Ridge, over 99% elsewhere (40 seeded runs in each, `tests/sim/sight.test.ts`).
@@ -162,7 +184,7 @@ Small choices made without asking. Newest last.
   else: campfires, boxes, workbenches, racks, collectors, standing torches and traps. Unfinished pieces and open gates hide nobody.
 - **What the player gets instead of a hidden Kept:** while it moves, a tread or leaves about every 3 seconds, and the plant that it goes through
   sways; while it stands, a murmur of static every 7. The 0.6 s silhouette is kept for the two moments that decide a night: a Kept that has made up its
-  mind, and a call for others. It shows only where the dark or fog hides the Kept, never through a tree.
+  mind, and a call for others. It shows only where the dark hides the Kept, never through a tree or beyond the fog.
 - **Every directional sound makes its own mark**, so they cannot drift apart. Three looks for what is not an animal: a small pale drop (somebody is there), a larger one (something
   happened), a red one with an exclamation mark (a blow or a charge). At most 5 at once, two in the same place become one, and signs are at least 0.6 s apart.
 - **Marks make room for everything else.** They slide in along their direction until they cover no button, bar or message, and past the player's own
@@ -223,7 +245,7 @@ Small choices made without asking. Newest last.
 - **After a night nobody is at the door at once.** The time until the next visit by day starts over on waking, and what was due to grow back has grown back before
   the player looks.
 - **A name on the map never covers a mark if there is room beside it.** It may stand farther from
-  the middle of its region for that, but its own middle stays in the region. Some phones have a wide font, so there is not much room.
+  the middle of its region for that, but its own middle stays nearest to the region. Some phones have a wide font, so there is not much room.
 - **The base is where the shelter is**, with whatever stands within 14 m of it; without a shelter, three pieces close together. A fire on the way is no base. A second camp does not
   count, because only one place can be scouted, and the one where the player sleeps is the one they care about.
 - **Missing items are a third of one stack, never a tool, and only from a box that somebody can walk up to in the dark.** So there is always something to be done about it: a wall, a gate
@@ -237,6 +259,9 @@ Small choices made without asking. Newest last.
 - **A raid follows a player who runs up to 32 m, and Breakers turn to the base.** Running saves the player and costs the base.
 - **The luck of a night covers its raid for the time that was slept.** Who sleeps through a raid night has the 70% (35% behind walls) of section 2. If a need wakes them, whoever that luck sends
   is still on the way, and otherwise the raid comes when it was due, unless that has passed. So lying down for a moment does not call it off.
+- **Nobody sleeps while raiders whom they have slipped away from are on their way back (#111).** In those 20 s one could run home and lie down, and in 9 of 12 tries woke at dawn without the raid. If somebody did come, it was a whole new party and not those
+  who were left. So the shelter refuses, and says "They are on their way back". That ends when they are there (then they have to be beaten or kept out, as in every raid) or at dawn, also if they find no way or the player waits in the cave. A raid that was only
+  due while the player was in the cave is not refused: nobody has met it yet, and it is in for the luck of the night like that of anybody who goes to bed at dusk.
 - **A raid that has been beaten stays beaten until dawn**, whatever wakes the player, and nobody is at the walls or the box behind their back afterwards. The signs of a night that was not seen
   (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
 - **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
@@ -333,7 +358,7 @@ Small choices made without asking. Newest last.
 - **In the bag it is quieter, on the pause page silent.** A figure of the radio is not played in the bag, because its trace cannot be seen there. After 20 seconds on a page the sound is switched off to save the battery.
 - **What the player does in the bag, at a box or on the page with the volumes makes nothing step back**, just like work outside. Otherwise each step of Effects would take the music away that it is compared with.
 - **The sound rests in the calls of the screen that get no picture** (#84). A sound then comes with the next picture, at most 14 ms later at 144 Hz, together with what is seen.
-- **The pause page has two rows: what one goes to, and settings under it.** The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
+- **The pause page has one row, for what one goes to.** The settings are a page behind it (#37), and only preview builds have a second row. The buttons are as wide as their words, because four of the usual width do not fit on a small phone.
 - **The volumes start at 8, 7 and 7 of 10**, so that there is something above. They belong to the phone, not to the saved game.
 - **The garbage of a search for a way has a limit of its own** (#86), 100 KB in the mean, twice what it is now. Calling `Math.hypot` for every fire and tile again is already too much. The longest tick is only printed: on a busy CI machine it says more about the machine.
 - **At most 60 pictures a second, always evenly spaced** (Noah asked for the cap, #84). A picture can only come with a refresh of the screen, so the choice is every one, every second, every third.
@@ -349,7 +374,7 @@ Small choices made without asking. Newest last.
 - **With the cap the thumb is answered later by the skipped refreshes at most**: 8 ms at 120 Hz, 11 at 90, 14 at 144, nothing at 60. Running the simulation in between would avoid that, but
   then a skipped refresh would no longer be a rest.
 - **"Smoother picture, uses more battery"** switches the cap off, for this phone and every game on it. It is there on every phone, also on a 60 Hz screen, where it changes nothing: which screen it is can
-  change while one plays. It stands on the pause page, because the page with the volumes is full on the smallest phone.
+  change while one plays. It stands in the settings, under Picture.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
@@ -374,9 +399,9 @@ Small choices made without asking. Newest last.
   was, so that watching longer does not keep a player safe from Kept that have come for more. Somebody who takes no notice at all gets into as many fights in a day as before.
 - **How the picture is turned is part of `Input` (`view`).** The picture of a phone reaches 10 m to the sides, but only 7 m up and down. A Watcher that does not know how it is turned can only use what is in the picture from all four sides, and that was
   used up. It is left out on a screen less than twice as wide as high, where they keep to the old ring. It changes nothing but where they stand to stare, and is not saved.
-- **Watchers keep clear of the controls (`COVERED` in `src/data/tuning.ts`).** The sides of the picture are also where the thumbs, bars and buttons are, and one that stands behind the bag button is not seen. The list covers both hands and every screen from 740x360 to
-  915x412, so that the sim need not know the layout. That leaves some free places unused on a large phone, and it means that they mostly stand to the right in the picture or above and below the player: at the left, the bars, the clock and
-  the needs leave no gap above the stick. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
+- **Watchers keep clear of the controls (`COVERED` in `src/data/tuning.ts`).** The sides of the picture are also where the thumbs, bars and buttons are, and one that stands behind the bag button is not seen. There is a list for each size of the buttons (#37), for
+  every screen from 740x360 to 915x412, and for the left hand it is the other way round. Which one counts is part of `Input` (`layout`), like `view`, and is not saved either. That leaves some free places unused on a large phone, and it means that
+  they mostly stand beside the player over the thumb for the buttons, or above and below: on the other side, the bars, the clock and the needs leave no gap above the stick. With the largest buttons there is no gap on either side. A browser test measures the real controls, so whoever moves a button hears of it. One that ends up under a control steps out even while it is stared at,
   because nobody sees it there.
 - **The blow that has to be dodged belongs to the Breaker.** The Watcher is everybody's first enemy, and its blow stays the one that a step aside avoids. The Breaker is slow, comes later, and comes with every raid. It follows the player's feet, which is the reason
   one can see for why stepping aside does not help. It is not faster or harder to see than other blows. In the open a roll in any direction is right, also a late one or one toward it, so there is one thing to learn and not two.
@@ -384,6 +409,18 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+- **On the smallest phones (up to 315 px high or 620 px wide) the tabs of the bag stand in a row at the top (#96).** Five buttons of 48 px do not fit below each other in 260 px, and beside a notch a rail leaves room for three places in a row. With
+  the row, five fit, and all 14 places can be seen at once even at 568x260. Everywhere else the rail stays where it was. A storage box has one or two buttons, so it keeps its rail.
+- **Places never get smaller than 48 px.** First fewer of them stand beside each other, and then they scroll. A thin bar beside them says so.
+- **In a panel that is too low the buttons stay and the words scroll.** What a thing does comes before what it is.
+- **A name on the map never stands on a mark, nor nearer to another region than to its own (#96, #37).** What counts is the middle of the name and the land around it. If a name would be left out for that, it may stand on the line between two regions, not more than about 5 px nearer to the other. Where one line does not fit beside its region it takes two, and if the names are in each other's way, all orders of placing them
+  are tried. On the smallest phones all five then fit in the fonts of most phones. In a wider font one may still be left out, because a wrong name is worse than none, and the panel says in which region each mark is. It is never the region where
+  the player stands.
+- **A side of a storage box that is under 270 px wide always has two lines to say something**, also while one is empty. Otherwise a longer message would push the places away from under the thumb.
+  For the same reason the count beside the heading has a fixed width: in some fonts "Storage box" fits in one line beside "Full", but not beside "15/16".
+  The news of a theft is longer than one line on most phones. It gets the lines that it needs, and they stay free until the page is closed, for the same reason. The places are a little smaller during that visit.
+- **In the widest test font (DejaVu Sans at 0.12em spacing) the line above a list may end in dots** where there is no room for it beside the panel. It is meant to be wider than the font of any phone, and the panel or the list says the same.
+- **Up to 620 px wide, messages in play are drawn closer together (#96).** Beside a notch there are only about 130 px for them, and "The rest is on the ground" would push away the message that says what did fit.
 - **A dodge without the stick looks for room (#94).** It goes straight away from the blow as before, but if a ledge, trunk or water stops it there, or another arm is up on that side, it turns aside in steps of 22.5 degrees, and no farther than it
   has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
   whoever steers does not want to be corrected.
@@ -393,6 +430,101 @@ Small choices made without asking. Newest last.
 - **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
 - **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
   are heard in the same moment.
+- **Every first defeat ends in the cell, whatever the cause.** Whoever falls to thirst or a boar is found by them. One rule is easier to understand than five.
+- **Nothing is left where the survivor fell.** The whole pack is in the next room, in one heap that takes one press, also from the sea or a ledge where it could not be reached again.
+- **Needs are lifted to 60 and not to 50**, because wounds only begin to close above 50. Whoever wakes at 40 health should not have to stay there.
+- **The cell door gives way to bare hands as fast as to an axe,** and its noise does not reach the guards. A door that could wake them would punish the only thing that a captive can do.
+- **Guards go back to their posts.** Elsewhere a Hollow stays where its hunt ended. Here that could be in the narrow way out.
+- **Only one page explains the escape,** the one between the fall and the cell: that they are blind, how to walk quietly, and that the next defeat is the last. After that the button says what it does.
+- **The way out is lit from outside,** and the light also lies on the floor, because from two of the four sides the camera looks at the back of the wall that the opening is in.
+- **A pack that was left behind keeps its cave open** until it has been fetched, whatever bars it. For the Tidewell that no longer matters: since #24 it is always open.
+- **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
+- **A raid ends when it takes the player,** and attention is 30 afterwards. They came for the survivor and have one. If it went on without them, the base would lose five or so pieces that nobody could defend; if it left without a trace, falling
+  would be the best way to save a base. So the base gets what a night leaves that the player slept through or spent elsewhere: tracks, flags, at most two blows and perhaps a robbed box, on top of what the raid had done already. It is the same code (`unseen.ts`).
+- **The half day counts as time far from the base for attention** (−28), without the 8 points off for sleep: nobody has rested. With the raid's own 30 that means about two calm nights after a defeat.
+- **Nothing that happens in a cave raises attention on the island.** Rock is above it, the Hollows in there belong to no group outside, and the only door is one that a captive has to break. That stays so for
+  those who walk in (#24): the noise in there already has its price, because the Hollows hunt by it.
+- **A raid that finds nobody because the player lies in the cell** is over for the night, attention stays as it is, and the base has the signs of an unseen night.
+- **Slipping into a cave does not end a raid (#24).** Since everybody can walk into the Tidewell at any time, "it finds nobody and is over" would have made its mouth the cheapest defence in the game: two steps in, two steps out. So those who are still standing wait.
+  They are there again 20 s after the player comes out, with glow and hum from the first moment, so it is no trap either: one can hide, close wounds, and choose when to come out. The quiet minute does not hold these back, or most nights would be over before they came.
+  Whoever goes in again every time before the 20 s are over never meets them, but it is no better than staying in there: at dawn the base gets the same.
+  Whoever waits in there until dawn has given up the base for that night, which gets what an unseen night leaves. What was put down stays down, so breaking off a fight costs nothing that was won.
+- **The quiet minute is not for whoever goes in and out (#24).** A captive always gets it; others when the last ended half a day ago or longer (`QUIET_AGAIN`, 240 s). Otherwise two presses of the button a minute would keep everybody away for good. Not even the timer of the next
+  visit starts again without it.
+- **Visitors who are due in the quiet minute come at its end, unless that is at or after dawn.** Then the night that they belonged to is over.
+- **A quiet minute after coming out of a cave** (`QUIET_OUT`): 60 s in which nobody new comes, day or night. In one game that was tried, one of the Kept stood there 13 s after the first step out, at night, with the next defeat
+  the last. Whoever is due comes at the end of the minute and is not cancelled, so a cave gives time and not a free night. A new game has a quiet time for the same reason.
+- **Rooms are parts of the map with a name, not a distance (#24).** A room opens as a whole when somebody stands in it or in its doorway, so nothing in it can be missed by where one stood. A light in a black room stays unseen: otherwise its glow would show through the rock.
+- **The floor of a doorway is pale and worn.** In the first pictures nobody could have told a way on from rock, because the next room is black. It is the same in every cave.
+- **An open room keeps 40% of its little light, and that light is stronger than in #22.** At first it was 20% of half as much, and on the pictures one could not see where to walk with bare eyes. Whether it is right in daylight is a question for a phone.
+- **The lantern counts as key gear** and cannot be lost, although it opens nothing. It lies in only one place in the world, and rule 8 is easier to trust without an exception.
+- **The lantern needs no button.** Whoever has it has its light, in the off hand beside whatever is in the other. The Kept that shy away from a torch shy away from it too.
+- **The Hollows in a cave do not come back by themselves.** Whoever clears it has cleared it, until somebody is brought in again. A captive has four of them, as somebody who walks in does; only two are near their way.
+- **Machete and lantern lie on the floor like anything else** and go into the bag in walking past. A chest would be one more thing to explain.
+- **What lies on the floor of a cave has floor on all eight sides.** Rock is 1.5 m high and the camera looks down at 38°, so rock right beside a thing hides it completely from that side. The lantern lay like that at first, and in the direction in which every game
+  starts nobody could have seen it from more than a step away. For the captive's pack one tile of rock beside it was taken away for the same reason.
+- **What there is only one of in the world glints now and then** (`render/glint.ts`), wherever it lies and only while the player sees it. Without that a crate or a clue drew more attention than the machete. It makes no sound: it says nothing that the picture of the thing does not say.
+- **The three clues of the Tidewell stand where the way leads past them anyway**, one in the hall, one in the store beside the machete and one in the drowned room beside the lantern. None is behind the boulder.
+- **One hazard for each cave, and each asks for the opposite of the last (#25).** The Rootcellar wants slow feet, the Sump a quick straight line and a warm body, the Choir an eye for the right moment. All three are ground that one can see and choose not to step on; none is a trap that springs.
+- **Roots crack for whoever does not go softly, and not under everybody.** They are never the only way, and the great cellar can be crossed without touching one. They do not hurt: what they cost is who comes. That makes them a tool as well, for calling the blind away from where one wants to go.
+- **The black water is a price and not a danger.** Crossing costs a third of a full warmth and no health. It costs an empty warmth about 17 health, which is what the word about the cold is for. A warmth that is low already, or standing about in it, is what hurts, some time after the warning about the cold. It never freezes anybody who goes on.
+- **The breath of the root hurts through the mask too.** If the mask took it away, there would be nothing left to do in the Choir but walk; and nobody gets in there without a mask. Ten health for one blow is less than one from the weakest of the Kept.
+- **The mask has to be in the bag (#25).** Worn from a box it would be a flag and not a thing. It goes on by itself, because one more button on a phone for something that nobody would ever decide against is one too many. "Filter mask on" and the mask on the face say so; the words only once in a while, as with the hazards, and the face always.
+- **Whoever a Caller brings into a cave is gone once the player has left (#25).** They have no post to go back to. Left where they were, they stood at the mouth and hit whoever came in again, days later. Giving them a post would fill the cave with every visit.
+- **Spores stay for good,** also for later survivors: they are the one barrier whose key has to be carried and not only found. Whoever left a pack in the Choir gets in through the mouth without it, or the mask itself could lie where nobody can fetch it.
+- **Growth and rubble inside a cave close a store or a shorter way, never the only way on.** The one exception are the spores in the Sump, right behind the place where the mask lies.
+- **Key gear cannot be thrown over a barrier.** What is dropped lands on this side (`shed`). A test opens, drops, stores, is robbed and is taken in 40 random games and asks after every step if the Choir can still be reached.
+- **Those who see stand guard in caves from the Rootcellar on.** With only the blind in all four, going softly would be the answer everywhere. They take 0.7 s to believe what they see, which is a step back into the dark and no more.
+- **The bot leaves its camp for the caves as soon as it has the key,** and so gets the steel pick on day 6 or 7 and is through the Choir on day 8 or 9, far ahead of section 13. It knows what to do, never reads anything and explores in straight lines. Nothing was made longer because of that ("do not pad"); how long a person takes is a question for the playtest and for #40.
+- **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
+- **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
+- **Whoever was in the Tidewell when it was redrawn (version 9 of the save)** finds everything where it was: the old rooms have kept their places, and only the numbers of the tiles are moved. A captive who is breaking the door goes on with the next stroke.
+- **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.
+- **Weather is one for the whole island, and the Fen's fog counts where the player is (#27).** Five skies that differ would each need an edge in the picture and a sound of its own. So the chance goes by where the player stands when the next spell
+  is decided, half a minute ahead. Whoever hears of fog and walks out of the Fen still gets it.
+- **Every spell is drawn on its own, by 60, 25 and 15 in 100.** The same twice in a row simply goes on, so rain can last longer than 240 s: over twenty thousand rains, half were over within 190 s, 23 in 100 took longer than 240 s, 4 in 100 longer than 480 s (a whole day), and the longest 24 minutes. Forbidding that would have moved the shares. A new game begins clear, so that nobody's first minutes are the hardest.
+- **The weather has its own dice**, by the seed and the number of the spell. It moves none of the others, so a seed keeps its animals and its visits.
+- **It is announced for 30 s**: enough to get back from most of what is around a camp, or to finish what one is at. The words come once, the sign beside the hour stays.
+- **Rain puts out nothing but the torch in the hand.** The rule says "held in the open". Fires and standing torches would be the end of every base in a wet night, and nothing that is built has a roof. The lantern is closed.
+- **A torch that the rain has put out is wet, not gone.** It keeps the time that it has left, and cannot be lit until it is out of the rain. Otherwise one tap would light it for 40 s more. All torches share this, because they are in the same hand and bag.
+- **Rain takes 40% from how far a noise carries and from what it adds to attention.** So masking helps against ears nearby and over the whole day. Blood counts in full: whoever is missing is missed in any weather. The player's own sounds are not quieter, and rain is as loud under a roof.
+- **Fog hides at the same distance in both directions**, and also what stands beside a fire. In the picture a figure keeps its shape up to there, because one that can be seen must be noticed, while the ground fades from half that distance on.
+- **Tall things beyond the fog are left out, not painted grey.** The camera looks over them, and they stood as pale shapes before what was near.
+- **A collector shows its water** through a gap in the barrel, in four steps. While it is not full it is drawn with the damaged pieces, so it costs no draw call of its own beside them.
+- **The strip of the day gets shorter beside the sign of the weather on small screens.** Below 620 px there is no room for both and a message.
+- **At a good fire the button cooks, and wood is one press further (#104).** A low fire is urgent and cooking is not, so wood goes first there. At a fire that burns well more wood is a comfort, and whoever
+  carries raw meat to it wants to cook. Wood must not need a walk or an empty bag, so the page for cooking has "Add wood" as well. A held thumb goes on with the wood, as before.
+- **Cooking only opens the page, it is no work of its own (#104).** The recipe, its cost and what it is good for are on that page already, and a press by mistake costs nothing. It also adds nothing to the save.
+  The page stops the time, so a fire cannot go out behind it.
+- **The page sleeps for 350 ms after the button has opened it (#104).** It comes up under the same thumb, with both "Make" and "Add wood" where the button was, and the second half of a double tap would cook or burn something.
+  All of the page sleeps and not single buttons, so that nothing that is put there later can be forgotten. What counts is when the thumb came down, not when a slow phone got round to it.
+- **With two fires in reach the page is about the one that was pressed (#104).** That is the one that had the marker. Opened with the bag button it is the nearest that burns, because a fire that is out has nothing to do with what can be cooked.
+- **No Cook while somebody is after the player (#104).** An enemy hops back out of reach between blows, and the next tap would open a page in the middle of the fight. It goes only by those that the player
+  sees, or the button would give away who hides.
+- **Several stations in reach are one group in the list (#104).** An order among the stations would hide what can be made at the second one below what cannot be made at the first.
+- **The recipe chosen before is dropped at a station that it does not belong to (#104).** The list scrolls to what is chosen, and would open below the station's own recipes.
+
+## Settings
+
+- **The left-handed layout is a true mirror image (#37).** Before, only the pad and the stick changed sides, and the bars stayed above the pad, where the largest buttons leave no room. Now the bars are always above the stick, and the two corner buttons above the pad.
+- **Three sizes of buttons: 85 %, 100 % and 125 %.** A free scale would mean layouts that nobody has looked at. The size stops growing where the pad would no longer fit under the corner buttons, and no button is ever under 48 px. On narrow phones it also stops where the name of a place would no longer fit between Dodge and the joystick.
+  Where the largest are not at least 5 % larger than the normal ones, the page says "This screen is too small for larger buttons": a choice that does nothing looks like a fault. The stick keeps its size, because it comes to where the thumb is.
+- **All settings are on one page with three tabs,** which looks the same from the title page and from the pause page, and opens on the tab where it was left. One long list would have to scroll, and on a small phone nobody would find the end of it.
+- **Settings are for the phone and not for the game,** each by itself: a damaged value costs only that one setting. Only what the player chose is kept, so that less shaking and less flashing go on following the phone's setting for reduced motion until then.
+  Volumes and the smoother picture stay where they were kept before, so that nobody has to set them again.
+- **"Low" picture quality is the lowest that the game has.** A phone that needs it is better off with it than with something in between, which the automatic choice still uses. A quality that was chosen is never changed by the game.
+- **Vibration is for few moments:** being hit, a blow or a charge that is coming (once when Dodge lights up, not again for 1.2 s), a piece that falls within 6 m, a raid that arrives, a dry root that cracks underfoot (#25, because the blind hear it), and the player's own strokes, hits and presses that do nothing. It no longer comes with crafting, harvesting, picking up, eating or a need that gets low,
+  because then nobody would feel the ones that matter. On an iPhone there is no switch, but a line that says that it is not possible: a switch that does nothing looks like a fault.
+- **"Less flashing" replaces and does not only remove.** A hit: a white rim around the health bar for 1.5 s in place of the red screen, besides the sound, the bar and the mark. Close to defeat the red edge comes slowly. The beacon and the glow before a raid burn steadily. Fires, torches and lamps do not flicker.
+  A figure that is hit does not light up; its bar, the sound and what flies off say so. The ring at Dodge and the labels of the needs stand still at full strength. Waking takes 2 s in place of 0.8. An animal still jerks when it is hit, because that is no light. The weather has no lightning; if it ever gets some, that has to ask `flashes.steady`.
+- **"Less flashing" in caves (#24, #37):** the star on key gear stays instead of glinting, because it has to be found all the same. A room opens in 1.5 s in place of 0.5. The light of the root in the Choir (#25) no longer swells with its breath; the pores that rise, the sound and its mark say that it is about to blow. After a cave the day comes up out of the dark in 2 s, like after sleep, and so it is on the way in; the game goes on meanwhile.
+- **A new game starts without the last one's red edge, mark on the health bar and messages.**
+- **"Less shaking" keeps the camera still, and takes no warning away.** Messages and marks appear without sliding.
+- **Nothing is told by colour alone.** What is off has a dashed border, the attack button a double ring, what is chosen a thick border or a line under it, a need that is low its name and "Low" on its bar, what is missing is underlined, a new thing in the bag has a folded corner, running shows as a white rim of the stick. A place where a piece cannot stand says why.
+- **Contrast is measured over white and over black,** with nothing of the world in between, because that is the worst that can lie behind. Every word on the picture has a backing or an outline of its own.
+- **On phones up to 620 px wide the weather sign takes the place of the day (#37).** Beside a notch there is no room for both and a message. The pause page says which day it is, and the bar still shows the hour.
+  If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
+- **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
 
 ## Addresses
 

@@ -1,12 +1,13 @@
+import { LAYOUT, type Layout } from '../../data/controls.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { NodeKind } from '../../data/nodes.ts';
 import { LIGHTS, TIME } from '../../data/light.ts';
-import { CALLER, COVERED, DT, KEPT_AI as AI, PACK, PLAYER, STEP_LIFTS } from '../../data/tuning.ts';
+import { CALLER, COVERED, DT, KEPT_AI as AI, OPEN, PACK, PLAYER, STEP_LIFTS } from '../../data/tuning.ts';
 import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../move.ts';
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, Structure } from '../types.ts';
-import { G, groundAt, heightAt, type Area } from '../world/area.ts';
+import { canWade, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { isWounded, type Senses } from './keptBrain.ts';
 import { ownLight, type Lamp } from './light.ts';
@@ -71,7 +72,7 @@ export function ringOf(sim: Sim, k: Kept): { near: number; far: number } {
   return { near, far: near + AI.circleMax - AI.circleMin };
 }
 
-const wet = (a: Area, x: number, y: number) => groundAt(a, x, y) === G.shallow;
+const wet = (a: Area, x: number, y: number) => canWade(groundAt(a, x, y));
 
 /** Whether a body of this width has room at a point. One that is put down where it has none cannot take a single step. */
 export const fits = (sim: Sim, a: Area, at: Point, r: number) =>
@@ -300,7 +301,7 @@ export function setOut(sim: Sim, k: Kept, route: Point[], out: Point[]): void {
 
 /** What it would rather not walk through: water, and the light of a fire. */
 export function dryCost(sim: Sim, a: Area, k: Kept): (tx: number, ty: number) => number {
-  const wade = (tx: number, ty: number) => (a.ground[ty * a.w + tx] === G.shallow ? AI.waterCost : 0);
+  const wade = (tx: number, ty: number) => (canWade(a.ground[ty * a.w + tx]!) ? AI.waterCost : 0);
   if (!sim.lamps.length || darkness(sim) < TIME.litUntil || !fearsLight(sim, k)) return wade;
   // A search asks for every tile that it looks at, so what is the same for all of them is worked out once, here. Never keep it for the next search: a
   // fire may be lit, burn out or be broken in between, even within a tick.
@@ -321,11 +322,36 @@ const PLACES = [-0.4, -0.2, 0, 0.2, 0.4].flatMap((y) => [-0.4, -0.2, 0, 0.2, 0.4
 
 const NUDGES = [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const;
 
+/** Where somebody else stands to hit a piece, or is about to, and how wide they are. */
+interface Held extends Point {
+  r: number;
+}
+
+/**
+ * The places before a piece that others have. Between trees there may be room for only one, and two that both want it would push each other off it for
+ * as long as they like. Whoever strikes already has the place, then whoever is nearer to the piece.
+ */
+function placesHeld(sim: Sim, k: Kept, piece: Structure): Held[] {
+  const out: Held[] = [];
+  const own = gapTo(piece, k);
+  for (const o of sim.state.kept) {
+    if (o === k || o.area !== k.area || !o.prey) continue;
+    const { radius: r } = KEPT[o.type];
+    if (FIRM.has(o.mode)) out.push({ x: o.x, y: o.y, r });
+    else if (o.prey === k.prey) {
+      const ahead = own - gapTo(piece, o);
+      const end = o.route.at(-1);
+      if (end && (Math.abs(ahead) < AI.level ? o.id < k.id : ahead > 0)) out.push({ x: end.x, y: end.y, r });
+    }
+  }
+  return out;
+}
+
 /**
  * Where in a tile it could stand to get its hands on the target, or null. The target may be in a nook between trees or on a ledge that a
  * route cannot enter, but that an arm can: nobody is safe there. Of a structure, `piece`, it has to reach the side that it stands before.
  */
-export function reachFrom(sim: Sim, a: Area, k: Pick<Kept, 'type' | 'group'>, to: Point, far: number, tx: number, ty: number, piece: Structure | null): Point | null {
+export function reachFrom(sim: Sim, a: Area, k: Pick<Kept, 'type' | 'group'>, to: Point, far: number, tx: number, ty: number, piece: Structure | null, held: readonly Held[] = []): Point | null {
   const middle = { x: tx + 0.5, y: ty + 0.5 };
   if ((piece ? gapTo(piece, middle) : Math.hypot(middle.x - to.x, middle.y - to.y)) > far + 0.5) return null;
   const { radius } = KEPT[k.type];
@@ -334,6 +360,7 @@ export function reachFrom(sim: Sim, a: Area, k: Pick<Kept, 'type' | 'group'>, to
     const at = { x: tx + 0.5 + x, y: ty + 0.5 + y };
     const hand = piece ? faceOf(piece, at) : to;
     if (Math.hypot(at.x - hand.x, at.y - hand.y) > far - ON_THE_SPOT || !fits(sim, a, at, radius) || (shy && fireAt(sim, at))) continue;
+    if (held.some((o) => Math.hypot(at.x - o.x, at.y - o.y) < radius + o.r)) continue;
     // Not through a crack: a hand's breadth to any side must do as well, because it never stands quite still.
     if (canHit(sim, a, at, hand) && NUDGES.every(([nx, ny]) => canHit(sim, a, { x: at.x + nx, y: at.y + ny }, hand))) return at;
   }
@@ -360,7 +387,8 @@ export function chase(sim: Sim, k: Kept, to: Point, speed: number, within = stri
   if (k.plan <= 0) {
     k.plan = AI.replan;
     const out = wayOut(sim, a, k);
-    const route = sim.paths.find(a, out.at(-1)!, to, { limit: AI.searchLimit, accept: (tx, ty) => reachFrom(sim, a, k, to, within, tx, ty, piece), cost: dryCost(sim, a, k) });
+    const held = piece ? placesHeld(sim, k, piece) : [];
+    const route = sim.paths.find(a, out.at(-1)!, to, { limit: AI.searchLimit, accept: (tx, ty) => reachFrom(sim, a, k, to, within, tx, ty, piece, held), cost: dryCost(sim, a, k) });
     if (!route) {
       // As near as it can get, rather than standing wherever it happens to be.
       setOut(sim, k, sim.paths.nearest(a), out);
@@ -459,16 +487,24 @@ export function offRing(p: Point, at: Point, view: number | null = null): number
 }
 
 /** Whether the controls would cover somebody who stands there, or the picture ends before their head or feet do. */
-export function isCovered(a: Area, p: Point, at: Point, view: number): boolean {
+export function isCovered(a: Area, p: Point, at: Point, view: number, { left, buttons }: Layout = LAYOUT): boolean {
   const { right, up } = inPicture(p, at, view);
   const shown = up + (heightAt(a, Math.floor(at.x), Math.floor(at.y)) - heightAt(a, Math.floor(p.x), Math.floor(p.y))) * STEP_LIFTS;
-  return COVERED.some((c) => right > c.from && right < c.to && shown > c.low && shown < c.high);
+  const side = left ? -right : right;
+  return COVERED[buttons].some((c) => side > c.from && side < c.to && shown > c.low && shown < c.high);
 }
 
 /** Whether a place is on the ring now, neither too far nor too near. */
 export const isLookout = (p: Point, at: Point | undefined, view: number | null = null) => at !== undefined && offRing(p, at, view) <= 0 && Math.hypot(at.x - p.x, at.y - p.y) >= AI.watchMin;
 
 const TRIES = 32;
+
+/** A place in the picture that the controls leave free, on flat ground. */
+function between(sim: Sim, view: number, i: number): Point {
+  const { left, buttons } = sim.layout;
+  const { right, up } = OPEN[buttons][i % OPEN[buttons].length]!;
+  return onGround(sim.rng.range(...right) * (left ? -1 : 1), sim.rng.range(...up), view);
+}
 
 /** Finds the next place to stand and stare from: on the ring, in view, and beside a tree if there is one. Returns false if there is none. */
 export function planLookout(sim: Sim, k: Kept): boolean {
@@ -480,7 +516,7 @@ export function planLookout(sim: Sim, k: Kept): boolean {
   // Somebody who walks off has to be kept up with. Coming up to one who stays where they are, by day, it may as well make for the best place at once.
   const behind = outside && (view === null || Math.hypot(p.vx, p.vy) > AI.walksOff);
   // From under the controls only a place in the open is worth the walk.
-  const picky = !outside && view !== null && isCovered(a, p, k, view);
+  const picky = !outside && view !== null && isCovered(a, p, k, view, sim.layout);
   const shy = fearsLight(sim, k);
   // Where the others of its group stand or are going to stand.
   const taken = sim.state.kept.filter((o) => o !== k && k.group > 0 && o.group === k.group && o.mode === 'watch').map((o) => o.route.at(-1) ?? o);
@@ -492,16 +528,16 @@ export function planLookout(sim: Sim, k: Kept): boolean {
     const r = sim.rng.range(AI.watchMin, view === null ? AI.watchMax : AI.watchFar);
     const spot = i < TRIES
       ? { x: Math.cos(ang) * r, y: Math.sin(ang) * r }
-      // Then to the right in the picture, where there is the most room between the controls.
-      : onGround(sim.rng.range(AI.watchMin, AI.watchSide), sim.rng.range(AI.sideBand[0], AI.sideBand[1]), view!);
+      // Then where there is the most room between the controls.
+      : between(sim, view!, i);
     // The middle of the tile, because that is where a route ends.
     const at = { x: Math.floor(p.x + spot.x) + 0.5, y: Math.floor(p.y + spot.y) + 0.5 };
     const walk = Math.hypot(at.x - k.x, at.y - k.y);
     if (walk < AI.shiftBy || !isLookout(p, at, view) || !sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) || wet(a, at.x, at.y) || !lineClear(sim, a, at, p, 'sight')) continue;
     if (shy && fireAt(sim, at, PACK.edge[0])) continue;
     if (taken.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < PACK.watchApart)) continue;
-    if (picky && isCovered(a, p, at, view)) continue;
-    const score = cover(sim, a, at) - walk * AI.walkCost + (view === null ? 0 : roomy(a, p, at, view, behind));
+    if (picky && isCovered(a, p, at, view, sim.layout)) continue;
+    const score = cover(sim, a, at) - walk * AI.walkCost + (view === null ? 0 : roomy(a, p, at, view, sim.layout, behind));
     if (score > bestScore) {
       bestScore = score;
       best = at;
@@ -519,8 +555,8 @@ export function planLookout(sim: Sim, k: Kept): boolean {
 }
 
 /** What a place in a wide picture is worth: far out, but not under the controls. After a player who walks off, any place will do that is soon reached. */
-const roomy = (a: Area, p: Point, at: Point, view: number, behind: boolean) =>
-  (behind ? 0 : (Math.hypot(at.x - p.x, at.y - p.y) - AI.watchMin) * AI.farWorth) - (isCovered(a, p, at, view) ? AI.coveredCost : 0);
+const roomy = (a: Area, p: Point, at: Point, view: number, layout: Layout, behind: boolean) =>
+  (behind ? 0 : (Math.hypot(at.x - p.x, at.y - p.y) - AI.watchMin) * AI.farWorth) - (isCovered(a, p, at, view, layout) ? AI.coveredCost : 0);
 
 /** The four sides that the picture can be taken from. It is always from a corner of the map, and the player may turn it at any moment. */
 const SIDES = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;

@@ -24,6 +24,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { removePiece } from '../../src/sim/systems/structures.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
+import { setWeather } from '../../src/sim/systems/weather.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
@@ -177,6 +178,21 @@ describe('each layer on its own', () => {
     expect(remedy(m, 'thirst')).toBeNull();
   });
 
+  it('goes to its fire sooner on a wet night than on a dry one', () => {
+    const warmth = (what: 'clear' | 'rain', style: StyleId = 'careful') => {
+      const sim = field(TIME.nightStarts + 20);
+      setWeather(sim, what);
+      raise(sim, 'campfire', FIELD.x + 6, FIELD.y);
+      const p = sim.state.player;
+      p.needs.warmth = 22;
+      letPlay(sim, [needs], 12, { style });
+      return p.needs.warmth;
+    };
+    expect(warmth('rain')).toBeGreaterThan(35);
+    expect(warmth('clear')).toBeLessThan(22);
+    expect(warmth('rain', 'careless')).toBeLessThan(warmth('clear'));
+  });
+
   it('throws out what it can spare, and does not pick it up again', () => {
     const sim = field();
     const m = new Mind({ seed: 1 });
@@ -237,6 +253,27 @@ describe('each layer on its own', () => {
     for (const s of sim.state.structures) expect(Math.hypot(s.x - m.camp!.x, s.y - m.camp!.y)).toBeLessThan(10);
   });
 
+  it('puts back a corner of its walls that it stands on, although both walls beside it stand', () => {
+    const sim = field();
+    const r = BOT.ring;
+    // The camp is to the north-west of the corner, on whatever ground there is. Only the corner itself is missing.
+    const [x, y] = [FIELD.x + 1, FIELD.y + 1];
+    raise(sim, 'wall', x - 1, y);
+    raise(sim, 'wall', x, y - 1);
+    standAt(sim, x + 0.5, y + 0.5);
+    sim.state.player.pack = [{ item: 'wood', n: 20 }, { item: 'wood', n: 20 }];
+    const m = new Mind({ seed: 1 });
+    m.perceive(sim);
+    m.camp = { x: x - r + 0.5, y: y - r + 0.5 };
+    const { w } = sim.area;
+    for (let i = -r; i <= r; i++) for (const [a, b] of [[i, -r], [i, r], [-r, i], [r, i]] as const) if (a !== r || b !== r) m.memory.avoid(`wall ${(y - r + b) * w + x - r + a}`, 1e6);
+    const walls = GOALS.find((g) => g.name === 'walls')!;
+    m.piece = () => sim.state.structures[0]!;
+    const up = () => sim.state.structures.some((s) => s.x === x && s.y === y && s.done);
+    letPlay(sim, [{ name: 'goals', think: (o) => walls.step(o) }], 15, { mind: m, done: up });
+    expect(up()).toBe(true);
+  });
+
   it('goes round what stands between it and its bed, although that leads away from home for a few steps', () => {
     const sim = field(TIME.nightStarts + 5);
     raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
@@ -275,6 +312,25 @@ describe('each layer on its own', () => {
     letPlay(sim, [sleeping], 60, { done: () => sim.events.some((e) => e.type === 'woke' && (woke = e.by)) });
     expect(woke).toBe('dawn');
     expect(sim.state.player.pack[0]!.n).toBeLessThan(5);
+  });
+
+  it('puts wood on a good fire for the night although it carries something to cook, and takes the button for it only when the fire is low', () => {
+    for (const burns of [120, 10]) {
+      const sim = field(TIME.duskStarts - 25);
+      raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
+      const fire = raise(sim, 'campfire', FIELD.x + 3, FIELD.y - 2);
+      fire.burns = sim.state.tick + burns * TICK_RATE;
+      sim.base.refresh();
+      sim.state.player.pack = [{ item: 'wood', n: 6 }, { item: 'rawMeat', n: 2 }, { item: 'dirtyWater', n: 2 }];
+      let opened = 0;
+      const { inputs } = letPlay(sim, [sleeping], 60, { done: () => ((opened += sim.events.filter((e) => e.type === 'openCook').length), sim.state.tick >= (TIME.duskStarts - TIME.start) * TICK_RATE) });
+      const fed = inputs.flatMap((i) => i.commands).filter((c) => c.type === 'feed').length;
+      expect(count(sim.state.player.pack, 'wood'), `${burns} s left`).toBeLessThan(5);
+      expect(fed, `${burns} s left`).toBeGreaterThan(0);
+      expect([opened, count(sim.state.player.pack, 'rawMeat')]).toEqual([0, 2]);
+      // As much as it means to have for the night, and it does not stand there and try.
+      expect((fire.burns! - sim.state.tick) / TICK_RATE).toBeGreaterThan(200);
+    }
   });
 
   it('goes where it has not been', () => {

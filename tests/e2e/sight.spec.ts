@@ -271,7 +271,9 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   placed: { type: 'placed', id: 5, kind: 'wall' },
   worked: { type: 'worked', verb: 'build', id: 5, kind: 'wall', done: false },
   openBox: { type: 'openBox', id: 5 },
+  openCook: { type: 'openCook', id: 5, recipe: 'cookedMeat' },
   pieceHit: { type: 'pieceHit', id: 5, kind: 'wall', dx: 1, dy: 0, damage: 22 },
+  pieceGives: { type: 'pieceGives', id: 5, kind: 'wall' },
   pieceGone: { type: 'pieceGone', id: 5, kind: 'wall', broken: true },
   sprung: { type: 'sprung', id: 5 },
   keptHit: { type: 'keptHit', id: 900, dx: 1, dy: 0, damage: 1, dead: false },
@@ -304,21 +306,31 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   used: { type: 'used', item: 'berries' },
   fill: { type: 'fill' },
   crafted: { type: 'crafted', item: 'rope', n: 1 },
+  packBack: { type: 'packBack', left: 0 },
   burnedOut: { type: 'burnedOut', item: 'torch', next: null },
+  doused: { type: 'doused', item: 'torch', next: null },
   need: { type: 'need', need: 'thirst', level: 1 },
   region: { type: 'region', region: 'coast' },
   found: { type: 'found', place: 'wreck' },
   defeat: { type: 'defeat' },
-  // The last, because it stops the game until the player gets up.
-  woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 } },
+  entered: { type: 'entered', area: 'tidewell' },
+  crack: { type: 'crack' },
+  swell: { type: 'swell' },
+  breath: { type: 'breath' },
+  hazard: { type: 'hazard', what: 'roots' },
+  masked: { type: 'masked' },
+  looked: { type: 'looked', clue: 'marks', first: true },
+  // The last two, because they stop the game until the player gets up.
+  captured: { type: 'captured', cause: 'kept' },
+  woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 }, sky: 'clear' },
 };
 /**
  * These make no sound: a message, a page that opens, a miss, the name of a place, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'keptDown', 'dodged', 'region', 'found', 'woke'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'looked', 'hazard', 'captured', 'woke'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'need', 'defeat'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);
@@ -862,7 +874,7 @@ test('no dust, sparks or splinters fly where something happens that cannot be se
   })), [MIDNIGHT, Object.values(EVENTS).filter((e) => 'id' in e && !OWN_EVENTS.has(e.type))] as const);
   const [hidden, lit] = seen;
   for (const e of hidden!) expect(e.bits, e.type).toBe(0);
-  expect(lit!.filter((e) => e.bits).map((e) => e.type)).toEqual(['pieceHit', 'pieceGone', 'sprung', 'keptHit', 'keptStrike', 'keptCall', 'keptDrag', 'stolen']);
+  expect(lit!.filter((e) => e.bits).map((e) => e.type)).toEqual(['pieceHit', 'pieceGives', 'pieceGone', 'sprung', 'keptHit', 'keptStrike', 'keptCall', 'keptDrag', 'stolen']);
 });
 
 test('a mark keeps pointing at the same place when the camera turns', async ({ page }) => {

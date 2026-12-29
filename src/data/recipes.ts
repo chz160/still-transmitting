@@ -59,10 +59,4 @@ export const STATION_REACH = 3;
  * source is there. A test fails if an item has neither, or both, but it only knows those four kinds of source: whoever adds another kind, such as
  * caves, adds it to `given` in tests/sim/crafting.test.ts as well.
  */
-export const AWAITED: Partial<Record<ItemId, { from: string; issue: number }>> = {
-  machete: { from: 'the Tidewell', issue: 24 },
-  lantern: { from: 'the Tidewell', issue: 24 },
-  steelPick: { from: 'the Rootcellar', issue: 25 },
-  filterMask: { from: 'the Sump', issue: 25 },
-  modulator: { from: 'the Sump', issue: 25 },
-};
+export const AWAITED: Partial<Record<ItemId, { from: string; issue: number }>> = {};

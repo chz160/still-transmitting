@@ -6,8 +6,14 @@ export type PlaceId =
   | 'wreck' | 'yacht' | 'lifeboats' | 'cabin' | 'tower' | 'giant' | 'seaplane' | 'gauge' | 'camp' | 'glasshouse' | 'mast' | 'pipes'
   | CaveId;
 
-/** What closes a cave, and what the player is told on trying. The Tidewell opens with #24, the others with their key gear (#25). */
-export type Barrier = 'tide' | 'growth' | 'rubble' | 'spores';
+/** What closes a cave, and what stands in some gaps inside. The key gear for each is the item whose tool `clears` it. */
+export type Barrier = 'growth' | 'rubble' | 'spores';
+/** What the player is told about each: at the button, and on the map for as long as a mouth is shut. It says what to look for, never where. */
+export const BARRIERS: Record<Barrier, { asks: string; shut: string }> = {
+  growth: { asks: 'You need a machete to cut this', shut: 'Tough growth fills its mouth. It takes a machete.' },
+  rubble: { asks: 'You need a steel pick for this', shut: 'Rubble blocks the way down. It takes a steel pick.' },
+  spores: { asks: 'Spores: you need a filter mask', shut: 'The air at its mouth is full of spores. It takes a filter mask.' },
+};
 
 export interface PlaceDef {
   name: string;
@@ -23,7 +29,8 @@ export interface PlaceDef {
    * Whatever is drawn higher than a person's eyes needs a `#`, unless it is as thin as a post, or a Kept would be shown through it.
    */
   plan: readonly string[];
-  cave?: Barrier;
+  /** Set for a cave: what is in the way there. */
+  cave?: Barrier | 'open';
 }
 
 export const PLACES: Record<PlaceId, PlaceDef> = {
@@ -94,19 +101,19 @@ export const PLACES: Record<PlaceId, PlaceDef> = {
     plan: ['.##.o.', '####..', '.###oo', '..o.o.'],
   },
   tidewell: {
-    name: 'The Tidewell', about: 'A cave at the foot of the rocks. It floods with the tide.', region: 'coast', x: 42, y: 156, cave: 'tide',
+    name: 'The Tidewell', about: 'A cave at the foot of the rocks. It smells of the sea.', region: 'coast', x: 42, y: 156, cave: 'open',
     plan: ['.#####.', '#######', '##***##', 'oo***oo'],
   },
   rootcellar: {
-    name: 'The Rootcellar', about: 'A cave under the roots. Glowing growth has closed it.', region: 'pinewood', x: 44, y: 100, cave: 'growth',
+    name: 'The Rootcellar', about: 'A cave under the roots of the oldest pines.', region: 'pinewood', x: 44, y: 100, cave: 'growth',
     plan: ['.#####.', '#######', '##***##', 'oo***oo'],
   },
   sump: {
-    name: 'The Sump', about: 'A shaft in the fen. Rubble blocks the way down.', region: 'fen', x: 170, y: 94, cave: 'rubble',
+    name: 'The Sump', about: 'A shaft in the fen. Somebody has shored it up with planks.', region: 'fen', x: 170, y: 94, cave: 'rubble',
     plan: ['.#####.', '#######', '##***##', 'oo***oo'],
   },
   choir: {
-    name: 'The Choir', about: 'A cave under the beacon. The air at its mouth is full of spores.', region: 'ridge', x: 134, y: 50, cave: 'spores',
+    name: 'The Choir', about: 'A cave under the beacon. It hums.', region: 'ridge', x: 134, y: 50, cave: 'spores',
     plan: ['.#####.', '#######', '##***##', 'oo***oo'],
   },
 };

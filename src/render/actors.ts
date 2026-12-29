@@ -3,17 +3,20 @@ import { GLIMPSE, SIGHT } from '../data/cues.ts';
 import { KEPT, type KeptType } from '../data/enemies.ts';
 import type { ItemId } from '../data/items.ts';
 import { DODGE } from '../data/tuning.ts';
+import { keyTo } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
-import { inSight, sees } from '../sim/systems/light.ts';
+import { inSight, ownLight, sees } from '../sim/systems/light.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
 import { applyPose, restPose } from './anim.ts';
+import { flashes } from './flashes.ts';
 import { blockMaterial, presenceOf, type Cut } from './lighting.ts';
 import { Figure, outfitOf, personGeometry, PLAYER_OUTFIT, type Outfit } from './models/people.ts';
-import { toolGeometry } from './models/tools.ts';
+import { lanternGeometry, toolGeometry } from './models/tools.ts';
+import { maskGeometry } from './models/underground.ts';
 
 /** Smooth ground height, so that steps are walked up rather than jumped. */
 export function groundY(a: Area, x: number, y: number): number {
@@ -22,10 +25,11 @@ export function groundY(a: Area, x: number, y: number): number {
   return a.height[ty * a.w + tx]! / 2;
 }
 
-/** How brightly a struck figure lights up, 0 to 1. The one place to soften or switch off flashing. */
-export function hitFlash(sinceHit: number): number {
-  return sinceHit < 0.16 ? 1 - sinceHit / 0.16 : 0;
-}
+/** How far a struck figure is still jerked aside, 0 to 1. */
+export const flinch = (sinceHit: number): number => Math.max(0, 1 - sinceHit / 0.16);
+
+/** How brightly it lights up, 0 to 1. Blood, sound and the bar above its head say it as well. */
+const hitFlash = (sinceHit: number): number => (flashes.steady ? 0 : flinch(sinceHit));
 
 /** A raised arm glows red. A blow that has to be dodged glows in the colour of the Dodge button when it is lit. */
 const WINDUP_COLOR = 0x8a3a14;
@@ -57,6 +61,11 @@ export class ActorView {
 
   constructor(readonly figure: Figure, private material: Material) {
     this.group.add(figure.mesh);
+  }
+
+  /** What it is made of while nothing happens to it. */
+  protected get plain(): Material {
+    return this.material;
   }
 
   /**
@@ -162,12 +171,39 @@ export class ActorView {
 }
 
 export class PlayerView extends ActorView {
+  private lantern: Mesh | null = null;
+  private mask: Mesh | null = null;
+
+  /** The lantern hangs from the other hand, whatever this one does. */
+  private carry(on: boolean): void {
+    if (on && !this.lantern) {
+      this.lantern = new Mesh(lanternGeometry(), this.plain);
+      // It would stand in its own light.
+      this.lantern.castShadow = false;
+      this.lantern.position.set(-0.05, -0.55, 0.1);
+      this.figure.bones[3]!.add(this.lantern);
+    }
+    if (this.lantern) this.lantern.visible = on;
+  }
+
+  /** The filter mask goes on by itself where there are spores. */
+  private wear(on: boolean): void {
+    if (on && !this.mask) {
+      this.mask = new Mesh(maskGeometry(), this.plain);
+      this.mask.castShadow = false;
+      this.mask.position.set(0, 0.06, 0.35);
+      this.figure.bones[2]!.add(this.mask);
+    }
+    if (this.mask) this.mask.visible = on;
+  }
+
   constructor(material: Material) {
     super(new Figure(personGeometry(PLAYER_OUTFIT), material, PLAYER_OUTFIT), material);
   }
 
-  sync(p: Player, a: Area, alpha: number, dt: number): void {
+  sync(p: Player, a: Area, alpha: number, dt: number, masked = false): void {
     this.place(a, p, alpha, dt);
+    this.wear(masked);
     const act = p.act;
     const o = this.pose;
     o.swing = act ? Math.min(1, act.t / act.dur) : -1;
@@ -183,6 +219,15 @@ export class PlayerView extends ActorView {
           item = bestTool(p, act.kind).item;
           o.swingKind = 'chop';
           break;
+        case 'cut':
+        case 'break':
+          item = keyTo(p.pack, act.kind === 'cut' ? 'growth' : 'rubble');
+          o.swingKind = 'chop';
+          break;
+        case 'force':
+          item = null;
+          o.swingKind = 'chop';
+          break;
         case 'use':
           item = null;
           o.swingKind = 'eat';
@@ -194,6 +239,7 @@ export class PlayerView extends ActorView {
     }
     if (p.defeated) item = null;
     this.hold(item);
+    this.carry(!p.defeated && ownLight(p) === 'lantern');
     o.holding = item !== null;
     o.dodge = p.dodge ? Math.min(1, (p.dodge.t + alpha / 30) / DODGE.time) : -1;
     if (p.dodge) this.group.rotation.y = Math.atan2(p.dodge.dx, p.dodge.dy);

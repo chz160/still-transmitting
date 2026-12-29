@@ -294,7 +294,7 @@ describe('landmarks', () => {
       if (cave) bars[p.id] = `${region}: ${cave}`;
     }
     // GAME_DESIGN section 10
-    expect(bars).toEqual({ tidewell: 'coast: tide', rootcellar: 'pinewood: growth', sump: 'fen: rubble', choir: 'ridge: spores' });
+    expect(bars).toEqual({ tidewell: 'coast: open', rootcellar: 'pinewood: growth', sump: 'fen: rubble', choir: 'ridge: spores' });
     const at = (id: string) => a.places.find((p) => p.id === id)!;
     expect(gap(at('choir'), at('mast')), 'the Choir lies under the mast').toBeLessThan(25);
     expect(at('tidewell').x, 'west end of the coast').toBeLessThan(70);

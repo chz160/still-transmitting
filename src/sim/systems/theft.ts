@@ -22,7 +22,7 @@ export function rob(sim: Sim, s: Structure): Loot | null {
   from.n -= n;
   s.taken = { item: from.item, n };
   const at = middleOf(s);
-  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) if (leaveTrace(sim, 'lid', { x: at.x + dx * 0.95, y: at.y + dy * 0.95 }, Math.atan2(dy, dx))) break;
+  for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) if (leaveTrace(sim, 'lid', { x: at.x + dx * 0.95, y: at.y + dy * 0.95 }, Math.atan2(dy, dx), sim.areaOf(s.area))) break;
   return { item: from.item, n };
 }
 

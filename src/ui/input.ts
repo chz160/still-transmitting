@@ -1,3 +1,4 @@
+import { LAYOUT, type Layout } from '../data/controls.ts';
 import { screenToWorld } from '../render/direction.ts';
 import type { Command, Input } from '../sim/types.ts';
 
@@ -24,6 +25,8 @@ export class Controls {
   private buttons: { el: HTMLElement; ids: Set<number> }[] = [];
   private knob: HTMLElement;
   enabled = false;
+  /** Where the buttons lie, for the simulation. */
+  layout: Layout = LAYOUT;
   /** Set once the player has moved the stick, so the resting hint can go away. */
   used = false;
   onRotate: (by: 1 | -1) => void = () => {};
@@ -206,7 +209,7 @@ export class Controls {
       dodge: on('dodge'),
       quick: on('quick'),
       commands: this.commands,
-      ...(window.innerWidth >= WIDE * window.innerHeight && { view: yaw }),
+      ...(window.innerWidth >= WIDE * window.innerHeight && { view: yaw, layout: this.layout }),
     };
     this.commands = [];
     this.pressed.clear();

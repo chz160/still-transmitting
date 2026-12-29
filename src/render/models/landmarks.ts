@@ -301,7 +301,7 @@ function pipes(): Vox {
 }
 
 /** A mound of rock with a dark mouth to the south, and what closes it. */
-function cave(id: PlaceId, rock: number, top: number, barrier: Barrier): Vox {
+function cave(id: PlaceId, rock: number, top: number, barrier: Barrier | 'open'): Vox {
   const { v, at, depth, each } = ground(id, 14);
   each((x, z, kind) => {
     if (kind === '.') return;
@@ -317,34 +317,32 @@ function cave(id: PlaceId, rock: number, top: number, barrier: Barrier): Vox {
     for (let y = 0; y < high; y++) v.set(x, y, z, y === high - 1 ? top : hash2(x >> 1, y * 3 + (z >> 1), 113) < 0.25 ? shade(rock, -0.14) : rock);
   });
   const mouth = (f: (x: number, z: number) => void) => each((x, z) => void (at(x, z) === '*' && z >= 11 && f(x, z)));
-  if (barrier === 'tide') {
-    mouth((x, z) => void v.set(x, 1, z, hash2(x, z, 5) < 0.12 ? 0xd9ece4 : 0x4d9a98).set(x, 0, z, 0x1f5663));
-    // Weed as high as the water comes
-    v.paint((x, y, _z, c) => (y < 3 && c !== 0x4d9a98 && c !== 0x1f5663 && c !== 0xd9ece4 && hash2(x, y, 6) < 0.4 ? 0x4c6b3c : c));
-  }
-  if (barrier === 'growth') {
+  if (barrier === 'open') {
+    // Wet sand that the tide has carried in, with a few pools left in it, and weed as high as the water comes.
     mouth((x, z) => {
-      const h = 3 + Math.floor(hash2(x >> 1, z >> 1, 121) * 5);
-      for (let y = 0; y < h; y++) v.set(x, y, z, y === h - 1 ? 0x9ff0cf : 0x4f8f7a, y === h - 1 && hash2(x >> 1, z >> 1, 122) < 0.7);
+      const n = hash2(x >> 1, z >> 1, 5);
+      v.set(x, 0, z, n < 0.2 ? 0x4d9a98 : z < 13 ? 0x4a463a : shade(0x7d735a, (n - 0.5) * 0.2));
     });
-    // Roots hang down over it
-    for (const x of [6, 9, 12, 16, 19, 22]) v.box(x, 3 + (x % 4), 11, 1, 7, 1, 0x7a6248);
+    v.paint((x, y, _z, c) => (y > 0 && y < 3 && c !== 0x0c0e10 && hash2(x, y, 6) < 0.4 ? 0x4c6b3c : c));
+  }
+  // What fills these two can be cleared away, so it is a thing of its own (`underground.ts`). Behind it the way is trodden.
+  if (barrier === 'growth') {
+    mouth((x, z) => v.set(x, 0, z, shade(0x5d4a35, (hash2(x >> 1, z >> 1, 121) - 0.5) * 0.2)));
+    // Roots hang down over the back of it.
+    for (const x of [6, 9, 12, 16, 19, 22]) v.box(x, 5 + (x % 3), 11, 1, 5, 1, 0x7a6248);
   }
   if (barrier === 'rubble') {
-    mouth((x, z) => {
-      const h = 2 + Math.floor(hash2(x >> 1, z >> 1, 131) * 5) + (z < 14 ? 1 : 0);
-      for (let y = 0; y < h; y++) v.set(x, y, z, hash2(x >> 1, (z >> 1) + y * 5, 132) < 0.5 ? 0xa3a59d : 0x82857f);
-    });
-    v.box(8, 5, 14, 12, 1, 1, 0x8a6a45).box(10, 6, 13, 1, 3, 1, 0x8a6a45);
+    mouth((x, z) => v.set(x, 0, z, shade(0x6f6a58, (hash2(x >> 1, z >> 1, 131) - 0.5) * 0.2)));
+    // Planks that hold the shaft open.
+    v.box(5, 0, 11, 1, 9, 1, 0x8a6a45).box(22, 0, 11, 1, 9, 1, 0x8a6a45).box(5, 9, 11, 18, 1, 1, 0x8a6a45);
   }
   if (barrier === 'spores') {
-    mouth((x, z) => {
-      const [cx, cz] = [x % 4, z % 4];
-      if (hash2(x >> 2, z >> 2, 141) > 0.75) return;
-      const h = 3 + Math.floor(hash2(x >> 2, z >> 2, 142) * 4);
-      if (cx > 0 && cx < 3 && cz > 0 && cz < 3) v.box(x, 0, z, 1, h, 1, 0xd8d3bd);
-      v.set(x, h, z, (x + z) % 3 ? 0xd9a53a : 0xffd27a, true);
-    });
+    mouth((x, z) => v.set(x, 0, z, shade(0x4a3436, (hash2(x >> 1, z >> 1, 141) - 0.5) * 0.3)));
+    // The same bracts as in the gaps under the ground, each on a stalk of its own. One sees the dark between them.
+    for (const [x, z, h] of [[7, 13, 7], [10, 12, 4], [12, 14, 8], [15, 12, 6], [18, 14, 4], [20, 12, 8]] as const) {
+      if (at(x, z) !== '*') continue;
+      v.box(x, 1, z, 1, h, 1, 0xc9bfa2).box(x - 1, h, z - 1, 3, 1, 3, 0xd9a53a).set(x, h + 1, z, 0xffe0a0, true).set(x - 1, h + 1, z - 1, 0xffc65c, true).set(x + 1, h + 1, z + 1, 0xffc65c, true);
+    }
     v.paint((x, y, z, c) => (y > 4 && hash2(x >> 1, z >> 1, 143) < 0.2 ? 0xd9a53a : c));
   }
   return grain(v, 114, 0.06);
@@ -352,7 +350,7 @@ function cave(id: PlaceId, rock: number, top: number, barrier: Barrier): Vox {
 
 const MAKERS: Record<PlaceId, () => Vox> = {
   wreck, yacht, lifeboats, cabin, tower, giant, seaplane, gauge, camp, glasshouse, mast, pipes,
-  tidewell: () => cave('tidewell', 0x7c7a70, 0x8f8f7a, 'tide'),
+  tidewell: () => cave('tidewell', 0x7c7a70, 0x8f8f7a, 'open'),
   rootcellar: () => cave('rootcellar', 0x5f5a4a, 0x5f7a45, 'growth'),
   sump: () => cave('sump', 0x5c5f55, 0x77743f, 'rubble'),
   choir: () => cave('choir', 0x4a464a, 0x6b6466, 'spores'),

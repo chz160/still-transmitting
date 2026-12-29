@@ -1,5 +1,6 @@
 import type { StructureKind } from './structures.ts';
 import type { ItemId } from './items.ts';
+import type { CaveId } from './places.ts';
 
 /** How the automated player plays. Nothing here changes the game. Times are seconds, distances metres, health and needs in points. */
 
@@ -36,13 +37,17 @@ export interface Style {
   food: number;
   water: number;
   bandages: number;
+  /** The day from which on it goes into a cave for what is there. Null for one that stays out of them. */
+  cavesFrom: number | null;
   /** Seconds that it stands around and looks before it goes for the next thing. */
   dawdle: number;
+  /** Goes to its fire at this much warmth in the rain, which chills to nothing at night. */
+  wetBelow: number;
 }
 
 export type StyleId = 'careful' | 'careless' | 'wakeful';
 const CAREFUL: Style = {
-  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, dawdle: 0.4,
+  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4, wetBelow: 25,
 };
 export const STYLES: Record<StyleId, Style> = {
   careful: CAREFUL,
@@ -50,7 +55,7 @@ export const STYLES: Record<StyleId, Style> = {
   wakeful: { ...CAREFUL, sleeps: false },
   /** Notices half of the blows, eats when the game warns, drinks from the pond, ignores whoever stares, runs into boars, and lets the night come. */
   careless: {
-    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, dawdle: 1.2,
+    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, cavesFrom: null, dawdle: 1.2, wetBelow: 8,
   },
 };
 
@@ -61,8 +66,24 @@ export const CARRY: Partial<Record<ItemId, number>> = {
 
 /** What goes first when the bag is full. */
 export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
+/** What stays in the box at home when places in the bag are short: it has a use only much later, or there is better. */
+export const HOARD: readonly ItemId[] = ['modulator', 'filterMask', 'ration', 'driedMeat'];
+/** What is of no more use to somebody who has found the better one. A bag has few places. */
+export const OUTDONE: Partial<Record<ItemId, ItemId>> = { spear: 'machete', torch: 'lantern', stonePick: 'steelPick' };
+
+/** What it goes into each cave for. With all of that it leaves. Where there is nothing it wants to have seen everything. `visit` is how many seconds it stays at most. */
+export const CAVE_AIMS: Record<CaveId, { gear: readonly ItemId[]; visit: number }> = {
+  tidewell: { gear: ['machete', 'lantern'], visit: 150 },
+  rootcellar: { gear: ['steelPick'], visit: 200 },
+  sump: { gear: ['filterMask', 'modulator'], visit: 270 },
+  choir: { gear: [], visit: 270 },
+};
 
 export const BOT = {
+  /** Goes to its fire below this much warmth, and stays until it has so much. Beside a fire on the ridge, on a wet night, it gets to 45. */
+  coldBelow: 8,
+  warmAt: 60,
+  warmInRain: 40,
   /** Seconds between two looks around. */
   look: 1 / 6,
   /** Seconds for which it keeps what a goal had need of. */
@@ -71,6 +92,8 @@ export const BOT = {
   hears: 1.5,
   /** Tilt of the stick on a walk. */
   walk: 0.8,
+  /** And where nobody may hear it. */
+  creep: 0.5,
   /** Runs when it has farther to go than this, with this much stamina at least, down to the second number. */
   runFrom: 12,
   runWith: [60, 25] as const,
@@ -116,6 +139,33 @@ export const BOT = {
   /** It goes this far to hit one that has to get its breath back, and otherwise waits for the next charge. */
   counter: 6,
 
+  /* Out of the cell */
+  /** A door this near to it is the one that keeps it in. */
+  cell: 8,
+  /** It gets out of the way of a guard that comes for it from this near, softly, or at a run if it is nearer than the second number. */
+  shakeOff: 6,
+  /** Seconds for which it tries to lose one of the blind before it turns round and fights, if it has something to fight with. */
+  hunted: 3,
+  earshot: 2,
+  /** The least that it goes for that, in tiles. */
+  aside: 5,
+  /** Two sounds this near to each other come from the same guard, and it would rather look around this far from one. */
+  sameGuard: 4.5,
+  shy: 5,
+
+  /** Somebody with empty hands looks for a pack for so many seconds after waking, and then only for the way out. */
+  misses: 60,
+
+  /* Into a cave by its own will */
+  /** It sets out early enough in the day to be out again before dusk, with this much health and enough food and drink inside it. */
+  setsOut: 170,
+  fit: 75,
+  fed: 45,
+  /** It leaves below this much health. */
+  hurt: 45,
+  /** It steps onto the pores only between these seconds of a breath, when there is time to get across. */
+  crosses: [3.3, 5] as const,
+
   /* Camp */
   /** Level ground of this radius, the best first. */
   level: [3.6, 2.9, 2.3] as const,
@@ -125,6 +175,8 @@ export const BOT = {
   ring: 6,
   /** Sees to a piece that needs it if it comes this near to it. */
   onTheWay: 14,
+  /** Free places in the bag that it wants to have when it leaves its camp. */
+  spareStacks: 3,
   /** Mends what has less than this part of its health, and then all of it. */
   mendBelow: 0.6,
   /** Wood that it brings to the fire before the night, and how long before dusk it sees to that. */

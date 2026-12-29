@@ -4,6 +4,7 @@ import type { MarkLook } from './cues.ts';
 import type { ItemId } from './items.ts';
 import type { NodeKind } from './nodes.ts';
 import type { StructureKind } from './structures.ts';
+import type { Weather } from './weather.ts';
 
 /** What things sound like and how loud. How each sound is made is in `audio/recipes.ts`. Times are seconds, distances metres. */
 
@@ -18,11 +19,11 @@ export const VOLUME = { most: 10, first: { effects: 8, music: 7, ambience: 7 } s
  * the material, so that every tool sounds different on everything without a recipe for each pair.
  */
 export const PARTS = [
-  'step/sand', 'step/shingle', 'step/grass', 'step/litter', 'step/mud', 'step/rock', 'step/ash', 'step/earth', 'step/wood', 'step/water', 'step/cave', 'step/growth',
+  'step/sand', 'step/shingle', 'step/grass', 'step/litter', 'step/mud', 'step/rock', 'step/ash', 'step/earth', 'step/wood', 'step/water', 'step/cave', 'step/growth', 'step/roots',
   'with/hands', 'with/club', 'with/stone', 'with/steel', 'with/point', 'with/arrow', 'with/hammer',
-  'on/wood', 'on/dry', 'on/rock', 'on/planks', 'on/boughs', 'on/gear', 'on/hide', 'on/shell',
+  'on/wood', 'on/dry', 'on/rock', 'on/planks', 'on/boughs', 'on/gear', 'on/hide', 'on/shell', 'on/growth',
   'take/leaves', 'take/reeds', 'take/wood', 'take/stones', 'take/metal', 'take/crate',
-  'break/rock', 'break/planks', 'break/apart',
+  'break/rock', 'break/planks', 'break/apart', 'break/growth',
   'get/wood', 'get/stone', 'get/metal', 'get/soft', 'get/food',
   'fire/light', 'fire/feed', 'water/fill', 'use/drink', 'use/bind', 'use/make',
   'ui/open', 'ui/close', 'ui/no',
@@ -33,6 +34,7 @@ export type Part = (typeof PARTS)[number];
 export const GROUND_STEPS: Record<keyof typeof G, Part> = {
   deep: 'step/water', shallow: 'step/water', sand: 'step/sand', dune: 'step/sand', shingle: 'step/shingle', cinder: 'step/shingle', grass: 'step/grass', sedge: 'step/grass',
   forest: 'step/litter', mud: 'step/mud', rock: 'step/rock', wall: 'step/rock', ash: 'step/ash', pale: 'step/ash', path: 'step/earth', plank: 'step/wood', cave: 'step/cave', growth: 'step/growth',
+  roots: 'step/roots', chill: 'step/water', pores: 'step/growth',
 };
 
 /** What a blow with each thing sounds like. Whatever is missing here is no tool. */
@@ -45,8 +47,9 @@ export const SWING_RATES: Partial<Record<ItemId, number>> = { club: 0.8, torch: 
 /** What is heard when something that grows or lies there is worked on, and when it is gone. Trees come down with their own noise. */
 export const NODE_PARTS: Record<NodeKind, { hit: Part; gone?: Part }> = {
   pine: { hit: 'on/wood' }, birch: { hit: 'on/wood' }, paleTree: { hit: 'on/wood' }, deadTree: { hit: 'on/dry' }, boulder: { hit: 'on/rock', gone: 'break/rock' },
-  driftwood: { hit: 'take/wood', gone: 'take/wood' }, stones: { hit: 'take/stones', gone: 'take/stones' }, wreckage: { hit: 'take/metal', gone: 'take/metal' }, crate: { hit: 'take/crate', gone: 'take/crate' },
+  driftwood: { hit: 'take/wood', gone: 'take/wood' }, stones: { hit: 'take/stones', gone: 'take/stones' }, wreckage: { hit: 'take/metal', gone: 'take/metal' }, crate: { hit: 'take/crate', gone: 'take/crate' }, cellDoor: { hit: 'on/planks', gone: 'break/planks' },
   bush: { hit: 'take/leaves', gone: 'take/leaves' }, fern: { hit: 'take/leaves', gone: 'take/leaves' }, herb: { hit: 'take/leaves', gone: 'take/leaves' }, reeds: { hit: 'take/reeds', gone: 'take/reeds' },
+  growth: { hit: 'on/growth', gone: 'break/growth' }, mouthGrowth: { hit: 'on/growth', gone: 'break/growth' }, rubble: { hit: 'on/rock', gone: 'break/rock' }, mouthRubble: { hit: 'on/rock', gone: 'break/rock' }, spores: { hit: 'on/growth' },
 };
 export const HIDES: Record<AnimalKind, Part> = { crab: 'on/shell', hare: 'on/hide', deer: 'on/hide', boar: 'on/hide' };
 /** What a piece is made of, for whoever builds it, mends it or beats on it. */
@@ -91,7 +94,7 @@ export const LIMIT = { threshold: -9, knee: 6, ratio: 14, attack: 0.002, release
 export const ECHO = { send: 0.35, time: 0.19, again: 0.42, dull: 2200 };
 
 /** What is always there. Nothing in them is alive: a cricket that sang on beside one of the Kept would lie, and one that stopped would be a sign that nobody can see. */
-export type Bed = 'sea' | 'breeze' | 'dark' | 'fire' | 'mast' | 'rain' | 'fog' | 'cave';
+export type Bed = 'sea' | 'breeze' | 'dark' | 'fire' | 'mast' | 'rain' | 'fog' | 'cave' | 'drip' | 'choir';
 /** `gain` where it is loudest, how far it carries if it comes from somewhere, and what shows the same on the screen. */
 export const BEDS: Record<Bed, { gain: number; within?: number; seconds: number; seen: string }> = {
   sea: { gain: 1, within: 18, seconds: 4, seen: 'the water' },
@@ -102,6 +105,8 @@ export const BEDS: Record<Bed, { gain: number; within?: number; seconds: number;
   rain: { gain: 1, seconds: 4, seen: 'the rain' },
   fog: { gain: 1, seconds: 4, seen: 'the fog' },
   cave: { gain: 1, seconds: 6, seen: 'the rock around' },
+  drip: { gain: 1, seconds: 6, seen: 'the basin and its black water' },
+  choir: { gain: 1, within: 11, seconds: 4, seen: 'the glow of the root, and the spores in the mouth of its cave' },
 };
 export const BED_NAMES = Object.keys(BEDS) as Bed[];
 /** How often they follow the player, and how softly, in seconds. */
@@ -112,6 +117,5 @@ export const SWELL = { sea: [7.3, 11.9, 0.55], wind: [13.7, 21.1, 0.5] } as cons
 export const WINDY = { coast: 0.8, pinewood: 1, fen: 0.6, orchard: 0.75, ridge: 1.3 };
 export const TORCH_FIRE = 0.35;
 
-/** #27 sets the weather. How much each lets through of the rest, and which bed it brings. */
-export type Weather = 'clear' | 'rain' | 'fog';
+/** How much each weather lets through of the rest, and which bed it brings. */
 export const WEATHER: Record<Weather, { bed: Bed | null; rest: number }> = { clear: { bed: null, rest: 1 }, rain: { bed: 'rain', rest: 0.5 }, fog: { bed: 'fog', rest: 0.45 } };

@@ -90,7 +90,7 @@ export class Fight implements Layer {
     return m.view.tick >= at;
   }
 
-  private dodge(m: Mind): Act | null {
+  dodge(m: Mind): Act | null {
     const { view: v } = m;
     const p = v.me;
     for (const k of v.kept.filter((o) => o.raised !== null && !o.atPiece && o.d < BOT.arm).sort((a, b) => b.raised! - a.raised!)) {
@@ -167,7 +167,7 @@ export class Fight implements Layer {
   }
 
   /** The stick for the way to a place that is far from them. */
-  private leave(m: Mind, foes: readonly Point[], hurry: boolean): Point | null {
+  leave(m: Mind, foes: readonly Point[], hurry: boolean, quiet = false): Point | null {
     const p = m.view.me;
     if (!this.away || Math.hypot(this.away.x - p.x, this.away.y - p.y) < 2) {
       const { w } = m.memory.area;
@@ -177,7 +177,7 @@ export class Fight implements Layer {
       this.away = null;
       for (let i = 0; i < flood.n; i += 3) {
         const tile = flood.order[i]!;
-        if (flood.dist[tile]! < BOT.away[0]) continue;
+        if (flood.dist[tile]! < (m.memory.area.cave ? BOT.aside : BOT.away[0])) continue;
         const at = { x: (tile % w) + 0.5, y: Math.floor(tile / w) + 0.5 };
         // From one boar to the next would be no way out.
         if (boars.some((b) => Math.hypot(b.x - at.x, b.y - at.y) < BOT.berth)) continue;
@@ -185,7 +185,7 @@ export class Fight implements Layer {
         if (safe > most) [most, this.away] = [safe, at];
       }
     }
-    const move = this.away && m.legs.toward('away', this.away, 1, { hurry, shun: foes });
+    const move = this.away && m.legs.toward('away', this.away, 1, { hurry, quiet, shun: foes });
     // No way there, so somewhere else the next time.
     if (!move) this.away = null;
     return move;
@@ -195,7 +195,8 @@ export class Fight implements Layer {
   private sendOff(m: Mind): Act | null {
     const { view: v } = m;
     const p = v.me;
-    if (!m.style.chases || p.hp < m.style.healBelow || v.phase === 'night') return null;
+    // In a cave they stand near each other, and whoever goes after one has all of them.
+    if (m.memory.area.cave || !m.style.chases || p.hp < m.style.healBelow || v.phase === 'night') return null;
     const k = v.kept.find((o) => (o.doing === 'watch' || o.doing === 'retreat' || o.doing === 'lead') && o.d < BOT.chaseWithin && !((this.ignore.get(o.id) ?? 0) > v.tick));
     if (!k) return null;
     if (this.chase?.id !== k.id) this.chase = { id: k.id, until: v.tick + BOT.chase * TICK_RATE };

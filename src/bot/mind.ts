@@ -1,5 +1,6 @@
 import { BOT, SCREEN, STYLES, type Style, type StyleId } from '../data/bot.ts';
 import type { ItemId } from '../data/items.ts';
+import type { CaveId } from '../data/places.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { count, packSize } from '../sim/pack.ts';
@@ -57,7 +58,9 @@ export class Mind {
   readonly rng: Rng;
   readonly legs: Legs;
   view!: View;
+  /** Of the map that it is on. What it knows of the others is kept, or it would come out of a cave as a stranger. */
   memory!: Memory;
+  private maps = new Map<string, Memory>();
   errand: Errand | null = null;
   /** The middle of its camp, once it has chosen a place. */
   camp: Point | null = null;
@@ -75,6 +78,8 @@ export class Mind {
   pause = 0;
   /** Something that it needs and has not seen anywhere. */
   lacks: ItemId | null = null;
+  /** Caves in which it has seen all that there is. */
+  readonly through = new Set<CaveId>();
   /** The day on which it last went home for the night. */
   homeBound = -1;
   /** It has gone to the fire because of the cold, and stays there until it is warm. */
@@ -108,7 +113,7 @@ export class Mind {
   /** Takes in the present moment. */
   perceive(sim: Sim): void {
     this.sim = sim;
-    if (this.memory?.area !== sim.area) this.memory = new Memory(sim, sim.area);
+    this.memory = this.maps.get(sim.area.id) ?? this.maps.set(sim.area.id, new Memory(sim, sim.area)).get(sim.area.id)!;
     this.memory.attach(sim);
     this.view = this.senses.look(sim);
     this.memory.look();
@@ -124,6 +129,10 @@ export class Mind {
 
   have(item: ItemId): number {
     return count(this.view.me.pack, item);
+  }
+  /** Whether it has this with it or in a box. */
+  owns(item: ItemId): boolean {
+    return this.have(item) > 0 || this.memory.pieces().some((s) => s.box?.some((o) => o.item === item));
   }
   need(item: ItemId): void {
     this.needed.set(item, this.view.tick);
@@ -165,7 +174,7 @@ export class Mind {
 
   /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
   press(t: Target, why: string): Act {
-    const own = t.verb === 'feed' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep';
+    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep';
     const { act } = this.view.me;
     // What takes a press of its own happens by itself after that.
     if (own && act?.kind === 'work') return { why };

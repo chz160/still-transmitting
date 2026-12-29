@@ -1,3 +1,5 @@
+import { LAYOUT, type Layout } from '../data/controls.ts';
+import type { HazardId } from '../data/hazards.ts';
 import { DAY_SIGHT } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import { DT } from '../data/tuning.ts';
@@ -5,6 +7,8 @@ import { Rng } from './rng.ts';
 import type { AreaId, GameState, Input, NodeChange, SimEvent, Structure } from './types.ts';
 import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
+import { openRooms } from './systems/caves.ts';
+import { stepFallen } from './systems/capture.ts';
 import { stepPlayer } from './systems/player.ts';
 import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
@@ -14,9 +18,11 @@ import { stepLight, type Lamp } from './systems/light.ts';
 import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.ts';
 import { stepAttention } from './systems/attention.ts';
 import type { Home } from './systems/home.ts';
+import { stepHazards, wearsMask } from './systems/hazards.ts';
 import { stepNoise } from './systems/noise.ts';
 import { stepPlaces } from './systems/places.ts';
 import { stepNeeds } from './systems/needs.ts';
+import { clearFor, stepWeather } from './systems/weather.ts';
 import { runCommands } from './systems/commands.ts';
 import type { StationAt } from './systems/crafting.ts';
 import { Paths } from './path.ts';
@@ -34,10 +40,15 @@ export class Sim {
   breakables: Structure[] = [];
   /** Finished workbenches and drying racks, in the same way. A burning campfire is a lamp. */
   stations: StationAt[] = [];
-  /** How far one sees by day, in metres. Weather shortens it. Worked out from the state, like the lamps, so not saved. */
+  /** How far one sees by day, in metres. Fog shortens it, for the player and for everybody else. Worked out from the state, like the lamps, so not saved. */
   clearFor = DAY_SIGHT;
   /** How the picture is turned, if that is known. Every `Input` says it anew, so not saved. */
   view: number | null = null;
+  /** Where the controls lie over it. In the same way. */
+  layout: Layout = LAYOUT;
+  /** The tick at which the player was last near each hazard, or had the mask on, so that words about it come only once in a while. And whether the mask is on. Neither changes anything, so not saved. */
+  told: Partial<Record<HazardId | 'mask', number>> = {};
+  masked: boolean;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */
@@ -45,9 +56,11 @@ export class Sim {
 
   constructor(public readonly state: GameState) {
     this.rng = new Rng(state.rng);
+    this.clearFor = clearFor(this);
     this.base.refresh();
     this.paths.prepare(this.area);
     prepareAnimals(this.area);
+    this.masked = wearsMask(this);
   }
 
   /** The area the player is in. Only this one is simulated. */
@@ -64,14 +77,20 @@ export class Sim {
     s.tick++;
     this.events = [];
     this.view = input.view ?? null;
+    this.layout = input.layout ?? LAYOUT;
     for (const b of [s.player, ...s.kept, ...s.animals, ...s.arrows]) {
       b.prevX = b.x;
       b.prevY = b.y;
     }
-    if (s.player.defeated) return;
+    if (s.player.defeated) return stepFallen(this);
+    // The world stands still until they get up.
+    s.player.waking = null;
     if (s.tick % 30 === 0) this.regrow();
+    stepWeather(this);
     runCommands(this, input);
     stepPlayer(this, input);
+    openRooms(this);
+    stepHazards(this);
     stepStructures(this);
     stepLight(this);
     stepNeeds(this);
@@ -97,7 +116,8 @@ export class Sim {
     const i = area.nodeAt[tile];
     if (i === undefined || i < 0) return null;
     // Reading must not change state: the renderer and HUD call this too. Only `regrow` brings nodes back.
-    return this.state.nodes[area.id]?.[tile]?.back === undefined ? area.nodes[i]! : null;
+    const c = this.state.nodes[area.id]?.[tile];
+    return c?.back === undefined && !c?.cleared ? area.nodes[i]! : null;
   }
 
   /** Brings back what is due, but never on top of someone or something built: a boulder returning around the player could trap them. */

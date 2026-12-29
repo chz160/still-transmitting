@@ -10,6 +10,7 @@ import type { Stage } from '../../src/data/attention.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
+import { goThrough } from '../../src/sim/systems/ways.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { isSeen, mapWidth } from '../../src/sim/systems/places.ts';
@@ -50,7 +51,7 @@ describe('a new game on the island', () => {
     const sim = island(1, false);
     expect(regionAt(sim.area, sim.state.player.x, sim.state.player.y)).toBe('coast');
     expect(sim.state.kept).toEqual([]);
-    expect(sim.state.known).toEqual({ region: null, seen: '', found: [] });
+    expect(sim.state.known).toEqual({ region: null, seen: '', found: [], clues: [] });
     // Heavy things that never change are not in the save.
     expect(JSON.stringify({ ...sim.state, animals: [] }).length).toBeLessThan(4000);
     // The animals do change. Each of them is small.
@@ -126,22 +127,34 @@ describe('regions and landmarks', () => {
     expect(count(true)).toBeGreaterThan(0);
   });
 
-  it('says what bars each cave when the player tries to go in, and stays outside', () => {
+  it('says what bars each cave but the first when the player tries to go in, and stays outside', () => {
+    let barred = 0;
     const sim = island();
     for (const p of sim.area.places) {
       if (!p.mouth) continue;
       put(sim, p.mouth.x, p.mouth.y + 1);
       run(sim, 0.4);
       const t = pickTarget(sim);
-      expect(t, p.id).toMatchObject({ verb: 'enter', place: p.id });
+      // What fills a mouth has to be got out of the way first. Everything else is a way in.
+      if (p.id === 'rootcellar' || p.id === 'sump') expect(t, p.id).toMatchObject({ verb: p.id === 'sump' ? 'break' : 'cut', node: p.shut });
+      else expect(t, p.id).toMatchObject({ verb: 'enter', place: p.id });
       const says: SimEvent[] = [];
       for (let i = 0; i < 20; i++) {
         sim.step({ ...idleInput(), action: i === 0 });
         says.push(...sim.events);
       }
+      if (p.id === 'tidewell') {
+        expect(t!.obstacle).toBeUndefined();
+        expect(sim.state.player.area).toBe('tidewell');
+        goThrough(sim, 'tidewell');
+        continue;
+      }
+      barred++;
+      expect(t!.obstacle, p.id).toBeDefined();
       expect(says.filter((e) => e.type === 'refused').map((e) => e.why), p.id).toEqual([t!.obstacle]);
       expect(sim.state.player.area).toBe('island');
     }
+    expect(barred).toBe(3);
   });
 });
 

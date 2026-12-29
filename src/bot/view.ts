@@ -7,9 +7,11 @@ import type { Sim } from '../sim/sim.ts';
 import type { Point } from '../sim/path.ts';
 import { pickTarget, type Target } from '../sim/systems/context.ts';
 import { incoming } from '../sim/systems/foes.ts';
+import { breathAt } from '../sim/systems/hazards.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
+import { rainedOn } from '../sim/systems/weather.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
-import type { AnimalMode, Body, Drop, KeptMode, Player, Structure } from '../sim/types.ts';
+import type { AnimalMode, Body, Drop, KeptMode, LostPack, Player, Structure } from '../sim/types.ts';
 
 /**
  * Everything that the bot knows about the present moment. Whatever is not in here or in its memory it must not use: this file and `memory.ts` are
@@ -23,6 +25,8 @@ export interface View {
   time: number;
   phase: Phase;
   dark: number;
+  /** It is getting wet, which the sign beside the hour says too. */
+  wet: boolean;
   me: Readonly<Player>;
   /** What the context button shows. */
   target: Target | null;
@@ -33,6 +37,12 @@ export interface View {
   animals: SeenAnimal[];
   heard: Heard[];
   drops: Readonly<Drop>[];
+  /** Packs that were lost and lie in sight, the nearest first. */
+  packs: Readonly<LostPack>[];
+  /** What stands in sight in a cave to be looked at, and has not been yet. */
+  clues: Point[];
+  /** Seconds since the root last began to swell with light, or null where it does not reach. */
+  breath: number | null;
 }
 
 /** A Kept in plain view: where it is and what it can be seen to do. Not what it is about to do. */
@@ -110,7 +120,7 @@ export class Senses {
       if (sign && sign.sound !== 'forage') this.heard.push({ what: sign.sound === 'grunt' ? 'grunt' : 'sign', x: sign.x, y: sign.y, at: state.tick });
     }
     return {
-      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,
+      tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), wet: rainedOn(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,
       kept: state.kept
         .filter((k) => !k.dead && shown(k))
         .map((k) => ({ id: k.id, type: k.type, x: k.x, y: k.y, d: away(k), doing: k.mode, raised: k.mode === 'strike' || k.mode === 'sweep' ? k.t : null, atPiece: k.prey > 0 && (k.mode === 'strike' || k.mode === 'wreck') }))
@@ -118,6 +128,9 @@ export class Senses {
       animals: state.animals.filter((an) => an.mode !== 'down' && shown(an)).map((an) => ({ id: an.id, kind: an.kind, x: an.x, y: an.y, d: away(an), doing: an.mode })).sort((a, b) => a.d - b.d),
       heard: this.heard,
       drops: state.drops.filter((d) => d.area === p.area && visible(sim, d.x, d.y)),
+      packs: state.packs.filter((k) => k.area === p.area && visible(sim, k.x, k.y)).sort((a, b) => away(a) - away(b)),
+      clues: (sim.area.cave?.clues ?? []).filter((c) => !state.known.clues.includes(c.id) && visible(sim, c.x, c.y)),
+      breath: sim.area.cave?.hazard?.id === 'pores' ? breathAt(sim) : null,
     };
   }
 }

@@ -27,13 +27,16 @@ export interface Senses {
 
 export type Mode = (sim: Sim, k: Kept, s: Senses) => void;
 
+/** How far they see. In fog no farther than the player does. */
+export const seesFor = (sim: Sim): number => Math.min(AI.sightRange, sim.clearFor);
+
 export function sense(sim: Sim, k: Kept): Senses {
   const p = sim.state.player;
   const def = KEPT[k.type];
   const dx = p.x - k.x;
   const dy = p.y - k.y;
   const d = Math.hypot(dx, dy) || 0.01;
-  const see = d < AI.sightRange && lineClear(sim, getArea(k.area), k, p, 'sight');
+  const see = d < seesFor(sim) && lineClear(sim, getArea(k.area), k, p, 'sight');
   return { def, dx, dy, d, toPlayer: Math.atan2(dy, dx), see, watched: see && facingIt(sim, k) < AI.staredAt, wounded: isWounded(k) };
 }
 
@@ -56,7 +59,8 @@ export function enter(k: Kept, mode: KeptMode, until = 0): void {
   if (mode !== 'strike' && mode !== 'recover' && mode !== 'wreck' && mode !== 'probe') k.prey = 0;
 }
 
-export const watchAgain = (sim: Sim, k: Kept) => enter(k, 'watch', sim.rng.range(AI.boldAfter[0], AI.boldAfter[1]));
+/** Whoever has a post goes back to it. */
+export const watchAgain = (sim: Sim, k: Kept) => (k.post ? enter(k, 'guard') : enter(k, 'watch', sim.rng.range(AI.boldAfter[0], AI.boldAfter[1])));
 
 /** Joins the fight, going round by whichever side leads behind the player's back. */
 export function circle(sim: Sim, k: Kept, wait: readonly [number, number]): void {

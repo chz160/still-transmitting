@@ -3,7 +3,13 @@ import type { Trouble } from '../platform/saves.ts';
 import type { Cause, SimEvent } from '../sim/types.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
-import { smoothSwitch } from './smooth.ts';
+
+/** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
+export const PAGE_NAMES = [
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'settings', 'bag', 'box', 'woke', 'captured', 'defeat',
+  'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
+] as const;
+export type PageName = (typeof PAGE_NAMES)[number];
 
 /** What each button does, by its `data-act`. It gets the button that was tapped. */
 type Actions = Record<string, (b: HTMLElement) => void>;
@@ -13,7 +19,7 @@ export class Pages {
   private current: HTMLElement | null;
   /** The line of `news` on the open page, also while a note is in its place. */
   private line = '';
-  name = '';
+  name: PageName | '' = '';
   /** Any button of a page that was opened here. */
   onPress = () => {};
 
@@ -29,7 +35,7 @@ export class Pages {
     };
   }
 
-  open(name: string, html: string, actions: Actions = {}): void {
+  open(name: PageName, html: string, actions: Actions = {}): void {
     this.close();
     this.name = name;
     this.current = make(html);
@@ -41,7 +47,7 @@ export class Pages {
    * The page that is there from the start becomes this one. Putting the same page in its place would lose the thumb that is on a button at that
    * moment. Returns what answers its buttons.
    */
-  adopt(name: string, actions: Actions): (b: HTMLElement) => void {
+  adopt(name: PageName, actions: Actions): (b: HTMLElement) => void {
     this.name = name;
     return this.answer(actions);
   }
@@ -61,7 +67,7 @@ export class Pages {
   }
 
   /** Opens a page that keeps itself up to date and answers its own buttons. */
-  show(name: string, page: HTMLElement): void {
+  show(name: PageName, page: HTMLElement): void {
     this.close();
     this.name = name;
     this.current = page;
@@ -98,12 +104,12 @@ export const NEW_VERSION = 'A new version is ready for your next visit.';
 const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
 
 /** Also what a player sees who comes back. `day` is then where they were. */
-export const pausePage = (day = '', smooth = false) => `
+export const pausePage = (day = '') => `
   <section class="page veil paused">
     <h2>Paused</h2>
     ${day && `<p>${day}</p>`}
-    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button><button class="go quiet" data-act="sound">Sound</button></div>
-    <div class="row">${smoothSwitch(smooth)}${__PREVIEW__ ? '<button class="go quiet" data-act="stats">Performance readout</button>' : ''}</div>
+    <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button><button class="go quiet" data-act="settings">Settings</button></div>
+    ${__PREVIEW__ ? '<div class="row"><button class="go quiet" data-act="stats">Performance readout</button></div>' : ''}
   </section>`;
 
 /** There is a game that the browser does not hand over now. `day` is that of an older copy, if there is one. */
@@ -141,13 +147,15 @@ const RESTLESS: Record<Need, string> = { thirst: 'Thirst does not let you sleep 
 const some = (n: number, one: string, more: string) => (n === 1 ? one : more.replace('#', `${n}`));
 
 /** What a sleeper wakes to. `day` is the one that it is now. */
-export function wokePage({ by, need, night }: Extract<SimEvent, { type: 'woke' }>, day: number): string {
+export function wokePage({ by, need, night, sky }: Extract<SimEvent, { type: 'woke' }>, day: number): string {
   const water = Math.floor(night.water);
   const news = [
     night.fires && some(night.fires, 'A fire went out.', '# fires went out.'),
     night.meat && some(night.meat, 'A piece of meat is dry.', '# pieces of meat are dry.'),
     night.hares && some(night.hares, 'A snare has caught a hare.', '# snares have caught a hare.'),
     water && 'There is fresh water in the collector.',
+    sky === 'rain' && 'It is raining.',
+    sky === 'fog' && 'There is thick fog.',
   ].filter(Boolean);
   const [title, text] =
     by === 'kept' ? ['A noise in the dark', 'It is still night, and somebody is coming. You have a moment to get ready.'] : by === 'need' ? ['You wake up', RESTLESS[need!]] : [`Day ${day}`, 'You slept until dawn.'];
@@ -167,6 +175,7 @@ const DEFEATS: Record<Cause, [string, string]> = {
   thirst: ['You died of thirst', 'Nobody here lasts long without water. Once the drop is empty, your health runs out.'],
   hunger: ['You starved', 'Hunger takes your strength first, then your health. Eat before it gets that far.'],
   warmth: ['You froze', 'Nights are cold, and standing in water makes them deadly. Stay dry after dark, and stay near a fire.'],
+  spores: ['The spores choked you', 'The root swells and glows before it breathes out. Stay off its pores until it rests.'],
 };
 
 export const defeatPage = (cause: Cause) => `

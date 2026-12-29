@@ -5,7 +5,7 @@ import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { reinforce } from './keptArrive.ts';
-import { circle, cornered, enter, evade, flee, mayAttack, readsSwing, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
+import { circle, cornered, enter, evade, flee, mayAttack, readsSwing, seesFor, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
 import { canBeSaved, groupOf, playerGuards } from './keptGroup.ts';
 import { canHit, chase, escape, fearsLight, fireAt, fits, follow, keepsToTheDark, orbit, setOut, still, strikeRange, wayOut } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
@@ -38,7 +38,7 @@ function lieBehind(sim: Sim, k: Kept, ang: number): { x: number; y: number } {
 export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'drag' | 'listen' | 'hunt' | 'wreck'>, Mode> = {
   /** Keeps back, calls the others in, and hits out only when somebody gets hold of it. */
   lead(sim, k, s) {
-    if (s.d > AI.sightRange + 4) {
+    if (s.d > seesFor(sim) + 4) {
       k.bold = 0;
       return watchAgain(sim, k);
     }
@@ -73,7 +73,7 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
     k.calls--;
     k.callIn = CALLER.again;
     for (const o of sim.state.kept) {
-      if (o.area !== k.area || o.mode !== 'watch' || KEPT[o.type].blind || Math.hypot(o.x - k.x, o.y - k.y) > CALLER.range) continue;
+      if (o.area !== k.area || (o.mode !== 'watch' && o.mode !== 'guard') || KEPT[o.type].blind || Math.hypot(o.x - k.x, o.y - k.y) > CALLER.range) continue;
       circle(sim, o, AI.waitFirst);
     }
     reinforce(sim, k);
@@ -129,7 +129,9 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
     k.quiet += DT;
     if (k.t > k.until && !k.route.length) {
       const ang = sim.rng.range(-Math.PI, Math.PI);
-      const to = { x: k.x + Math.cos(ang) * HOLLOW.wander, y: k.y + Math.sin(ang) * HOLLOW.wander };
+      // A guard goes back to where it stands guard, so the way past it is where it was.
+      const [mid, far] = k.post ? [k.post, HOLLOW.guards] : [k, HOLLOW.wander];
+      const to = { x: mid.x + Math.cos(ang) * far, y: mid.y + Math.sin(ang) * far };
       enter(k, 'listen', sim.rng.range(HOLLOW.wanderAfter[0], HOLLOW.wanderAfter[1]));
       const out = wayOut(sim, getArea(k.area), k);
       setOut(sim, k, sim.paths.find(getArea(k.area), out.at(-1)!, to, { limit: AI.ringSearch }) ?? [], out);

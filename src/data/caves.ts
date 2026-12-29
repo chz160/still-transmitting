@@ -1,0 +1,280 @@
+import type { ClueId } from './clues.ts';
+import type { KeptType } from './enemies.ts';
+import type { HazardId } from './hazards.ts';
+import type { ItemId } from './items.ts';
+import type { LightKind } from './light.ts';
+import type { Mood } from './music.ts';
+import type { NodeKind } from './nodes.ts';
+import type { CaveId } from './places.ts';
+import type { Bed } from './sounds.ts';
+
+/**
+ * The places under the ground, drawn as text maps: one letter for each square metre, north at the top. "Under the ground" in docs/ARCHITECTURE.md says
+ * what becomes of them. What is not drawn is solid rock, and the builder puts more of it all around, so that the picture never shows an edge. Another
+ * cave is one more entry in `CAVES`: nothing else knows how many there are or how large they are. What lies on the floor needs floor on all eight sides, or the
+ * rock beside it hides it from the camera (a test looks at that).
+ */
+export interface CavePlan {
+  rows: readonly string[];
+  /** What lies there from the beginning, by its letter in the plan. */
+  gear: Readonly<Record<string, ItemId>>;
+  /** What can be looked at there and is remembered, by its letter. */
+  clues: Readonly<Record<string, ClueId>>;
+  look: CaveLook;
+  /** The music in there, and what is always heard. Neither says anything about who else is there. */
+  sound: { mood: Mood; bed: Bed };
+}
+
+/** Colours of one cave. Three tones for what is seen from above, one for the sides. */
+export interface CaveLook {
+  floor: { top: readonly [number, number, number]; side: number; /** In a doorway. */ worn: number };
+  rock: { top: readonly [number, number, number]; side: number };
+  /** The ground of its hazard. It has a shape of its own as well, so nobody has to go by the colour. */
+  hazard?: { top: readonly [number, number, number]; side: number };
+  /** The little light that is everywhere, from above and from below, and how strong it is. */
+  sky: number;
+  ground: number;
+  ambient: number;
+  /** Where nothing is to be seen. */
+  dark: number;
+}
+
+/** What a letter stands for that is more than ground. Everything here stands on the floor of the cave. */
+export const CAVE_THINGS: Record<string, NodeKind> = { D: 'cellDoor', O: 'boulder', o: 'boulder', c: 'crate', s: 'stones', w: 'wreckage', d: 'driftwood', G: 'growth', R: 'rubble', S: 'spores' };
+/** Ground that asks for care. A cave has one kind at most. */
+export const CAVE_HAZARDS: Record<string, HazardId> = { r: 'roots', '^': 'chill', '*': 'pores' };
+/** Who keeps watch at a letter. The guards of captives are at `H`. */
+export const CAVE_KEPT: Record<string, KeptType> = { h: 'hollow', v: 'watcher', y: 'caller', b: 'breaker' };
+/** Solid things that are only there for the look of the place: roots that hold up the roof, pumps, and the heart of the root, which is three metres across. */
+export type DecorKind = 'trunk' | 'pump' | 'heart';
+/** How many tiles each fills on every side of its own, and whether it is too high to see over. */
+export const DECOR: Record<DecorKind, { half: number; high: boolean }> = { trunk: { half: 0, high: true }, pump: { half: 0, high: false }, heart: { half: 1, high: true } };
+export const CAVE_DECOR: Record<string, DecorKind> = { t: 'trunk', p: 'pump', Q: 'heart' };
+/** Places that are kept free: for Vale (#33), the Warden and the way out (#34). Nothing is there, and nothing in the game speaks of it. */
+export type LaterId = 'vale' | 'warden' | 'wayOut';
+export const CAVE_LATER: Record<string, LaterId> = { V: 'vale', K: 'warden', Z: 'wayOut' };
+/** Lights that nobody carries. The first is a lamp of the Kept, the second belongs to the root, the third is the sky at the mouth of the cave. */
+export const CAVE_LIGHTS: Record<string, LightKind> = { L: 'cageLamp', l: 'rootLight', X: 'mouth' };
+/**
+ * Where one room ends and the next begins. `:` is open, a door, a boulder and a barrier (`G`, `R`, `S`) have to be got out of the way first. Whoever stands in it is in both rooms. Each room
+ * has a digit somewhere on its floor, which is its name in saved games: it must stay when the plan changes.
+ */
+export const CAVE_DOORWAYS = ':DOGRS';
+/**
+ * The other letters: `#` rock, `.` floor, `~` salt water to wade through, `=` planks, `X` where the cave opens to the island, `@` where a captive wakes, `P` where their
+ * pack is thrown, `H` where a guard stands between a captive and the way out.
+ */
+export const CAVE_FLOOR = '.=@PH:0123456789';
+
+export const CAVES: Record<CaveId, CavePlan> = {
+  // From the mouth in the south up to the hall with the pool, on to the store in the north-east, down to the drowned room, and by a narrow passage back to the
+  // mouth. The cells are off the hall. A captive has to get from `@` to `X`, and whoever walks in meets the same guards from the other side.
+  tidewell: {
+    rows: [
+      '##############################################',
+      '#L..###...#################......L.###########',
+      '#.@1#...C...s.########..o#............########',
+      '#...D............L.###....#...c....M..########',
+      '#...##...........P.##...5.:.......h...########',
+      '######.............###....:...6......#########',
+      '#..s##.....2..........:...##.........#########',
+      '#w3##.......~.........:....##......s##########',
+      '#...O......~~~........:....###..A..###########',
+      '#...#.H...~~~~~....###.....####...############',
+      '#####....~~~~~~.H..####...o###################',
+      '#####.....~~~~~....####..#####################',
+      '######.....~~~....#####::#####################',
+      '#######.o........#####....~~....w#############',
+      '########L.......#####...~~~~~.....d###########',
+      '##########.....######..7~~~~~~......##########',
+      '###########:::#######...~~~~~~~.h.L..#########',
+      '##########o...#######....~~~~~~......#########',
+      '##########...#########...~~~~~...T..##########',
+      '##########.4.o####...:......~~~......#########',
+      '##########....:......:.......~~...B.##########',
+      '###########...:....8..####..........##########',
+      '###########.X.############.......#############',
+      '##############################################',
+    ],
+    gear: { M: 'machete', T: 'lantern' },
+    clues: { A: 'marks', B: 'chart', C: 'logbook' },
+    // Wet, with the green of what grows below the tide line.
+    look: {
+      floor: { top: [0x56625f, 0x4d5957, 0x616d69], side: 0x434d4c, worn: 0x93a19a }, rock: { top: [0x262b2e, 0x23282b, 0x2c3235], side: 0x46524f },
+      sky: 0x8ea6c0, ground: 0x4a4540, ambient: 1.35, dark: 0x030405,
+    },
+    sound: { mood: 'cave', bed: 'cave' },
+  },
+  // Round cellars dug among the roots of the wood. The great one in the middle has the trunk in it and is full of dry roots, and the pick lies behind it. Those who hear are there. On the
+  // eastern side are those who see. What has just been found opens the short way between the two.
+  rootcellar: {
+    rows: [
+      '##############################################',
+      '###################.....######################',
+      '#################.........####################',
+      '################.....M..h..###################',
+      '################...........R....##############',
+      '#####.....######.L.4.......##....#############',
+      '###.........#####....rrr..####.....###########',
+      '###....A.....######rrrrr######......##########',
+      '##............#######:::#######..5..##########',
+      '##...h........####...rrr..######....##########',
+      '###......2...:....rrrrr.....#####....#########',
+      '####.........:...rrrrr..h....####....#########',
+      '######....####..rrrttrr..rr...###..B..########',
+      '#######..#####..rr.ttrr.rrrr...###....########',
+      '##############.h.r.....rrrrrr..####::#########',
+      '##############....1...rrrrr....###....########',
+      '###############..rrr...rr.....###......#######',
+      '################........F...######..v...######',
+      '#################.........#######......L######',
+      '##################:::#########..........######',
+      '####..6...#######......######:....3..C..######',
+      '###..c..s..G.................:..........######',
+      '###......######..0......#####:....v.....######',
+      '####....c.#####........########........#######',
+      '################..X..#########################',
+      '##############################################',
+    ],
+    gear: { M: 'steelPick' },
+    clues: { A: 'seedJars', B: 'rootSketch', C: 'sixCoats', F: 'storeBook' },
+    // Dry and brown, like the inside of a cupboard.
+    look: {
+      floor: { top: [0x6e4f35, 0x644730, 0x7a593d], side: 0x4a3423, worn: 0xa98a63 }, rock: { top: [0x30231a, 0x2b1f17, 0x37291e], side: 0x5c4029 },
+      hazard: { top: [0x8d7348, 0x7d653f, 0x9c8154], side: 0x5c4a2e }, sky: 0xc9a98a, ground: 0x4f3f30, ambient: 1.3, dark: 0x050302,
+    },
+    sound: { mood: 'cave', bed: 'cave' },
+  },
+  // What the expedition built: square rooms around one great basin. Straight through the black water to the pump house, or round by the workshop and the gallery, past everybody. Behind the
+  // spores in its north wall one needs what lies in it.
+  sump: {
+    rows: [
+      '#####################################################',
+      '#######################################...........###',
+      '###L.............................L#####..N.....C..###',
+      '###....................y..........#####.....4.....###',
+      '###..........2....B..........b.......##...........###',
+      '###.......v..........................#######S########',
+      '###..................................#######.########',
+      '#####::###########################...:............###',
+      '#####::###########################...:............###',
+      '#####::###############################...p......p.###',
+      '###........L###L..~^^^^^^^^^^^^^^~...#........h...###',
+      '###.c.......###...~^^^^^^^^^^^^^^~...#............###',
+      '###.........###...~^^^^^^^^^^^^^^~...#...p........###',
+      '###.........###...~^^^^^^^^^^^^^^~...:............###',
+      '###.....A...###...~^^^^^^^^^^^^^^~...:...h....F...###',
+      '###.........###..=====~^^^^^^^^^^~...#............###',
+      '###.........###..=====~^^^^^^^^^^~...#...3........###',
+      '###...v.....###...~^^^^^^^^^^^^^^~...#............###',
+      '###.5.......###.1.~^^^^^^^^^^^^^^~...#...........L###',
+      '###.......w.###...~^^^^^^^^^^^^^^~...################',
+      '###.........###...~^^^^^^^^^^^^^^~...################',
+      '######::#######...~^^^^^^^^^^^^^^~...################',
+      '######::#######...~^^^^^^^^^^^^^^~..L################',
+      '######::#######::####################################',
+      '###L...............##################################',
+      '###.......0........###....c........##################',
+      '###.................R..........E...##################',
+      '###................###..6..........##################',
+      '###....X...........###.s...w.......##################',
+      '#####################################################',
+      '#####################################################',
+    ],
+    gear: { F: 'filterMask', N: 'modulator' },
+    clues: { A: 'pumpLog', B: 'waterMarks', C: 'wiringPlan', E: 'openRadio' },
+    // Wet concrete.
+    look: {
+      floor: { top: [0x6b737c, 0x616972, 0x78818b], side: 0x4a525a, worn: 0xa9b3ba }, rock: { top: [0x272d34, 0x232930, 0x2d343c], side: 0x59636d },
+      hazard: { top: [0x0d1a26, 0x0b1620, 0x10202e], side: 0x1a2a38 }, sky: 0x9db4da, ground: 0x3f4752, ambient: 1.3, dark: 0x020407,
+    },
+    sound: { mood: 'cave', bed: 'drip' },
+  },
+  // A nave that leads north to the root under the mast, with a chapel on either side. It is lit by the root, which breathes across the whole width of it. Nothing is in the last room yet but the
+  // root itself and something to look at.
+  choir: {
+    rows: [
+      '#############################################',
+      '###################.......###################',
+      '################......Z......################',
+      '##############.................##############',
+      '#############...................#############',
+      '############l...................l############',
+      '###########...........Q...........###########',
+      '###########.......................###########',
+      '###########......V................###########',
+      '###########...........K....E......###########',
+      '############l...................l############',
+      '#############...................#############',
+      '##############........5........##############',
+      '################.............################',
+      '###################.......###################',
+      '#####################:::#####################',
+      '#####################:::#####################',
+      '##############l...............l##############',
+      '##############...v....b....v...##############',
+      '##############.................##############',
+      '##############*****************##############',
+      '##############*****************##############',
+      '##############***...***********##############',
+      '##############***...*****...***##############',
+      '##############***********...***##############',
+      '##############*****************##############',
+      '##############*****************##############',
+      '##############.................##############',
+      '##############...C....2....y...##############',
+      '##############l...............l##############',
+      '####################:::::####################',
+      '####################:::::####################',
+      '##############l...............l##############',
+      '###********###........1........###********###',
+      '###********###*****************###********###',
+      '###........###*****************###........###',
+      '###..A.....:::...***********...:::.....B..###',
+      '###........:::...****...****...:::........###',
+      '###.....h..###...****...****...###..h.....###',
+      '###..3.....###*****************###.....4..###',
+      '###l.......###*****************###.......l###',
+      '##############...h.............##############',
+      '##############l...............l##############',
+      '#####################:::#####################',
+      '#####################:::#####################',
+      '#################l.........l#################',
+      '#################.......0...#################',
+      '#################...........#################',
+      '#################.....X.....#################',
+      '#############################################',
+    ],
+    gear: {},
+    clues: { A: 'nameRows', B: 'noteSheets', C: 'cutCoat', E: 'lastDiary' },
+    // Burnt black, and violet where no light falls.
+    look: {
+      floor: { top: [0x4b3f4e, 0x433746, 0x554858], side: 0x342a38, worn: 0x9a8690 }, rock: { top: [0x1d1620, 0x19131c, 0x231b27], side: 0x4a3a4c },
+      hazard: { top: [0x7a5232, 0x6c482b, 0x875d3a], side: 0x4c321e }, sky: 0xb295c4, ground: 0x4a3432, ambient: 1.15, dark: 0x050206,
+    },
+    sound: { mood: 'cave', bed: 'choir' },
+  },
+};
+
+/** How the ground of a cave is made, in half-metre steps above the floor, and in metres. */
+export const CAVE_GROUND = {
+  /** Low enough that the picture only has to be cut open a little around the player. */
+  wall: 3,
+  /** Rock around the plan. More than the widest phone shows. */
+  margin: 16,
+};
+
+/** Being taken alive, GAME_DESIGN section 7. */
+export const CAPTURE = {
+  cave: 'tidewell' as const,
+  /** Seconds that the fall is shown. */
+  fall: 1.4,
+  /** Part of a day that passes until the survivor wakes. */
+  away: 0.5,
+  health: 40,
+  /** Needs are at least this on waking. Somewhat above the 50 at which wounds begin to close, or they would not close at all. */
+  needs: 60,
+  guards: 2,
+  /** With two heaps this near to each other, they are one. */
+  heap: 1,
+};

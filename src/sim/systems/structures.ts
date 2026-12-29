@@ -2,18 +2,18 @@ import { ANIMALS } from '../../data/animals.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { ItemId } from '../../data/items.ts';
 import { NODES } from '../../data/nodes.ts';
-import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURES, type StructureKind } from '../../data/structures.ts';
+import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
 import { PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { canStand, type Walker } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { AreaId, Kept, Stack, Structure, Turn } from '../types.ts';
+import type { AreaId, Kept, SimEvent, Stack, Structure, Turn } from '../types.ts';
 import { G, heightAt, type Area, type MapNode } from '../world/area.ts';
 import { spill } from './drops.ts';
 import { homeFrom } from './home.ts';
 import { hurtKept } from './kept.ts';
 import { sees } from './light.ts';
-import { raining } from './needs.ts';
+import { raining } from './weather.ts';
 
 /** The ground that a piece covers, in tiles. */
 export function footprint(kind: StructureKind, x: number, y: number, rot: Turn): { x0: number; y0: number; x1: number; y1: number } {
@@ -197,7 +197,7 @@ export const shelterNear = (sim: Sim, within: number = BUILD.reach): Structure |
   sim.state.structures.find((s) => s.kind === 'shelter' && s.done && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
 
 /** Why something cannot be put down. */
-export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree';
+export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree' | 'underground';
 
 /**
  * Whether a ghost may be put down with its north-west corner on this tile: null for yes, or what is wrong. Only reads the state, so the screens,
@@ -207,6 +207,8 @@ export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, ro
   const a = sim.area;
   const p = sim.state.player;
   const r = footprint(kind, x, y, rot);
+  // Whoever shut a passage behind them would shut in those who are taken there.
+  if (a.cave) return 'underground';
   // The outermost tiles are the edge of the world.
   if (r.x0 < 1 || r.y0 < 1 || r.x1 > a.w - 1 || r.y1 > a.h - 1) return 'offMap';
   const near = { x: Math.max(r.x0, Math.min(r.x1, p.x)), y: Math.max(r.y0, Math.min(r.y1, p.y)) };
@@ -238,9 +240,11 @@ export function buildStage(s: Structure): 0 | 1 | 2 | 3 {
   return n === 0 ? 0 : n * 2 < sum(STRUCTURES[s.kind].cost) ? 1 : 2;
 }
 
-/** How badly a finished piece is hurt: 0 not at all, then three states. */
+/** How badly a finished piece is hurt: 0 not at all, then three states. In the last one it is about to fall, or it is a trap that is not good for another use. */
 export function damageState(s: Structure): 0 | 1 | 2 | 3 {
   const part = s.done ? s.hp / STRUCTURES[s.kind].hp : 1;
+  const uses = USES[s.kind];
+  if (uses && part <= 1 / 3) return s.hp * uses >= STRUCTURES[s.kind].hp ? 2 : 3;
   return part >= 1 ? 0 : part > 2 / 3 ? 1 : part > 1 / 3 ? 2 : 3;
 }
 
@@ -269,19 +273,27 @@ export function contents(sim: Sim, s: Structure): Stack[] {
   return out.filter((o) => o.n > 0);
 }
 
+/** What happens to a piece is only told on the map that the player is on: under the ground nobody hears what goes on above. */
+const tell = (sim: Sim, s: Structure, e: SimEvent): void => void (s.area === sim.state.player.area && sim.emit(e));
+
 /** Takes a piece off the map. What was in it is up to the caller. */
 export function removePiece(sim: Sim, s: Structure, broken: boolean): void {
   sim.state.structures.splice(sim.state.structures.indexOf(s), 1);
   sim.base.refresh();
-  sim.emit({ type: 'pieceGone', id: s.id, kind: s.kind, ...middleOf(s), broken });
+  tell(sim, s, { type: 'pieceGone', id: s.id, kind: s.kind, ...middleOf(s), broken });
 }
 
 /** Damage from any source. `dx`, `dy` is the way that the blow goes, and `knock` says that it is only to try the walls. A ghost cannot be hurt. Returns true if that broke it. */
 export function hurtStructure(sim: Sim, s: Structure, damage: number, dx = 0, dy = 0, knock = false): boolean {
   if (!s.done || s.hp <= 0) return false;
+  const was = damageState(s);
   s.hp -= damage;
-  sim.emit({ type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
-  if (s.hp > 0) return false;
+  tell(sim, s, { type: 'pieceHit', id: s.id, kind: s.kind, ...middleOf(s), dx, dy, damage, ...(knock && { knock }) });
+  if (s.hp > 0) {
+    // Those who only try the walls have a sound of their own, and never bring one down.
+    if (!knock && was < 3 && damageState(s) === 3) tell(sim, s, { type: 'pieceGives', id: s.id, kind: s.kind, ...middleOf(s) });
+    return false;
+  }
   s.hp = 0;
   const at = middleOf(s);
   const inside = contents(sim, s);
@@ -334,8 +346,11 @@ function beside(sim: Sim, a: Area, s: Structure): Point {
   return best;
 }
 
-/** Whether a trap would still hurt someone. Its last bit of health is what is left to repair. */
+/** Whether a trap would still work. Its last bit of health is what is left to repair. */
 export const armed = (s: Structure): boolean => s.hp > 1;
+
+/** One use of a trap. */
+const wear = (s: Structure): void => void (s.hp = Math.max(1, s.hp - STRUCTURES[s.kind].hp / USES[s.kind]!));
 
 function spring(sim: Sim, s: Structure, k: Kept): void {
   const at = middleOf(s);
@@ -343,10 +358,22 @@ function spring(sim: Sim, s: Structure, k: Kept): void {
   // Back the way it came, or off the spikes if it stood still.
   const out = v > 0.2 ? { x: -k.vx / v, y: -k.vy / v } : { x: k.x - at.x, y: k.y - at.y };
   const d = Math.hypot(out.x, out.y) || 1;
-  s.hp = Math.max(1, s.hp - STRUCTURES[s.kind].hp / SPIKES.uses);
+  wear(s);
   s.ready = sim.state.tick + seconds(SPIKES.rearm);
   sim.emit({ type: 'sprung', id: s.id, ...at });
   hurtKept(sim, k, SPIKES.damage, out.x / d, out.y / d, 'trap');
+}
+
+/** Lets a collector fill up to this tick, at the rate of the weather that there is now. */
+function fill(sim: Sim, s: Structure, until: number): void {
+  const passed = Math.max(0, until - s.since!) / TICK_RATE;
+  s.water = Math.min(COLLECTOR.holds, s.water! + passed / (raining(sim, s.area) ? COLLECTOR.inRain : COLLECTOR.every));
+  s.since = until;
+}
+
+/** The same for all of them, right before the weather changes: how fast they fill depends on it. */
+export function fillCollectors(sim: Sim, until: number): void {
+  for (const s of sim.state.structures) if (s.done && s.kind === 'collector' && s.since! < until) fill(sim, s, until);
 }
 
 /** Everything that structures do by themselves. Works from the clock alone, so it comes to the same after time was skipped. */
@@ -357,13 +384,13 @@ export function stepStructures(sim: Sim): void {
     const here = s.area === player.area;
     if (here && !s.solid) settlePiece(sim, s);
     if (s.kind === 'collector') {
-      const passed = (tick - s.since!) / TICK_RATE;
-      s.water = Math.min(COLLECTOR.holds, s.water! + passed / (raining(sim) ? COLLECTOR.inRain : COLLECTOR.every));
-      s.since = tick;
+      fill(sim, s, tick);
     } else if (s.kind === 'snare') {
       while (!s.caught && tick >= s.next!) {
-        if (sim.rng.chance(SNARE.chance)) s.caught = true;
-        else s.next! += seconds(SNARE.every);
+        if (armed(s) && sim.rng.chance(SNARE.chance)) {
+          s.caught = true;
+          wear(s);
+        } else s.next! += seconds(SNARE.every);
       }
     } else if (s.kind === 'spikeTrap' && here && armed(s) && tick >= (s.ready ?? 0)) {
       const k = kept.find((o) => o.area === s.area && o.mode !== 'down' && gapTo(s, o) === 0);

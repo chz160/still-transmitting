@@ -6,6 +6,7 @@ import { turnOf } from '../../src/sim/systems/attention.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { getArea } from '../../src/sim/world/world.ts';
 import type { Animal, AreaId, PlayerAct } from '../../src/sim/types.ts';
 import { camp, mark, standAt } from './build.ts';
 import { scriptedInputs } from './inputs.ts';
@@ -44,7 +45,9 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   standAt(sim, X - 0.5, Y - 1.5, 0.75);
   Object.assign(one('snare'), { caught: true });
   p.pack = [{ item: 'stoneAxe', n: 1 }, { item: 'wood', n: 7 }, { item: 'torch', n: 1, wear: 77.25 }, { item: 'berries', n: 4 }, { item: 'bandage', n: 2 }, { item: 'rawMeat', n: 2 }, { item: 'bow', n: 1 }, { item: 'arrow', n: 9 }];
-  Object.assign(p, { weapon: 'torch', quick: 'berries' });
+  // In the middle of the rain, with fog on its way.
+  Object.assign(p, { weapon: 'torch', quick: 'berries', soaked: 12.5 });
+  s.weather = { now: 'rain', since: s.tick - 2400, until: s.tick + 600, next: 'fog', turn: 3 };
   const ghost = mark(sim, 'dryingRack', X - 2, Y - 3);
   ghost.put.wood = 2;
 
@@ -57,7 +60,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(caller, { mode: 'call', t: 0.5, until: 2, callIn: 12.5 });
   Object.assign(lying, { mode: 'down', t: 1, until: 30, hp: 0 });
   Object.assign(other, { mode: 'fetch', ward: lying.id, hp: KEPT.watcher.hp - 11 });
-  Object.assign(blind, { mode: 'hunt', heard: { x: X - 2.5, y: Y + 6.5 }, quiet: 1, until: 1 });
+  Object.assign(blind, { mode: 'hunt', heard: { x: X - 2.5, y: Y + 6.5 }, quiet: 1, until: 1, post: { x: X - 1, y: Y + 9 } });
   s.groups[breaker.group]!.down = 1;
 
   // On the island these are there besides those that live on it.
@@ -75,13 +78,26 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(s.drops[1]!, { wanted: true });
   Object.assign(s.drops[2]!, { shed: true, left: true });
   s.arrows = [{ id: sim.id(), area, x: X - 3, y: Y + 6, prevX: X - 3.6, prevY: Y + 6, vx: 18, vy: 0, left: 8, damage: 22 }];
+  // Somebody has been to the cells before, and came away without all of their things.
+  s.packs = [
+    { id: sim.id(), area: 'tidewell', x: 33.5, y: 21.5, pack: [{ item: 'spear', n: 1 }, { item: 'torch', n: 1, wear: 30.5 }, { item: 'feather', n: 3 }], weapon: 'spear', quick: 'torch' },
+    { id: sim.id(), area, x: X + 2.5, y: Y + 1.5, pack: [{ item: 'rope', n: 1 }], weapon: null, quick: null },
+  ];
+  s.quiet = s.tick + 300;
+  s.caves = { tidewell: { rooms: 0b1110, laid: ['machete', 'lantern'] }, rootcellar: { rooms: 0b11, laid: ['steelPick'] } };
+  s.known.clues = ['logbook'];
+  // The way into the second cave is open, its store as well, and the rubble in it half cleared. Somebody at a post is about to believe their eyes.
+  for (const [map, name] of [['island', 'rootcellar'], ['rootcellar', '0-6']] as const) sim.nodeChange(map, getArea(map).nodes.find((n) => n.name === name)!.tile).cleared = name;
+  sim.nodeChange('rootcellar', getArea('rootcellar').nodes.find((n) => n.name === '4-5')!.tile).hp = 2;
+  const guard = spawnKept(sim, 'watcher', 52.5, 33.5);
+  Object.assign(guard, { area: 'rootcellar', mode: 'guard', bold: 0.4, post: { x: 52.5, y: 33.5 } });
   s.noises = [{ kind: 'chop', x: X - 3, y: Y + 6, radius: 14, of: 1 }];
   s.blowAt = s.tick + 12;
   // They came to look round before they came for the camp, and one has been in the box.
   Object.assign(one('storage'), { taken: { item: 'wood', n: 6 } });
   Object.assign(other, { loot: { item: 'wood', n: 6 } });
   s.groups[breaker.group]!.errand = { do: 'probe', x: X, y: Y, r: 6, until: s.tick + 900, left: 1 };
-  s.attention = { value: 81.5, stage: 'raid', turned: turnOf(sim), loud: { area, x: X - 3, y: Y + 6 }, raid: { since: s.tick - 1500, at: s.tick - 30, from: 0.5, group: breaker.group, over: false }, came: true };
+  s.attention = { value: 81.5, stage: 'raid', turned: turnOf(sim), loud: { area, x: X - 3, y: Y + 6 }, raid: { since: s.tick - 1500, at: s.tick - 30, from: 0.5, group: breaker.group, over: false, left: ['breaker', 'watcher'] }, came: true };
   s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area, x: X - 2.5 + i, y: Y + 3.5, facing: i, until: s.tick + 9000 }));
 
   // The fallen tree next to the camp has been found by walking about.
@@ -96,7 +112,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
     fill: { kind: 'fill', ...rest },
   };
   Object.assign(p, {
-    hp: 63.5, stamina: 41.25, act: acts[act], aim: { on: 'piece', id: ghost.id }, pressed: { verb: 'build', id: ghost.id }, wants: 'bandage', dodge: { t: 0.1, dx: 1, dy: 0 }, dodgeCd: 0.5, sinceHurt: 3,
+    hp: 63.5, stamina: 41.25, act: acts[act], aim: { on: 'piece', id: ghost.id }, pressed: { verb: 'build', id: ghost.id }, wants: 'bandage', dodge: { t: 0.1, dx: 1, dy: 0 }, dodgeCd: 0.5, sinceHurt: 3, captured: true, held: true,
     needs: { thirst: 21.5, warmth: 55.5, hunger: 67.25 }, warned: { thirst: 1, warmth: 0, hunger: 0 },
   });
   return sim;

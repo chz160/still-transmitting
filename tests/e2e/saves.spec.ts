@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
-import { countGl, gameThere, holdFrames, ON_ISLAND, pageProblems, type TestWindow } from '../helpers/page.ts';
+import { audit } from '../helpers/audit.ts';
+import { countGl, gameThere, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
 
@@ -558,12 +559,12 @@ test('a new game needs a second word, and then takes the place of the old one', 
   await expect(page.getByText('Day 1, dawn').or(page.getByText('Day 1, daytime'))).toBeVisible();
 });
 
-test('a defeat cannot be undone by closing the game', async ({ page }) => {
+test('the last defeat cannot be undone by closing the game', async ({ page }) => {
   await start(page);
   await page.evaluate(() => {
     const { sim } = window.__game;
     sim.state.kept = [];
-    Object.assign(sim.state.player, { hp: 0.001 });
+    Object.assign(sim.state.player, { hp: 0.001, captured: true });
     sim.state.player.needs.thirst = 0;
   });
   await frames(page, 3);
@@ -579,8 +580,8 @@ test('a damaged game is not passed over in silence because the one before it had
   await page.evaluate(() => window.__game.pause());
   await expect.poll(async () => (await copies(page)).every(Boolean)).toBe(true);
   const [old, last] = ((await copies(page)) as Saved[]).sort((a, b) => a.n - b.n) as [Saved, Saved];
-  const ended = JSON.parse(old.text) as { player: { defeated: boolean } };
-  ended.player.defeated = true;
+  const ended = JSON.parse(old.text) as { player: { defeated: boolean; captured: boolean } };
+  Object.assign(ended.player, { defeated: true, captured: true });
   const over = { ...old, text: JSON.stringify(ended) };
   await plant(page, { 0: { ...over, sum: sumOf(over) }, 1: { ...last, sum: '0' } });
   await page.reload();
@@ -617,6 +618,31 @@ test('sleeping: the picture fades, a page tells about the night, and the game is
   expect(await dark()).toBe(0);
   expect(await mode(page)).toBe('playing');
   expect(await tick(page)).toBeGreaterThan((JSON.parse(before) as { tick: number }).tick);
+});
+
+test('no sleep while raiders are on their way back: the button and a message say why, and both let go when the raid is over', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const s = window.__game.sim.state;
+    s.kept = [];
+    // A tick, so that the evening has begun before the raid is set up.
+    window.__frames(3);
+    s.attention.raid = { since: s.tick, at: s.tick + 600, from: 0, group: 0, over: false, left: ['breaker', 'watcher'] };
+    window.__frames(3);
+  });
+  const action = page.locator('[data-b="action"]');
+  await expect(action).toHaveAttribute('aria-label', 'Sleep: they are on their way back');
+  await expect(action).toHaveClass(/off/);
+  await action.tap();
+  await frames(page, 3);
+  await expect(page.locator('.toasts')).toContainText('They are on their way back');
+  // As long as lying down would take.
+  await frames(page, 45);
+  expect(await page.evaluate(() => window.__game.sim.state.player.act)).toBeNull();
+  expect(await mode(page)).toBe('playing');
+  await page.evaluate(() => (window.__game.sim.state.attention.raid!.over = true));
+  await frames(page, 3);
+  await expect(action).toHaveAttribute('aria-label', 'Sleep');
 });
 
 test('waking to an attack: it is said, and a mark at the edge points at them, also after closing the game', async ({ page }) => {
@@ -964,7 +990,7 @@ test.describe('the game on the island', () => {
     await button(page, 'New game').tap();
     await button(page, 'Start over').tap();
     expect(await area(page)).toBe('island');
-    expect(await page.evaluate(() => window.__game.sim.state.known)).toEqual({ region: null, seen: '', found: [] });
+    expect(await page.evaluate(() => window.__game.sim.state.known)).toEqual({ region: null, seen: '', found: [], clues: [] });
     await frames(page, 12);
     await hide(page);
     await page.goto('/?map=test');
@@ -1036,6 +1062,14 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 336, 47, 
         });
         await expect(page.locator('.note')).toBeVisible();
       }])),
+      ...Object.fromEntries((['kept', 'boar', 'thirst', 'hunger', 'warmth'] as const).map((cause) => [`captured-${cause}`, () => page.evaluate((cause) => {
+        window.__game.saves.trouble = null;
+        window.__game.react([{ type: 'captured', cause }]);
+      }, cause)])),
+      'captured-trouble': () => page.evaluate(() => {
+        window.__game.saves.trouble = 'blocked';
+        window.__frames(1);
+      }),
       older: () => page.evaluate(() => (window.__game as unknown as Inside).offer(window.__game.sim.state, true)),
       newer: () => inside((game) => game.showNewer()),
       silent: () => inside((game) => game.showSilent()),
@@ -1055,7 +1089,7 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 336, 47, 
         // Some phones have a wider font than this machine, and so has the machine that runs CI.
         await page.evaluate((on) => (document.body.style.cssText = on ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : ''), wide);
         await page.screenshot({ path: info.outputPath(`${name}${wide ? '-wide' : ''}.png`) });
-        const problems = await pageProblems(page, side, bottom);
+        const problems = await audit(page, { inset: { left: side, right: side, top: 0, bottom }, needs: ['h1, h2', 'button'] });
         expect.soft(problems, `${name}${wide ? ', wide font' : ''}`).toEqual([]);
       }
     }
