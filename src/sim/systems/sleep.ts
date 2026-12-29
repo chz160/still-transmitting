@@ -9,6 +9,7 @@ import type { Animal, Kept, Night, Structure } from '../types.ts';
 import { isAngryMode, passNight } from './animals.ts';
 import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether, sendOff } from './keptArrive.ts';
+import { runDown } from './decoy.ts';
 import { circle } from './keptBrain.ts';
 import { comeFor, nearness, putOff } from './raid.ts';
 import { passNeeds, staminaCap } from './needs.ts';
@@ -80,6 +81,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
   // Whoever was farther off has gone somewhere else by the time that the player wakes.
   sendOff(sim, p.area);
   s.arrows = s.arrows.filter((a) => a.area !== p.area);
+  runDown(sim);
   passNight(sim);
   Object.assign(p, { vx: 0, vy: 0, noise: 0, wants: null });
 

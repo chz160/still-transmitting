@@ -135,7 +135,7 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 | Mine hit | 0.3 | Over 60 m from the base and last noise | −3.5 per minute more |
 | Burning fire at night | 2 per minute | After a raid ends | set to 30 |
 | Killing a Kept | 9 | Sleep | −8 |
-| Fight noise (hit) | 0.3 | Decoy active | −6 per minute |
+| Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 
 Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one raid per night.
 
@@ -296,6 +296,33 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 
 Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. The modulator does nothing yet and cannot be lost, like key gear. Weapons are taken in hand by the player. The attack button shows
 what the blow will come from; a bow without arrows is fists.
+
+**What each thing does.** What is worn or hung on works for as long as it is in the bag, and shows on the figure.
+
+| Thing | Effect |
+|---|---|
+| Berries / herbs | hunger +10, thirst +5 / hunger +2, health +2 |
+| Raw / cooked / dried meat | hunger +12, health −12 / hunger +38 / hunger +30, thirst −5 |
+| Dirty / clean water | thirst +25, health −8 / thirst +40 |
+| Herb tea | thirst +35, warmth +30, health +8, and all stamina at once |
+| Stew | hunger +60, thirst +15, warmth +20, health +10 |
+| Ration | hunger +45 |
+| Bandage / poultice | health +30 in 1.6 s / health +65 in 1.8 s |
+| Hide coat | warmth +30, and rain cools less (section 3) |
+| Padded vest | blows of the Kept and charges of boars do a quarter less. Not cold, hunger, thirst, bad water or spores |
+| Waterskin | dirty water, clean water and tea give 1.4 times the thirst: 35, 56 and 49. Stew does not come out of it |
+| Satchel | 6 more places |
+| Bow and arrows | 26 damage from up to 11 m. A shot is heard 4 m away, no farther than a step. Two in three arrows can be picked up where they fell. The button says how many are left |
+| Decoy | below |
+
+**The decoy** goes on the quick button, once the player has put it there; it is never chosen by itself. Whoever stands throws it the way that they face, 7 m far, or as far as the first thing in its way, a wall of one's own too. Thrown straight up or down the picture it still lands inside it, on every phone. Whoever walks
+faster than 1.5 m/s lets it fall where they are, and is not slowed down by that. It rattles once a second for 20 s and is heard 14 m away, half as far again as a fight. Each beat shakes it and sends out a ring on the ground.
+- **Those who see** (Watcher, Caller, Breaker) and have not begun a fight, or are in one and have lost sight of the player, stop, turn their heads after 0.6 s, walk there at 70% of their speed, look at it for 2.5 s and tread on it. Then they go back to what they came for.
+  They leave it as soon as they see the player within 4.5 m, and give up after 14 s if they cannot get there. They do not go to one in the light of a fire that they fear.
+- **Each of them falls for it once**, and nobody on a raid does. So a bag full of tins is no wall. A guard in a cave that has seen what it is stays at its post, and still goes after any other noise.
+- **The Hollow** hunt it like anything else that they hear, every time, and break it with three blows. That is what it is best for: they leave the player alone meanwhile.
+- **What the screen says:** "They go and look", once for each tin, as soon as somebody whom the player can see is on their way to it, a Hollow as well. "They are not fooled", a second after it has come down, if somebody in sight who is not blind hears it and nobody at all goes. Nothing is said about those who cannot be seen.
+- When it has run down or was broken a piece of scrap is left. It cannot be picked up while it rattles. It is saved with the game. A night's sleep or being taken lets all of them run down.
 
 **Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,
 *(workbench)* poultice, hide coat, padded vest, satchel, *(fire)* cooked meat, clean water, herb tea, stew, *(drying rack)* dried meat.

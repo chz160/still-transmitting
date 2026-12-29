@@ -20,6 +20,8 @@ export interface Consumable {
   thirst?: number;
   warmth?: number;
   health?: number;
+  /** Stamina that comes back at once. */
+  breath?: number;
   /** Seconds the player is busy while using it. */
   time: number;
 }
@@ -72,21 +74,21 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   berries: { name: 'Berries', kind: 'food', stack: 10, about: 'A mouthful of sour.', use: { hunger: 10, thirst: 5, time: 0.6 } },
   rawMeat: { name: 'Raw meat', kind: 'food', stack: 10, about: 'Cook it first. It hurts raw.', use: { hunger: 12, health: -12, time: 1 } },
   cookedMeat: { name: 'Cooked meat', kind: 'food', stack: 10, about: 'A proper meal.', use: { hunger: 38, time: 1 } },
-  driedMeat: { name: 'Dried meat', kind: 'food', stack: 10, about: 'Travels well.', use: { hunger: 30, thirst: -5, time: 0.8 } },
+  driedMeat: { name: 'Dried meat', kind: 'food', stack: 10, about: 'Salty. Makes you a little thirsty.', use: { hunger: 30, thirst: -5, time: 0.8 } },
   dirtyWater: { name: 'Dirty water', kind: 'food', stack: 10, about: 'Boil it if you can.', use: { thirst: 25, health: -8, time: 0.8 } },
   cleanWater: { name: 'Clean water', kind: 'food', stack: 10, about: 'Safe to drink.', use: { thirst: 40, time: 0.8 } },
-  herbTea: { name: 'Herb tea', kind: 'food', stack: 10, about: 'Warms you and settles the nerves.', use: { thirst: 35, warmth: 30, health: 8, time: 1 } },
-  stew: { name: 'Stew', kind: 'food', stack: 10, about: 'The best thing on this island.', use: { hunger: 60, thirst: 15, warmth: 20, health: 10, time: 1.2 } },
+  herbTea: { name: 'Herb tea', kind: 'food', stack: 10, about: 'Warms you and gives you your breath back.', use: { thirst: 35, warmth: 30, health: 8, breath: 100, time: 1 } },
+  stew: { name: 'Stew', kind: 'food', stack: 10, about: 'The best meal on this island.', use: { hunger: 60, thirst: 15, warmth: 20, health: 10, time: 1.2 } },
   herbs: { name: 'Herbs', kind: 'food', stack: 10, about: 'For tea, stew and poultices.', use: { hunger: 2, health: 2, time: 0.6 } },
   ration: { name: 'Ration', kind: 'food', stack: 10, about: 'Flotilla issue. Tastes of tin.', use: { hunger: 45, time: 1 } },
 
-  bandage: { name: 'Bandage', kind: 'medicine', stack: 10, about: 'Stops the bleeding.', use: { health: 30, time: 1.6 } },
-  poultice: { name: 'Poultice', kind: 'medicine', stack: 10, about: 'Herbs and resin. Closes deep wounds.', use: { health: 65, time: 1.8 } },
+  bandage: { name: 'Bandage', kind: 'medicine', stack: 10, about: 'For cuts and bruises.', use: { health: 30, time: 1.6 } },
+  poultice: { name: 'Poultice', kind: 'medicine', stack: 10, about: 'Herbs and resin, for deep wounds.', use: { health: 65, time: 1.8 } },
   arrow: { name: 'Arrow', kind: 'ammo', stack: 30, about: 'For the bow. Can often be picked up again.' },
-  decoy: { name: 'Decoy', kind: 'gadget', stack: 5, about: 'A rattling tin. They go and look.' },
+  decoy: { name: 'Decoy', kind: 'gadget', stack: 5, about: 'A rattling tin. Stand still to throw it, or drop it as you walk. They go and look.', use: { time: 0.3 } },
   hideCoat: { name: 'Hide coat', kind: 'worn', stack: 1, about: 'Warm, and keeps off the rain.' },
-  paddedVest: { name: 'Padded vest', kind: 'worn', stack: 1, about: 'Takes the edge off a blow.' },
-  waterskin: { name: 'Waterskin', kind: 'worn', stack: 1, about: 'Each drink goes further.' },
+  paddedVest: { name: 'Padded vest', kind: 'worn', stack: 1, about: 'Takes a quarter off every blow.' },
+  waterskin: { name: 'Waterskin', kind: 'worn', stack: 1, about: 'Each drink goes nearly half as far again.' },
   satchel: { name: 'Satchel', kind: 'worn', stack: 1, about: 'Room for six more things.' },
   modulator: { name: 'Modulator', kind: 'story', stack: 1, about: 'It gives a signal a voice.', required: true },
 

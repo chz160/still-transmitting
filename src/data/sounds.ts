@@ -62,7 +62,6 @@ export const ITEM_PARTS: Partial<Record<ItemId, Part>> = {
   scrap: 'get/metal', machete: 'get/metal', steelPick: 'get/metal', lantern: 'get/metal', decoy: 'get/metal', modulator: 'get/metal', ration: 'get/metal',
   berries: 'get/food', rawMeat: 'get/food', cookedMeat: 'get/food', driedMeat: 'get/food', herbs: 'get/food', stew: 'get/food', dirtyWater: 'get/food', cleanWater: 'get/food', herbTea: 'get/food',
 };
-export const DRINKS: ReadonlySet<ItemId> = new Set<ItemId>(['dirtyWater', 'cleanWater', 'herbTea']);
 
 export const VOICES = {
   /** Sounds at once. For more, the least urgent and quietest stops, so that a raid costs a phone no more than this. */

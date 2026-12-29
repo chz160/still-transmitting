@@ -216,10 +216,3 @@ export const WALL_MODELS: Partial<Record<CaveId, { share: number; make: () => Bu
     },
   },
 };
-
-/** The filter mask on the face of the player: two dark glasses in a rubber frame and a canister below. */
-export function maskGeometry(): BufferGeometry {
-  const v = new Vox(8, 7, 4);
-  v.box(0, 1, 0, 8, 5, 1, 0x3b4440).box(1, 3, 1, 2, 2, 1, 0xa9d4d8).box(5, 3, 1, 2, 2, 1, 0xa9d4d8).box(3, 1, 1, 2, 2, 2, 0x55615c).box(2, 0, 1, 4, 2, 2, 0x9aa7a8).box(3, 0, 3, 2, 2, 1, 0x6f7d78);
-  return make(v, 0.075);
-}

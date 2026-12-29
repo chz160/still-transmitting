@@ -1079,6 +1079,18 @@ class Game {
         case 'shoot':
           at('shoot', e.x, e.y);
           break;
+        case 'thrown':
+          at('swing', e.x, e.y, 1, 1.2);
+          break;
+        case 'rattle':
+          at('rattle', e.x, e.y);
+          break;
+        case 'decoyHit':
+          at('hit', e.x, e.y, e.broken ? 1 : 0.8);
+          break;
+        case 'keptLured':
+          at('prick', e.x, e.y);
+          break;
         case 'burnedOut':
         case 'doused':
           this.sound.play('fizzle');

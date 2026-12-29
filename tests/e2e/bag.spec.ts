@@ -1,5 +1,6 @@
 import { expect as strict, test, type Locator, type Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
+import { NEEDS, WEAK } from '../../src/data/needs.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Player, Stack, Structure } from '../../src/sim/types.ts';
 import { audit } from '../helpers/audit.ts';
@@ -97,6 +98,24 @@ test('food: a tap shows what it would do, the next one eats it, and play goes on
   const p = await player(page);
   expect(count(p.pack, 'cookedMeat')).toBe(2);
   expect(p.needs.hunger).toBeGreaterThan(75);
+});
+
+test('tea says how much stamina it gives: all of it, or what hunger leaves', async ({ page }) => {
+  await start(page);
+  const facts = page.locator('.facts');
+  for (const [hunger, says, not] of [[100, 'Full stamina', 'hungry'], [NEEDS.weakBelow - 1, `Stamina up to ${WEAK.staminaCap}: you are hungry`, 'Full stamina']] as const) {
+    await carry(page, [['herbTea', 2]], { needs: { hunger, thirst: 50, warmth: 50 }, hp: 100, stamina: 0 });
+    await open(page);
+    await tile(page, 'herbTea').tap();
+    await expect(facts).toContainText(says);
+    await expect(facts).not.toContainText(not);
+    for (const [width, height] of [[915, 412], [568, 320]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => (document.body.style.cssText = 'letter-spacing: 0.06em; font-family: "DejaVu Sans"'));
+      expect(await audit(page, { root: '.menu' }), `${says} at ${width}x${height}`).toEqual([]);
+    }
+    await does(page, 'close').tap();
+  }
 });
 
 test('weapons are taken in hand and put away', async ({ page }) => {

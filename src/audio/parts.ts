@@ -1,4 +1,5 @@
-import { ITEM_PARTS, DRINKS, GROUND_STEPS, HIDES, NODE_PARTS, PIECE_PARTS, SWING_RATES, TOOL_PARTS, type Part } from '../data/sounds.ts';
+import { ITEM_PARTS, GROUND_STEPS, HIDES, NODE_PARTS, PIECE_PARTS, SWING_RATES, TOOL_PARTS, type Part } from '../data/sounds.ts';
+import { GEAR } from '../data/gear.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import { keyTo } from '../sim/pack.ts';
@@ -52,10 +53,12 @@ export function partsOf(sim: Sim, e: SimEvent): readonly Part[] | undefined {
       return ['with/hammer', PIECE_PARTS[e.kind]];
     case 'pickup':
       return [ITEM_PARTS[e.item] ?? 'get/soft'];
+    case 'decoyHit':
+      return ['take/metal'];
     case 'crafted':
       return ['use/make'];
     case 'used':
-      return DRINKS.has(e.item) ? ['use/drink'] : ITEMS[e.item].kind === 'medicine' ? ['use/bind'] : undefined;
+      return GEAR.drinks.has(e.item) ? ['use/drink'] : ITEMS[e.item].kind === 'medicine' ? ['use/bind'] : undefined;
     default:
       return undefined;
   }

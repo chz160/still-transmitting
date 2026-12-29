@@ -1,6 +1,7 @@
-import { BOT, CAMP, CAVE_AIMS } from '../../data/bot.ts';
+import { BOT, CAMP, CAVE_AIMS, SEWS } from '../../data/bot.ts';
 import { TIME } from '../../data/light.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
+import type { RecipeId } from '../../data/recipes.ts';
 import { PLACES, type CaveId } from '../../data/places.ts';
 import { STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
@@ -25,6 +26,16 @@ export interface Goal {
 }
 
 const own = (item: ItemId, n = 1): Goal => ({ name: item, step: (m) => (outdone(m, item) ? null : obtain(m, item, n, ITEMS[item].name.toLowerCase())) });
+
+/** Something made of hide, once it carries enough of that. There is no use in fetching the rest before. */
+const sew = (item: ItemId): Goal => ({
+  name: item,
+  step(m) {
+    if (m.owns(item)) return null;
+    const hide = m.recipe(item as RecipeId).needs.find((o) => o.item === 'hide')!;
+    return hide.have >= hide.need ? obtain(m, item, 1, ITEMS[item].name.toLowerCase()) : null;
+  },
+});
 
 /** Lays in supplies up to one number as soon as there are fewer than another. */
 function stock(name: ItemId, low: (m: Mind) => number, high: (m: Mind) => number, have: (m: Mind) => number, get: (m: Mind, n: number) => Act | null): Goal {
@@ -220,7 +231,7 @@ const cave = (id: CaveId): Goal => ({
 export const GOALS: readonly Goal[] = [
   own('stoneAxe'), camp('campfire'), camp('shelter'), upkeep, nightWood, water, pondWater, meat, food, own('spear'), bandages,
   camp('collector'), own('torch'), camp('workbench'), own('stonePick'), camp('storage'), camp('snare'), camp('dryingRack'), camp('standingTorch'), camp('spikeTrap'),
-  own('poultice'), own('decoy'), cave('tidewell'), walls, cave('rootcellar'), cave('sump'), cave('choir'),
+  own('poultice'), own('decoy'), ...SEWS.map(sew), cave('tidewell'), walls, cave('rootcellar'), cave('sump'), cave('choir'),
 ];
 
 export const goals: Layer = {
