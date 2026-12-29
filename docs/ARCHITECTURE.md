@@ -83,7 +83,8 @@ bot ───────────────┘                            
   - Vibration goes through `vibrate(moment)`. The moments and their lengths are `FEEL` in `data/feel.ts`. None of them may be the only sign of anything.
 - **Every screen is on one list**, `tests/helpers/screens.ts`: a line with a name and how to open it. `screens.spec.ts`, `contrast.spec.ts` and `flashing.spec.ts` go through all of them. A page that is missing (`PAGE_NAMES` in `ui/pages.ts`) and a rule in
   `style.css` that none of the lines uses make the test fail. `audit` in `tests/helpers/audit.ts` is the one check of a layout, for every other test too.
-  For a cave there are `s.mouth(place)`, `s.cave(letter, place)`, which goes in by the mouth and then to a letter of the plan (of the Tidewell, if no place is named), `s.before(at)` and `s.play(ticks, held)`. A cave with a page, a button or words of its own needs lines for them.
+  For a cave there are `s.mouth(place)`, `s.cave(letter, place)`, which goes in by the mouth and then to a letter of the plan (of the Tidewell, if no place is named), `s.before(at)` and `s.play(ticks, held)`. `s.breath(seconds)` sets the root in the Choir to a moment of its breath, and `s.hush()` takes away what was said on the way. A cave with a page, a button or words of its own needs lines for them, in `CAVE_SCREENS`.
+  While the list is open, messages and marks do not go away by the clock: on a slow machine they would be gone between two looks.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
@@ -214,7 +215,7 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
 - **Clues** are solid things with a target of their own (`look`). `state.known.clues` has the ids that were found, in order, and the event `looked` says which and whether it was the first time. **For #32:** the note's text goes into `data/clues.ts`,
   the page opens on `looked`, and the journal lists `known.clues`. Nothing in the state has to change for that.
 - **Walls** are ground of the kind `G.wall`, three steps (1.5 m) higher than the floor. Nobody climbs that, and it blocks sight, blows and arrows. It is low enough that the cut-away
-  that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/e2e/cave-views.spec.ts` looks at the player from all four sides at places all over every cave, with and without the cut-away.
+  that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/helpers/cave-views.ts` (run from `cave-views.spec.ts`, and for the Choir from `choir-views.spec.ts` so that the machines of CI share the work) looks at the player from all four sides at places all over every cave, with and without the cut-away.
   A ledge, a pit or a pool is ground of another height.
 - **Doors** are nodes with the harvest `force`: strokes of the context button, no tool, no drops. That they are broken is a node change in `state.nodes`, like a felled tree. A door that
   opens in another way is another node.

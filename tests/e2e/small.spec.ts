@@ -68,7 +68,8 @@ const PACKS: ItemId[][] = [
   ['bandage', 'poultice', 'arrow', 'decoy', 'hideCoat', 'paddedVest', 'waterskin', 'modulator', 'club', 'stoneAxe', 'stonePick', 'spear', 'bow', 'torch', 'machete', 'steelPick', 'lantern', 'filterMask', 'rope', 'satchel'],
 ];
 
-const SIZES = [[568, 260], [568, 320], [667, 331], [740, 360]] as const;
+/** With a notch, 640 px are left no wider than 546, which is why the narrow layout goes up to 660. */
+const SIZES = [[568, 260], [568, 320], [640, 320], [667, 331], [740, 360]] as const;
 /** What this machine has, one that is a little wider, and one that is wider than that of any phone. A line that is just full in one of them is not in another. */
 const FONTS = { own: '', wide: 'font-family: "DejaVu Sans"', spaced: 'font-family: "DejaVu Sans"; letter-spacing: 0.12em' };
 type Font = keyof typeof FONTS;
@@ -221,7 +222,7 @@ test('the tabs move to the top only on the smallest phones, and from 740x360 on 
   await start(page, 740, 360, INSETS[1]!);
   await carry(page, PACKS[1]!);
   await openBag(page);
-  for (const [width, height, top] of [[568, 260, true], [568, 320, true], [640, 300, true], [667, 331, false], [740, 360, false], [844, 390, false], [915, 412, false]] as const) {
+  for (const [width, height, top] of [[568, 260, true], [568, 320, true], [640, 300, true], [640, 320, true], [667, 331, false], [740, 360, false], [844, 390, false], [915, 412, false]] as const) {
     await page.setViewportSize({ width, height });
     const seen = await page.evaluate(() => {
       const [first, last] = ['[data-tab=bag]', '.close'].map((s) => document.querySelector(`.rail ${s}`)!.getBoundingClientRect());

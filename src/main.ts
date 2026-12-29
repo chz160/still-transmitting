@@ -741,8 +741,11 @@ class Game {
   /** The picture goes dark while the player lies down, and comes back once they get up. */
   private closeEyes(dt: number): void {
     const { act, defeated, captured, sinceHurt } = this.sim.state.player;
-    if (this.mode === 'playing' && defeated && !captured) this.shade = Math.min(1, sinceHurt / FALL_TIME);
-    else if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME));
+    if (this.mode === 'playing') {
+      const closing = defeated && !captured ? Math.min(1, sinceHurt / FALL_TIME) : act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : null;
+      // Eyes that are still half shut go on from there. To begin at the light again would be a flash.
+      this.shade = closing === null ? Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME)) : Math.max(this.shade, closing);
+    }
     const now = this.shade.toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
   }

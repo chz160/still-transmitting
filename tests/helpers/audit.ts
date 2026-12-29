@@ -16,7 +16,7 @@ export interface Asked {
   root?: string;
   /** What has to be there, by selector. */
   needs?: string[];
-  /** The widest font of all has no room for 29 letters beside the panel, so there the line above a list may end in dots. */
+  /** The widest font of all has no room for 26 letters beside the panel, so there the line above a list may end in dots. */
   dots?: boolean;
   /** On the smallest phones what is said about a thing may scroll above its buttons. Elsewhere all of it has to be seen at once. */
   scrolls?: boolean;

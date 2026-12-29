@@ -11,7 +11,7 @@ import { Fight } from '../../src/bot/layers/fight.ts';
 import { needs, remedy } from '../../src/bot/layers/needs.ts';
 import { sleeping } from '../../src/bot/layers/sleep.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
-import { blank, play, Rut, type Result } from '../../src/bot/play.ts';
+import { blank, gearOf, play, Rut, type Result } from '../../src/bot/play.ts';
 import { failures, missed, passed, snags, summary, table } from '../../src/bot/report.ts';
 import { gather, obtain, spare, wants } from '../../src/bot/work.ts';
 import { ANIMALS } from '../../src/data/animals.ts';
@@ -823,6 +823,18 @@ describe('three days', () => {
 });
 
 describe('the report', () => {
+  it('counts the key gear in the bag and in the box at home, each once, and nothing else', () => {
+    const sim = bare(newGame({ seed: 1, peaceful: true }));
+    const box = raise(sim, 'storage', FIELD.x + 2, FIELD.y);
+    sim.state.player.pack = [{ item: 'machete', n: 1 }, { item: 'wood', n: 5 }];
+    expect(gearOf(sim.state)).toEqual(['machete']);
+    box.box = [{ item: 'rope', n: 2 }, { item: 'filterMask', n: 1 }, { item: 'machete', n: 1 }];
+    expect(gearOf(sim.state).sort()).toEqual(['filterMask', 'machete']);
+    // What lies in a cave is lost for now.
+    sim.state.packs = [{ id: 9, area: 'tidewell', x: 1, y: 1, pack: [{ item: 'lantern', n: 1 }], weapon: null, quick: null }];
+    expect(gearOf(sim.state)).not.toContain('lantern');
+  });
+
   const life = (seed: number, more: Partial<Result> = {}): Result => ({
     ...blank(seed, 'careful'), survived: true, days: 2.9, hurt: { kept: 10, other: 0 }, made: { stoneAxe: 1 }, built: { campfire: 1, shelter: 1 }, eaten: 3, drunk: 2, nights: 3, asleep: 500,
     stuck: 2, snags: [{ x: 10, y: 10, seconds: 2 }], fights: 1, hitBy: 1, beaten: 1, ...more,

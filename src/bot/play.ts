@@ -1,5 +1,5 @@
 import type { StyleId } from '../data/bot.ts';
-import { ITEMS, type ItemId } from '../data/items.ts';
+import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { TIME } from '../data/light.ts';
 import type { Need } from '../data/needs.ts';
 import type { StructureKind } from '../data/structures.ts';
@@ -9,7 +9,7 @@ import { cloneState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
 import { isFinal } from '../sim/systems/capture.ts';
 import { dayNumber } from '../sim/systems/time.ts';
-import type { AreaId, Cause, Input } from '../sim/types.ts';
+import type { AreaId, Cause, GameState, Input } from '../sim/types.ts';
 import { Bot } from './bot.ts';
 import { Twin, wrongWith } from './check.ts';
 import type { Snag } from './legs.ts';
@@ -40,6 +40,7 @@ export interface Result {
   /** Times that it walked into a cave and out again, what it found to look at, and what is kept in caves and it has now. */
   visits: number;
   clues: number;
+  /** Key gear that it has in the end, with it or in a box. */
   gear: ItemId[];
   /** Days lived, with a decimal. */
   days: number;
@@ -121,6 +122,12 @@ export const blank = (seed: number, style: StyleId): Result => ({
   seed, style, survived: false, captured: 0, escaped: 0, visits: 0, clues: 0, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
+
+/** The key gear that the player has, in the bag or in a box at home. It can be put away, and is then not lost. */
+export const gearOf = ({ player, structures }: GameState): ItemId[] => {
+  const own = new Set([player.pack, ...structures.map((s) => s.box ?? [])].flat().map((s) => s.item));
+  return ITEM_IDS.filter((id) => ITEMS[id].required && own.has(id));
+};
 
 export function play({ seed, days = 3, area = 'island', style = 'careful', ears = [], log, each }: PlayOptions): Result {
   let sim = newGame({ seed, area });
@@ -212,7 +219,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   }
   const { player: p } = sim.state;
   out.clues = sim.state.known.clues.length;
-  out.gear = p.pack.map((s) => s.item).filter((id) => ITEMS[id].required);
+  out.gear = gearOf(sim.state);
   out.days = sim.seconds / TIME.day;
   out.cause = p.cause ?? out.cause;
   out.survived = !p.defeated && !p.captured && !out.broken;
