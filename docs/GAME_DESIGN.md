@@ -42,7 +42,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 | Daylight | 330 s, including 30 s dawn and 45 s dusk |
 | Night | 150 s |
 | New game starts | 40 s into the day (early morning) |
-| Sleep | Allowed in a shelter from dusk on, not while enemies or a boar that is after the player are within 14 m. Skips to dawn. Needs fall by 60% of the awake rate. Lying down takes 1.2 s. A need that hurts too much wakes the player. |
+| Sleep | Allowed in a shelter from dusk on, not while enemies or a boar that is after the player are within 14 m, nor while raiders are at the base or on their way back (section 5). Skips to dawn. Needs fall by 60% of the awake rate. Lying down takes 1.2 s. A need that hurts too much wakes the player. |
 | Sleep attack chance | watch 0%, scout 10%, probe 35%, raid 70%. Halved if the shelter is enclosed: nobody can walk up to it, because of walls, gates and cliffs. An attack wakes the player partway through the night, with the first attacker 18 to 26 m away and the others beside it. One a night at most, and getting up in between does not change the chance. |
 
 ## 3. Survival needs
@@ -72,7 +72,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
   that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → what can wait (cook, more wood for a good fire) → water → an animal that is only about → nothing. Then nearest, weighted
   toward facing. In a raid it waits for a damaged piece that the player looks at and can repair, up to a metre out of reach, before it is for use, cooking, harvest or water,
-  also while raiders whom the player has slipped away from are on their way back. Only what stands right in the way of that piece stays available, because one has to get past it. In a cave none of this counts.
+  also while raiders whom the player has slipped away from are on their way back. Only what stands right in the way of that piece stays available, because one has to get past it, and so does what the player touches when they cannot get any farther, as between two trunks. In a cave none of this counts.
   An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
   (water, a plant, a box, a fire, a snare with something in it): take a step away from the other thing and the shot is there. Turning is enough too, unless the animal stands
   straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
@@ -185,7 +185,7 @@ as long as they sleep. If a need wakes them before the raid is due, it still com
 base at night still do. The stage still turns at dusk and dawn. Glow, hum, birds, footprints and flags belong to the island: in a cave none of it is heard or seen, and all of it is as it should be at the first step outside.
 **A cave is a place to hide from a raid, but not a way to be rid of it:**
 - Whoever slips away into a cave has the Kept that are still standing after them again. They are back 20 s after the player comes out, with their glow and hum at once, so there is time to get ready or to go back in.
-  Those that were put down stay down, and a raid that had lost its nerve is over.
+  Those that were put down stay down, and a raid that had lost its nerve is over. Nobody can sleep until they are there, or until dawn if they do not come: the shelter says that they are on their way back.
 - A raid that is due, or on its way, while the player is in there waits for them too. It comes at the earliest at the end of the quiet minute, or 20 s after they come out if they get none (see below).
 - Whoever stays in there until dawn is through with it, but the base has the signs of a night that nobody saw. The Kept are not calmed, so another raid may come the next night.
 - For a captive in the cell all of this is over for the night: they have whom they came for.

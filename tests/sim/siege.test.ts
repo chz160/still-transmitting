@@ -5,12 +5,14 @@ import { NOISE } from '../../src/data/noise.ts';
 import { NODES, type NodeKind } from '../../src/data/nodes.ts';
 import { FIRE, SPIKES, STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
 import { BREAKER, PACK, PLAYER } from '../../src/data/tuning.ts';
-import { angleDiff, canStand } from '../../src/sim/move.ts';
+import { angleDiff, canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { count } from '../../src/sim/pack.ts';
 import { lineClear } from '../../src/sim/path.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { turnOf } from '../../src/sim/systems/attention.ts';
 import { dismantle } from '../../src/sim/systems/build.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
@@ -1179,7 +1181,7 @@ describe('the button for somebody who runs to a damaged wall', () => {
     expect(verb(sim)).toBe('repair');
   });
 
-  it('with the thumb down gets one who pushes on against a tree through to the wall, and nobody ever stands there for nothing', () => {
+  it('with the thumb down gets one who pushes on against the middle of a tree or a boulder through to the wall, without a stop on the way', () => {
     for (const what of ['pine', 'boulder'] as const) {
       const { sim, p, wall, tile } = behind(what);
       let idle = 0;
@@ -1210,5 +1212,85 @@ describe('the button for somebody who runs to a damaged wall', () => {
     expect(t).toBeGreaterThan(0);
     expect(t).toBeLessThan(1.5);
     expect(sim.state.nodes.test?.[tile]).toBeUndefined();
+  });
+
+  /** The test map with all that grows on it, a damaged wall, and somebody with a bag full of wood who looks at it while raiders are on their way back. */
+  function amongTrees(wx: number, wy: number, x: number, y: number) {
+    const sim = newGame({ seed: 1, peaceful: true });
+    night(sim);
+    const wall = tryRaise(sim, 'wall', wx, wy);
+    if (!wall) return null;
+    wall.hp = 20;
+    const m = middleOf(wall);
+    standAt(sim, x, y, Math.atan2(m.y - y, m.x - x));
+    sim.state.player.pack = [{ item: 'wood', n: 20 }, { item: 'stoneAxe', n: 1 }, { item: 'stonePick', n: 1 }];
+    Object.assign(sim.state.attention, { turned: turnOf(sim), raid: { since: 0, at: 1e9, from: 0, group: 0, over: false, left: ['breaker'] } });
+    return { sim, wall };
+  }
+  /** Pushes on toward the wall until it is mended. `each` is called whenever the hands are free. */
+  function pushOn({ sim, wall }: { sim: Sim; wall: Structure }, action: boolean, each: (moved: number) => void = () => {}, seconds = 9): number {
+    const p = sim.state.player;
+    const m = middleOf(wall);
+    return until(sim, seconds, () => {
+      if (!p.act) each(Math.hypot(p.x - p.prevX, p.y - p.prevY));
+      return wall.hp > 20;
+    }, () => {
+      const d = Math.hypot(m.x - p.x, m.y - p.y);
+      return { move: gapTo(wall, p) > 0.5 ? { x: (m.x - p.x) / d, y: (m.y - p.y) / d } : { x: 0, y: 0 }, action };
+    });
+  }
+
+  it('offers one of the two trunks that they are wedged between with the wall just out of reach, also before the thumb is down', () => {
+    const { sim, wall } = amongTrees(21, 29, 19.7, 28.54)!;
+    const p = sim.state.player;
+    expect(pushOn({ sim, wall }, false, undefined, 3)).toBe(-1);
+    expect(Math.hypot(p.x - p.prevX, p.y - p.prevY)).toBe(0);
+    expect(gapTo(wall, p)).toBeGreaterThan(1.15);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'chop' });
+    // Nor is it empty for whoever lets go of the stick to press.
+    run(sim, 0.5);
+    expect(pickTarget(sim)).not.toBeNull();
+    expect(pushOn({ sim, wall }, true)).toBeGreaterThan(0);
+  });
+
+  it('is never empty for whoever is held up on the way, from 500 places beside a trunk or a boulder, and is for no tree where the wall can be reached', () => {
+    const { area } = newGame({ seed: 1, peaceful: true });
+    const empty = newGame({ seed: 1, peaceful: true });
+    const solid = area.nodes.filter((n) => NODES[n.kind].radius > 0);
+    const rng = Rng.seeded(1);
+    let offered = 0;
+    let starts = 0;
+    while (starts < 500) {
+      // The wall is somewhere behind it.
+      const n = rng.pick(solid);
+      const a = rng.range(-Math.PI, Math.PI);
+      const off = NODES[n.kind].radius + PLAYER.radius + rng.range(0.02, 0.5);
+      const [x, y] = [n.x - Math.cos(a) * off, n.y - Math.sin(a) * off];
+      const [b, far] = [a + rng.range(-0.8, 0.8), rng.range(0.6, 1.6)];
+      const [wx, wy] = [Math.floor(n.x + Math.cos(b) * far), Math.floor(n.y + Math.sin(b) * far)];
+      const h = heightAt(area, Math.floor(x), Math.floor(y));
+      if (Math.abs(heightAt(area, wx, wy) - h) > 1 || !canStand(empty, area, x, y, PLAYER.radius, h, 'player') || obstacleDepth(empty, area, x, y, PLAYER.radius) > 0) continue;
+      const start = amongTrees(wx, wy, x, y);
+      if (!start) continue;
+      starts++;
+      const { sim, wall } = start;
+      const where = `from ${x.toFixed(2)}, ${y.toFixed(2)} to the wall at ${wx}, ${wy}`;
+      let idle = 0;
+      const look = (moved: number) => {
+        const target = pickTarget(sim);
+        idle = moved < 0.01 && !target ? idle + 1 : 0;
+        expect(idle, where).toBeLessThan(5);
+        if (!target || !('node' in target)) return;
+        offered++;
+        // Were the wall in reach, it would be offered if only the tree were gone.
+        sim.nodeChange('test', target.node).back = 1e9;
+        expect(pickTarget(sim)?.verb, where).not.toBe('repair');
+        delete sim.state.nodes.test![target.node];
+      };
+      pushOn(start, false, look, 1.5);
+      expect(pushOn(start, true, look), where).toBeGreaterThan(-1);
+      expect(wall.hp).toBeGreaterThan(20);
+    }
+    expect(offered).toBeGreaterThan(50);
   });
 });
