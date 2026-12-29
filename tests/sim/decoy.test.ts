@@ -155,14 +155,19 @@ describe('those who can see', () => {
     expect(k.hp).toBe(KEPT.watcher.hp);
   });
 
-  it('do not fall for it twice', () => {
+  it('do not fall for it twice: they have seen what it is, which is said once', () => {
     const sim = field(Math.PI / 2);
-    const k = near(sim, 'watcher', 9, -0.4, { wise: true });
+    const k = near(sim, 'watcher', 9, -0.4, { until: 999 });
     throwDecoy(sim);
-    const events = log(sim, 6);
-    expect(of(events, 'keptLured')).toBe(0);
-    // And that is said once.
-    expect(of(events, 'unmoved')).toBe(1);
+    const events = log(sim, 14);
+    expect(of(events, 'keptLured')).toBe(1);
+    expect(of(events, 'unmoved')).toBe(0);
+    expect([sim.state.decoys.length, k.mode]).toEqual([0, 'watch']);
+    // It has seen what that is.
+    throwDecoy(sim);
+    const later = log(sim, 6);
+    expect(of(later, 'keptLured')).toBe(0);
+    expect(of(later, 'unmoved')).toBe(1);
     expect(k.mode).toBe('watch');
   });
 

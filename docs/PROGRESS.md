@@ -73,7 +73,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
-**In the simulation and tested, but not there yet for a player:** the decoy is for #28; its number is in `src/data/attention.ts`. On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
+- Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
+  blows; the waterskin, with which a drink gives 1.4 times as much; and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
+
+On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
@@ -126,7 +129,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
   The careless one is charged about once in two days, and more than half of the charges hit it. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
-- It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
+- It does not hunt. It takes the meat and the hide of what stands in its way, and sews a waterskin, a vest, a satchel and a coat out of that, in this order, once it has enough (#28). BOTGEAR That it does not go looking for deer belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
   added.
 - By the second evening tools and supplies take 11 of the 14 places in its bag, which leaves little room for the parts of a bow. In that trial one of two bots
@@ -139,7 +142,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
-3. **Milestone 4 (Island):** what gear and the remaining items do (#28). Then its playtest (#47).
+3. **Milestone 4 (Island):** its playtest (#47), once #28 is merged.
 4. After that the legacy (#29, milestone 5), the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
@@ -160,6 +163,12 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The decoy: did you find out how to put it on the quick button, and that it matters whether you stand or walk when you throw it? Did it ever help you, and did you see why? Did you try it in a cave?
+- "They go and look" and "They are not fooled": did these words come at the right moment, or were they in the way? Is it clear that each of them falls for it only once?
+- Is a decoy worth two scrap and a rope to you, or do they lie in the bag? Is twenty seconds long enough to do something with it?
+- What you wear shows on the figure. Can you tell the pieces apart on your phone, and do you still find yourself at once? Is it too much with everything on?
+- Coat, vest, satchel and waterskin: which did you make first, and did you notice what it did? Is hide hard to come by?
+- The bow: was the number of arrows on the button enough, or did you run out by surprise? Did you go and pick them up again?
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?

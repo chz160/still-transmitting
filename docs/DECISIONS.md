@@ -110,7 +110,6 @@ Small choices made without asking. Newest last.
 - **What the player puts down stays down** until they have stepped away from it, or press the button. Otherwise it would jump back into the bag.
 - **With a satchel gone, whole stacks fall out** until the rest fits, key gear last. Nothing is lost.
 - **At night a bow only takes aim at what can be seen**, by its own light, a fire or the player's. The health bar of a Kept that was hit goes out in the dark too.
-- **A decoy cannot be used until #28**, which makes the Kept go and look. Using it now would only waste it.
 - **Eating from the bag closes it.** Eating takes a moment of play in which one can be hit, so it cannot happen while the game is paused. For a second
   helping there is the quick button. Everything else in the bag happens at once and leaves it open.
 - **Drop puts down the whole stack**, because only that makes room. Key gear has no Drop button: what lies forgotten somewhere could make the game
@@ -516,6 +515,21 @@ Small choices made without asking. Newest last.
 - **On phones up to 620 px wide the weather sign takes the place of the day (#37).** Beside a notch there is no room for both and a message. The pause page says which day it is, and the bar still shows the hour.
   If messages would reach the quick button, the oldest goes early. The layout is checked in a wide font too, because every phone brings its own.
 - **The name of a place waits while a piece is being placed (#37).** On low phones the words about the piece and its buttons need that room, and whoever builds knows where they are.
+
+## Gear (#28)
+
+- **One press, two throws.** Whoever stands throws the decoy where they face, whoever walks drops it at their feet. A second button or a drag to aim would take a thumb that is busy, and each of the two is right for its moment: to draw somebody away, or to leave something behind.
+- **The decoy is never on the quick button by itself.** It would take the place of the bandage in just the moment when that is needed. The player puts it there in the bag, or throws it from the page.
+- **Each of the Kept falls for a decoy once, and nobody on a raid does.** They were surveyors and engineers. Otherwise five tins, which cost ten scrap, would hold off every night. The Hollow fall for it every time, because sound is all that they have; three blows break it, so that it buys about ten seconds.
+- **"They go and look" and "They are not fooled"** are said when it matters, because the first throw has to teach what the thing does. The second is only said if somebody in plain view heard it.
+- **A decoy leaves one scrap and cannot be picked up again.** Two scrap and a rope for twenty seconds is a price. A tin that comes back would be thrown without a thought.
+- **It takes 6 a minute off attention only above ground.** Under the ground nobody at the base can hear it.
+- **The padded vest takes a quarter off blows and charges.** With a third a Breaker would hit no harder than a Hollow; with less than a fifth nobody would notice. It does nothing against cold, thirst, bad water or spores.
+- **The waterskin makes a drink give 1.4 times as much.** The alternatives were more places for water, which the satchel is for, or slower thirst, which nobody sees. The bag page shows the larger number before the drink.
+- **"Settles the nerves" is gone.** There are no nerves in this game. Tea now gives all stamina back at once, which one feels at the first run, and its text says that. Stew, bandage and poultice say what they do, and the dried meat that it makes thirsty.
+- **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
+- **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
+- **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own. With all of it on there is more orange to see than without.
 
 ## Addresses
 
