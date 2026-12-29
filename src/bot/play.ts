@@ -37,6 +37,10 @@ export interface Result {
   /** Times that it was taken alive, and that it got out with its pack. */
   captured: number;
   escaped: number;
+  /** Times that it walked into a cave and out again, what it found to look at, and what is kept in caves and it has now. */
+  visits: number;
+  clues: number;
+  gear: ItemId[];
   /** Days lived, with a decimal. */
   days: number;
   cause: Cause | null;
@@ -114,7 +118,7 @@ class Stood extends Wrong {}
 
 /** Books with nothing in them yet. */
 export const blank = (seed: number, style: StyleId): Result => ({
-  seed, style, survived: false, captured: 0, escaped: 0, days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  seed, style, survived: false, captured: 0, escaped: 0, visits: 0, clues: 0, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
 
@@ -134,7 +138,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       each?.(sim, input);
       const { layer } = bot.doing;
       out.busy[layer] = (out.busy[layer] ?? 0) + 1 / TICK_RATE;
-      const was = { hp: sim.state.player.hp, tick: sim.state.tick };
+      const was = { hp: sim.state.player.hp, tick: sim.state.tick, held: sim.state.player.held };
       sim.step(input);
       const { player: p, tick } = sim.state;
 
@@ -157,7 +161,10 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
           out.cause = e.cause;
           log?.(`taken alive (${e.cause})`);
         } else if (e.type === 'entered') {
-          if (!sim.area.cave && !e.left) out.escaped++;
+          if (!sim.area.cave) {
+            if (!was.held) out.visits++;
+            else if (!e.left) out.escaped++;
+          }
           log?.(`went ${sim.area.cave ? 'into' : 'out of'} the cave`);
         } else if (e.type === 'keptSpot' || e.type === 'keptWindup') {
           if (tick - war > PEACE * TICK_RATE) out.fights++;
@@ -204,6 +211,8 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
     if (!(e instanceof Wrong)) log?.(e instanceof Error ? (e.stack ?? e.message) : String(e));
   }
   const { player: p } = sim.state;
+  out.clues = sim.state.known.clues.length;
+  out.gear = p.pack.map((s) => s.item).filter((id) => ITEMS[id].required);
   out.days = sim.seconds / TIME.day;
   out.cause = p.cause ?? out.cause;
   out.survived = !p.defeated && !p.captured && !out.broken;

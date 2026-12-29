@@ -6,6 +6,7 @@ const WOOD = 0x8a6a45;
 const STONE = 0x9b9d95;
 const STEEL = 0xb9c4c9;
 const CORD = 0xcbb98c;
+const IRON = 0x4a4f55;
 
 /** Models point up from the grip at the origin. */
 function make(item: ItemId): [Vox, number] | null {
@@ -46,8 +47,29 @@ export function toolGeometry(item: ItemId): BufferGeometry | null {
   return g;
 }
 
+/** Hangs from its ring at the origin, as it is carried. */
+const lantern = () => new Vox(7, 11, 7).box(3, 9, 3, 1, 2, 1, IRON).box(1, 8, 1, 5, 1, 5, IRON).box(2, 3, 2, 3, 5, 3, 0xffe0a0, true)
+  .box(1, 3, 1, 1, 5, 1, IRON).box(5, 3, 1, 1, 5, 1, IRON).box(1, 3, 5, 1, 5, 1, IRON).box(5, 3, 5, 1, 5, 1, IRON).box(1, 1, 1, 5, 2, 5, shade(IRON, 0.15)).box(0, 0, 0, 7, 1, 7, IRON);
+let carried: BufferGeometry | null = null;
+export const lanternGeometry = (): BufferGeometry => (carried ??= toGeometry(meshVox(emptyMesh(), lantern(), { size: 0.045, origin: [3.5, 11, 3.5] })));
+
+/** What is found only once has to be known for what it is while it lies there: larger than life, and not in a bundle. */
+const FINDS: Partial<Record<ItemId, () => [Vox, number]>> = {
+  machete: () => [new Vox(22, 2, 7).box(0, 0, 3, 5, 2, 1, 0x2d3034).box(5, 0, 2, 1, 2, 3, 0x2d3034).box(6, 0, 3, 14, 1, 2, STEEL).box(9, 0, 5, 9, 1, 1, shade(STEEL, 0.15)).box(6, 1, 3, 13, 1, 1, shade(STEEL, 0.3)), 0.055],
+  lantern: () => [lantern(), 0.065],
+};
+const found = new Map<ItemId, BufferGeometry>();
+
 /** Small models for loose items on the ground. */
 export function dropGeometry(item: ItemId): BufferGeometry {
+  const find = FINDS[item];
+  if (find) {
+    if (!found.has(item)) {
+      const [v, size] = find();
+      found.set(item, toGeometry(meshVox(emptyMesh(), v, { size, origin: [v.w / 2, 0, v.d / 2] })));
+    }
+    return found.get(item)!;
+  }
   let g = cache.get(item);
   if (g) return g;
   const v = new Vox(9, 6, 9);

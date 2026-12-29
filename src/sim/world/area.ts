@@ -2,6 +2,8 @@ import { NODES, type NodeKind } from '../../data/nodes.ts';
 import { KEPT } from '../../data/enemies.ts';
 import type { Region } from '../../data/needs.ts';
 import type { CaveId, PlaceId } from '../../data/places.ts';
+import type { ClueId } from '../../data/clues.ts';
+import type { ItemId } from '../../data/items.ts';
 import { REGION_IDS } from '../../data/regions.ts';
 import { PLAYER } from '../../data/tuning.ts';
 import type { Lamp } from '../systems/light.ts';
@@ -57,10 +59,18 @@ export interface Cave {
   id: CaveId;
   /** Lights that belong to the place. Nobody can put them out, and the Kept do not mind them. */
   lamps: Lamp[];
+  /** For each tile the rooms that it is part of, one bit for each by the digit of the room. More than one in a doorway, none in the rock. */
+  rooms: Uint16Array;
   /** Where a captive wakes, where what they carried is thrown, and where the guards stand, if there are cells. */
   wake: { x: number; y: number } | null;
   heap: { x: number; y: number } | null;
   guards: { x: number; y: number }[];
+  /** Where others of the Hollow are, who have nothing to do with captives. */
+  hollows: { x: number; y: number }[];
+  /** What lies there from the beginning. */
+  gear: { item: ItemId; x: number; y: number }[];
+  /** What there is to be looked at and remembered. */
+  clues: { id: ClueId; x: number; y: number }[];
   /** Tiles of doors. */
   doors: number[];
 }

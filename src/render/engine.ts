@@ -4,10 +4,11 @@ import {
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
-import { GUTTER, LIGHTS } from '../data/light.ts';
+import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
@@ -24,8 +25,9 @@ import { blankEnvironment, environmentAt, SteadySun, underGround } from './envir
 import { FittingsView } from './fittings.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
+import { GlintView } from './glint.ts';
 import { LandmarksView } from './landmarks.ts';
-import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
+import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
 import { splinters } from './models/structures.ts';
 import { dropGeometry } from './models/tools.ts';
@@ -124,6 +126,7 @@ export class Engine {
   private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
   private arrows = new Map<number, Mesh>();
+  private glints = new GlintView();
   private actors = new Group();
   private marker = new TargetMarker();
   private ghost = new GhostView();
@@ -141,6 +144,7 @@ export class Engine {
   private middle = new Vector3();
   private lamps: Lamp[] = [];
   private maps = new LampMaps();
+  private rooms = new RoomMap();
   private steady = new SteadySun();
   private air = new RegionAir();
   private weather = new WeatherView();
@@ -155,7 +159,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.weather.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -259,8 +263,9 @@ export class Engine {
     this.terrain.clear();
     this.structures.reset();
     this.particles.clear();
-    this.bump.x = this.bump.y = 0;
+    this.bump.x = this.bump.y = this.shake = 0;
     this.own.radius = 0;
+    this.rooms.reset();
     this.steady.reset();
     this.air.reset();
     this.weather.reset();
@@ -466,7 +471,7 @@ export class Engine {
   private glimpse(id: number): void {
     const sim = this.sim!;
     const k = sim.state.kept.find((o) => o.id === id);
-    if (k && this.bearing(k.x, k.y).dist < Math.min(GLIMPSE.within, sim.clearFor) && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
+    if (k && this.bearing(k.x, k.y).dist < Math.min(GLIMPSE.within, sim.clearFor) && isOpen(sim, k.x, k.y) && !inSight(sim, k.x, k.y) && inTheOpen(sim, k)) this.kept.get(id)?.loom();
   }
 
   /** Birds leave a tree. Two or three are enough to be seen as birds. */
@@ -527,6 +532,7 @@ export class Engine {
     this.camera.position.set(fx + Math.sin(this.yaw) * flat, this.focus.y + Math.sin(ELEVATION) * DISTANCE, fz + Math.cos(this.yaw) * flat);
     this.camera.lookAt(fx, this.focus.y, fz);
     this.camera.updateMatrixWorld();
+    this.glints.update(sim, this.time, this.camera.quaternion);
 
     const changed = this.terrain.update(a, p.x, p.y, q.view);
     if (changed || this.dirty || sim.state.tick > this.refillAt) {
@@ -541,7 +547,7 @@ export class Engine {
     this.view.yaw = this.yaw;
     this.view.halfW = this.camera.right / this.camera.zoom;
     this.view.halfH = this.camera.top / this.camera.zoom;
-    if (a.cave) underGround(this.env);
+    if (a.cave) underGround(a.cave.id, this.env);
     else environmentAt(dayTime(sim), this.env);
     this.steady.hold(this.env, dayTime(sim), at.x, at.z);
     if (!a.cave) this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
@@ -566,7 +572,7 @@ export class Engine {
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
     // Ground arrives one piece a frame, so a paused game goes on drawing until it is all there.
-    this.stale = this.terrain.waiting;
+    this.stale = this.terrain.waiting || this.rooms.opening;
     const info = this.renderer.info;
     this.stats.calls = info.render.calls;
     this.stats.triangles = info.render.triangles;
@@ -588,7 +594,7 @@ export class Engine {
     this.scene.traverse((o) => {
       if (o instanceof SkinnedMesh && o.skeleton.boneTexture) bytes += dataBytes(o.skeleton.boneTexture);
     });
-    bytes += dataBytes(uniforms.uLampGlow.value) + dataBytes(uniforms.uLampFrom.value);
+    bytes += dataBytes(uniforms.uLampGlow.value) + dataBytes(uniforms.uLampFrom.value) + dataBytes(uniforms.uRooms.value);
     this.stats.textureBytes = bytes;
   }
 
@@ -640,8 +646,10 @@ export class Engine {
 
     // The sim's own distance, except in the moment after a torch is lit or lost.
     uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
-    // Outside a little of everything comes through. In a cave that would be a map of the pools behind the next wall.
-    uniforms.uVeil.value = sim.area.cave ? 1 : 1 - 0.1 * dark - dark * (1 - dark);
+    // A little of everything comes through, but in a cave only of the rooms that somebody has been in.
+    const { cave } = sim.area;
+    this.rooms.update(sim.area, (cave && sim.state.caves[cave.id]?.rooms) ?? 0, dt);
+    uniforms.uVeil.value = cave ? 1 - CAVE_DIM : 1 - 0.1 * dark - dark * (1 - dark);
     uniforms.uOwn.value.set(at.x, at.y + def.height, at.z, this.own.radius);
     uniforms.uOwnColor.value.copy(this.own.color);
     const standing = lightsAround(sim, this.lamps);
@@ -764,7 +772,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = t.verb === 'recover' ? this.fittings.modelOf(t.lost.id) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = t.verb === 'recover' ? this.fittings.modelOf(t.lost.id) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 

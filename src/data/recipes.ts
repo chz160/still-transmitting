@@ -60,8 +60,6 @@ export const STATION_REACH = 3;
  * caves, adds it to `given` in tests/sim/crafting.test.ts as well.
  */
 export const AWAITED: Partial<Record<ItemId, { from: string; issue: number }>> = {
-  machete: { from: 'the Tidewell', issue: 24 },
-  lantern: { from: 'the Tidewell', issue: 24 },
   steelPick: { from: 'the Rootcellar', issue: 25 },
   filterMask: { from: 'the Sump', issue: 25 },
   modulator: { from: 'the Sump', issue: 25 },

@@ -38,6 +38,8 @@ export interface View {
   drops: Readonly<Drop>[];
   /** Packs that were lost and lie in sight, the nearest first. */
   packs: Readonly<LostPack>[];
+  /** What stands in sight in a cave to be looked at, and has not been yet. */
+  clues: Point[];
 }
 
 /** A Kept in plain view: where it is and what it can be seen to do. Not what it is about to do. */
@@ -124,6 +126,7 @@ export class Senses {
       heard: this.heard,
       drops: state.drops.filter((d) => d.area === p.area && visible(sim, d.x, d.y)),
       packs: state.packs.filter((k) => k.area === p.area && visible(sim, k.x, k.y)).sort((a, b) => away(a) - away(b)),
+      clues: (sim.area.cave?.clues ?? []).filter((c) => !state.known.clues.includes(c.id) && visible(sim, c.x, c.y)),
     };
   }
 }

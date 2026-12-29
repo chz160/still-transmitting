@@ -48,8 +48,8 @@ export function campSite(m: Mind): Point | null {
   return null;
 }
 
-/** A place from which something new will be seen. Near ones first, but not always the nearest, and rather near home. */
-export function frontier(m: Mind): Point | null {
+/** A place from which something new will be seen. Near ones first, but not always the nearest, and rather near home. `far` says how many more steps it would go for one that is somewhere else. */
+export function frontier(m: Mind, far: (x: number, y: number) => number = () => 0): Point | null {
   const { memory, view: { me } } = m;
   const { w, h } = memory.area;
   const flood = memory.flood(me, 220);
@@ -66,7 +66,7 @@ export function frontier(m: Mind): Point | null {
     // Behind a beach there is only the sea. One sees it from the shape of the shore.
     let sea = 0;
     for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]] as const) if (memory.isWater(Math.min(h - 1, Math.max(0, y + dy)) * w + Math.min(w - 1, Math.max(0, x + dx))) && memory.known[(y + dy) * w + x + dx]) sea++;
-    const cost = flood.dist[tile]! + 0.4 * Math.hypot(x - home.x, y - home.y) + sea * 15 - news * 2 + m.rng.range(0, 12);
+    const cost = flood.dist[tile]! + 0.4 * Math.hypot(x - home.x, y - home.y) + sea * 15 - news * 2 + far(x, y) + m.rng.range(0, 12);
     if (cost >= least) continue;
     least = cost;
     best = { x: x + 0.5, y: y + 0.5 };

@@ -16,6 +16,7 @@ import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
 import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
 import { takeBack } from './capture.ts';
+import { lookAt } from './caves.ts';
 import { cookFirst } from './crafting.ts';
 import { collect, spill } from './drops.ts';
 import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
@@ -257,6 +258,11 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'hang':
     case 'take':
       p.act = { kind: 'work', t: 0, dur: BUILD.time, done: false, verb: t.verb, piece: t.piece.id };
+      break;
+    case 'look':
+      // Once for each press.
+      p.pressed = { verb: 'looked', id: t.index };
+      lookAt(sim, t.index);
       break;
     case 'enter':
       goThrough(sim, t.place);

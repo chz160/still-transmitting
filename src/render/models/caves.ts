@@ -1,4 +1,5 @@
 import type { BufferGeometry } from 'three';
+import type { ClueDef } from '../../data/clues.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
 
@@ -57,6 +58,33 @@ export function lostPackGeometry(): BufferGeometry {
   v.box(11, 0, 6, 3, 1, 4, 0x5c7f8c).box(0, 0, 7, 2, 1, 3, 0x9a7446).box(0, 0, 1, 4, 1, 1, PLANK).box(11, 1, 7, 1, 1, 2, 0x6d929f);
   return make(v, 0.085);
 }
+
+/** What there is to be looked at. Each has something pale on it that shines a little, so that it is found by eyes that look for it and not by luck. */
+export const CLUE_MODELS: Record<ClueDef['look'], () => BufferGeometry> = {
+  /** A slab with rows of strokes in chalk. */
+  marks: () => {
+    const v = new Vox(16, 13, 6);
+    for (let x = 0; x < 16; x++) v.box(x, 0, 1, 1, 11 + Math.round(hash2(x >> 2, 3) * 2), 3, shade(0x5d6866, (hash2(x >> 1, 4) - 0.5) * 0.16));
+    v.box(0, 0, 0, 16, 1, 6, 0x4b5553);
+    for (const z of [1, 3]) for (const y of [3, 6, 9]) for (let x = 2; x < 14; x++) if (x % 5 !== 4 && hash2(x, y) < 0.85) v.box(x, y, z, 1, 2, 1, 0x9fb0a6, true);
+    return make(v, SMALL);
+  },
+  /** A table made of a crate, with a sheet nailed to it. */
+  chart: () => {
+    const v = new Vox(15, 9, 11);
+    v.box(1, 0, 1, 13, 6, 9, PLANK).box(0, 6, 0, 15, 1, 11, shade(PLANK, 0.12)).box(1, 2, 0, 13, 1, 11, shade(PLANK, -0.2));
+    v.box(2, 7, 1, 9, 1, 9, 0xf0e6c8, true).box(11, 7, 2, 1, 1, 3, 0xf0e6c8, true).box(11, 7, 7, 1, 1, 2, 0xf0e6c8, true);
+    v.box(4, 7, 3, 3, 1, 4, 0x7fa06a).box(7, 7, 5, 2, 1, 2, 0x7fa06a).box(3, 8, 9, 2, 1, 1, IRON).box(12, 7, 9, 1, 2, 1, 0xd8693f);
+    return make(v, SMALL);
+  },
+  /** An open book on a sea chest. */
+  book: () => {
+    const v = new Vox(14, 9, 10);
+    v.box(1, 0, 1, 12, 6, 8, 0x5b4632).box(0, 0, 1, 1, 7, 8, IRON).box(13, 0, 1, 1, 7, 8, IRON).box(1, 6, 1, 12, 1, 8, 0x6b533b);
+    v.box(3, 7, 2, 8, 1, 6, 0x7c3a30).box(3, 8, 3, 4, 1, 5, 0xf3ead2, true).box(8, 8, 3, 3, 1, 5, 0xe4d9ba, true).box(4, 8, 4, 2, 1, 1, 0x8a8068).box(4, 8, 6, 2, 1, 1, 0x8a8068);
+    return make(v, SMALL);
+  },
+};
 
 /**
  * The opening to the outside: a rough arch of pale light, no higher than the rock around it, and the light that it throws on the floor. That can be seen
