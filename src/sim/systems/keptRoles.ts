@@ -129,7 +129,9 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
     k.quiet += DT;
     if (k.t > k.until && !k.route.length) {
       const ang = sim.rng.range(-Math.PI, Math.PI);
-      const to = { x: k.x + Math.cos(ang) * HOLLOW.wander, y: k.y + Math.sin(ang) * HOLLOW.wander };
+      // A guard goes back to where it stands guard, so the way past it is where it was.
+      const [mid, far] = k.post ? [k.post, HOLLOW.guards] : [k, HOLLOW.wander];
+      const to = { x: mid.x + Math.cos(ang) * far, y: mid.y + Math.sin(ang) * far };
       enter(k, 'listen', sim.rng.range(HOLLOW.wanderAfter[0], HOLLOW.wanderAfter[1]));
       const out = wayOut(sim, getArea(k.area), k);
       setOut(sim, k, sim.paths.find(getArea(k.area), out.at(-1)!, to, { limit: AI.ringSearch }) ?? [], out);

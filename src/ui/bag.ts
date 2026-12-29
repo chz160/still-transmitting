@@ -8,9 +8,12 @@ import { make } from './hud.ts';
 import { icon, itemIcon, type IconName } from './icons.ts';
 import type { Shell, Tab } from './menu.ts';
 import { justCarry, useVerb } from './recipes.ts';
+import { Roll } from './roll.ts';
 
-/** Tiles in a row. Four rows hold a bag with a satchel, so nothing here ever scrolls. */
-const ACROSS = 5;
+/** Tells the style how many rows so many places take. It chooses how many are beside each other: five, or on a small phone as many as are large enough for a thumb. */
+export function setRows(tiles: HTMLElement, places: number): void {
+  for (const across of [3, 4, 5]) tiles.style.setProperty(`--rows-${across}`, `${Math.ceil(places / across)}`);
+}
 
 type Gauge = 'health' | 'thirst' | 'warmth' | 'hunger';
 const GAUGES: Record<Gauge, { icon: IconName; name: string }> = {
@@ -33,11 +36,17 @@ export class ItemsTab implements Tab {
   readonly id = 'bag';
   readonly label = 'Bag';
   readonly icon = 'bag';
-  readonly list = make('<div class="tiles"></div>');
+  private roll = new Roll('places');
+  readonly list = this.roll.root;
+  private tiles = make('<div class="tiles"></div>');
   readonly panel = make('<div class="about"></div>');
   private chosen: Stack | null = null;
+  /** What the panel is about. */
+  private told: Stack | null = null;
 
-  constructor(private shell: Shell) {}
+  constructor(private shell: Shell) {
+    this.roll.scroller.append(this.tiles);
+  }
 
   caption(): string {
     const p = this.shell.sim.state.player;
@@ -47,8 +56,10 @@ export class ItemsTab implements Tab {
 
   /** With nothing chosen. What was chosen last time is hardly what the player comes for, and a tap on it would only let go of it. */
   open(): void {
-    this.chosen = null;
+    this.chosen = this.told = null;
+    this.panel.replaceChildren();
     this.update();
+    this.roll.scroller.scrollTop = 0;
   }
 
   release(): void {}
@@ -60,9 +71,14 @@ export class ItemsTab implements Tab {
     // Gone from its place: more of the same is the next best thing.
     if (this.chosen && !p.pack.includes(this.chosen)) this.chosen = p.pack.findLast((s) => s.item === this.chosen!.item) ?? null;
     const size = Math.max(packSize(p), p.pack.length);
-    this.list.style.setProperty('--rows', `${Math.ceil(size / ACROSS)}`);
-    this.list.innerHTML = p.pack.map((s, i) => this.tile(p, s, i)).join('') + '<i class="tile"></i>'.repeat(size - p.pack.length);
+    setRows(this.tiles, size);
+    this.tiles.innerHTML = p.pack.map((s, i) => this.tile(p, s, i)).join('') + '<i class="tile"></i>'.repeat(size - p.pack.length);
+    this.roll.mark();
+    // Pressing one of the buttons changes a few words. The player goes on reading where they were.
+    const from = this.told === this.chosen ? this.panel.querySelector('.scroll')?.scrollTop : 0;
+    this.told = this.chosen;
     this.panel.innerHTML = this.chosen ? this.about(p, this.chosen) : this.condition(p);
+    if (from) this.panel.querySelector('.scroll')!.scrollTop = from;
   }
 
   private tile(p: Player, s: Stack, i: number): string {
@@ -82,7 +98,7 @@ export class ItemsTab implements Tab {
       const v = level(p, g);
       return `<div class="gauge" data-gauge="${g}"${v < NEEDS.weakBelow ? ' data-low' : ''}>${icon(GAUGES[g].icon)}<span>${GAUGES[g].name}</span><b>${Math.ceil(v)}</b><i style="--left:${(v / FULL[g]).toFixed(3)}"></i></div>`;
     });
-    return `<h2>You</h2>${rows.join('')}<p>${p.pack.length ? 'Tap something to see what you can do with it.' : 'Your bag is empty. Look for driftwood, stones and reeds.'}</p>`;
+    return `<div class="scroll"><h2>You</h2>${rows.join('')}<p>${p.pack.length ? 'Tap something to see what you can do with it.' : 'Your bag is empty. Look for driftwood, stones and reeds.'}</p></div>`;
   }
 
   private about(p: Player, s: Stack): string {
@@ -95,7 +111,7 @@ export class ItemsTab implements Tab {
     // Key gear that is left lying somewhere could be forgotten, and the game cannot be finished without it.
     if (!def.required) small.push(`<button class="go quiet" data-do="drop" aria-label="Drop ${s.n > 1 ? `all ${s.n}` : 'it'}">Drop${s.n > 1 ? ` ${s.n}` : ''}</button>`);
     if (small.length) buttons.push(`<div class="pair">${small.join('')}</div>`);
-    return `${heading(s.item, '')}<p>${def.about}</p>${this.facts(p, s)}<div class="acts">${buttons.join('')}</div>`;
+    return `<div class="scroll">${heading(s.item, '')}<p>${def.about}</p>${this.facts(p, s)}</div><div class="acts">${buttons.join('')}</div>`;
   }
 
   private facts(p: Player, s: Stack): string {

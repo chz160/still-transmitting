@@ -19,7 +19,8 @@ import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
-import { blankEnvironment, environmentAt, SteadySun } from './environment.ts';
+import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
+import { FittingsView } from './fittings.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, uniforms } from './lighting.ts';
@@ -111,6 +112,7 @@ export class Engine {
   private props = new PropsView(this.mat);
   readonly landmarks = new LandmarksView(this.mat);
   readonly structures = new StructuresView(this.mat);
+  readonly fittings = new FittingsView(this.mat);
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
@@ -148,7 +150,7 @@ export class Engine {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.traces.group, this.actors, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -322,7 +324,7 @@ export class Engine {
         }
         case 'nodeGone':
           if (NODES[e.kind].harvest === 'chop') this.props.fell(e.node, e.dx, e.dy);
-          else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : e.kind === 'crate' || e.kind === 'driftwood' ? [0xa98050, 0x7d5d37, 0xb5a68c] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
+          else this.particles.burst(e.x, y(e.x, e.y) + 0.3, e.y, { n: e.kind === 'boulder' ? 22 : 8, speed: 1.8, up: 2.6, colors: e.kind === 'boulder' || e.kind === 'stones' ? [0x9b9d95, 0x7b7d76] : e.kind === 'crate' || e.kind === 'driftwood' || e.kind === 'cellDoor' ? [0xa98050, 0x7d5d37, 0xb5a68c] : [0x5d8740, 0x7aa04c, 0xb5a68c] });
           if (NODES[e.kind].harvest !== 'chop') this.nudge(e.dx, e.dy, e.kind === 'boulder' ? 0.14 : 0.05);
           this.dirty = true;
           break;
@@ -413,6 +415,12 @@ export class Engine {
         case 'step':
           if (e.type === 'dodge' || e.loud >= 8) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: e.type === 'dodge' ? 7 : 2, speed: 0.9, up: 0.8, gravity: 3, life: 0.45, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
           break;
+        // Another map, or another place on it. Nothing of the old one may be left in the picture, and the camera must not fly there.
+        case 'captured':
+        case 'entered':
+          this.setSim(this.sim!);
+          break;
+        case 'packBack':
         case 'pickup':
           this.particles.burst(e.x, y(e.x, e.y) + 0.4, e.y, { n: 4, speed: 0.6, up: 2.2, gravity: 4, life: 0.4, size: 0.06, colors: [0xfff1c4, 0xf6d98a] });
           break;
@@ -526,9 +534,10 @@ export class Engine {
     this.view.yaw = this.yaw;
     this.view.halfW = this.camera.right / this.camera.zoom;
     this.view.halfH = this.camera.top / this.camera.zoom;
-    environmentAt(dayTime(sim), this.env);
+    if (a.cave) underGround(this.env);
+    else environmentAt(dayTime(sim), this.env);
     this.steady.hold(this.env, dayTime(sim), at.x, at.z);
-    this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
+    if (!a.cave) this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
     this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), sim.seconds);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
@@ -537,6 +546,7 @@ export class Engine {
     this.props.cull(this.view);
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
+    this.fittings.update(sim);
     this.traces.update(sim, this.view);
     this.particles.update(dt);
     this.placeMarker(target, dt);
@@ -621,7 +631,8 @@ export class Engine {
 
     // The sim's own distance, except in the moment after a torch is lit or lost.
     uniforms.uSight.value = sightRadius(sim) * (this.own.radius / def.radius) ** dark;
-    uniforms.uVeil.value = 1 - 0.1 * dark - dark * (1 - dark);
+    // Outside a little of everything comes through. In a cave that would be a map of the pools behind the next wall.
+    uniforms.uVeil.value = sim.area.cave ? 1 : 1 - 0.1 * dark - dark * (1 - dark);
     uniforms.uOwn.value.set(at.x, at.y + def.height, at.z, this.own.radius);
     uniforms.uOwnColor.value.copy(this.own.color);
     const standing = lightsAround(sim, this.lamps);
@@ -744,7 +755,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = t.verb === 'recover' ? this.fittings.modelOf(t.lost.id) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 

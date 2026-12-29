@@ -386,6 +386,18 @@ Small choices made without asking. Newest last.
 - **A limp is 65% of a Kept's speed for all that it does**, not only when it runs: one that is cornered fights with the same bad leg. The Breaker is slowest, at 2.2 m/s. Limping raiders do not make raids easier:
   whoever ran after them in 40 raids of three, five and seven each lost about as much health and won as often as before.
 - **A new mode of a Kept is no new shape of the save**, so `sweep` needs no version. A game that is saved in the middle of one goes on with it.
+- **On the smallest phones (up to 315 px high or 620 px wide) the tabs of the bag stand in a row at the top (#96).** Five buttons of 48 px do not fit below each other in 260 px, and beside a notch a rail leaves room for three places in a row. With
+  the row, five fit, and all 14 places can be seen at once even at 568x260. Everywhere else the rail stays where it was. A storage box has one or two buttons, so it keeps its rail.
+- **Places never get smaller than 48 px.** First fewer of them stand beside each other, and then they scroll. A thin bar beside them says so.
+- **In a panel that is too low the buttons stay and the words scroll.** What a thing does comes before what it is.
+- **A name on the map never stands on a mark, nor where it would seem to be the name of another region (#96).** Where one line does not fit beside its region it takes two, and if the names are in each other's way, all orders of placing them
+  are tried. On the smallest phones all five then fit in the fonts of most phones. In a wider font one may still be left out, because a wrong name is worse than none, and the panel says in which region each mark is. It is never the region where
+  the player stands.
+- **A side of a storage box that is under 270 px wide always has two lines to say something**, also while one is empty. Otherwise a longer message would push the places away from under the thumb.
+  For the same reason the count beside the heading has a fixed width: in some fonts "Storage box" fits in one line beside "Full", but not beside "15/16".
+  The news of a theft is longer than one line on most phones. It gets the lines that it needs, and they stay free until the page is closed, for the same reason. The places are a little smaller during that visit.
+- **In the widest test font (DejaVu Sans at 0.12em spacing) the line above a list may end in dots** where there is no room for it beside the panel. It is meant to be wider than the font of any phone, and the panel or the list says the same.
+- **Up to 620 px wide, messages in play are drawn closer together (#96).** Beside a notch there are only about 130 px for them, and "The rest is on the ground" would push away the message that says what did fit.
 - **A dodge without the stick looks for room (#94).** It goes straight away from the blow as before, but if a ledge, trunk or water stops it there, or another arm is up on that side, it turns aside in steps of 22.5 degrees, and no farther than it
   has to. In a dead end it goes past the enemy. Before, somebody who dodged again and again drove themselves into a corner, and there every third to half sweep hit. A dodge with the stick goes exactly where the stick says, also into a wall:
   whoever steers does not want to be corrected.
@@ -395,6 +407,26 @@ Small choices made without asking. Newest last.
 - **A raised arm goes before a charge when both come at once (#94).** The dodge first looks for a way out of the reach of every arm, then among those for one out of the line of the boar, then for room. An arm that is too far off changes nothing.
 - **What does not fit into the bag when something is taken down is said once**, together with what did: "The rest is on the ground". The message is silent like "Your bag is full": it warns of nothing, and the piece that comes apart, the snare that is emptied and what gets into the bag
   are heard in the same moment.
+- **Every first defeat ends in the cell, whatever the cause.** Whoever falls to thirst or a boar is found by them. One rule is easier to understand than five.
+- **Nothing is left where the survivor fell.** The whole pack is in the next room, in one heap that takes one press, also from the sea or a ledge where it could not be reached again.
+- **Needs are lifted to 60 and not to 50**, because wounds only begin to close above 50. Whoever wakes at 40 health should not have to stay there.
+- **The cell door gives way to bare hands as fast as to an axe,** and its noise does not reach the guards. A door that could wake them would punish the only thing that a captive can do.
+- **Guards go back to their posts.** Elsewhere a Hollow stays where its hunt ended. Here that could be in the narrow way out.
+- **Only one page explains the escape,** the one between the fall and the cell: that they are blind, how to walk quietly, and that the next defeat is the last. After that the button says what it does.
+- **The way out is lit from outside,** and the light also lies on the floor, because from two of the four sides the camera looks at the back of the wall that the opening is in.
+- **A pack that was left behind keeps the Tidewell open** until it has been fetched. Otherwise the tide keeps it shut until #24.
+- **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
+- **A raid ends when it takes the player,** and attention is 30 afterwards. They came for the survivor and have one. If it went on without them, the base would lose five or so pieces that nobody could defend; if it left without a trace, falling
+  would be the best way to save a base. So the base gets what a night leaves that the player slept through or spent elsewhere: tracks, flags, at most two blows and perhaps a robbed box, on top of what the raid had done already. It is the same code (`unseen.ts`).
+- **The half day counts as time far from the base for attention** (−28), without the 8 points off for sleep: nobody has rested. With the raid's own 30 that means about two calm nights after a defeat.
+- **Nothing that happens in a cave raises attention on the island.** Rock is above it, the Hollows in there belong to no group outside, and the only door is one that a captive has to break. #24 can change that for a cave
+  with another way in, in `stepAttention`.
+- **A raid that finds nobody costs nobody anything:** it is over for the night, attention stays as it is, and the base has the signs of an unseen night. A cave is a way out of a raid, but not a way to be rid of it, and it does not save the base from those signs.
+- **A quiet minute after coming out of a cave** (`QUIET_OUT`): 60 s in which nobody new comes, day or night. In one game that was tried, one of the Kept stood there 13 s after the first step out, at night, with the next defeat
+  the last. Whoever is due comes at the end of the minute and is not cancelled, so a cave gives time and not a free night. A new game has a quiet time for the same reason. It holds for every way out, because one rule is easier to keep than two.
+- **The page "Taken alive" comes back** if the game was closed on it (`Player.waking`), until the player has pressed "Get up". Nothing else says how to walk quietly, or that the next defeat is the last.
+- **Old games in which the first survivor was already beaten** wake in the cell when they are opened, because nobody had been taken yet (version 7 of the save).
+- **For the bot, a capture still counts as not having lived,** so the check of 18 in 20 is as strict as before. The table shows how often it was taken and got out.
 
 ## Addresses
 

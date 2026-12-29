@@ -183,6 +183,10 @@ export class PlayerView extends ActorView {
           item = bestTool(p, act.kind).item;
           o.swingKind = 'chop';
           break;
+        case 'force':
+          item = null;
+          o.swingKind = 'chop';
+          break;
         case 'use':
           item = null;
           o.swingKind = 'eat';

@@ -26,12 +26,13 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. The pause page has three volumes.
   **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
-  Sounds for rain, fog and caves are there, but not heard in the game until #27 and #24.
+  Under the ground there is only the rock, with drops, an echo and music of its own. Sounds for rain and fog are there, but not heard in the game until #27.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
+- The bag, its other pages and the storage box can also be used on old small phones, down to 568x260 (#96): nothing to tap is under 48 px, and what does not fit scrolls.
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
   puts the materials in and repairs. The outline gives way to a boar that charges and to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
   as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
@@ -44,6 +45,9 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   After a defeat and a new game the pause page says that the copy is still of the old one.
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
   game is as before, and the copy is renewed on a pause once there is one again.
+- The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
+  to the light. That is the first place under the ground; "Under the ground" in `docs/ARCHITECTURE.md` says how to draw more. The second defeat is final and shows the page as before, until the legacy (#29).
+  A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -78,7 +82,9 @@ And ten days on seeds 31 to 40:
 |---|---:|---:|---:|---:|---:|
 | careful | 10 | 2 | 0 | 1.3 | 9.0 |
 | wakeful | 10 | 4 | 0 | 1.7 | 0 |
-| careless | 8, one died by the Kept and one by a boar | 102 | 2.7 | 6.8 | 8.5 |
+| careless | 8, two were taken alive | 111 | 3.0 | 7.4 | 9.3 |
+
+One was taken after a boar and one after the Kept. Both got out of the cave with their pack and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
@@ -90,7 +96,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 19 raids, all of them by being woken, and the wakeful one 30.
   All 20 lived and lost 6 and 10 health to blows on average in the five days, 33 at most. Their bases of about 45 pieces lost 5 and 14 each. Just before #21 that was 7 and 11, which is no clear difference. The bot does not repair during an attack.
 - **Boars are a danger only to those who do not look out.** The careful bot walks around the ones that it sees or hears, also when it lives in the Fen. None charged it in the games above, also not over ten days.
-  The careless one is charged about once in three days. When the bot is charged, it jumps aside and hits back.
+  The careless one is charged about once in two days, and every second charge hits it. When the bot is charged, it jumps aside and hits back.
 - **Watchers keep the careful bot awake for a whole night now and then:** when it begins its game near boars, in 3 of 24 games, before #67 as well as after. It walks up to them, they back off and come again.
 - It does not hunt. It takes the meat of what stands in its way, and leaves hide where it lies. So it makes no coat, vest, satchel or waterskin; that belongs to the balance (#40).
 - It does not make the club, bow, arrows, herb tea, stew, dried meat and stone walls by itself yet. All but the last two were made in a trial with those goals
@@ -102,6 +108,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 Milestone 2 ends with #16, so its playtest (#45) is due. Milestone 3 has begun with attention (#18) and sound (#20). Raids on a base (#21) build on both.
+The holding cell is there (#22); the rest of the Tidewell (#24) and the legacy (#29) go on from it.
 The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked for and approved, are done and merged. How a phone feels with them is a question below.
 
 ## Known limits
@@ -109,6 +116,7 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- With the widest test font, which is meant to be wider than that of any phone, the line above a list in the bag ends in dots on small phones, and at 568 px with a notch only one of two messages about a full bag stays: "The rest is on the ground".
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
 - Sound after a phone call, a locked screen or headphones that are pulled out has only been tried with a stand-in for the browser's audio, not on a phone.
@@ -119,6 +127,11 @@ The cap of 60 pictures (#84) and the order of drawing (#85), which Noah asked fo
 
 ## To ask at the next playtest
 - When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
+- Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
+- Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
+- The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?
+- Is half a day the right price? Did you mind coming back to a camp whose fire had gone out?
+- If a raid got you: what did you find at the base afterwards, and was that fair? Out of the cave, often at night: was there time to get your bearings before somebody came?
 - Watchers now stay away for longer by day, and stand farther out, mostly to the right in the picture, where no control covers them. Is that creepier, or did you stop minding them? Did you still see them? Were they too often in the same corner?
 - The Breaker has a blow that glows yellow, and that stepping aside does not avoid. Did you find out that you have to dodge, what told you, and how often were you hit before that? Was there time to get to the button?
 - A Kept that is badly hurt limps now. Did you see it, did you go after one, and was it too easy or too hard to catch?

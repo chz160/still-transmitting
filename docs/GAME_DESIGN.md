@@ -174,13 +174,19 @@ above that and for every three days after the third, seven at most, and there is
 their nerve breaks or it gets light. While walls keep them out, Breakers go for a place that lets them in: near, and weak rather than strong. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
 as long as they sleep. If a need wakes them before the raid is due, it still comes.
 
+**Under the ground** the player is away from the island. Attention falls as it does far from the base, and what happens in a cave does not raise it: no blow, killing or broken door in there. Fires that burn at the
+base at night still do. The stage still turns at dusk and dawn. Glow, hum, birds, footprints and flags belong to the island: in a cave none of it is heard or seen, and all of it is as it should be at the first step outside.
+A raid that is due while the player is in a cave finds nobody and is over for that night. It does not calm the Kept, so another may come the next night. The same goes for a raid that the player slips away from into a cave.
+The base then has the signs of a night that nobody saw.
+Whoever comes out has a **quiet minute**: nobody new comes. Those who were due in it come at its end, a raid as well, and its glow and hum go on until then.
+
 ## 6. Fear and sight
 
 - Night light radius 4 m bare, 7 m torch, 8.5 m lantern, 8 m campfire, 6 m standing torch. Beyond: near black with fog.
 - Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
   **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
-- Cave rooms are black until entered, then stay dim.
+- Cave rooms are black until entered, then stay dim. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
 ### Sound
 
@@ -193,8 +199,15 @@ as long as they sleep. If a need wakes them before the raid is due, it still com
 ## 7. Death and legacy
 
 1. **First defeat: capture.** Screen goes dark; the survivor wakes in the holding cell in the Tidewell cave with
-   40 health and needs at 50 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
-   past two Hollows, leave. Half a day passes.
+   40 health and needs at 60 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
+   past two Hollows, leave. Half a day passes. This is so for any cause: blows, a boar, thirst, hunger and cold. Everything that was carried is
+   in the pack, nothing is left where the survivor fell. The door takes about four seconds, with or without a tool, and does not wake the guards.
+   - **The camp** goes on through the half day: fires burn down, collectors fill. Attention falls as for somebody far away (−28), and the stage turns at each dusk and dawn that lies in it.
+   - **A raid that gets the player has what it came for.** It is over, and attention is 30 as after any raid. What they had taken from a box stays gone, and the box says so. At dawn the camp has the signs of a night that nobody saw
+     on top of what they had already done: tracks, flags and at most two blows' damage, which never break a piece. If the raid was beaten before the player fell, nothing more happens. No second raid comes that night.
+   - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
+   - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
+   - Closing the game on the page that tells of all this brings the page back.
 2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause.
 3. **New survivor** with a generated name and look lands in a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).

@@ -45,7 +45,7 @@ export const SWING_RATES: Partial<Record<ItemId, number>> = { club: 0.8, torch: 
 /** What is heard when something that grows or lies there is worked on, and when it is gone. Trees come down with their own noise. */
 export const NODE_PARTS: Record<NodeKind, { hit: Part; gone?: Part }> = {
   pine: { hit: 'on/wood' }, birch: { hit: 'on/wood' }, paleTree: { hit: 'on/wood' }, deadTree: { hit: 'on/dry' }, boulder: { hit: 'on/rock', gone: 'break/rock' },
-  driftwood: { hit: 'take/wood', gone: 'take/wood' }, stones: { hit: 'take/stones', gone: 'take/stones' }, wreckage: { hit: 'take/metal', gone: 'take/metal' }, crate: { hit: 'take/crate', gone: 'take/crate' },
+  driftwood: { hit: 'take/wood', gone: 'take/wood' }, stones: { hit: 'take/stones', gone: 'take/stones' }, wreckage: { hit: 'take/metal', gone: 'take/metal' }, crate: { hit: 'take/crate', gone: 'take/crate' }, cellDoor: { hit: 'on/planks', gone: 'break/planks' },
   bush: { hit: 'take/leaves', gone: 'take/leaves' }, fern: { hit: 'take/leaves', gone: 'take/leaves' }, herb: { hit: 'take/leaves', gone: 'take/leaves' }, reeds: { hit: 'take/reeds', gone: 'take/reeds' },
 };
 export const HIDES: Record<AnimalKind, Part> = { crab: 'on/shell', hare: 'on/hide', deer: 'on/hide', boar: 'on/hide' };

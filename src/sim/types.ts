@@ -128,8 +128,8 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place';
-  /** An id, the tile for a node, or the place in the list of the area's places. Water is all one, so it is always 0. */
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack';
+  /** An id, the tile for a node, or the place in the list of the area's places. Water is all one, and a cave has one way out, so these are always 0. */
   id: number;
 }
 
@@ -154,13 +154,13 @@ export interface Player extends Body {
   aim: Aim | null;
   /** The button has been down since a blow. Until it is let go it does not start on the trees when an enemy hops back. */
   striking: boolean;
-  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box and `slept` after a night. It does not go over to feeding a fire or finishing off a Kept by itself. */
+  /** What the button was first used for since it went down, or `refused` or `nothing`, or `opened` after a box, `slept` after a night and `moved` on another map. It does not go over to feeding a fire or finishing off a Kept by itself. */
   pressed: { verb: string; id: number } | null;
   dodge: { t: number; dx: number; dy: number } | null;
   dodgeCd: number;
   /** Seconds of protection left after taking a hit. */
   grace: number;
-  /** Seconds since anything last took health. */
+  /** Seconds since anything last took health, or since the fall. */
   sinceHurt: number;
   /** Noise made this tick, as a radius in metres. */
   noise: number;
@@ -173,6 +173,10 @@ export interface Player extends Body {
   defeated: boolean;
   /** Set with `defeated`. */
   cause: Cause | null;
+  /** This survivor has been taken to the cells once, so the next defeat is the last. */
+  captured: boolean;
+  /** They lie in the cell and have not got up yet, and this is what brought them down. The page that explains it all goes by it, also after the game was closed. */
+  waking: Cause | null;
 }
 
 export type KeptMode =
@@ -239,6 +243,8 @@ export interface Kept extends Body {
   callIn: number;
   /** Seconds that it goes on after whoever hit it, before it turns to structures again. */
   grudge: number;
+  /** Where it keeps guard. While it hears nothing it stays near there. */
+  post?: { x: number; y: number };
   /** What it carries off. It drops that when it goes down. */
   loot?: Loot;
 }
@@ -359,6 +365,18 @@ export interface Drop {
   shed?: true;
 }
 
+/** Everything that a survivor carried, in one heap that is taken up at once. What was thrown down for a captive, and later what lies beside the dead (#29). */
+export interface LostPack {
+  id: number;
+  area: AreaId;
+  x: number;
+  y: number;
+  pack: Stack[];
+  /** What was in the hand and on the quick button. */
+  weapon: ItemId | null;
+  quick: ItemId | null;
+}
+
 export interface Arrow {
   id: number;
   area: AreaId;
@@ -419,10 +437,13 @@ export interface GameState {
   noises: Noise[];
   /** Seconds without anybody about, or on the test island without a Watcher. Null where nobody comes by themselves. */
   visits: { lull: number } | null;
+  /** The tick until which nobody new comes, because the player has just come out from under the ground. Of no meaning once it has passed. */
+  quiet: number;
   attention: Attention;
   traces: Trace[];
   known: Known;
   drops: Drop[];
+  packs: LostPack[];
   arrows: Arrow[];
   structures: Structure[];
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
@@ -504,4 +525,11 @@ export type SimEvent =
   | { type: 'region'; region: Region }
   /** A landmark has been reached for the first time. */
   | { type: 'found'; place: PlaceId; x: number; y: number }
-  | { type: 'defeat' };
+  /** The player has fallen. For one who has been taken before it is the end, else `captured` comes next. */
+  | { type: 'defeat' }
+  /** The player has woken in a cell, half a day after what brought them down. */
+  | { type: 'captured'; cause: Cause }
+  /** They have their things back, but for so many stacks that did not fit. */
+  | { type: 'packBack'; x: number; y: number; left: number }
+  /** They have gone into a cave or come out of one. `left`: their pack is still in there. */
+  | { type: 'entered'; area: AreaId; left?: true };
