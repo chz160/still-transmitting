@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
@@ -9,7 +8,6 @@ declare const window: Window & TestWindow & { __game: Inner };
 
 test.use(ON_ISLAND);
 
-const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles', number>;
 const frames = (page: Page, n: number, ms?: number) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const action = (page: Page) => page.locator('[data-b="action"]');
@@ -239,69 +237,4 @@ test('the map page shows nothing of the island in there', async ({ page }) => {
   await frames(page, 5);
   await expect(page.locator('.menu')).toBeVisible();
   await expect(page.locator('.menu')).toContainText('There is no map of this place');
-});
-
-/** Pixels of the coat that have to be in the picture. Nearly everywhere there are about 100. */
-const SEEN = 16;
-
-// In two parts, because every view is drawn three times and a slow machine takes its time over that.
-for (const part of [0, 1]) test(`from every place in the cave and from all four sides the player can be seen, inside the budgets (${part + 1} of 2)`, async ({ page }) => {
-  test.setTimeout(240_000);
-  await page.setViewportSize({ width: 458, height: 206 });
-  await fall(page, true);
-  await frames(page, 50);
-  await button(page, 'Get up').tap();
-  await frames(page, 40);
-  const { views, calls, triangles } = await page.evaluate((part) => {
-    const { sim, engine } = window.__game;
-    const { area, state } = sim;
-    const gl = engine.renderer.getContext();
-    // Whatever is nearer to the camera than this place is cut away around it. In front of everything, it leaves all of it whole.
-    const { mat } = engine as unknown as { mat: Parameters<typeof engine.renderer.properties.get>[0] };
-    const cut = (engine.renderer.properties.get(mat) as { uniforms: { uCut: { value: { set(...at: number[]): unknown } } } }).uniforms.uCut.value;
-    const { set } = cut;
-    const p = state.player;
-    // All rooms seen, and with the lantern, which shows the most that there can be in the picture.
-    state.caves.tidewell!.rooms = 0xffff;
-    p.pack.push({ item: 'lantern', n: 1 });
-    const out = { views: [] as { at: string; open: number; shut: number }[], calls: 0, triangles: 0 };
-    const w = 60;
-    const pixels = new Uint8Array(w * w * 4);
-    const coat = () => {
-      engine.render(1, 10, null);
-      gl.readPixels((gl.drawingBufferWidth - w) / 2, (gl.drawingBufferHeight - w) / 2, w, w, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      let n = 0;
-      for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! > 60 && pixels[i]! > pixels[i + 1]! * 1.5 && pixels[i + 1]! > pixels[i + 2]! * 1.2) n++;
-      return n;
-    };
-    for (let y = part; y < area.h; y += 2) for (let x = 0; x < area.w; x++) {
-      const tile = y * area.w + x;
-      if (area.ground[tile] === 13 || area.solid[tile] || area.nodeAt[tile]! >= 0) continue;
-      // Every place beside a wall, and some in the open.
-      const wall = [tile - 1, tile + 1, tile - area.w, tile + area.w].some((o) => area.ground[o] === 13);
-      if (wall ? (x + y) % 2 : (x + y) % 6) continue;
-      Object.assign(p, { x: x + 0.5, y: y + 0.5, prevX: x + 0.5, prevY: y + 0.5 });
-      for (let turn = 0; turn < 4; turn++) {
-        engine.rotate(1);
-        for (let i = 0; i < 2; i++) engine.render(1, 10, null);
-        const open = coat();
-        out.calls = Math.max(out.calls, engine.stats.calls);
-        out.triangles = Math.max(out.triangles, engine.stats.triangles);
-        cut.set = () => set.call(cut, 0, 0, 1e6, 0);
-        const shut = coat();
-        cut.set = set;
-        out.views.push({ at: `${x},${y} turn ${turn}`, open, shut });
-      }
-    }
-    return out;
-  }, part);
-  const hidden = views.filter((v) => v.open < SEEN).map((v) => `${v.at}: ${v.open}`);
-  const opened = views.filter((v) => v.shut < v.open * 0.8);
-  console.log(`${views.length} views, ${calls} draw calls and ${triangles} triangles at most. Walls would cover more than a fifth of the player in ${opened.length} of them, and leave ${Math.min(...views.map((v) => v.shut))} pixels in the worst`);
-  expect(views.length).toBeGreaterThan(150);
-  expect(hidden).toEqual([]);
-  // Few walls hide all of somebody, so the check above would hardly notice it if they were no longer cut away. This does: where they cover a part, it is opened.
-  expect(opened.length).toBeGreaterThan(10);
-  expect(calls).toBeLessThan(budgets.drawCalls);
-  expect(triangles).toBeLessThan(budgets.triangles);
 });

@@ -214,8 +214,8 @@ There is one for every captive who gets out. Others have one again only when the
 
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
-- **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
-- **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. **Less shaking:** the camera keeps still. Both keep every warning.
+- **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
+- **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
 
 ## 7. Death and legacy
 
@@ -237,7 +237,7 @@ There is one for every captive who gets out. Others have one again only when the
    overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
 6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map.
 7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location.
-8. **Never unwinnable:** opened barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
+8. **Never unwinnable:** cleared barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
    Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
    source. A test checks this after every death. One that lies about glints now and then while the player can see it.
 
@@ -290,11 +290,11 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 | Bow | craft | 26 | 11 m, uses arrows |
 | Torch | craft | 8 | Light 7 m, burns 180 s |
 | Machete | Tidewell cave | 30 | **Key gear.** Cuts choir growth |
-| Steel pick | Rootcellar cave | 24 | **Key gear.** Breaks rubble, mines twice as fast |
+| Steel pick | Rootcellar cave | 24 | **Key gear.** Breaks rubble, mines twice as fast, also from the bag |
 | Lantern | Tidewell cave | 0 | **Key gear.** Light 8.5 m, no fuel. In the bag is enough: it hangs from the off hand, beside any weapon or tool |
-| Filter mask | Sump cave | 0 | **Key gear.** Safe in spores; worn |
+| Filter mask | Sump cave | 0 | **Key gear.** Lets one through spores. In the bag is enough: it goes on by itself where there are any |
 
-Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. Weapons are taken in hand by the player. The attack button shows
+Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. The modulator does nothing yet and cannot be lost, like key gear. Weapons are taken in hand by the player. The attack button shows
 what the blow will come from; a bow without arrows is fists.
 
 **Recipes (20):** rope, club, stone axe, stone pick, spear, bow, arrows ×5, torch, bandage, waterskin, decoy,
@@ -352,6 +352,39 @@ hall, with the cell and the captive's pack off it, and a passage leads east to t
 two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
 a small nook behind a boulder, which takes a pick and holds only salvage.
 
+**Barriers** stand in the mouths of the other three, and inside two of them. One can see each from outside, and what it says is what to look for, never where: "You need a machete to cut this".
+
+| Barrier | Opened by | Strokes | Heard within | After that |
+|---|---|---|---|---|
+| Choir growth | machete | 5, in a mouth 6 | 10 m | gone for good |
+| Rubble | steel pick | 6, in a mouth 7 | 14 m, the last one 18 m | gone for good |
+| Spores | filter mask | none | | they stay, and so does the need for the mask |
+
+- The key gear only has to be in the bag. Without it the button is dimmed and says what is needed, and nothing gets past: no walk, dodge, throw or building. What is cleared, in part as well, belongs to the world, so it stays that way for every survivor.
+- **The mask has to be in the bag and goes on by itself** near spores and in the whole Choir. In a box at home it does nothing. That makes it the last key to be packed and not a thing that is found and forgotten.
+- One exception, for rule 8 of section 7: whoever has left a pack in a cave can always get back in through its mouth.
+
+**Each cave asks for something else.** The Tidewell teaches going softly past the blind. The other three have one hazard each, which lies on the ground in its own shape as well as its own colour, is told in a few words the first time that it is within 3 m, makes a sound, and has an answer:
+
+| Cave | Looks like | Hazard | Answer |
+|---|---|---|---|
+| Rootcellar | Round brown cellars around a trunk | **Dry roots** crack under every step that is not a quiet one, and under a dodge. That is heard 13 m away, and most of its keepers are blind | Go softly, go round, or make them come |
+| The Sump | Square concrete rooms around a black basin, pumps, planks | **Ice-cold water** up to the chest: 45% of the usual speed, and it takes 5 points of warmth a second. Without any warmth left it takes 2.5 health a second | Straight across, for a third of the warmth and no health, for whoever comes warm. With no warmth left the crossing costs about 17 health. Or dry round it, three times as far and past everybody |
+| The Choir | A black nave with violet light, chapels on both sides, the heart of the root at its end | **Breathing pores:** every 7 s the root swells for 2 s with light, a mark and three rising pulls of breath, then blows spores out of its pores for 1.2 s. They do 10 damage, with the mask as well | Cross while it rests. From every pore one can walk off within the swell |
+
+No hazard shuts anybody in: every one of these grounds can be left on every side, and none kills whoever leaves when it says so.
+
+**The Rootcellar.** From the mouth a passage leads to the great cellar with the trunk in it. The steel pick lies at the end of the cellar north of that. The eastern cellars are longer to walk, and rubble closes the short way between them and the pick: whoever has just found it can break out there. Growth closes a
+store with a clue and salvage. Four Hollows in the west, two Watchers in the east.
+
+**The Sump.** From the entrance hall north either way: through the basin, or by the workshop and the gallery. The filter mask lies in the pump house at the far side, and spores close the control room north of it, where the modulator is, so the first thing that the mask opens is right there. Rubble closes a store. Two Watchers, two Hollows,
+a Breaker and a Caller.
+
+**The Choir.** Straight north under the mast: porch, nave with a chapel on either side, choir stalls, and the round chamber of the root. The four clues are in the chapels, the nave and the chamber. Two Watchers, a Breaker and a Caller keep the upper nave, three Hollows the rest. The chamber has room for Vale (#33), the Warden and the way out (#34). Until they are there it
+holds the heart of the root and a clue, and nothing in the game says that there will be more.
+
+**Those who keep a cave** stand at posts and stay there until something draws them. The blind go by noise. Those who see notice somebody within 9 m whom they have in view, and take 0.7 s to believe it, so a step back in time is a way out. They go to look at a noise, and back. A Caller can call in Watchers here as well. They hunt until the player is out of the cave, and then they are gone: whoever comes back finds the others at their posts, and nobody at the mouth. One that is put down stays down; only the Tidewell is manned again, whenever somebody is brought in.
+
 **Animals:** shore crab (food, slow), hare (snare, flees), deer (hide, flees), **boar (dangerous:** 60 health, 16 damage, charges if
 within 5 m or hurt). Numbers in `src/data/animals.ts`:
 
@@ -407,7 +440,7 @@ Losing follows the normal defeat rules; the Warden resets to the start of the ph
 
 Each is a short note (under 70 words) in someone's voice. All are in the caves: 3 in the Tidewell and 4 in each of the others. None is required to finish, but Vale's dialogue changes with 10 or more.
 
-Each is a spot in a cave that is looked at with the large button and stays found. In the Tidewell these are marks on a wall (store), a torn chart (drowned room) and a ship's log (hall). Until the notes are written (#32) each says one sentence.
+Each is a spot in a cave that is looked at with the large button and stays found. In the Tidewell these are marks on a wall (store), a torn chart (drowned room) and a ship's log (hall). `src/data/clues.ts` has those of the other caves. Until the notes are written (#32) each says one sentence.
 
 ## 13. Pacing target
 

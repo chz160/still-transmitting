@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
 import { CAVES } from '../data/caves.ts';
-import { G, SEA, type Area } from '../sim/world/area.ts';
+import { G, HAZARD_GROUND, SEA, type Area } from '../sim/world/area.ts';
 import { hash2, noise2 } from '../sim/world/noise.ts';
 import { blockMaterial, patch, SPLASHES } from './lighting.ts';
 import { GROUND, WATER } from './palette.ts';
@@ -13,8 +13,8 @@ export const WATER_Y = SEA / 2 - 0.14;
 /** Each cave has a rock of its own. */
 function coloursOf({ cave }: Area): typeof GROUND {
   if (!cave) return GROUND;
-  const { floor, rock } = CAVES[cave.id]!.look;
-  return { ...GROUND, [G.cave]: { top: [...floor.top, floor.worn], side: floor.side }, [G.wall]: rock };
+  const { floor, rock, hazard } = CAVES[cave.id].look;
+  return { ...GROUND, ...(cave.hazard && hazard && { [HAZARD_GROUND[cave.hazard.id]]: hazard }), [G.cave]: { top: [...floor.top, floor.worn], side: floor.side }, [G.wall]: rock };
 }
 /** The tone of a doorway: the floor is worn there, so that one can see where a room goes on while the next one is black. */
 const WORN = 3;
@@ -90,7 +90,8 @@ function mergeTops(m: MeshData, colours: typeof GROUND, look: Int32Array, x0: nu
 }
 
 /** The deeper the bottom, the darker. */
-function waterColor(h: number): number[] {
+function waterColor(h: number, ground: number): number[] {
+  if (ground === G.chill) return toLinear(WATER.black);
   const depth = Math.min(1, (SEA - h) / 4);
   const a = toLinear(WATER.shallow);
   const b = toLinear(WATER.deep);
@@ -162,7 +163,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
           open[(ty - cy * CHUNK) * CHUNK + tx - cx * CHUNK] = h;
           continue;
         }
-        const c = waterColor(h);
+        const c = waterColor(h, ground);
         const f = (u: number, v: number) => {
           const sx = u === 0 ? -1 : u === 2 ? 1 : 0;
           const sy = v === 0 ? -1 : v === 2 ? 1 : 0;
@@ -196,7 +197,7 @@ export function meshChunk(area: Area, cx: number, cy: number): { ground: BufferG
       while (j + rows < CHUNK && open.subarray((j + rows) * CHUNK + i, (j + rows) * CHUNK + i + run).every((o) => o === h)) rows++;
       for (let b = 0; b < rows; b++) open.fill(99, (j + b) * CHUNK + i, (j + b) * CHUNK + i + run);
       const base = wpos.length / 3;
-      const c = waterColor(h);
+      const c = waterColor(h, area.ground[(cy * CHUNK + j) * area.w + cx * CHUNK + i]!);
       for (const [u, v] of [[0, 0], [0, rows], [run, rows], [run, 0]] as const) {
         wpos.push(cx * CHUNK + i + u, WATER_Y, cy * CHUNK + j + v);
         wcol.push(...c);

@@ -21,14 +21,15 @@ export function stepNoise(sim: Sim): void {
 }
 
 /** What a stroke at a node sounds like, and the last one. */
-const HITS: Partial<Record<Harvest, keyof typeof NOISE>> = { chop: 'chop', mine: 'mine', force: 'force' };
-const FALLS: Partial<Record<Harvest, keyof typeof NOISE>> = { chop: 'treeFall', mine: 'rockBreak', force: 'force' };
+const HITS: Partial<Record<Harvest, keyof typeof NOISE>> = { chop: 'chop', mine: 'mine', force: 'force', cut: 'cut', break: 'mine' };
+const FALLS: Partial<Record<Harvest, keyof typeof NOISE>> = { chop: 'treeFall', mine: 'rockBreak', force: 'force', cut: 'cut', break: 'rockBreak' };
 
 function kindOf(e: SimEvent): keyof typeof NOISE | null {
   switch (e.type) {
     case 'swing':
     case 'shoot':
     case 'rummage':
+    case 'crack':
       return e.type;
     case 'nodeHit':
       return HITS[NODES[e.kind].harvest] ?? null;

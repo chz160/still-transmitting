@@ -2,6 +2,7 @@ import type { ItemId } from '../../data/items.ts';
 import { DT, PICKUP } from '../../data/tuning.ts';
 import { canStand } from '../move.ts';
 import { fits, stow } from '../pack.ts';
+import { lineClear } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Drop, Stack } from '../types.ts';
 import { heightAt } from '../world/area.ts';
@@ -29,11 +30,11 @@ export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId
 /** How far ahead of the player something lands that they put down. */
 const SHED = 1.2;
 
-/** Puts stacks from the bag down in front of the player. They stay there until the player comes back for them or presses the button. */
+/** Puts stacks from the bag down in front of the player, but never on the far side of something that the player could not get past. They stay there until the player comes back for them or presses the button. */
 export function shed(sim: Sim, stacks: Stack[]): void {
   const p = sim.state.player;
   for (const s of stacks) {
-    spill(sim, p.area, p.x + Math.cos(p.facing) * SHED, p.y + Math.sin(p.facing) * SHED, s.item, s.n, PICKUP.delay, s.wear);
+    spill(sim, p.area, p.x + Math.cos(p.facing) * SHED, p.y + Math.sin(p.facing) * SHED, s.item, s.n, PICKUP.delay, s.wear, (x, y) => lineClear(sim, sim.area, p, { x, y }, 'walk'));
     sim.state.drops.at(-1)!.shed = true;
   }
 }

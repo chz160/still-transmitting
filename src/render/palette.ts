@@ -19,7 +19,11 @@ export const GROUND: Record<number, { top: readonly number[]; side: number }> = 
   [G.dune]: { top: [0xb3ab69, 0xa89f5f, 0xbfb878], side: 0xa08d63 },
   [G.sedge]: { top: [0x82763e, 0x746937, 0x908348], side: 0x453f2a },
   [G.growth]: { top: [0x86b39a, 0x78a68e, 0x98c2aa], side: 0x5d7568 },
+  // The hazards. Each cave has its own (`data/caves.ts`).
+  [G.roots]: { top: [0x8d7348, 0x7d653f, 0x9c8154], side: 0x5c4a2e },
+  [G.chill]: { top: [0x0d1a26, 0x0b1620, 0x10202e], side: 0x1a2a38 },
+  [G.pores]: { top: [0x7a5232, 0x6c482b, 0x875d3a], side: 0x4c321e },
   [G.cinder]: { top: [0x86604f, 0x7b5747, 0x916a58], side: 0x573c32 },
 };
 
-export const WATER = { shallow: 0x4d9a98, deep: 0x1f5663, foam: 0xd9ece4 };
+export const WATER = { shallow: 0x4d9a98, deep: 0x1f5663, foam: 0xd9ece4, /** In the basin of the Sump, where it is as cold as ice. */ black: 0x0b1a26 };

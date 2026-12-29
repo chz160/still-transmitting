@@ -14,7 +14,7 @@ import { BUTTON_SIZES } from './data/controls.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
-import { NODES } from './data/nodes.ts';
+import { isStroke, NODES } from './data/nodes.ts';
 import type { RecipeId } from './data/recipes.ts';
 import { Backup } from './platform/backup.ts';
 import { QUIET, type Part } from './data/sounds.ts';
@@ -41,7 +41,7 @@ import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
 import type { AreaId, Cause, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
-import { G } from './sim/world/area.ts';
+import { isWater } from './sim/world/area.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
@@ -260,6 +260,7 @@ class Game {
     };
     this.controls.onPause = () => (this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'paused' ? this.resume() : this.pause());
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
+    this.hud.onBarred = () => this.sound.play('tap', { as: ['ui/no'] });
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
     onTap(this.hud.button('bag'), () => this.placing.settled && this.controls.onBag());
@@ -756,8 +757,11 @@ class Game {
   /** The picture goes dark while the player lies down, and comes back once they get up. */
   private closeEyes(dt: number): void {
     const { act, defeated, captured, sinceHurt } = this.sim.state.player;
-    if (this.mode === 'playing' && defeated && !captured) this.shade = Math.min(1, sinceHurt / FALL_TIME);
-    else if (this.mode === 'playing') this.shade = act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME));
+    if (this.mode === 'playing') {
+      const closing = defeated && !captured ? Math.min(1, sinceHurt / FALL_TIME) : act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : null;
+      // Eyes that are still half shut go on from there. To begin at the light again would be a flash.
+      this.shade = closing === null ? Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME)) : Math.max(this.shade, closing);
+    }
     const now = this.shade.toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
   }
@@ -923,13 +927,13 @@ class Game {
       const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own, as);
       switch (e.type) {
         case 'step':
-          at(e.ground === G.shallow ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);
+          at(isWater(e.ground) ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);
           break;
         case 'swing':
           at('swing', e.x, e.y, 1, swingRate(this.sim));
           break;
         case 'nodeHit':
-          at(NODES[e.kind].harvest === 'mine' ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
+          at(['mine', 'break'].includes(NODES[e.kind].harvest) ? 'mine' : 'chop', e.x, e.y, e.weak ? 0.5 : 1);
           vibrate(e.weak ? 'weakStroke' : 'stroke');
           break;
         case 'rummage':
@@ -937,9 +941,22 @@ class Game {
           break;
         case 'nodeGone': {
           const h = NODES[e.kind].harvest;
-          at(h === 'chop' || h === 'mine' || h === 'force' ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
+          at(isStroke(h) ? 'crack' : h === 'open' ? 'open' : 'rustle', e.x, e.y);
           break;
         }
+        case 'crack':
+          at('splinter', e.x, e.y);
+          vibrate('underfoot');
+          break;
+        case 'swell':
+          at('swell', e.x, e.y);
+          break;
+        case 'breath':
+          at('blow', e.x, e.y);
+          break;
+        case 'masked':
+          this.sound.play('mask');
+          break;
         case 'fill':
           at('splash', e.x, e.y, 0.7);
           break;

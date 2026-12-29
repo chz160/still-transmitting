@@ -39,7 +39,7 @@ export class BuildTab implements Tab {
   constructor(private shell: Shell) {}
 
   caption(): string {
-    return 'Tap one, then choose the place';
+    return 'Choose one, then its place';
   }
 
   open(): void {

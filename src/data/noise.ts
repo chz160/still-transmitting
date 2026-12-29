@@ -5,6 +5,10 @@ export const NOISE = {
   mine: 14,
   treeFall: 24,
   rockBreak: 18,
+  /** A machete in growth, and rubble that gives way under the steel pick like any rock. */
+  cut: 10,
+  /** Dry roots under a foot that does not go softly. The whole cellar hears it. */
+  crack: 13,
   rummage: 3,
   /** Rotten planks give way with a groan. Low, or a captive would wake the guards before they could do anything about them. */
   force: 3.5,

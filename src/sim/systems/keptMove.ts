@@ -7,7 +7,7 @@ import { angleDiff, canStand, moveBody, obstacleDepth, turnToward } from '../mov
 import { lineClear, type Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, Structure } from '../types.ts';
-import { G, groundAt, heightAt, type Area } from '../world/area.ts';
+import { canWade, groundAt, heightAt, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { isWounded, type Senses } from './keptBrain.ts';
 import { ownLight, type Lamp } from './light.ts';
@@ -72,7 +72,7 @@ export function ringOf(sim: Sim, k: Kept): { near: number; far: number } {
   return { near, far: near + AI.circleMax - AI.circleMin };
 }
 
-const wet = (a: Area, x: number, y: number) => groundAt(a, x, y) === G.shallow;
+const wet = (a: Area, x: number, y: number) => canWade(groundAt(a, x, y));
 
 /** Whether a body of this width has room at a point. One that is put down where it has none cannot take a single step. */
 export const fits = (sim: Sim, a: Area, at: Point, r: number) =>
@@ -301,7 +301,7 @@ export function setOut(sim: Sim, k: Kept, route: Point[], out: Point[]): void {
 
 /** What it would rather not walk through: water, and the light of a fire. */
 export function dryCost(sim: Sim, a: Area, k: Kept): (tx: number, ty: number) => number {
-  const wade = (tx: number, ty: number) => (a.ground[ty * a.w + tx] === G.shallow ? AI.waterCost : 0);
+  const wade = (tx: number, ty: number) => (canWade(a.ground[ty * a.w + tx]!) ? AI.waterCost : 0);
   if (!sim.lamps.length || darkness(sim) < TIME.litUntil || !fearsLight(sim, k)) return wade;
   // A search asks for every tile that it looks at, so what is the same for all of them is worked out once, here. Never keep it for the next search: a
   // fire may be lit, burn out or be broken in between, even within a tick.

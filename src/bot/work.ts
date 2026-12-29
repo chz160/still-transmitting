@@ -105,6 +105,8 @@ function labour(m: Mind, n: KnownNode): number {
   if (harvest === 'gather') return HARVEST.gatherTime;
   if (harvest === 'open') return HARVEST.openTime;
   if (harvest === 'force') return hp * HARVEST.swing;
+  // A barrier gives nothing. It is cleared by whoever wants to get past it (`layers/escape.ts`).
+  if (harvest !== 'chop' && harvest !== 'mine') return Infinity;
   const { power } = bestTool(m.view.me, harvest);
   return power ? Math.ceil(hp / power) * HARVEST.swing + HARVEST.woodDelay : Infinity;
 }

@@ -89,7 +89,7 @@ export const TARGET = {
 };
 
 /** The landmarks and cave mouths, in metres. */
-export const PLACE = { enterReach: 2.4, leaveReach: 1.6, /** The same for what there is to look at in a cave. */ lookReach: 1.6 };
+export const PLACE = { enterReach: 2.4, leaveReach: 1.6, /** The same for what there is to look at in a cave. */ lookReach: 1.6, /** And for a barrier, from its edge. */ barrierReach: 1.7 };
 
 export const PICKUP = { autoRadius: 0.95, buttonRadius: 1.9, delay: 0.35 };
 
@@ -372,6 +372,20 @@ export const HOLLOW = {
   shuffle: 0.25,
   /** One that comes to the test island heads for a place this far from the player: near enough to be met, too far to be any threat to the silent. */
   comesTo: [6.5, 8.5] as const,
+};
+
+/** Those who keep a post in a cave and can see. */
+export const GUARD = {
+  /** How near the player has to come to be seen, and seconds until it believes that. */
+  sees: 9,
+  believes: 0.7,
+  /** It goes to see about a noise this near to its post, for so many seconds, at this part of its speed, and then back. */
+  looks: 8,
+  minds: 3,
+  pace: 0.45,
+  near: 0.5,
+  /** How it turns while it looks about, in radians per second. */
+  turns: 0.6,
 };
 
 export const BREAKER = {

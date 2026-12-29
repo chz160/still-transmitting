@@ -1,3 +1,5 @@
+import type { Barrier } from './places.ts';
+
 /** Everything a survivor can carry. Numbers follow docs/GAME_DESIGN.md section 9. */
 
 export type ItemId =
@@ -38,8 +40,8 @@ export interface ToolStats {
   light?: number;
   /** Total seconds of use before it is spent. */
   burns?: number;
-  /** Barriers it can clear. */
-  clears?: 'growth' | 'rubble';
+  /** The barrier that it gets one past. It only has to be in the bag. */
+  clears?: Barrier;
 }
 
 export interface ItemDef {
@@ -95,9 +97,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   bow: { name: 'Bow', kind: 'tool', stack: 1, about: 'Quiet. Needs arrows.', tool: { damage: 26, reach: 11, swing: 0.9, ranged: true } },
   torch: { name: 'Torch', kind: 'tool', stack: 1, about: 'Light for three minutes.', tool: { damage: 8, reach: 1.6, swing: 0.5, light: 7, burns: 180 } },
   machete: { name: 'Machete', kind: 'tool', stack: 1, about: 'Cuts through choir growth.', required: true, tool: { damage: 30, reach: 1.8, swing: 0.45, chop: 12, clears: 'growth' } },
-  steelPick: { name: 'Steel pick', kind: 'tool', stack: 1, about: 'Breaks rubble.', required: true, tool: { damage: 24, reach: 1.8, swing: 0.6, mine: 40, clears: 'rubble' } },
+  steelPick: { name: 'Steel pick', kind: 'tool', stack: 1, about: 'Breaks rubble, and rock twice as fast.', required: true, tool: { damage: 24, reach: 1.8, swing: 0.6, mine: 40, clears: 'rubble' } },
   lantern: { name: 'Lantern', kind: 'tool', stack: 1, about: 'Steady light, with both hands free. Never runs out.', required: true, tool: { damage: 0, reach: 0, swing: 0, light: 8.5 } },
-  filterMask: { name: 'Filter mask', kind: 'tool', stack: 1, about: 'Breathe safely among the spores.', required: true, tool: { damage: 0, reach: 0, swing: 0 } },
+  filterMask: { name: 'Filter mask', kind: 'tool', stack: 1, about: 'Goes on by itself wherever there are spores.', required: true, tool: { damage: 0, reach: 0, swing: 0, clears: 'spores' } },
 };
 
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];

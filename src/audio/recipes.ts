@@ -259,6 +259,30 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.noise('highpass', 5200, 1500, 0.7, 0.75, 0.3, 0, 0.02);
     v.tone('triangle', 260, 90, 0.45, 0.22, 0.04, 0.03);
   },
+  /** Dry roots that break one after another, and the hollow ground under them. */
+  splinter: (v) => {
+    v.tone('triangle', 420, 240, 0.08, 0.3);
+    for (const [i, at] of [0, 0.035, 0.09, 0.15].entries()) v.noise('bandpass', 2700 - i * 420, 1200, 2.4, 0.045, 1 - i * 0.15, at, 0.002);
+  },
+  /** Something very large draws breath, in three pulls that rise and grow: whoever hears the second still has time to go. */
+  swell: (v) => {
+    for (const [i, at] of [0, 0.62, 1.24].entries()) {
+      const [k, gain] = [1 + i * 0.34, 0.6 + i * 0.25];
+      for (const [pitch, part] of [[392, 0.1], [523, 0.1]] as const) v.tone('triangle', pitch * k * 0.9, pitch * k * 1.1, 0.42, part * gain, at, 0.34);
+      v.noise('bandpass', 1500 * k, 1900 * k, 5, 0.42, 1.1 * gain, at, 0.3);
+    }
+  },
+  /** And lets it go through a hundred small holes, which whistle as it sinks. */
+  blow: (v) => {
+    for (const [pitch, gain] of [[1760, 0.14], [2093, 0.12], [2637, 0.09]] as const) v.tone('triangle', pitch, pitch * 0.62, 1.05, gain, 0, 0.03, 0.35);
+    v.noise('bandpass', 3400, 2300, 1.2, 1.1, 0.5, 0, 0.03, 0.4);
+  },
+  /** A strap, a buckle, and one breath through a filter. */
+  mask: (v) => {
+    v.noise('bandpass', 2300, 3100, 1.4, 0.08, 0.3, 0, 0.02);
+    v.tone('triangle', 1650, 1600, 0.04, 0.16, 0.13, 0.002);
+    v.noise('bandpass', 900, 1500, 3, 0.45, 0.6, 0.25, 0.2);
+  },
   tap: (v) => v.tone('triangle', 640, 520, 0.05, 0.14),
   defeat: (v) => {
     v.tone('sine', 220, 55, 1.6, 0.25, 0, 0.05);
@@ -322,6 +346,11 @@ export const PART_SOUNDS: Record<Part, Recipe> = {
     v.noise('bandpass', 700, 1700, 6, 0.1, 0.7, 0, 0.02);
     drop(v, 480, 0.2, 0.05);
   },
+  'step/roots': (v) => {
+    v.tone('triangle', 390, 300, 0.06, 0.14, 0, 0.003);
+    v.noise('bandpass', 1500, 1000, 3, 0.05, 0.6, 0, 0.004);
+    v.noise('bandpass', 2400, 1900, 4, 0.03, 0.3, 0.05, 0.004);
+  },
   // What strikes.
   'with/hands': (v) => v.noise('lowpass', 1300, 400, 0.8, 0.06, 0.5, 0, 0.005),
   'with/club': (v) => {
@@ -383,6 +412,12 @@ export const PART_SOUNDS: Record<Part, Recipe> = {
     v.tone('triangle', 1500, 1050, 0.03, 0.25, 0, 0.002);
     for (const at of [0, 0.035]) v.noise('bandpass', 2700, 1900, 4, 0.025, 0.7, at);
   },
+  /** Tough and wet, like a rope that is under strain. */
+  'on/growth': (v) => {
+    v.tone('triangle', 320, 170, 0.1, 0.2);
+    v.noise('bandpass', 900, 1700, 4, 0.1, 1, 0, 0.006);
+    drop(v, 560, 0.18, 0.07);
+  },
   // What is gathered.
   'take/leaves': (v) => {
     v.noise('highpass', 2200, 3600, 0.6, 0.1, 0.16);
@@ -426,6 +461,10 @@ export const PART_SOUNDS: Record<Part, Recipe> = {
   'break/apart': (v) => {
     for (const at of [0, 0.12]) v.tone('sawtooth', 240, 180, 0.07, 0.12, at);
     for (const at of [0.02, 0.14, 0.24]) v.noise('bandpass', 900, 600, 4, 0.05, 0.6, at);
+  },
+  'break/growth': (v) => {
+    for (const [i, at] of [0, 0.07, 0.16, 0.28].entries()) v.noise('bandpass', 1000 + i * 260, 700, 3.5, 0.1, 1, at, 0.006);
+    v.noise('highpass', 2300, 3400, 0.6, 0.35, 0.16, 0.12, 0.08);
   },
   // Into the bag.
   'get/wood': (v) => {
@@ -529,6 +568,20 @@ export const BED_SOUNDS: Record<Bed, (v: Parameters<Recipe>[0], seconds: number,
       v.tone('sine', pitch, pitch * 1.25, 0.16, 0.12, at, 0.004);
       v.tone('sine', pitch, pitch * 1.25, 0.16, 0.04, at + 0.21, 0.004);
     }
+  },
+  /** A large room with water in it: heavy drops, each with its echoes, and something of iron that still turns somewhere. */
+  drip: (v, s, random) => {
+    for (const [pitch, gain] of [[90, 0.06], [540, 0.035], [543, 0.03]] as const) v.tone('triangle', pitch, pitch, 0.02, gain, 0, 0.02, s);
+    v.noise('bandpass', 640, 640, 3, 0.02, 0.09, 0, 0.02, s);
+    for (let at = 0.2; at < s - 0.6; at += 0.35 + random() * 0.7) {
+      const pitch = 520 + random() * 500;
+      for (const [k, gain] of [0.2, 0.08, 0.035].entries()) drop(v, pitch, gain, at + k * 0.17);
+    }
+  },
+  /** The carrier in the rock: one chord that never ends. */
+  choir: (v, s) => {
+    for (const [pitch, gain] of [[110, 0.08], [220, 0.05], [329.5, 0.04], [660, 0.045], [663, 0.04], [990, 0.02]] as const) v.tone('triangle', pitch, pitch, 0.02, gain, 0, 0.02, s);
+    v.noise('bandpass', 1320, 1320, 22, 0.02, 0.12, 0, 0.02, s);
   },
 };
 

@@ -2,7 +2,7 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive) and 3 (Fear) are built. Of 4 (Island), weather (#27) and the Tidewell (#24) are there, and of 7 (Release) the settings (#37).
+**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive) and 3 (Fear) are built. Of 4 (Island), weather (#27) and all four caves (#24, #25) are there, and of 7 (Release) the settings (#37).
 What is due is under "What comes next", and only there.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
@@ -10,7 +10,7 @@ What is due is under "What comes next", and only there.
 ## What works
 Milestone 2 is complete: one can live on the island, day and night. The automated player (#16) was its last part.
 
-- The island of the game (#23): five regions, 16 landmarks, four cave mouths, of which one is open, five landing points, and a map page in the bag that fills in
+- The island of the game (#23): five regions, 16 landmarks, four cave mouths, five landing points, and a map page in the bag that fills in
   as one walks. The small test island is only for tests now (`?map=test` in preview builds).
   Each of the four sites for a base has been tested with closed walls, gates and a full camp, and with visits and raids on it.
 - Day and night, a player to steer with a thumb, and a context button that chops, gathers, picks up, opens and attacks.
@@ -52,7 +52,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
   without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
-  Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw the next cave (#25).
+  Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw another cave.
+- The other three caves (#25). The Rootcellar in the Pinewood, behind growth that the machete cuts, has the steel pick and roots that crack underfoot. The Sump in the Fen, behind rubble that the steel pick breaks, has the filter mask, the modulator and a basin of ice-cold water with a
+  dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four clues in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
+  capture can shut anybody out of the end. The modulator has no use yet (#33, #34), and the last room of the Choir holds the heart of the root and a clue: Vale, the Warden and the way out come with #33 and #34, and nothing in the game speaks of them.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -65,8 +68,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   and the three volumes. They belong to the phone and outlive every game. Less shaking and flashing go by the phone's own setting for reduced motion until the player chooses. For the left hand everything
   changes sides, also the bars and the corner buttons, and Watchers keep clear of the buttons where they are now.
   One test opens every page and every state of the controls at 740x360 with a notch, for both hands and with the smallest and the largest buttons: targets, size of words, clipping, overlaps.
-  Another measures the contrast of all text as it is drawn, over white and over black. The Tidewell is in both: its mouth, a barred one, the dark, its name, what can be looked at, the door of the cell, a lost pack and key gear.
-  Play is also checked at 568x260, 568x320 and 640x300. Less shaking and less flashing hold in caves too: the star on key gear and the lamps are steady, rooms open slowly, and after a cave the day comes up in 2 s. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
+  Another measures the contrast of all text as it is drawn, over white and over black. The caves are in both: each cave by its name, the mouths and gaps barred, being opened and open, what each ground says, the mask, what can be looked at in each, the door of the cell, a lost pack and all key gear.
+  Play is also checked at 915x412, 568x260, 568x320 and 640x300. Less shaking and less flashing hold in all four caves: the star on key gear, the lamps and the root in the Choir are steady, its spores are dull, rooms open slowly, a barrier that breaks moves nothing, and after a cave the day comes up in 2 s. What warns stays: the pores rise, and a root that cracks throws up chips and is heard. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
@@ -77,13 +80,13 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) and the Tidewell (#24). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) and the caves (#24, #25). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 2 | 1 | 0 | 0 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 6 | 0 | 0 | 0.6 | 0 |
-| careless | 20 | 23 | 10 | 0.3 | 1.8 | 2.6 |
+| careful | 20 | 6 | 0 | 0 | 0.1 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 6 | 0 | 0 | 0.9 | 0 |
+| careless | 20 | 25 | 14 | 0.7 | 1.9 | 2.7 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
@@ -92,16 +95,24 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 11 | 2 | 0 | 2.9 | 9.5 |
-| wakeful | 10 | 13 | 3 | 0 | 6.0 | 0 |
-| careless | 8: one was taken alive after the cold, one after the Kept | 149 | 56 | 4.1 | 8.5 | 7.4 |
+| careful | 10 | 107 | 12 | 0 | 12.7 | 9.2 |
+| wakeful | 10 | 118 | 3 | 0 | 17.1 | 0 |
+| careless | 8: two were taken alive after a boar | 136 | 42 | 3.1 | 9.0 | 8.0 |
 
-The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these 60 games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
-The careless one stays out of caves. All that the careful one loses in the first table it loses in there: one blow each in 3 of 20 games.
+Both were measured after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111).
+
+The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
+The careless one stays out of caves. The careful one is hit in 5 of the 20 games, up to three times. In one of them (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
 Before #24 (raids and weather as now) the careful and the wakeful one lost 0 and 1 health to blows in three days, and 4 and 3 in ten. With the machete they put down more of the Kept than before (2.9 and 6.0 in ten days instead of 1.2 and 1.4)
 and take more blows from them. Whether the machete makes nights too bloody or too easy for people is for the balance (#40).
 
-Both that were taken got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
+**In ten days the wakeful one goes through all four caves in every game, and the careful one in 8 of 10** (#25). That is why they lose and put down so much more than before: it was 11 and 13 health and 2.9 and 6.0 of the Kept. The careless one stays outside. Before, 8 of 10 lived, as now.
+One of the other two had no time for the Choir (seed 38). In the other one (seed 35) a boar lives 5 m from the mouth of the Sump, and the careful bot keeps away from boars, so it turned back every time. That is its style and not a closed way: people can fight the boar, or walk past it. See whether a boar at the mouth of a cave is a nuisance (#40).
+In three whole games of 25 days that were run by hand (seeds 1 to 3) the machete was found on day 3, the steel pick on day 6 or 7, the filter mask on day 7 or 8, and the last room of the Choir reached on day 8 or 9, with 12 or 13 of the 15 clues. All three lived. **Section 13 of the design expects days 3 to 4, 9 to 12, 17 to 22 and 25 or later.**
+The bot goes as soon as it has the key and knows the mouth, and never stops to wonder. How long people take is a question below; the balance is #40.
+From the mouth, on the day of section 13 and with the gear of that time, 24 seeds each: Tidewell 45 to 63 s, Rootcellar 83 to 140 s, Sump 125 to 168 s, Choir 132 to 208 s. Nobody was taken, and the least health on the way was 28, in the Choir. `tests/sim/bot-caves.test.ts` plays five seeds of each, and three games through all four in order.
+
+In the games before #25 those that were taken got out of the cave again and lived to the end of the ten days. A game in which the bot is taken counts as not lived, whatever comes after it.
 
 Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
@@ -132,8 +143,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
-3. **Milestone 4 (Island):** the other three caves (#25), which go on from the Tidewell, two small gaps in raids (#111), and what gear and the remaining items do (#28). Then its playtest (#47).
-4. After that the legacy (#29, milestone 5) and the clues and the journal (#32, milestone 6). Both have what they need from the Tidewell.
+3. **Milestone 4 (Island):** what gear and the remaining items do (#28) is being built. Then its playtest (#47).
+4. **Milestone 5:** final death and new survivors (#29) are being built, beside #28. After that the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -162,6 +173,15 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?
+- The mouths that you could not open: did the words on the button tell you what to look for? Did you remember those places when you had it, and did you find them again?
+- One picture of each cave: could you say which it is? Was any of them too dark, too brown or too crowded to find your way?
+- The Rootcellar: did you find out that the roots crack, and that going softly helps, before or after the Hollows came? Did you ever use the noise on purpose?
+- The Sump: did you wade or go round, and why? Was the cold a price that you could judge, or a nasty surprise?
+- The Choir: was it clear when the root was about to breathe: from the light, the sound or the mark? Were seven seconds a rhythm that you could move by, or a wait? Did it feel fair that the mask does not keep it out?
+- The guards who see: did you notice that you had a moment to step back? Was the Choir too hard, too easy, or just crowded?
+- The filter mask goes on by itself. Did you notice, and did you ever stand before spores with the mask in a box at home?
+- On which day did you have the machete, the steel pick and the mask, and were you in the last room? The design expects days 3 to 4, 9 to 12, 17 to 22 and 25 or later; the automated player is far quicker.
+- The end of the Choir is a room with not much in it yet. Did it look as if something was missing or broken?
 - Did you ever hide in the cave from a raid? They are back 20 s after you come out: fair, or a trap?
 - The two Hollows: did you creep, run or fight? Was it tense, or a chore? Is holding the stick below half tilt for that long comfortable?
 - Is half a day the right price? Did you mind coming back to a camp whose fire had gone out?

@@ -73,7 +73,7 @@ export const ROLE_MODES: Record<Extract<KeptMode, 'lead' | 'call' | 'fetch' | 'd
     k.calls--;
     k.callIn = CALLER.again;
     for (const o of sim.state.kept) {
-      if (o.area !== k.area || o.mode !== 'watch' || KEPT[o.type].blind || Math.hypot(o.x - k.x, o.y - k.y) > CALLER.range) continue;
+      if (o.area !== k.area || (o.mode !== 'watch' && o.mode !== 'guard') || KEPT[o.type].blind || Math.hypot(o.x - k.x, o.y - k.y) > CALLER.range) continue;
       circle(sim, o, AI.waitFirst);
     }
     reinforce(sim, k);

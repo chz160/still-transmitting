@@ -84,6 +84,36 @@ export const CLUE_MODELS: Record<ClueDef['look'], () => BufferGeometry> = {
     v.box(3, 7, 2, 8, 1, 6, 0x7c3a30).box(3, 8, 3, 4, 1, 5, 0xf3ead2, true).box(8, 8, 3, 3, 1, 5, 0xe4d9ba, true).box(4, 8, 4, 2, 1, 1, 0x8a8068).box(4, 8, 6, 2, 1, 1, 0x8a8068);
     return make(v, SMALL);
   },
+  /** Two shelves of jars, each with a pale label. */
+  jars: () => {
+    const v = new Vox(16, 14, 6);
+    v.box(0, 0, 1, 1, 14, 4, PLANK).box(15, 0, 1, 1, 14, 4, PLANK).box(0, 5, 1, 16, 1, 4, shade(PLANK, 0.12)).box(0, 11, 1, 16, 1, 4, shade(PLANK, 0.12)).box(0, 0, 1, 16, 1, 4, shade(PLANK, -0.15));
+    for (const y of [1, 6]) for (let k = 0; k < 4; k++) {
+      const x = 1 + k * 4 - (k > 1 ? 1 : 0);
+      const glass = [0x8fae5a, 0xc9a45a, 0x7d9a8c, 0xb5703a][(k + y) % 4]!;
+      v.box(x, y, 1, 3, 3, 4, glass).box(x, y + 3, 1, 3, 1, 4, IRON).box(x + 1, y + 1, 0, 1, 1, 1, 0xf0e6c8, true).box(x + 1, y + 1, 5, 1, 1, 1, 0xf0e6c8, true);
+    }
+    for (let x = 2; x < 13; x += 4) v.box(x, 12, 2, 2, 1, 2, 0xf0e6c8, true);
+    return make(v, SMALL);
+  },
+  /** Coats on a rail, in the orange and blue of the expedition. */
+  coats: () => {
+    const v = new Vox(16, 15, 6);
+    v.box(0, 0, 2, 1, 14, 2, IRON).box(15, 0, 2, 1, 14, 2, IRON).box(0, 13, 2, 16, 1, 1, IRON).box(0, 0, 0, 1, 1, 6, IRON).box(15, 0, 0, 1, 1, 6, IRON);
+    for (let k = 0; k < 5; k++) {
+      const c = [0x3d5a78, 0xd8693f, 0x6b6446, 0xd8693f, 0x3d5a78][k]!;
+      v.box(1 + k * 3, 4 - (k % 2), 1, 2, 9 + (k % 2), 4, c).box(1 + k * 3, 11, 1, 2, 1, 4, shade(c, 0.2)).box(1 + k * 3, 9, 0, 2, 1, 1, 0xf0e6c8, true).box(1 + k * 3, 9, 5, 2, 1, 1, 0xf0e6c8, true);
+    }
+    return make(v, SMALL);
+  },
+  /** A radio on a bench, with its lid off and its parts laid out in a row. */
+  radio: () => {
+    const v = new Vox(16, 13, 10);
+    v.box(0, 0, 1, 16, 1, 8, shade(PLANK, -0.2)).box(1, 1, 1, 2, 5, 8, PLANK).box(13, 1, 1, 2, 5, 8, PLANK).box(0, 6, 0, 16, 1, 10, shade(PLANK, 0.12));
+    v.box(1, 7, 2, 8, 5, 5, 0x55615c).box(2, 11, 3, 6, 1, 3, 0x2a2f2d).box(2, 11, 4, 1, 1, 1, 0xffd08a, true).box(5, 11, 4, 2, 1, 1, 0xffd08a, true).box(2, 8, 7, 3, 3, 1, 0xa9d4d8).box(6, 9, 7, 2, 2, 1, 0xe9dcc0);
+    for (const [x, z] of [[10, 2], [12, 2], [14, 2], [10, 5], [13, 5], [11, 8], [14, 8]] as const) v.box(x, 7, z, 1, 1, 1, 0xf0e6c8, true);
+    return make(v, SMALL);
+  },
 };
 
 /**

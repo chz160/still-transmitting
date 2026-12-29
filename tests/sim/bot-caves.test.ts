@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { AnimalSigns } from '../../src/audio/animalSigns.ts';
+import { Signs } from '../../src/audio/signs.ts';
+import { CAVE_AIMS, STYLES, type StyleId } from '../../src/data/bot.ts';
+import { CAVES } from '../../src/data/caves.ts';
+import { TIME } from '../../src/data/light.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
+import { before, outing, READY } from '../helpers/caver.ts';
+import { CAVE_IDS } from '../helpers/reach.ts';
+import { getArea } from '../../src/sim/world/world.ts';
+
+const ears = () => [new Signs(), new AnimalSigns()];
+const SEEDS = [1, 2, 3, 4, 5];
+
+describe('the bot goes to the end of a cave with nothing but its Input', () => {
+  // From the mouth, on the day on which somebody is expected there, with the gear of that time.
+  it.each(CAVE_IDS)('%s, on five seeds, and comes out with what lies there', (id) => {
+    const all = SEEDS.map((seed) => outing(before(id, seed), id, { seed, ears: ears() }));
+    console.log(`${id}: ${all.map((o) => `${o.seconds} s, least health ${o.hp}, ${o.clues} clues`).join('; ')}`);
+    for (const [i, o] of all.entries()) {
+      const label = `${id}, seed ${SEEDS[i]}: ${JSON.stringify(o)}`;
+      expect(o, label).toMatchObject({ back: true, taken: false, wrong: null });
+      expect(o.gear, label).toEqual(expect.arrayContaining([...CAVE_AIMS[id].gear]));
+      // The end of each: whatever lies there, and in the Choir, where nothing does, every room.
+      if (id === 'choir') expect(o.rooms, label).toBe(new Set(CAVES.choir.rows.join('').match(/\d/g)).size);
+    }
+    // Somebody who goes through all of it, or nearly, finds most of what there is to look at.
+    const mean = all.reduce((n, o) => n + o.clues, 0) / all.length;
+    expect(mean).toBeGreaterThan(getArea(id).cave!.clues.length / 2);
+  }, 120_000);
+
+  it.each((Object.keys(STYLES) as StyleId[]).filter((s) => s !== 'careful' && STYLES[s].cavesFrom !== null))('also in the style %s', (style) => {
+    const o = outing(before('rootcellar', 11), 'rootcellar', { seed: 11, style, ears: ears() });
+    expect(o, JSON.stringify(o)).toMatchObject({ back: true, wrong: null });
+  }, 60_000);
+
+  it.each([21, 22, 23])('through all four in order in one game, each with nothing but the key gear that it found before (seed %i)', (seed) => {
+    const sim = before('tidewell', seed);
+    const p = sim.state.player;
+    for (const id of CAVE_IDS) {
+      if (id !== 'tidewell') {
+        // Some days later, at the next mouth, with fresh supplies. Whatever opens a way is from the caves before.
+        const next = before(id, seed).state;
+        const own = p.pack.filter((s) => CAVE_IDS.some((c) => CAVE_AIMS[c].gear.includes(s.item)));
+        const got = READY[id].gear.filter((item) => CAVE_IDS.some((c) => CAVE_AIMS[c].gear.includes(item)));
+        expect(own.map((s) => s.item).sort()).toEqual([...got].sort());
+        sim.state.tick = Math.round(((READY[id].day - 1) * TIME.day + 40) * TICK_RATE);
+        Object.assign(p, { x: next.player.x, y: next.player.y, prevX: next.player.x, prevY: next.player.y, hp: 100, needs: { ...next.player.needs } });
+        p.pack = [...own, ...next.player.pack.filter((s) => !own.some((o) => o.item === s.item))];
+        Object.assign(sim.state, { animals: next.animals, kept: sim.state.kept.filter((k) => k.post) });
+        sim.paths.prepare(sim.area);
+      }
+      const o = outing(sim, id, { seed, ears: ears() });
+      expect(o, `${id}: ${JSON.stringify(o)}`).toMatchObject({ back: true, taken: false, wrong: null });
+    }
+    expect(sim.state.caves.choir!.rooms & (1 << 5)).toBeTruthy();
+    expect(sim.state.player.pack.map((s) => s.item)).toEqual(expect.arrayContaining(['machete', 'lantern', 'steelPick', 'filterMask', 'modulator']));
+  }, 120_000);
+});

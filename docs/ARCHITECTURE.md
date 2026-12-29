@@ -79,11 +79,12 @@ bot ───────────────┘                            
   A new one needs a line in `Chosen`, `VALID` and `count`, one in `TABS`, and what it does in `obey`.
   - The size of the buttons is `--buttons`, and `--u` in `style.css` is what a px of the pad's drawing measures then, never so much that the pad would leave the screen or no room for a name between it and the joystick. Where that leaves no larger buttons, the page finds out by trying (`hasRoom`) and says so. `less-shake` and `less-flash` are classes on `<html>`.
   - **Whatever flashes, flickers or swells asks `flashes.steady` first** (`render/flashes.ts`), and then has to tell what it told in another way. `tests/e2e/flashing.spec.ts` has a list of the moments: add yours. In caves
-    that is the flicker of lamps, the glint on key gear, a room that opens and the change of map, which fades in through `Game.shade`. What only moves, like the jerk of a struck figure (`flinch`), stays.
+    that is the flicker of lamps, the light of the root that breathes, the glint on key gear, a room that opens and the change of map, which fades in through `Game.shade`. What only moves, like the jerk of a struck figure (`flinch`), stays.
   - Vibration goes through `vibrate(moment)`. The moments and their lengths are `FEEL` in `data/feel.ts`. None of them may be the only sign of anything.
 - **Every screen is on one list**, `tests/helpers/screens.ts`: a line with a name and how to open it. `screens.spec.ts`, `contrast.spec.ts` and `flashing.spec.ts` go through all of them. A page that is missing (`PAGE_NAMES` in `ui/pages.ts`) and a rule in
   `style.css` that none of the lines uses make the test fail. `audit` in `tests/helpers/audit.ts` is the one check of a layout, for every other test too.
-  For a cave there are `s.mouth(place)`, `s.cave(letter)`, which goes in by the mouth and then to a letter of the plan, `s.before(at)` and `s.play(ticks, held)`. A cave with a page, a button or words of its own needs lines for them.
+  For a cave there are `s.mouth(place)`, `s.cave(letter, place)`, which goes in by the mouth and then to a letter of the plan (of the Tidewell, if no place is named), `s.before(at)` and `s.play(ticks, held)`. `s.breath(seconds)` sets the root in the Choir to a moment of its breath, and `s.hush()` takes away what was said on the way. A cave with a page, a button or words of its own needs lines for them, in `CAVE_SCREENS`.
+  While the list is open, messages and marks do not go away by the clock: on a slow machine they would be gone between two looks.
 - **Needs** (`systems/needs.ts`, numbers in `data/needs.ts`). `warmthTarget` is the only place that knows what warms and cools; `surroundings` gathers its
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
@@ -193,18 +194,19 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
 - **Map.** `data/caves.ts` draws each cave as rows of letters, one for each square metre, north at the top, and says what the letters mean. `sim/world/cave.ts` builds the `Area` out
   of that and puts rock all around, more than any phone shows. **A room is added by drawing it**: change the rows, and the tests in `tests/sim/caves.test.ts` and `capture.test.ts` say if something cannot be reached.
   A new thing to stand there is a node (`data/nodes.ts`) and a letter in `CAVE_THINGS`; a new light is an entry in `data/light.ts` and a letter in `CAVE_LIGHTS`.
-- **Another cave (#25)** is an entry in `CAVES` with its rows, what lies there (`gear`), what can be looked at (`clues`, with an entry in `data/clues.ts`), its colours (`look`), music and bed, and `cave: 'open'` or a barrier in `data/places.ts`. Nothing else has to
-  know about it: a test builds one of another size and walks through it. A cave that has a name in `CaveId` but no plan cannot be entered.
+- **Another cave** is an entry in `CAVES` with its rows, what lies there (`gear`), what can be looked at (`clues`, with an entry in `data/clues.ts`), its colours (`look`), music and bed, and `cave: 'open'` or a barrier in `data/places.ts`. Nothing else has to
+  know about it: a test builds one of another size and walks through it. The order of the letters and what they stand for is at the top of that file.
+  The four of the game are there; `tests/sim/caves.test.ts`, `barriers.test.ts`, `hazards.test.ts`, `bot-caves.test.ts` and `tests/e2e/cave-views.spec.ts` go over all entries, whatever their number and size.
 - **Rooms.** Each has a digit somewhere on its floor, which is its bit in saved games, so it must never change. `:`, a door and a boulder part two rooms, and belong to both; a gap in a wall without one is refused. `cave.rooms` holds the bits of each tile.
   `openRooms` (`systems/caves.ts`) adds those that the player stands in to `state.caves[id].rooms`. `isOpen` says whether a place is in one of them; `inSight` asks it, so `sees`, marks, the target of the button and the bot all go by it.
   The picture gets it from `RoomMap` (`render/lighting.ts`): a small texture that every material multiplies its colour with last of all, so neither a lamp nor a glow comes through. It fades in over `ROOM_OPENS`.
 - **What lies there** is laid out once (`layOut`), as ordinary drops. `state.caves[id].laid` says what has been, item by item: a later version may add something to a cave that has been explored. From then on `required` items (`data/items.ts`) look after
   themselves: no way to drop them, no thief takes them, a broken box and a full bag leave them on the ground, and the bot's `check.ts` fails any game in which one is nowhere.
-  They glint (`render/glint.ts`). Whatever lies on the floor needs floor on all eight sides, or rock hides it from the camera: `caves.test.ts` checks that for every plan, and `caves.spec.ts` counts the pixels of each find and clue from all four sides.
+  They glint (`render/glint.ts`). Whatever lies on the floor needs floor on all eight sides, or rock hides it from the camera: `caves.test.ts` checks that for every plan, and `cave-views.spec.ts` counts the pixels of each find and clue from all four sides.
 - **Clues** are solid things with a target of their own (`look`). `state.known.clues` has the ids that were found, in order, and the event `looked` says which and whether it was the first time. **For #32:** the note's text goes into `data/clues.ts`,
   the page opens on `looked`, and the journal lists `known.clues`. Nothing in the state has to change for that.
 - **Walls** are ground of the kind `G.wall`, three steps (1.5 m) higher than the floor. Nobody climbs that, and it blocks sight, blows and arrows. It is low enough that the cut-away
-  that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/e2e/capture.spec.ts` looks at the player from all four sides at places all over the cave, with and without the cut-away.
+  that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/helpers/cave-views.ts` (run from `cave-views.spec.ts`, `choir-views.spec.ts` and `rootcellar-views.spec.ts`, so that the machines of CI share the work) looks at the player from all four sides at places all over every cave, with and without the cut-away.
   A ledge, a pit or a pool is ground of another height.
 - **Doors** are nodes with the harvest `force`: strokes of the context button, no tool, no drops. That they are broken is a node change in `state.nodes`, like a felled tree. A door that
   opens in another way is another node.
@@ -215,7 +217,7 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
 - **Ways** (`systems/ways.ts`). `putDown` moves the player to a place on any map and leaves everything behind that was after them. `goThrough` uses it for the mouth of a cave, in both
   directions: inside it is `area.spawn`, outside the `mouth` in `area.places`. It emits `entered`, on which the view starts afresh and the game is saved. Stairs between two caves would be
   one more caller of `putDown`. After it the button does nothing until the thumb has come up (`pressed` is `moved`).
-- **Guards** are Kept with a `post` (`manCave`): at the first visit, and whenever somebody is brought in, everybody whose post is empty is put there. They wander only close to it and go back there, so the way past them stays where it was.
+- **Guards** are Kept with a `post` (`manCave`): at the first visit, and whenever somebody is brought in, everybody whose post is empty is put there. They wander only close to it and go back there, so the way past them stays where it was. `postGuards` puts them back there, out of any group, and takes away whoever has no post (those that a Caller brought in) whenever the player comes in or is carried off.
 - **Time** goes on outside while the player is in a cave, by the same rules as anywhere: structures count in ticks. Nobody comes to a camp that the player is not on the map with.
 - **Attention from in there** (GAME_DESIGN section 5). `stepAttention` takes no events and no noise from a cave, but time and the turn of the stage go on. `missRaid` ends a raid that is due while the
   player is a captive (`player.held`). `goThrough` calls `loseSight` on the way in, for a raid that has already come, and `sendOff` for everybody around. Those who were still standing are kept in `raid.left`, and `comeOut` brings just them back after
@@ -223,7 +225,17 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
   An event that has a place, such as `pieceHit`, is only for the player who is on that map.
 - **What is heard and seen there.** `Scape.under` follows `area.cave`; `Omens` begins anew on coming out; `Game.leaveMap` takes the glows, the trace of the radio and the marks of the other map off the screen. A new sign of the island that stays on the screen
   belongs in `leaveMap` too. `tests/e2e/capture-heard.spec.ts` listens and looks all the way from the fall to the coast.
-- **Not there yet:** notes to read (#32), barriers that open (#25), and more than one way out of a cave.
+- **Barriers** are nodes with a `barrier` (`data/nodes.ts`): `G`, `R` and `S` in a plan, and `MOUTH_NODES` for the mouth of a cave whose place has `cave: 'growth'` or `'rubble'` (`shutMouths` in `world/island.ts`). `keyTo(pack, barrier)` (`sim/pack.ts`) is the only place that says
+  what opens one, by `tool.clears` in `data/items.ts`. Each stroke is one `hp`. At none, the node change is `{ cleared: name }` for good. The name is the id of the cave for a mouth, and the digits of the two rooms for one inside (`4-5`), so a saved game finds it again when a map has changed (`fitToMap`).
+  Spores are never cleared: `passes` (`sim/move.ts`) lets a body with the mask through, and the search for a way asks the same function. `shutBy` (`systems/ways.ts`) says what bars a mouth, and lets in whoever has a pack in there (`leftInside`). `sim.masked` is worked out in each tick and not saved. A thing that is thrown down
+  (`shed`) only lands where nothing is in between, or a key could end up behind what it opens.
+- **Hazards** are ground: `CAVE_HAZARDS` has the letters, `HAZARD_GROUND` the kinds of ground, `data/hazards.ts` the numbers, `systems/hazards.ts` the rules, `render/caverns.ts` the looks. A cave has one kind at most. `tell` emits `hazard` before anybody gets there, and `ui/hud.ts` has the words. The breath of the
+  root goes by the clock of the world (`breathAt`), so it needs no state, and the picture, the sound and the rule read the same number.
+- **Things that only stand there** (`CAVE_DECOR`: trunk, pump, heart of the root) are solid tiles with a model in `render/models/underground.ts`.
+- **For #33 and #34:** the last room of the Choir (room 5) keeps three places free: `V` for Vale, `K` for the Warden, `Z` for the way out to the sea cave. They are in `area.cave.later` under `vale`, `warden` and `wayOut`, and `hazards.test.ts` checks that nothing is there or happens there; whoever puts something there
+  changes that test. The heart (`Q`) is three metres across and stands between them. The room is black until somebody enters it, like any other, and there is nothing of the hazard in it.
+- **Guards who see** (mode `guard`) stand at their post, turn, and believe what they see after `GUARD.believes`. `heard` sends them to a place and back.
+- **Not there yet:** notes to read (#32), and more than one way out of a cave.
 
 ### Being taken, and lost packs
 
