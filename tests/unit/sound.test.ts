@@ -6,7 +6,7 @@ import { lengthOf } from '../../src/audio/voice.ts';
 import { STAGES, type Stage } from '../../src/data/attention.ts';
 import { SOUND_CUES, type SoundName } from '../../src/data/cues.ts';
 import { FIGURE_SECONDS, type Figure } from '../../src/data/music.ts';
-import { BEDS, BED_NAMES, DUCK, ECHO, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
+import { BEDS, BED_NAMES, DUCK, ECHO, FEET_UNDER, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
 import { keepVolumes, readVolumes } from '../../src/platform/volumes.ts';
 import { FakeContext, fullBank } from '../helpers/fakeAudio.ts';
 
@@ -125,6 +125,27 @@ it('plays what is struck with what in the place of the plain sound', () => {
   mix.play('chop');
   mix.play('chop', { as: ['with/steel', 'on/rock'] });
   expect(asked).toEqual(['chop', 'with/steel', 'on/rock']);
+});
+
+it('lets the steps of the player go by the volume of the effects, and only under ground makes them quieter', () => {
+  const { ctx, mix } = mixer();
+  /** How loud it is played, and the volume that it goes through. */
+  const last = (play: () => void) => {
+    play();
+    const out = [...ctx.sources].at(-1)!.to[0]!;
+    return { gain: out.gain.value, volume: out.to[0]!.to[0]! };
+  };
+  const step = () => last(() => mix.play('step', { as: ['step/cave'], own: true }));
+  const other = () => last(() => mix.play('mine', { as: ['with/stone'], own: true }));
+  mix.setVolumes({ ...all, effects: 5 });
+  expect(step().volume).not.toBe(other().volume);
+  expect(step().volume.gain.value).toBe(loudness(5));
+  expect(other().volume.gain.value).toBe(loudness(5));
+  expect([step().gain, other().gain]).toEqual([1, 1]);
+  mix.setUnder(true);
+  expect([step().gain, other().gain]).toEqual([FEET_UNDER['step/cave'], 1]);
+  mix.setUnder(false);
+  expect(step().gain).toBe(1);
 });
 
 describe('sound on a phone', () => {

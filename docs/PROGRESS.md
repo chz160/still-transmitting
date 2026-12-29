@@ -214,6 +214,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   1. Is anything unpleasant, too loud or too quiet, or tiring after a while? Say which: steps, tools, blows, music, sea and wind.
   2. With your eyes off the screen, could you tell what a sound was and from which side it came: one of the Kept behind you, an animal, a blow that is coming? What did you mix up?
   3. Did you notice that the music changed as the Kept got more interested, and that a small trace is drawn at the lower edge with it? Does the trace help, or does it give away too much?
+- Your steps in caves are quieter now and echo less, most of all in water. Are they still too loud, or now too faint to tell whether you are creeping, and does it still sound like a cave?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
   back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?

@@ -1,9 +1,9 @@
 import { expect as strict, test, type Page } from '@playwright/test';
-import { DUCK, ECHO, GROUND_STEPS, QUIET, VOICES, type Bed } from '../../src/data/sounds.ts';
+import { DUCK, ECHO, FEET_UNDER, GROUND_STEPS, QUIET, VOICES, type Bed } from '../../src/data/sounds.ts';
 import { HEARING } from '../../src/data/cues.ts';
 import { TIME } from '../../src/data/light.ts';
 import { MOODS, type Mood } from '../../src/data/music.ts';
-import { TICK_RATE } from '../../src/data/tuning.ts';
+import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
@@ -193,6 +193,34 @@ test('feet sound of the ground that they are on', async ({ page }) => {
   // Music and surroundings do not step back for them.
   expect(await told(page)).toEqual([]);
   expect(on).toEqual(Object.fromEntries(Object.keys(on).map((g) => [g, [GROUND_STEPS[g as keyof typeof G]]])));
+});
+
+test('a run, a walk and soft steps differ as much in a cave as outside, and each is quieter there by what its ground is given', async ({ page }) => {
+  const sim = newGame({ seed: 1, peaceful: true });
+  await openAndListen(page, plain(sim));
+  const { quiet, walk, run } = PLAYER.noise;
+  const steps = async (ground: number) => {
+    // Only three of the same are played at once.
+    await expect.poll(() => page.evaluate(() => window.__game.sound.mixer!.counts.effects)).toBe(0);
+    await heard(page);
+    await page.evaluate(([ground, loud]) => {
+      const { x, y } = window.__game.sim.state.player;
+      for (const l of loud) window.__game.react([{ type: 'step', x, y, ground, loud: l }]);
+    }, [ground, [run, walk, quiet]] as const);
+    return (await heard(page)).filter((h) => h.name.startsWith('step/'));
+  };
+  for (const ground of ['cave', 'roots', 'chill', 'plank', 'pores'] as const) {
+    await page.evaluate(() => void (window.__game.scape.pretend.under = null));
+    await playOn(page, 30);
+    const outside = await steps(G[ground]);
+    await page.evaluate(() => void (window.__game.scape.pretend.under = true));
+    await playOn(page, 30);
+    const under = await steps(G[ground]);
+    const part = GROUND_STEPS[ground];
+    expect([...outside, ...under].map((h) => h.name), ground).toEqual(Array(6).fill(part));
+    for (const [h, gait] of outside.map((h, i) => [h, [1, 0.65, 0.25][i]!] as const)) expect(h.gain / outside[0]!.gain, ground).toBeCloseTo(gait, 2);
+    under.forEach((h, i) => expect(h.gain / outside[i]!.gain, ground).toBeCloseTo(FEET_UNDER[part]!, 2));
+  }
 });
 
 test('a stroke sounds of the tool and of what it meets', async ({ page }) => {

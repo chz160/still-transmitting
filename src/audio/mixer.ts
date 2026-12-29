@@ -1,7 +1,7 @@
 import { SOUND_CUES, type SoundName } from '../data/cues.ts';
 import type { Figure, Instrument } from '../data/music.ts';
 import { CROSS } from '../data/music.ts';
-import { BED_NAMES, BUSES, DUCK, ECHO, FOLLOW, LIMIT, OWN_URGENCY, QUIET, URGENCY, VOICES, VOLUME, type Bed, type Bus, type Part } from '../data/sounds.ts';
+import { BED_NAMES, BUSES, DUCK, ECHO, FEET, FEET_UNDER, FOLLOW, LIMIT, OWN_URGENCY, QUIET, URGENCY, VOICES, VOLUME, type Bed, type Bus, type Part } from '../data/sounds.ts';
 import { build, secondsOf, type Bank, type ClipName } from './clips.ts';
 import { TUNED } from './recipes.ts';
 import { noiseFor } from './voice.ts';
@@ -60,7 +60,10 @@ export class Mixer {
   private bus: Record<Bus, GainNode>;
   /** In front of the volumes of music and surroundings: what steps back for a cue or for a page. */
   private stepped: { music: GainNode; ambience: GainNode };
+  /** The player's own steps, as loud as the other effects, but with less of an echo. */
+  private feet: GainNode;
   private echo: GainNode;
+  private under = false;
   private hiss: AudioBuffer | null = null;
   private effects: Playing[] = [];
   private music: Playing[] = [];
@@ -96,12 +99,15 @@ export class Mixer {
     dull.type = 'lowpass';
     dull.frequency.value = ECHO.dull;
     this.bus.effects.connect(wait).connect(dull).connect(this.echo);
+    this.feet = gain(this.bus.effects.gain.value, master);
+    this.feet.connect(gain(ECHO.feet, wait));
     dull.connect(gain(ECHO.again, wait));
   }
 
   setVolumes(v: Volumes): void {
     this.volumes = { ...v };
     for (const b of BUSES) this.bus[b].gain.setTargetAtTime(loudness(v[b]), this.ctx.currentTime, 0.03);
+    this.feet.gain.setTargetAtTime(loudness(v.effects), this.ctx.currentTime, 0.03);
   }
 
   /** How much is left of music and surroundings: 1 in play, less in the bag, nothing on other pages. */
@@ -114,10 +120,12 @@ export class Mixer {
   /** For measuring what is left for a cue: nothing of the effects comes through. */
   mute(): void {
     this.bus.effects.disconnect();
+    this.feet.disconnect();
   }
 
-  /** Under ground everything is heard a second time, and the music makes a new start. */
+  /** Under ground everything is heard a second time, the player's own steps less than the rest, and the music makes a new start. */
   setUnder(under: boolean): void {
+    this.under = under;
     this.echo.gain.setTargetAtTime(under ? ECHO.send : 0, this.ctx.currentTime, CROSS / 3);
     for (const p of [...this.music]) this.stop(p, this.music, CROSS / 3);
   }
@@ -133,7 +141,9 @@ export class Mixer {
     const alike = this.effects.filter((p) => p.name === name);
     if (alike.length >= VOICES.alike && !this.makeRoom(alike, urgency, gain)) return;
     if (this.effects.length >= VOICES.effects && !this.makeRoom(this.effects, urgency, gain)) return;
-    this.start(as?.length ? as : [name], name, this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency);
+    const step = as?.find((p) => FEET.has(p));
+    if (step && this.under) gain *= FEET_UNDER[step] ?? 1;
+    this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency);
   }
 
   /** `note` counts half tones from the A below middle C. */
