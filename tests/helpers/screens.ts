@@ -39,7 +39,7 @@ type Game = TestWindow['__game'] & {
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
   backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
-  banner: { onEvents(e: object[]): void; clear(): void };
+  banner: { onEvents(e: object[]): void; introduce(p: object): void; clear(): void };
   wire: { show(f: string): void };
   glow: { root: HTMLElement };
   gathering: { root: HTMLElement };
@@ -88,7 +88,9 @@ const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0,
 /** Where the letters in the plan of each cave are in the game, and one place of its hazard. */
 const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Z@r^*]/.test(c)))) as Record<string, [number, number]>;
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
-const consts = { EATING, LINK, IN, CAVE: IN.tidewell };
+/** As long as a name can be. */
+const LONGEST = { name: 'Anselm Marchetti' };
+const consts = { EATING, LONGEST, LINK, IN, CAVE: IN.tidewell };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -195,8 +197,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a new day', open: (s) => s.on({ type: 'woke', by: 'need', need: 'warmth', x: 0, y: 0, night: { fires: 2, meat: 3, hares: 2, water: 1 } }) },
   { name: 'in the cell', open: (s) => s.g.wakeInCell('hunger') },
   { name: 'in the cell, after the spores', open: (s) => s.g.wakeInCell('spores') },
-  { name: 'defeat', open: (s) => ((s.g.sim.state.player.cause = 'boar'), s.g.defeat()) },
-  { name: 'defeat by the spores', open: (s) => ((s.g.sim.state.player.cause = 'spores'), s.g.defeat()) },
+  { name: 'defeat', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'boar', defeated: true, captured: true, pack: [] }), s.g.defeat()) },
   { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, forget', open: (s) => (s.g.pause(), s.g.backupPages.askForget()) },
@@ -205,6 +206,10 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
   { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
   { name: 'turn the phone', open: (s) => void (s.g.turn.hidden = false) },
+  // The most that the page about the end of somebody has to say, and the first words of the next one.
+  { name: 'defeat, with all there is to say', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'kept', defeated: true, captured: true, ashore: { tick: -52 * 480 * 30, x: 1, y: 1 } }), (s.g.saves.trouble = 'full'), s.g.defeat()) },
+  { name: 'the next survivor, and who that is', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, nth: 2 }), s.g.banner.introduce(s.g.sim.state.player), s.play(1)), sees: '.banner' },
+  { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause()), sees: 'h2 small' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 

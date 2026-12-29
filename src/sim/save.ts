@@ -7,6 +7,7 @@ import { NODES } from '../data/nodes.ts';
 import { PLACES } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
+import { LOOKS } from '../data/survivors.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
@@ -18,7 +19,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,6 +78,23 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   },
   // #25. Barriers that stay open, and three more caves. Nobody could open one before, and a cave that nobody has been in has no entry, so there is nothing to bring up to date.
   9: () => {},
+  // #29. The survivors. Whoever plays an older game is its first one, so all that has been done in it so far is their doing, as far as the state tells: nothing is said about the rest. One who
+  // has died already stays where they are, and the page that tells of it leads on to the next.
+  10: (s) => {
+    const p = s.player;
+    const names = ['Ines Farrow', 'Tomas Quist', 'Maren Halloran', 'Idris Ekholm', 'Oona Varley', 'Bram Castell', 'Lina Westby', 'Eero Sandell'];
+    p.name = names[(s.seed >>> 0) % names.length];
+    p.look = { skin: 'tan', hair: 'dark', cut: 'short', build: 'middle', clothes: 'navy', orange: 'vest', own: 'none' };
+    p.nth = 1;
+    p.ashore = p.area === 'test' ? { tick: 0, x: 28.5, y: 44.5 } : { tick: 0, x: 106.5, y: 176.5 };
+    p.deeds = {
+      since: s.tick, beaten: 0, hunted: 0, built: s.structures.filter((o: OldState) => o.done).length, nights: 0, regions: s.known.region ? [s.known.region] : [],
+      caves: Object.keys(s.caves), clues: [...s.known.clues],
+      opened: Object.entries(s.nodes).flatMap(([area, map]: OldState) => Object.values(map).flatMap((c: OldState) => (c.cleared ? [`${area} ${c.cleared}`] : []))),
+      taken: p.captured ? s.tick : null,
+    };
+    s.fallen = [];
+  },
 };
 
 /** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
@@ -118,9 +136,9 @@ export interface Saved {
 /** The checksum over everything else in a copy. */
 export const sumOf = ({ n, by, v, build, land, text }: Omit<Saved, 'sum'>) => checksum(JSON.stringify([n, by, v, build, land]) + text);
 
-/** Every area that something in the state is in. It may be a state from before there were animals, packs that lie about, or caves to go into. */
-function areasOf(s: Omit<GameState, 'animals' | 'packs' | 'caves'> & Partial<GameState>): AreaId[] {
-  return [...new Set<AreaId>([s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(s.animals ?? []).map((o) => o.area), ...(s.packs ?? []).map((o) => o.area), ...(s.kept ?? []).map((o) => o.area), ...(Object.keys({ ...s.nodes, ...s.caves }) as AreaId[])])].sort();
+/** Every area that something in the state is in. It may be a state from before there were animals, packs that lie about, caves to go into, or others who came before. */
+function areasOf(s: Omit<GameState, 'animals' | 'packs' | 'caves' | 'fallen'> & Partial<GameState>): AreaId[] {
+  return [...new Set<AreaId>([...(s.fallen ?? []).map((o) => o.area), s.player.area, ...s.structures.map((o) => o.area), ...s.drops.map((o) => o.area), ...(s.animals ?? []).map((o) => o.area), ...(s.packs ?? []).map((o) => o.area), ...(s.kept ?? []).map((o) => o.area), ...(Object.keys({ ...s.nodes, ...s.caves }) as AreaId[])])].sort();
 }
 
 const prints = new WeakMap<Area, string>();
@@ -179,7 +197,7 @@ export function migrate(state: GameState): void {
 /** Whether everything that the state names exists here. Items and the like may be added without a new version. */
 function isKnown(s: GameState): boolean {
   const p = s.player;
-  const items = [...p.pack, ...s.drops, ...s.packs.flatMap((o) => o.pack), ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
+  const items = [...p.pack, ...s.drops, ...[...s.packs.map((o) => o.pack), ...s.fallen.map((o) => o.carried)].flat(), ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
   return (
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
     s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
@@ -192,6 +210,7 @@ function isKnown(s: GameState): boolean {
     s.known.clues.every((id) => Object.hasOwn(CLUES, id)) &&
     Object.entries(s.caves).every(([id, o]) => isArea(id) && o.laid.every((item) => Object.hasOwn(ITEMS, item))) &&
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
+    [p, ...s.fallen].every(({ look }) => (Object.keys(LOOKS) as (keyof typeof LOOKS)[]).every((part) => (LOOKS[part] as readonly string[]).includes(look[part]))) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
   );
 }
@@ -241,6 +260,8 @@ function fitToMap(s: GameState, id: AreaId): void {
   }
   // What was lost must be where one can get at it. The way in is.
   for (const k of s.packs) if (k.area === id && !free(k.x, k.y, PLAYER.radius)) Object.assign(k, a.spawn);
+  // The remains lie where the pack does.
+  for (const o of s.fallen) if (o.area === id && !free(o.x, o.y, PLAYER.radius)) Object.assign(o, a.spawn);
   for (const d of s.drops) {
     const n = sim.nodeOn(a, Math.floor(d.y) * a.w + Math.floor(d.x));
     const buried = n !== null && Math.hypot(n.x - d.x, n.y - d.y) < NODES[n.kind].radius;

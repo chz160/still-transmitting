@@ -1,8 +1,11 @@
 import { icon } from './icons.ts';
 import { homeGuide } from './homeGuide.ts';
-import type { Need } from '../data/needs.ts';
+import type { Need, Region } from '../data/needs.ts';
+import { PLACES, type CaveId } from '../data/places.ts';
+import { REGIONS } from '../data/regions.ts';
 import type { Trouble } from '../platform/saves.ts';
 import type { Cause, SimEvent } from '../sim/types.ts';
+import type { Ending } from '../sim/systems/survivors.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
 
@@ -92,9 +95,9 @@ export const NEW_VERSION = 'A new version is ready for your next visit.';
 const NEW_GAME = '<button class="go quiet" data-act="new">New game</button>';
 
 /** Also what a player sees who comes back. `day` is then where they were. */
-export const pausePage = (day = '') => `
+export const pausePage = (day = '', name = '') => `
   <section class="page veil paused">
-    <h2>Paused</h2>
+    <h2>Paused${name && `<small>${name}</small>`}</h2>
     ${day && `<p>${day}</p>`}
     <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button><button class="go quiet" data-act="settings">Settings</button></div>
     ${__PREVIEW__ ? '<div class="row"><button class="go quiet" data-act="stats">Performance readout</button></div>' : ''}
@@ -156,22 +159,27 @@ export function wokePage({ by, need, night, sky }: Extract<SimEvent, { type: 'wo
   </section>`;
 }
 
-/** What happened, and what would have helped. */
-const DEFEATS: Record<Cause, [string, string]> = {
-  kept: ['They got you', 'When an arm goes up, dodge. Then hit back before it recovers.'],
-  boar: ['A boar ran you down', 'It scrapes the ground, then runs in a straight line. Dodge to the side, then hit it while it pants.'],
-  thirst: ['You died of thirst', 'Nobody here lasts long without water. Once the drop is empty, your health runs out.'],
-  hunger: ['You starved', 'Hunger takes your strength first, then your health. Eat before it gets that far.'],
-  warmth: ['You froze', 'Nights are cold, and standing in water makes them deadly. Stay dry after dark, and stay near a fire.'],
-  spores: ['The spores choked you', 'The root swells and glows before it breathes out. Stay off its pores until it rests.'],
+const ENDS: Record<Cause, string> = {
+  kept: 'Killed in an attack.',
+  boar: 'Killed by a boar.',
+  thirst: 'Died of thirst.',
+  hunger: 'Died of hunger.',
+  warmth: 'Died of the cold.',
+  spores: 'Died of the spores.',
 };
+const inCave = (id: CaveId) => `in ${PLACES[id].name.replace('The', 'the')}`;
 
-export const defeatPage = (cause: Cause) => `
-  <section class="page veil">
-    <h2>${DEFEATS[cause][0]}</h2>
-    <p>${DEFEATS[cause][1]}</p>
-    <button class="go" data-act="again">Try again</button>
+/** The end of somebody with whom the player may have spent hours, so it says who that was before anything else, and gives no advice. Somebody else goes on from here. */
+export function defeatPage({ name, days, cause, bag }: Ending): string {
+  const lived = days < 1 ? 'less than a day' : days < 2 ? 'one day' : `${Math.floor(days)} days`;
+  return `
+  <section class="page veil ended">
+    <h2>${name}</h2>
+    <p>Lived ${lived} on the island. ${ENDS[cause]}</p>
+    ${bag ? `<p class="dim">The bag still lies ${bag in REGIONS ? REGIONS[bag as Region].where : inCave(bag as CaveId)}, for whoever comes next.</p>` : ''}
+    <div class="row"><button class="go" data-act="next">Next survivor</button><button class="go quiet" data-act="title">To the title</button></div>
   </section>`;
+}
 
 export const lostPage = () => `
   <section class="page solid dark" hidden>

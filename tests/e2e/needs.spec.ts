@@ -87,8 +87,8 @@ test('with reduced motion a low need stands out without moving', async ({ page }
   expect(grey.width).toBe('2px');
 });
 
-for (const [need, title] of [['thirst', 'You died of thirst'], ['hunger', 'You starved'], ['warmth', 'You froze']] as const) {
-  test(`dying of ${need} says so, and trying again starts well`, async ({ page }) => {
+for (const [need, title] of [['thirst', 'Died of thirst.'], ['hunger', 'Died of hunger.'], ['warmth', 'Died of the cold.']] as const) {
+  test(`dying of ${need} says so, and the next survivor starts well`, async ({ page }) => {
     await start(page);
     await page.evaluate((need) => {
       const { sim } = window.__game;
@@ -103,9 +103,9 @@ for (const [need, title] of [['thirst', 'You died of thirst'], ['hunger', 'You s
       p.needs[need] = 0;
       window.__frames(60);
     }, need);
-    await expect(page.getByRole('heading', { name: title })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'They got you' })).toBeHidden();
-    await page.getByRole('button', { name: 'Try again' }).tap();
+    await expect(page.locator('.ended')).toContainText(title);
+    await expect(page.locator('.ended')).not.toContainText('Killed');
+    await page.getByRole('button', { name: 'Next survivor' }).tap();
     expect(await after(page, {})).toMatchObject({ words: ['', '', ''], edge: expect.any(Number) });
     expect(await page.evaluate(() => window.__game.sim.state.player.cause)).toBeNull();
   });

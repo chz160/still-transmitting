@@ -197,8 +197,14 @@ export class PlayerView extends ActorView {
     if (this.mask) this.mask.visible = on;
   }
 
-  constructor(material: Material) {
-    super(new Figure(personGeometry(PLAYER_OUTFIT), material, PLAYER_OUTFIT), material);
+  constructor(material: Material, outfit = PLAYER_OUTFIT) {
+    super(new Figure(personGeometry(outfit), material, outfit), material);
+  }
+
+  /** Also the body itself, which is made for this one alone. */
+  override dispose(): void {
+    super.dispose();
+    this.figure.mesh.geometry.dispose();
   }
 
   sync(p: Player, a: Area, alpha: number, dt: number, masked = false): void {

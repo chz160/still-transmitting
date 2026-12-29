@@ -1,0 +1,100 @@
+import { ITEMS } from '../../data/items.ts';
+import { NODES } from '../../data/nodes.ts';
+import { PLACES, type PlaceId } from '../../data/places.ts';
+import { PLAYER } from '../../data/tuning.ts';
+import { canStand, obstacleDepth } from '../move.ts';
+import type { Point } from '../path.ts';
+import type { Sim } from '../sim.ts';
+import type { AreaId, Drop, LostPack } from '../types.ts';
+import { G, HAZARD_GROUND, heightAt, isWater, solidGround, type Area } from '../world/area.ts';
+import { getArea } from '../world/world.ts';
+import { throwDown } from './capture.ts';
+
+/**
+ * What the dead leave behind has to be within reach of whoever comes next, who has nothing but their hands: no machete for the growth, no mask for the spores, and no way over
+ * walls that closed behind somebody else. GAME_DESIGN section 7, rules 4 and 8.
+ */
+
+/** 1 for every tile that can be walked to from a place with bare hands. The door of a cell can be broken with those. Trees and boulders are left where they are. */
+export function bareReach(sim: Sim, a: Area, from: Point): Uint8Array {
+  const { w, h, height } = a;
+  const out = new Uint8Array(w * h);
+  const start = Math.floor(from.y) * w + Math.floor(from.x);
+  const todo = [start];
+  out[start] = 1;
+  for (let t = todo.pop(); t !== undefined; t = todo.pop()) {
+    const x = t % w;
+    for (let d = 0; d < 4; d++) {
+      const nx = d === 0 ? x - 1 : d === 1 ? x + 1 : x;
+      const o = d === 0 ? t - 1 : d === 1 ? t + 1 : d === 2 ? t - w : t + w;
+      if (out[o] || solidGround(a, nx, Math.floor((o - nx) / w)) || Math.abs(height[o]! - height[t]!) > 1 || sim.base.blocks(a, o, 'player')) continue;
+      const n = sim.nodeOn(a, o);
+      if (n && NODES[n.kind].radius > 0 && NODES[n.kind].harvest !== 'force') continue;
+      out[o] = 1;
+      todo.push(o);
+    }
+  }
+  return out;
+}
+
+const HARMFUL: ReadonlySet<number> = new Set(Object.values(HAZARD_GROUND));
+/** Whether a heap can lie there: on a tile of `reach`, with room to stand at it, and not on or in anything built. `dry` if it may not be in water or where it is dangerous either. */
+function lies(sim: Sim, a: Area, reach: Uint8Array, x: number, y: number, dry: boolean): boolean {
+  const tile = Math.floor(y) * a.w + Math.floor(x);
+  if (!reach[tile] || sim.base.at(a, tile)) return false;
+  const ground = a.ground[tile]!;
+  if (dry && (isWater(ground) || (HARMFUL.has(ground) && ground !== G.roots))) return false;
+  return canStand(sim, a, x, y, PLAYER.radius, heightAt(a, Math.floor(x), Math.floor(y)), 'player') && obstacleDepth(sim, a, x, y, PLAYER.radius, 'player') === 0;
+}
+
+/** Where a heap can lie that is nearest to a place, which is the place itself if that will do. Without anything else it is the way in. */
+function restingPlace(sim: Sim, a: Area, reach: Uint8Array, at: Point): Point {
+  for (const dry of [true, false]) {
+    if (lies(sim, a, reach, at.x, at.y, dry)) return { x: at.x, y: at.y };
+    let best: Point | null = null;
+    let least = Infinity;
+    for (let t = 0; t < reach.length; t++) {
+      if (!reach[t]) continue;
+      const [x, y] = [(t % a.w) + 0.5, Math.floor(t / a.w) + 0.5];
+      const d = Math.hypot(x - at.x, y - at.y);
+      if (d >= least || !lies(sim, a, reach, x, y, dry)) continue;
+      least = d;
+      best = { x, y };
+    }
+    if (best) return best;
+  }
+  return { x: a.spawn.x, y: a.spawn.y };
+}
+
+/** Where the remains of the player will lie, once somebody else has come ashore at `landing`. Changes nothing, so the page that tells of the death can ask as well. */
+export function remainsAt(sim: Sim, landing: Point): Point {
+  const a = sim.area;
+  return restingPlace(sim, a, bareReach(sim, a, a.cave ? a.spawn : landing), sim.state.player);
+}
+
+/** It lies where the cave has had it from the beginning. What closes the way to it there is meant to be opened, and what that takes is looked after like everything else. */
+const atSource = (a: Area, d: Drop): boolean => a.cave?.gear.some((g) => g.item === d.item && Math.hypot(g.x - d.x, g.y - d.y) < 0.1) ?? false;
+
+/** Brings every heap, and every loose thing that is needed to finish, to where the next one can get at it. */
+export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
+  const s = sim.state;
+  for (const id of new Set<AreaId>([landArea, ...s.packs.map((k) => k.area), ...s.drops.map((d) => d.area)])) {
+    const a = getArea(id);
+    // Another open map than the one that they come ashore on is not theirs to get to.
+    if (!a.cave && id !== landArea) continue;
+    const reach = bareReach(sim, a, a.cave ? a.spawn : landing);
+    const beside = (at: Point) => {
+      for (let y = Math.floor(at.y) - 1; y <= at.y + 1; y++) for (let x = Math.floor(at.x) - 1; x <= at.x + 1; x++) if (reach[y * a.w + x]) return true;
+      return false;
+    };
+    for (const k of s.packs.filter((o) => o.area === id)) if (!reach[Math.floor(k.y) * a.w + Math.floor(k.x)]) Object.assign(k, restingPlace(sim, a, reach, k));
+    for (const d of s.drops.filter((o) => o.area === id && ITEMS[o.item].required && !atSource(a, o))) {
+      // Spores close a mouth for ever, but not to one whose things are in there (`leftInside`). A loose thing has to be a heap for that.
+      const shut = a.cave && PLACES[id as PlaceId].cave === 'spores';
+      if (!shut && beside(d)) continue;
+      s.drops.splice(s.drops.indexOf(d), 1);
+      const lost: LostPack = { id: sim.id(), area: id, ...restingPlace(sim, a, reach, d), pack: [{ item: d.item, n: d.n }], weapon: null, quick: null };
+      throwDown(sim, lost);
+    }
+  }
+}

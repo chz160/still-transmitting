@@ -381,7 +381,7 @@ test('people move as the game says: they walk, wind up, and rock back when hit',
   expect(seen.struck).toBeLessThan(seen.bent - 0.3);
 });
 
-test('trying again starts on finished ground', async ({ page }) => {
+test('the next survivor stands on finished ground', async ({ page }) => {
   await start(page);
   const first = await page.evaluate(() => {
     const g = window.__game;
@@ -398,7 +398,7 @@ test('trying again starts on finished ground', async ({ page }) => {
   expect(first.ground).toBeGreaterThan(6);
   // The fall is shown first, in play time.
   await page.evaluate(() => window.advance(20, 100));
-  await page.getByRole('button', { name: /again/i }).tap();
+  await page.getByRole('button', { name: 'Next survivor' }).tap();
   const again = await page.evaluate(() => {
     const g = window.__game;
     window.advance(1, 16);

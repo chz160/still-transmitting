@@ -4,12 +4,18 @@ import { has, move, overflow, remove } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Command, Input, SimEvent } from '../types.ts';
 import { dismantle, isKind, mend, place, stoke, transfer } from './build.ts';
+import { isFinal } from './capture.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
+import { nextSurvivor } from './survivors.ts';
 import { tooWet } from './weather.ts';
 
 /** Applies menu actions. Anything impossible is ignored: the UI may be a frame out of date, so nothing that it sends is trusted. */
 export function runCommands(sim: Sim, input: Pick<Input, 'commands'>): void {
+  if (sim.state.player.defeated) {
+    if (isFinal(sim) && input.commands.some((c) => c?.type === 'next')) nextSurvivor(sim);
+    return;
+  }
   for (const c of input.commands as (Command | null | undefined)[]) if (c) run(sim, c);
   settle(sim);
 }

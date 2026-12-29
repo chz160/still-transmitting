@@ -1,5 +1,4 @@
-import { NEEDS, WARMTH } from '../data/needs.ts';
-import { PLAYER } from '../data/tuning.ts';
+import { firstPlayer } from './person.ts';
 import { Rng } from './rng.ts';
 import { SAVE_VERSION } from './save.ts';
 import { Sim } from './sim.ts';
@@ -25,13 +24,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     rng: Rng.seeded(seed).s,
     tick: 0,
     nextId: 2,
-    player: {
-      id: 1, area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, facing: -Math.PI / 2, vx: 0, vy: 0,
-      name: 'Survivor', hp: PLAYER.maxHealth, stamina: PLAYER.maxStamina, rest: 9,
-      needs: { thirst: NEEDS.full, warmth: WARMTH.day, hunger: NEEDS.full }, warned: { thirst: 0, warmth: 0, hunger: 0 },
-      act: null, aim: null, striking: false, pressed: null, dodge: null, dodgeCd: 0, grace: 0,
-      sinceHurt: 99, soaked: 0, noise: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: false, held: false, waking: null,
-    },
+    player: firstPlayer(seed, area, at),
     kept: [],
     groups: {},
     animals: [],
@@ -46,6 +39,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     known: { region: null, seen: '', found: [], clues: [] },
     drops: [],
     packs: [],
+    fallen: [],
     arrows: [],
     structures: [],
     nodes: {},

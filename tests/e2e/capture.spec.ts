@@ -197,7 +197,7 @@ test('closing the browser at any moment on the way: it goes on from there', asyn
   expect(await player(page)).toMatchObject({ area: 'tidewell', pack: PACK, captured: true });
 });
 
-test('the second defeat has the page of the last one, also under the ground', async ({ page }) => {
+test('the second defeat has the page about the end, also under the ground, and somebody else comes ashore', async ({ page }) => {
   await fall(page);
   await frames(page, 50);
   await button(page, 'Get up').tap();
@@ -208,10 +208,10 @@ test('the second defeat has the page of the last one, also under the ground', as
     p.needs.thirst = 0;
   });
   await frames(page, 60);
-  await expect(page.getByRole('heading', { name: 'You died of thirst' })).toBeVisible();
-  await button(page, 'Try again').tap();
+  await expect(page.locator('.ended')).toContainText('Died of thirst. The bag still lies in the Tidewell, for whoever comes next.');
+  await button(page, 'Next survivor').tap();
   await frames(page, 5);
-  expect(await player(page)).toMatchObject({ area: 'island', captured: false, hp: 100 });
+  expect(await player(page)).toMatchObject({ area: 'island', captured: false, hp: 100, pack: ['torch', 'ration', 'bandage'].map((item) => expect.objectContaining({ item })) });
 });
 
 test('neither the bag nor a pause gets in the way of the fall', async ({ page }) => {

@@ -301,13 +301,18 @@ describe('loading', () => {
     expect(await b.fetch(b.link!.code)).toEqual({ failed: 'newer' });
   });
 
-  it('does not open what is damaged, or a game that has ended', async () => {
+  it('opens a game in which somebody has died for good, because the next survivor goes on from there', async () => {
+    const b = phone();
+    const over = at(10);
+    Object.assign(over.player, { defeated: true, captured: true, hp: 0, cause: 'thirst' });
+    await b.start(over);
+    expect(await phone().fetch(b.link!.code)).toMatchObject({ state: over });
+  });
+
+  it('does not open what is damaged', async () => {
     const b = phone();
     await b.start(at(10));
     expect(await plant(b, { sum: 'f'.repeat(16) })).toEqual({ failed: 'damaged' });
-    const over = at(10);
-    over.player.defeated = true;
-    expect(await plant(b, { text: JSON.stringify(over) })).toEqual({ failed: 'damaged' });
     // Handed out by somebody who means harm, and past the server's own check.
     for (const n of ['<img src=x onerror=alert(1)>', '1" onclick="alert(1)']) {
       const trap = at(10);

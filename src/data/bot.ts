@@ -173,6 +173,8 @@ export const BOT = {
   toWater: 32,
   /** The ring of walls, counted in tiles from the middle to the wall. */
   ring: 6,
+  /** It goes this far for the bag of somebody who died. */
+  bagFrom: 14,
   /** Sees to a piece that needs it if it comes this near to it. */
   onTheWay: 14,
   /** Free places in the bag that it wants to have when it leaves its camp. */

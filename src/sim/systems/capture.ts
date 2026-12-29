@@ -4,10 +4,11 @@ import { TIME } from '../../data/light.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
 import { has, packSize, stow } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { LostPack } from '../types.ts';
+import type { Input, LostPack } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { passNight } from './animals.ts';
 import { passTime, turnStage } from './attention.ts';
+import { runCommands } from './commands.ts';
 import { manCave, postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
@@ -16,15 +17,15 @@ import { stepStructures } from './structures.ts';
 import { putDown } from './ways.ts';
 import { stepWeather } from './weather.ts';
 
-/** The first defeat of a survivor is not the end: they are carried off, and wake in a cell. The second one is (GAME_DESIGN section 7). */
+/** The first defeat of a survivor is not the end: they are carried off, and wake in a cell. The second one is, and leads to the next survivor (GAME_DESIGN section 7). */
 
 /** Whether it is over for this survivor. Until then a defeat is only a fall. */
 export const isFinal = ({ state: { player: p } }: Sim): boolean => p.defeated && p.captured;
 
-/** Runs instead of everything else while the player lies there. The world stands still for the fall, and then half a day is gone. */
-export function stepFallen(sim: Sim): void {
+/** Runs instead of everything else while the player lies there. The world stands still for the fall, and then half a day is gone. After the last fall it stands still until somebody else is to come. */
+export function stepFallen(sim: Sim, input: Input): void {
   const p = sim.state.player;
-  if (p.captured) return;
+  if (p.captured) return runCommands(sim, input);
   p.sinceHurt += DT;
   if (p.sinceHurt >= CAPTURE.fall) takeAway(sim);
 }
@@ -72,14 +73,16 @@ function takeAway(sim: Sim): void {
   }
   manCave(sim);
   sim.regrow();
+  p.deeds.taken = s.tick;
   sim.emit({ type: 'captured', cause });
 }
 
-/** Onto the heap of one who was there before them, if they never came back for it. */
-function throwDown(sim: Sim, lost: LostPack): void {
+/** Onto the heap of one who was there before them, if they never came back for it. Returns the one that it is in now. */
+export function throwDown(sim: Sim, lost: LostPack): LostPack {
   const old = sim.state.packs.find((k) => k.area === lost.area && Math.hypot(k.x - lost.x, k.y - lost.y) < CAPTURE.heap);
   if (!old) sim.state.packs.push(lost);
   else Object.assign(old, { pack: [...lost.pack, ...old.pack], weapon: lost.weapon, quick: lost.quick });
+  return old ?? lost;
 }
 
 /** Whether any of it would fit into the bag. */

@@ -9,6 +9,7 @@ import { getArea } from './world/world.ts';
 import type { Area, MapNode } from './world/area.ts';
 import { openRooms } from './systems/caves.ts';
 import { stepFallen } from './systems/capture.ts';
+import { stepDeeds } from './systems/deeds.ts';
 import { stepPlayer } from './systems/player.ts';
 import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
@@ -82,7 +83,7 @@ export class Sim {
       b.prevX = b.x;
       b.prevY = b.y;
     }
-    if (s.player.defeated) return stepFallen(this);
+    if (s.player.defeated) return stepFallen(this, input);
     // The world stands still until they get up.
     s.player.waking = null;
     if (s.tick % 30 === 0) this.regrow();
@@ -101,6 +102,7 @@ export class Sim {
     stepNoise(this);
     stepAttention(this);
     stepPlaces(this);
+    stepDeeds(this);
   }
 
   emit(e: SimEvent): void {

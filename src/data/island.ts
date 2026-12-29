@@ -185,7 +185,7 @@ export const TRAILS: readonly { surface: Surface; width: number; points: readonl
   { surface: 'cinder', width: 3, points: [[157, 42], [156, 52], [153, 62]] },
 ];
 
-/** Where the sea puts a survivor down. The first one always wakes on the coast; the others are for those who come after (#30). */
+/** Where the sea puts a survivor down. The first one always wakes on the coast; the others are for those who come after. */
 export const LANDINGS: Record<Region, { x: number; y: number }> = {
   coast: { x: 106, y: 176 },
   pinewood: { x: 31, y: 112 },

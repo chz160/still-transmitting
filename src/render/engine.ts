@@ -9,6 +9,7 @@ import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { PLACES } from '../data/places.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
+import { FIRST_LOOK, type Look } from '../data/survivors.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
@@ -21,6 +22,7 @@ import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
 import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
+import { outfitFor } from './models/people.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
@@ -130,6 +132,8 @@ export class Engine {
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
+  /** Whose body that is. */
+  private look = JSON.stringify(FIRST_LOOK);
   private kept = new Map<number, KeptView>();
   private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
@@ -281,6 +285,17 @@ export class Engine {
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
+    this.become(p.look);
+  }
+
+  /** Another survivor has another body. */
+  private become(look: Look): void {
+    const now = JSON.stringify(look);
+    if (now === this.look) return;
+    this.look = now;
+    this.player.dispose();
+    this.player = new PlayerView(this.plain, outfitFor(look));
+    this.actors.add(this.player.group);
   }
 
   /** The level in force, whether chosen or automatic. */
@@ -448,6 +463,7 @@ export class Engine {
           break;
         // Another map, or another place on it. Nothing of the old one may be left in the picture, and the camera must not fly there.
         case 'captured':
+        case 'landed':
         case 'entered':
           this.setSim(this.sim!);
           break;

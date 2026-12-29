@@ -566,9 +566,14 @@ test('the last defeat cannot be undone by closing the game', async ({ page }) =>
   });
   await frames(page, 3);
   expect(await page.evaluate(() => window.__game.sim.state.player.defeated)).toBe(true);
-  await page.reload();
-  await expect(button(page, 'Play')).toBeVisible();
-  await expect(paused(page)).toBeHidden();
+  // Neither does it leave out the page that tells of it, however often.
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await expect(button(page, 'Next survivor')).toBeVisible();
+    await expect(page.getByText('Died of thirst.')).toBeVisible();
+    await expect(paused(page)).toBeHidden();
+    await expect(button(page, 'Play')).toBeHidden();
+  }
 });
 
 test('a damaged game is not passed over in silence because the one before it had ended', async ({ page }) => {
@@ -582,8 +587,8 @@ test('a damaged game is not passed over in silence because the one before it had
   const over = { ...old, text: JSON.stringify(ended) };
   await plant(page, { 0: { ...over, sum: sumOf(over) }, 1: { ...last, sum: '0' } });
   await page.reload();
-  await expect(page.getByText('Your last game was damaged')).toBeVisible();
-  await expect(button(page, 'Play')).toBeVisible();
+  await expect(page.getByText('This is the one before it, so the last minutes may be missing.')).toBeVisible();
+  await expect(button(page, 'Next survivor')).toBeVisible();
 });
 
 test('sleeping: the picture fades, a page tells about the night, and the game is saved in the morning', async ({ page }) => {

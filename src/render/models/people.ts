@@ -1,5 +1,6 @@
 import { Bone, Matrix4, Skeleton, SkinnedMesh, type BufferGeometry, type Material } from 'three';
 import type { KeptType } from '../../data/enemies.ts';
+import { FLOTILLA, FIRST_LOOK, BUILDS, CLOTHES, HAIRS, HATS, OWN_COLOURS, SKINS, type CutId, type Look, type OwnId } from '../../data/survivors.ts';
 import { hash2, noise2 } from '../../sim/world/noise.ts';
 import { addGear, type Gear } from './keptGear.ts';
 import { emptyMesh, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
@@ -10,11 +11,12 @@ export const B = { root: 0, body: 1, head: 2, armL: 3, armR: 4, legL: 5, legR: 6
 export interface Outfit {
   skin: number;
   hair: number;
-  hairStyle: 'short' | 'long' | 'bun' | 'bald' | 'cap' | 'hood';
+  hairStyle: 'short' | 'long' | 'bun' | 'curls' | 'braid' | 'bald' | 'cap' | 'hood' | 'woolHat' | 'rainHat';
+  hat?: number;
   coat: number;
   coatTrim: number;
   /** Worn over the coat. */
-  over: 'none' | 'lifeVest' | 'harness' | 'poncho' | 'straps';
+  over: 'none' | 'lifeVest' | 'floatJacket' | 'bib' | 'harness' | 'poncho' | 'straps';
   overColor: number;
   legs: number;
   boots: number;
@@ -27,6 +29,8 @@ export interface Outfit {
   bulk?: number;
   /** Large things worn or carried, which set its outline. */
   gear?: Gear;
+  /** Something small of their own. */
+  own?: { what: Exclude<OwnId, 'none'>; color: number };
 }
 
 const S = 1 / 12;
@@ -58,6 +62,28 @@ function grow(v: Vox, amount: number, seed: number): void {
   }
 }
 
+/** The small thing that somebody has kept. `tw` and `td` are how wide and deep the body is. */
+function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' | 'body', tw = 0, td = 0): void {
+  if (part === 'head') {
+    if (what === 'goggles') v.box(1, 6, 1, 8, 1, 7, 0x24262b).box(2, 6, 8, 2, 2, 1, color).box(6, 6, 8, 2, 2, 1, color).box(4, 6, 8, 2, 1, 1, 0x24262b);
+    if (what === 'earmuffs') v.box(0, 3, 3, 2, 3, 3, color).box(8, 3, 3, 2, 3, 3, color).box(0, 6, 4, 1, 4, 1, 0x2d3034).box(9, 6, 4, 1, 4, 1, 0x2d3034).box(1, 10, 4, 8, 1, 1, 0x2d3034);
+    return;
+  }
+  switch (what) {
+    case 'scarf':
+      v.box(2, 9, 1, tw, 2, td + 2, color).box(3, 5, td + 3, 2, 5, 1, color).box(3, 5, td + 3, 2, 1, 1, shade(color, -0.25));
+      break;
+    case 'ropeCoil':
+      // From one shoulder to the other hip, where the coil hangs. Clear of the orange but for the width of the rope.
+      for (let i = 0; i < 9; i++) for (const z of [td + 3, 0]) v.set(2 + Math.round((i * (tw - 1)) / 8), 1 + i, z, color);
+      v.box(0, 0, 1, 1, 5, 5, color).box(0, 1, 2, 1, 3, 3, shade(color, -0.35));
+      break;
+    case 'binoculars':
+      v.box(1 + tw / 2 - 1, 4, td + 3, 4, 2, 1, color).box(3, 9, 1, 1, 1, td + 2, color).box(tw, 9, 1, 1, 1, td + 2, color).set(3, 7, td + 3, color).set(tw, 7, td + 3, color);
+      break;
+  }
+}
+
 export function personGeometry(o: Outfit): BufferGeometry {
   const m = emptyMesh();
   const g = o.growth ?? 0;
@@ -86,11 +112,29 @@ export function personGeometry(o: Outfit): BufferGeometry {
       head.box(1, 1, 1, 8, 8, 6, o.coat).box(2, 1, 3, 6, 6, 5, o.skin).box(2, 7, 2, 6, 2, 6, o.coat);
       head.set(3, 4, 7, g ? shade(o.skin, -0.45) : 0x24262b).set(6, 4, 7, g ? shade(o.skin, -0.45) : 0x24262b);
       break;
+    case 'curls':
+      // Stands out all round, so that the head is twice as wide as the one of somebody with short hair.
+      head.box(1, 4, 0, 8, 6, 7, o.hair).box(0, 5, 1, 10, 4, 5, o.hair).box(2, 10, 1, 6, 1, 5, o.hair).box(2, 7, 7, 6, 2, 1, o.hair).box(2, 3, 1, 6, 1, 2, o.hair);
+      break;
+    case 'woolHat': {
+      const c = o.hat ?? o.overColor;
+      head.box(2, 4, 1, 6, 3, 1, o.hair).box(1, 4, 2, 1, 2, 3, o.hair).box(8, 4, 2, 1, 2, 3, o.hair);
+      head.box(1, 6, 1, 8, 2, 7, shade(c, -0.2)).box(2, 8, 2, 6, 2, 5, c).box(4, 10, 3, 2, 1, 2, 0xf2efe4);
+      break;
+    }
+    case 'rainHat': {
+      // The brim is longer behind, to lead the water off the collar.
+      const c = o.hat ?? o.overColor;
+      head.box(2, 4, 1, 6, 3, 1, o.hair).box(0, 7, 1, 10, 1, 8, c).box(1, 6, 0, 8, 1, 2, shade(c, -0.15)).box(2, 8, 2, 6, 2, 6, c).box(2, 8, 2, 6, 1, 6, shade(c, -0.2));
+      break;
+    }
     default:
       head.box(2, 7, 2, 6, 2, 6, o.hair).box(2, 4, 1, 6, 4, 1, o.hair).box(1, 5, 2, 1, 3, 4, o.hair).box(8, 5, 2, 1, 3, 4, o.hair).box(2, 7, 7, 3, 1, 1, o.hair);
       if (o.hairStyle === 'long') head.box(2, 0, 1, 6, 5, 1, o.hair).box(1, 2, 2, 1, 4, 2, o.hair).box(8, 2, 2, 1, 4, 2, o.hair);
+      if (o.hairStyle === 'braid') head.box(4, 0, 0, 2, 7, 1, o.hair).box(4, 1, 0, 2, 1, 1, shade(o.hair, -0.3)).box(1, 7, 2, 8, 1, 5, o.hair);
       if (o.hairStyle === 'bun') head.box(3, 6, 0, 4, 3, 1, o.hair).box(4, 9, 3, 2, 1, 3, o.hair);
   }
+  if (o.own) wear(head, o.own, 'head');
   if (o.headset) head.box(1, 4, 3, 1, 3, 3, 0x2d3034).box(8, 4, 3, 1, 3, 3, 0x2d3034).box(2, 9, 4, 6, 1, 1, 0x2d3034).box(8, 2, 6, 1, 1, 3, 0x2d3034);
   grow(head, g, seed + 1);
   meshVox(m, head, { size: S, origin: [5, 0.5, 5], bone: B.head });
@@ -105,6 +149,15 @@ export function personGeometry(o: Outfit): BufferGeometry {
     body.box(2, 3, 1 + td + 1, tw, 6, 1, c).box(2, 3, 1, tw, 6, 1, c).box(1, 5, 2, 1, 4, td, c).box(tw + 2, 5, 2, 1, 4, td, c);
     body.box(2, 5, td + 2, tw, 1, 1, 0xe9e4d2).box(2, 5, 1, tw, 1, 1, 0xe9e4d2);
     body.box(2 + tw / 2 - 1, 3, td + 2, 2, 6, 1, shade(c, -0.3));
+  } else if (o.over === 'floatJacket') {
+    // All orange but for the yoke, which says what is worn under it, and a band that shines.
+    body.box(1, 1, 1, tw + 2, 8, td + 2, c).box(1, 1, 1, tw + 2, 1, td + 2, shade(c, -0.18)).box(2, 4, td + 2, tw, 1, 1, 0xe9e4d2).box(2, 4, 1, tw, 1, 1, 0xe9e4d2);
+    body.box(2, 8, 2, tw, 1, td, o.coat).box(2 + tw / 2 - 1, 1, td + 2, 1, 7, 1, shade(c, -0.35)).box(3, 9, 2, tw - 2, 1, td - 2, o.coatTrim);
+  } else if (o.over === 'bib') {
+    body.box(2, 0, 1, tw, 4, td + 2, c).box(1, 0, 2, tw + 2, 4, td, c).box(3, 4, td + 2, tw - 2, 3, 1, c).box(3, 4, 1, tw - 2, 3, 1, c);
+    // Over both shoulders
+    for (const x of [3, tw]) body.box(x, 7, td + 2, 1, 2, 1, c).box(x, 7, 1, 1, 2, 1, c).box(x, 9, 1, 1, 1, td + 2, c);
+    body.box(4, 4, td + 3, tw - 4, 2, 1, shade(c, -0.18));
   } else if (o.over === 'harness') {
     body.box(3, 1, td + 2, 1, 8, 1, c).box(tw, 1, td + 2, 1, 8, 1, c).box(2, 3, td + 2, tw, 1, 1, c).box(3, 1, 1, 1, 8, 1, c).box(tw, 1, 1, 1, 8, 1, c).box(1, 0, 1, tw + 2, 1, td + 2, 0x3a3835);
   } else if (o.over === 'poncho') {
@@ -114,18 +167,20 @@ export function personGeometry(o: Outfit): BufferGeometry {
     for (let i = 0; i < 8; i++) body.set(2 + Math.round((i * (tw - 1)) / 7), 1 + i, td + 2, c);
     body.box(3, 2, 0, tw - 2, 6, 2, shade(c, 0.15)).box(3, 6, 0, tw - 2, 2, 2, c);
   }
+  if (o.own) wear(body, o.own, 'body', tw, td);
   grow(body, g, seed + 2);
   meshVox(m, body, { size: S, origin: [2 + tw / 2, 0, 2 + td / 2], bone: B.body });
 
   for (const side of [-1, 1] as const) {
     const arm = new Vox(3, 9, 3);
     arm.box(0, 2, 0, 3, 7, 3, o.over === 'poncho' ? shade(o.coat, -0.05) : o.coat).box(0, 2, 0, 3, 1, 3, shade(o.coat, -0.2)).box(0, 0, 0, 3, 2, 3, o.skin);
+    if (o.over === 'floatJacket') arm.box(0, 3, 0, 3, 6, 3, c);
     grow(arm, side > 0 ? g * 1.4 : g * 0.4, seed + 3 + side);
     meshVox(m, arm, { size: S, origin: [1.5, 8, 1.5], bone: side < 0 ? B.armL : B.armR });
 
     const leg = new Vox(3 + (bulk ? 1 : 0), 8, 5);
     const lw = leg.w;
-    leg.box(0, 2, 1, lw, 6, 3, o.legs).box(0, 0, 1, lw, 2, 4, o.boots).box(0, 2, 1, lw, 1, 3, shade(o.boots, 0.12));
+    leg.box(0, 2, 1, lw, 6, 3, o.over === 'bib' ? c : o.legs).box(0, 0, 1, lw, 2, 4, o.boots).box(0, 2, 1, lw, 1, 3, shade(o.boots, 0.12));
     grow(leg, g * 0.5, seed + 7 + side);
     meshVox(m, leg, { size: S, origin: [lw / 2, 8, 2.5], bone: side < 0 ? B.legL : B.legR });
   }
@@ -176,9 +231,24 @@ export class Figure {
   }
 }
 
-export const PLAYER_OUTFIT: Outfit = {
-  skin: 0xd9a27c, hair: 0x4a2f22, hairStyle: 'short', coat: 0x3d5a78, coatTrim: 0x2b4058, over: 'lifeVest', overColor: 0xf07a2e, legs: 0x4b4d55, boots: 0x2f2b2a,
+const CUTS: Record<CutId, Pick<Outfit, 'hairStyle' | 'beard'>> = {
+  short: { hairStyle: 'short' }, long: { hairStyle: 'long' }, bun: { hairStyle: 'bun' }, curls: { hairStyle: 'curls' }, braid: { hairStyle: 'braid' }, bald: { hairStyle: 'bald' },
+  beard: { hairStyle: 'short', beard: true }, woolHat: { hairStyle: 'woolHat' }, rainHat: { hairStyle: 'rainHat' },
 };
+const OVERS = { vest: 'lifeVest', jacket: 'floatJacket', bib: 'bib' } as const satisfies Record<Look['orange'], Outfit['over']>;
+
+/** What a survivor wears, from the parts that they are made of. */
+export function outfitFor(look: Look): Outfit {
+  const { coat, trim, legs, boots } = CLOTHES[look.clothes];
+  const hat = HATS[look.cut];
+  return {
+    skin: SKINS[look.skin], hair: HAIRS[look.hair], ...CUTS[look.cut], ...(hat !== undefined && { hat }), coat, coatTrim: trim, over: OVERS[look.orange], overColor: FLOTILLA, legs, boots, ...BUILDS[look.build],
+    ...(look.own !== 'none' && { own: { what: look.own, color: OWN_COLOURS[look.own] } }),
+  };
+}
+
+/** Whoever begins a game. */
+export const PLAYER_OUTFIT: Outfit = outfitFor(FIRST_LOOK);
 
 export const KEPT_OUTFIT: Record<KeptType, Outfit> = {
   watcher: { skin: 0xb4b9a6, hair: 0x6b6f63, hairStyle: 'hood', coat: 0x968c66, coatTrim: 0x6b6446, over: 'none', overColor: 0x968c66, legs: 0x4a463c, boots: 0x33302a, growth: 0.8, scale: 1.04, gear: 'cape' },

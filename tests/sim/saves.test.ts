@@ -1,11 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ANIMAL_KINDS, ARRIVAL, LIVES } from '../../src/data/animals.ts';
+import { FIRST_LOOK, FIRST_NAMES, LAST_NAMES } from '../../src/data/survivors.ts';
 import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { isFinal } from '../../src/sim/systems/capture.ts';
+import { applyNow } from '../../src/sim/systems/commands.ts';
+import { endingOf } from '../../src/sim/systems/survivors.ts';
 import { stepWeather } from '../../src/sim/systems/weather.ts';
 import { idleInput, type GameState, type Input } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
@@ -268,6 +272,35 @@ describe('older versions', () => {
     }
   });
 
+  it('from before the survivors make the player the first of them, with what the state tells of what they did', () => {
+    for (const map of ['v10', 'v10.island']) {
+      const old = JSON.parse(readFileSync(`tests/fixtures/saves/${map}.json`, 'utf8')) as Saved;
+      const before = JSON.parse(old.text) as GameState;
+      const { state } = openSave(old, BUILD) as { state: GameState };
+      const { player: p } = state;
+      expect(p).toMatchObject({ nth: 1, look: FIRST_LOOK, ashore: { tick: 0 }, pack: before.player.pack, hp: before.player.hp });
+      expect(FIRST_NAMES).toContain(p.name.split(' ')[0]);
+      // They came ashore where a game begins on that map.
+      expect({ x: p.ashore.x, y: p.ashore.y }).toEqual(getArea(p.area).spawn);
+      expect(p.deeds).toMatchObject({ since: state.tick, clues: ['logbook'], caves: expect.arrayContaining(['tidewell', 'rootcellar']), opened: expect.arrayContaining(['island rootcellar']), beaten: 0 });
+      expect(p.deeds.built).toBeGreaterThan(20);
+      expect(state.fallen).toEqual([]);
+
+      // Whoever had died for good in it finds the page about that, and somebody else goes on.
+      const over = structuredClone(before);
+      Object.assign(over.player, { defeated: true, captured: true, held: false, hp: 0, cause: 'thirst' });
+      const opened = openSave(forge(old, (s) => Object.assign(s, over)), BUILD);
+      if (!('state' in opened)) throw new Error(opened.problem);
+      const sim = new Sim(opened.state);
+      expect(isFinal(sim)).toBe(true);
+      expect(endingOf(sim)).toMatchObject({ name: p.name, cause: 'thirst' });
+      applyNow(sim, [{ type: 'next' }]);
+      expect(sim.state.player).toMatchObject({ nth: 2, defeated: false, hp: 100 });
+      expect(sim.state.fallen).toMatchObject([{ name: p.name, cause: 'thirst', carried: before.player.pack }]);
+      expect(sim.state.structures).toEqual(opened.state.structures);
+    }
+  });
+
   it('are not guessed at if there is no way from them', () => {
     expect(() => migrate({ ...newGame({ seed: 1 }).state, v: 0 })).toThrow();
     expect(openSave(seal({ ...newGame({ seed: 1 }).state, v: 0 }, 1, 'a', BUILD), BUILD)).toEqual({ problem: 'damaged' });
@@ -346,7 +379,10 @@ describe('a stored copy', () => {
 
   it('has no time of day, no address and no name of anyone in it', () => {
     expect(Object.keys(saved).sort()).toEqual(['build', 'by', 'land', 'n', 'sum', 'text', 'v']);
-    expect(state.player.name).toBe('Survivor');
+    // The only names in it are those of the survivors, who are made up here.
+    const [first, last] = state.player.name.split(' ');
+    expect(FIRST_NAMES).toContain(first);
+    expect(LAST_NAMES).toContain(last);
   });
 });
 

@@ -1,0 +1,932 @@
+{
+ "state": {
+  "animals": [
+   {
+    "angry": "number",
+    "area": "#20",
+    "facing": "number",
+    "fright": "#28",
+    "from": {
+     "or": [
+      "null",
+      {
+       "x": "number",
+       "y": "number"
+      }
+     ]
+    },
+    "home": {
+     "x": "number",
+     "y": "number"
+    },
+    "hp": "number",
+    "id": "number",
+    "kind": "#26",
+    "mode": "#27",
+    "nerve": "number",
+    "prevX": "number",
+    "prevY": "number",
+    "spares": "number",
+    "steer": "number",
+    "struck": "boolean",
+    "stuck": "number",
+    "t": "number",
+    "until": "number",
+    "vx": "number",
+    "vy": "number",
+    "way": {
+     "or": [
+      "null",
+      "number"
+     ]
+    },
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "arrows": [
+   {
+    "area": "#20",
+    "damage": "number",
+    "id": "number",
+    "left": "number",
+    "prevX": "number",
+    "prevY": "number",
+    "vx": "number",
+    "vy": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "attention": {
+   "came": "boolean",
+   "loud": {
+    "or": [
+     "null",
+     {
+      "area": "#20",
+      "x": "number",
+      "y": "number"
+     }
+    ]
+   },
+   "raid": {
+    "or": [
+     "null",
+     {
+      "at": "number",
+      "from": "number",
+      "group": "number",
+      "left?": [
+       "#21"
+      ],
+      "over": "boolean",
+      "since": "number"
+     }
+    ]
+   },
+   "stage": "#31",
+   "turned": "number",
+   "value": "number"
+  },
+  "blowAt": "number",
+  "caves": {
+   "#20?": {
+    "laid": [
+     "#12"
+    ],
+    "rooms": "number"
+   }
+  },
+  "drops": [
+   {
+    "area": "#20",
+    "delay": "number",
+    "id": "number",
+    "item": "#12",
+    "left?": "true",
+    "n": "number",
+    "shed?": "true",
+    "wanted?": "true",
+    "wear?": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "fallen": [
+   {
+    "area": "#20",
+    "ashore": {
+     "tick": "number",
+     "x": "number",
+     "y": "number"
+    },
+    "carried": [
+     {
+      "item": "#12",
+      "n": "number",
+      "wear?": "number"
+     }
+    ],
+    "cause": "#19",
+    "deeds": {
+     "beaten": "number",
+     "built": "number",
+     "caves": [
+      "#8"
+     ],
+     "clues": [
+      "#9"
+     ],
+     "hunted": "number",
+     "nights": "number",
+     "opened": [
+      "string"
+     ],
+     "regions": [
+      "#7"
+     ],
+     "since": "number",
+     "taken": {
+      "or": [
+       "null",
+       "number"
+      ]
+     }
+    },
+    "home": {
+     "or": [
+      "null",
+      {
+       "area": "#20",
+       "r": "number",
+       "x": "number",
+       "y": "number"
+      }
+     ]
+    },
+    "look": {
+     "build": "#3",
+     "clothes": "#4",
+     "cut": "#2",
+     "hair": "#1",
+     "orange": "#5",
+     "own": "#6",
+     "skin": "#0"
+    },
+    "name": "string",
+    "nth": "number",
+    "pack": {
+     "or": [
+      "null",
+      "number"
+     ]
+    },
+    "until": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "gone": [
+   {
+    "back": "number",
+    "kind": "#26"
+   }
+  ],
+  "groups": {
+   "*": {
+    "broken": "boolean",
+    "down": "number",
+    "errand?": {
+     "do": "#25",
+     "left": "number",
+     "r": "number",
+     "until": "number",
+     "x": "number",
+     "y": "number"
+    },
+    "raid": "boolean",
+    "size": "number"
+   }
+  },
+  "kept": [
+   {
+    "area": "#20",
+    "bold": "number",
+    "callIn": "number",
+    "calls": "number",
+    "chased": "number",
+    "dead": "boolean",
+    "facing": "number",
+    "feint": "boolean",
+    "group": "number",
+    "grudge": "number",
+    "heard": {
+     "or": [
+      "null",
+      {
+       "x": "number",
+       "y": "number"
+      }
+     ]
+    },
+    "hp": "number",
+    "id": "number",
+    "loot?": {
+     "item": "#12",
+     "n": "number"
+    },
+    "mode": "#22",
+    "next": "#23",
+    "plan": "number",
+    "post?": {
+     "x": "number",
+     "y": "number"
+    },
+    "prevX": "number",
+    "prevY": "number",
+    "prey": "number",
+    "quiet": "number",
+    "route": [
+     {
+      "x": "number",
+      "y": "number"
+     }
+    ],
+    "spared?": [
+     {
+      "id": "number",
+      "until": "number"
+     }
+    ],
+    "spin": "#24",
+    "stuck": "number",
+    "t": "number",
+    "type": "#21",
+    "until": "number",
+    "vx": "number",
+    "vy": "number",
+    "ward": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "known": {
+   "clues": [
+    "#9"
+   ],
+   "found": [
+    "#33"
+   ],
+   "region": {
+    "or": [
+     "#7",
+     "null"
+    ]
+   },
+   "seen": "string"
+  },
+  "nextId": "number",
+  "nodes": {
+   "#20?": {
+    "*": {
+     "back?": "number",
+     "cleared?": "string",
+     "hp?": "number"
+    }
+   }
+  },
+  "noises": [
+   {
+    "kind": "#29",
+    "of": "number",
+    "radius": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "packs": [
+   {
+    "area": "#20",
+    "id": "number",
+    "pack": [
+     {
+      "item": "#12",
+      "n": "number",
+      "wear?": "number"
+     }
+    ],
+    "quick": {
+     "or": [
+      "#12",
+      "null"
+     ]
+    },
+    "weapon": {
+     "or": [
+      "#12",
+      "null"
+     ]
+    },
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "player": {
+   "act": {
+    "or": [
+     "null",
+     {
+      "done": "boolean",
+      "dur": "number",
+      "item": "#12",
+      "kind": "#14",
+      "t": "number"
+     },
+     {
+      "done": "boolean",
+      "dur": "number",
+      "kind": "#11",
+      "t": "number",
+      "weapon": {
+       "or": [
+        "#12",
+        "null"
+       ]
+      }
+     },
+     {
+      "done": "boolean",
+      "dur": "number",
+      "kind": "#13",
+      "node": "number",
+      "t": "number"
+     },
+     {
+      "done": "boolean",
+      "dur": "number",
+      "kind": "#15",
+      "piece": "number",
+      "t": "number",
+      "verb": "#16"
+     },
+     {
+      "done": "boolean",
+      "dur": "number",
+      "kind": "#17",
+      "t": "number"
+     }
+    ]
+   },
+   "aim": {
+    "or": [
+     "null",
+     {
+      "id": "number",
+      "on": "#18"
+     }
+    ]
+   },
+   "area": "#20",
+   "ashore": {
+    "tick": "number",
+    "x": "number",
+    "y": "number"
+   },
+   "captured": "boolean",
+   "cause": {
+    "or": [
+     "#19",
+     "null"
+    ]
+   },
+   "deeds": {
+    "beaten": "number",
+    "built": "number",
+    "caves": [
+     "#8"
+    ],
+    "clues": [
+     "#9"
+    ],
+    "hunted": "number",
+    "nights": "number",
+    "opened": [
+     "string"
+    ],
+    "regions": [
+     "#7"
+    ],
+    "since": "number",
+    "taken": {
+     "or": [
+      "null",
+      "number"
+     ]
+    }
+   },
+   "defeated": "boolean",
+   "dodge": {
+    "or": [
+     "null",
+     {
+      "dx": "number",
+      "dy": "number",
+      "t": "number"
+     }
+    ]
+   },
+   "dodgeCd": "number",
+   "facing": "number",
+   "grace": "number",
+   "held": "boolean",
+   "hp": "number",
+   "id": "number",
+   "look": {
+    "build": "#3",
+    "clothes": "#4",
+    "cut": "#2",
+    "hair": "#1",
+    "orange": "#5",
+    "own": "#6",
+    "skin": "#0"
+   },
+   "name": "string",
+   "needs": {
+    "hunger": "number",
+    "thirst": "number",
+    "warmth": "number"
+   },
+   "noise": "number",
+   "nth": "number",
+   "pack": [
+    {
+     "item": "#12",
+     "n": "number",
+     "wear?": "number"
+    }
+   ],
+   "pressed": {
+    "or": [
+     "null",
+     {
+      "id": "number",
+      "verb": "string"
+     }
+    ]
+   },
+   "prevX": "number",
+   "prevY": "number",
+   "quick": {
+    "or": [
+     "#12",
+     "null"
+    ]
+   },
+   "rest": "number",
+   "sinceHurt": "number",
+   "soaked": "number",
+   "stamina": "number",
+   "striking": "boolean",
+   "vx": "number",
+   "vy": "number",
+   "waking": {
+    "or": [
+     "#19",
+     "null"
+    ]
+   },
+   "wants": {
+    "or": [
+     "#12",
+     "null"
+    ]
+   },
+   "warned": {
+    "hunger": "#10",
+    "thirst": "#10",
+    "warmth": "#10"
+   },
+   "weapon": {
+    "or": [
+     "#12",
+     "null"
+    ]
+   },
+   "x": "number",
+   "y": "number"
+  },
+  "quiet": "number",
+  "rng": {
+   "tuple": [
+    "number",
+    "number",
+    "number",
+    "number"
+   ]
+  },
+  "seed": "number",
+  "structures": [
+   {
+    "area": "#20",
+    "box?": [
+     {
+      "item": "#12",
+      "n": "number",
+      "wear?": "number"
+     }
+    ],
+    "burns?": "number",
+    "caught?": "true",
+    "done": "boolean",
+    "hp": "number",
+    "hung?": [
+     "number"
+    ],
+    "id": "number",
+    "kind": "#34",
+    "next?": "number",
+    "put": {
+     "#12?": "number"
+    },
+    "ready?": "number",
+    "rot": "#35",
+    "since?": "number",
+    "solid": "boolean",
+    "taken?": {
+     "item": "#12",
+     "n": "number"
+    },
+    "water?": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "tick": "number",
+  "traces": [
+   {
+    "area": "#20",
+    "facing": "number",
+    "kind": "#32",
+    "until": "number",
+    "x": "number",
+    "y": "number"
+   }
+  ],
+  "v": "number",
+  "visits": {
+   "or": [
+    "null",
+    {
+     "lull": "number"
+    }
+   ]
+  },
+  "weather": {
+   "next": {
+    "or": [
+     "#30",
+     "null"
+    ]
+   },
+   "now": "#30",
+   "since": "number",
+   "turn": "number",
+   "until": {
+    "or": [
+     "null",
+     "number"
+    ]
+   }
+  },
+  "woken": "number"
+ },
+ "words": [
+  [
+   "brown",
+   "fair",
+   "olive",
+   "porcelain",
+   "tan",
+   "umber"
+  ],
+  [
+   "auburn",
+   "black",
+   "copper",
+   "dark",
+   "grey",
+   "straw"
+  ],
+  [
+   "bald",
+   "beard",
+   "braid",
+   "bun",
+   "curls",
+   "long",
+   "rainHat",
+   "short",
+   "woolHat"
+  ],
+  [
+   "broad",
+   "middle",
+   "slight",
+   "tall"
+  ],
+  [
+   "navy",
+   "oilskin",
+   "overalls",
+   "plum",
+   "teal",
+   "wetsuit",
+   "wine",
+   "wool"
+  ],
+  [
+   "bib",
+   "jacket",
+   "vest"
+  ],
+  [
+   "binoculars",
+   "earmuffs",
+   "goggles",
+   "none",
+   "ropeCoil",
+   "scarf"
+  ],
+  [
+   "coast",
+   "fen",
+   "orchard",
+   "pinewood",
+   "ridge"
+  ],
+  [
+   "choir",
+   "rootcellar",
+   "sump",
+   "tidewell"
+  ],
+  [
+   "chart",
+   "cutCoat",
+   "lastDiary",
+   "logbook",
+   "marks",
+   "nameRows",
+   "noteSheets",
+   "openRadio",
+   "pumpLog",
+   "rootSketch",
+   "seedJars",
+   "sixCoats",
+   "storeBook",
+   "waterMarks",
+   "wiringPlan"
+  ],
+  [
+   0,
+   1,
+   2
+  ],
+  [
+   "attack"
+  ],
+  [
+   "arrow",
+   "bandage",
+   "berries",
+   "bow",
+   "cleanWater",
+   "club",
+   "cookedMeat",
+   "decoy",
+   "dirtyWater",
+   "driedMeat",
+   "feather",
+   "fibre",
+   "filterMask",
+   "herbTea",
+   "herbs",
+   "hide",
+   "hideCoat",
+   "lantern",
+   "leaves",
+   "machete",
+   "modulator",
+   "paddedVest",
+   "poultice",
+   "ration",
+   "rawMeat",
+   "resin",
+   "rope",
+   "satchel",
+   "scrap",
+   "spear",
+   "steelPick",
+   "stew",
+   "stone",
+   "stoneAxe",
+   "stonePick",
+   "torch",
+   "waterskin",
+   "wood"
+  ],
+  [
+   "break",
+   "chop",
+   "cut",
+   "force",
+   "gather",
+   "mine",
+   "open",
+   "pass"
+  ],
+  [
+   "use"
+  ],
+  [
+   "work"
+  ],
+  [
+   "build",
+   "feed",
+   "hang",
+   "repair",
+   "sleep",
+   "store",
+   "take"
+  ],
+  [
+   "fill"
+  ],
+  [
+   "animal",
+   "clue",
+   "drop",
+   "kept",
+   "node",
+   "pack",
+   "piece",
+   "place",
+   "water"
+  ],
+  [
+   "boar",
+   "hunger",
+   "kept",
+   "spores",
+   "thirst",
+   "warmth"
+  ],
+  [
+   "choir",
+   "island",
+   "rootcellar",
+   "sump",
+   "test",
+   "tidewell"
+  ],
+  [
+   "breaker",
+   "caller",
+   "hollow",
+   "warden",
+   "watcher"
+  ],
+  [
+   "call",
+   "charge",
+   "circle",
+   "down",
+   "drag",
+   "evade",
+   "fetch",
+   "flee",
+   "guard",
+   "hunt",
+   "lead",
+   "listen",
+   "probe",
+   "recover",
+   "retreat",
+   "scout",
+   "stagger",
+   "strike",
+   "sweep",
+   "watch",
+   "wreck"
+  ],
+  [
+   "charge",
+   "circle",
+   "evade"
+  ],
+  [
+   -1,
+   1
+  ],
+  [
+   "probe",
+   "scout"
+  ],
+  [
+   "boar",
+   "crab",
+   "deer",
+   "hare"
+  ],
+  [
+   "alert",
+   "charge",
+   "down",
+   "feed",
+   "flee",
+   "hunt",
+   "recover",
+   "stagger",
+   "strike"
+  ],
+  [
+   "kept",
+   "noise",
+   "player"
+  ],
+  [
+   "build",
+   "chop",
+   "collapse",
+   "crack",
+   "cut",
+   "fight",
+   "force",
+   "mine",
+   "rockBreak",
+   "rummage",
+   "shoot",
+   "step",
+   "swing",
+   "trap",
+   "treeFall",
+   "wreck"
+  ],
+  [
+   "clear",
+   "fog",
+   "rain"
+  ],
+  [
+   "probe",
+   "raid",
+   "scout",
+   "watch"
+  ],
+  [
+   "flag",
+   "lid",
+   "print"
+  ],
+  [
+   "cabin",
+   "camp",
+   "choir",
+   "gauge",
+   "giant",
+   "glasshouse",
+   "lifeboats",
+   "mast",
+   "pipes",
+   "rootcellar",
+   "seaplane",
+   "sump",
+   "tidewell",
+   "tower",
+   "wreck",
+   "yacht"
+  ],
+  [
+   "campfire",
+   "collector",
+   "dryingRack",
+   "gate",
+   "shelter",
+   "snare",
+   "spikeTrap",
+   "standingTorch",
+   "stoneWall",
+   "storage",
+   "wall",
+   "workbench"
+  ],
+  [
+   0,
+   1,
+   2,
+   3
+  ]
+ ]
+}

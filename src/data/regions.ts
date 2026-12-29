@@ -7,6 +7,8 @@ export const REGION_IDS = ['coast', 'pinewood', 'fen', 'orchard', 'ridge'] as co
 
 export interface RegionDef {
   name: string;
+  /** Where something is that is there, inside a sentence. */
+  where: string;
   /** What it is the place to go for (GAME_DESIGN section 10). A test holds the map to this. */
   gives: readonly ItemId[];
   /** Who turns up while they only watch, and after how many seconds without anybody. That time holds in every stage: see `data/attention.ts`. */
@@ -14,12 +16,12 @@ export interface RegionDef {
 }
 
 export const REGIONS: Record<Region, RegionDef> = {
-  coast: { name: 'Wreck Coast', gives: ['wood', 'scrap'], kept: { group: ['watcher'], lull: 80 } },
-  pinewood: { name: 'Pinewood', gives: ['wood', 'resin', 'herbs', 'leaves'], kept: { group: ['watcher'], lull: 45 } },
-  fen: { name: 'Drowned Fen', gives: ['fibre', 'herbs', 'dirtyWater'], kept: { group: ['watcher'], lull: 55 } },
+  coast: { name: 'Wreck Coast', where: 'on the Wreck Coast', gives: ['wood', 'scrap'], kept: { group: ['watcher'], lull: 80 } },
+  pinewood: { name: 'Pinewood', where: 'in the Pinewood', gives: ['wood', 'resin', 'herbs', 'leaves'], kept: { group: ['watcher'], lull: 45 } },
+  fen: { name: 'Drowned Fen', where: 'in the Drowned Fen', gives: ['fibre', 'herbs', 'dirtyWater'], kept: { group: ['watcher'], lull: 55 } },
   // The expedition's own camp. More of them, and sooner.
-  orchard: { name: 'Pale Orchard', gives: ['berries', 'scrap'], kept: { group: ['watcher', 'watcher'], lull: 25 } },
-  ridge: { name: 'Cinder Ridge', gives: ['stone'], kept: { group: ['watcher'], lull: 80 } },
+  orchard: { name: 'Pale Orchard', where: 'in the Pale Orchard', gives: ['berries', 'scrap'], kept: { group: ['watcher', 'watcher'], lull: 25 } },
+  ridge: { name: 'Cinder Ridge', where: 'on Cinder Ridge', gives: ['stone'], kept: { group: ['watcher'], lull: 80 } },
 };
 
 /** Nobody comes to the coast for so many seconds of a new game, so that the first lesson is the island and not a fight. */

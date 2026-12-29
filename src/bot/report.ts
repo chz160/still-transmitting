@@ -20,6 +20,7 @@ const COLUMNS: readonly [string, (r: Result) => string | number][] = [
   ['seed', (r) => r.seed],
   ['days', (r) => r.days.toFixed(1)],
   ['end', (r) => (r.stood ? 'STUCK' : r.broken ? 'BROKEN' : r.survived ? 'alive' : (r.cause ?? '?'))],
+  ['survivors', (r) => r.survivors],
   ['lost: blows', (r) => Math.round(r.hurt.kept)],
   ['other', (r) => Math.round(r.hurt.other)],
   ...NEED_IDS.map((need): [string, (r: Result) => number] => [`low: ${need}`, (r) => Math.round(r.lowest[need])]),
@@ -89,6 +90,7 @@ export function summary(results: readonly Result[], title: string): string {
   return [
     `**${title}: ${count(passed)} of ${n} did everything and lived**, ${count((r) => r.survived)} of ${n} lived.`,
     `- Lost: ${[...causes].map(([cause, k]) => `${k} to ${cause}`).join(', ') || 'none'}. Health lost, mean: ${mean((r) => r.hurt.kept)} to blows, ${mean((r) => r.hurt.other)} to needs and bad water.`,
+    `- Survivors that it took, mean: ${mean((r) => r.survivors)}, most ${Math.max(...results.map((r) => r.survivors))}. All that follows is about all of them.`,
     `- Lowest need, middle of all seeds: ${NEED_IDS.map((need) => `${need} ${middle(results.map((r) => r.lowest[need])).toFixed(0)}`).join(', ')}.`,
     `- Fights, mean: ${mean((r) => r.fights)}, blows taken ${mean((r) => r.hitBy)}, Kept put down ${mean((r) => r.beaten)}. Charges of boars ${mean((r) => r.charged)}, of which hit ${mean((r) => r.gored)}. Animals killed ${mean((r) => r.hunted)}. Nights slept: ${mean((r) => r.nights)}.`,
     `- Seeds that built: ${built.join(', ') || 'nothing'}.`,
