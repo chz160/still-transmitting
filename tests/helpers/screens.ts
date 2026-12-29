@@ -239,6 +239,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'update without saving', open: (s) => (s.g.pause(), s.g.onNewVersion('new'), s.g.updates.ask(() => {})) },
   { name: 'coming back', open: (s) => s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave') },
   { name: 'coming back, new version', open: (s) => (s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
+  { name: 'coming back, damaged copy, new version', open: (s) => (s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
   { name: 'coming back, about to open itself again', open: (s) => (s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.pages.restarting(true)), sees: '[data-was]' },
   { name: 'start over', open: (s) => (s.g.pause(), s.tap('[data-act=new]')) },
   { name: 'silent', open: (s) => s.g.showSilent(s.g.sim.state) },

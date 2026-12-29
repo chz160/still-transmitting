@@ -54,9 +54,12 @@ export async function nextVersion(): Promise<string | null> {
 
 const late = (): Promise<null> => new Promise((done) => setTimeout(() => done(null), PATIENCE));
 
+/** The same for whoever waits for the answer: a server that never gives one counts as none. */
+export const nextInTime = (): Promise<string | null> => Promise.race([nextVersion(), late()]);
+
 /** Starts the new version that is on the phone. Returns only if there is none, or if the browser does not do it. */
 export async function startNext(): Promise<void> {
-  if (!(await Promise.race([nextVersion(), late()]))) return;
+  if (!(await nextInTime())) return;
   location.reload();
   await late();
 }

@@ -10,10 +10,10 @@ test.describe.configure({ timeout: 240_000 });
 
 const SCREENS = PAGE_SCREENS.filter((s) => /new version|updat|open itself|settings/.test(s.name));
 
-for (const [width, height, inset, font] of [[568, 260, NO_INSET, ''], [568, 260, NO_INSET, WIDE], [640, 320, NOTCH, ''], [640, 320, NOTCH, WIDE], [915, 412, NOTCH, '']] as const) {
+for (const [width, height, inset, font] of [[568, 260, NO_INSET, ''], [568, 260, NO_INSET, WIDE], [568, 260, NOTCH, ''], [568, 260, NOTCH, WIDE], [640, 320, NOTCH, ''], [640, 320, NOTCH, WIDE], [915, 412, NOTCH, '']] as const) {
   test(`fits ${width}x${height}${inset.left ? ' with a notch' : ''}${font && ' in a wide font'}, for either hand`, async ({ page }, info) => {
     await stage(page, width, height, inset, font);
-    expect(SCREENS).toHaveLength(11);
+    expect(SCREENS).toHaveLength(12);
     for (const screen of SCREENS) {
       await show(page, screen);
       for (const left of [false, true]) {

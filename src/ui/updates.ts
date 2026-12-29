@@ -1,4 +1,4 @@
-import { nextVersion, OWN_SCRIPT, startNext } from '../platform/offline.ts';
+import { nextInTime, OWN_SCRIPT, startNext } from '../platform/offline.ts';
 import { decide, remember, triedVersions, type Step } from '../platform/renewal.ts';
 import { askUpdatePage, GONE, type Pages, updatePage } from './pages.ts';
 
@@ -87,7 +87,7 @@ export class Updates {
 
   private async load(): Promise<void> {
     const { timer, next } = this;
-    const now = await nextVersion();
+    const now = await nextInTime();
     // Somebody was faster.
     if (timer !== this.timer) return;
     if (now !== next) return this.hear(now);

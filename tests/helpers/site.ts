@@ -8,8 +8,8 @@ import { serveSite, type SiteFile } from '../../worker/site.ts';
 import type { BackupServer } from './backupServer.ts';
 
 type Files = Record<string, SiteFile>;
-/** What goes wrong with a file: the server says no, or the connection breaks in the middle of it. */
-export type Fault = 'refuse' | 'cut';
+/** What goes wrong with a file: the server says no, the connection breaks in the middle of it, or no answer ever comes. */
+export type Fault = 'refuse' | 'cut' | 'hang';
 
 /** What the settings page says in a version of the test's own. */
 export const labelOf = (name: string) => `Version ${name.repeat(7)}`;
@@ -53,6 +53,7 @@ export class Site {
     const fault = this.faults.get('*') ?? this.faults.get(pathname);
     if (pathname === '/api/backup' && this.backup && !fault) return void this.toBackup(this.backup, req, res);
     if (pathname.startsWith('/api/')) return void res.end(`${this.asked.length}`);
+    if (fault === 'hang') return;
     if (fault === 'refuse') return void res.writeHead(500).end();
     const answer = serveSite(new Request(`http://site${req.url}`, { method: req.method, headers: req.headers as Record<string, string> }), this.files);
     void answer.arrayBuffer().then((body) => {

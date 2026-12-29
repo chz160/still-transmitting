@@ -245,6 +245,8 @@ async function arrive(page: Page, site: Site, name: string): Promise<void> {
   await expect.poll(() => stored(page)).toContain(name);
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.installing)).toBeNull();
 }
+/** A finger on the picture. For as long as it is down, no new version loads by itself. */
+const finger = (page: Page, type: 'pointerdown' | 'pointerup') => page.evaluate((type) => void document.getElementById('app')!.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true })), type);
 /** A quiet game that is paused. */
 async function pausedGame(page: Page, site: Site): Promise<void> {
   await visit(page, site);
@@ -292,11 +294,10 @@ test.describe('a new version loads by itself', () => {
     await page.reload();
     await expect(button(page, 'Continue')).toBeVisible();
     // A finger on the picture holds it up until the last file is there and the connection is gone.
-    const finger = (type: string) => page.evaluate((type) => void document.getElementById('app')!.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true })), type);
-    await finger('pointerdown');
+    await finger(page, 'pointerdown');
     await arrive(page, site, 'B');
     await cutOff(context, site);
-    await finger('pointerup');
+    await finger(page, 'pointerup');
     await becomes(page, 'B');
     await expect(button(page, 'Continue')).toBeVisible();
     expect(await state(page)).toBe(kept);
@@ -480,6 +481,69 @@ test.describe('a new version does not load by itself', () => {
     expect(await page.evaluate(() => window.__game.mode)).toBe('playing');
     await page.waitForTimeout(LONG);
     expect([await version(page), loads()]).toEqual(['A', 1]);
+  });
+
+  // Such as an iPhone. Elsewhere the full screen that play leads to already holds it back, and would hide that the game has forgotten.
+  test('on the page that a start leads to, once there has been play, on a phone without full screen', async ({ page, site }) => {
+    const errors = await prepare(page);
+    await page.addInitScript(() => {
+      for (const name of ['requestFullscreen', 'webkitRequestFullscreen']) delete (Element.prototype as unknown as Record<string, unknown>)[name];
+    });
+    await pausedGame(page, site);
+    expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+    // The one way back to it: another tab takes the game, and this one takes it back.
+    await page.evaluate(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'still-transmitting/open', newValue: 'another' })));
+    await button(page, 'Play here').tap();
+    await expect(button(page, 'Continue')).toBeVisible();
+    const loads = counted(page);
+    await arrive(page, site, 'B');
+    await expect(updateNow(page)).toBeVisible();
+    await page.waitForTimeout(LONG);
+    expect([await version(page), loads()]).toEqual(['A', 0]);
+    await updateNow(page).tap();
+    await becomes(page, 'B');
+    await expect(button(page, 'Continue')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('where a game waits to go on, once another page was opened from there', async ({ page, site }) => {
+    const errors = await prepare(page);
+    await pausedGame(page, site);
+    await page.reload();
+    await button(page, 'Settings').tap();
+    await arrive(page, site, 'B');
+    const loads = counted(page);
+    await button(page, 'Back').tap();
+    await expect(button(page, 'Continue')).toBeVisible();
+    await expect(updateNow(page)).toBeVisible();
+    await page.waitForTimeout(LONG);
+    expect([await version(page), loads()]).toEqual(['A', 0]);
+    expect(errors).toEqual([]);
+  });
+
+  test('and the button does not say "Wait…" for ever, if the phone has thrown the version away and the server never answers', async ({ page, site }) => {
+    const errors = await prepare(page);
+    // The game waits 15 s for an answer.
+    await page.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = ((f: () => void, ms?: number) => real(f, ms === 15_000 ? 1500 : ms)) as typeof setTimeout;
+    });
+    const loads = counted(page);
+    await visit(page, site);
+    await finger(page, 'pointerdown');
+    await arrive(page, site, 'B');
+    await page.evaluate(async () => void (await Promise.all((await caches.keys()).map((k) => caches.delete(k)))));
+    site.faults.set('*', 'hang');
+    await finger(page, 'pointerup');
+    await expect(button(page, 'Wait…')).toBeVisible();
+    await expect(button(page, 'Play')).toBeVisible();
+    await page.waitForTimeout(LONG);
+    await button(page, 'Play').tap();
+    await walk(page);
+    await page.evaluate(() => window.__game.pause());
+    await expect(updateNow(page)).toBeHidden();
+    expect([await version(page), loads()]).toEqual(['A', 1]);
+    expect(errors).toEqual([]);
   });
 });
 

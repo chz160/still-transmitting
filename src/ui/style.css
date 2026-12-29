@@ -2130,6 +2130,10 @@ button.tile {
     top: calc(var(--st) + 2px);
     min-height: 48px;
   }
+  /* Only in preview builds is there a second row. With a note as well, the page would reach under a notch and under that button. */
+  .paused .note ~ .row ~ .row {
+    display: none;
+  }
 }
 /* Four buttons in a row, and a setting under them. They are as wide as their words, so that they also fit beside a notch, and one of two words may take two lines. */
 .paused .go {
