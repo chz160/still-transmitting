@@ -17,13 +17,16 @@ import { dayNumber, phase, untilDawn } from './time.ts';
 import { skyOver, stepWeather } from './weather.ts';
 
 /** Why the player cannot lie down now, or null. */
-export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | null {
+export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'onTheirWay' | null {
   if (!['dusk', 'night'].includes(phase(sim))) return 'tooEarly';
   const { attention: { raid }, player: p } = sim.state;
   // Nobody sleeps while they are at the walls.
   if (raid?.group && !raid.over && sim.state.kept.some((k) => k.group === raid.group && k.mode !== 'down')) return 'enemyNear';
   const near = (k: Kept | Animal) => k.area === p.area && k.mode !== 'down' && Math.hypot(k.x - p.x, k.y - p.y) < SLEEP.enemyWithin;
-  return sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an)) ? 'enemyNear' : null;
+  if (sim.state.kept.some(near) || sim.state.animals.some((an) => isAngryMode(an) && near(an))) return 'enemyNear';
+  // Nor while those whom they have slipped away from are coming back. The luck of the night would mostly let them sleep through it, and otherwise send a whole new raid, also those who have been put down.
+  // It lasts until they are there or, if they do not come, until dawn. A raid that nobody has met yet is what that luck is about.
+  return raid?.left && !raid.over ? 'onTheirWay' : null;
 }
 
 /** How interested the Kept are now. Where nobody comes by themselves, nobody comes to a sleeper either. After a raid has been beaten the night is quiet. */

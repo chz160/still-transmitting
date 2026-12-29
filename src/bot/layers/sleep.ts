@@ -47,6 +47,10 @@ export const sleeping: Layer = {
 function bed(m: Mind, shelter: Readonly<Structure>): Act | null {
   const { view: v } = m;
   const t = v.target;
+  if (t?.verb === 'sleep' && t.obstacle === 'onTheirWay') {
+    m.errand = null;
+    return { why: 'cannot sleep: they are coming back' };
+  }
   if (t?.verb === 'sleep' && t.obstacle === 'enemyNear') {
     // That is not the fault of the bed. If the time counted, it would give the bed up and stand beside it for the rest of the night.
     m.errand = null;
