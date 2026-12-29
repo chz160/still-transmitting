@@ -1040,6 +1040,8 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 336, 47, 
     const inside = <T,>(f: (game: Inside, more: T) => void, more?: T) => page.evaluate(`((f, more) => f(window.__game, more))(${f.toString()}, ${JSON.stringify(more ?? null)})`);
     const night = { fires: 2, water: 3, meat: 3, hares: 2 };
     const woke = (e: Partial<SimEvent>) => page.evaluate((e) => window.__game.react([e]), { type: 'woke', x: 0, y: 0, night, ...e } as Partial<SimEvent>);
+    // Names differ from game to game, and the longest has to fit too.
+    await page.evaluate(() => Object.assign(window.__game.sim.state.player, { name: 'Anselm Marchetti' }));
     // Each is opened the way that the game does it.
     const pages: Record<string, () => Promise<unknown>> = {
       pause: () => page.evaluate(() => window.__game.pause()),

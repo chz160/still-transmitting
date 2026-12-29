@@ -598,6 +598,7 @@ Small choices made without asking. Newest last.
 - **A camp of the dead still counts as the camp** of the next one, until it becomes a ruin (#30): they can sleep there, and the Kept know where it is.
 - **Twelve are remembered.** That is 18 kB at the very most, and more than anybody is likely to lose. A heap of somebody who is forgotten goes, except for required things.
 - **The name of the player is said at the start and on the pause page.** Without that nobody would know who has died.
+  On narrow phones the name goes from the pause page while "Update now" is there (#117), and on the lowest ones while there is a note: the longest names would lie under the buttons in the corners.
 - **Gear goes under what is their own.** The coat lies under the vest, the jacket or the bib, whichever they have, and shows as collar, sleeves and skirt; over bib trousers it is a little shorter, because their legs are orange. Straps go behind a coil of rope and binoculars. So two people in the same coat are still
   two people. With everything on, everybody shows at least about two thirds of the orange that the first survivor has without anything.
 - **The mask sits on a hat, and its strap shows only at the sides** while it is pushed up. A strap all the way round looked like one more brim.
