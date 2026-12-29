@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { wrongWith } from '../../src/bot/check.ts';
 import { ANIMALS } from '../../src/data/animals.ts';
 import { ATTENTION, STAGES } from '../../src/data/attention.ts';
+import { KEPT } from '../../src/data/enemies.ts';
+import { DECOY } from '../../src/data/gear.ts';
 import { ITEMS, type ItemId } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import { NEEDS } from '../../src/data/needs.ts';
@@ -600,6 +602,177 @@ describe('what was never fetched from the cell', () => {
     put(sim, 'tidewell', heapIn(sim));
     fetch(sim);
     expect(sim.state.player.pack.map((o) => o.item)).toEqual(expect.arrayContaining([...KEY_GEAR]));
+  });
+});
+
+describe('what is said about a bag', () => {
+  /** Presses until something is taken out of the heap with this number, and gives back what was said about it. */
+  function take(sim: Sim, id: number) {
+    const heap = sim.state.packs.find((k) => k.id === id)!;
+    put(sim, heap.area, heap);
+    let said;
+    for (let i = 0; i < 120 && !said; i++) {
+      sim.step({ move: { x: 0, y: 0 }, action: pickTarget(sim)?.verb === 'recover' && i % 10 < 5, dodge: false, quick: false, commands: [], view: 0 });
+      said = sim.events.find((e) => e.type === 'packBack');
+    }
+    return said;
+  }
+  const leave = (sim: Sim) => {
+    goThrough(sim, 'tidewell');
+    return sim.events.findLast((e) => e.type === 'entered');
+  };
+  const GEAR: Player['pack'] = [{ item: 'hideCoat', n: 1 }, { item: 'machete', n: 1 }];
+  /** Somebody died on the island with gear in the bag. */
+  function withGear(quick: ItemId | null = null, more: Player['pack'] = []): Sim {
+    const sim = newGame({ seed: 2, area: 'island', peaceful: true });
+    Object.assign(sim.state.player, { pack: [...structuredClone(GEAR), ...more], quick });
+    die(sim);
+    next(sim);
+    sim.state.player.pack = [];
+    return sim;
+  }
+
+  it('is whose it was, and never that it is theirs if they have never had it', () => {
+    const sim = withGear();
+    const { name, bags } = sim.state.fallen[0]!;
+    expect(take(sim, bags[0]!.pack)).toMatchObject({ left: 0, of: name });
+    expect(sim.state.player.pack).toEqual(GEAR);
+  });
+
+  it('is that it was left there if nobody is remembered who did', () => {
+    const sim = withGear();
+    const { pack } = sim.state.fallen.pop()!.bags[0]!;
+    expect(take(sim, pack)).toMatchObject({ left: 0, of: null });
+  });
+
+  it('in the cell is that it is their own, until they have it back, and then whose the rest is', () => {
+    const sim = newGame({ seed: 2, area: 'island', peaceful: true });
+    const taken = (pack: Player['pack']) => {
+      sim.state.player.pack = pack;
+      defeat(sim, 'kept');
+      untilCell(sim);
+      run(sim, 0.1);
+    };
+    taken(structuredClone(GEAR));
+    const own = leave(reload(sim));
+    expect(own).toMatchObject({ left: true });
+    expect(own).not.toHaveProperty('of');
+    die(sim);
+    next(sim);
+    const { name } = sim.state.fallen[0]!;
+    // Before they have been there themselves, and then with things of both of them on one heap.
+    goThrough(sim, 'tidewell');
+    expect(leave(sim)).toMatchObject({ left: true, of: name });
+    taken([{ item: 'spear', n: 1 }]);
+    const { id } = sim.state.packs.find((k) => k.area === 'tidewell')!;
+    const mine = reload(sim);
+    expect(leave(mine)).not.toHaveProperty('of');
+    sim.state.player.lost = null;
+    expect(take(sim, id)).toMatchObject({ of: name });
+  });
+
+  it('puts a decoy on the quick button of the one who chose it, and of nobody else', () => {
+    const tins: Player['pack'] = [{ item: 'decoy', n: 2 }];
+    const other = withGear('decoy', tins);
+    take(other, other.state.fallen[0]!.bags[0]!.pack);
+    expect(other.state.player).toMatchObject({ quick: null, pack: [...GEAR, ...tins] });
+    // What is eaten or bound around a wound does no harm there.
+    const fed = withGear('bandage', [{ item: 'bandage', n: 2 }]);
+    take(fed, fed.state.fallen[0]!.bags[0]!.pack);
+    expect(fed.state.player.quick).toBe('bandage');
+
+    const own = newGame({ seed: 2, area: 'island', peaceful: true });
+    Object.assign(own.state.player, { pack: structuredClone(tins), quick: 'decoy' });
+    defeat(own, 'kept');
+    untilCell(own);
+    run(own, 0.1);
+    take(own, own.state.packs[0]!.id);
+    expect(own.state.player.quick).toBe('decoy');
+  });
+});
+
+describe('a decoy that rattles when somebody dies', () => {
+  const tin = (sim: Sim, x: number, y: number, more = {}) => {
+    const d = { id: sim.id(), area: sim.state.player.area, x, y, from: { x, y }, air: 0, left: DECOY.rattles, blows: DECOY.blows, told: false, ...more };
+    sim.state.decoys.push(d);
+    return d;
+  };
+
+  it('goes on where it lies, or comes down first, says nothing to the next one, and leaves its scrap', () => {
+    for (const air of [0, 0.4]) {
+      const sim = newGame({ seed: 5, area: 'island' });
+      sim.state.kept = [];
+      const p = sim.state.player;
+      const d = tin(sim, p.x + 2, p.y, { air });
+      const at = { x: d.x, y: d.y };
+      // Nothing moves until somebody else is there, and the landing takes no time.
+      die(sim);
+      const before = structuredClone(sim.state.decoys);
+      run(sim, 3);
+      expect(sim.state.decoys).toEqual(before);
+      next(sim);
+      expect(sim.state.decoys).toEqual(before);
+      const on = reload(sim);
+      expect(on.state.decoys).toEqual(before);
+      const told: string[] = [];
+      const seconds = until(on, DECOY.rattles + 2, (s) => (told.push(...s.events.map((e) => e.type)), !s.state.decoys.length));
+      expect(seconds).toBeCloseTo(before[0]!.left + before[0]!.air, 0);
+      expect(told).not.toContain('fooled');
+      expect(told).not.toContain('unmoved');
+      expect(on.state.drops).toContainEqual(expect.objectContaining({ item: DECOY.leaves, area: 'island', ...at }));
+      expect(wrongWith(on, true)).toBeNull();
+    }
+  });
+
+  it('leaves nobody behind who was on the way to it, and nobody comes to the shore for it', () => {
+    const sim = newGame({ seed: 5, area: 'island' });
+    const p = sim.state.player;
+    const d = tin(sim, p.x + 3, p.y);
+    sim.state.kept = [];
+    Object.assign(spawnKept(sim, 'watcher', p.x + 9, p.y), { mode: 'lured', wise: true, heard: { x: d.x, y: d.y } });
+    die(sim);
+    next(sim);
+    expect(sim.state.kept.filter((k) => k.area === 'island' && k.mode !== 'down')).toEqual([]);
+    run(sim, DECOY.rattles + 1);
+    expect(sim.state.kept.filter((k) => k.mode === 'lured' || Math.hypot(k.x - sim.state.player.x, k.y - sim.state.player.y) < 12)).toEqual([]);
+    expect(wrongWith(sim, true)).toBeNull();
+  });
+
+  it('under the ground lies there with the guards at their posts again, who still know what it is', () => {
+    const sim = newGame({ seed: 5, area: 'island' });
+    // The first cave with a guard who can see.
+    const sighted = (id: CaveId) => (goThrough(sim, id), sim.state.kept.find((k) => k.area === id && k.post && !KEPT[k.type].blind));
+    const guard = CAVE_IDS.reduce<ReturnType<typeof sighted>>((found, id) => found ?? sighted(id) ?? (goThrough(sim, id), undefined), undefined)!;
+    expect(sim.state.player.area).toBe(guard.area);
+    const d = tin(sim, guard.x + 1, guard.y);
+    Object.assign(guard, { mode: 'lured', wise: true, heard: { x: d.x, y: d.y } });
+    die(sim);
+    next(sim);
+    expect(sim.state.player.area).toBe('island');
+    expect(sim.state.decoys).toEqual([d]);
+    expect(sim.state.kept.find((k) => k.id === guard.id)).toMatchObject({ mode: 'guard', wise: true });
+    run(sim, DECOY.rattles + 1);
+    expect(sim.state.decoys).toEqual([]);
+    expect(sim.state.drops).toContainEqual(expect.objectContaining({ item: DECOY.leaves, area: guard.area }));
+    expect(wrongWith(sim, true)).toBeNull();
+  });
+
+  it('is in the bag like anything else, counted in the account of the dead, and gone with those who are forgotten', () => {
+    const sim = newGame({ seed: 5, area: 'island', peaceful: true });
+    sim.state.player.pack = [{ item: 'decoy', n: 3 }, { item: 'paddedVest', n: 1 }, { item: 'lantern', n: 1 }];
+    const { ashore } = sim.state.player;
+    die(sim);
+    next(sim);
+    const { carried, pack: id } = sim.state.fallen[0]!.bags[0]!;
+    expect(carried).toEqual([{ item: 'decoy', n: 3 }, { item: 'paddedVest', n: 1 }, { item: 'lantern', n: 1 }]);
+    expect(ashore).toEqual(sim.state.fallen[0]!.ashore);
+    for (let i = 0; i < REMEMBERED; i++) {
+      sim.state.player.pack = [];
+      die(sim);
+      next(sim);
+    }
+    // Only what is needed to finish.
+    expect(sim.state.packs.find((k) => k.id === id)!.pack).toEqual([{ item: 'lantern', n: 1 }]);
   });
 });
 

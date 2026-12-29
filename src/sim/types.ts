@@ -670,10 +670,10 @@ export type SimEvent =
   | { type: 'captured'; cause: Cause }
   /** Another survivor has come ashore, in the world as the last one left it. */
   | { type: 'landed'; x: number; y: number }
-  /** They have their things back, but for so many stacks that did not fit. */
-  | { type: 'packBack'; x: number; y: number; left: number }
-  /** They have gone into a cave or come out of one. `left`: their pack is still in there. */
-  | { type: 'entered'; area: AreaId; left?: true }
+  /** They have taken what was in a lost bag, but for so many stacks that did not fit. `of` is only there for a bag that was not their own: whose it was, or null if nobody is remembered to whom it belonged. */
+  | { type: 'packBack'; x: number; y: number; left: number; of?: string | null }
+  /** They have gone into a cave or come out of one. `left`: a bag is still in there, `of` as above. */
+  | { type: 'entered'; area: AreaId; left?: true; of?: string | null }
   /** A dry root broke under the player's foot. */
   | { type: 'crack'; x: number; y: number }
   /** The root begins to swell, and blows. `x`, `y` is the nearest of its pores. */

@@ -70,6 +70,8 @@ export interface Stage {
   mouth(of: PlaceId): void;
   /** Goes into the Tidewell or another cave by its mouth, and there to a letter in its plan (`data/caves.ts`). It is black but for the room that this is in. What closes the mouth is gone, and the mask is in the bag where it takes one. */
   cave(to?: string, of?: CaveId): void;
+  /** A bag that lies in the Tidewell: the player's own, or that of somebody of this name who came before. */
+  lost(x: number, y: number, of?: string): void;
   bag(tab: string, press?: string): void;
   tap(selector: string): void;
   /** Takes away what has been said so far. */
@@ -165,7 +167,8 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'in the Sump', open: (s) => s.cave('', 'sump'), sees: '.banner' },
   { name: 'in the Choir', open: (s) => s.cave('', 'choir'), sees: '.banner' },
   { name: 'the way out of a cave', open: (s) => (s.cave(), s.g.banner.clear()), sees: '.btn.main[data-verb=enter]' },
-  { name: 'out of a cave, where the pack still lies', open: (s) => (s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 1, y: 1, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), s.play(20, true), s.play(1)), sees: '.toast' },
+  { name: 'out of a cave, where the pack still lies', open: (s) => (s.cave(), s.lost(1, 1), s.play(20, true), s.play(1)), sees: '.toast' },
+  { name: 'out of a cave, where the bag of somebody else still lies', open: (s) => (s.cave(), s.lost(1, 1, c.LONGEST.name), s.play(20, true), s.play(1)), sees: '.toast' },
 
   { name: 'dry roots', open: (s) => (s.cave('r', 'rootcellar'), s.play(7)), sees: '.toast' },
   { name: 'dry roots crack, and one of the Hollow comes', open: (s) => (s.cave('r', 'rootcellar'), s.foe('strike', { type: 'hollow', area: 'rootcellar' }), s.on({ type: 'crack', x: s.g.sim.state.player.x, y: s.g.sim.state.player.y })), sees: '.btn.dodge.now' },
@@ -184,7 +187,9 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'something to look at in the Choir', open: (s) => s.cave('C', 'choir'), sees: '.btn.main[data-verb=look]' },
   { name: 'what is looked at in the Choir, in the longest words of all', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
-  { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: c.CAVE.P![0], y: c.CAVE.P![1], pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null })), sees: '.btn.main[data-verb=recover]' },
+  { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
+  { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
+  { name: 'what was in the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name), s.hush(), s.play(8, true), s.play(1)), sees: '.toast' },
   { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
   { name: 'the steel pick is found', open: (s) => (s.cave('', 'rootcellar'), s.hush(), s.cave('M', 'rootcellar'), s.play(3)), sees: '.toast' },
   { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
@@ -339,6 +344,15 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const box = kind === 'storage' ? { box: Array.from({ length: 16 }, () => ({ item: 'wood' as const, n: 30 })) } : {};
         g.sim.state.structures.push({ id: 900, kind, area: 'island', x: Math.floor(p.x) + 1, y: Math.floor(p.y), rot: 1, put: { wood: 8 }, done: true, solid: true, hp: 5, ...box, ...more } as Structure);
         g.sim.base.refresh();
+      },
+      lost: (x, y, of) => {
+        const { state } = g.sim;
+        const pack = [{ item: 'wood' as const, n: 1 }];
+        state.packs.push({ id: 901, area: 'tidewell', x, y, pack, weapon: null, quick: null });
+        const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
+        const p = state.player;
+        if (of === undefined) p.lost = bag;
+        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], home: null, deeds: p.deeds });
       },
       say: (...words) => words.forEach((w) => g.hud.toast(w)),
       on(...events) {

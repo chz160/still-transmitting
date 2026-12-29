@@ -15,7 +15,7 @@ import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { stepStructures } from './structures.ts';
-import { putDown } from './ways.ts';
+import { notTheirs, putDown } from './ways.ts';
 import { stepWeather } from './weather.ts';
 
 /** The first defeat of a survivor is not the end: they are carried off, and wake in a cell. The second one is, and leads to the next survivor (GAME_DESIGN section 7). */
@@ -113,6 +113,8 @@ function fetched(sim: Sim, from: LostPack, what: Stack, n: number): void {
 /** Takes back as much as fits, all at once, and what was in the hand is in the hand again. */
 export function takeBack(sim: Sim, lost: LostPack): void {
   const p = sim.state.player;
+  // Now, because nothing of theirs is lost any more once they have it.
+  const whose = notTheirs(sim, lost);
   // As it was, unless two heaps have become one that is more than a bag holds.
   if (!p.pack.length && lost.pack.length <= packSize(lost)) {
     p.pack = lost.pack.splice(0);
@@ -129,7 +131,8 @@ export function takeBack(sim: Sim, lost: LostPack): void {
     lost.pack = lost.pack.filter((o) => o.n > 0);
   }
   if (!p.weapon && lost.weapon && has(p.pack, lost.weapon)) p.weapon = lost.weapon;
-  if (!p.quick && lost.quick && has(p.pack, lost.quick)) p.quick = lost.quick;
+  // What would leave the hand for good is only there again for the one who chose it. Anybody else would reach for food, and throw away a tin that they do not know of.
+  if (!p.quick && lost.quick && has(p.pack, lost.quick) && (ITEMS[lost.quick].kind !== 'gadget' || !('of' in whose))) p.quick = lost.quick;
   if (!lost.pack.length) sim.state.packs.splice(sim.state.packs.indexOf(lost), 1);
-  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left: lost.pack.length });
+  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left: lost.pack.length, ...whose });
 }
