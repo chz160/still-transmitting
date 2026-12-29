@@ -65,8 +65,9 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
   covers on the screen has its mark. By day a Watcher at its post can be seen nearly all the time, also in the thick of the Pinewood.
-- After one visit the game starts and plays without a connection, and it can be put on the home screen. A new version comes in in the background and is there at the next start;
-  the running game never changes. So **after a deploy the first start still shows the old version**, and the pause page says when the new one is ready.
+- After one visit the game starts and plays without a connection, and it can be put on the home screen. A new version comes in in the background. Before play has started
+  it opens by itself, once; during a game the pause page has "Update now", which saves first (#117). A game that is played never changes by itself. So **after a deploy the first start shows the old version for some seconds**, until the new one is on the phone.
+  The settings page says which version is running: the first seven characters of its commit.
   Browsers without full screen show the way to the home screen on the title page.
 - Settings (#37), from the title page and from the pause page: left hand, three sizes of buttons, vibration, picture quality (it adjusts itself unless one is chosen), the smoother picture, less shaking, less flashing
   and the three volumes. They belong to the phone and outlive every game. Less shaking and flashing go by the phone's own setting for reduced motion until the player chooses. For the left hand everything
@@ -258,7 +259,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - With a stone axe, holding Attack and never dodging now also beats most groups of two (#17), at the cost of about half to most of your
   health. Is that a fair price, or should it fail more often?
 - After a phone call, or closing the browser and coming back: is everything as you left it?
-- Please open the game twice after a new version: the first start still has the old one.
+- After a new version, open the game and wait a few seconds: it should open itself once more and then be the new one (Settings shows the number). Did you notice it, and was it ever in the way? Did "Update now" on the pause page bring you back to where you were?
 - On the home screen (Android: "Install" or "Add to Home screen" in the browser's menu; iPhone: Share, then "Add to Home Screen"): does it start sideways and in full screen, is the icon
   clear and not cut off, and is there sound after the first tap, also after a call or another app?
 - In flight mode: does the game start from the home screen and from the browser, and is the saved game there?

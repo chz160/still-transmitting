@@ -96,6 +96,9 @@ describe('backing up', () => {
     await b.fetch(b.link!.code);
     await b.now(at(20));
     const { code } = b.link!;
+    const [row] = server.rows();
+    expect(await b.forget(true)).toBeNull();
+    expect(new Set(requests.map(({ init }) => init.method))).toEqual(new Set(['GET', 'PUT', 'DELETE']));
     for (const { url, init } of requests) {
       expect(url).toBe('/api/backup');
       expect(init).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
@@ -103,7 +106,6 @@ describe('backing up', () => {
       expect(authorization).toBe(`Bearer ${code}`);
       expect(JSON.stringify(rest)).not.toContain(code);
     }
-    const [row] = server.rows();
     const { text: _, ...head } = JSON.parse(new TextDecoder().decode(await new Response(new Blob([new Uint8Array(row!.data)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())) as Saved;
     expect(head).toMatchObject({ n: 0, by: '' });
   });

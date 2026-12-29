@@ -1,19 +1,29 @@
+import { scriptOf } from './renewal.ts';
+
 /** The page's side of playing without a connection. `sw.js` does the work. Without service workers, as in some private windows, the game just plays online. */
 
-/** How long a reload waits for a new version, in ms. */
+/** How long anything here waits for the browser or the server, in ms. */
 const PATIENCE = 15_000;
 /** Its name has a hash, so it stands for the version. */
-const OWN_SCRIPT = new URL(import.meta.url).pathname;
+export const OWN_SCRIPT = new URL(import.meta.url).pathname;
 
-/** Stores the game on the phone, and looks for a new version. `onNew` is called once one is there for the next start. */
-export async function keepOffline(onNew: () => void): Promise<void> {
+/**
+ * Stores the game on the phone, and looks for a new version. `onNew` is told what `nextVersion` says whenever that may have changed. It can also go back to null: while
+ * a new version goes online, a server may answer with the new one and then with the old one again.
+ */
+export async function keepOffline(onNew: (next: string | null) => void): Promise<void> {
   // Chrome would lay an offer to install over the running game. Whoever wants the game on the home screen finds that in the browser's menu.
   window.addEventListener('beforeinstallprompt', (e) => e.preventDefault());
   // The dev server has nothing to store.
   if (!import.meta.env.PROD) return;
   try {
     const { serviceWorker } = navigator;
-    serviceWorker.addEventListener('controllerchange', () => void startsOther().then((other) => other && onNew(), () => {}));
+    const look = () => void nextVersion().then(onNew);
+    serviceWorker.addEventListener('controllerchange', look);
+    // A page that comes back as it was, by the back button, has heard of nothing in the meantime.
+    window.addEventListener('pageshow', (e) => e.persisted && look());
+    // One may have come in while this page was still on its way.
+    if (serviceWorker.controller) look();
     // Not while the game itself is still coming in.
     if (document.readyState !== 'complete') await new Promise((done) => window.addEventListener('load', done, { once: true }));
     const registration = await serviceWorker.register('/sw.js', { updateViaCache: 'none' });
@@ -28,17 +38,36 @@ export async function keepOffline(onNew: () => void): Promise<void> {
 }
 
 /**
- * Whether the next start gets another version than the one that is running. Usually the first worker to take over has the same one, but not if a new version came
- * out in between, or if the page went past the worker, as it does in a hard reload.
+ * The script of the version that the next start gets, or null if that is the one that is running, or if it would not start. Usually the first worker to take over has
+ * the same one, but not if a new version came out in between, or if the page went past the worker, as it does in a hard reload.
  */
-async function startsOther(): Promise<boolean> {
-  return !(await (await fetch('/')).text()).includes(OWN_SCRIPT);
+export async function nextVersion(): Promise<string | null> {
+  try {
+    const page = await fetch('/');
+    const script = page.ok ? scriptOf(await page.text()) : null;
+    // A browser that is short of room may have thrown away what was stored. Then both come from the server, which in the middle of a deploy may have only one of them.
+    return script && script !== OWN_SCRIPT && (await fetch(script)).ok ? script : null;
+  } catch {
+    return null;
+  }
+}
+
+const late = (): Promise<null> => new Promise((done) => setTimeout(() => done(null), PATIENCE));
+
+/** The same for whoever waits for the answer: a server that never gives one counts as none. */
+export const nextInTime = (): Promise<string | null> => Promise.race([nextVersion(), late()]);
+
+/** Starts the new version that is on the phone. Returns only if there is none, or if the browser does not do it. */
+export async function startNext(): Promise<void> {
+  if (!(await nextInTime())) return;
+  location.reload();
+  await late();
 }
 
 /** Gets the newest version, if there is a connection, and starts it. Only for a page where no game is running. */
 export async function reloadNewest(): Promise<void> {
   try {
-    await Promise.race([newest(), new Promise((done) => setTimeout(done, PATIENCE))]);
+    await Promise.race([newest(), late()]);
   } catch {
     // Then the one that is there has to do.
   }

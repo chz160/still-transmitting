@@ -4,7 +4,8 @@ import { isSaved, SAVE_VERSION, sumOf, type Saved } from '../src/sim/save.ts';
 
 /**
  * `/api/backup`: copies of saves, each under a code that a phone has made up. "Cloud backup" in docs/ARCHITECTURE.md has the whole picture.
- * The code comes in the `authorization` header, which nobody logs, and never leaves this file except as a hash. Nothing in here writes a log.
+ * The code comes in the `authorization` header and never leaves this file except as a hash. Nothing in here writes a log. Cloudflare's own logs
+ * (`observability` in wrangler.jsonc) hold the headers of a request but blank out this one, because its name contains "auth". Send the code in no other place.
  */
 
 interface Statement {
@@ -37,7 +38,7 @@ const answer = (body: object, status = 200, headers = {}) => Response.json(body,
 /** The words that the game knows (`Failure` in src/platform/backup.ts). They say what went wrong, never why. */
 const no = (error: string, status: number, headers = {}) => answer({ error }, status, headers);
 
-/** Who is asking, for the rate limiter only. It counts for a minute in memory; the address is not written down anywhere. */
+/** Who is asking, for the rate limiter only. It counts for a minute in memory, and nothing in here writes the address down. */
 export function askerOf(request: Request): string {
   const ip = request.headers.get('cf-connecting-ip') ?? '';
   if (!ip.includes(':')) return ip || 'nobody';
