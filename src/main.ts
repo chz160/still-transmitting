@@ -1228,8 +1228,10 @@ for (const type of ['pointerdown', 'pointerup', 'click']) window.addEventListene
 window.early.arrived = true;
 // First of all, because the page may finish loading before the game is there.
 hearBrowser();
-begin().catch((e: unknown) => {
-  window.early.fail(true);
-  // For whoever looks for the reason
-  throw e;
-});
+// If the style sheet is missing, the title has said so.
+if (!window.early.failed)
+  begin().catch((e: unknown) => {
+    window.early.fail(true);
+    // For whoever looks for the reason
+    throw e;
+  });

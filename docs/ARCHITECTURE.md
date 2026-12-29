@@ -321,6 +321,10 @@ Three things take long on a phone: building the game, building graphics programs
 - **The title is in `index.html`.** The build writes `src/start.ts` with all its imports into the page (`vite.config.ts`), so it shows with the first paint. It makes the title and the page that asks
   to turn the phone with the same functions as the game (`ui/title.ts`), and `Game` takes over these very elements (`Pages.adopt`) and leaves them where they are. Keep what it imports small.
   A tap before the game is there is answered at once and remembered in `window.early`: the last one counts, and Play no longer does once the phone is turned or put away, or full screen is left. If the game cannot be loaded or fails while it starts, the title says so, and Play tries again.
+- **The page is not always as it was built.** Cloudflare adds a script for its statistics to the start page of the live site, before `</body>`, and extensions add what they like. Ad blockers, some browsers and
+  some home networks refuse such things. So only a file of the game's own (`own` in `start.ts`: what Vite puts into `/assets`) may say that the game is not there: its script with all that this imports, and its style sheet. And nothing
+  may wait for `load`, which a script that never answers holds back for minutes. What the game itself fetches later, of which there is nothing yet, has to be awaited in `begin`, which tells a failure on the title, or be told by whoever asks for it.
+  `tests/e2e/foreign.spec.ts` adds such things to the page as Cloudflare does.
 - **What the browser says only once must be heard before the first piece.** The page has loaded long before the game is there. So `hearBrowser` (`platform/offline.ts`) listens at the top of `main.ts` and keeps a new version for
   `keepOffline`, `start.ts` stops the zooming and does what the settings say (`ui/dress.ts`), and a tap on Play makes the `AudioContext` that `Sound` takes over (`early.audio`). A listener that is new in `Game` or in
   `keepOffline` needs the question what happens to an event before that. Storing the game and looking for a new version wait until the game is there: they would compete with it.
@@ -353,8 +357,9 @@ Three things take long on a phone: building the game, building graphics programs
 `src/platform/offline.ts` is the page's side.
 
 - **A version is stored whole or not at all.** Every file has its hash in the list, so a server that still answers with files of the version before cannot mix the
-  two. If one file fails, or the phone is full, the browser drops the new worker, and the old one goes on. The next start tries again. For the same reason nothing between
-  the Worker and the phone may change a file, such as a setting at Cloudflare that adds a script to pages: no version would ever be stored.
+  two. If one file fails, or the phone is full, the browser drops the new worker, and the old one goes on. The next start tries again.
+  For the same reason nothing between the Worker and the phone may change what the worker fetches, or no version would ever be stored. Cloudflare's statistics do not: they add their script only to
+  what is asked for as a page (`accept: text/html`), and the worker does not ask like that. Nor may a changed page keep its etag: the browser would then take it for the one that the worker wants.
 - **The next start has the new version, the running game never changes.** A new worker takes over at once, but that means nothing to an open page: it has loaded
   everything already, and what it might still ask for has a hash in its name. `sw.js` finds such a file also among those of older versions, which stay until a page of the
   new one has started and no other page is open. So whatever the game loads later has to go through Vite into `/assets`, not into `public`.
@@ -364,7 +369,7 @@ Three things take long on a phone: building the game, building graphics programs
 - `/api/` and everything else that is not a built file goes past the worker.
 - **Without service workers**, or if any step fails, the game plays online and says nothing.
 - **Tests:** Playwright blocks service workers, so that no test gets the files of another build. `tests/e2e/offline.spec.ts` allows them and has a server of its own
-  (`tests/helpers/site.ts`, which runs `worker/site.ts`) that can publish a second version, refuse, and break off in the middle.
+  (`tests/helpers/site.ts`, which runs `worker/site.ts`) that can publish a second version, refuse, break off in the middle, and add something to the start page.
   To ask whether the worker has a file, use `fetch(…, { cache: 'reload' })`: the browser keeps everything under `/assets` itself as well, and would answer in its place.
 - To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
 

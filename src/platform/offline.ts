@@ -37,8 +37,7 @@ export async function keepOffline(onNew: () => void): Promise<void> {
   if (renewed) onNew();
   try {
     const { serviceWorker } = navigator;
-    // Not while the page itself is still coming in.
-    if (document.readyState !== 'complete') await new Promise((done) => window.addEventListener('load', done, { once: true }));
+    // The game is there, so nothing of its own is still coming in. Do not wait for `load`: a script that somebody else has put into the page can hold that back for minutes, or for good.
     const registration = await serviceWorker.register('/sw.js', { updateViaCache: 'none' });
     // Not if another version is on its way in: the browser answers above only when that one is stored, and wants to put it in charge just then. An old worker that is woken at
     // that moment stays for another half a minute, and it would take nothing away.
