@@ -10,6 +10,7 @@ import { outlineOf } from '../cover.ts';
 import { allCavernModels } from '../caverns.ts';
 import { allFittingModels } from '../fittings.ts';
 import { leftovers } from '../props.ts';
+import { allRemainModels } from '../remains.ts';
 import { LOOKS } from '../structures.ts';
 import { ANIMAL_LOOKS, animalGeometry } from './animals.ts';
 import { landmarkGeometry } from './landmarks.ts';
@@ -42,6 +43,7 @@ export class ModelQueue {
     ...leftovers,
     ...allCavernModels,
     ...allFittingModels,
+    ...allRemainModels,
     // The map of a cave, which the simulation would otherwise build in the middle of a tick when somebody goes in.
     ...(Object.keys(CAVES) as CaveId[]).map((id) => () => void getArea(id)),
   ];

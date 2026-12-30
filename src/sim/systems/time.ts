@@ -11,7 +11,9 @@ const START = TIME.start * TICK_RATE;
 export const dayTime = (sim: Sim): number => ((sim.state.tick + START) % DAY_TICKS) / TICK_RATE;
 
 /** The first day is 1. A new day begins at dawn. */
-export const dayNumber = (sim: Sim): number => Math.floor((sim.state.tick + START) / DAY_TICKS) + 1;
+/** The day of the game that a tick is in, from 1. */
+export const dayOf = (tick: number): number => Math.floor((tick + START) / DAY_TICKS) + 1;
+export const dayNumber = (sim: Sim): number => dayOf(sim.state.tick);
 
 export function phase(sim: Sim): Phase {
   const t = dayTime(sim);

@@ -299,8 +299,18 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. Whatever required thing lies loose out of reach is moved in the same way.
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
    overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
-6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map.
-7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location.
+   - **Whose it is:** everything that stands and is not already a ruin is of whoever is alive. When they die all of it, wherever it stands, is one ruin: several camps, or a single torch post. The journal and whoever lives there are in the camp that counted as home.
+     A piece of an older ruin that they had made whole again goes with theirs; what they left alone stays the ruin that it was. What was only marked out is gone. Somebody who built nothing leaves no ruin, and their journal lies beside their remains.
+   - **When:** in the moment in which the next one comes ashore, under the page about the end, and never later. Things grow fast on this island, so it is old at once, also for somebody who lands close by.
+   - **A box that falls** loses what was in it, but for required items, which lie on the ground there.
+   - **Use:** nothing in a ruin works: no sleep, no fire, no bench, no light, and the Kept do not take it for a camp. The gate hangs open for everybody. **Repair** on the large button, with a press of its own, makes a piece whole for the usual price, and then it is the player's. A box opens as it is.
+     Pieces can be taken down for the usual 50%, but not moved before they are whole, and a ruin is no base within which to move anything.
+   - **Who lives there:** one Watcher, two, or a Caller with two. They stand guard like those of the cell in section 5, they are at their posts before the place comes into the picture, one of them is heard on the radio before anybody stumbles into them, and nobody comes back who was killed or driven away.
+     Nobody lives in a ruin in which the player has a camp.
+6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map. It is under 90 words and stops the game. Each sentence is true, and says only what that survivor did or saw. How it ended is said below it by the game, with where the bag lies.
+   The mark shows where the remains are and, if it lies elsewhere, the bag. What lies in a cave is marked at its mouth.
+7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location. The journal lies at the marker and can still be read. This happens at a landing too.
+   After the twelfth who died after them somebody is forgotten, and the marker goes. If few of those have built anything, it may still be a ruin: then all of that goes, and required items return as above.
 8. **Never unwinnable:** cleared barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
    Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
    source. A test checks this after every death. One that lies about glints now and then while the player can see it.

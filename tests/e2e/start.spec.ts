@@ -8,7 +8,7 @@ import { STRUCTURE_IDS } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Target } from '../../src/sim/systems/context.ts';
 import type { Sim } from '../../src/sim/sim.ts';
-import type { Animal, GameState, Kept, Structure } from '../../src/sim/types.ts';
+import type { Animal, Fallen, GameState, Kept, Structure } from '../../src/sim/types.ts';
 import { audit } from '../helpers/audit.ts';
 import { CAVE_IDS } from '../helpers/underground.ts';
 import { compare, countGl, gameThere, holdFrames, ON_ISLAND, pictureBack, type TestWindow } from '../helpers/page.ts';
@@ -713,6 +713,16 @@ for (const map of ['island', 'test'] as const) {
           id: 2000 + i * 10 + j, kind, area: p.area, x: Math.floor(p.x) - 6 + i, y: Math.floor(p.y) - 2 + j, rot: 0, put: { wood: 1 }, done: part > 0, hp: part * 10, solid: part > 0,
           ...((kind === 'campfire' || kind === 'standingTorch') && { burns: 1e9 }), ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'collector' && { water: j, since: 0 }), ...(kind === 'snare' && { next: 1e9 }), ...(kind === 'storage' && { box: [] }),
         })));
+        // And the ruin of somebody who came before, with a grave next to it.
+        s.structures.push(...pieces.map((kind, i): Structure => ({
+          id: 2500 + i, kind, area: p.area, x: Math.floor(p.x) - 6 + i, y: Math.floor(p.y) - 4, rot: 0, put: {}, done: true, hp: 10, solid: true, ruin: 1,
+          ...(kind === 'dryingRack' && { hung: [] }), ...(kind === 'collector' && { water: 0, since: 0 }), ...(kind === 'snare' && { next: 1e9 }), ...(kind === 'storage' && { box: [] }),
+        })));
+        s.fallen = (['ruin', 'grave'] as const).map((left, i): Fallen => ({
+          nth: i + 1, name: 'Ada Moss', look: p.look, ashore: p.ashore, until: s.tick, cause: 'thirst', area: p.area, x: p.x - 3 + i * 6, y: p.y + 2, bags: [], shore: null, region: null, dwellers: [], left,
+          home: { area: p.area, x: p.x, y: p.y - 3, r: 6, region: 'coast', kinds: ['wall'] }, journal: { area: p.area, x: p.x - 3 + i * 6, y: p.y + 4, read: false }, deeds: p.deeds,
+        }));
+        s.player.nth = 3;
         s.kept = kept.map((type, i) => ({ ...model, area: p.area, id: 900 + i, type, x: p.x + i, y: p.y + 3, prevX: p.x + i, prevY: p.y + 3 }));
         s.drops = items.map((item, i) => ({ id: 1000 + i, area: p.area, x: p.x + i / 9, y: p.y, item, n: 1, delay: 0 }));
         s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area: p.area, x: p.x + i, y: p.y, facing: 0, until: 1e9 }));

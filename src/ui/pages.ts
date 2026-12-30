@@ -1,15 +1,16 @@
+import { ENDED } from '../data/journal.ts';
 import type { Need, Region } from '../data/needs.ts';
 import { PLACES, type CaveId } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import type { Trouble } from '../platform/saves.ts';
-import type { Cause, SimEvent } from '../sim/types.ts';
+import type { SimEvent } from '../sim/types.ts';
 import type { Ending } from '../sim/systems/survivors.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
 
 /** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
 export const PAGE_NAMES = [
-  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'woke', 'captured', 'defeat',
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'woke', 'captured', 'defeat', 'journal',
   'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
 ] as const;
 export type PageName = (typeof PAGE_NAMES)[number];
@@ -210,14 +211,6 @@ export function wokePage({ by, need, night, sky }: Extract<SimEvent, { type: 'wo
   </section>`;
 }
 
-const ENDS: Record<Cause, string> = {
-  kept: 'Killed in an attack.',
-  boar: 'Killed by a boar.',
-  thirst: 'Died of thirst.',
-  hunger: 'Died of hunger.',
-  warmth: 'Died of the cold.',
-  spores: 'Died of the spores.',
-};
 const inCave = (id: CaveId) => `in ${PLACES[id].name.replace('The', 'the')}`;
 
 /** The end of somebody with whom the player may have spent hours, so it says who that was before anything else, and gives no advice. Somebody else goes on from here. */
@@ -227,7 +220,7 @@ export function defeatPage({ name, days, cause, bags }: Ending): string {
   return `
   <section class="page veil ended">
     <h2>${name}</h2>
-    <p>Lived ${lived} on the island. ${ENDS[cause]}</p>
+    <p>Lived ${lived} on the island. ${ENDED[cause]}.</p>
     ${where && `<p class="dim">${bags.length > 1 ? 'What was carried' : 'The bag'} still lies ${where}, for whoever comes next.</p>`}
     <div class="row"><button class="go" data-act="next">Next survivor</button><button class="go quiet" data-act="title">To the title</button></div>
   </section>`;

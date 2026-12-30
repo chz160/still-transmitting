@@ -60,6 +60,7 @@ import { dress } from './ui/dress.ts';
 import { Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
+import { journalPage } from './ui/journal.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { Updates } from './ui/updates.ts';
@@ -845,6 +846,27 @@ class Game {
     this.said = null;
   }
 
+  /** The journal of somebody who came before. The game waits for as long as it is open. */
+  private read(nth: number): void {
+    const of = this.sim.state.fallen.find((o) => o.nth === nth);
+    if (!of) return;
+    const map = !this.sim.area.cave;
+    this.halt();
+    this.pages.open('journal', journalPage(this.sim, of, map), { up: () => this.resume(), map: () => this.turnToMap(nth) });
+    this.sound.play('tap', { as: ['ui/open'] });
+    this.forgetBack = onBack(() => {
+      this.resume();
+      return this.pages.name !== 'journal';
+    });
+    this.autosave();
+  }
+
+  /** From the journal to where its writer lies, without a step of the game in between. */
+  private turnToMap(nth: number): void {
+    this.resume();
+    this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim, undefined, nth));
+  }
+
   /** Whatever told of the other map or game: the glow of its beacon and in its trees, a trace of its radio, marks for its sounds. */
   private leaveMap(): void {
     this.glow.update(null, 0, 0);
@@ -1011,7 +1033,10 @@ class Game {
   private showTag(target: Target | null): void {
     this.hud.showPlacing(this.sim, this.placing);
     const tag = tagFor(this.sim, this.placing, target);
-    if (!tag) return this.hud.showTag(null);
+    if (!tag) {
+      this.banner.waits = false;
+      return this.hud.showTag(null);
+    }
     const p = this.sim.state.player;
     // On the side that is away from the player, so that it covers neither them nor the piece.
     const { up } = this.engine.bearing(tag.x, tag.y);
@@ -1022,8 +1047,11 @@ class Game {
     // Nor the head of a player who stands next to something low.
     if (!below) at.y = Math.min(at.y, this.engine.onScreen(p.x, p.y, 2.35).y);
     // The name of a place stands under the player for a moment.
-    else if (!this.banner.root.hidden) at.y = Math.min(at.y, this.banner.root.getBoundingClientRect().top - 36);
+    else if (this.banner.box) at.y = Math.min(at.y, this.banner.box.top - 36);
     this.hud.showTag(tag, at, below);
+    // On a low phone there is not always room for both. The name can come later.
+    this.banner.waits = !!this.banner.box && this.hud.tagCovers(this.banner.box);
+    if (this.banner.waits) this.banner.root.hidden = true;
     if (!this.placing.refused || p.defeated) return;
     this.placing.refused = false;
     this.hud.shakeTag();
@@ -1362,6 +1390,9 @@ class Game {
           if (flashes.steady) this.shade = 1;
           this.sound.play('open');
           this.autosave();
+          break;
+        case 'read':
+          this.read(e.nth);
           break;
         case 'packBack':
           at('pickup', e.x, e.y);

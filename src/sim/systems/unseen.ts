@@ -6,7 +6,7 @@ import type { Sim } from '../sim.ts';
 import type { AreaId, Structure } from '../types.ts';
 import type { Area } from '../world/area.ts';
 import { canGetAt, outside, spotAt } from './keptErrands.ts';
-import { gapTo, hurtStructure, middleOf } from './structures.ts';
+import { gapTo, hurtStructure, isRuin, middleOf } from './structures.ts';
 import { rob } from './theft.ts';
 import { flagWay, leaveTrace } from './traces.ts';
 
@@ -62,7 +62,7 @@ export function nightVisit(sim: Sim, stage: Stage): void {
   }
   if (stage === 'scout') return;
   const canReach = (s: Structure) => canGetAt(sim, a, { ...here, ...NOBODY }, s);
-  const near = sim.breakables.filter((s) => KNOCKS.has(s.kind) && s.area === a.id && Math.hypot(s.x - home.x, s.y - home.y) <= home.r + 1 && !wasLit(sim, a.id, middleOf(s))).sort((p, q) => gapTo(p, here) - gapTo(q, here));
+  const near = sim.breakables.filter((s) => KNOCKS.has(s.kind) && !isRuin(s) && s.area === a.id && Math.hypot(s.x - home.x, s.y - home.y) <= home.r + 1 && !wasLit(sim, a.id, middleOf(s))).sort((p, q) => gapTo(p, here) - gapTo(q, here));
   const box = near.find((s) => s.kind === 'storage' && canReach(s) && rob(sim, s));
   if (box) track(sim, a, here, box, TRAIL.prints);
   const wall = near.find((s) => s.kind !== 'storage' && s.hp > PROBE.damage * PROBE.unseen * 2 && canReach(s));

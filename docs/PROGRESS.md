@@ -56,7 +56,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   with needs at 80, a torch, two rations and a bandage, and with a first defeat of their own. Everything done to the world stays: barriers, clues, the map, the camp, boxes, weather and time. The bag lies where the last one fell, or as near to it as bare hands
   can get, so that nothing that is needed to finish is ever lost. Closing the game at any moment leads back to the page or to the next survivor. A backup holds it too.
   Whoever takes the bag of somebody else is told whose it was, and only their own is called theirs.
-  The camp of the dead stands as it was. Ruins, the journal and the mark of the bag on the map are #30, for which each of the last twelve has a record.
+- What the dead leave behind (#30). The camp is a ruin as soon as the next one is ashore: nearly half of it gone, the rest broken, crooked and overgrown, half of what was in the boxes taken, and now and then one to three of the Kept in it, who are heard before one runs into them. Nothing in it works until it is mended,
+  and then it is the player's own. Boxes can be opened, pieces taken down. A journal lies in it and tells in a few sentences what that survivor did, each of them true; reading it stops the game and marks the remains on the map. The remains lie under a cloth beside the bag. There are five ruins at most; the oldest becomes a grave marker.
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
   without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
@@ -99,7 +100,7 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28) and the survivors (#29). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29) and their ruins (#30). The ruins changed nothing here, since nobody dies in these games. The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
@@ -171,7 +172,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with `main`, and waits for its review.
 3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
-4. **Milestone 5:** final death and new survivors are there (#29). Ruins, remains and journals (#30) and the clues and the journal page (#32, milestone 6) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+4. **Milestone 5:** final death and new survivors (#29) and ruins, remains and journals (#30) are there. Next is the proof that no game can become unwinnable (#31), which `whereabouts` in `systems/required.ts` is made for. The clues and the journal page (#32, milestone 6) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -200,8 +201,12 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - The first time that a Kept comes, a wall is damaged or a gate opens: does the picture still halt for a moment?
 - The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?
 - The next one: did you see that this is somebody else, and did you read the name? Is the figure as easy to find as the first one, on every ground? Is there a look that you did not like or that seemed wrong to you?
-- Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30).
-- The first minutes of the second survivor: is a torch, two rations and a bandage enough, above all if it is night? Did you go back to the old camp, and how did it feel to find it as it was?
+- Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? The map shows it only once you have read the journal in their camp.
+- Your old camp as a ruin: did you know it again, and did you see at once that it is one? Was it right that it is old and overgrown although only a moment has passed?
+- Was the way to the ruin worth it? Did you mend any of it, take it down for wood, or leave it alone? Did you try to sleep there?
+- Was somebody living in it, and did you hear them in time?
+- The journal: did it sound like what you did? Is there a sentence that you would not have written, or something that is missing? Did you read all of it on your phone?
+- The first minutes of the second survivor: is a torch, two rations and a bandage enough, above all if it is night?
 - Did anybody land on Cinder Ridge at dusk? At night the ridge takes all the warmth of somebody who stands still in about a minute, and they die about a minute later. That was the rule there before, but nobody had to begin there. Did you see it coming, and get away or get a fire going in time?
 - The Kept lose interest down to the stage of watchers when somebody dies. Too kind, or right?
 - The decoy: did you find out how to put it on the quick button, and that it matters whether you stand or walk when you throw it? Did it ever help you, and did you see why? Did you try it in a cave?

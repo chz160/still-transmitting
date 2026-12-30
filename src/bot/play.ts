@@ -11,7 +11,7 @@ import { isFinal } from '../sim/systems/capture.ts';
 import { dayNumber } from '../sim/systems/time.ts';
 import type { AreaId, Cause, GameState, Input } from '../sim/types.ts';
 import { Bot } from './bot.ts';
-import { Twin, wrongWith } from './check.ts';
+import { notOne, Twin, wrongWith } from './check.ts';
 import type { Snag } from './legs.ts';
 import type { Ears } from './view.ts';
 
@@ -202,10 +202,13 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         loaded = true;
         const opened = openSave(seal(cloneState(sim.state), 1, 'bot', 'bot'), 'bot');
         if (!('state' in opened)) throw new Error(`the save of tick ${tick} is ${opened.problem}`);
+        // What has just happened is not saved, but whoever looks in through `each` still has to hear of it.
+        const { events } = sim;
         sim = new Sim(opened.state);
+        sim.events = events;
       }
       if (tick % 10 === 0) {
-        const bad = wrongWith(sim, tick % 300 === 0);
+        const bad = wrongWith(sim, tick % 300 === 0) ?? (tick % 300 === 0 ? notOne(sim) : null);
         if (bad) throw new Wrong(bad);
       }
       // At work it does not stay in one place for long either, even if it does not walk.

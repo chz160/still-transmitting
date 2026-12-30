@@ -76,6 +76,7 @@ function takeAway(sim: Sim): void {
   manCave(sim);
   sim.regrow();
   p.deeds.taken = s.tick;
+  p.deeds.raided = false;
   sim.emit({ type: 'captured', cause });
 }
 

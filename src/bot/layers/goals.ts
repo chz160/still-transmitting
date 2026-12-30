@@ -114,7 +114,7 @@ const walls: Goal = {
     if (!camp || !m.piece('shelter')) return null;
     const [cx, cy, r] = [Math.floor(camp.x), Math.floor(camp.y), BOT.ring];
     const { w } = memory.area;
-    const pieces = memory.pieces();
+    const pieces = memory.everything();
     const open: { x: number; y: number; kind: StructureKind; d: number; ghost?: Readonly<Structure> }[] = [];
     for (let i = -r; i <= r; i++) {
       for (const [x, y] of [[cx + i, cy - r], [cx + i, cy + r], [cx - r, cy + i], [cx + r, cy + i]] as const) {

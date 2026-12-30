@@ -2,6 +2,7 @@ import type { ItemId } from '../data/items.ts';
 import { STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { count } from '../sim/pack.ts';
 import { missing } from '../sim/systems/build.ts';
+import { isRuin } from '../sim/systems/structures.ts';
 import type { Sim } from '../sim/sim.ts';
 import { make } from './hud.ts';
 import { icon } from './icons.ts';
@@ -77,7 +78,7 @@ export class BuildTab implements Tab {
     const { pieces, needs } = openNeeds(sim);
     const here = sim.state.structures.filter((s) => s.area === sim.area.id);
     const acts = [
-      here.some((s) => STRUCTURES[s.kind].movable) && `<button class="go quiet" data-do="move">${icon('move')}Move</button>`,
+      here.some((s) => STRUCTURES[s.kind].movable && !isRuin(s)) && `<button class="go quiet" data-do="move">${icon('move')}Move</button>`,
       here.length > 0 && `<button class="go quiet" data-do="clear">${icon('clear')}Take down</button>`,
     ].filter(Boolean).join('');
     const open = pieces

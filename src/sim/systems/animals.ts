@@ -14,7 +14,7 @@ import { spill } from './drops.ts';
 import { canHit } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
 import { hurtPlayer } from './player.ts';
-import { gapTo } from './structures.ts';
+import { gapTo, isRuin } from './structures.ts';
 import { carries } from './weather.ts';
 
 /**
@@ -75,7 +75,7 @@ export function findHome(sim: Sim, kind: AnimalKind, rng = sim.rng): Point | nul
     const [tx, ty] = [tile % a.w, Math.floor(tile / a.w)];
     const at = { x: tx + 0.5, y: ty + 0.5 };
     if (dist(at, p) < ARRIVAL.player || !sim.paths.canLeave(a, tx, ty) || !roomAt(sim, a, kind, at)) continue;
-    if (structures.some((s) => s.area === a.id && gapTo(s, at) < ARRIVAL.base) || animals.some((o) => o.kind === kind && o.area === a.id && dist(o, at) < ARRIVAL.apart)) continue;
+    if (structures.some((s) => s.area === a.id && !isRuin(s) && gapTo(s, at) < ARRIVAL.base) || animals.some((o) => o.kind === kind && o.area === a.id && dist(o, at) < ARRIVAL.apart)) continue;
     if (sim.paths.mayReach(a, at, a.spawn, {})) return at;
   }
   return null;

@@ -13,6 +13,7 @@ import { landmarkGeometry } from '../../src/render/models/landmarks.ts';
 import { animalGeometry } from '../../src/render/models/animals.ts';
 import { ModelQueue } from '../../src/render/models/queue.ts';
 import { dropGeometry, tinGeometry, toolGeometry } from '../../src/render/models/tools.ts';
+import { WAYS } from '../../src/render/models/ruins.ts';
 import { traceGeometry } from '../../src/render/models/traces.ts';
 import { PropsView } from '../../src/render/props.ts';
 import { StructuresView } from '../../src/render/structures.ts';
@@ -97,7 +98,7 @@ describe('once the queue is empty', () => {
   it('nor anything that belongs to a cave, or a pack that was lost there', () => {
     const sim = newGame({ seed: 1, peaceful: true });
     const material = new MeshBasicMaterial();
-    const [caverns, fittings] = [new CavernsView(material), new FittingsView(material)];
+    const [caverns, fittings, structures] = [new CavernsView(material), new FittingsView(material), new StructuresView(material)];
     for (const id of CAVE_IDS) {
       const { x, y } = getArea(id).spawn;
       Object.assign(sim.state.player, { area: id, x, y });
@@ -105,8 +106,10 @@ describe('once the queue is empty', () => {
       expect(making(() => {
         caverns.update(sim);
         fittings.update(sim);
+        structures.update(sim, { ...VIEW, x, z: y }, 0);
       }), id).toBe(0);
       expect(fittings.shown, id).toBeGreaterThan(3);
+      expect(structures.remains.modelOf(1), id).not.toBeNull();
     }
     expect(caverns.group.children.length).toBeGreaterThan(0);
   });
@@ -157,5 +160,25 @@ describe('once the queue is empty', () => {
         away();
       }
     }
+  });
+
+  it('nor a piece of a ruin, in any way that it can have gone, or what lies in one', () => {
+    const sim = bare(newGame({ seed: 1, peaceful: true, area: 'test' }));
+    const view = new StructuresView(new MeshBasicMaterial());
+    for (const kind of STRUCTURE_IDS) for (let way = 0; way < WAYS; way++) for (const box of kind === 'storage' ? [[], [{ item: 'wood' as const, n: 1 }]] : [undefined]) {
+      sim.state.structures.length = 0;
+      sim.base.refresh();
+      standAt(sim, X - 5, Y + 0.5);
+      Object.assign(raise(sim, kind, X, Y), { id: 900 + way, ruin: 1, hp: STRUCTURES[kind].hp * 0.4, ...(box && { box }) });
+      expect(making(() => view.update(sim, VIEW, 0)), `${kind}, ${way}, ${box?.length}`).toBe(0);
+    }
+    sim.state.structures.length = 0;
+    const places = [[X - 3, Y], [X + 3, Y]] as const;
+    sim.state.fallen = places.map(([x, y], i) => ({
+      nth: i + 1, name: 'Ada', area: sim.area.id, x, y, bags: [], journal: { area: sim.area.id, x: x + 1, y: y + 2 }, left: i ? 'ruin' : 'grave', home: { area: sim.area.id, x: X, y: Y, r: 6 },
+    })) as never;
+    expect(making(() => view.update(sim, VIEW, 0))).toBe(0);
+    expect(view.remains.journalOf(1)).not.toBeNull();
+    expect(view.remains.parts(sim, () => true).length).toBeGreaterThan(6);
   });
 });

@@ -3,7 +3,7 @@ import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { hardPressed } from '../sim/systems/danger.ts';
 import { canLift, canMove, type MoveProblem, type StayProblem } from '../sim/systems/relocate.ts';
-import { canPlace, contents, footprint, gapTo, pieceById } from '../sim/systems/structures.ts';
+import { canPlace, contents, footprint, gapTo, isRuin, pieceById } from '../sim/systems/structures.ts';
 import type { Command, SimEvent, Structure, Turn } from '../sim/types.ts';
 
 export { hardPressed };
@@ -172,7 +172,7 @@ export class Placing {
     if (this.lifted !== null) this.swap();
     this.lifted = this.spot = null;
     // What stands beside something that can be moved is hardly what they came for.
-    this.piece = this.nearest(sim, (o) => !!STRUCTURES[o.kind].movable) ?? this.nearest(sim);
+    this.piece = this.nearest(sim, (o) => !!STRUCTURES[o.kind].movable && !isRuin(o)) ?? this.nearest(sim);
     this.fixed = this.piece && canLift(sim, this.piece);
     if (this.piece?.id !== this.moved) this.moved = null;
   }

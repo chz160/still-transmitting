@@ -9,7 +9,7 @@ import type { ClueId } from '../../data/clues.ts';
 import type { PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Aim, Animal, Drop, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
+import type { Aim, Animal, Drop, Fallen, LostPack, Obstacle, Player, Structure, WorkVerb } from '../types.ts';
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
@@ -17,7 +17,7 @@ import { staysThere } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
-import { gapTo, middleOf, nearestPoint } from './structures.ts';
+import { gapTo, isRuin, middleOf, nearestPoint } from './structures.ts';
 import { leftInside, shutBy } from './ways.ts';
 
 interface Common {
@@ -33,6 +33,7 @@ export type Target = Common &
     | { verb: 'attack'; foe: Foe } | { verb: 'pickup'; drop: Drop } | { verb: Harvest; node: number; kind: NodeKind } | { verb: 'fill'; tile: number }
     | { verb: WorkVerb | 'cook'; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
     | { verb: 'recover'; lost: LostPack } | { verb: 'look'; clue: ClueId; index: number }
+    | { verb: 'read'; of: Fallen }
   );
 
 /**
@@ -50,7 +51,7 @@ const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hun
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || t.verb === 'look' || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || t.verb === 'look' || t.verb === 'read' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
@@ -71,7 +72,7 @@ interface Choice {
 }
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues];
+const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -103,6 +104,7 @@ export function aimAt(t: Target | null): Aim | null {
   if (t.verb === 'fill') return { on: 'water', id: 0 };
   if (t.verb === 'enter') return { on: 'place', id: t.index };
   if (t.verb === 'look') return { on: 'clue', id: t.index };
+  if (t.verb === 'read') return { on: 'journal', id: t.of.nth };
   if (t.verb === 'recover') return { on: 'pack', id: t.lost.id };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
@@ -157,7 +159,7 @@ function toRescue(sim: Sim): { off: number; gap: number } | null {
   if (!(raid?.left && !raid.over) && !Object.values(groups).some((g) => g.raid && !g.broken)) return null;
   let best: { off: number; gap: number } | null = null;
   for (const s of structures) {
-    if (s.area !== p.area || !canMend(sim, s)) continue;
+    if (s.area !== p.area || isRuin(s) || !canMend(sim, s)) continue;
     const gap = gapTo(s, p);
     if (gap > BUILD.reach + TARGET.rescue) continue;
     const at = middleOf(s);
@@ -396,6 +398,17 @@ function clues(sim: Sim, offer: Offer): void {
     const d = Math.hypot(x - p.x, y - p.y);
     if (d < PLACE.lookReach + TARGET.linger && inArmsWay(sim, sim.area, p, { x, y })) offer(isKnownClue(sim, id) ? RANK.tend : RANK.story, d, d - PLACE.lookReach, { verb: 'look', x, y, clue: id, index });
   });
+}
+
+/** The journals of those who came before, in ruins, at grave markers, or beside somebody's remains. One that has been read can be read again, but nobody is waiting for that. */
+function journals(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  for (const of of sim.state.fallen) {
+    const { area, x, y, read } = of.journal;
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (area !== p.area || d >= PLACE.lookReach + TARGET.linger || !inArmsWay(sim, sim.area, p, { x, y })) continue;
+    offer(read ? RANK.tend : RANK.story, d, d - PLACE.lookReach, { verb: 'read', x, y, of });
+  }
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */
