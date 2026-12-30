@@ -133,6 +133,9 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   // The fallen tree next to the camp has been found by walking about.
   if (area === 'island') s.known.found.push('tower');
 
+  // They have been as far as the dark in the last room, and Vale has said one thing after the other.
+  s.finale = { stage: 3, met: ['vale', 'warden'], talks: ['stranger', 'again'], relays: [s.tick - 30, s.tick + 200, s.tick - 10, s.tick] };
+
   const rest = { t: 0.1, dur: 0.6, done: false };
   const acts: Record<string, PlayerAct> = {
     attack: { kind: 'attack', ...rest, weapon: 'stoneAxe' },
@@ -140,6 +143,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
     use: { kind: 'use', ...rest, item: 'berries' },
     work: { kind: 'work', ...rest, verb: 'build', piece: ghost.id },
     fill: { kind: 'fill', ...rest },
+    start: { kind: 'start', ...rest, relay: 2 },
   };
   Object.assign(p, {
     hp: 63.5, stamina: 41.25, act: acts[act], aim: { on: 'piece', id: ghost.id }, pressed: { verb: 'build', id: ghost.id }, wants: 'bandage', dodge: { t: 0.1, dx: 1, dy: 0 }, dodgeCd: 0.5, sinceHurt: 3, captured: true, held: true,
@@ -149,4 +153,4 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
 }
 
 /** The fields that a single game cannot have all at once: the player does one thing at a time. */
-export const ACTS: PlayerAct['kind'][] = ['attack', 'chop', 'use', 'work', 'fill'];
+export const ACTS: PlayerAct['kind'][] = ['attack', 'chop', 'use', 'work', 'fill', 'start'];

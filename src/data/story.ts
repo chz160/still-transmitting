@@ -64,3 +64,12 @@ export const GOALS = {
   captive: 'Find Vale. The signal comes once you have your things back, and they are in this cave.',
   end: 'Find Vale. The signal ends in this cave.',
 } as const;
+
+/** Once somebody has met her. She is where she was, so all that leads to her goes on, but nobody has to find her any more: `met` stands in the place of `find`. */
+export const GOALS_MET = {
+  find: 'Find Vale.',
+  met: 'Get to Vale.',
+  talk: 'Talk to Vale. She is in the last room of this cave.',
+  warden: 'Get past the engineer. He keeps the root in the last room of this cave, and goes on where he was.',
+  root: 'Vale waits in the last room of this cave. The engineer has sat down, and the way to the root is open.',
+} as const;

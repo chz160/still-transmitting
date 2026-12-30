@@ -34,6 +34,7 @@ import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { EarshotView } from './earshot.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
+import { chamberModels, ChamberView } from './chamber.ts';
 import { cavernModels, CavernsView, swollen } from './caverns.ts';
 import { fittingModels, FittingsView } from './fittings.ts';
 import { flashes } from './flashes.ts';
@@ -56,6 +57,7 @@ import { numberAt } from './scenes/track.ts';
 import { TracesView } from './traces.ts';
 import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y } from './terrain.ts';
+import { WardenView } from './warden.ts';
 import { WeatherView } from './weather.ts';
 
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
@@ -164,6 +166,7 @@ export class Engine {
   readonly structures = new StructuresView(this.mat);
   readonly fittings = new FittingsView(this.mat);
   readonly caverns = new CavernsView(this.mat);
+  readonly chamber = new ChamberView(this.mat, this.plain);
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
@@ -218,7 +221,7 @@ export class Engine {
   constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
     );
     this.lend(this.scene);
     this.actors.add(this.player.group);
@@ -403,6 +406,7 @@ export class Engine {
       list.clear();
     }
     this.decoys.reset();
+    this.chamber.reset();
     this.terrain.clear();
     this.structures.reset();
     this.particles.clear();
@@ -447,6 +451,7 @@ export class Engine {
       ...this.structures.models(sim),
       ...cavernModels(area),
       ...fittingModels(area),
+      ...chamberModels(area),
       ...this.traces.models(sim),
       ...kept.filter((k) => k.area === p.area).map((k) => () => void keptGeometry(outfitOf(k.type, k.id))),
       ...animals.filter((an) => onStage(an, p)).map((an) => () => void animalGeometry(an.kind, an.id)),
@@ -514,6 +519,7 @@ export class Engine {
     const y = (x: number, z: number) => groundY(a, x, z);
     for (const e of events) {
       if (GLIMPSE.at.includes(e.type) && 'id' in e) this.glimpse(e.id);
+      this.chamber.onEvent(e, this.sim!);
       switch (e.type) {
         case 'rummage':
           this.props.shake(e.node, e.dx, e.dy);
@@ -585,8 +591,8 @@ export class Engine {
           // A trap can hit one in the same frame in which it arrives, before it has a figure.
           const figure = this.kept.get(e.id);
           if (figure) figure.pose.hurt = 0;
-          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: [0x7df0c8, 0xb9c8b4, 0x55665a] });
-          this.nudge(e.dx, e.dy, 0.16 * (e.trap ? this.felt(e.x, e.y) : 1));
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.1, e.y, { n: e.dead ? 22 : 11, speed: 2.6, up: 2.4, dx: e.dx, dz: e.dy, spread: 0.6, colors: e.bark ? ROOTS : [0x7df0c8, 0xb9c8b4, 0x55665a] });
+          this.nudge(e.dx, e.dy, (e.bark ? 0.08 : 0.16) * (e.trap ? this.felt(e.x, e.y) : 1));
           break;
         }
         case 'animalHit': {
@@ -611,6 +617,28 @@ export class Engine {
           if (this.kept.get(e.id)?.type !== 'breaker') break;
           if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 0.2, e.y, { n: 18, speed: 2.6, up: 2.2, gravity: 7, life: 0.7, size: 0.12, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
           this.nudge(0.6, 0.6, 0.3 * this.felt(e.x, e.y));
+          break;
+        case 'wardenStep':
+          if (this.shows(e.id)) this.dust(e.x, y(e.x, e.y), e.y, 4);
+          this.nudge(0, 0.5, 0.05 * this.felt(e.x, e.y));
+          break;
+        case 'wardenStrike': {
+          const { x, y: z } = e.at ?? e;
+          const seen = this.shows(e.id) || seesPlace(this.sim!, { x, y: z });
+          if (seen && e.blow === 'swing') this.dust(x, y(x, z), z, 6);
+          else if (seen) this.particles.burst(x, y(x, z) + 0.2, z, { n: e.blow === 'slam' ? 34 : 18, speed: e.blow === 'slam' ? 4.6 : 1.8, up: e.blow === 'burst' ? 5 : 2.6, gravity: 7, life: 0.7, size: 0.13, colors: ROOTS });
+          this.nudge(0.6, 0.6, { swing: 0.12, slam: 0.36, burst: 0.16, rush: 0.16 }[e.blow] * this.felt(x, z));
+          break;
+        }
+        case 'wardenCrash':
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.4, e.y, { n: 30, speed: 3.4, up: 3.2, gravity: 6, life: 0.9, size: 0.09, colors: SPARKS });
+          this.nudge(0.6, 0.6, 0.4 * this.felt(e.x, e.y));
+          break;
+        case 'relay':
+          this.particles.burst(e.x, y(e.x, e.y) + 1.9, e.y, { n: e.on ? 12 : 6, speed: 1.4, up: 2, gravity: 6, life: 0.6, size: 0.07, colors: SPARKS });
+          break;
+        case 'wardenTurn':
+          if (e.to === 2 && this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.8, e.y, { n: 36, speed: 3, up: 3, gravity: 7, life: 1, size: 0.15, colors: ROOTS });
           break;
         case 'keptCall':
           if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 12, speed: 1.4, up: 1.2, gravity: 0.6, life: e.seconds, size: 0.08, drag: 0.8, colors: [0xffb04a, 0xffe0a0] });
@@ -741,9 +769,10 @@ export class Engine {
     // They lie there by now, however few pictures there were of the fall.
     if (shot?.shot.alone && p.defeated) this.player.pose.down = 1;
     this.player.sync(p, a, alpha, dt, sim.masked);
+    // Whoever lies there.
     if (shot?.shot.alone) this.player.group.rotation.y = acrossFrom(this.player.group.rotation.y, this.yaw);
     const alone = shot?.shot.alone === true;
-    this.syncKept(sim, alpha, dt, alone);
+    this.syncKept(sim, alpha, dt, alone, shot?.shot.without === 'warden');
     this.syncAnimals(sim, alpha, dt, alone);
     this.syncLoose(sim, alpha, alone);
     this.decoys.update(sim, alpha, this.settings.shake === 0);
@@ -803,6 +832,7 @@ export class Engine {
     this.props.animate(dt, this.land);
     this.structures.update(sim, this.view, this.time);
     this.fittings.update(sim);
+    this.chamber.update(sim, dt, shot?.shot.without, (this.camera.top - this.camera.bottom) / this.camera.zoom / window.innerHeight);
     this.caverns.update(sim);
     this.traces.update(sim, this.view);
     this.smoke(sim, dt);
@@ -1107,15 +1137,15 @@ export class Engine {
     }
   }
 
-  private syncKept(sim: Sim, alpha: number, dt: number, none: boolean): void {
+  private syncKept(sim: Sim, alpha: number, dt: number, none: boolean, noWarden: boolean): void {
     const seen = this.seen;
     seen.clear();
     for (const k of none ? [] : sim.state.kept) {
-      if (k.area !== sim.state.player.area) continue;
+      if (k.area !== sim.state.player.area || (noWarden && k.type === 'warden')) continue;
       seen.add(k.id);
       let v = this.kept.get(k.id);
       if (!v) {
-        v = new KeptView(k.type, this.figures, k.id);
+        v = k.type === 'warden' ? new WardenView(this.figures, k.id) : new KeptView(k.type, this.figures, k.id);
         this.kept.set(k.id, v);
         this.actors.add(v.group);
       }
@@ -1206,7 +1236,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 
@@ -1238,6 +1268,9 @@ const tint = new Color();
 const PALE = new Color(0x4a6470);
 const INK = new Color(0x1c2624);
 const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
+/** What the Warden tears out of the ground, and what flies from a relay. */
+const ROOTS = [0x6b4a40, 0x4a3436, 0xffb648, 0x8a6f58];
+const SPARKS = [0xeaf8ff, 0xa8e4ff, 0xffe9b0];
 const GROWTH = [0x5fa58c, 0x4f8f7a, 0x9ff0cf, 0xb39468];
 const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);

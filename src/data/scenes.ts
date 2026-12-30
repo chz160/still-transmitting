@@ -8,6 +8,8 @@ import type { CaveId, PlaceId } from './places.ts';
 import { GATHERING } from './raidScene.ts';
 import type { Bed } from './sounds.ts';
 import { FIRST_LOOK, type Look } from './survivors.ts';
+import { VALE_MET, VALE_STANCES } from './valeScene.ts';
+import { WARDEN_MET, WARDEN_STANCES } from './wardenScene.ts';
 
 /**
  * Short scenes that are told by pictures: the opening, waking up on the shore, being taken alive (captureScene.ts) and the end of a survivor (endScene.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
@@ -32,7 +34,7 @@ export type SceneModel = 'launch' | 'boat' | 'bow' | 'stern' | 'wave' | 'tent' |
 export type ModelRef = SceneModel | `place:${PlaceId}` | `node:${NodeKind}` | `light:${LightKind}`;
 
 /** Those who came to the island first. They look like nobody that the player meets later, or the opening would give something away. */
-export type CrewId = 'vale' | 'surveyor' | 'boatman';
+export type CrewId = 'vale' | 'surveyor' | 'boatman' | /** Vale as the player finds her. */ 'valeNow';
 /** `player` is the survivor of this game. One of the Kept wears what those of its kind with that `id` do in the game. */
 export type Who = 'player' | CrewId | Look | { kept: KeptType; id?: number };
 
@@ -72,6 +74,8 @@ export const STANCES = {
   lifts: { up: 0.3, lean: [1.18, 0, 0], body: [-0.3, 0, 0], head: [-0.55, 0, 0], armL: [-1.05, 0, -0.2], armR: [-1.05, 0, 0.2], legL: [0.12, 0, -0.08], legR: [0.12, 0, 0.1] },
   kneels: { up: 0.4, lean: [0, 0, 0], body: [0.5, 0, 0], head: [0.15, 0, 0], armL: [-0.75, 0, -0.1], armR: [-0.55, 0, 0.1], legL: [-1.35, 0, 0], legR: [1.05, 0, 0] },
   ...CAPTURE_STANCES,
+  ...VALE_STANCES,
+  ...WARDEN_STANCES,
   swims: { afloat: true, up: -0.12, lean: [1.1, 0, 0], head: [-0.8, 0, 0], armL: [-2.6, 0, -0.5], armR: [-2.6, 0, 0.5] },
 } as const satisfies Record<string, Stance>;
 export type StanceId = keyof typeof STANCES;
@@ -188,6 +192,8 @@ export interface Shot {
   player?: { pose: Track<StanceId>; face?: Track<number> };
   /** On the map of the game: nobody but the survivor is in the picture. */
   alone?: true;
+  /** On the map of the game: this one of those in the last room is not where the game has them, because `people` has them too. */
+  without?: 'vale' | 'warden';
   /** A sheet of water runs up the shore and back: how far from the player its edge is, in metres toward the sea. */
   wash?: Track<number>;
   people?: readonly Person[];
@@ -503,7 +509,7 @@ export const WAKING: Scene = {
   }],
 };
 
-export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING];
+export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET];
 
 /** How the player for scenes behaves. */
 export const SCENE_RULES = {

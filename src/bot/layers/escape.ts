@@ -53,7 +53,7 @@ export class Escape implements Layer {
       this.goal = null;
       return null;
     }
-    if (!this.inside) this.since = v.tick;
+    if (!this.inside) [this.since, m.fought] = [v.tick, 0];
     this.inside = cave.id;
     this.listen(m);
     const dodge = this.fight.dodge(m);
@@ -118,7 +118,7 @@ export class Escape implements Layer {
   /** Whether there is a reason to stay for somebody who came by themselves. */
   private wants(m: Mind, spent: number): boolean {
     const { gear, visit } = CAVE_AIMS[this.inside!];
-    return spent < visit && m.view.me.hp > BOT.hurt && m.view.time < TIME.duskStarts && !(gear.length ? gear.every((item) => m.have(item)) : m.through.has(this.inside!));
+    return spent - m.fought < visit && m.view.me.hp > BOT.hurt && m.view.time - m.fought < TIME.duskStarts && !(gear.length ? gear.every((item) => m.have(item)) : m.through.has(this.inside!));
   }
 
   /** Goes for what is worth having or looking at, once it is in sight. */

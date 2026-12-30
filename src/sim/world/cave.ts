@@ -2,6 +2,7 @@ import { DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
 import { addNode, createArea, G, HAZARD_GROUND, SEA, shutCracks, type Area, type Cave } from './area.ts';
+import type { Lamp } from '../systems/light.ts';
 import { hash2 } from './noise.ts';
 
 /** Makes the map of a cave out of its text plan in `data/caves.ts`. */
@@ -15,7 +16,7 @@ export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
   const a = createArea(id, Math.max(...rows.map((r) => r.length)) + m * 2, rows.length + m * 2);
   a.ground.fill(G.wall);
   a.height.fill(SEA + CAVE_GROUND.wall);
-  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], later: {}, gear: [], clues: [], doors: [] };
+  const cave: Cave = { id, lamps: [], rooms: new Uint16Array(a.w * a.h), wake: null, heap: null, guards: [], posts: [], hazard: null, decor: [], relays: [], allOn: [], farOff: [], later: {}, gear: [], clues: [], doors: [] };
   a.cave = cave;
   rows.forEach((row, y) => {
     [...row].forEach((c, x) => {
@@ -55,6 +56,7 @@ export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
         else a.solid[tile] = 1;
       } else if (decor) {
         cave.decor.push({ kind: decor, ...at });
+        if (decor === 'relay') cave.relays.push({ kind: 'relay', area: id, ...at });
         const { half, high } = DECOR[decor];
         for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) a.solid[tile + dy * a.w + dx] = high ? 2 : 1;
       } else if (gear[c]) cave.gear.push({ item: gear[c], ...at });
@@ -67,7 +69,11 @@ export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
       else if (c === 'P') cave.heap = at;
       else if (c === 'H') cave.guards.push(at);
       else if (kept) cave.posts.push({ type: kept, ...at });
-      else if (later) cave.later[later] = at;
+      else if (later) {
+        cave.later[later] = at;
+        // She has not moved from there for years, and nobody pushes her aside.
+        if (later === 'vale') a.solid[tile] = 1;
+      }
       else if (!water && !CAVE_FLOOR.includes(c)) throw new Error(`${id}: nobody knows what ${c} is`);
     });
   });
@@ -77,6 +83,11 @@ export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
   shutCracks(a);
   a.doors = [a.spawn];
   nameRooms(a, cave, rows);
+  const roomAt = (l: { x: number; y: number }) => cave.rooms[Math.floor(l.y) * a.w + Math.floor(l.x)];
+  // It has no lamp to stand in: the light falls from the root itself on the floor in front of it.
+  const hearts = cave.decor.filter((d) => d.kind === 'heart').map(({ x, y }): Lamp => ({ kind: 'heart', area: id, x, y: y + DECOR.heart.half + 1 }));
+  cave.allOn = [...cave.lamps, ...cave.relays, ...hearts];
+  cave.farOff = cave.lamps.filter((l) => !cave.relays.some((r) => roomAt(r) === roomAt(l)));
   for (const n of a.nodes) if (NODES[n.kind].barrier) n.name = [...Array(10).keys()].filter((d) => cave.rooms[n.tile]! & (1 << d)).join('-');
   return a;
 }

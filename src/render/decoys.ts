@@ -22,12 +22,12 @@ const q = new Quaternion();
 const m4 = new Matrix4();
 
 /** All rings in one mesh, each as bright as its own beat says. */
-class Rings {
+export class Rings {
   readonly mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ name: 'decoy ring', vertexColors: true, transparent: true, depthWrite: false }));
   private room = 0;
   private n = 0;
 
-  constructor() {
+  constructor(private readonly tint = RING.color) {
     this.mesh.renderOrder = 2;
     this.mesh.frustumCulled = false;
   }
@@ -54,7 +54,7 @@ class Rings {
 
   add(x: number, y: number, z: number, radius: number, bright: number): void {
     const { position, color } = this.mesh.geometry.attributes as { position: BufferAttribute; color: BufferAttribute };
-    const { r, g, b } = RING.color;
+    const { r, g, b } = this.tint;
     for (let i = 0; i < RING.parts; i++) {
       const a = (i / RING.parts) * Math.PI * 2;
       for (const [k, far] of [radius * (1 - RING.wide), radius].entries()) {

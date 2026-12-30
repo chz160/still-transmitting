@@ -295,7 +295,7 @@ describe('those who keep a cave', () => {
 });
 
 describe('those whom a Caller brings into a cave', () => {
-  const extra = (sim: Sim) => sim.state.kept.filter((k) => k.area !== 'island' && !k.post);
+  const extra = (sim: Sim) => sim.state.kept.filter((k) => k.area !== 'island' && !k.post && k.type !== 'warden');
   /** Somebody who stands near the Caller of a cave until it has called and a Watcher has come. */
   const called = (seed: number, id: 'sump' | 'choir') => {
     const sim = newGame({ seed, area: 'island' });
@@ -353,7 +353,7 @@ describe('those whom a Caller brings into a cave', () => {
 });
 
 describe('the last room of the Choir', () => {
-  it('keeps places for what comes later, and nothing is there, does anything or is spoken of', () => {
+  it('has a place for Vale, for the Warden and for a way out, and nothing is at the last one yet', () => {
     const a = getArea('choir');
     const { later } = a.cave!;
     expect(Object.keys(later).sort()).toEqual(['vale', 'warden', 'wayOut']);
@@ -362,12 +362,15 @@ describe('the last room of the Choir', () => {
     for (const [what, { x, y }] of Object.entries(later)) {
       const tile = Math.floor(y) * a.w + Math.floor(x);
       expect(a.cave!.rooms[tile], what).toBe(1 << 5);
-      expect([a.solid[tile], a.nodeAt[tile]], what).toEqual([0, -1]);
-      expect(sim.state.kept.every((k) => Math.hypot(k.x - x, k.y - y) > 8), what).toBe(true);
-      standAt(sim, x, y);
-      const all = play(sim, 1, { action: true });
-      expect(all.filter((e) => ['looked', 'entered', 'pickup', 'refused'].includes(e.type)), what).toEqual([]);
+      // Nobody walks through Vale.
+      expect([a.solid[tile], a.nodeAt[tile]], what).toEqual([what === 'vale' ? 1 : 0, -1]);
+      const there = sim.state.kept.filter((k) => Math.hypot(k.x - x, k.y - y) < 6);
+      expect(there.map((k) => k.type), what).toEqual(what === 'warden' ? ['warden'] : []);
     }
+    const { x, y } = later.wayOut!;
+    standAt(sim, x, y);
+    const all = play(sim, 1, { action: true });
+    expect(all.filter((e) => ['looked', 'entered', 'pickup', 'refused'].includes(e.type))).toEqual([]);
     expect(Object.keys(CAVES).filter((id) => Object.keys(getArea(id as CaveId).cave!.later).length)).toEqual(['choir']);
   });
 });

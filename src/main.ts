@@ -15,6 +15,10 @@ import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
 import { GATHERING, gatheringScene } from './data/raidScene.ts';
+import { VALE_MET, valeScene } from './data/valeScene.ts';
+import { WARDEN_MET, wardenScene } from './data/wardenScene.ts';
+import type { TalkId } from './data/vale.ts';
+import type { Blow } from './data/warden.ts';
 import type { RecipeId } from './data/recipes.ts';
 import { TAKEN } from './data/captureScene.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
@@ -33,6 +37,7 @@ import { enterFullscreen, hearsBack, isPortrait, onBack, onLeaveFullscreen, vibr
 import { settings, tipsOff, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
+import { WARDEN_HEAD } from './render/warden.ts';
 import { Engine } from './render/engine.ts';
 import { flashes } from './render/flashes.ts';
 import { Pace } from './render/pace.ts';
@@ -71,6 +76,7 @@ import { journalPage } from './ui/journal.ts';
 import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
+import { talkPage } from './ui/talk.ts';
 import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
@@ -103,6 +109,8 @@ const READY = { first: 80, page: 6, play: 0 };
 /** The voices of animals, as a pitch. */
 const PITCH: Record<AnimalKind, number> = { crab: 1.8, hare: 1.4, deer: 1, boar: 0.6 };
 
+/** What the four blows of the Warden sound like as they are raised (`cues.ts`). */
+const BLOW_SOUNDS: Record<Blow, SoundName> = { swing: 'bough', slam: 'hoist', burst: 'well', rush: 'stamp' };
 /** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
 
@@ -353,7 +361,7 @@ class Game {
       // The game behind that page is not the one on the phone any more.
       if (this.backupPages.loading) return;
       // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
-      if (this.pages.name === 'clue') return hearsBack() ? undefined : this.shutNote();
+      if (this.pages.name === 'clue' || this.pages.name === 'talk') return hearsBack() ? undefined : this.shutNote();
       return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();
     };
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
@@ -466,6 +474,7 @@ class Game {
     if (this.wanted && this.wanted.page !== this.pages.page) this.forget();
     // What a scene is made of is made in the dark before it (`ScenePlayer.step`), and nothing else may take time from its pictures.
     if (this.mode === 'playing' && !NO_SCENES && this.engine.prepared && this.raidScene.stands(this.sim) === 'open') this.engine.rehearse(GATHERING, 'later');
+    if (this.mode === 'playing' && !NO_SCENES && this.engine.prepared && this.sim.area.cave?.later.warden) for (const s of [VALE_MET, WARDEN_MET]) if (!this.sim.state.finale.met.includes(s.id as 'vale' | 'warden')) this.engine.rehearse(s, 'later');
     if (this.mode !== 'scene' && !this.engine.prepared) this.engine.prepare(!this.engine.ready || !this.engine.stocked ? READY.first - spent : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
     if (!this.wanted || !this.startable) return;
     const { go } = this.wanted;
@@ -668,16 +677,30 @@ class Game {
   private tellRaid(): void {
     const { from } = this.sim.state.attention.raid!;
     const way = Math.atan2(Math.cos(from), Math.sin(from));
+    this.interlude(gatheringScene(way - this.engine.cameraYaw, way, { rain: skyOver(this.sim) === 'rain', fire: this.sim.lamps.some((l) => !l.carried && l.area === this.sim.area.id) }), () => {
+      // The scene shows what is coming, and not what to do.
+      if (!this.cards.off && this.mode === 'playing') this.instruct(AFTER_SCENE);
+    });
+  }
+
+  /** The first time that anybody in this game sees Vale or wakes the Warden. The sim has already put down that it has happened. */
+  private meet(e: Extract<SimEvent, { type: 'met' }>): void {
+    if (scenesOff() || this.engine.lost) return;
+    const { x, y } = this.sim.state.player;
+    this.interlude((e.who === 'vale' ? valeScene : wardenScene)([e.x - x, e.y - y], this.engine.cameraYaw));
+  }
+
+  /** A scene in the middle of play, and back to where they were. */
+  private interlude(scene: Scene, then = () => {}): void {
     const untapped = (go: () => void) => {
       this.entered = true;
       go();
       this.entered = false;
     };
-    untapped(() => this.stage([gatheringScene(way - this.engine.cameraYaw, way, { rain: skyOver(this.sim) === 'rain', fire: this.sim.lamps.some((l) => !l.carried && l.area === this.sim.area.id) })], false, 0, () => {
+    untapped(() => this.stage([scene], false, 0, () => {
       this.wakeFrom(this.scenes.dark);
       untapped(() => this.play());
-      // The scene shows what is coming, and not what to do.
-      if (!this.cards.off && this.mode === 'playing') this.instruct(AFTER_SCENE);
+      then();
     }));
   }
 
@@ -907,7 +930,23 @@ class Game {
     };
     this.pages.open('clue', notePage(id, 'Back'), { back: () => this.shutNote() });
   }
+  /** The way back from a note or from Vale, whatever is behind it. */
   private shutNote = () => {};
+
+  /** Vale talks, a few sentences at a time. The world stands still for it like for a note, and any way out leads back to it. */
+  private talk(id: TalkId): void {
+    if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
+    this.halt();
+    this.wire.clear();
+    this.shutNote = () => this.pages.name === 'talk' && this.resume();
+    const turn = (nth: number) => this.pages.open('talk', talkPage(id, nth), { on: () => turn(nth + 1), leave: () => this.shutNote() }, true);
+    turn(0);
+    this.forgetBack = onBack(() => {
+      this.shutNote();
+      return this.pages.name !== 'talk';
+    });
+    this.autosave();
+  }
 
   private startPlacing(tool: Tool): void {
     this.resume();
@@ -1371,7 +1410,7 @@ class Game {
     const y = k.prevY + (k.y - k.prevY) * a;
     // Nor over bare rock: the blow behind a cliff has got its mark.
     if (this.engine.buried(x, y)) return this.hud.showFoe(null, 0);
-    head.set(x, groundY(this.sim.area, x, y) + ('kind' in k ? HEAD_ROOM[k.kind] : 2.15), y).project(this.engine.camera);
+    head.set(x, groundY(this.sim.area, x, y) + ('kind' in k ? HEAD_ROOM[k.kind] : k.type === 'warden' ? WARDEN_HEAD : 2.15), y).project(this.engine.camera);
     this.hud.showFoe({ x: ((head.x + 1) / 2) * window.innerWidth, y: ((1 - head.y) / 2) * window.innerHeight }, k.hp / ('kind' in k ? ANIMALS[k.kind].hp : KEPT[k.type].hp));
   }
 
@@ -1511,7 +1550,7 @@ class Game {
           at('pickup', e.x, e.y);
           break;
         case 'keptHit':
-          at('hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
+          at(e.bark ? 'glance' : 'hit', e.x, e.y, 1, e.dead ? 0.7 : 1);
           // A trap does this without the player, and perhaps far away in the dark.
           if (e.trap && !this.engine.felt(e.x, e.y)) break;
           this.foe = { id: e.id, left: SIGHT.struck };
@@ -1552,6 +1591,40 @@ class Game {
           vibrate('raid');
           break;
         }
+        case 'wardenWindup':
+          at(BLOW_SOUNDS[e.blow], e.x, e.y);
+          break;
+        case 'wardenStrike': {
+          const { x, y } = e.at ?? e;
+          if (e.blow === 'swing') at('swing', x, y, 1.3, 0.55);
+          else at(e.blow === 'slam' ? 'slam' : e.blow === 'burst' ? 'crack' : 'thud', x, y, 1, e.blow === 'burst' ? 0.75 : 1);
+          if (e.blow !== 'swing' && this.engine.bearing(x, y).dist < FALLS_WITHIN) vibrate('falls');
+          break;
+        }
+        case 'wardenStep':
+          // In the dark they are what he is known by.
+          at('footfall', e.x, e.y, this.sim.state.finale.stage === 3 ? 1 : 0.6);
+          break;
+        case 'wardenCrash':
+          at('crash', e.x, e.y);
+          vibrate('treeDown');
+          break;
+        case 'wardenTurn':
+          at('tear', e.x, e.y, 1, e.to === 4 ? 0.7 : 1);
+          vibrate('treeDown');
+          // A phase that has been reached is not lost by closing the game.
+          this.autosave();
+          break;
+        case 'relay':
+          at(e.on ? 'valves' : 'dies', e.x, e.y);
+          break;
+        case 'met':
+          this.autosave();
+          this.meet(e);
+          break;
+        case 'talk':
+          this.talk(e.talk);
+          break;
         case 'keptCall':
           at('radio', e.x, e.y);
           break;
@@ -1703,7 +1776,7 @@ async function begin(): Promise<void> {
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   void keepOffline((next) => game.onNewVersion(next));
-  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING }, __audio: new Lab(), __settings: settings });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET }, __audio: new Lab(), __settings: settings });
 }
 
 /**

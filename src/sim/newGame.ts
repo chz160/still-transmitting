@@ -49,6 +49,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     caves: {},
     story: { next: SIGNAL.ashore * TICK_RATE, heard: false, noted: 0 },
     woken: 0,
+    finale: { stage: 0, met: [], talks: [], relays: [] },
   };
   const sim = new Sim(state);
   state.attention.turned = turnOf(sim);
