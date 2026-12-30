@@ -30,7 +30,7 @@ const FAILED: Record<Failure, string> = {
   away: 'The backup cannot be reached right now. Try again later.',
   busy: 'Too many tries. Wait a minute, then try again.',
   unknown: 'There is no copy for this code. Look at it again. A copy is also deleted if it was not renewed for half a year.',
-  other: 'The copy is of another game, or a later one from another phone.',
+  other: 'The copy is of another game, or one that this phone does not know.',
   full: 'There is no room for new backups right now. Try again another day.',
   refused: 'The backup did not take this game.',
   newer: 'This copy is from a newer version of the game. It is safe. Reload to get that version, with a connection to the internet, then load the copy again. Keep the recovery code at hand for that.',
@@ -65,14 +65,14 @@ const page = (title: string, text: string, buttons: string) => `
 /** Said about a backup that is on. */
 function news(link: Link, follows: boolean): string {
   if (!follows) return 'The copy is of another game, not of the one you are playing.';
-  if (link.failed === 'other') return 'The copy now comes from another phone, so this one has stopped renewing it.';
+  if (link.failed === 'other') return 'This phone does not know the copy, so it no longer renews it. Back up now shows both games first.';
   const last = link.at === null ? 'The copy is the game that you loaded.' : `Last copy: ${ago(Date.now() - link.at)}.`;
   return link.failed ? `${last} The last try failed. ${FAILED[link.failed]}` : `${last} It is renewed after sleep and when you pause.`;
 }
 
 const STALLED = {
   game: 'Your backup is of another game, not of this one. Open Backup to change that.',
-  phone: 'Another phone renews your backup now, and this one does not. Open Backup to change that.',
+  strange: 'Your backup has stopped: this phone does not know the copy that is there. Open Backup to choose.',
 };
 
 /** The pages for the backup. Each action opens the next page or says on the open one what went wrong. */
@@ -210,7 +210,7 @@ export class BackupPages {
       ),
       {
         copy: () => void this.copy(link.code),
-        now: () => (follows && link.failed !== 'other' ? this.now(game!) : this.askReplace(game!, follows)),
+        now: () => (follows ? this.now(game!) : void this.compare(game!)),
         load: () => this.typing(),
         forget: () => this.askForget(),
         back,
@@ -221,19 +221,50 @@ export class BackupPages {
     this.say(said || news(link, follows));
   }
 
-  private now(game: GameState, replace = false): void {
-    void this.change(this.host.backup.now(game, replace), (f) => {
-      if (f === 'other') this.askReplace(game, true);
+  private now(game: GameState, over?: string | true): void {
+    void this.change(this.host.backup.now(game, over), (f) => {
+      if (f === 'other') void this.compare(game);
       else this.main(f ? notCopied(f) : 'Your game has been copied.');
     });
   }
 
-  private askReplace(game: GameState, sameGame: boolean): void {
-    const which = sameGame ? 'The copy comes from another phone, and may be further on than this game.' : 'The copy is of another game than this one.';
-    this.ask('replace', page('Replace the copy?', `<p>${which} If you replace it, it is gone for good.</p>`, button('back', 'Keep the copy', false) + button('over', 'Replace it')), {
-      back: () => this.main(),
-      over: () => this.now(game, true),
-    }, ['over']);
+  /** There is a copy that must not go without a word. Looks first at what it is, so that the player can choose between two games and not only between two buttons. */
+  private async compare(game: GameState): Promise<void> {
+    const { backup } = this.host;
+    const { link } = backup;
+    if (!link) return this.main();
+    const r = await this.wait(backup.fetch(link.code));
+    if (!r) return;
+    if (!('failed' in r)) this.askReplace(game, r.state, r.sum);
+    // It has been deleted meanwhile, so there is nothing to lose.
+    else if (r.failed === 'unknown') this.now(game, true);
+    else if (r.failed === 'newer' || r.failed === 'damaged') this.askReplace(game, r.failed, true);
+    else this.say(notCopied(r.failed));
+  }
+
+  private askReplace(game: GameState, copy: GameState | 'newer' | 'damaged', over: string | true): void {
+    const { backup, dayOf } = this.host;
+    const who = (state: GameState) => `${state.player.name}, ${dayOf(state).toLowerCase()}`;
+    const there = copy === 'newer' ? 'a game from a newer version' : copy === 'damaged' ? 'a game that cannot be opened' : who(copy);
+    const same = backup.follows(game);
+    const ahead = typeof copy !== 'string' && copy.seed === game.seed ? game.tick - copy.tick : null;
+    const further = !ahead ? '' : ahead > 0 ? 'This phone is further on. ' : 'The copy is further on. ';
+    const keep = (quiet: boolean) => button('back', 'Keep the copy', quiet);
+    const replace = (quiet: boolean) => button('over', 'Replace it', quiet);
+    this.ask(
+      'replace',
+      page(
+        'Replace the copy?',
+        `<p>Your game is not backed up yet. ${same ? 'This phone does not know the copy: it may be from another phone or browser, the home screen, or here before a restart.' : 'The copy is of another game.'}</p>
+         <p class="both">The copy: <b>${there}</b><br />This phone: <b>${who(game)}</b></p>`,
+        // The later game is what most players want, but only they know.
+        ahead !== null && ahead >= 0 ? replace(false) + keep(true) : keep(false) + replace(true),
+      ),
+      { back: () => this.main('Nothing was copied. The backup is as it was.'), over: () => this.now(game, over) },
+      ['over'],
+    );
+    // In the line that is there anyway, because the lowest screens have no room for one more.
+    this.say(`${further}If you replace the copy, it is gone for good.`);
   }
 
   private askForget(): void {
