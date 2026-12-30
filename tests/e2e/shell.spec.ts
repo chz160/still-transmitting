@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the debug hook on window is untyped on purpose. */
 import { expect as strict, test, type CDPSession, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
+import { playNew } from '../helpers/page.ts';
 
 // Shared CI machines draw in software and can take seconds over a frame.
 const expect = strict.configure({ timeout: 20_000 });
@@ -96,7 +97,7 @@ async function play(page: Page, kind: FullscreenKind = 'works') {
       log.push({ move: Math.hypot(input.move.x, input.move.y), action: input.action, dodge: input.dodge, quick: input.quick, acting: p.act !== null, speed: Math.hypot(p.vx, p.vy), hit: game.sim.events.some((e: any) => e.type === 'nodeHit') });
     };
   });
-  await page.getByRole('button', { name: 'Play' }).tap();
+  await playNew(page);
   await expect(page.locator('.hud')).toBeVisible();
 }
 
@@ -140,7 +141,7 @@ test.describe('Play', () => {
 
   test('really enters full screen in this browser, and leaving it pauses', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Play' }).tap();
+    await playNew(page);
     await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
     await page.evaluate(() => document.exitFullscreen());
     await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
@@ -624,7 +625,7 @@ test.describe('layout', () => {
         await skipDrawing(page);
         expect(await audit(page, { inset, needs: ['.title h1', '.title p', '.title button'] })).toEqual([]);
 
-        await page.getByRole('button', { name: 'Play' }).tap();
+        await playNew(page);
         await page.locator(button('quick')).evaluate((b) => b.toggleAttribute('hidden', false));
         // The day number at its widest.
         await page.evaluate(() => ((window as any).__game.sim.state.tick = 480 * 30 * 187));

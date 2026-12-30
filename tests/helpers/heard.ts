@@ -6,7 +6,7 @@ import type { Sound } from '../../src/audio/sound.ts';
 import type { Bed } from '../../src/data/sounds.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { GameState, Input, SimEvent } from '../../src/sim/types.ts';
-import { countGl, holdFrames, type TestWindow } from './page.ts';
+import { countGl, holdFrames, type TestWindow, playNew } from './page.ts';
 
 /** One sound that the browser was told to begin: which piece of memory, how loud and from which side. */
 export interface Heard {
@@ -94,7 +94,7 @@ export async function openAndListen(page: Page, state?: GameState): Promise<void
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play', exact: true }).tap();
+  await playNew(page);
   await page.evaluate(async (state) => {
     const g = window.__game;
     const until = async (f: () => boolean) => {

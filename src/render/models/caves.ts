@@ -59,29 +59,114 @@ export function lostPackGeometry(): BufferGeometry {
   return make(v, 0.085);
 }
 
-/** What there is to be looked at. Each has something pale on it that shines a little, so that it is found by eyes that look for it and not by luck. */
+/** Paper, and what is written on it. The paper shines a little, so that a clue is found by eyes that look for it and not by luck. */
+const PAPER = 0xf0e6c8;
+const INK = 0x5a5648;
+
+/** A slab of rock, as rough as the wall behind it, to scratch something into. */
+function slab(): Vox {
+  const v = new Vox(16, 13, 6);
+  for (let x = 0; x < 16; x++) v.box(x, 0, 1, 1, 11 + Math.round(hash2(x >> 2, 3) * 2), 3, shade(0x5d6866, (hash2(x >> 1, 4) - 0.5) * 0.16));
+  return v.box(0, 0, 0, 16, 1, 6, 0x4b5553);
+}
+
+/** A table made of a crate. Its top is six blocks high, and what lies on it is the seventh. */
+function crate(): Vox {
+  const v = new Vox(15, 9, 11);
+  return v.box(1, 0, 1, 13, 6, 9, PLANK).box(0, 6, 0, 15, 1, 11, shade(PLANK, 0.12)).box(1, 2, 0, 13, 1, 11, shade(PLANK, -0.2));
+}
+
+/** An open book on a sea chest. */
+function chest(): Vox {
+  const v = new Vox(14, 9, 10);
+  v.box(1, 0, 1, 12, 6, 8, 0x5b4632).box(0, 0, 1, 1, 7, 8, IRON).box(13, 0, 1, 1, 7, 8, IRON).box(1, 6, 1, 12, 1, 8, 0x6b533b);
+  return v.box(3, 7, 2, 8, 1, 6, 0x7c3a30);
+}
+
+/** What there is to be looked at. Each is what its note says that it is. */
 export const CLUE_MODELS: Record<ClueDef['look'], () => BufferGeometry> = {
-  /** A slab with rows of strokes in chalk. */
-  marks: () => {
-    const v = new Vox(16, 13, 6);
-    for (let x = 0; x < 16; x++) v.box(x, 0, 1, 1, 11 + Math.round(hash2(x >> 2, 3) * 2), 3, shade(0x5d6866, (hash2(x >> 1, 4) - 0.5) * 0.16));
-    v.box(0, 0, 0, 16, 1, 6, 0x4b5553);
+  /** Strokes in rows, as somebody makes them who counts. */
+  wall: () => {
+    const v = slab();
     for (const z of [1, 3]) for (const y of [3, 6, 9]) for (let x = 2; x < 14; x++) if (x % 5 !== 4 && hash2(x, y) < 0.85) v.box(x, y, z, 1, 2, 1, 0x9fb0a6, true);
     return make(v, SMALL);
   },
-  /** A table made of a crate, with a sheet nailed to it. */
-  chart: () => {
-    const v = new Vox(15, 9, 11);
-    v.box(1, 0, 1, 13, 6, 9, PLANK).box(0, 6, 0, 15, 1, 11, shade(PLANK, 0.12)).box(1, 2, 0, 13, 1, 11, shade(PLANK, -0.2));
-    v.box(2, 7, 1, 9, 1, 9, 0xf0e6c8, true).box(11, 7, 2, 1, 1, 3, 0xf0e6c8, true).box(11, 7, 7, 1, 1, 2, 0xf0e6c8, true);
-    v.box(4, 7, 3, 3, 1, 4, 0x7fa06a).box(7, 7, 5, 2, 1, 2, 0x7fa06a).box(3, 8, 9, 2, 1, 1, IRON).box(12, 7, 9, 1, 2, 1, 0xd8693f);
+  /** Names below each other, two words to a line, and room below. */
+  names: () => {
+    const v = slab();
+    for (const z of [1, 3]) for (const y of [10, 8, 6, 4]) {
+      const first = 3 + Math.floor(hash2(y, 5) * 3);
+      v.box(2, y, z, first, 1, 1, 0xb7a3bd, true).box(3 + first, y, z, 9 - first - Math.floor(hash2(y, 6) * 3), 1, 1, 0xb7a3bd, true);
+    }
     return make(v, SMALL);
   },
-  /** An open book on a sea chest. */
+  /** A post of concrete with a line for every week, each higher than the last. */
+  pencil: () => {
+    const v = new Vox(9, 15, 9);
+    v.box(2, 0, 2, 5, 15, 5, 0x7b858e).box(1, 0, 1, 7, 1, 7, 0x59636d).box(2, 0, 2, 5, 5, 5, 0x525c66);
+    [2, 5, 8, 10, 12].forEach((y, k) => {
+      for (const z of [2, 6]) v.box(2, y, z, 3 + (k % 2), 1, 1, PAPER, true);
+      for (const x of [2, 6]) v.box(x, y, 3, 1, 1, 2 + (k % 2), PAPER, true);
+    });
+    return make(v, SMALL);
+  },
+  /** Half a sheet, nailed down, with a torn edge. */
+  halfChart: () => {
+    const v = crate();
+    v.box(2, 7, 1, 7, 1, 9, PAPER, true);
+    for (const [z, long] of [[1, 2], [2, 1], [4, 2], [5, 1], [7, 3], [8, 1]] as const) v.box(9, 7, z, long, 1, 1, PAPER, true);
+    // The shore, which ends where the paper does.
+    v.box(3, 7, 6, 3, 1, 3, 0x7fa06a).box(6, 7, 5, 3, 1, 3, 0x7fa06a).box(9, 7, 7, 2, 1, 1, 0x7fa06a).box(2, 8, 1, 1, 1, 1, IRON).box(2, 8, 9, 1, 1, 1, IRON);
+    return make(v, SMALL);
+  },
+  /** The island in green with one brown root all over it. */
+  drawing: () => {
+    const v = crate();
+    v.box(1, 7, 1, 13, 1, 9, PAPER, true).box(4, 7, 2, 8, 1, 7, 0x93a878);
+    v.box(8, 7, 2, 1, 1, 6, 0x6b3f2a).box(5, 7, 4, 3, 1, 1, 0x6b3f2a).box(9, 7, 5, 2, 1, 1, 0x6b3f2a).box(5, 7, 5, 1, 1, 2, 0x6b3f2a).box(10, 7, 6, 1, 1, 2, 0x6b3f2a).box(13, 8, 3, 1, 1, 4, 0xd8693f);
+    return make(v, SMALL);
+  },
+  /** A blueprint. One of its parts has a ring in red. */
+  plan: () => {
+    const v = crate();
+    v.box(1, 7, 1, 13, 1, 9, 0x4f86ad, true).box(2, 7, 3, 4, 1, 1, PAPER).box(2, 7, 7, 4, 1, 1, PAPER).box(2, 7, 3, 1, 1, 5, PAPER);
+    v.box(8, 7, 3, 5, 1, 5, 0xff8a66, true).box(9, 7, 4, 3, 1, 3, 0x4f86ad, true).box(10, 7, 5, 1, 1, 1, PAPER).box(6, 7, 5, 2, 1, 1, PAPER).box(1, 8, 1, 1, 1, 1, IRON).box(13, 8, 9, 1, 1, 1, IRON);
+    return make(v, SMALL);
+  },
+  /** Loose sheets, each with its lines. */
+  sheets: () => {
+    const v = crate();
+    for (const [x, y, z] of [[1, 7, 1], [8, 7, 3], [4, 8, 2]] as const) {
+      v.box(x, y, z, 5, 1, 6, PAPER, true);
+      for (const line of [1, 3]) v.box(x, y, z + line, 5, 1, 1, 0xa39b86);
+      v.box(x + 1, y, z + 1, 1, 1, 2, INK).box(x + 3, y, z + 3, 1, 1, 2, INK);
+    }
+    return make(v, SMALL);
+  },
+  /** A log with its last pages gone: a white page on the left, stubs on the right. */
+  log: () => {
+    const v = chest();
+    v.box(3, 8, 3, 4, 1, 5, 0xf3ead2, true).box(4, 8, 4, 2, 1, 1, 0x8a8068).box(4, 8, 6, 2, 1, 1, 0x8a8068).box(7, 8, 3, 1, 1, 5, 0xe4d9ba, true);
+    return make(v, SMALL);
+  },
+  /** A thick book with two columns, and tins beside it. */
   book: () => {
-    const v = new Vox(14, 9, 10);
-    v.box(1, 0, 1, 12, 6, 8, 0x5b4632).box(0, 0, 1, 1, 7, 8, IRON).box(13, 0, 1, 1, 7, 8, IRON).box(1, 6, 1, 12, 1, 8, 0x6b533b);
-    v.box(3, 7, 2, 8, 1, 6, 0x7c3a30).box(3, 8, 3, 4, 1, 5, 0xf3ead2, true).box(8, 8, 3, 3, 1, 5, 0xe4d9ba, true).box(4, 8, 4, 2, 1, 1, 0x8a8068).box(4, 8, 6, 2, 1, 1, 0x8a8068);
+    const v = chest();
+    v.box(3, 8, 3, 4, 1, 5, 0xf3ead2, true).box(7, 8, 3, 4, 1, 5, 0xe4d9ba, true).box(5, 8, 3, 1, 1, 5, 0x8a8068).box(9, 8, 3, 1, 1, 4, 0x8a8068);
+    v.box(12, 7, 2, 2, 2, 2, 0xa9b4b8).box(12, 7, 5, 2, 2, 2, 0xb5703a);
+    return make(v, SMALL);
+  },
+  /** A small book on a cushion of the root, with a pencil beside it. */
+  diary: () => {
+    const v = new Vox(12, 8, 10);
+    v.box(1, 0, 1, 10, 3, 8, 0x4a3a4c).box(0, 0, 3, 12, 2, 4, 0x3b2d3f).box(2, 3, 2, 8, 2, 6, 0x5d4761).box(1, 3, 7, 1, 1, 1, 0xb9a0ff, true).box(10, 3, 2, 1, 1, 1, 0xb9a0ff, true);
+    v.box(3, 5, 3, 6, 1, 4, 0x2f4a4a).box(3, 6, 3, 3, 1, 4, 0xf3ead2, true).box(6, 6, 3, 3, 1, 4, 0xe4d9ba, true).box(4, 6, 4, 1, 1, 2, 0x8a8068).box(9, 5, 5, 1, 1, 3, 0xd8b23f);
+    return make(v, SMALL);
+  },
+  /** One coat, folded on a crate. An elbow has another colour. */
+  coat: () => {
+    const v = crate();
+    v.box(2, 7, 2, 10, 1, 7, 0xd8693f).box(3, 8, 3, 8, 1, 5, shade(0xd8693f, 0.15)).box(5, 8, 3, 4, 1, 1, 0x3d5a78).box(9, 8, 5, 2, 1, 2, 0x9fc3d6, true).box(3, 8, 6, 3, 1, 1, PAPER, true);
     return make(v, SMALL);
   },
   /** Two shelves of jars, each with a pale label. */
@@ -96,12 +181,12 @@ export const CLUE_MODELS: Record<ClueDef['look'], () => BufferGeometry> = {
     for (let x = 2; x < 13; x += 4) v.box(x, 12, 2, 2, 1, 2, 0xf0e6c8, true);
     return make(v, SMALL);
   },
-  /** Coats on a rail, in the orange and blue of the expedition. */
+  /** Six coats on a rail, in the orange and blue of the expedition. */
   coats: () => {
-    const v = new Vox(16, 15, 6);
-    v.box(0, 0, 2, 1, 14, 2, IRON).box(15, 0, 2, 1, 14, 2, IRON).box(0, 13, 2, 16, 1, 1, IRON).box(0, 0, 0, 1, 1, 6, IRON).box(15, 0, 0, 1, 1, 6, IRON);
-    for (let k = 0; k < 5; k++) {
-      const c = [0x3d5a78, 0xd8693f, 0x6b6446, 0xd8693f, 0x3d5a78][k]!;
+    const v = new Vox(19, 15, 6);
+    v.box(0, 0, 2, 1, 14, 2, IRON).box(18, 0, 2, 1, 14, 2, IRON).box(0, 13, 2, 19, 1, 1, IRON).box(0, 0, 0, 1, 1, 6, IRON).box(18, 0, 0, 1, 1, 6, IRON);
+    for (let k = 0; k < 6; k++) {
+      const c = [0x3d5a78, 0xd8693f, 0x6b6446, 0xd8693f, 0x3d5a78, 0xd8693f][k]!;
       v.box(1 + k * 3, 4 - (k % 2), 1, 2, 9 + (k % 2), 4, c).box(1 + k * 3, 11, 1, 2, 1, 4, shade(c, 0.2)).box(1 + k * 3, 9, 0, 2, 1, 1, 0xf0e6c8, true).box(1 + k * 3, 9, 5, 2, 1, 1, 0xf0e6c8, true);
     }
     return make(v, SMALL);

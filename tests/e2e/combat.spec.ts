@@ -1,4 +1,5 @@
 import { expect as base, test, type Page } from '@playwright/test';
+import { playNew } from '../helpers/page.ts';
 
 // CI draws about a frame a second in software, and at the start may draw nothing for over 20 s while it prepares the shaders. No limit here
 // says anything about how fast the game is.
@@ -22,7 +23,7 @@ async function newFrame(page: Page, since: number, why: string): Promise<void> {
 /** Starts a game with the Watcher beside the player and the clock stopped, so that one moment can be looked at. */
 async function duel(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play' }).tap();
+  await playNew(page);
   await page.evaluate(() => {
     const g = (window as any).__game;
     g.advance = g.clock.advance;

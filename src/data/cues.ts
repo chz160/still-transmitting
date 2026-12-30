@@ -26,12 +26,14 @@ export const SIGHT = {
  */
 export const GLIMPSE = { time: 0.6, within: 12, fade: 0.12, at: ['keptSpot', 'keptCall'] as readonly string[] };
 
-/** Six looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
+/** Seven looks, from the least to the most urgent. They differ in size and shape, not only in colour: those with a paw are animals, and the ring is a bird. */
 export const MARKS = {
   /** Only a bird. Nobody has to look there. */
   bird: { ms: 900, size: 18 },
   /** An animal that does no harm. Smaller than any that may be a danger, so that nobody takes it for one of the Kept. */
   beast: { ms: 1000, size: 22 },
+  /** The beacon, from where it leads. Nobody has to hurry, and it is no animal and none of the Kept, so it is no drop at all: a point with waves around it. */
+  beacon: { ms: 3000, size: 38 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },
   /** An animal that is a reason to take care: it has run from the Kept, or it is a boar. */
@@ -91,6 +93,7 @@ export const SOUND_CUES = {
   surge: { mark: 'threat', far: true },
   hum: { told: 'a glow at the edge of the picture on the side that they will come from', like: 'sign' },
   ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
+  signal: { mark: 'beacon', far: true },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },
   grunt: { mark: 'alarm' },

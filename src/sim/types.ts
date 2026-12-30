@@ -38,7 +38,9 @@ export type Command =
   | { type: 'stash'; id: number; from: number; n?: number }
   | { type: 'fetch'; id: number; from: number; n?: number }
   /** Goes on as the next survivor. It does something only once it is over for this one, and is the only thing that does then. */
-  | { type: 'next' };
+  | { type: 'next' }
+  /** The player has had the journal open. What they found before that is not new any more. */
+  | { type: 'noted' };
 
 /** One frame of player intent. The only way anything outside the sim can affect it. */
 export interface Input {
@@ -519,7 +521,7 @@ export interface Known {
   seen: string;
   /** In the order in which they were found. */
   found: PlaceId[];
-  /** What was looked at in the caves, in the same order. The journal goes by this (#32). */
+  /** What was looked at in the caves, in the same order. The journal lists it. */
   clues: ClueId[];
 }
 
@@ -569,6 +571,8 @@ export interface GameState {
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
   /** Those that somebody has been in. */
   caves: Partial<Record<AreaId, CaveState>>;
+  /** How the story is told. `next` is the tick at which the signal of the beacon is due, `told` whether it has been explained, and `noted` how many of `known.clues` the journal has shown. */
+  story: { next: number; told: boolean; noted: number };
   /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
   woken: number;
 }
@@ -684,4 +688,6 @@ export type SimEvent =
   /** The mask has gone on, by itself. */
   | { type: 'masked' }
   /** `first`: nobody had looked at this before. */
-  | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number };
+  | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number }
+  /** The beacon is heard in the receiver, from where it leads. `first`: nobody has heard it in this game. */
+  | { type: 'signal'; x: number; y: number; first: boolean };

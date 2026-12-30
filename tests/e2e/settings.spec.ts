@@ -3,7 +3,7 @@ import { SIZES } from '../../src/data/controls.ts';
 import { FEEL } from '../../src/data/feel.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { audit, NOTCH } from '../helpers/audit.ts';
-import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
 import { CAVE_SCREENS, HUD_SCREENS, show, stage, type Stage } from '../helpers/screens.ts';
 
 /** What the settings of the phone do, and that they stay. That each layout fits is in screens.spec.ts, and where the Kept stand then in stalking.spec.ts. */
@@ -67,7 +67,7 @@ test('everything is set by thumb from the title page, shows at once, and stays t
 
   // This game is to be there again after the reload.
   await page.evaluate(() => void delete (window.__game as unknown as { saves: { save?: unknown } }).saves.save);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 5);
   expect(await page.evaluate(() => JSON.stringify(window.__game.sim.state))).not.toMatch(/buttons|lessFlash|lefty|vibration/);
   await page.reload();
@@ -112,7 +112,7 @@ test('where the browser keeps nothing they hold until the page is closed, and da
   await flip(page, 'Left-handed').tap();
   await pick(page, 'Small').tap();
   await button(page, 'Back').tap();
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 5);
   expect(await shows(page)).toMatchObject({ left: true, action: 92 });
   await button(page, 'Pause').tap();
@@ -384,6 +384,7 @@ for (const lessFlash of [false, true]) {
       window.__frames(5);
       const before = look();
       s.g.restart();
+      s.g.play();
       window.__frames(1);
       return { before, after: look() };
     }, lessFlash);

@@ -317,6 +317,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         for (const e of [g.glow, g.gathering]) (e.root.firstElementChild as HTMLElement).style.opacity = '0';
         document.querySelectorAll('.toast, .cues i').forEach((e) => e.remove());
         g.restart();
+        // Past the first words.
+        g.play();
         g.clock.advance = () => 0;
         // It is only there until the first touch.
         g.hud.stick.classList.remove('hint');

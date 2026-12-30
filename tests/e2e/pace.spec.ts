@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Input } from '../../src/sim/types.ts';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow;
 
@@ -51,7 +51,7 @@ const pictures = (page: Page, n: number, ms = FAST) =>
 
 test('a fast screen gets every second picture, until the player asks for all of them', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 30);
   expect(await pictures(page, 60)).toBe(30);
   // On a 60 Hz screen none is left out.
@@ -92,7 +92,7 @@ test('a fast screen gets every second picture, until the player asks for all of 
 test('something odd in its place in the storage means that the cap is on, and storage that is switched off does no harm', async ({ page }) => {
   await page.addInitScript((k) => localStorage.setItem(k, '{"a":'), KEY);
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 30);
   expect(await pictures(page, 60)).toBe(30);
   await page.evaluate(() => {
@@ -136,7 +136,7 @@ test('ten seconds with a thumb on the stick and taps on the buttons come out the
     }, FAST);
   };
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   const start = await page.evaluate(() => ({ ...window.__game.sim.state.player }));
   const capped = await play();
   // The same game from the start.
@@ -154,7 +154,7 @@ test('ten seconds with a thumb on the stick and taps on the buttons come out the
 
 test('a tap shorter than a refresh counts once, whichever call it falls before', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   const seen = await page.evaluate((ms) => {
     const { sim } = window.__game;
     const inputs: Input[] = [];
@@ -180,7 +180,7 @@ test('a tap shorter than a refresh counts once, whichever call it falls before',
 
 test('a call without a picture does next to nothing', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 60);
   const cost = await page.evaluate((ms) => {
     const { engine, sim } = window.__game;
@@ -228,7 +228,7 @@ test('a call without a picture does next to nothing', async ({ page }) => {
 
 test('in a call without a picture nothing of the game is asked to do anything', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   // Only then does everything that belongs to the sound have something to do.
   await expect.poll(() => page.evaluate(() => (window.__game as unknown as { sound: { ctx: AudioContext | null } }).sound.ctx?.state)).toBe('running');
   await frames(page, 60);
@@ -278,7 +278,7 @@ test('in a call without a picture nothing of the game is asked to do anything', 
 
 test('the readout tells the pictures that were drawn from what the screen asked for, and whether the cap is on', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 20);
   await button(page, 'Pause').tap();
   await button(page, 'Performance readout').tap();
@@ -297,7 +297,7 @@ test('the readout tells the pictures that were drawn from what the screen asked 
 test('the quality climbs at 90 Hz as it does elsewhere, although the cap leaves only 45 pictures a second', async ({ page }) => {
   await page.addInitScript(() => (performance.now = () => 0));
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 30, 1000 / 90);
   expect(await pictures(page, 90, 1000 / 90)).toBe(45);
   await frames(page, 1100, 1000 / 90);
@@ -307,7 +307,7 @@ test('the quality climbs at 90 Hz as it does elsewhere, although the cap leaves 
 test('the quality stays where it is when the screen goes from 144 to 72 Hz', async ({ page }) => {
   await page.addInitScript(() => (performance.now = () => 0));
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   const state = () => page.evaluate(() => [window.__game.engine.level.name, window.__game.engine.quality.aim]);
   await frames(page, 1400, 1000 / 144);
   expect(await state()).toEqual(['high', 60]);
@@ -322,7 +322,7 @@ for (const [width, height] of [[740, 360], [667, 375], [568, 260]] as const) {
     await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('no'))));
     await open(page);
     await page.setViewportSize({ width, height });
-    await button(page, 'Play').tap();
+    await playNew(page);
     await button(page, 'Pause').tap();
     for (const lefty of [false, true]) {
       for (const note of ['', 'full']) {

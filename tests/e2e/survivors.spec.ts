@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Look } from '../../src/data/survivors.ts';
 import { lookFor } from '../../src/sim/person.ts';
-import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
 import { MANY_LOOKS } from '../helpers/looks.ts';
 
 /** From the end of one survivor to the first steps of the next: the page between them, the game closed at any moment of that, and what the next one looks like. */
@@ -24,7 +24,7 @@ async function fall(page: Page, draw = false): Promise<Awaited<ReturnType<typeof
   await countGl(page, draw);
   await holdFrames(page);
   await page.goto('/');
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 3);
   await page.evaluate((pack) => {
     const { sim } = window.__game;
@@ -135,7 +135,7 @@ test('closing the game at any moment between the last blow and the landing neith
   // The dark belonged to the page. Behind the title is the island, as always.
   await frames(page, 40);
   expect(await page.locator('.night').evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect(page.getByRole('heading', { name: first.name })).toBeVisible();
   await button(page, 'To the title').tap();
   await close(page);
@@ -254,7 +254,7 @@ test('two survivors in a row are plainly two people in the picture of the game i
   await countGl(page, true);
   await holdFrames(page);
   await page.goto('/');
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 3);
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], animals: [], visits: null, tick: 100 * 30 }));
   const looks: Look[] = [MANY_LOOKS[0]!];

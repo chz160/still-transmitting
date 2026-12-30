@@ -4,6 +4,7 @@ import { TIME } from '../../data/light.ts';
 import { NEEDS, type Region } from '../../data/needs.ts';
 import type { CaveId } from '../../data/places.ts';
 import { QUIET_OUT } from '../../data/regions.ts';
+import { SIGNAL } from '../../data/signal.ts';
 import { ASHORE, REMEMBERED } from '../../data/survivors.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { freshPlayer, lookFor, nameFor } from '../person.ts';
@@ -21,6 +22,7 @@ import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { remainsAt, rescue } from './remains.ts';
+import { signalIn } from './signal.ts';
 import { putDown } from './ways.ts';
 
 /**
@@ -156,6 +158,7 @@ export function nextSurvivor(sim: Sim): void {
   // Nobody has told them where they are.
   s.known.region = null;
   sim.told = {};
+  signalIn(sim, SIGNAL.ashore);
   sim.emit({ type: 'landed', x, y });
 }
 

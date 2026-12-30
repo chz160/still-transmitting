@@ -149,3 +149,9 @@ export async function compare(page: Page, a: Buffer, b: Buffer): Promise<{ mean:
     return { mean: sum / ((x!.length / 4) * 3), changed: changed / (x!.length / 4) };
   }, [a.toString('base64'), b.toString('base64')]);
 }
+
+/** Starts a new game as a player does: Play, and then the first words. */
+export async function playNew(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Play', exact: true }).tap();
+  await page.getByRole('button', { name: 'Get up', exact: true }).tap();
+}

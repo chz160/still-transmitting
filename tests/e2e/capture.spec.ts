@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
 
 interface Inner {
   controls: { enabled: boolean };
@@ -32,7 +32,7 @@ async function open(page: Page, draw = false): Promise<void> {
 /** Starts a game and lets the player fall at the next tick. */
 async function fall(page: Page, draw = false): Promise<void> {
   await open(page, draw);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 2);
   await page.evaluate((pack) => {
     const { state } = window.__game.sim;
@@ -115,7 +115,7 @@ test('the first defeat: it goes dark, a page says what happened, and the player 
 
 test('a name that is still up does not come along: neither into the cell nor out of the cave', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 2);
   const name = () => page.evaluate(() => {
     const e = document.querySelector<HTMLElement>('.banner')!;

@@ -3,7 +3,7 @@ import { SAVE_VERSION, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { SimEvent } from '../../src/sim/types.ts';
 import { DAMAGED, NOT_SAVED } from '../../src/ui/pages.ts';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; shade: number }; __hidden: boolean };
 
@@ -34,7 +34,7 @@ const hide = (page: Page, hidden = true) =>
 /** Starts a game with a wound, a bag, a camp and somebody in the middle of a blow. */
 async function start(page: Page): Promise<void> {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await page.evaluate(() => {
     const { sim } = window.__game;
     const s = sim.state;
@@ -203,7 +203,7 @@ test('with the latest copy damaged, the one before it is opened, and the player 
   await plant(page, { 0: 'nonsense', 1: { ...last, sum: '0' } });
   await page.reload();
   await expect(page.getByText('Your last game was damaged')).toBeVisible();
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 3);
   expect(await mode(page)).toBe('playing');
 });
@@ -258,7 +258,7 @@ test('where the browser keeps nothing, the player is told before and can play', 
   });
   await open(page);
   await expect(page.locator('.note')).toContainText('does not let the game keep anything');
-  await button(page, 'Play').tap();
+  await playNew(page);
   await frames(page, 5);
   expect(await mode(page)).toBe('playing');
   await page.evaluate(() => window.__game.pause());
@@ -424,7 +424,7 @@ test('a database that runs out of room by itself is noticed', async ({ page, bas
     };
   });
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect.poll(() => trouble(page), { timeout: 20_000 }).not.toBeNull();
   expect(await trouble(page)).toBe('full');
 });
@@ -929,7 +929,7 @@ test.describe('the game on the island', () => {
   /** Walks to the cabin in the evening, so that a region and a landmark are known. */
   const evening = async (page: Page) => {
     await open(page);
-    await button(page, 'Play').tap();
+    await playNew(page);
     await page.evaluate(() => {
       const { sim } = window.__game;
       const s = sim.state;
@@ -983,7 +983,7 @@ test.describe('the game on the island', () => {
     await expect(button(page, 'Play')).toBeVisible();
     await expect(paused(page)).toHaveCount(0);
     expect(await area(page)).toBe('test');
-    await button(page, 'Play').tap();
+    await playNew(page);
     await frames(page, 61, 1000);
     await hide(page);
     const small = await state(page);
@@ -1012,7 +1012,7 @@ test.describe('the game on the island', () => {
     await countGl(other, false);
     await holdFrames(other);
     await other.goto('/?map=test');
-    await button(other, 'Play').tap();
+    await playNew(other);
     await frames(other, 61, 1000);
     await frames(page, 5);
     expect([await mode(page), await mode(other)]).toEqual(['playing', 'playing']);

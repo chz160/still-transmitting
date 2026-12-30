@@ -1,3 +1,4 @@
+import { SIGNAL } from '../../data/signal.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { RECIPES } from '../../data/recipes.ts';
 import { has, move, overflow, remove } from '../pack.ts';
@@ -7,6 +8,7 @@ import { dismantle, isKind, mend, place, stoke, transfer } from './build.ts';
 import { isFinal } from './capture.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
+import { signalIn } from './signal.ts';
 import { nextSurvivor } from './survivors.ts';
 import { tooWet } from './weather.ts';
 
@@ -72,6 +74,11 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'fetch':
       transfer(sim, c.id, c.from, c.n, 'out');
+      break;
+    case 'noted':
+      sim.state.story.noted = sim.state.known.clues.length;
+      // They have read the goal, which says that the signal leads there. Now it does.
+      signalIn(sim, SIGNAL.asked);
       break;
   }
 }

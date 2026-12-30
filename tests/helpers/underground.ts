@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { ItemId } from '../../src/data/items.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import type { TestWindow } from './page.ts';
+import { playNew } from './page.ts';
 
 declare const window: Window & TestWindow;
 
@@ -12,7 +13,7 @@ export const KEYS: readonly ItemId[] = ['machete', 'steelPick', 'filterMask'];
 /** Presses Play and puts the player in front of a cave with this in the bag, on a morning on which nobody is about. The page must have `countGl` and `holdFrames`. */
 export async function toMouth(page: Page, id: CaveId, pack: readonly ItemId[]): Promise<void> {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play', exact: true }).tap();
+  await playNew(page);
   await page.evaluate(([id, pack]) => {
     const { sim } = window.__game;
     const { mouth } = sim.area.places.find((p) => p.id === id)!;

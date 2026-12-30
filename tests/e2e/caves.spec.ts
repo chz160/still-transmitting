@@ -5,7 +5,7 @@ import { ROOM_OPENS } from '../../src/data/light.ts';
 import { BARRIERS, PLACES, type Barrier } from '../../src/data/places.ts';
 import type { Saved } from '../../src/sim/save.ts';
 import type { GameState } from '../../src/sim/types.ts';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
 import { CAVE_IDS, goInto, KEYS, toMouth } from '../helpers/underground.ts';
 
 /** The Tidewell for somebody who walks in: the way in and out, rooms that come out of the black, and what is found there. Being taken there is in capture.spec.ts. */
@@ -47,7 +47,7 @@ async function start(page: Page, draw = false): Promise<void> {
   await countGl(page, draw);
   await holdFrames(page);
   await page.goto('/');
-  await button(page, 'Play').tap();
+  await playNew(page);
   await page.evaluate(() => {
     const { sim } = window.__game;
     const { mouth } = sim.area.places.find((p) => p.id === 'tidewell')!;

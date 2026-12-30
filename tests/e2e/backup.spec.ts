@@ -5,7 +5,7 @@ import { pack } from '../../src/platform/backupBody.ts';
 import { makeCode, showCode } from '../../src/platform/backupCode.ts';
 import { backupServer, newerCopy, type BackupServer } from '../helpers/backupServer.ts';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; backup: Backup; onNewVersion(): void }; __said: string[] };
 
@@ -52,7 +52,7 @@ async function open(page: Page, n: Net): Promise<string[]> {
 /** Starts a quiet game, and pauses it. */
 async function start(page: Page, n: Net): Promise<string[]> {
   const errors = await open(page, n);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await pause(page);
@@ -618,7 +618,7 @@ for (const [width, height] of [[740, 360], [640, 360], [600, 340], [568, 336], [
     await button(page, 'Load a backup').tap();
     await look('typing');
     await button(page, 'Back').tap();
-    await button(page, 'Play').tap();
+    await playNew(page);
     await frames(page, 3);
     await pause(page);
     await look('pause');

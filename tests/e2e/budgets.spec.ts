@@ -8,7 +8,7 @@ import type { Target } from '../../src/sim/systems/context.ts';
 import type { Animal, Kept } from '../../src/sim/types.ts';
 import { LEVELS } from '../../src/render/quality.ts';
 import { heaviestLook } from '../helpers/looks.ts';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
 const MB = 2 ** 20;
@@ -330,7 +330,7 @@ test('late frames lower the quality while playing', async ({ page }) => {
   await holdFrames(page);
   await page.goto('/');
   const look = () => page.evaluate(() => ({ level: window.__game.engine.level.name, width: window.__game.engine.renderer.domElement.width, shadow: window.__game.engine.renderer.shadowMap.enabled }));
-  await page.getByRole('button', { name: 'Play' }).click();
+  await playNew(page);
   expect(await look()).toEqual({ level: 'medium', width: 1372, shadow: true });
   await page.evaluate(() => window.__frames(100, 100));
   expect(await look()).toEqual({ level: 'lowest', width: 915, shadow: false });
@@ -385,7 +385,7 @@ test('the readout shows the numbers a playtester should report', async ({ page }
   await countGl(page, false);
   await page.goto('/');
   const readout = page.locator('.readout');
-  await page.getByRole('button', { name: 'Play' }).click();
+  await playNew(page);
   await expect(readout).toBeHidden();
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Performance readout' }).click();

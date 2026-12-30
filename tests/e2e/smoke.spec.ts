@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ON_ISLAND } from '../helpers/page.ts';
+import { ON_ISLAND, playNew } from '../helpers/page.ts';
 
 // The game as players get it
 test.use(ON_ISLAND);
@@ -12,7 +12,7 @@ test('opens, plays and draws without errors', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Still Transmitting' })).toBeVisible();
   await expect(page.getByRole('meter', { name: 'Health' })).toBeHidden();
 
-  await page.getByRole('button', { name: 'Play' }).tap();
+  await playNew(page);
   await expect(page.getByRole('heading', { name: 'Still Transmitting' })).toBeHidden();
   await expect(page.getByRole('meter', { name: 'Health' })).toBeVisible();
   for (const name of ['Dodge', 'Bag', 'Turn camera', 'Pause']) await expect(page.getByRole('button', { name })).toBeVisible();

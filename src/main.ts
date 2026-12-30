@@ -10,6 +10,7 @@ import { Signs, type Brushed } from './audio/signs.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { CAPTURE } from './data/caves.ts';
+import type { ClueId } from './data/clues.ts';
 import { BUTTON_SIZES } from './data/controls.ts';
 import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
@@ -17,6 +18,7 @@ import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
 import type { RecipeId } from './data/recipes.ts';
 import { Backup } from './platform/backup.ts';
+import { SIGNAL } from './data/signal.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
 import { TICK_RATE } from './data/tuning.ts';
@@ -38,6 +40,7 @@ import { isFinal } from './sim/systems/capture.ts';
 import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
+import { signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
@@ -57,6 +60,7 @@ import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
+import { notePage, openingPage } from './ui/note.ts';
 import { Updates } from './ui/updates.ts';
 import { Wire } from './ui/wire.ts';
 import { Placing, type Tool } from './ui/placing.ts';
@@ -127,6 +131,7 @@ class Game {
     },
     close: () => this.resume(),
     place: (tool) => this.startPlacing(tool),
+    read: (id) => this.readAgain(id),
     // Whatever is heard in the bag or at a box is the player's own doing.
     sound: (name, options) => this.sound.play(name, { ...options, own: true }),
     yaw: () => this.engine.cameraYaw,
@@ -303,11 +308,21 @@ class Game {
     requestAnimationFrame(this.frame);
   }
 
+  /** What a new game begins with, on top of whatever has led here. Any other goes on at once. */
+  private tell(): void {
+    const { tick, player } = this.sim.state;
+    if (this.engine.lost || tick > 0 || player.nth > 1) return this.play();
+    // Only a tap may ask for these, and the next one is still to come.
+    void enterFullscreen();
+    this.sound.unlock();
+    this.pages.open('opening', openingPage(), { go: () => this.play() });
+  }
+
   private showTitle(wait = false, note = ''): void {
     this.mode = 'title';
     this.hud.root.hidden = true;
     this.pages.open('title', titlePage(wait, note), {
-      play: () => this.play(),
+      play: () => this.tell(),
       load: () => this.backupPages.openLoad(() => this.showTitle(false, note)),
       closeGuide: () => closeHomeGuide(this.pages.root),
       settings: () => this.openSettings(() => this.showTitle(false, note)),
@@ -389,7 +404,7 @@ class Game {
         this.pages.note('Getting the new version…');
         void reloadNewest();
       },
-      unsaved: () => this.play(),
+      unsaved: () => this.tell(),
     });
   }
 
@@ -537,12 +552,50 @@ class Game {
     this.sound.play('tap', { as: ['ui/open'] });
     fill();
     this.forgetBack = onBack(() => {
+      // From a note back to the journal.
+      if (this.pages.name === 'clue') {
+        this.shutNote();
+        return false;
+      }
       this.resume();
       // Not while another page lies over this one.
       return this.pages.name !== name;
     });
     this.autosave();
   }
+
+  /** Something with a note on it. The world stands still for it at once: nobody is hurt while they read. */
+  private readFound(id: ClueId, first: boolean): void {
+    if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
+    this.halt();
+    this.wire.clear();
+    this.sound.play('rustle', { own: true });
+    this.shutNote = () => {
+      if (this.pages.name !== 'clue') return;
+      this.resume();
+      // Not if it could not go on, as with the phone upright.
+      if (first && this.mode === 'playing') this.hud.toast('It is in your journal now');
+    };
+    this.pages.open('clue', notePage(id, 'Go on'), { back: () => this.shutNote() }, true);
+    this.forgetBack = onBack(() => {
+      this.shutNote();
+      return this.pages.name !== 'clue';
+    });
+    // Also if the game is closed on this page: then it waits in the journal, as something new.
+    this.autosave();
+  }
+
+  /** The same from the journal, which is still there behind it. */
+  private readAgain(id: ClueId): void {
+    this.sound.play('rustle', { own: true });
+    this.shutNote = () => {
+      if (this.pages.name !== 'clue') return;
+      this.pages.show('bag', this.menu.root);
+      this.menu.back();
+    };
+    this.pages.open('clue', notePage(id, 'Back'), { back: () => this.shutNote() });
+  }
+  private shutNote = () => {};
 
   private startPlacing(tool: Tool): void {
     this.resume();
@@ -627,9 +680,9 @@ class Game {
 
   private restart(): void {
     if (this.engine.lost) return;
+    this.leave();
     this.show(firstGame());
-    this.begun = false;
-    this.play();
+    this.tell();
   }
 
   private show(sim: Sim): void {
@@ -1131,6 +1184,16 @@ class Game {
           this.autosave();
           this.copyAway();
           break;
+        case 'looked':
+          this.readFound(e.clue, e.first);
+          break;
+        // Not through `playAt` either: it comes from far off, and is as loud wherever it leads.
+        case 'signal': {
+          const b = this.engine.bearing(e.x, e.y);
+          this.hud.cue(b.right, b.up, 'beacon', SIGNAL.shown);
+          this.sound.play('signal', { gain: SIGNAL.gain[signalHour(this.sim)], pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
+          break;
+        }
         case 'captured':
           this.wakeInCell(e.cause);
           this.autosave();

@@ -4,6 +4,7 @@ import { COVERED } from '../../src/data/tuning.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import type { TestWindow } from '../helpers/page.ts';
 import { holdFrames } from '../helpers/page.ts';
+import { playNew } from '../helpers/page.ts';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -42,7 +43,7 @@ for (const { width, height, least, buttons } of [...PHONES.map((p) => ({ ...p, b
     crypto.getRandomValues = (a) => new Uint8Array(a!.buffer).fill(7) && a;
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play' }).tap();
+  await playNew(page);
   const seen = await page.evaluate(([turns, games, controls, tall, layout]) => {
     const g = (window as unknown as Win).__game;
     (window as unknown as Win).__settings.set(layout);
@@ -141,7 +142,7 @@ for (const { width, height } of PHONES) test(`the Kept know which places the con
   await page.setViewportSize({ width, height });
   await holdFrames(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play' }).tap();
+  await playNew(page);
   for (const buttons of SIZES) for (const left of [false, true]) {
     const { places, tall } = await page.evaluate(([controls, height, layout]) => {
       const g = (window as unknown as Win).__game;
@@ -201,7 +202,7 @@ for (const { width, height, wide } of [...PHONES.map((p) => ({ ...p, wide: true 
   await page.setViewportSize({ width, height });
   await holdFrames(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Play' }).tap();
+  await playNew(page);
   const look = (layout?: Layout) => page.evaluate((layout) => {
     const w = window as unknown as Win;
     if (layout) w.__settings.set(layout);

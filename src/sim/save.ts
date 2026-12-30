@@ -19,7 +19,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,6 +101,10 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     // Nobody but the player can have lost anything yet. What is still there of it is theirs.
     const heap = p.captured && s.packs.find((k: OldState) => k.area === 'tidewell');
     p.lost = heap ? { pack: heap.id, carried: heap.pack.map((o: OldState) => ({ ...o })) } : null;
+  },
+  // #32. The signal, and the journal. The clues that were found so far had no notes, so all of them are new in it.
+  12: (s) => {
+    s.story = { next: s.tick + 900, told: false, noted: 0 };
   },
 };
 

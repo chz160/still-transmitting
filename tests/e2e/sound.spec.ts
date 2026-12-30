@@ -7,7 +7,7 @@ import { BUSES, VOLUME, type Bus } from '../../src/data/sounds.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { OLDER } from '../../src/ui/pages.ts';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
 
 /** Sound in the running game: when there is any, from which side, how loud the player wants it, and what is seen instead. How it sounds is in listen.spec.ts. */
 
@@ -74,7 +74,7 @@ test('there is no sound before a tap, none while nobody looks, and nothing that 
   const errors = await open(page);
   await frames(page, 30);
   expect(await page.evaluate(() => window.__made)).toBe(0);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect.poll(() => audio(page)).toBe('running');
   expect(await page.evaluate(() => window.__made)).toBe(1);
   // The sounds are made while the game already runs.
@@ -106,7 +106,7 @@ test('there is no sound before a tap, none while nobody looks, and nothing that 
 
 test('any touch brings back the sound that the phone has taken away in play, in the bag and beside the volumes', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect.poll(() => audio(page)).toBe('running');
   /** As with a call: it stops, asking for it is refused, and when the call is over nobody says so. */
   const call = async () => {
@@ -147,7 +147,7 @@ test('any touch brings back the sound that the phone has taken away in play, in 
 
 test('after some noise all voices are gone again', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect.poll(() => audio(page)).toBe('running');
   await page.evaluate(() => {
     for (let i = 0; i < 60; i++) window.__game.sound.play((['hit', 'step', 'windup', 'tread', 'crack', 'chop'] as const)[i % 6]!, { gain: 0.5 });
@@ -160,7 +160,7 @@ test('after some noise all voices are gone again', async ({ page }) => {
 
 test('what is on the left of the picture is heard on the left, whichever way the camera looks', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   const heard = await page.evaluate(async () => {
     const g = window.__game;
     const { sound, engine, sim } = g;
@@ -194,7 +194,7 @@ test('what is on the left of the picture is heard on the left, whichever way the
 
 test('the volumes are set with a thumb, heard at once, and kept on this phone', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect.poll(() => audio(page)).toBe('running');
   const now = () => page.evaluate(() => ({ ...window.__settings.now.volumes }));
   const plays = async () => page.evaluate(() => window.__game.sound.log.filter((n) => n === 'pickup').length);
@@ -262,7 +262,7 @@ test('the volumes are set with a thumb, heard at once, and kept on this phone', 
 test('without any sound the game goes on, with a mark for what cannot be seen and a trace for each stage', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('still-transmitting/volumes', '{"effects":0,"music":0,"ambience":0}'));
   const errors = await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect(page.getByRole('meter', { name: 'Health' })).toBeVisible();
   const stages: Record<Stage, string | null> = { watch: null, scout: null, probe: null, raid: null };
   for (const stage of Object.keys(stages) as Stage[]) {
@@ -290,7 +290,7 @@ test('without any sound the game goes on, with a mark for what cannot be seen an
 
 test('weather is heard as it is seen, and rock above with the debug hook', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await expect.poll(() => audio(page)).toBe('running');
   const beds = (set: Partial<{ weather: Scape['weather']; under: boolean | null }>) => page.evaluate((set) => {
     const { scape } = window.__game;
@@ -316,7 +316,7 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0
     const inset = { left: side, right: side, top: 0, bottom };
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
-    await button(page, 'Play').tap();
+    await playNew(page);
     await frames(page, 3);
     // The last one is what a player sees who comes back: the day and the longest button, and that something may be missing.
     const notes: (string | null)[] = [null, 'news', 'full', 'blocked', 'newer', 'older'];
@@ -349,7 +349,7 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0
 
 test('the trace keeps clear of all buttons and of the name of a place', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   for (const [width, height, side, bottom] of [[740, 360, 47, 21], [667, 375, 0, 0], [568, 260, 0, 0]] as const) {
     await page.setViewportSize({ width, height });
     const cdp = await page.context().newCDPSession(page);
