@@ -13,6 +13,7 @@ export type Failure =
   | 'away' // no connection, no answer, or one that makes no sense
   | 'busy' // too many requests from here
   | 'unknown' // no copy under this code
+  | 'gone' // this phone has no code any more, or another one than it had a moment ago
   | 'other' // the copy is of another game, or one that this phone does not know
   | 'full' // no room for new copies
   | 'refused' // too large, or not taken for a save
@@ -82,6 +83,8 @@ export class Backup {
   private met = false;
   /** The other place did not answer in time, so nothing waits for it any more until it does. */
   private slow = false;
+  /** Checksum of the copy that was in the way of the last one sent, in the server's words. */
+  private inTheWay = '';
   private readonly key: string;
   private readonly asideKey: string;
 
@@ -192,20 +195,21 @@ export class Backup {
     });
   }
 
-  /** Makes a copy now. `over`: also in the place of the one with this checksum, or of any if true, which the player has agreed to. */
-  now(state: GameState, over?: string | true): Promise<Failure | null> {
+  /** Makes a copy now. `over`: in the place of the one with this checksum and of no other, which the player has agreed to. Empty if there was none any more. */
+  now(state: GameState, over?: string): Promise<Failure | null> {
     const saved = this.wrap(state);
     return this.queue(async () => {
       const before = this.link;
-      if (!before) return 'unknown';
-      if (!over && before.seed !== state.seed) return 'other';
+      if (!before) return 'gone';
+      if (over === undefined && before.seed !== state.seed) return 'other';
       // Before it is sent: if the answer never comes, this phone still knows the copy for its own.
       await this.write({ ...before, tried: Date.now(), sent: [...before.sent, saved.sum].slice(-KNOWN) }, false);
       // Another code may have come in the meantime, by hand or from another tab, or the one that is there has been forgotten. The same goes for after.
       const link = this.link;
-      if (link?.code !== before.code) return 'unknown';
+      if (link?.code !== before.code) return 'gone';
       link.failed = await this.put(link, saved, state.seed, over);
       const there = this.link;
+      // Another tab may have sent one meanwhile, and without the other place nothing else would bring the two together.
       if (there?.code === link.code) await this.write({ ...link, sent: known(link, there) }, false);
       return link.failed;
     });
@@ -218,30 +222,37 @@ export class Backup {
     void this.now(state).catch(() => {});
   }
 
+  /** `over` as in `now`, or true for whatever is there: under a code that nobody has been shown yet. */
   private async put(link: Link, saved: Saved, seed: number, over?: string | true): Promise<Failure | null> {
     const body = await pack(JSON.stringify(saved));
     if (body.length > MOST_PACKED) return 'refused';
     const send = (over: string) => this.call('PUT', link.code, { 'content-type': PACKED_TYPE, ...(over && { 'x-replaces': over }) }, body);
-    let r = await send(link.sum);
-    if ('failed' in r && r.failed === 'other' && r.sum && (over === true || over === r.sum || link.sent.includes(r.sum))) r = await send(r.sum);
+    let r = await send(typeof over === 'string' ? over : link.sum);
+    if ('failed' in r && r.failed === 'other' && r.sum && (over === true || (over === undefined && link.sent.includes(r.sum)))) r = await send(r.sum);
+    this.inTheWay = ('failed' in r && r.sum) || '';
     if ('failed' in r) return r.failed;
     Object.assign(link, { sum: saved.sum, seed, at: Date.now() });
     return null;
   }
 
-  /** Fetches a game and opens it as if it had been stored here: with the same checks and migrations. Changes nothing yet. */
-  fetch(code: string): Promise<{ state: GameState; sum: string } | { failed: Failure }> {
+  /**
+   * Fetches a game and opens it as if it had been stored here: with the same checks and migrations. Changes nothing yet. `sum` is for `now`. Of a copy that cannot
+   * be opened it is only the best guess: if it is wrong, nothing is replaced, and the server says which one is there.
+   */
+  fetch(code: string): Promise<{ state: GameState; sum: string } | { failed: Failure; sum?: string }> {
     return this.queue(async () => {
       const r = await this.call('GET', code);
       if ('failed' in r) return { failed: r.failed };
+      let saved: Saved | null = null;
+      const not = (failed: Failure) => ({ failed, sum: this.inTheWay || String(saved?.sum ?? '') });
       try {
-        const saved = JSON.parse((await unpack(r.bytes))!) as Saved;
+        saved = JSON.parse((await unpack(r.bytes))!) as Saved;
         const o = openSave(saved, this.build);
-        if ('problem' in o) return { failed: o.problem };
+        if ('problem' in o) return not(o.problem);
         // Also one in which somebody has just died: the next survivor goes on from there.
-        return !isPlain(o.state) ? { failed: 'damaged' } : { state: o.state, sum: saved.sum };
+        return !isPlain(o.state) ? not('damaged') : { state: o.state, sum: saved.sum };
       } catch {
-        return { failed: 'damaged' };
+        return not('damaged');
       }
     });
   }

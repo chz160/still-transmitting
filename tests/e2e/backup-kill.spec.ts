@@ -5,11 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Backup } from '../../src/platform/backup.ts';
 import { backupServer, type BackupServer } from '../helpers/backupServer.ts';
-import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, withoutScenes, type TestWindow } from '../helpers/page.ts';
 
 /**
- * A phone that is switched off, for real: a browser with a profile on the disk whose processes are killed. A made-up storage would only show what we think
+ * A phone whose browser is killed, for real: one with a profile on the disk, and all its processes end at once. A made-up storage would only show what we think
  * that a browser forgets. Chromium writes localStorage down long after the page has written to it.
+ *
+ * A phone whose power goes loses more: what the browser has handed to the system, and the system not yet to the disk. No test here can switch that off, so
+ * backup.spec.ts checks that the browser is asked to wait for the disk, and is done with it before a copy leaves.
  */
 
 declare const window: Window & TestWindow & { __game: { backup: Backup; saves: { trouble: string | null } } };
@@ -35,6 +38,7 @@ class Phone {
   async on(): Promise<Page> {
     this.context = await this.launch(this.dir);
     const page = this.context.pages()[0] ?? (await this.context.newPage());
+    await withoutScenes(this.context);
     await countGl(page, false);
     await holdFrames(page);
     await page.route('**/api/backup', async (route) => {
@@ -121,7 +125,7 @@ async function withBackup(): Promise<string> {
 }
 
 for (const way of ['is lost', 'arrives, but the answer is lost', 'arrives'] as const) {
-  test(`a phone that goes off when a copy ${way} still knows its own copy afterwards`, async () => {
+  test(`a phone whose browser is killed when a copy ${way} still knows its own copy afterwards`, async () => {
     const code = await withBackup();
     let page = await phone.on();
     await play(page, 'Continue');
@@ -155,7 +159,7 @@ for (const way of ['is lost', 'arrives, but the answer is lost', 'arrives'] as c
   });
 }
 
-test('a code that was just shown is still there after the phone went off, and one that was just forgotten does not come back', async () => {
+test('a code that was just shown is still there after the browser was killed, and one that was just forgotten does not come back', async () => {
   let page = await phone.on();
   await play(page, 'Play');
   await phone.off();

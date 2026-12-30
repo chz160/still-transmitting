@@ -560,10 +560,12 @@ database `still-transmitting/backup`, written with strict durability. Browsers w
 - "Forget code" leaves `{ n }` in the database, without the code, so that an older localStorage does not bring it back. If the database fails just then, `{ n }` stays in localStorage instead.
 - It is a database of its own because one that is being written keeps others waiting, and the game's saves must not wait for this.
 
-`tests/e2e/backup-kill.spec.ts` kills a real browser before, while and after a copy is sent. `tests/unit/backup.test.ts` has the rare cases.
+`tests/e2e/backup-kill.spec.ts` kills a real browser before, while and after a copy is sent. That does not touch what the system holds in memory, so it would pass without strict durability too, and a phone
+whose power goes would lose it. `tests/e2e/backup.spec.ts` therefore checks that each write is strict and complete before a copy leaves. `tests/unit/backup.test.ts` has the rare cases.
 
 **A copy that this phone does not know** stops it (`failed: 'other'`), also if it is its own from before a restart: nothing on the phone can prove that. "Back up now" then fetches the copy and says
 of both games who and which day. "Replace it" goes for that copy only: if yet another one has come by then, the question comes again.
+That holds for a copy that cannot be opened and for one that was just deleted, too: `Backup.now` takes the checksum that may go, or an empty one if nothing may.
 
 **Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. A copy from a newer
 version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.

@@ -472,6 +472,83 @@ test('a phone whose backup has stopped gets out of it by two taps, and sees firs
   expect(errors).toEqual([]);
 });
 
+test('what the phone knows of a copy is on the disk before the copy leaves, not only with the system, which a phone loses whose power goes', async ({ page }) => {
+  await page.addInitScript(() => {
+    const log = ((window as unknown as { __log: string[] }).__log = []) as string[];
+    const real = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...how) {
+      const t = real.apply(this, how);
+      if (this.name.endsWith('/backup') && t.mode === 'readwrite') {
+        log.push(`writes, ${t.durability}`);
+        t.addEventListener('complete', () => log.push('written'));
+      }
+      return t;
+    };
+    const ask = window.fetch;
+    window.fetch = (...a) => {
+      if (a[1]?.method === 'PUT') log.push('sends');
+      return ask(...a);
+    };
+  });
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('Your game has been copied.');
+  await button(page, 'Forget code').tap();
+  await button(page, 'Forget code').tap();
+  await expect(said(page)).toHaveText('The code is forgotten.');
+  // Reads what the browser says that it does, not what it was asked for.
+  const once = ['writes, strict', 'written'];
+  const copy = [...once, 'sends', ...once];
+  expect(await page.evaluate(() => (window as unknown as { __log: string[] }).__log)).toEqual([...once, ...copy, ...copy, ...once]);
+});
+
+test('two games in the same part of the same day are told apart, and a copy that comes while there is none is asked about', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  const text = page.locator('.page.backup');
+  await plant(page, n, (s) => (s.tick -= 1));
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('This phone is a little further on. If you replace the copy, it is gone for good.');
+  await button(page, 'Keep the copy').tap();
+  await plant(page, n, (s) => (s.tick += 1));
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('The copy is a little further on. If you replace the copy, it is gone for good.');
+  await button(page, 'Keep the copy').tap();
+
+  // Another phone deletes it while this one looks, and makes one right after that.
+  const row = n.server.rows()[0]!;
+  let gone = 0;
+  n.way = async (route, go) => {
+    if (route.request().method() !== 'GET' || gone++) return go();
+    n.server.db.prepare('DELETE FROM backups').run();
+    await go();
+    n.server.db.prepare('INSERT INTO backups (code_hash, data, updated_at, sum) VALUES (?, ?, ?, ?)').run(row.code_hash, row.data, row.updated_at, row.sum);
+  };
+  await button(page, 'Back up now').tap();
+  await expect(heading(page, 'Replace the copy?')).toBeVisible();
+  await expect(text).toContainText('The copy is a little further on.');
+  expect(gone).toBe(2);
+  expect(n.server.rows()[0]!.sum).toBe(row.sum);
+});
+
+test('a code that was forgotten in another tab is not taken for one without a copy', async ({ page, context }) => {
+  await page.setViewportSize({ width: 568, height: 260 });
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  // Any page of the same address will do, and this one does not take the game over.
+  const other = await context.newPage();
+  await other.goto('/manifest.webmanifest');
+  await other.evaluate(() => localStorage.removeItem('still-transmitting/test/backup'));
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('The code was forgotten or changed in another tab. Your game is safe on this phone.');
+  await expect(button(page, 'Turn on')).toBeVisible();
+  expect(await audit(page)).toEqual([]);
+});
+
 test('a copy that is further on is named so, and one that changes while the question is open is asked about again', async ({ page }) => {
   const n = net();
   await start(page, n);
@@ -498,9 +575,18 @@ test('a copy that is further on is named so, and one that changes while the ques
   await button(page, 'Back up now').tap();
   await expect(said(page)).toHaveText('The backup cannot be reached right now. Try again later. Your game is safe on this phone.');
   n.way = null;
-  n.server.db.prepare('UPDATE backups SET data = ?, sum = ?').run(await pack(newerCopy()), 'f'.repeat(16));
+  const newer = async (sum: string) => n.server.db.prepare('UPDATE backups SET data = ?, sum = ?').run(await pack(newerCopy()), sum);
+  await newer('f'.repeat(16));
   await button(page, 'Back up now').tap();
   await expect(text).toContainText('The copy: a game from a newer version');
+  // The same goes for one that cannot be opened: yet another one has come.
+  await newer('e'.repeat(16));
+  const { asked } = n;
+  await button(page, 'Replace it').tap();
+  // It was refused, and the page has looked at what is there now.
+  await expect.poll(() => n.asked).toBe(asked + 2);
+  await expect(text).toContainText('The copy: a game from a newer version');
+  expect(n.server.rows()[0]!.sum).toBe('e'.repeat(16));
   await button(page, 'Keep the copy').tap();
   // Deleted from elsewhere: nothing to lose, so nothing to ask.
   n.server.db.prepare('DELETE FROM backups').run();

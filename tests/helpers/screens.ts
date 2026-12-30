@@ -44,7 +44,7 @@ type Game = TestWindow['__game'] & {
   placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
-  backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, copy: object | string, over: string | true): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
+  backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, copy: object | string, over: string): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
   banner: { onEvents(e: object[]): void; introduce(p: object): void; clear(): void };
   wire: { show(f: string): void };
   glow: { root: HTMLElement };

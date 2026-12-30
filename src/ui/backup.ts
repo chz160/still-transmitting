@@ -30,6 +30,7 @@ const FAILED: Record<Failure, string> = {
   away: 'The backup cannot be reached right now. Try again later.',
   busy: 'Too many tries. Wait a minute, then try again.',
   unknown: 'There is no copy for this code. Look at it again. A copy is also deleted if it was not renewed for half a year.',
+  gone: 'The code was forgotten or changed in another tab.',
   other: 'The copy is of another game, or one that this phone does not know.',
   full: 'There is no room for new backups right now. Try again another day.',
   refused: 'The backup did not take this game.',
@@ -221,7 +222,7 @@ export class BackupPages {
     this.say(said || news(link, follows));
   }
 
-  private now(game: GameState, over?: string | true): void {
+  private now(game: GameState, over?: string): void {
     void this.change(this.host.backup.now(game, over), (f) => {
       if (f === 'other') void this.compare(game);
       else this.main(f ? notCopied(f) : 'Your game has been copied.');
@@ -232,23 +233,25 @@ export class BackupPages {
   private async compare(game: GameState): Promise<void> {
     const { backup } = this.host;
     const { link } = backup;
-    if (!link) return this.main();
+    if (!link) return this.main(notCopied('gone'));
     const r = await this.wait(backup.fetch(link.code));
     if (!r) return;
     if (!('failed' in r)) this.askReplace(game, r.state, r.sum);
-    // It has been deleted meanwhile, so there is nothing to lose.
-    else if (r.failed === 'unknown') this.now(game, true);
-    else if (r.failed === 'newer' || r.failed === 'damaged') this.askReplace(game, r.failed, true);
+    // It has been deleted meanwhile, so there is nothing to lose. If another one comes just now, that one is asked about.
+    else if (r.failed === 'unknown') this.now(game, '');
+    else if (r.failed === 'newer' || r.failed === 'damaged') this.askReplace(game, r.failed, r.sum ?? '');
     else this.say(notCopied(r.failed));
   }
 
-  private askReplace(game: GameState, copy: GameState | 'newer' | 'damaged', over: string | true): void {
+  private askReplace(game: GameState, copy: GameState | 'newer' | 'damaged', over: string): void {
     const { backup, dayOf } = this.host;
     const who = (state: GameState) => `${state.player.name}, ${dayOf(state).toLowerCase()}`;
     const there = copy === 'newer' ? 'a game from a newer version' : copy === 'damaged' ? 'a game that cannot be opened' : who(copy);
     const same = backup.follows(game);
     const ahead = typeof copy !== 'string' && copy.seed === game.seed ? game.tick - copy.tick : null;
-    const further = !ahead ? '' : ahead > 0 ? 'This phone is further on. ' : 'The copy is further on. ';
+    // Within the same part of a day both read the same, so nobody should have to look for a difference in the names.
+    const far = who(game) === there ? 'a little further on' : 'further on';
+    const further = !ahead ? '' : `${ahead > 0 ? 'This phone' : 'The copy'} is ${far}. `;
     const keep = (quiet: boolean) => button('back', 'Keep the copy', quiet);
     const replace = (quiet: boolean) => button('over', 'Replace it', quiet);
     this.ask(

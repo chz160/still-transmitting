@@ -6,7 +6,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { rob } from '../../src/sim/systems/theft.ts';
-import { backupServer, type BackupServer } from '../helpers/backupServer.ts';
+import { backupServer, newerCopy, type BackupServer } from '../helpers/backupServer.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { MAPS, richGame } from '../helpers/richGame.ts';
 
@@ -50,6 +50,8 @@ const tickThere = async (b: Backup) => {
   const r = await b.fetch(b.link!.code);
   return 'state' in r ? r.state.tick : r.failed;
 };
+/** What a player has seen who agrees to replace the copy. */
+const seenBy = async (b: Backup) => (await b.fetch(b.link!.code)).sum!;
 const down = async (): Promise<Response> => {
   throw new TypeError('Failed to fetch');
 };
@@ -224,7 +226,7 @@ describe('by itself', () => {
     expect(await b.now(at(1, 2))).toBe('other');
     expect(await tickThere(b)).toBe(500);
     // Only when the player says so.
-    expect(await b.now(at(1, 2), true)).toBeNull();
+    expect(await b.now(at(1, 2), await seenBy(b))).toBeNull();
     expect(await tickThere(b)).toBe(1);
     expect(b.follows(at(9, 2))).toBe(true);
   });
@@ -248,7 +250,7 @@ describe('by itself', () => {
     await settle();
     expect(requests).toHaveLength(n);
     expect(await tickThere(old)).toBe(900);
-    expect(await old.now(at(40), true)).toBeNull();
+    expect(await old.now(at(40), await seenBy(old))).toBeNull();
     expect(await tickThere(old)).toBe(40);
   });
 });
@@ -283,7 +285,7 @@ describe('loading', () => {
     const b = phone();
     expect(await b.start(all[0]!)).toBeNull();
     for (const state of all) {
-      expect(await b.now(state, true)).toBeNull();
+      expect(await b.now(state, await seenBy(b))).toBeNull();
       const r = await b.fetch(b.link!.code);
       expect(r).toEqual({ state: cloneState(state), sum: b.link!.sum });
     }
@@ -300,8 +302,8 @@ describe('loading', () => {
   it('leaves a newer version alone, and says so', async () => {
     const b = phone();
     await b.start(at(10));
-    expect(await plant(b, { v: SAVE_VERSION + 1 })).toEqual({ failed: 'newer' });
-    expect(await b.fetch(b.link!.code)).toEqual({ failed: 'newer' });
+    expect(await plant(b, { v: SAVE_VERSION + 1 })).toMatchObject({ failed: 'newer' });
+    expect(await b.fetch(b.link!.code)).toMatchObject({ failed: 'newer' });
   });
 
   it('opens a game in which somebody has died for good, because the next survivor goes on from there', async () => {
@@ -315,15 +317,58 @@ describe('loading', () => {
   it('does not open what is damaged', async () => {
     const b = phone();
     await b.start(at(10));
-    expect(await plant(b, { sum: 'f'.repeat(16) })).toEqual({ failed: 'damaged' });
+    expect(await plant(b, { sum: 'f'.repeat(16) })).toEqual({ failed: 'damaged', sum: 'f'.repeat(16) });
     // Handed out by somebody who means harm, and past the server's own check.
     for (const n of ['<img src=x onerror=alert(1)>', '1" onclick="alert(1)']) {
       const trap = at(10);
       trap.player.pack = [{ item: 'wood', n: n as unknown as number }];
-      expect(await plant(b, { text: JSON.stringify(trap) })).toEqual({ failed: 'damaged' });
+      expect(await plant(b, { text: JSON.stringify(trap) })).toMatchObject({ failed: 'damaged' });
     }
     server.db.prepare('UPDATE backups SET data = ?').run(new Uint8Array([1, 2, 3]));
-    expect(await b.fetch(b.link!.code)).toEqual({ failed: 'damaged' });
+    expect(await b.fetch(b.link!.code)).toEqual({ failed: 'damaged', sum: '' });
+  });
+
+  it('replaces a copy that it cannot open only as long as that one is there, whether it can read its checksum or not', async () => {
+    const b = phone();
+    await b.start(at(10));
+    /** One that somebody else has put there. */
+    const put = (data: Uint8Array, sum: string) => server.db.prepare('UPDATE backups SET data = ?, sum = ?').run(data, sum);
+    const newer = JSON.parse(newerCopy()) as Saved;
+    put(await pack(JSON.stringify(newer)), newer.sum);
+    // The page was opened anew, and the open game is another one, so nothing was sent that the server could have refused.
+    const sum = await seenBy(b);
+    expect(sum).toBe(newer.sum);
+    const game = seal(at(900), 0, '', BUILD);
+    put(await pack(JSON.stringify(game)), game.sum);
+    expect(await b.now(at(20, 2), sum)).toBe('other');
+    expect(await tickThere(b)).toBe(900);
+
+    put(new Uint8Array([1, 2, 3]), 'a'.repeat(16));
+    expect(await b.now(at(20, 2), await seenBy(b))).toBe('other');
+    const seen = await seenBy(b);
+    put(new Uint8Array([1, 2, 3]), 'b'.repeat(16));
+    expect(await b.now(at(20, 2), seen)).toBe('other');
+    expect(server.rows()[0]!.sum).toBe('b'.repeat(16));
+    expect(await b.now(at(20, 2), await seenBy(b))).toBeNull();
+    expect(await tickThere(b)).toBe(20);
+  });
+
+  it('replaces nothing if there was no copy when the player looked, and one has come since', async () => {
+    const b = phone();
+    await b.start(at(10));
+    server.db.prepare('DELETE FROM backups').run();
+    expect(await b.fetch(b.link!.code)).toEqual({ failed: 'unknown' });
+    const { code } = b.link!;
+    hold(own());
+    const other = phone();
+    other.adopt(code, '', at(900));
+    expect(await other.now(at(900))).toBeNull();
+    hold(first);
+    expect(await b.now(at(20), '')).toBe('other');
+    expect(await tickThere(b)).toBe(900);
+    server.db.prepare('DELETE FROM backups').run();
+    expect(await b.now(at(20), '')).toBeNull();
+    expect(await tickThere(b)).toBe(20);
   });
 
   it('keeps room for one game that was put aside', () => {
@@ -557,6 +602,30 @@ describe('a phone that goes off without warning', () => {
     expect(server.rows()).toEqual([]);
   });
 
+  it('asks the real one to have each change on the disk before it says that it is done, or a phone whose power goes would lose it', async () => {
+    const asked: unknown[][] = [];
+    const names: string[] = [];
+    const transaction = (...how: unknown[]) => {
+      asked.push(how);
+      throw new DOMException('that was all', 'UnknownError');
+    };
+    vi.stubGlobal('indexedDB', {
+      open: (name: string) => {
+        names.push(name);
+        const r = { result: { transaction }, onsuccess: () => {} };
+        queueMicrotask(() => r.onsuccess());
+        return r;
+      },
+    });
+    const b = phone();
+    expect(await b.start(at(10))).toBeNull();
+    expect(await b.now(at(20))).toBeNull();
+    expect(await b.forget(false)).toBeNull();
+    expect(new Set(names)).toEqual(new Set(['still-transmitting/backup']));
+    expect(asked.length).toBeGreaterThan(5);
+    for (const how of asked) expect(how).toEqual(['saves', 'readwrite', { durability: 'strict' }]);
+  });
+
   it('gives up on a real one that opens and then says nothing', async () => {
     vi.stubGlobal('indexedDB', { open: () => ({}) });
     const b = new Backup(BUILD, undefined, ask, undefined, new DatabaseShelf('x', 20, 'strict'));
@@ -647,6 +716,37 @@ describe('a phone that goes off without warning', () => {
     await two;
     expect(a.link).toBeNull();
     expect(here().link).toBeNull();
+    // Which is not the same as a code without a copy.
+    expect(await a.now(at(60))).toBe('gone');
+  });
+
+  it('knows the copies of another tab also if the database does not work', async () => {
+    db.kept.way = async () => {
+      throw new DOMException('blocked', 'UnknownError');
+    };
+    const [a, b] = [here(), here()];
+    await a.start(at(10));
+    let answer = () => {};
+    const slow = new Promise<void>((done) => (answer = done));
+    way = async (go) => {
+      const r = await go();
+      await slow;
+      return r;
+    };
+    const one = a.now(at(20));
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    // It hears that there is another copy, but not that its own has taken the place of that.
+    way = async (go) => {
+      const r = await go();
+      return r.ok ? down() : r;
+    };
+    expect(await b.now(at(30))).toBe('away');
+    answer();
+    expect(await one).toBeNull();
+    way = null;
+    expect(await tickThere(b)).toBe(30);
+    expect(await a.now(at(40))).toBeNull();
+    expect(await tickThere(a)).toBe(40);
   });
 
   it('still knows a copy whose answer got lost after a long time without a connection', async () => {
