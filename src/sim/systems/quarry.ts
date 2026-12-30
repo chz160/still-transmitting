@@ -6,7 +6,7 @@ import type { Kept, Structure } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import type { Senses } from './keptBrain.ts';
 import { canHit, fearsLight, fireAt } from './keptMove.ts';
-import { gapTo, middleOf, tilesAround } from './structures.ts';
+import { gapTo, isRuin, middleOf, tilesAround } from './structures.ts';
 
 /** What a Breaker goes for: `sim.breakables`, which is every finished piece that stands in the way. It walks over traps and snares like anyone else. */
 
@@ -37,7 +37,8 @@ export function preyFor(sim: Sim, k: Kept): Structure | null {
     const d = gapTo(s, k);
     if (d >= (raids ? RAID.notices : BREAKER.notices) || !isPrey(sim, k, s)) continue;
     if (raids && sim.paths.joins(a, tilesAround(sim, s), k, p)) all.push({ s, d: d + blowsFor(k, s) * RAID.blow - RAID.notices * 10 });
-    else if (d < BREAKER.notices) all.push({ s, d });
+    // What is left of somebody else's base is nothing to them, unless it keeps them from the player.
+    else if (d < BREAKER.notices && !isRuin(s)) all.push({ s, d });
   }
   all.sort((x, y) => x.d - y.d);
   // Mostly the first one will do. Behind closed walls none of what stands inside does, but the walls themselves do.

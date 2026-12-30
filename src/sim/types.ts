@@ -127,6 +127,8 @@ export interface Structure {
   ready?: number;
   /** Storage box: what the Kept have taken out of it, until the player opens it. */
   taken?: Loot;
+  /** What is left of somebody else's base, and the number of that survivor. Without it a piece belongs to the one who is alive. A ruined piece does nothing but stand there until it is whole again. */
+  ruin?: number;
 }
 
 export type PlayerAct =
@@ -139,8 +141,8 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue';
-  /** An id, the tile for a node, or the place in the list of the area's places or clues. Water is all one, and a cave has one way out, so these are always 0. */
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue' | 'journal';
+  /** An id, the tile for a node, the number of the survivor for a journal, or the place in the list of the area's places or clues. Water is all one, and a cave has one way out, so these are always 0. */
   id: number;
 }
 
@@ -166,6 +168,16 @@ export interface Deeds {
   opened: string[];
   /** The tick in which they woke in the cell, or by which they had, if that was before these were counted. Null for never. */
   taken: number | null;
+  /** They have been out of there again. */
+  out: boolean;
+  /** The first piece that they finished, and when the first of the Kept fell to them. Null as long as there is none, or if nobody counted at that time. */
+  first: { built: { kind: StructureKind; tick: number } | null; beaten: number | null };
+  /** Raids that they lived through. `raided` as long as one is still going on. */
+  raids: number;
+  raided: boolean;
+  /** Pieces of ruins that they made whole again, and the names of those whose ruins they have come to. */
+  mended: number;
+  ruins: string[];
 }
 
 export interface Player extends Body {
@@ -292,6 +304,8 @@ export interface Kept extends Body {
   loot?: Loot;
   /** It has gone after a decoy once, and does not do so again. */
   wise?: true;
+  /** The number of the survivor in whose ruin it lives. Gone as soon as it has been driven out of there. */
+  ruin?: number;
 }
 
 /** The three that a Kept has too mean the same: an arm or a head is up, it is open to a counter, it is out of the fight. */
@@ -428,7 +442,7 @@ export interface Bag {
   carried: Stack[];
 }
 
-/** Somebody who came before. The ruins, the remains and the journal are made from this (#30). */
+/** Somebody who came before. The remains, the ruin and the journal go by this. */
 export interface Fallen {
   nth: number;
   name: string;
@@ -446,8 +460,17 @@ export interface Fallen {
    * nothing. A heap is there for as long as nobody has taken all of it.
    */
   bags: Bag[];
-  /** The base that they built in or lived in, if they built anything. The pieces of it stay in `structures`. */
-  home: { area: AreaId; x: number; y: number; r: number } | null;
+  /** The region that they came ashore in, and the one that they fell in. Null for under the ground, and for somebody of whom an older game did not write it down. */
+  shore: Region | null;
+  region: Region | null;
+  /** Their base, if they had finished anything that still stood: its middle, how far it reached, and what stood there in the end, each kind once. What is left of it is in `structures`, with their number. */
+  home: { area: AreaId; x: number; y: number; r: number; region: Region; kinds: StructureKind[] } | null;
+  /** What stands there now. Null if they had none. */
+  left: 'ruin' | 'grave' | null;
+  /** The Kept who live in the ruin and have not been driven out, whether they are about at the moment or not. */
+  dwellers: KeptType[];
+  /** Where their journal lies: in the ruin, at the grave marker, or beside the remains of somebody who had no base. Once somebody has `read` it, the map shows the remains. */
+  journal: { area: AreaId; x: number; y: number; read: boolean };
   deeds: Deeds;
 }
 
@@ -684,4 +707,10 @@ export type SimEvent =
   /** The mask has gone on, by itself. */
   | { type: 'masked' }
   /** `first`: nobody had looked at this before. */
-  | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number };
+  | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number }
+  /** A journal has been opened: that of the survivor with this number. `first`: nobody had read it before. */
+  | { type: 'read'; nth: number; first: boolean; x: number; y: number }
+  /** They have come to what is left of somebody's base, for the first time since they came ashore. */
+  | { type: 'ruin'; nth: number; name: string; x: number; y: number }
+  /** A piece of a ruin is whole again, and theirs from now on. */
+  | { type: 'reclaimed'; id: number; kind: StructureKind; x: number; y: number };

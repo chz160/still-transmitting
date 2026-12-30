@@ -22,6 +22,7 @@ import { stepAttention } from './systems/attention.ts';
 import type { Home } from './systems/home.ts';
 import { stepHazards, wearsMask } from './systems/hazards.ts';
 import { stepNoise } from './systems/noise.ts';
+import { stepRuins } from './systems/ruins.ts';
 import { stepPlaces } from './systems/places.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { clearFor, stepWeather } from './systems/weather.ts';
@@ -98,6 +99,7 @@ export class Sim {
     stepNeeds(this);
     stepDecoys(this);
     stepKept(this);
+    stepRuins(this);
     stepAnimals(this);
     stepArrows(this);
     stepDrops(this);

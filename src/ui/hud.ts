@@ -2,6 +2,7 @@ import { CLUES } from '../data/clues.ts';
 import type { MarkLook } from '../data/cues.ts';
 import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
+import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
 import { PLAYER } from '../data/tuning.ts';
@@ -38,7 +39,7 @@ const TAG_GAP = 4;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look', cut: 'Cut', break: 'Break', pass: 'Go through',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
 /** The first name, by which one speaks of somebody. */
@@ -402,6 +403,8 @@ export class Hud {
       if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
       if (e.type === 'looked') this.toast(CLUES[e.clue].about);
+      if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
+      if (e.type === 'reclaimed') this.toast(`This ${STRUCTURES[e.kind].name.toLowerCase()} is yours now`);
       if (e.type === 'masked') this.toast('Filter mask on');
       if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);

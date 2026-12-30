@@ -21,6 +21,7 @@ import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { remainsAt, rescue } from './remains.ts';
+import { leaveRuin } from './ruins.ts';
 import { putDown } from './ways.ts';
 
 /**
@@ -72,7 +73,7 @@ export function nextLanding(sim: Sim): Area['landings'][number] {
   return [...area.landings].sort((p, q) => Math.hypot(q.x - at.x, q.y - at.y) - Math.hypot(p.x - at.x, p.y - at.y))[0] ?? { region: here, ...area.spawn };
 }
 
-/** Lays down what the player had with them and writes down who they were, and in which heaps their things are. */
+/** Lays down what the player had with them, writes down who they were and in which heaps their things are, and makes a ruin of what they have built. */
 function bury(sim: Sim, landing: Point): void {
   const s = sim.state;
   const p = s.player;
@@ -82,11 +83,15 @@ function bury(sim: Sim, landing: Point): void {
   // It may have come onto the same heap again.
   if (p.lost && bags[0]?.pack === p.lost.pack) bags[0].carried.push(...p.lost.carried);
   else if (p.lost) bags.push(p.lost);
-  const { home } = sim;
+  const fell = sim.area;
+  const land = above(sim).area;
   s.fallen.push({
     nth: p.nth, name: p.name, look: p.look, ashore: p.ashore, until: s.tick, cause: p.cause ?? 'kept', area: p.area, ...at, bags,
-    home: home && p.deeds.built ? { area: home.area, x: home.x, y: home.y, r: home.r } : null, deeds: p.deeds,
+    shore: regionAt(land, p.ashore.x, p.ashore.y), region: fell.cave ? null : regionAt(fell, p.x, p.y),
+    // `leaveRuin` fills these in.
+    home: null, left: null, dwellers: [], journal: { area: p.area, ...at, read: false }, deeds: p.deeds,
   });
+  leaveRuin(sim, s.fallen.at(-1)!);
   while (s.fallen.length > REMEMBERED) forget(sim, s.fallen.shift()!);
 }
 

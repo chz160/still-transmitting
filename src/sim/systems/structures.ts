@@ -3,6 +3,7 @@ import { KEPT } from '../../data/enemies.ts';
 import type { ItemId } from '../../data/items.ts';
 import { NODES } from '../../data/nodes.ts';
 import { BUILD, COLLECTOR, FIRE, RACK, SNARE, SPIKES, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
+import { RUIN } from '../../data/ruins.ts';
 import { PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { canStand, type Walker } from '../move.ts';
 import type { Point } from '../path.ts';
@@ -55,6 +56,9 @@ function tilesOf(a: Area, r: { x0: number; y0: number; x1: number; y1: number })
 /** Whether a gate stands open now: for the player only, and only while they are in it or right beside it. */
 export const gateOpen = (sim: Sim, s: Structure): boolean => s.area === sim.state.player.area && gapTo(s, sim.state.player) < PLAYER.radius + BUILD.ajar;
 
+/** Whether a piece is part of a ruin. Until it is whole again it only stands in the way. */
+export const isRuin = (s: Structure): boolean => s.ruin !== undefined;
+
 /** Whether a campfire or standing torch burns. */
 export const burning = (sim: Sim, s: Structure): boolean => s.done && s.burns !== undefined && s.burns > sim.state.tick;
 
@@ -98,7 +102,8 @@ export class StructureMap {
     sim.lamps = [];
     sim.stations = [];
     sim.breakables = [];
-    sim.home = homeFrom(sim.state.structures);
+    // What is left of somebody else's base is nobody's home.
+    sim.home = homeFrom(sim.state.structures.filter((s) => !isRuin(s)));
     this.due = Infinity;
     for (const s of sim.state.structures) {
       const a = sim.areaOf(s.area);
@@ -115,6 +120,7 @@ export class StructureMap {
       }
       if (!s.done) continue;
       if (blocks !== 'none') sim.breakables.push(s);
+      if (isRuin(s)) continue;
       const at = { id: s.id, area: s.area, ...middleOf(s) };
       if (s.kind === 'workbench' || s.kind === 'dryingRack') sim.stations.push({ kind: s.kind, ...at });
       if ((s.kind !== 'campfire' && s.kind !== 'standingTorch') || !burning(sim, s)) continue;
@@ -194,10 +200,10 @@ export function tilesAround(sim: Sim, s: Structure): number[] {
 
 /** A finished shelter this near to the player, or null. */
 export const shelterNear = (sim: Sim, within: number = BUILD.reach): Structure | null =>
-  sim.state.structures.find((s) => s.kind === 'shelter' && s.done && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
+  sim.state.structures.find((s) => s.kind === 'shelter' && s.done && !isRuin(s) && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
 
 /** Why something cannot be put down. */
-export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree' | 'underground';
+export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree' | 'grave' | 'underground';
 
 /**
  * Whether a ghost may be put down with its north-west corner on this tile: null for yes, or what is wrong. Only reads the state, so the screens,
@@ -223,14 +229,23 @@ export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, ro
   if (some((t) => sim.nodeOn(a, t) !== null)) return 'overgrown';
   if (some((t) => t === Math.floor(p.y) * a.w + Math.floor(p.x))) return 'player';
   if (a.doors.some((d) => Math.hypot(Math.max(r.x0 - d.x, 0, d.x - r.x1), Math.max(r.y0 - d.y, 0, d.y - r.y1)) < BUILD.keepFree)) return 'keepFree';
+  if (restingAt(sim, a.id).some((o) => Math.hypot(Math.max(r.x0 - o.x, 0, o.x - r.x1), Math.max(r.y0 - o.y, 0, o.y - r.y1)) < RUIN.keepFree)) return 'grave';
   return null;
 }
 
-/** Whether something built keeps a plant from coming back: anything on the same spot, and for a tree also what stands near. */
+/**
+ * Whether something keeps a plant from coming back: anything built on the same spot, and for a tree also what stands near, unless that is a ruin. Where the dead and their journals lie
+ * nothing grows either, or the next one could not get to them any more.
+ */
 export function inTheWayOf(sim: Sim, area: AreaId, n: MapNode): boolean {
+  const { structures } = sim.state;
   const tree = NODES[n.kind].harvest === 'chop';
-  return sim.state.structures.some((s) => s.area === area && (gapTo(s, { x: Math.floor(n.x) + 0.5, y: Math.floor(n.y) + 0.5 }) === 0 || (tree && s.done && gapTo(s, n) < BUILD.clearing)));
+  return structures.some((s) => s.area === area && (gapTo(s, { x: Math.floor(n.x) + 0.5, y: Math.floor(n.y) + 0.5 }) === 0 || (tree && s.done && !isRuin(s) && gapTo(s, n) < BUILD.clearing)))
+    || restingAt(sim, area).some((at) => Math.hypot(at.x - n.x, at.y - n.y) < NODES[n.kind].radius + RUIN.keepFree);
 }
+
+/** Where the remains of somebody lie on a map, and the journals, and the grave markers. */
+export const restingAt = (sim: Sim, area: AreaId): Point[] => sim.state.fallen.flatMap((o) => [o, o.journal]).filter((o) => o.area === area);
 
 /** How far it has come: 0 only marked out, 1 begun, 2 at least half done, 3 finished. */
 export function buildStage(s: Structure): 0 | 1 | 2 | 3 {
@@ -373,7 +388,7 @@ function fill(sim: Sim, s: Structure, until: number): void {
 
 /** The same for all of them, right before the weather changes: how fast they fill depends on it. */
 export function fillCollectors(sim: Sim, until: number): void {
-  for (const s of sim.state.structures) if (s.done && s.kind === 'collector' && s.since! < until) fill(sim, s, until);
+  for (const s of sim.state.structures) if (s.done && !isRuin(s) && s.kind === 'collector' && s.since! < until) fill(sim, s, until);
 }
 
 /** Everything that structures do by themselves. Works from the clock alone, so it comes to the same after time was skipped. */
@@ -383,6 +398,7 @@ export function stepStructures(sim: Sim): void {
     if (!s.done) continue;
     const here = s.area === player.area;
     if (here && !s.solid) settlePiece(sim, s);
+    if (isRuin(s)) continue;
     if (s.kind === 'collector') {
       fill(sim, s, tick);
     } else if (s.kind === 'snare') {

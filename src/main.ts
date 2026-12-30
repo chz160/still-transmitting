@@ -55,6 +55,7 @@ import { closeHomeGuide } from './ui/homeGuide.ts';
 import { blockGestures, Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
+import { journalPage } from './ui/journal.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, titlePage, turnPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { Updates } from './ui/updates.ts';
@@ -664,6 +665,26 @@ class Game {
     this.said = null;
   }
 
+  /** The journal of somebody who came before. The game waits for as long as it is open. */
+  private read(nth: number): void {
+    const of = this.sim.state.fallen.find((o) => o.nth === nth)!;
+    const map = !this.sim.area.cave;
+    this.halt();
+    this.pages.open('journal', journalPage(this.sim, of, map), { up: () => this.resume(), map: () => this.turnToMap(nth) });
+    this.sound.play('tap', { as: ['ui/open'] });
+    this.forgetBack = onBack(() => {
+      this.resume();
+      return this.pages.name !== 'journal';
+    });
+    this.autosave();
+  }
+
+  /** From the journal to where its writer lies, without a step of the game in between. */
+  private turnToMap(nth: number): void {
+    this.resume();
+    this.openMenu('bag', this.menu.root, () => this.menu.open(this.sim, undefined, nth));
+  }
+
   /** Whatever told of the other map or game: the glow of its beacon and in its trees, a trace of its radio, marks for its sounds. */
   private leaveMap(): void {
     this.glow.update(null, 0, 0);
@@ -1148,6 +1169,9 @@ class Game {
           if (flashes.steady) this.shade = 1;
           this.sound.play('open');
           this.autosave();
+          break;
+        case 'read':
+          this.read(e.nth);
           break;
         case 'packBack':
           at('pickup', e.x, e.y);

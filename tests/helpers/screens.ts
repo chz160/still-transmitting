@@ -358,7 +358,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
         const p = state.player;
         if (of === undefined) p.lost = bag;
-        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], home: null, deeds: p.deeds });
+        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], shore: 'coast', region: null, home: null, left: null, dwellers: [], journal: { area: 'tidewell', x, y, read: false }, deeds: p.deeds });
       },
       say: (...words) => words.forEach((w) => g.hud.toast(w)),
       on(...events) {

@@ -26,6 +26,7 @@ import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
+import { openJournal } from './ruins.ts';
 import { goThrough } from './ways.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
@@ -269,6 +270,10 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       // Once for each press.
       p.pressed = { verb: 'looked', id: t.index };
       lookAt(sim, t.index);
+      break;
+    case 'read':
+      p.pressed = { verb: 'looked', id: t.of.nth };
+      openJournal(sim, t.of);
       break;
     case 'enter':
       goThrough(sim, t.place);
