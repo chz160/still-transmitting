@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { SITES } from '../../src/data/island.ts';
 import { RUIN } from '../../src/data/ruins.ts';
 import type { Weather } from '../../src/data/weather.ts';
+import type { Sim } from '../../src/sim/sim.ts';
+import type { Input } from '../../src/sim/types.ts';
 import { compare, countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 /** What is left of those who have died: that it is a ruin at first sight and only from the landing on, what a journal opens, where it leads, and what five ruins cost. */
@@ -290,21 +292,35 @@ test('coming to a ruin is said, and those who live in it are heard and marked at
     return [];
   }, SITE);
   expect(steps.length).toBeGreaterThan(20);
-  // A few steps in each frame: what the sim says goes to the picture and the ears as in play.
+  // They go there on their own feet: the first call comes with the very step that brings them near enough.
+  await page.evaluate((steps) => {
+    const { controls, sim } = window.__game as unknown as { controls: { take(yaw: number): Input }; sim: Sim };
+    const { player: p } = sim.state;
+    Object.assign(p, { ...steps[0]!, prevX: steps[0]!.x, prevY: steps[0]!.y, vx: 0, vy: 0 });
+    let next = 1;
+    const take = controls.take.bind(controls);
+    controls.take = (yaw) => {
+      p.hp = 100;
+      while (next < steps.length - 1 && Math.hypot(steps[next]!.x - p.x, steps[next]!.y - p.y) < 0.6) next++;
+      const { x, y } = { x: steps[next]!.x - p.x, y: steps[next]!.y - p.y };
+      const d = Math.hypot(x, y) || 1;
+      return { ...take(yaw), move: { x: x / d, y: y / d } };
+    };
+  }, steps);
   let heard = false;
   let shown = false;
-  for (const at of steps) {
-    const s = await page.evaluate(({ x, y }) => {
+  const said = page.getByText(/^The ruined camp of/);
+  for (let i = 0; i < 120 && !(shown && (await said.count())); i++) {
+    const s = await page.evaluate(() => {
       const { engine, sim } = window.__game;
       const { player: p, kept } = sim.state;
-      Object.assign(p, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, hp: 100 });
       window.__frames(6);
       return { marks: kept.length ? document.querySelectorAll('.cues i[data-look=sign]').length : 0, shown: kept.some((k) => engine.shows(k.id) && Math.hypot(k.x - p.x, k.y - p.y) < 9) };
-    }, at);
-    if (!shown && !s.shown) heard ||= s.marks > 0;
+    });
     shown ||= s.shown;
+    if (!shown) heard ||= s.marks > 0;
   }
   expect(heard).toBe(true);
   expect(shown).toBe(true);
-  await expect(page.getByText(/^The ruined camp of/)).toHaveCount(1);
+  await expect(said).toHaveCount(1);
 });
