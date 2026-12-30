@@ -139,7 +139,8 @@ test('music and surroundings are quieter in the bag and silent on the pause page
   await playOn(page, 5);
   expect(await level()).toEqual([QUIET.bag, QUIET.bag]);
   await heard(page);
-  await playOn(page, 30 * 10);
+  // Longer than until the next figure, which waits while the bag is open.
+  await playOn(page, (RADIO.soon + 5) * 30);
   const inBag = await heard(page);
   expect(names(inBag, 'play').length).toBeGreaterThan(0);
   expect(names(inBag, 'figure')).toEqual([]);
