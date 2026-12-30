@@ -956,7 +956,7 @@ svg {
   right: calc(var(--sr) + var(--edge));
   bottom: calc(var(--sb) + var(--edge));
   min-width: calc(104px * var(--buttons));
-  min-height: calc(52px * var(--buttons));
+  min-height: max(48px, calc(52px * var(--buttons)));
   padding: 0 18px;
   background: var(--panel);
   font-size: 19px;
