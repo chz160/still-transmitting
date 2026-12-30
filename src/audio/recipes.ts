@@ -209,6 +209,15 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('sine', 1244, 1242, 0.5, 0.1, 0, 0.02, 0.12);
     v.tone('sine', 2489, 2486, 0.25, 0.025, 0, 0.02, 0.1);
   },
+  /**
+   * The beacon in the radio: one clean note, long and then short, always at the same pitch. Everything that warns slides, beats, crackles or goes up and down, so this does none of it.
+   */
+  signal: (v) => {
+    for (const [at, hold] of [[0, 0.75], [1.15, 0.15]] as const) {
+      v.tone('sine', 1047, 1047, 0.22, 0.12, at, 0.05, hold);
+      v.tone('sine', 2093, 2093, 0.2, 0.05, at, 0.05, hold);
+    }
+  },
   /** An animal at its food: a few soft nibbles. */
   forage: (v) => {
     for (const at of [0, 0.13, 0.3, 0.41]) v.noise('bandpass', 1500, 2300, 1.6, 0.06, 0.34, at, 0.012);

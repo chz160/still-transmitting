@@ -297,11 +297,11 @@ export function stoke(sim: Sim, id: number): void {
   if (within(sim, pieceById(sim, id), BUILD.placeReach)) work(sim, id, 'feed');
 }
 
-/** Moves up to n from one place of the bag into a box, or from the box into the bag. What does not fit stays where it was. */
+/** Moves up to n from one place of the bag into a box, or from the box into the bag. What does not fit stays where it was. Nothing goes into the box of a ruin, which thieves pass by: that would be a safer store than one's own. */
 export function transfer(sim: Sim, id: number, from: number, n: number | undefined, way: 'in' | 'out'): void {
   const p = sim.state.player;
   const s = pieceById(sim, id);
-  if (!within(sim, s, BUILD.placeReach) || !s.box) return;
+  if (!within(sim, s, BUILD.placeReach) || !s.box || (way === 'in' && isRuin(s))) return;
   const { box } = s;
   if (way === 'in') pour(p.pack, from, n, (o, k) => add(box, BOX, o.item, k, o.wear));
   else pour(box, from, n, (o, k) => stow(p, o.item, k, o.wear));

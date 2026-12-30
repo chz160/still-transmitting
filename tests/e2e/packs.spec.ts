@@ -155,3 +155,26 @@ test('drinks: the words at a pack and at a box say what there is room for', asyn
   await tile(page, 'bag', 'waterskin').tap();
   await expect(side(page, 'bag').locator('p')).toHaveText('Kept 10 drinks, room for 3');
 });
+
+test('the second half of a double tap moves nothing, but the first tap on another page does, however soon it comes', async ({ page }) => {
+  await beside(page, [['stone', 2], ['rope', 2], ['hide', 1]], [['wood', 30]], null);
+  // All of it in one go, so that it is as fast on every machine.
+  const moved = await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { player: p, packs, structures } = sim.state;
+    const react = (e: object) => (window.__game as unknown as { react(events: object[]): void }).react([e]);
+    const tap = () => document.querySelector<HTMLElement>('[data-side=bag] [data-tile="0"]')!.click();
+    structures.push({ id: 900, kind: 'storage', area: 'tidewell', x: Math.floor(p.x) + 1, y: Math.floor(p.y) + 1, rot: 0, put: {}, done: true, solid: false, hp: 100, box: [] } as never);
+    sim.base.refresh();
+    const names = () => [structures.at(-1)!.box!, packs[0]!.pack].map((stacks) => stacks.map((s) => s.item));
+    react({ type: 'openBox', id: 900 });
+    tap();
+    tap();
+    const first = names();
+    document.querySelector<HTMLElement>('.menu.chest [data-do=close]')!.click();
+    react({ type: 'openPack', id: packs[0]!.id });
+    tap();
+    return [first, names()];
+  });
+  expect(moved).toEqual([[['stone'], ['wood']], [['stone'], ['wood', 'rope']]]);
+});

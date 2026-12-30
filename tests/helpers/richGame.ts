@@ -93,6 +93,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   s.quiet = s.tick + 300;
   s.caves = { tidewell: { rooms: 0b1110, laid: ['machete', 'lantern'] }, rootcellar: { rooms: 0b11, laid: ['steelPick'] } };
   s.known.clues = ['logbook'];
+  s.story = { next: s.tick + 1200, heard: true, noted: 1 };
   // The way into the second cave is open, its store as well, and the rubble in it half cleared. Somebody at a post is about to believe their eyes.
   for (const [map, name] of [['island', 'rootcellar'], ['rootcellar', '0-6']] as const) sim.nodeChange(map, getArea(map).nodes.find((n) => n.name === name)!.tile).cleared = name;
   sim.nodeChange('rootcellar', getArea('rootcellar').nodes.find((n) => n.name === '4-5')!.tile).hp = 2;

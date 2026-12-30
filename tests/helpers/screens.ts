@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
+import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
 import { TAKEN } from '../../src/data/captureScene.ts';
 import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
@@ -116,13 +117,15 @@ const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, 
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
 /** As long as a name can be. */
 const LONGEST = { name: 'Anselm Marchetti' };
+/** The one with the most to read. */
+const LONG_NOTE = CLUE_IDS.reduce((a, b) => (CLUES[b].note.join('').length > CLUES[a].note.join('').length ? b : a));
 const DAY = 480 * TICK_RATE;
 /** Everything that somebody can have done. */
 const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -170,6 +173,9 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
+  { name: 'the first time that the signal is heard', open: (s) => s.on({ type: 'signal', x: 400, y: 20, first: true }), sees: '.cues i[data-look=beacon]' },
+  { name: 'the signal, and what is said about it', open: (s) => s.on({ type: 'signal', x: -300, y: 110, first: true }), sees: '.toast' },
+  { name: 'the signal explained, with what is said about the radio', open: (s) => (s.g.hud.toast(c.RADIO_SAID.scout, true), s.on({ type: 'signal', x: 400, y: 20, first: true })), sees: '.toast.once' },
   { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')), sees: '.wire .trace' },
   { name: 'the radio of two sets, over the name of a place', open: (s) => (s.g.wire.show('answer'), Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.wire .trace' },
   { name: 'the radio of a whole crowd, and words about a piece', open: (s) => (s.g.wire.show('crowd'), s.g.placing.start(s.g.sim, 'shelter')), sees: '.wire .trace' },
@@ -225,13 +231,13 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'hit by the spores', open: (s) => (s.cave('*', 'choir'), s.breath(2), s.play(3)), sees: '.health.struck, .hurt:not([style*="opacity: 0;"])' },
 
   { name: 'something to look at in a cave', open: (s) => s.cave('B'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at, in the longest words', open: (s) => (s.cave('B'), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at', open: (s) => (s.cave('B'), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'something to look at in the Rootcellar', open: (s) => s.cave('A', 'rootcellar'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at in the Rootcellar', open: (s) => (s.cave('A', 'rootcellar'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at in the Rootcellar', open: (s) => (s.cave('A', 'rootcellar'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'something to look at in the Sump', open: (s) => s.cave('E', 'sump'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at in the Sump', open: (s) => (s.cave('E', 'sump'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at in the Sump', open: (s) => (s.cave('E', 'sump'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'something to look at in the Choir', open: (s) => s.cave('C', 'choir'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at in the Choir, in the longest words of all', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at in the Choir', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
   { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
   { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
@@ -284,15 +290,22 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'map, somebody who has died, and their bag', open: (s) => (s.fell({ bag: true, journal: { read: true } }), s.bag('map', '.pin.rest')), sees: '.pin.rest[aria-pressed=true]' },
   { name: 'map, somebody who has died in a cave, straight from the journal', open: (s) => (s.fell({ area: 'rootcellar', x: 20, y: 20, region: null, journal: { read: true } }), s.g.read(1), s.tap('[data-act=map]')), sees: '.pin.rest[aria-pressed=true]' },
   { name: 'map, in a cave', open: (s) => (s.cave(), s.bag('map')) },
+  { name: 'journal, before there is anything in it', open: (s) => s.bag('journal'), sees: '.notes .none' },
+  { name: 'journal, and something new in it', open: (s) => ((s.g.sim.state.known.clues = ['marks', 'storeBook', 'pumpLog']), (s.g.sim.state.story.noted = 1), s.bag('journal')), sees: '.entry i' },
+  { name: 'journal, full, and what lies in somebody else’s bag', open: (s) => ((s.g.sim.state.known.clues = [...c.NOTES]), (s.g.sim.state.story.noted = 15), s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'island', x: 90, y: 90, pack: [{ item: 'filterMask', n: 1 }], weapon: null, quick: null }), s.bag('journal')), sees: '.goal' },
+  { name: 'journal, further down', open: (s) => ((s.g.sim.state.known.clues = [...c.NOTES]), (s.g.sim.state.story.noted = 13), s.bag('journal'), (document.querySelector('.notes')!.scrollTop = 1e4)), sees: '.entry i' },
+  { name: 'something new in the bag, seen from another page of it', open: (s) => (s.bag('bag'), s.tap('.menu [data-do=close]'), s.g.sim.state.known.clues.push('marks'), s.bag('bag')), sees: '.news' },
   { name: 'box, damaged', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 })) },
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
   { name: 'box in a ruin, and nothing to mend it with', open: (s) => (s.pack(), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 })) },
+  { name: 'box in a ruin, which takes nothing', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.box p.why' },
   { name: 'box in a ruin that has just been made whole', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, hp: 99, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')), sees: '.hold.box p.said' },
   { name: 'box, a drink that does not fit', open: (s) => (s.pack(['cleanWater', 3]), s.piece('storage', { box: [{ item: 'herbTea', n: 10 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=box] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box, the waterskin put into it', open: (s) => (s.pack(['waterskin', 1], ['cleanWater', 10]), s.piece('storage', { box: [] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.bag p.why' },
   { name: 'what is left of a pack, on its page', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), undefined, { opened: true, pack: [{ item: 'stone', n: 2 }] }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=box] button.tile')), sees: '.menu.chest.pack .hold.bag p.why' },
   { name: 'the bag of somebody else, on its page, after something was put down', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 23 }, () => ({ item: 'stone', n: 30 })) }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=bag] button.tile')), sees: '.menu.chest.pack .hold.box p.said' },
+  { name: 'a pack that takes no more, on its page', open: (s) => (s.pack(['wood', 9]), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 23 }, () => ({ item: 'stone', n: 30 })) }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=bag] button.tile')), sees: '.menu.chest.pack .hold.box p.why' },
   { name: 'the last thing out of a pack', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number])), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=box] button.tile')), sees: '.menu.chest.pack .hold.box p.said' },
   { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },
 ];
@@ -300,6 +313,8 @@ export const MENU_SCREENS: Screen[] = [
 /** Full-screen pages. */
 export const PAGE_SCREENS: Screen[] = [
   { name: 'title', open: (s) => s.g.showTitle() },
+  { name: 'a note that was found, the longest', open: (s) => s.on({ type: 'looked', clue: c.LONG_NOTE, first: true, x: 0, y: 0 }), sees: '.paper' },
+  { name: 'a note from the journal, on stone', open: (s) => ((s.g.sim.state.known.clues = ['nameRows']), s.bag('journal', '[data-clue=nameRows]')), sees: '.paper.stone' },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },

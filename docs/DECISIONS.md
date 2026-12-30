@@ -650,6 +650,21 @@ Small choices made without asking. Newest last.
 - **"You have what Maren left", not "You have your pack again".** Whoever takes the bag of somebody who died never had it. The button says "Take the bag" then, and on the way out of a cave the game says whose bag is still in there. Only their own is "your pack".
 - **"Fall again, and you will not wake"** in the cell, in place of "and it is over": for the game it is not.
 
+### Clues, the first words and the signal (#32)
+- **The signal comes over the same radio as the talk of the Kept (#125),** not over a second set that nobody has heard of. The two are kept apart by what they are like: the Kept are broken static without a direction, the beacon is one clean note with a mark that points. Only one of them is explained at a time.
+- **The beacon sends a note and no words:** the part that put Vale's voice on it has burnt out. That one fault explains why ships keep coming, why it must not simply be switched off, and what the modulator is for (#34).
+- **There is one beginning, and it is the opening (#134).** This had a page of its own with the first words after "Play". When the opening came, it told the same in pictures, so that page went: nobody should have to tap twice before they play. What the opening does not say outright, "Find Vale", stands in front of
+  the words about the first signal, 30 s into the game, also for those who skipped. It is the sentence that the goal in the journal begins with, too.
+- **A note stops the world at once,** also in a fight. Nobody can read and dodge, and a page that waits for a quiet moment would come up when nobody asked for it.
+- **New means since the journal was last opened,** not since a note was read there: everybody has just read it when they found it. Notes that were found before this version count as new, because they had no words then.
+- **The signal leads to the gear and not only to the cave.** Who has opened a cave but not found what is in it is led back in, and the next survivor to the bag of the last one. That bag had no mark anywhere, and there is nothing else that says where the mask has gone.
+- **It never leads to a clue.** None is needed to finish, and a pointer to each would make a chore of them.
+- **Every 100 s by day, 180 s at night and in caves.** That is two or three times in a day of light: enough to turn round by, and too rare to follow step by step. Whoever wants it now reads the goal.
+- **It is silent for all of a raid night and while one of the Kept is within hearing on the island,** because the only player so far took the warning of a raid for a clue. In caves, where keepers are always near, only one that comes for the player silences it.
+- **The goal says "a place that you have not seen yet"** for a cave that was never seen. The name would be the first that a player hears of it.
+- **The machete is no secret of the Tidewell:** the goal speaks of "something that you will need" until somebody has had it in their hands.
+- **Notes are in the typeface of a book,** everything else in the game's own. It is the one of the phone, so nothing has to be loaded.
+
 ## Ruins, remains and journals (#30)
 
 - **Whoever is alive owns all that stands and is no ruin.** Pieces have no owner and need none: there is only ever one builder at a time. So at a death all of it goes, however many camps there are and however far apart, as one ruin with one journal. A torch post far away goes with it: it is overgrown too, and
@@ -746,6 +761,12 @@ Small choices made without asking. Newest last.
 - **The button at a pack that nothing fits out of is not dim any more,** because it does something now. It stands behind trees and doors that are just as near: whoever has a full bag did not come for the rest.
 - **The page stays when the last thing is taken,** and says so. If it closed by itself, a second tap would land on the controls under it.
 - **"Things" are places in the bag,** as in the count of the page: 30 wood is one thing. Somebody who has no room counts places.
-- **Whether a pack has been opened is kept in the save** (`LostPack.opened`, version 14). Nothing that was there tells it for every pack: `player.lost` is struck out as things are fetched, a pack at a ruin belongs to nobody, and not everybody had something in their hand. In an older game it is taken from what
-  tells it at least sometimes: the thing from the hand is missing, or less is there than a survivor before had left.
+- **Whether a pack has been opened is kept in the save** (`LostPack.opened`, version 15). Nothing that was there tells it for every pack: `player.lost` is struck out as things are fetched, a pack at a ruin belongs to nobody, and not everybody had something in their hand. In an older game it is taken from what
+  tells it at least sometimes: the thing from the hand is missing, or less is there than a survivor before had left. The very pack that was reported does not show it: there the spear is what stayed behind, and what was fetched is struck out. It looks untouched once more, until the next press.
+- **No store is safer than one's own box.** Two would have been. A ruined box is passed by thieves and is not looted again at the next death, and a pack on the ground is not either. So: **a ruined box gives what is in it, but takes nothing** until it is mended, and its page says so. That is the rule of all other pieces of a ruin, which do nothing until they
+  are whole. **A pack takes 14 things,** as many as a bag without a satchel and fewer than a box. If more lie there already, because everybody is brought to the same cell, whoever has a full bag can still put down one thing for each that they take. **At a death, a pack that has been opened is looted like a box:** half of its stacks go. One that nobody
+  has touched is still tied up and stays whole, and so does what the dead one had with them, so whoever comes next finds the last bag as it was. Putting something in counts as opening.
+- **What is needed to finish is never looted, from a pack as little as from a box,** and at least one thing is always left in a pack: the page about the end has just said where a bag lies.
+- **Thieves still go for boxes only.** What lies on the ground is mostly there because somebody had no room for it, and to lose it before they are back would be hard. That is as it has always been for loose things, and a pack holds less than a box.
+- **How much was taken and why the rest stays is said for four seconds,** and not for 1.9 like other messages: it is three things in one.
 - **A pack that comes onto an opened one makes it whole again,** because the upper one is what one sees.

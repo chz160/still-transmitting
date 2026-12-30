@@ -381,7 +381,6 @@
    {
     "area": "#21",
     "id": "number",
-    "opened?": "true",
     "pack": [
      {
       "item": "#13",
@@ -638,6 +637,11 @@
    ]
   },
   "seed": "number",
+  "story": {
+   "heard": "boolean",
+   "next": "number",
+   "noted": "number"
+  },
   "structures": [
    {
     "area": "#21",

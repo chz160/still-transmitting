@@ -1,6 +1,7 @@
 import { RAID } from '../../data/attention.ts';
 import { PLACES, type Barrier, type PlaceId } from '../../data/places.ts';
 import { QUIET_AGAIN, QUIET_OUT } from '../../data/regions.ts';
+import { SIGNAL } from '../../data/signal.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
 import type { Sim } from '../sim.ts';
@@ -9,6 +10,7 @@ import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
 import { layOut, openRooms, postGuards } from './caves.ts';
 import { sendOff } from './keptArrive.ts';
+import { signalIn } from './signal.ts';
 import { loseSight, nearness, putOff } from './raid.ts';
 import { clearFor } from './weather.ts';
 
@@ -33,6 +35,7 @@ export function putDown(sim: Sim, area: AreaId, at: { x: number; y: number }, fa
   prepareAnimals(sim.area);
   openRooms(sim);
   layOut(sim);
+  signalIn(sim, SIGNAL.moved);
 }
 
 /** Nothing for the player's own bag. Else the last of those who are remembered to have left something in it, or null. The game must not call a thing theirs that they have never had. */

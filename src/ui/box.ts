@@ -1,9 +1,10 @@
 import { ITEMS } from '../data/items.ts';
 import { BOX, STRUCTURES } from '../data/structures.ts';
 import { vibrate } from '../platform/screen.ts';
-import { count, drinksIn, excessWithout, keepsOut, mostDrinks, packSize } from '../sim/pack.ts';
+import { count, drinksIn, excessWithout, keepsOut, mostDrinks, PACK_STACKS, packSize } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { repairNeeds } from '../sim/systems/build.ts';
+import { heapRoom } from '../sim/systems/capture.ts';
 import { isRuin, pieceById } from '../sim/systems/structures.ts';
 import type { Loot, LostPack, Stack } from '../sim/types.ts';
 import { amount, sayAmount, setRows } from './bag.ts';
@@ -19,10 +20,10 @@ import { Roll } from './roll.ts';
 
 type Side = 'bag' | 'box';
 const HINTS: Record<Side, string> = { bag: 'Tap to put in the box', box: 'Tap to take out' };
-/** The same at a pack that lies on the ground, which has room for anything. */
+/** The same at the box of a ruin, which takes nothing in. */
+const RUINED: Record<Side, string> = { ...HINTS, bag: 'Repair the box to put things in' };
+/** The same at a pack that lies on the ground. */
 const DOWN: Record<Side, string> = { bag: 'Tap to put down here', box: 'Tap to take' };
-/** The places that there are always at least at a pack, so that it looks as if there were room. */
-const PLACES = 16;
 /** How long, in ms, the place of a stack that has just been moved sleeps. The next stack slides into it, and the second half of a double tap would take that too. */
 const AGAIN = 350;
 
@@ -37,13 +38,12 @@ export class BoxPage {
   private id = 0;
   /** Whether it is a pack. It may be gone, because the last thing has been taken out of it. */
   private atPack = false;
-  private hints = HINTS;
   private sides = Object.fromEntries((['bag', 'box'] as const).map((side) => [side, this.root.querySelector<HTMLElement>(`[data-side=${side}]`)!])) as Record<Side, HTMLElement>;
   private rolls = { bag: new Roll('places'), box: new Roll('places') };
   private mender = this.root.querySelector<HTMLElement>('[data-do=mend]')!;
   /** The stacks that something was just put on, so that it can be found on the other side. */
   private moved = new Set<Stack>();
-  private last = { side: 'bag' as Side, i: -1, at: 0 };
+  private last: { side: Side; i: number; at: number } | null = null;
 
   constructor(private game: GameLink) {
     this.sides.bag.querySelector('i')!.innerHTML = icon('bag');
@@ -63,9 +63,10 @@ export class BoxPage {
     this.sim = sim;
     this.id = id;
     this.moved.clear();
+    // Another box has other things in the same places.
+    this.last = null;
     const heap = this.heap();
     this.atPack = heap !== undefined;
-    this.hints = heap ? DOWN : HINTS;
     this.root.classList.toggle('pack', this.atPack);
     const name = !heap ? STRUCTURES.storage.name : heap.opened ? 'What is left' : nameOfPack(sim, heap);
     this.root.setAttribute('aria-label', name);
@@ -85,12 +86,23 @@ export class BoxPage {
     return this.sim.state.packs.find((k) => k.id === this.id);
   }
 
+  private isRuined(): boolean {
+    const s = this.atPack ? null : pieceById(this.sim, this.id);
+    return s !== null && isRuin(s);
+  }
+
+  private get hints(): Record<Side, string> {
+    return this.atPack ? DOWN : this.isRuined() ? RUINED : HINTS;
+  }
+
   private stacks(side: Side): Stack[] {
     return side === 'bag' ? this.sim.state.player.pack : (this.atPack ? this.heap()?.pack : pieceById(this.sim, this.id)?.box) ?? [];
   }
 
   private room(side: Side): number {
-    return side === 'bag' ? packSize(this.sim.state.player) : this.atPack ? Infinity : BOX;
+    const { player: p } = this.sim.state;
+    const heap = this.heap();
+    return side === 'bag' ? packSize(p) : heap ? heapRoom(p, heap) : this.atPack ? PACK_STACKS : BOX;
   }
 
   private update(): void {
@@ -98,8 +110,7 @@ export class BoxPage {
       const el = this.sides[side];
       const stacks = this.stacks(side);
       const room = this.room(side);
-      // On the ground there is always one more, so that nobody thinks it is full.
-      const size = Number.isFinite(room) ? Math.max(room, stacks.length) : Math.max(PLACES, stacks.length + 1);
+      const size = Math.max(room, stacks.length);
       const tiles = el.querySelector<HTMLElement>('.tiles')!;
       // Four in a row are large enough for a thumb. A bag with a satchel then has too many rows for a small phone.
       tiles.classList.toggle('few', size <= 16);
@@ -108,13 +119,13 @@ export class BoxPage {
       this.rolls[side].mark();
       const full = stacks.length >= room;
       el.classList.toggle('full', full);
-      el.querySelector('header span')!.textContent = full ? 'Full' : Number.isFinite(room) ? `${stacks.length}/${room}` : `${stacks.length}`;
+      el.querySelector('header span')!.textContent = full ? 'Full' : `${stacks.length}/${room}`;
     }
     this.mender.hidden = true;
     if (this.atPack) return;
     const s = pieceById(this.sim, this.id);
     // In one line also on the smallest phone, or everything below would move up as soon as it is mended.
-    this.sides.box.querySelector('h2')!.textContent = s && isRuin(s) ? 'Ruined box' : STRUCTURES.storage.name;
+    this.sides.box.querySelector('h2')!.textContent = this.isRuined() ? 'Ruined box' : STRUCTURES.storage.name;
     const needs = s ? repairNeeds(s) : [];
     const { pack } = this.sim.state.player;
     this.mender.hidden = !needs.length;
@@ -145,10 +156,10 @@ export class BoxPage {
   private move(from: Side, i: number, button: HTMLElement, at: number): void {
     const s = this.stacks(from)[i];
     const { last } = this;
-    if (!s || (last.side === from && last.i === i && at - last.at < AGAIN)) return;
+    if (!s || (last?.side === from && last.i === i && at - last.at < AGAIN)) return;
     const to: Side = from === 'bag' ? 'box' : 'bag';
     // What does not fit without the satchel would lie on the ground behind this page. The player should choose what goes into the box instead.
-    const excess = from === 'bag' && this.stacks('box').length < this.room('box') ? excessWithout(this.sim.state.player, s) : 0;
+    const excess = from === 'bag' && !this.isRuined() && this.stacks('box').length < this.room('box') ? excessWithout(this.sim.state.player, s) : 0;
     if (excess) {
       this.tell('box', this.hints.box);
       this.tell('bag', `${excess} would fall out without it`, 'why');
@@ -162,7 +173,7 @@ export class BoxPage {
     const gone = before - count(this.stacks(from), item);
     this.tell(from, this.hints[from]);
     if (!gone) {
-      this.tell(to, to === 'box' ? (this.atPack ? 'Nothing lies here any more' : 'The box is full') : refusal(keepsOut(this.sim.state.player, item, s.wear) ?? 'bagFull'), 'why');
+      this.tell(to, this.whyNot(to, s), 'why');
       this.refuse(button);
       return;
     }
@@ -183,6 +194,16 @@ export class BoxPage {
     this.sides[to].querySelector('.fresh')?.scrollIntoView({ block: 'nearest' });
   }
 
+  /** Why this has not gone over to that side. */
+  private whyNot(to: Side, s: Stack): string {
+    const why = to === 'bag' && keepsOut(this.sim.state.player, s.item, s.wear);
+    if (why) return refusal(why);
+    if (this.atPack && !this.heap()) return 'Nothing lies here any more';
+    if (to === 'box' && this.isRuined()) return 'Repair it first';
+    if (to === 'box' && this.stacks('box').length >= this.room('box')) return this.atPack ? 'Full. Take something first' : 'The box is full';
+    return 'Too far away';
+  }
+
   /** One material at a time, like the button outside. The sim makes the sound. */
   private mend(): void {
     const s = pieceById(this.sim, this.id);
@@ -195,6 +216,7 @@ export class BoxPage {
       return this.refuse(this.mender);
     }
     this.moved.clear();
+    this.tell('bag', this.hints.bag);
     this.tell('box', repairNeeds(s).length ? 'Repaired a little' : ruined ? 'It is yours now' : 'As good as new', 'said');
     this.update();
   }

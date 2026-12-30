@@ -1,8 +1,9 @@
 import { CAPTURE } from '../../data/caves.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
-import { DT, PICKUP, TARGET, TICK_RATE } from '../../data/tuning.ts';
-import { add, keepsOut, pour, stow, stowAll } from '../pack.ts';
+import { BUILD } from '../../data/structures.ts';
+import { DT, TICK_RATE } from '../../data/tuning.ts';
+import { add, keepsOut, PACK_STACKS, packSize, pour, stow, stowAll } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Input, LostPack, Obstacle, Player, Stack } from '../types.ts';
 import { getArea } from '../world/world.ts';
@@ -154,15 +155,24 @@ export function takeBack(sim: Sim, lost: LostPack): void {
 }
 
 /**
- * Moves something between a heap and the bag, up to n from one place, from the page that shows both. What does not fit stays where it was. A heap lies on the ground, which has no end, so whatever is put
- * down fits. It is quiet and takes no time, like everything on a page.
+ * How many stacks a heap has room for: as many as a bag without a satchel, so it is no better store than a box. More may lie there already, because everybody is brought to the same cell. Whoever has a
+ * full bag can still put one thing down for another then, or there would be no way to get anything out.
+ */
+export const heapRoom = (p: Pick<Player, 'pack'>, lost: LostPack): number => Math.max(PACK_STACKS, lost.pack.length + (p.pack.length >= packSize(p) ? 1 : 0));
+
+/**
+ * Moves something between a heap and the bag, up to n from one place, from the page that shows both. What does not fit stays where it was. It is quiet and takes no time, like everything on a page.
+ * Whoever does that has opened it, also if they only put something in: what lies open is looted when they die (`lootPacks`).
  */
 export function swap(sim: Sim, lost: LostPack, from: number, n: number | undefined, way: 'in' | 'out'): void {
   const p = sim.state.player;
-  if (lost.area !== p.area || Math.hypot(lost.x - p.x, lost.y - p.y) > PICKUP.buttonRadius + TARGET.linger) return;
+  // As far as the hands get at a box, which is farther than the button: whoever presses while walking away has gone on for a step when the page opens.
+  if (lost.area !== p.area || Math.hypot(lost.x - p.x, lost.y - p.y) > BUILD.placeReach) return;
   if (way === 'in') {
-    const down = pour(p.pack, from, n, (o, k) => add(lost.pack, Infinity, o.item, k, o.wear));
-    if (down) putBack(sim, lost, down);
+    const down = pour(p.pack, from, n, (o, k) => add(lost.pack, heapRoom(p, lost), o.item, k, o.wear));
+    if (!down) return;
+    lost.opened = true;
+    putBack(sim, lost, down);
     return;
   }
   const theirs = !('of' in notTheirs(sim, lost));

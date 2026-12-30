@@ -122,7 +122,7 @@ for (const [width, height] of SIZES) {
         await carry(page, []);
         await openBag(page);
         await tab(page, 'bag').tap();
-        await expect(page.locator('.rail button')).toHaveText(['Bag', 'Craft', 'Build', 'Map', 'Close']);
+        await expect(page.locator('.rail button')).toHaveText(['Bag', 'Craft', 'Build', 'Map', 'Journal', 'Close']);
         expect.soft(await look('empty'), how).toEqual([]);
         for (const [i, pack] of PACKS.entries()) {
           await does(page, 'close').tap();
@@ -222,7 +222,7 @@ test('the tabs move to the top only on the smallest phones, and from 740x360 on 
   await start(page, 740, 360, INSETS[1]!);
   await carry(page, PACKS[1]!);
   await openBag(page);
-  for (const [width, height, top] of [[568, 260, true], [568, 320, true], [640, 300, true], [640, 320, true], [667, 331, false], [740, 360, false], [844, 390, false], [915, 412, false]] as const) {
+  for (const [width, height, top] of [[568, 260, true], [568, 320, true], [640, 300, true], [640, 320, true], [667, 331, true], [740, 360, false], [844, 390, false], [915, 412, false]] as const) {
     await page.setViewportSize({ width, height });
     const seen = await page.evaluate(() => {
       const [first, last] = ['[data-tab=bag]', '.close'].map((s) => document.querySelector(`.rail ${s}`)!.getBoundingClientRect());
