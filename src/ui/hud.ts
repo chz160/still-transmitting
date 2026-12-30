@@ -1,10 +1,10 @@
-import { CLUES } from '../data/clues.ts';
 import type { MarkLook } from '../data/cues.ts';
 import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
+import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
@@ -40,7 +40,7 @@ const TAG_GAP = 4;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
 /** The first name, by which one speaks of somebody. */
@@ -405,7 +405,7 @@ export class Hud {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'packBack') this.toast(e.left ? `${refusal(e.why ?? 'bagFull')}. The rest stays here` : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
-      if (e.type === 'looked') this.toast(CLUES[e.clue].about);
+      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
       if (e.type === 'reclaimed') this.toast(`This ${STRUCTURES[e.kind].name.toLowerCase()} is yours now`);
       if (e.type === 'masked') this.toast('Filter mask on');
@@ -444,9 +444,11 @@ export class Hud {
     if (cause in BARRIERS) this.onBarred();
   }
 
-  /** With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. */
-  toast(text: string, radio = false): void {
-    this.say(text, radio ? 'radio' : undefined);
+  /**
+   * With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. `ms` is for something else that is said only once in a game and stays that long.
+   */
+  toast(text: string, radio = false, ms = 0): void {
+    this.say(text, radio ? 'radio' : undefined, ms);
   }
 
   /** What to do now that one of the blind has heard the player. It stays as long as what is said about the radio, and longer than anything else that is there. */
@@ -454,9 +456,10 @@ export class Hud {
     this.say(text, 'ear');
   }
 
-  private say(text: string, sign?: 'radio' | 'ear'): void {
+  private say(text: string, sign?: 'radio' | 'ear', ms = 0): void {
     const el = document.createElement('div');
-    el.className = sign ? `toast ${sign}` : 'toast';
+    el.className = sign ? `toast ${sign}` : ms ? 'toast once' : 'toast';
+    if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
     if (sign) el.insertAdjacentHTML('afterbegin', icon(sign));
     this.toasts.append(el);
@@ -464,6 +467,11 @@ export class Hud {
     this.marks.stale = true;
     // Not after a time of its own: that would run while a slow frame keeps the message from being drawn, and take it away half read or before it was ever seen.
     el.addEventListener('animationend', () => el.remove());
+  }
+
+  /** Whether something other than the talk of the Kept is being explained. Their own lines come far enough apart. */
+  get explains(): boolean {
+    return this.toasts.querySelector('.once') !== null;
   }
 
   /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, and the newest always stays, unless what to do about the blind would have to go for it. */
@@ -477,7 +485,7 @@ export class Hud {
       const all = [...children];
       const old = all.slice(0, -1);
       const spare = (...signs: string[]) => old.find((e) => !signs.some((s) => e.classList.contains(s)));
-      (spare('radio', 'ear') ?? spare('ear') ?? all.at(-1)!).remove();
+      (spare('radio', 'once', 'ear') ?? spare('ear') ?? all.at(-1)!).remove();
     }
   }
 

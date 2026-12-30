@@ -1,4 +1,5 @@
 import type { PlayOptions, SoundName } from '../audio/sound.ts';
+import type { ClueId } from '../data/clues.ts';
 import type { ItemId } from '../data/items.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Command } from '../sim/types.ts';
@@ -9,13 +10,13 @@ import { BuildTab } from './blueprints.ts';
 import { make } from './hud.ts';
 import { icon, type IconName } from './icons.ts';
 import { onTap } from './input.ts';
+import { JournalTab } from './journalTab.ts';
 import { MapTab } from './map.ts';
+import { ASLEEP } from './pages.ts';
 import type { Tool } from './placing.ts';
 
 /** How long a message stands in the line above the list, in ms, before the line says again what it usually does. */
 const SAID = 3000;
-/** How long the page does nothing after the action button has opened it and it can be seen, in ms. It comes up under that thumb, and the second half of a double tap must not cook or burn anything. */
-const ASLEEP = 350;
 
 /** What the menu needs from the game. It reads the sim, and only `send` changes it. */
 export interface GameLink {
@@ -23,6 +24,8 @@ export interface GameLink {
   close(): void;
   /** Closes the menu and puts a tool in the player's hands. */
   place(tool: Tool): void;
+  /** Opens a note over the menu, and comes back to it. */
+  read(id: ClueId): void;
   sound(name: SoundName, options?: PlayOptions): void;
   /** Where the camera stands around the player, so that the map can be turned the same way. */
   yaw(): number;
@@ -40,6 +43,7 @@ export interface Shell {
   unsay(): void;
   close(): void;
   place(tool: Tool): void;
+  read(id: ClueId): void;
   sound(name: SoundName, options?: PlayOptions): void;
   yaw(): number;
 }
@@ -62,6 +66,10 @@ export interface Tab {
   release(): void;
   /** The page has been opened, whichever tab comes into view. Not called when the player turns from one tab to another. */
   begin(): void;
+  /** It comes into view again after a page that lay over it, for one that opens such pages. */
+  back?(): void;
+  /** Whether there is something in it that the player has not seen. Its button has a dot then. */
+  hasNews?(): boolean;
 }
 
 /** The page behind the bag button. The game is paused while it is open. */
@@ -76,7 +84,7 @@ export class Menu implements Shell {
   sim!: Sim;
   private craft = new CraftTab(this);
   private map = new MapTab(this);
-  readonly tabs: Tab[] = [new ItemsTab(this), this.craft, new BuildTab(this), this.map];
+  readonly tabs: Tab[] = [new ItemsTab(this), this.craft, new BuildTab(this), this.map, new JournalTab(this)];
   private tab = this.tabs[0]!;
   /** Where the player left it, while it is only open for cooking. */
   private left: Tab | null = null;
@@ -132,6 +140,7 @@ export class Menu implements Shell {
     this.root.querySelector('.panel')!.replaceChildren(tab.panel);
     this.quiet();
     tab.open();
+    this.tabs.forEach((t, i) => this.buttons[i]!.classList.toggle('news', t.hasNews?.() ?? false));
     this.caption();
   }
 
@@ -143,6 +152,12 @@ export class Menu implements Shell {
     clearTimeout(this.saying);
     this.saying = 0;
     this.line.classList.remove('said', 'not');
+  }
+
+  /** It comes into view again after something that lay over it. */
+  back(): void {
+    this.tab.update();
+    this.tab.back?.();
   }
 
   release(): void {
@@ -183,6 +198,10 @@ export class Menu implements Shell {
 
   place(tool: Tool): void {
     this.game.place(tool);
+  }
+
+  read(id: ClueId): void {
+    this.game.read(id);
   }
 
   sound(name: SoundName, options?: PlayOptions): void {

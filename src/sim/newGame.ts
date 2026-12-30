@@ -1,3 +1,5 @@
+import { SIGNAL } from '../data/signal.ts';
+import { TICK_RATE } from '../data/tuning.ts';
 import { firstPlayer } from './person.ts';
 import { Rng } from './rng.ts';
 import { SAVE_VERSION } from './save.ts';
@@ -45,6 +47,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     structures: [],
     nodes: {},
     caves: {},
+    story: { next: SIGNAL.ashore * TICK_RATE, heard: false, noted: 0 },
     woken: 0,
   };
   const sim = new Sim(state);

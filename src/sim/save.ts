@@ -20,7 +20,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,6 +126,10 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
       const lived = (!untold && s.structures.some((o: OldState) => mine(o) && inCamp(o))) || (!untold && p.deeds.nights > 0 && !s.structures.some((o: OldState) => mine(o) && o.kind === 'shelter') && before.some((o: OldState) => o.kind === 'shelter' && inCamp(o)));
       for (const o of before) if (!lived || !inCamp(o)) o.ruin = f.nth;
     }
+  },
+  // #32. The signal, and the journal. The clues that were found so far had no notes, so all of them are new in it.
+  13: (s) => {
+    s.story = { next: s.tick + 900, heard: false, noted: 0 };
   },
 };
 

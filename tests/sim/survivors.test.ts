@@ -10,8 +10,9 @@ import { TIME } from '../../src/data/light.ts';
 import { NEEDS } from '../../src/data/needs.ts';
 import { PLACES, type CaveId } from '../../src/data/places.ts';
 import { QUIET_OUT } from '../../src/data/regions.ts';
+import { SIGNAL } from '../../src/data/signal.ts';
 import { ASHORE, REMEMBERED } from '../../src/data/survivors.ts';
-import { PLAYER } from '../../src/data/tuning.ts';
+import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { packSize } from '../../src/sim/pack.ts';
 import { firstPlayer } from '../../src/sim/person.ts';
@@ -86,6 +87,8 @@ const WHOSE: Record<keyof GameState, Whose> = {
   // Nobody waits for the next one. Those under the ground go back to their posts.
   kept: 'changed', groups: 'changed', animals: 'changed', gone: 'changed', attention: 'changed', visits: 'changed', quiet: 'changed',
   known: 'changed',
+  // The signal comes again soon after a landing. What has been explained and read stays so.
+  story: 'changed',
 };
 const KNOWN: Record<keyof GameState['known'], Whose> = { seen: 'world', found: 'world', clues: 'world', region: 'person' };
 const PERSON: Record<keyof Player, 'new' | 'given' | 'place'> = {
@@ -116,6 +119,8 @@ describe('the state', () => {
     for (const [k, whose] of Object.entries(WHOSE)) if (whose === 'world') expect(s[k as keyof GameState], k).toEqual(was[k as keyof GameState]);
     for (const [k, whose] of Object.entries(KNOWN)) if (whose === 'world') expect(s.known[k as 'seen'], k).toEqual(was.known[k as 'seen']);
     expect(s.known.region).toBeNull();
+    expect(was.story).toMatchObject({ heard: true, noted: 1 });
+    expect(s.story).toEqual({ heard: true, noted: 1, next: s.tick + SIGNAL.ashore * TICK_RATE });
     expect(s.woken).toBe(0);
     expect(was.structures.length).toBeGreaterThan(40);
     expect(Object.keys(was.caves)).toHaveLength(2);
