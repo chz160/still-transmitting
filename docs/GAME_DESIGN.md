@@ -600,7 +600,7 @@ Each is a note of under 70 words with its signature, written by somebody who was
 | 5 | **Clara Wenning**, a passenger of the *Marigold*, writes down what the root sings. When a storm weakens the beacon for nine minutes, the Kept are quick. Agnes and Clara follow | noteSheets (6 May) |
 | 6 | The cutter *Good Intent*, master **Edmund Thole**, comes to help. Vale waves them off from the rocks, and they take it for joy. Renn has gone to the root to look after the relays, and it grows around him | logbook (17 March) |
 | 7 | In autumn Vale comes with fire to end it. Renn stands in front of the root and holds her until it is out | cutCoat (2 November) |
-| 8 | The Kept take **Peter Lunn** and **Joss Merrick** of the *Linnet* from the beach. Joss gets out of the cell, and is caught again | marks |
+| 8 | The Kept take **Peter Lunn** and **Joss Merrick** of the *Linnet* from the beach. Joss gets out of the cell, hides in the store, scratches what happened into the wall there, and is caught again | marks |
 | 9 | Vale scratches the names of everybody who came into the wall | nameRows (1 January) |
 | 12 | The flotilla follows the beacon and breaks on the rocks, eleven years after the landing. Vale is half Choir by now and says *we* | lastDiary, the player |
 
@@ -616,17 +616,18 @@ Not to be said by anything before the end: that Vale would die with the root (#3
 
 **The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
 
-**The goal** stands above the notes in the journal, in one sentence that is true at that moment. It never names a cave that nobody has seen, nor gear that nobody has held.
+**The goal** stands above the notes in the journal, in one sentence that is true at that moment and can be understood alone. Where the signal keeps quiet because it leads to somewhere close by, it says that they are close. It never names a cave that nobody has seen, nor gear that nobody has held.
 
 **The signal.** The radio in the pack, which crackles with the talk of the Kept (section 6), also picks up the beacon. Its note runs in the root and is clearest where the root is open, and that is at the caves:
 
 - **It leads** to the next cave that can be opened, and to the Choir in the end: from there backwards, whatever still shuts a cave asks for its key gear, and that for the cave it lies in. If the gear has been taken from there and is not in the bag, the signal leads to where it lies, be it a
   box, the floor or the bag of somebody who died. If that is in a cave, it leads to the mouth, and inside to the thing itself. In a cave that has nothing more to give, it leads to the way out; in the Choir, to the end of it.
 - **It is heard** first 30 s after the first survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
-- **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads. It comes when that is over. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
+- **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads (5 m in a cave). It comes when that is over. For somebody who was taken alive it is quiet in that cave until they have their pack back, because the radio is in it;
+  the goal says so. If some of it does not fit into the bag any more, the rest is enough. Whoever gets out without it hears the signal again. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
 - **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
 - **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the first signal is being explained, so that nobody has to read about both at once.
-- **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way.
+- **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way, unless they are close already.
 
 ## 13. Pacing target
 

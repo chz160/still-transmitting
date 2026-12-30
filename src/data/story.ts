@@ -40,14 +40,24 @@ export const ago = (year: number): string => (year >= NOW ? 'not long ago' : `${
 /** Where Vale is. The signal leads there in the end. */
 export const LAST_CAVE: CaveId = 'choir';
 
-/** What the player is to do now, for the journal. Each has to be true whenever it is said, and names only what somebody has seen or held. */
+/**
+ * What the player is to do now, for the journal. Each has to be true whenever it is said, can be understood alone, and names only what somebody has seen or held. Those with `Near` are for
+ * somebody who is so close that the signal keeps quiet (`SIGNAL.near`): a sentence that sends them after it would have them wait for nothing.
+ */
 export const GOALS = {
   /** `{cave}` is one that has been found, `{item}` gear that was in somebody's bag before. */
   cave: 'Find Vale. The signal leads to {cave}.',
+  caveNear: 'Find Vale. You are close to {cave}, so the signal is quiet.',
   unseen: 'Find Vale. The signal leads to a place that you have not seen yet.',
+  unseenNear: 'Find Vale. You are close to a place that you have not seen yet, so the signal is quiet.',
   gear: 'Find Vale. There is something in {cave} that you will need, and the signal leads there.',
+  gearNear: 'Find Vale. There is something in {cave} that you will need, and you are close to it.',
   here: 'Find Vale. There is something in this cave that you will need first.',
-  fetch: 'Find Vale. You need the {item} for that, and the signal leads to where it lies.',
+  fetch: 'Find Vale. You need the {item} to get to her, and the signal leads to where it lies.',
+  fetchNear: 'Find Vale. You need the {item} to get to her, and you are close to it.',
   out: 'Find Vale. The signal leads out of this cave.',
+  outNear: 'Find Vale. You are close to the way out of this cave, so the signal is quiet.',
+  /** Taken alive, and what they carried has been thrown down somewhere outside the cell. "Things" and not "pack", because it is also said if only some of it has stayed there. */
+  captive: 'Find Vale. The signal comes once you have your things back, and they are in this cave.',
   end: 'Find Vale. The signal ends in this cave.',
 } as const;
