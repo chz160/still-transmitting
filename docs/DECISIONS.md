@@ -334,6 +334,9 @@ Small choices made without asking. Newest last.
 - **A game that is loaded waits three seconds at most for the phone to have written it to the disk (#150).** "Back" does nothing meanwhile: the new game may be there already.
   If the phone cannot write the game to the disk, because it is full or the database does not answer, it does not claim to know the copy, so the player is asked once before that is replaced: after a restart the older game
   could be back. localStorage does not count, because a browser that is closed by force may lose the last seconds of it.
+- **The same goes for every copy that a phone makes of its own game (#164).** Rather one question too many than a lost game: a phone whose database does not work is asked once after each start before its copy is replaced.
+  The copy is made all the same, because without one there would be nothing to ask about. Making every save strict was not needed for this and would have cost each of them the wait for the disk.
+- **A game that is further back than its copy never takes its place without asking**, also if the player went back to it on purpose, by loading the one that was put aside.
 - **"Load a backup" is on the title page as well.** On a new phone nobody would look for it in the pause menu of a game they have not started.
 - **A copy that was not renewed for half a year is deleted**, and the page says so. Each backup clears away a few old ones, so there is no schedule to run.
 - **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of

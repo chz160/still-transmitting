@@ -73,7 +73,7 @@ import { Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
 import { journalPage } from './ui/journal.ts';
-import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
+import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
 import { talkPage } from './ui/talk.ts';
@@ -213,6 +213,10 @@ class Game {
   private chosen = false;
   /** The pause page is the one that a start leads to, and no other has been opened from it. */
   private untouched = false;
+  /** A copy has been loaded while it was not known yet which game is on this phone. */
+  private brought = false;
+  /** The one that was found then has been put aside, so nothing is lost if the loaded one takes its place. `told` once the player has seen that. */
+  private spared: 'untold' | 'told' | null = null;
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
   readonly pace = new Pace();
@@ -265,6 +269,10 @@ class Game {
       chosen: () => this.chosen || this.wanted !== null,
       keep: async () => !this.begun || (!this.stepping && (await this.saves.sure(this.sim.state))),
     });
+    this.backup.keep = (state) => {
+      this.autosave();
+      return this.saves.firmly(state);
+    };
     this.backupPages = new BackupPages({
       pages: this.pages,
       backup: this.backup,
@@ -273,10 +281,12 @@ class Game {
       keep: (state) => {
         // Closing the page now must not put the open game over this one.
         this.begun = false;
+        this.brought = true;
         if (this.saves.trouble !== 'newer') this.saves.claim();
-        return this.saves.replace(state);
+        return this.saves.replace(state, () => this.spared !== null);
       },
       load: (state) => {
+        this.brought = true;
         this.offer(state);
         this.begin();
         // Found out before the game was open, when nobody was there to hear it.
@@ -500,15 +510,20 @@ class Game {
 
   /** Looks for a game to go on with, and offers it. */
   private async look(): Promise<void> {
+    this.brought = false;
+    this.spared = null;
     const found = await this.saves.load();
-    if (found.problem === 'newer') return this.showNewer();
     const { state } = found;
+    if (this.brought && state && !found.problem && this.spare(state)) return this.autosave();
+    // Something takes the place of the game that was loaded, which must not go without a word. This only happens if localStorage told of no game, and then none is `silent`.
+    const note = this.brought ? NOT_KEPT : '';
+    if (found.problem === 'newer') return this.showNewer(note);
     // Somebody watches the opening once more meanwhile. A game to go on with matters more, and anything else can wait for the title.
     if (this.scenes.on && !this.begun && !state) return void (this.titleNote = found.problem || found.older ? DAMAGED : '');
     if (!this.begun) this.scenes.drop();
     if (found.problem === 'silent') return this.showSilent(state);
     if (state) {
-      this.offer(state, found.older);
+      this.offer(state, found.older, note || (found.older ? OLDER : ''));
       this.untouched = true;
       return this.updates.look();
     }
@@ -517,23 +532,32 @@ class Game {
     // They have not waited for this.
     if (this.begun) return this.autosave();
     if (this.backupPages.isOpen) return;
-    const note = found.problem || found.older ? DAMAGED : this.saves.trouble === 'blocked' ? NOT_SAVED.blocked[1] : '';
+    const words = found.problem || found.older ? DAMAGED : this.saves.trouble === 'blocked' ? NOT_SAVED.blocked[1] : '';
     // Nor for this. The title says it when they come back.
-    if (this.pages.name === 'settings') return void (this.titleNote = note);
-    if (note || this.pages.name !== 'title' || !this.pages.root.querySelector('button')) this.showTitle(false, note);
+    if (this.pages.name === 'settings') return void (this.titleNote = words);
+    if (words || this.pages.name !== 'title' || !this.pages.root.querySelector('button')) this.showTitle(false, words);
+  }
+
+  /** The game that the player has loaded stays, and the one that was found on the phone after that is put aside, as if it had been open. Not if another one lies there already: nobody has agreed to lose that. */
+  private spare(found: GameState): boolean {
+    if (this.backup.aside() || !this.backup.setAside(found)) return false;
+    this.spared = 'untold';
+    // In play they learn it on the next pause. Until the loaded game is open, the page that opens with it says so.
+    if (this.begun && this.pages.name === 'pause' && !this.pages.hasNote) this.pages.note(this.pauseNote());
+    return true;
   }
 
   /** The game as it was left, standing still, for the player to go on when they are ready. */
-  private offer(state: GameState, older?: Found['older']): void {
+  private offer(state: GameState, older?: Found['older'], note = older ? OLDER : ''): void {
     // Also one that has already begun, if this game was only found after that: its page would open under a picture that stands still.
     this.scenes.drop();
     this.show(new Sim(state));
     this.begun = false;
     // Closing the game on that page neither brings anybody back nor leaves the page out.
-    if (isFinal(this.sim)) return this.defeat(older ? OLDER : '');
+    if (isFinal(this.sim)) return this.defeat(note);
     this.hud.root.hidden = false;
     this.hud.update(this.sim, null, 0);
-    this.openPause(older ? OLDER : '', dayOf(this.sim) + (this.sim.area.cave ? '. You are in a cave' : ''));
+    this.openPause(note, dayOf(this.sim) + (this.sim.area.cave ? '. You are in a cave' : ''));
   }
 
   /** The latest game cannot be read now. Nothing takes its place before the player has agreed to that. */
@@ -549,7 +573,7 @@ class Game {
     });
   }
 
-  private showNewer(): void {
+  private showNewer(note = ''): void {
     this.leave();
     this.pages.open('newer', newerPage(), {
       reload: () => {
@@ -558,6 +582,7 @@ class Game {
       },
       unsaved: this.soon(() => this.embark()),
     });
+    this.pages.note(note);
   }
 
   /** Leaves the game. What is open then decides how it goes on. */
@@ -756,6 +781,7 @@ class Game {
     this.cards.begin(this.card !== null || this.mode === 'scene');
     this.card = null;
     this.steps.begin();
+    if (this.spared && this.pages.name === 'pause') this.spared = 'told';
     this.pages.close();
     this.mode = 'playing';
     this.raidScene.begin();
@@ -778,6 +804,9 @@ class Game {
     this.begun = this.chosen = true;
     if (this.saves.trouble !== 'newer') this.saves.claim();
     this.autosave();
+    const { state } = this.sim;
+    // Another tab may have the later game that this one is behind of.
+    this.backup.goOn(state, () => this.saves.firmly(state).then(() => this.saves.trouble !== 'taken'));
     void askToStay();
   }
 
@@ -991,7 +1020,8 @@ class Game {
   /** What is wrong with keeping the game, the worse first. There is room for one. */
   private pauseNote(): string {
     const { trouble } = this.saves;
-    return trouble && trouble !== 'taken' ? NOT_SAVED[trouble][1] : this.backupPages.note(this.sim.state);
+    if (trouble && trouble !== 'taken') return NOT_SAVED[trouble][1];
+    return this.backupPages.note(this.sim.state) || (this.spared === 'untold' ? PUT_ASIDE : '');
   }
 
   resume(): void {
