@@ -883,3 +883,11 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 **Words wait while the game stands still.** Before, messages about the radio waited only behind the bag and a box, and went by unseen behind a pause, a call or a turned phone. Now whatever stops the game sets `Hud.still`, and what is said only once waits with it, unseen, for as long as that lasts.
 
 **The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.
+
+## Tests on a busy machine (#142)
+
+- **A test of the simulation may work for 120 seconds of processor time** (`tests/helpers/limit.ts`), not 120 seconds on the clock. Vitest's own limit cannot end a test that is at work, only call it too slow afterwards, so on a busy machine it failed tests that were fine.
+  `{ meta: { seconds } }` sets another one. A `timeout` in Vitest's way still counts, by both clocks. Vitest's limit of ten minutes is only for a test that waits for something that never comes.
+- **Whoever tests a wait ends it from the test.** The 15 seconds for a server that never answers, and the patience of the bot with a game that hangs, run out when the test has seen what comes before that.
+- **Pictures that are compared pixel by pixel are drawn at a fixed quality.** The automatic one steps down in between, and two pictures on both sides of a step differ by a shadow.
+- **The browser tests have eleven machines in CI**, seven for the even split and four for heavy files. No part should need much more than half of its 20 minutes, because the same tests can take twice as long in the next run.

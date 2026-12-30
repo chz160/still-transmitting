@@ -48,16 +48,16 @@ jobs:
       - run: npm run ordeal -- --seeds 60 --heirs 24 | tee -a "$GITHUB_STEP_SUMMARY"
   # Software drawing is slow, so the browser tests are split over several machines. Together they run every test, each of them once. The split goes by
   # the number of tests, so files that take many minutes for a few tests are kept out of it (APART) and have a machine each. tests/unit/ci.test.ts
-  # checks that none of them is forgotten.
+  # checks that none of them is forgotten. The same test can take twice as long in the next run, so each part should need about half of its limit.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, contrast, choir-views]
+        part: [1, 2, 3, 4, 5, 6, 7, contrast, choir-views, cave-views, rootcellar-views]
     env:
-      APART: contrast|choir-views
+      APART: contrast|choir-views|cave-views|rootcellar-views
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,7 +67,7 @@ jobs:
       - run: npm run build:preview
       - run: npm run budgets
       - if: ${{ !contains(env.APART, matrix.part) }}
-        run: npm run test:e2e -- --grep-invert "(${APART})\.spec" --shard=${{ matrix.part }}/5
+        run: npm run test:e2e -- --grep-invert "(${APART})\.spec" --shard=${{ matrix.part }}/7
       - if: ${{ contains(env.APART, matrix.part) }}
         run: npm run test:e2e -- "/${{ matrix.part }}\.spec"
       - uses: actions/upload-artifact@v4

@@ -32,6 +32,9 @@ async function dressing(page: Page): Promise<void> {
   await stage(page, 915, 412);
   await page.evaluate(([box, night, first]) => {
     const s = window.__stage;
+    // The automatic choice goes from the medium to the lowest quality while these pictures are drawn, and two that are compared could fall on both sides of a step.
+    s.g.engine.settings.quality = 0;
+    s.g.engine.applyQuality();
     let last = '';
     window.figure = (items, weapon, place, look = first) => {
       if (place !== last) {
@@ -46,7 +49,7 @@ async function dressing(page: Page): Promise<void> {
       (engine as unknown as { become(look: object): void }).become(look);
       p.pack = [...items, ...(weapon ? [weapon] : [])].map((item) => ({ item, n: 1 }));
       p.weapon = weapon;
-      const { domElement: canvas } = (engine as unknown as { renderer: { domElement: HTMLCanvasElement } }).renderer;
+      const { domElement: canvas, info } = (engine as unknown as { renderer: { domElement: HTMLCanvasElement; info: { render: { frame: number } } } }).renderer;
       const c = new OffscreenCanvas(box.w, box.h).getContext('2d', { willReadFrequently: true })!;
       return [0, 1, 2, 3].map((quarter) => {
         p.facing = Math.PI / 4 + 0.35 + (quarter * Math.PI) / 2;
@@ -56,8 +59,12 @@ async function dressing(page: Page): Promise<void> {
         // Nothing breathes: each picture is of the same moment.
         Object.assign((engine as unknown as { player: { pose: { time: number } } }).player.pose, { time: 0 });
         s.draw(true);
+        const { frame } = info.render;
         window.__frames(1, 1);
         s.draw(false);
+        // Otherwise this would count the pixels of an older picture, or of none.
+        if (engine.renderer.getContext().isContextLost()) throw new Error('no picture: the browser has taken the graphics away');
+        if (info.render.frame === frame) throw new Error(`the game has drawn no picture (ready: ${engine.ready}, stocked: ${engine.stocked})`);
         c.drawImage(canvas, (innerWidth - box.w) / 2, innerHeight / 2 - box.h * 0.62, box.w, box.h, 0, 0, box.w, box.h);
         return c.getImageData(0, 0, box.w, box.h).data;
       });
