@@ -2,11 +2,12 @@ import { BOT, SCREEN } from '../data/bot.ts';
 import { TIME } from '../data/light.ts';
 import { NODES, type NodeKind } from '../data/nodes.ts';
 import type { PlaceId } from '../data/places.ts';
+import { BUILD } from '../data/structures.ts';
 import { HARVEST, TICK_RATE } from '../data/tuning.ts';
 import { Paths, type Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
 import { darkness } from '../sim/systems/time.ts';
-import { middleOf } from '../sim/systems/structures.ts';
+import { gapTo, isRuin, middleOf } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { G, isWater, type Area } from '../sim/world/area.ts';
 import { exposed, isBeast, onScreen, piecesNow, visible, type View } from './view.ts';
@@ -42,6 +43,8 @@ export class Memory {
   private last = -Infinity;
   /** What was built, by id: the piece itself while it is in the picture, and after that a copy of how it was last seen. */
   private built = new Map<number, { piece: Readonly<Structure>; inView: boolean }>();
+  /** Boxes in ruins that it has looked into. */
+  private readonly opened = new Set<number>();
   /** Where boars were seen or heard last. `id` is 0 for one that it has only heard. */
   private beasts: (Point & { id: number; at: number })[] = [];
   /** Tiles that it has seen, for whoever asks if it still learns something. */
@@ -112,6 +115,7 @@ export class Memory {
     for (const [id, s] of now) {
       const { x, y } = middleOf(s as Structure);
       if (visible(sim, x, y)) built.set(id, { piece: s, inView: true });
+      if (s.box && isRuin(s) && gapTo(s as Structure, sim.state.player) < BUILD.reach) this.opened.add(id);
       else if (built.get(id)?.inView) built.set(id, { piece: structuredClone(s), inView: false });
     }
     for (const [id, was] of built) {
@@ -123,9 +127,17 @@ export class Memory {
     }
   }
 
-  /** What was built, as far as the bot knows. What happens to a piece out of its sight, it learns when it comes back. */
-  pieces(): Readonly<Structure>[] {
+  /** What stands about, as far as the bot knows, ruins too. What happens to a piece out of its sight, it learns when it comes back. */
+  everything(): Readonly<Structure>[] {
     return [...this.built.values()].map((b) => b.piece);
+  }
+  /** What the one who is there has built, which is all that is of any use. */
+  pieces(): Readonly<Structure>[] {
+    return this.everything().filter((s) => !isRuin(s));
+  }
+  /** Boxes of which it knows what is in them. */
+  boxes(): Readonly<Structure>[] {
+    return this.everything().filter((s) => s.box && (!isRuin(s) || this.opened.has(s.id)));
   }
 
   /** What should be standing now, as far as the bot can tell. Everybody learns that things grow back. */

@@ -43,8 +43,8 @@ const RUINED = 100_000;
 
 /** A look as one number, so that comparing what is shown with the state leaves nothing to clean up. */
 const codeOf = (sim: Sim, s: Structure): number =>
-  // Of a ruin only which way it went, and whether there is anything left in the box: without a lid it is empty.
-  isRuin(s) ? (1 + (s.id % WAYS)) * RUINED + STRUCTURE_IDS.indexOf(s.kind) * 1000 + 60 + (s.box?.length === 0 ? 2 : 0) :
+  // Of a ruin only which way it went, and whether there is anything left in the box: without a lid it is empty. A gate stands open.
+  isRuin(s) ? (1 + (s.id % WAYS)) * RUINED + STRUCTURE_IDS.indexOf(s.kind) * 1000 + 60 + (s.kind === 'gate' || s.box?.length === 0 ? 2 : 0) :
   STRUCTURE_IDS.indexOf(s.kind) * 1000 + levelOf(s) * 100 + buildStage(s) * 20 + damageState(s) * 4 + ((s.kind === 'gate' && s.done && gateOpen(sim, s)) || s.taken ? 2 : 0) + (burning(sim, s) ? 1 : 0);
 
 /** Looks as most of its kind do. A collector does while it is full. */

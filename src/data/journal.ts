@@ -34,7 +34,7 @@ export const TELLS: readonly LineId[] = ['shore', 'camp', 'cell', 'cellOn', 'out
 /** So many sentences are something to tell. */
 export const ENOUGH = 3;
 /** Words in all of a journal, without its last line. With that and what the page says below it, it stays under ninety. */
-export const JOURNAL_WORDS = 58;
+export const JOURNAL_WORDS = 64;
 
 /** Each thing that somebody can have built, in the order in which a camp is told of. */
 export const CALLED: Record<StructureKind, string> = {

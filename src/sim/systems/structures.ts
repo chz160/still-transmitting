@@ -112,7 +112,9 @@ export class StructureMap {
         this.areas.set(s.area, (t = { at: new Map(), solid: new Uint8Array(a.w * a.h) }));
         sim.paths.changed(s.area, true);
       }
-      const { blocks, tall } = STRUCTURES[s.kind];
+      const { tall } = STRUCTURES[s.kind];
+      // The door of a ruin has been hanging open for years.
+      const blocks = isRuin(s) && s.kind === 'gate' ? 'none' : STRUCTURES[s.kind].blocks;
       const bits = !s.solid || blocks === 'none' ? 0 : KEPT_BIT | (blocks === 'all' ? PLAYER_BIT : 0) | (tall ? TALL_BIT : 0);
       for (const tile of tilesOf(a, coveredBy(s))) {
         t.at.set(tile, s);

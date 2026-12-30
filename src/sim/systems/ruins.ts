@@ -142,6 +142,10 @@ export function stepRuins(sim: Sim): void {
     delete k.ruin;
     delete k.post;
   }
+  // As soon as somebody comes near enough, one of them can be heard, and from then on now and then.
+  const comes = (k: Kept) => Math.hypot(k.x - p.x, k.y - p.y) < RUIN.heard && Math.hypot(k.x - p.prevX, k.y - p.prevY) >= RUIN.heard;
+  const speaks = kept.find((k) => k.ruin !== undefined && k.area === p.area && k.mode === 'guard' && !k.bold && comes(k));
+  if (speaks) sim.emit({ type: 'keptSignal', id: speaks.id, x: speaks.x, y: speaks.y, about: 'scout' });
   if (tick % (TICK_RATE / 5)) return;
   for (const f of here(sim)) {
     if (tick % TICK_RATE === 0) settleIn(sim, f);

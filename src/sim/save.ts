@@ -118,7 +118,7 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
       Object.assign(f, { shore: null, region: null, left: null, dwellers: [], journal: { area: f.area, x: f.x, y: f.y, read: false } });
       const { home } = f;
       f.home = null;
-      const inCamp = (o: OldState) => home && o.area === home.area && Math.hypot(middle(o)[0] - home.x, middle(o)[1] - home.y) < home.r + 2;
+      const inCamp = (o: OldState) => home && o.area === home.area && Math.hypot(middle(o)[0] - home.x, middle(o)[1] - home.y) < home.r + 4;
       // Somebody who fell with nothing on them has no bag to tell by. Their camp is known, and whether anybody has done anything since.
       const untold = !f.bags.length && f.nth === p.nth - 1 && !p.deeds.built && !p.deeds.nights;
       const before = s.structures.filter((o: OldState) => o.ruin === undefined && (untold ? inCamp(o) : f.bags.some((b: OldState) => b.pack > o.id)));

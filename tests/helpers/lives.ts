@@ -3,6 +3,7 @@ import { TIME } from '../../src/data/light.ts';
 import { NODES } from '../../src/data/nodes.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Point } from '../../src/sim/path.ts';
+import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { dayNumber, dayTime, phase } from '../../src/sim/systems/time.ts';
 import type { Stage } from '../../src/data/attention.ts';
@@ -38,7 +39,7 @@ export interface Life {
  * Lives for some days in a base on the island, and only sends `Input`: walks to trees, holds the button, fights. They cannot die and never tire,
  * because this is about what they do and not about whether they are good at it. A blow of the raiders is felt by the base.
  */
-export function live(seed: number, habits: Habits, days = 6): Life {
+export function live(seed: number, habits: Habits, days = 6, each: (sim: Sim) => void = () => {}): Life {
   const sim = newGame({ seed, area: 'island' });
   const site = SITES[seed % SITES.length]!;
   settle(sim, site);
@@ -114,6 +115,7 @@ export function live(seed: number, habits: Habits, days = 6): Life {
     let lit = 0;
     for (const s of sim.state.structures) if (s.kind === 'campfire') s.burns = night && lit++ < habits.fires ? sim.state.tick + 60 : 0;
     sim.step({ ...idleInput(), ...choose() });
+    each(sim);
     if (sim.events.some((e) => e.type === 'raid')) out.raids.push(dayNumber(sim));
     const a = sim.state.attention;
     if (a.turned === turned) continue;

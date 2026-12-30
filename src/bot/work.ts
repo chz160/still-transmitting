@@ -179,7 +179,7 @@ function fromBox(m: Mind, item: ItemId, n: number): Act | null {
   // No more than it means to carry. What is above that goes back into the box, and it would take it out again, for ever.
   n = Math.min(n, (CARRY[item] ?? Infinity) - m.have(item));
   if (n <= 0) return null;
-  const box = m.memory.pieces().find((s) => s.box?.some((o) => o.item === item) && !m.memory.avoided(`box ${s.id}`));
+  const box = m.memory.boxes().find((s) => s.box!.some((o) => o.item === item) && !m.memory.avoided(`box ${s.id}`));
   if (!box || !fits(m.view.me, item)) return null;
   const at = middle(box);
   if (Math.hypot(at.x - m.view.me.x, at.y - m.view.me.y) > 40) return null;

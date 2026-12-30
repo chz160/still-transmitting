@@ -209,7 +209,10 @@ function reclaim(sim: Sim, s: Structure): void {
   const { box } = s;
   begin(sim, s);
   if (box) s.box = box;
+  // A gate has let everybody through until now, and somebody may be standing in it.
+  if (s.kind === 'gate') s.solid = false;
   sim.base.refresh();
+  settlePiece(sim, s);
   sim.emit({ type: 'reclaimed', id: s.id, kind: s.kind, ...middleOf(s) });
 }
 
