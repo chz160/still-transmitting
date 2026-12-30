@@ -15,9 +15,10 @@ export const WARDEN = {
   wakes: 3.6,
   /** How long he takes for that, the first time and any other, and to tear himself loose, and for the lights to fail. Nothing hurts him then, and he hurts nobody. */
   rises: { first: 2.4, again: 1.6, loose: 2.4, dark: 2.8 },
-  /** What is left of a blow that hits where the root has grown over him, and of one while he is open. */
+  /** What is left of a blow that hits where the root has grown over him. */
   hide: 0.2,
-  open: 0.85,
+  /** While he is open every blow does so much, and a part of its own damage on top. A good blade helps, but whoever has only an axe is not stuck here. */
+  open: { least: 9, part: 0.4 },
   /** How far the root lets him go from where he stood, as long as he hangs on it. */
   tether: 3,
   /** With nobody in the room for this long he goes back there. */
@@ -52,12 +53,12 @@ export const WARDEN = {
 
 /** `windup` is never below 0.45. `aims` is how long of that he still turns after them. `reach` goes to the edge of what is marked on the ground. `recover` is how long he is open after one that missed. */
 export const BLOWS = {
-  swing: { windup: 0.85, aims: 0.4, reach: 3.2, arc: 2.7, recover: 1.35, damage: 1 },
+  swing: { windup: 0.85, aims: 0.4, reach: 3.2, arc: 2.7, recover: 1.5, damage: 1 },
   slam: { windup: 1.2, aims: 0, reach: 4, arc: Math.PI * 2, recover: 1.9, damage: 1 },
   /** For whoever keeps away while he cannot. The ground opens under them, so they have to walk on. */
   burst: { windup: 1, aims: 0.3, reach: 1.35, arc: Math.PI * 2, recover: 1, damage: 0.7 },
   /** `reach` is half of how wide the way is that he takes, `most` how far it goes. */
-  rush: { windup: 1, aims: 0.6, reach: 1.1, arc: 0, recover: 1.35, damage: 1, speed: 9.5, most: 15 },
+  rush: { windup: 1, aims: 0.35, reach: 1.1, arc: 0, recover: 1.35, damage: 1, speed: 9.5, most: 15 },
 } as const satisfies Record<Blow, { windup: number; aims: number; reach: number; arc: number; recover: number; damage: number; speed?: number; most?: number }>;
 
 /** The four carrier relays of the room. */

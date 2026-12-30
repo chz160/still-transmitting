@@ -175,6 +175,8 @@ export const BOT = {
   patches: 55,
   keepsOff: [2.8, 3.8] as const,
   bowFrom: 5,
+  /** For so many seconds after it has got out of the room by mistake it goes straight in again. */
+  returns: 20,
   bowCloses: 4,
   breath: 26,
 

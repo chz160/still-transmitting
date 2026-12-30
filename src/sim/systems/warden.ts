@@ -371,7 +371,7 @@ export function hurtWarden(sim: Sim, k: Kept, damage: number, dx: number, dy: nu
   if (k.mode === 'down') return;
   const inside = inChamber(sim);
   const open = isOpenWarden(sim, k) && inside;
-  const dealt = k.mode === 'rooted' || k.mode === 'wake' || !inside ? 0 : damage * (open ? WARDEN.open : WARDEN.hide);
+  const dealt = k.mode === 'rooted' || k.mode === 'wake' || !inside ? 0 : open ? WARDEN.open.least + damage * WARDEN.open.part : damage * WARDEN.hide;
   const end = HP * WARDEN.from[finale.stage as 1 | 2 | 3]!;
   if (k.mode === 'rooted' && inside) wake(sim, k);
   // No phase is ever passed over, however hard the last blow was.

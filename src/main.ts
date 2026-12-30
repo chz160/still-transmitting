@@ -104,9 +104,9 @@ const READY = { first: 80, page: 6, play: 0 };
 /** The voices of animals, as a pitch. */
 const PITCH: Record<AnimalKind, number> = { crab: 1.8, hare: 1.4, deer: 1, boar: 0.6 };
 
-/** What work at a structure sounds like. */
-/** What his four blows sound like as they are raised (`cues.ts`). */
+/** What the four blows of the Warden sound like as they are raised (`cues.ts`). */
 const BLOW_SOUNDS: Record<Blow, SoundName> = { swing: 'bough', slam: 'hoist', burst: 'well', rush: 'stamp' };
+/** What work at a structure sounds like. */
 const WORK_SOUNDS: Record<WorkVerb, SoundName> = { build: 'chop', repair: 'chop', feed: 'rustle', hang: 'rustle', take: 'open', store: 'open', sleep: 'rustle' };
 
 /** Seconds between two saves, in play or with the bag or a box open. */

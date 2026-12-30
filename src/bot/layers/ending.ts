@@ -15,17 +15,31 @@ export class Ending implements Layer {
   /** For each mark: at which tick it is noticed. Infinity for one that goes unnoticed. */
   private notices = new Map<number, number>();
 
+  /** Where it last fought him, on which map and when. */
+  private fought: { at: Point; map: unknown; tick: number } | null = null;
+
   think(m: Mind): Act | null {
     const { view: v } = m;
     const c = v.chamber;
-    if (!c) return null;
+    if (!c) return this.goBack(m);
     const { warden } = c;
     m.won = warden.beaten;
-    if (warden.up) return this.fight(m, c);
+    if (warden.up) {
+      this.fought = { at: { x: warden.x, y: warden.y }, map: m.memory, tick: v.tick };
+      return this.fight(m, c);
+    }
     if (c.unheard) return this.talk(m, c);
     if (warden.beaten || !this.isFit(m)) return null;
     const move = m.legs.toward('warden', warden, 2);
     return move && { why: 'goes to the root', move };
+  }
+
+  /** Rolled out through the door. If it is still fit it goes in again. */
+  private goBack(m: Mind): Act | null {
+    const f = this.fought;
+    if (!f || f.map !== m.memory || m.view.tick - f.tick > BOT.returns * TICK_RATE || !this.isFit(m)) return null;
+    const move = m.legs.toward('warden', f.at, 2);
+    return move && { why: 'goes back to him', move };
   }
 
   /** With something to hit him with, well and not hungry. Otherwise it comes back another time. */
