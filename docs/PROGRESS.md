@@ -106,6 +106,9 @@ And ten days on seeds 31 to 40:
 The reason is that it hardly gets to wear anything. It does not hunt, so in ten days no careful or wakeful one had the hides for even a waterskin; 4 of the 10 careless ones, who fight more animals, sewed one.
 Given 14 hides at the start, six careful ones (seeds 31 to 36) sewed the waterskin and the vest, five also the satchel and the coat. All lived, and they lost 51 health to blows in ten days, where the same six lost 111 without the hides. **Vest and coat together are strong for whoever hunts**; whether too strong is for the balance (#40).
 
+**Three drinks (#128) did no harm to the bot**, measured on the same seeds just before: over three days all 20 of each style did everything, before and after. Over ten days 9, 10 and 9 of 10 lived, before 10, 10 and 8; the careful one that did not was beaten by the Hollow in a cave and not thirsty. The careless one lost 177 health to blows
+instead of 141, most of that to boars, which ten games are too few to judge. The careful and the wakeful one never had a waterskin, so they lived on three drinks.
+
 The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
 The careless one stays out of caves. All that the careful one loses to blows in the first table it loses in there: one blow each in 3 of the 20 games. In one game (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
 Before #24 (raids and weather as now) the careful and the wakeful one lost 0 and 1 health to blows in three days, and 4 and 3 in ten. With the machete they put down more of the Kept than before (2.9 and 6.0 in ten days instead of 1.2 and 1.4)

@@ -75,7 +75,10 @@ export class ItemsTab implements Tab {
     const p = this.shell.sim.state.player;
     const size = packSize(p);
     const drinks = drinksIn(p.pack);
-    return `${p.pack.length >= size ? `Full: ${size}` : p.pack.length} of ${size} places${drinks ? `. Drinks ${drinks}/${mostDrinks(p)}` : ' used'}`;
+    const full = p.pack.length >= size;
+    // Both together have to fit into one line on the smallest phone.
+    if (drinks) return `${full ? 'Full:' : `${p.pack.length} of`} ${size} places. Drinks ${drinks}/${mostDrinks(p)}`;
+    return `${full ? `Full: ${size}` : p.pack.length} of ${size} places used`;
   }
 
   /** With nothing chosen. What was chosen last time is hardly what the player comes for, and a tap on it would only let go of it. */
