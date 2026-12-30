@@ -62,6 +62,7 @@ import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { Updates } from './ui/updates.ts';
+import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
 import { Placing, type Tool } from './ui/placing.ts';
@@ -140,6 +141,8 @@ class Game {
   private score = new Score();
   private wire = new Wire();
   private radio = new RadioWords();
+  /** How far the blind hear the player. */
+  readonly loudness = new Loudness();
   private players = {
     note: (...n: Parameters<Sound['note']>) => this.sound.note(...n),
     // Seen and heard in the same moment.
@@ -249,6 +252,7 @@ class Game {
     this.pages.onPress = () => this.sound.play('tap');
     this.engine.setSim(this.sim);
     this.engine.rehearse(WAKING);
+    this.engine.loud = this.loudness;
     // The world stands still without a picture, and only a tap starts it again, so the player can look around first.
     this.engine.onLost = () => {
       this.forget();
@@ -822,6 +826,7 @@ class Game {
     this.glow.update(null, 0, 0);
     this.gathering.update(null, 0, 0);
     this.wire.clear();
+    this.loudness.clear();
     this.hud.marks.clear();
   }
 
@@ -859,6 +864,8 @@ class Game {
         this.stepping = true;
         this.sim.step(this.controls.take(this.engine.cameraYaw));
         this.stepping = false;
+        const heard = this.loudness.step(this.sim);
+        if (heard) this.hud.heard(heard);
         this.placing.onEvents(this.sim.events);
         this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
@@ -881,6 +888,7 @@ class Game {
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim, undefined, this.bank) : null;
     this.bank = target?.verb === 'fill' ? target.tile : -1;
     this.outline();
+    if (this.mode === 'playing') this.loudness.update(dt);
     const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     // Nor behind the title until the game is ready, which it is sooner that way. And no page waits while everything for a picture is made in one go.
@@ -894,6 +902,7 @@ class Game {
     if (this.mode === 'playing' && !between) {
       this.showFoe(dt);
       this.showTag(target);
+      if (this.controls.hush(this.loudness.on)) this.hud.marks.stale = true;
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt);
       this.warn(dt);

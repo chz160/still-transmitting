@@ -30,6 +30,7 @@ import { DecoysView } from './decoys.ts';
 import { outfitFor } from './models/people.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
+import { EarshotView } from './earshot.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
 import { cavernModels, CavernsView, swollen } from './caverns.ts';
@@ -168,6 +169,9 @@ export class Engine {
   private actors = new Group();
   private marker = new TargetMarker();
   private ghost = new GhostView();
+  private earshot = new EarshotView();
+  /** How far the player is heard, in metres, and how much of the ring that shows it is there. */
+  loud = { radius: 0, share: 0 };
   /** What is about to be placed, or the piece with this id that is about to be taken down. */
   outline: { look: GhostLook; id?: number; like?: number } | null = null;
   private sun = new DirectionalLight(0xffffff, 2);
@@ -205,7 +209,7 @@ export class Engine {
   constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
     );
     this.lend(this.scene);
     this.actors.add(this.player.group);
@@ -785,6 +789,7 @@ export class Engine {
     this.smoke(sim, dt);
     this.particles.update(dt);
     this.placeMarker(target, dt);
+    this.earshot.show(at, this.loud, (this.camera.top - this.camera.bottom) / window.innerHeight);
     const o = this.outline;
     const model = o?.id ?? o?.like;
     const there = model === undefined ? null : this.structures.modelOf(model);

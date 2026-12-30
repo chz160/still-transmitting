@@ -12,6 +12,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
+import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
 
 /**
@@ -38,6 +39,7 @@ type Game = TestWindow['__game'] & {
   dark: HTMLElement;
   engine: { lost: boolean };
   clock: { advance(s: number): number };
+  loudness: Loudness;
   controls: { hint(): void; take(yaw: number): Input };
   placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
@@ -108,7 +110,7 @@ const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, 
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
 /** As long as a name can be. */
 const LONGEST = { name: 'Anselm Marchetti' };
-const consts = { RADIO_SAID, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -216,6 +218,10 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
   { name: 'the modulator is found', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('N', 'sump'), s.play(3)), sees: '.toast' },
   { name: 'somebody in a black room is heard', open: (s) => (s.cave(), s.foe('charge', { type: 'hollow', area: 'tidewell', x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 }), s.on({ type: 'keptCharge', id: 77, x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 })), sees: '.cues i' },
+  { name: 'one of the blind is near: up to where the stick is quiet', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.play(2)), sees: '.stick.hush.hint b' },
+  { name: 'one of the blind is near, joystick out', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.g.hud.stick.setAttribute('class', 'stick on'), s.play(2)), sees: '.stick.hush.on b' },
+  { name: 'one of the blind has heard the player', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.play(2), s.hush(), s.g.hud.heard(c.HEARD_YOU)), sees: '.toast.ear' },
+  { name: 'one of the blind has heard the player, among other messages', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.needs(20), s.play(2), s.hush(), s.g.hud.heard(c.HEARD_YOU), s.say('+12 Driftwood', 'Your bag is full')), sees: '.toast.ear' },
   { name: 'placing under the ground', open: (s) => (s.cave(), s.g.placing.start(s.g.sim, 'campfire')), sees: '.tag.bad' },
 ];
 
@@ -284,6 +290,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a new day', open: (s) => s.on({ type: 'woke', by: 'need', need: 'warmth', x: 0, y: 0, night: { fires: 2, meat: 3, hares: 2, water: 1 } }) },
   { name: 'in the cell', open: (s) => s.g.wakeInCell('hunger') },
   { name: 'in the cell, after the spores', open: (s) => s.g.wakeInCell('spores') },
+  { name: 'in the cell, not saved', open: (s) => ((s.g.saves.trouble = 'blocked'), s.g.wakeInCell('warmth')), sees: '.note' },
   { name: 'defeat', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'boar', defeated: true, captured: true, pack: [] }), s.g.defeat()) },
   { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
@@ -416,6 +423,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         for (let i = 0; i < ticks; i++) {
           g.sim.step({ move: { x: 0, y: 0 }, action, dodge: false, quick: false, commands: [] });
           const events = [...g.sim.events];
+          g.loudness.step(g.sim);
           g.engine.onEvents(events);
           s.on(...events);
         }
