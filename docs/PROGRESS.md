@@ -314,7 +314,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - On the home screen (Android: "Install" or "Add to Home screen" in the browser's menu; iPhone: Share, then "Add to Home Screen"): does it start sideways and in full screen, is the icon
   clear and not cut off, and is there sound after the first tap, also after a call or another app?
 - In flight mode: does the game start from the home screen and from the browser, and is the saved game there?
-- On an iPhone, if one is at hand: do the words of the card on the title page, and of "Play in full screen" in the settings, match what Safari and Chrome show? Did you find the entry? Does everything fit between Safari's bars? Does a game begun in
+- On an iPhone, if one is at hand: do the words of the card on the title page, and of "Play in full screen" in the settings, match what Safari and Chrome show? Did you find the entry? With a game open, do its steps lead to that game in the new icon if you follow them line by line? Does everything fit between Safari's bars? Does a game begun in
   Safari really not come along to the home screen?
 - Backup: did you find it, and is it clear what the code is for? Can you copy it, and also mark it with a long press? Type it in on another phone or in another browser: does the
   keyboard leave the field and the buttons free, and does the long press for "Paste" work?

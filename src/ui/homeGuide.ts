@@ -28,12 +28,16 @@ export const homeGuide = (): string =>
     </aside>`
     : '';
 
-/** The same in the settings, where it can always be found again. Whoever has a `game` already is told how to take it along, because the icon may open with a storage of its own. */
+/**
+ * The same in the settings, where it can always be found again. Whoever has a `game` already is told how to take it along, because the icon may open with a storage of its own. That comes first: the way to the
+ * home screen leads out of the game, and whoever follows it line by line would not read what stands below. The words name the buttons of the backup page, whether or not the backup is on.
+ */
 export const homeSteps = (game: boolean): string => `
   <div class="steps">
     <h3>Play in full screen</h3>
+    ${game ? '<p>Your game may not come along, so take its code first. Open Backup, tap “Turn on” if it is there, then “Copy”.</p><button class="go quiet" data-act="backup">Open Backup</button>' : ''}
     ${HOW}
-    ${game ? '<p>Your game may not come along. Make a backup first and copy its code. Then open the new icon and tap “Load a backup”.</p><button class="go quiet" data-act="backup">Open Backup</button>' : `<p>${FIRST}</p>`}
+    <p>${game ? 'Open the icon. Tap “Load a backup”.' : FIRST}</p>
   </div>`;
 
 /** Takes the card away for good. */

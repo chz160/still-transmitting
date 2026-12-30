@@ -1,6 +1,7 @@
 import { expect as strict, test, type Page } from '@playwright/test';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { audit } from '../helpers/audit.ts';
+import { backupServer } from '../helpers/backupServer.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow;
@@ -84,10 +85,9 @@ test('tells whoever has a game how to take it along, and leaves it as it was', a
 
   await toPicture(page);
   await entry(page).tap();
-  await expect(steps(page).locator('p').first()).toHaveText(how!);
-  await expect(steps(page)).toContainText('Your game may not come along');
-  await expect(steps(page)).toContainText('Make a backup first and copy its code');
-  await expect(steps(page)).toContainText('“Load a backup”');
+  // Adding the icon leads away from here, so what has to be done before stands above it, and what comes after below.
+  const lines = await steps(page).locator('p, button').allTextContents();
+  expect(lines).toEqual([expect.stringMatching(/^Your game may not come along.*“Turn on”.*“Copy”/), 'Open Backup', how, expect.stringContaining('Open the icon. Tap “Load a backup”.')]);
   await button(page, 'Open Backup').tap();
   await expect(page.getByRole('heading', { name: 'Backup', exact: true })).toBeVisible();
   await expect(button(page, 'Turn on')).toBeVisible();
@@ -99,6 +99,29 @@ test('tells whoever has a game how to take it along, and leaves it as it was', a
   expect(await game()).toBe(before);
   await button(page, 'Resume').tap();
   await expect.poll(() => page.evaluate(() => window.__game.mode)).toBe('playing');
+});
+
+test('its words lead to the code, whether the backup is still off or already on', async ({ page }) => {
+  const server = backupServer();
+  await page.route('**/api/backup', async (route) => {
+    const q = route.request();
+    const r = await server.call({ method: q.method(), headers: await q.allHeaders(), body: q.postDataBuffer() as Uint8Array<ArrayBuffer> | null });
+    await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
+  });
+  await open(page, NO_FULLSCREEN);
+  await playAndPause(page);
+  await toPicture(page);
+  await entry(page).tap();
+  await button(page, 'Open Backup').tap();
+  await expect(button(page, 'Copy')).toHaveCount(0);
+  await button(page, 'Turn on').tap();
+  await expect(button(page, 'Copy')).toBeVisible();
+  const code = await page.locator('.code').textContent();
+  await button(page, 'Back').tap();
+  await button(page, 'Open Backup').tap();
+  await expect(button(page, 'Turn on')).toHaveCount(0);
+  await expect(button(page, 'Copy')).toBeVisible();
+  await expect(page.locator('.code')).toHaveText(code!);
 });
 
 test('an upright phone is asked to turn, and then shows it as before', async ({ page }) => {
