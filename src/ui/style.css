@@ -111,14 +111,16 @@ svg {
 }
 /* Resting place, until a thumb lands somewhere. */
 .stick.hint {
-  left: calc(var(--sl) + 116px);
+  --out: 116px;
+  left: calc(var(--sl) + var(--out));
   top: calc(100% - var(--sb) - 136px);
   opacity: 0.45;
 }
-/* Clear of the bars above it. */
+/* Clear of the bars above it, and of what is said in the middle below. */
 @media (max-height: 330px) {
   .stick.hint {
-    top: calc(100% - var(--sb) - 102px);
+    --out: 92px;
+    top: calc(100% - var(--sb) - 70px);
   }
 }
 .stick i {
@@ -135,6 +137,29 @@ svg {
 .stick.run i {
   background: var(--signal);
   border: 3px solid #fff;
+}
+/* While one of the blind is near: as long as the knob stays inside the broken line, the steps are quiet. */
+.stick b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  border: 2px dashed #e6fbff;
+  background: #0a14168c;
+  display: none;
+}
+.stick.hush {
+  background: none;
+  border-color: #ffffff38;
+}
+.stick.hush b {
+  display: block;
+}
+.stick.hush i {
+  z-index: 1;
+}
+.stick.hush.hint {
+  opacity: 0.8;
 }
 .pad {
   position: absolute;
@@ -460,7 +485,7 @@ svg {
   right: 0;
 }
 .lefty .stick.hint {
-  left: calc(100% - var(--sr) - 116px);
+  left: calc(100% - var(--sr) - var(--out));
 }
 .lefty .pad {
   right: auto;
@@ -791,21 +816,21 @@ svg {
     line-height: 18px;
   }
 }
-/* What the radio is about: longer than what everybody can see for themselves, and with the sign and the colour of its trace. */
-.toast.radio {
+/* What the radio is about: longer than what everybody can see for themselves, and with the sign and the colour of its trace. What to do about the blind stays as long. */
+.toast:is(.radio, .ear) {
   display: flex;
   align-items: center;
   gap: 7px;
   animation-duration: 4.6s;
 }
-.toast.radio svg {
+.toast:is(.radio, .ear) svg {
   flex: none;
   width: 20px;
   height: 20px;
   color: #a9f0d6;
 }
 /* It is said only once in a game, so it waits until the bag or the box that hides it is closed. */
-.hud:has(+ .layer > .menu) .toast.radio {
+.hud:has(+ .layer > .menu) .toast:is(.radio, .ear) {
   animation-play-state: paused;
 }
 /* With reduced motion: the same time to read, without the slide. */
@@ -2027,6 +2052,26 @@ button.tile {
 .page .dim {
   color: var(--dim);
 }
+/* What decides whether they get out comes first and is larger than the story below it. Closer together than other pages, or it would not fit on a low phone. */
+.captured {
+  gap: 10px;
+}
+.captured ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.captured p {
+  line-height: 1.3;
+  text-wrap: balance;
+}
+/* Why the game is not saved takes the place of the story. They do not fit together on a small phone. */
+.captured:has(.note) .story {
+  display: none;
+}
 /* The settings, in the corner where the button for a pause is in play. */
 .gear {
   position: absolute;
@@ -2645,6 +2690,17 @@ button.tile {
   }
   .page p {
     line-height: 1.3;
+  }
+  .captured {
+    gap: 4px;
+  }
+  .captured ul {
+    font-size: 18px;
+    line-height: 1.2;
+  }
+  .captured p {
+    max-width: 62ch;
+    line-height: 1.2;
   }
   .page .note {
     padding: 4px 14px;

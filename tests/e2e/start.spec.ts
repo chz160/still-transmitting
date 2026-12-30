@@ -1046,6 +1046,11 @@ function everything(page: Page, quality: number) {
       sim.masked = true;
       rest(spawn.x, spawn.y, null, 50);
       sim.masked = false;
+      // One of the blind is near, so how far the player is heard lies on the ground.
+      const { loud } = engine;
+      engine.loud = { radius: 4, share: 1 };
+      draw();
+      engine.loud = loud;
       for (const l of [...cave!.lamps, ...cave!.decor, ...cave!.clues]) rest(l.x, l.y + 1);
       const kinds = [...new Set(grown.map((n) => n.kind))];
       for (const kind of kinds) {

@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { Loudness } from '../../src/ui/loudness.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 interface Inner {
   controls: { enabled: boolean };
+  loudness: Loudness;
 }
 declare const window: Window & TestWindow & { __game: Inner };
 
@@ -101,10 +103,22 @@ test('the first defeat: it goes dark, a page says what happened, and the player 
 
   const out = await page.evaluate(() => window.__game.sim.area.spawn);
   await put(page, out.x, out.y - 0.5);
+  // One of the blind is near until the last moment, so how loud the player is shows, and nothing of that comes along.
+  await page.evaluate(([x, y]) => {
+    const { kept, player } = window.__game.sim.state;
+    player.grace = 1e9;
+    Object.assign(kept.find((k) => k.type === 'hollow')!, { x, y, prevX: x, prevY: y, mode: 'listen', until: 1e9, heard: null });
+  }, [out.x, out.y - 6] as const);
   await frames(page, 2);
+  const loud = () => page.evaluate(() => {
+    const { loudness: { on, share }, hud: { stick } } = window.__game;
+    return { on, shown: share > 0, hush: stick.classList.contains('hush') };
+  });
+  expect(await loud()).toEqual({ on: true, shown: true, hush: true });
   await expect(action(page)).toHaveAttribute('aria-label', 'Go out');
   await press(page, 3);
   expect(await player(page)).toMatchObject({ area: 'island', pack: PACK });
+  expect(await loud()).toEqual({ on: false, shown: false, hush: false });
   await expect(page.locator('.banner')).not.toContainText('Tidewell');
   await expect(page.locator('.banner')).toBeVisible();
   // The ground of the island is drawn again, and the picture is where the player is.
