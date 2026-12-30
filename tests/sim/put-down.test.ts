@@ -390,8 +390,15 @@ describe('beside what is there for ever', () => {
       for (const n of a.nodes) if (!n.name) sim.nodeChange(id, n.tile).back = 1e9;
       p.area = id;
       const inside = flood(sim, a, a.spawn, keys);
-      for (const at of [a.spawn, ...a.cave!.clues]) bad.push(...lost(sim, at, inside));
+      // She has something to say to whoever comes near, as often as they like.
+      for (const at of [a.spawn, ...a.cave!.clues, ...(a.cave!.later.vale ? [a.cave!.later.vale] : [])]) bad.push(...lost(sim, at, inside));
     }
+    // The last place was looked at with her there.
+    const { vale } = getArea('choir').cave!.later;
+    p.area = 'choir';
+    sim.state.drops = [];
+    standAt(sim, vale!.x, vale!.y + 1);
+    expect(verb(sim)).toBe('talk');
     expect(bad).toEqual([]);
   });
 

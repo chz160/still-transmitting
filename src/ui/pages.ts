@@ -10,7 +10,7 @@ import { onTap } from './input.ts';
 
 /** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
 export const PAGE_NAMES = [
-  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'card', 'woke', 'captured', 'defeat', 'journal',
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'talk', 'card', 'woke', 'captured', 'defeat', 'journal',
   'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
 ] as const;
 export type PageName = (typeof PAGE_NAMES)[number];
@@ -132,6 +132,10 @@ export const NOT_SAVED: Record<Exclude<Trouble, 'taken'>, [string, string]> = {
 };
 
 export const OLDER = 'The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.';
+
+/** Said when a game is found on the phone only after the player has loaded one from a backup. */
+export const PUT_ASIDE = 'Another game was found on this phone and put aside. To go back to it, open Backup and Load a game.';
+export const NOT_KEPT = 'There was a game on this phone already, so the one that you loaded was not kept. You can load it again.';
 
 /** Said on the pause page. */
 export const NEW_VERSION = 'A new version is ready. It keeps your game.';

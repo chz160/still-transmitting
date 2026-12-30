@@ -6,6 +6,7 @@ import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Animal, Body, Kept, KeptMode } from '../types.ts';
 import { sees } from './light.ts';
+import { blowOf, depthIn, isUp } from './warden.ts';
 
 /** Whoever the player can hit. */
 export type Foe = Kept | Animal;
@@ -21,7 +22,7 @@ const FIGHTS: ReadonlySet<KeptMode> = new Set(['circle', 'charge', 'strike', 'sw
 export function inFight(sim: Sim): boolean {
   const p = sim.state.player;
   const near = (f: Foe) => f.area === p.area && Math.hypot(f.x - p.x, f.y - p.y) < TARGET.fight && sees(sim, f);
-  return sim.state.kept.some((k) => FIGHTS.has(k.mode) && near(k)) || sim.state.animals.some((an) => isAngry(an) && near(an));
+  return sim.state.kept.some((k) => (k.type === 'warden' ? k.area === p.area && isUp(k) : FIGHTS.has(k.mode) && near(k))) || sim.state.animals.some((an) => isAngry(an) && near(an));
 }
 
 /**
@@ -40,6 +41,9 @@ export function incoming(sim: Sim, seen = false): number | null {
     ang = Math.atan2(k.y - p.y, k.x - p.x);
   }
   if (ang !== null) return ang;
+  // The marks of the Warden's blows are to be seen also where he is not, so it does not matter whether he is.
+  const warden = sim.state.kept.find((k) => k.area === p.area && depthIn(sim, k, p) > 0);
+  if (warden) return outOf(warden, p);
   for (const an of sim.state.animals) {
     const side = an.area === p.area ? offLine(an, sim) : null;
     if (side !== null && !(seen && !sees(sim, an))) return an.facing - (side * Math.PI) / 2;
@@ -66,6 +70,15 @@ function landing(sim: Sim, ang: number): Point {
   return b;
 }
 
+/** From where the player has to get away: the middle of the mark, or for a run the side of the lane that they are farther from. */
+function outOf(k: Kept, p: Point): number {
+  const blow = blowOf(k);
+  if (blow === 'burst' && k.heard) return Math.atan2(k.heard.y - p.y, k.heard.x - p.x);
+  if (blow !== 'rush') return Math.atan2(k.y - p.y, k.x - p.x);
+  const aside = (p.y - k.y) * Math.cos(k.facing) - (p.x - k.x) * Math.sin(k.facing);
+  return k.facing - ((aside < 0 ? -1 : 1) * Math.PI) / 2;
+}
+
 /** How far short a place falls of being out of the way of a raised arm, in metres. 0 if it is. */
 function within(k: Kept, at: Point): number {
   const { reach, leap, windup } = KEPT[k.type];
@@ -85,6 +98,7 @@ export function dodgeWay(sim: Sim): number {
   const p = sim.state.player;
   const back = (incoming(sim) ?? p.facing) + Math.PI;
   const arms = sim.state.kept.filter((k) => k.area === p.area && (k.mode === 'strike' || k.mode === 'sweep') && !k.prey);
+  const warden = sim.state.kept.find((k) => k.area === p.area && blowOf(k));
   const charge = sim.state.animals.find((an) => an.area === p.area && offLine(an, sim) !== null);
   let best = back;
   // What matters most comes first.
@@ -93,7 +107,7 @@ export function dodgeWay(sim: Sim): number {
     // Straight, then a little to the one side and to the other, then more.
     const ang = back + (((i % 2 ? 1 : -1) * Math.ceil(i / 2)) / DODGE.turns) * Math.PI;
     const at = landing(sim, ang);
-    const cost = [Math.max(0, ...arms.map((k) => within(k, at))), charge ? inLine(charge, at) : 0, Math.max(0, DODGE.room - Math.hypot(at.x - p.x, at.y - p.y))];
+    const cost = [Math.max(0, ...arms.map((k) => within(k, at)), warden ? depthIn(sim, warden, at) : 0), charge ? inLine(charge, at) : 0, Math.max(0, DODGE.room - Math.hypot(at.x - p.x, at.y - p.y))];
     const differs = cost.findIndex((c, j) => c !== least[j]);
     if (differs < 0 || cost[differs]! > least[differs]!) continue;
     best = ang;

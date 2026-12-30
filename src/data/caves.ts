@@ -45,12 +45,12 @@ export const CAVE_THINGS: Record<string, NodeKind> = { D: 'cellDoor', O: 'boulde
 export const CAVE_HAZARDS: Record<string, HazardId> = { r: 'roots', '^': 'chill', '*': 'pores' };
 /** Who keeps watch at a letter. The guards of captives are at `H`. */
 export const CAVE_KEPT: Record<string, KeptType> = { h: 'hollow', v: 'watcher', y: 'caller', b: 'breaker' };
-/** Solid things that are only there for the look of the place: roots that hold up the roof, pumps, and the heart of the root, which is three metres across. */
-export type DecorKind = 'trunk' | 'pump' | 'heart';
+/** Solid things that are only there for the look of the place: roots that hold up the roof, pumps, and the heart of the root, which is three metres across. And the relays of the beacon, which the Warden can run into (`data/warden.ts`). */
+export type DecorKind = 'trunk' | 'pump' | 'heart' | 'relay';
 /** How many tiles each fills on every side of its own, and whether it is too high to see over. */
-export const DECOR: Record<DecorKind, { half: number; high: boolean }> = { trunk: { half: 0, high: true }, pump: { half: 0, high: false }, heart: { half: 1, high: true } };
-export const CAVE_DECOR: Record<string, DecorKind> = { t: 'trunk', p: 'pump', Q: 'heart' };
-/** Places that are kept free: for Vale (#33), the Warden and the way out (#34). Nothing is there, and nothing in the game speaks of it. */
+export const DECOR: Record<DecorKind, { half: number; high: boolean }> = { trunk: { half: 0, high: true }, pump: { half: 0, high: false }, heart: { half: 1, high: true }, relay: { half: 0, high: false } };
+export const CAVE_DECOR: Record<string, DecorKind> = { t: 'trunk', p: 'pump', Q: 'heart', '&': 'relay' };
+/** Where Vale stands and the Warden before somebody wakes him, and a place that is kept free for the way out (#34). */
 export type LaterId = 'vale' | 'warden' | 'wayOut';
 export const CAVE_LATER: Record<string, LaterId> = { V: 'vale', K: 'warden', Z: 'wayOut' };
 /** Lights that nobody carries. The first is a lamp of the Kept, the second belongs to the root, the third is the sky at the mouth of the cave. */
@@ -190,22 +190,22 @@ export const CAVES: Record<CaveId, CavePlan> = {
     },
     sound: { mood: 'cave', bed: 'drip' },
   },
-  // A nave that leads north to the root under the mast, with a chapel on either side. It is lit by the root, which breathes across the whole width of it. Nothing is in the last room yet but the
-  // root itself and something to look at.
+  // A nave that leads north to the root under the mast, with a chapel on either side. It is lit by the root, which breathes across the whole width of it. In the last room the
+  // root itself stands among four relays, with the Warden before it and Vale beside it. There is room to run between them.
   choir: {
     rows: [
       '#############################################',
       '###################.......###################',
       '################......Z......################',
       '##############.................##############',
-      '#############...................#############',
+      '#############..&.............&..#############',
       '############l...................l############',
       '###########...........Q...........###########',
       '###########.......................###########',
-      '###########......V................###########',
-      '###########...........K....E......###########',
+      '###########..V.................E..###########',
+      '###########...........K...........###########',
       '############l...................l############',
-      '#############...................#############',
+      '#############..&.............&..#############',
       '##############........5........##############',
       '################.............################',
       '###################.......###################',

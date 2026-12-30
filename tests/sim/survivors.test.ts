@@ -89,6 +89,8 @@ const WHOSE: Record<keyof GameState, Whose> = {
   known: 'changed',
   // The signal comes again soon after a landing. What has been explained and read stays so.
   story: 'changed',
+  // The Warden has the health of the phase that was reached, and Vale remembers what she has said.
+  finale: 'world',
 };
 const KNOWN: Record<keyof GameState['known'], Whose> = { seen: 'world', found: 'world', clues: 'world', region: 'person' };
 const PERSON: Record<keyof Player, 'new' | 'given' | 'place'> = {

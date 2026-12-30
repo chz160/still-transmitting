@@ -79,7 +79,7 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
     }).map(([dx, dy]) => ({ x: x + dx + 0.5, y: y + dy + 0.5 }));
   };
   /** Everywhere that they can walk to from where they are, without taking anything down. */
-  const around = () => reachOf(sim, sim.area, p(), bag(), true);
+  const around = () => reachOf(sim, sim.area, p(), bag(), 'all');
   /** Presses again and again, but looks at what the button says. Close to the mouth of a cave it may lead out, and the next press in again. */
   const tapping = () => ({ action: sim.state.tick % 10 < 5 && pickTarget(sim)?.verb !== 'enter' });
 

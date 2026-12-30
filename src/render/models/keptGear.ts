@@ -6,7 +6,7 @@ import { meshVox, shade, Vox, type MeshData } from '../voxel.ts';
  * growth that has swallowed the person. All of it is what these people were wearing, carrying or sleeping in. Nothing here may look like a
  * costume: no masks, horns, feathers, paint or bones.
  */
-export type Gear = 'cape' | 'radio' | 'maul' | 'overgrown';
+export type Gear = 'cape' | 'radio' | 'maul' | 'overgrown' | 'rooted';
 
 export interface GearColors {
   main: number;
@@ -35,6 +35,8 @@ export function addGear(m: MeshData, gear: Gear, c: GearColors, size: number, bo
       return maul(m, c, size, bone);
     case 'overgrown':
       return overgrown(m, size, bone);
+    case 'rooted':
+      return rooted(m, c, size, bone);
   }
 }
 
@@ -125,4 +127,33 @@ function overgrown(m: MeshData, size: number, bone: Bones): void {
     for (const [x, z, n] of [[0, 1, 4], [2, 0, 6], [1, 2, 5]] as const) threads.box(x, 7 - n, z, 1, n, 1, CRUST[(x + z) % 3]!);
     meshVox(m, threads, { size, origin: [1.5, 14.5, 1.5], bone: b });
   }
+}
+
+/**
+ * An engineer at work, with the root of the beacon grown in at one shoulder and out at the hand: a belt with his tools and a coil of cable are his, the arm as thick as a leg is the root's. So the arm
+ * that he strikes with can be told from the other one at any size.
+ */
+function rooted(m: MeshData, c: GearColors, size: number, bone: Bones): void {
+  const bark = (x: number, y: number, z: number) => shade(0x5a4038, (hash2(x >> 1, (y >> 1) + (z >> 1) * 5, 141) - 0.45) * 0.32);
+  // The arm, from the shoulder to a fist of knuckles below the hand. What shines runs down it in one line.
+  const arm = new Vox(9, 17, 9);
+  for (let y = 0; y < 17; y++) {
+    const [ox, oz, r] = [4.5 + Math.sin(y * 0.55) * 0.7, 4.5 + Math.cos(y * 0.6) * 0.6, y < 4 ? 3.6 - Math.abs(y - 1.6) * 0.35 : y > 12 ? 3.3 : 2.5];
+    for (let x = 0; x < 9; x++) for (let z = 0; z < 9; z++) if (Math.hypot(x + 0.5 - ox, z + 0.5 - oz) < r) arm.set(x, y, z, bark(x, y, z));
+    for (const z of [8, 7, 6]) if (arm.get(Math.round(ox) - 1, y, z) >= 0) { if (y % 4 !== 3) arm.set(Math.round(ox) - 1, y, z, 0xffb648, true); break; }
+  }
+  meshVox(m, arm, { size, origin: [4.2, 14.6, 4.5], bone: bone.armR });
+  // Over the shoulder and down the back, where it came in.
+  const back = new Vox(18, 16, 9);
+  for (let i = 0; i < 14; i++) back.box(15 - i, 13 - Math.round(i * 0.75), i < 4 ? 3 : 1, 3, 3, 3, bark(i, i, 2)).box(12 - (i >> 1), 12 - i, 0, 2, 2, 2, bark(i, 3, i));
+  for (const [x, y] of [[12, 10], [8, 6], [5, 4]] as const) back.set(x, y, 0, 0xffb648, true);
+  meshVox(m, back, { size, origin: [9, 1.5, 8.6], bone: bone.body });
+  // His own: pouches, a spanner, and cable over the other shoulder.
+  const belt = new Vox(16, 9, 13);
+  belt.box(1, 2, 1, 14, 2, 11, 0x2d2a26).box(3, 0, 11, 3, 3, 2, 0x6b4d2e).box(7, 1, 11, 2, 2, 2, c.main).box(10, 0, 11, 3, 3, 2, 0x6b4d2e).box(0, 0, 4, 1, 5, 1, 0xaeb7ba).box(0, 5, 3, 1, 2, 3, 0xaeb7ba);
+  belt.box(2, 3, 2, 12, 1, 9, -1);
+  meshVox(m, belt, { size, origin: [8, 1.6, 6.5], bone: bone.body });
+  const coil = new Vox(4, 11, 11);
+  for (let y = 0; y < 11; y++) for (let z = 0; z < 11; z++) { const r = Math.hypot(y - 5, z - 5); if (r > 3.2 && r < 5.5) coil.box(0, y, z, 3, 1, 1, (y + z) % 5 ? 0x23282b : 0xb5502f); }
+  meshVox(m, coil, { size, origin: [10, -1, 5.5], bone: bone.body });
 }

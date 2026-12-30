@@ -15,6 +15,7 @@ import { runDown } from './decoy.ts';
 import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
+import { bringBack, withinReach } from './required.ts';
 import { stepStructures } from './structures.ts';
 import { notTheirs, putDown } from './ways.ts';
 import { stepWeather } from './weather.ts';
@@ -74,6 +75,8 @@ function takeAway(sim: Sim): void {
     stepStructures(sim);
     passTime(sim, ticks / TICK_RATE);
   }
+  // They may have put the mask down behind spores and fallen right there. Whoever is alive has to be able to finish, as whoever comes after them.
+  bringBack(sim, withinReach(sim));
   manCave(sim);
   sim.regrow();
   p.deeds.taken = s.tick;

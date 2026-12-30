@@ -7,6 +7,7 @@ import { FLOTILLA } from '../../data/survivors.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { keptGeometry } from '../actors.ts';
 import { lampGeometry } from '../fittings.ts';
+import { VALE_OUTFIT, valeGeometry } from '../models/chamber.ts';
 import { landmarkGeometry } from '../models/landmarks.ts';
 import { once } from '../models/once.ts';
 import { outfitFor, outfitOf, personGeometry, type Outfit } from '../models/people.ts';
@@ -190,6 +191,7 @@ export function modelGeometry(ref: ModelRef): BufferGeometry {
 
 /** Field gear in greens and blues, and nothing that any of the Kept wears. */
 const CREW: Record<CrewId, Outfit> = {
+  valeNow: VALE_OUTFIT,
   vale: { skin: 0xe3b08c, hair: 0x6e3426, hairStyle: 'bun', coat: 0xf1ead6, coatTrim: 0xb9543f, over: 'straps', overColor: 0x5d4630, legs: 0x5b6f86, boots: 0x4a3527, own: { what: 'scarf', color: 0xb9543f } },
   surveyor: { skin: 0x8f5f3e, hair: 0x1f1d20, hairStyle: 'short', coat: 0x4f7d5c, coatTrim: 0x35573f, over: 'straps', overColor: 0x8a673d, legs: 0xb9ab86, boots: 0x3a2d28 },
   boatman: { skin: 0xf0c9ac, hair: 0xb9bcbd, hairStyle: 'woolHat', hat: 0x2f4a66, coat: 0x4a6d93, coatTrim: 0x2f4a66, over: 'none', overColor: 0x2f4a66, legs: 0x35506f, boots: 0x26352f, beard: true },
@@ -198,5 +200,6 @@ const CREW: Record<CrewId, Outfit> = {
 /** `player` is nobody that a scene could make: the game has that figure already. */
 export const outfitOfWho = (who: Exclude<Who, 'player'>): Outfit => (typeof who === 'string' ? CREW[who] : 'kept' in who ? outfitOf(who.kept, who.id) : outfitFor(who));
 export const whoGeometry = (who: Exclude<Who, 'player'>, asleep = false): BufferGeometry =>
+  who === 'valeNow' ? valeGeometry() :
   // The Kept are made for the game anyway.
   typeof who === 'object' && 'kept' in who ? keptGeometry(outfitOfWho(who)) : once(`scene who ${JSON.stringify(who)} ${asleep}`, () => personGeometry({ ...outfitOfWho(who), asleep }));

@@ -5,6 +5,7 @@ import { SLEEP } from '../../data/sleep.ts';
 import { BUILD } from '../../data/structures.ts';
 import { CHILL } from '../../data/hazards.ts';
 import { isStroke, NODES, type Harvest } from '../../data/nodes.ts';
+import { RELAY } from '../../data/warden.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import { count, has, keepsOut, keyTo, stow, take } from '../pack.ts';
@@ -27,6 +28,7 @@ import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
 import { openJournal } from './ruins.ts';
+import { startRelay, talkToVale } from './warden.ts';
 import { goThrough } from './ways.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
@@ -283,6 +285,13 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.pressed = { verb: 'looked', id: t.of.nth };
       openJournal(sim, t.of);
       break;
+    case 'talk':
+      p.pressed = { verb: 'looked', id: 0 };
+      talkToVale(sim);
+      break;
+    case 'start':
+      p.act = { kind: 'start', t: 0, dur: RELAY.time, done: false, relay: t.index };
+      break;
     case 'enter':
       goThrough(sim, t.place);
       break;
@@ -320,6 +329,7 @@ function stepAct(sim: Sim, p: Player): Foe | null {
     else if (act.kind === 'use') finishUse(sim, p, act.item);
     else if (act.kind === 'fill') draw(sim, p);
     else if (act.kind === 'work') work(sim, act.piece, act.verb);
+    else if (act.kind === 'start') startRelay(sim, act.relay);
     else hitNode(sim, act.node, act.kind);
   }
   if (act.t >= act.dur) p.act = null;

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gearWrong, KEY_GEAR } from '../../src/bot/keygear.ts';
+import { reachOf } from '../../src/bot/reach.ts';
 import { failures } from '../../src/bot/report.ts';
 import { play } from '../../src/bot/play.ts';
 import { SITES } from '../../src/data/island.ts';
@@ -22,7 +23,9 @@ import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { whereabouts, type Whereabouts } from '../../src/sim/systems/required.ts';
+import { goalOf, heardFrom, leadOf } from '../../src/sim/systems/signal.ts';
 import { endingOf } from '../../src/sim/systems/survivors.ts';
+import { goThrough } from '../../src/sim/systems/ways.ts';
 import type { AreaId, GameState, LostPack, Structure } from '../../src/sim/types.ts';
 import { G } from '../../src/sim/world/area.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
@@ -68,6 +71,17 @@ const around = (sim: Sim, at: { x: number; y: number }, sides: readonly (readonl
   sim.base.refresh();
   return all;
 };
+const SAVED = readdirSync(SAVES).filter((f) => !f.includes('shape'));
+function loadOld(file: string): Sim {
+  const game = JSON.parse(readFileSync(`${SAVES}/${file}`, 'utf8')) as GameState;
+  // The stored games were put together by hand. They say that caves have been laid out, and hold nothing of what lay there.
+  for (const [area, { laid }] of Object.entries(game.caves ?? {})) {
+    for (const { item, x, y } of getArea(area as CaveId).cave!.gear) if (laid.includes(item)) game.drops.push({ id: game.nextId++, area: area as CaveId, x, y, item, n: 1, delay: 0 });
+  }
+  const open = openSave(seal(game, 1, 'a', 'b'), 'b');
+  if (!('state' in open)) throw new Error(open.problem);
+  return new Sim(open.state);
+}
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const RING = [...SIDES, [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
@@ -439,25 +453,14 @@ describe('what it takes to finish', () => {
     for (const item of KEY_GEAR) expect(place(sim, item).in).toMatch(/source|loose/);
   });
 
-  it.each(readdirSync(SAVES).filter((f) => !f.includes('shape')))('is all there in a game from an older version, and stays so: %s', (file) => {
-    const old = JSON.parse(readFileSync(`${SAVES}/${file}`, 'utf8')) as GameState;
-    const load = () => {
-      const game = structuredClone(old);
-      // The stored games were put together by hand. They say that caves have been laid out, and hold nothing of what lay there.
-      for (const [area, { laid }] of Object.entries(game.caves ?? {})) {
-        for (const { item, x, y } of getArea(area as CaveId).cave!.gear) if (laid.includes(item)) game.drops.push({ id: game.nextId++, area: area as CaveId, x, y, item, n: 1, delay: 0 });
-      }
-      const open = openSave(seal(game, 1, 'a', 'b'), 'b');
-      if (!('state' in open)) throw new Error(open.problem);
-      return new Sim(open.state);
-    };
-    const sim = load();
+  it.each(SAVED)('is all there in a game from an older version, and stays so: %s', (file) => {
+    const sim = loadOld(file);
     expect(gearWrong(sim)).toBeNull();
     for (let i = 0; i < 2; i++) {
       die(sim);
       lands(sim, `${i}`);
     }
-    if (file.includes('island')) ordeal(Number(/\d+/.exec(file)![0]), 12, { from: load() });
+    if (file.includes('island')) ordeal(Number(/\d+/.exec(file)![0]), 12, { from: loadOld(file) });
   });
 
   it('is not left inside a rock that a new version of the map has put there, wherever the player is', () => {
@@ -486,6 +489,221 @@ describe('what it takes to finish', () => {
     spill(sim, 'island', at.x, at.y, 'wood', 1, PICKUP.delay);
     const d = sim.state.drops.at(-1)!;
     expect(Math.hypot(d.x - at.x, d.y - at.y)).toBeLessThan(1);
+  });
+});
+
+describe('whoever is taken alive', () => {
+  /** Falls here for the first time, and wakes in the cell. */
+  const taken = (sim: Sim): void => {
+    defeat(sim, 'thirst');
+    untilCell(sim);
+    expect(sim.state.player).toMatchObject({ held: true, area: 'tidewell' });
+  };
+  const lay = (sim: Sim, item: ItemId, area: AreaId, at: { x: number; y: number }): void => {
+    without(sim, item);
+    sim.state.drops.push({ id: sim.id(), area, x: at.x, y: at.y, item, n: 1, delay: 0 });
+  };
+  /** Somebody who is not remembered any more has left this there. */
+  const heap = (sim: Sim, item: ItemId, area: AreaId, at: { x: number; y: number }): void => {
+    without(sim, item);
+    sim.state.packs.push({ id: sim.id(), area, x: at.x, y: at.y, pack: [{ item: 'wood', n: 3 }, { item, n: 1 }], weapon: null, quick: null });
+  };
+  /** A box on the island, with walls on all sides. */
+  const closedBox = (sim: Sim, item: ItemId, ruin?: number): void => {
+    clear(sim, PINES.x, PINES.y, 5);
+    put(sim, 'island', { x: PINES.x + 0.5, y: PINES.y + 4.5 });
+    without(sim, item);
+    for (const s of [plant(sim, 'storage', PINES.x, PINES.y, { box: [{ item, n: 1 }] }), ...around(sim, PINES, RING)]) if (ruin !== undefined) s.ruin = ruin;
+  };
+  const CONTROL = roomTile('sump', 4);
+
+  it('can have the mask again that they have put down behind the spores, and is led to where it is', () => {
+    let sim = found(3);
+    put(sim, 'sump', CONTROL);
+    applyNow(sim, [{ type: 'drop', item: 'filterMask', count: 1 }]);
+    expect(place(sim, 'filterMask')).toMatchObject({ in: 'loose', area: 'sump' });
+    taken(sim);
+    expect(gearWrong(sim)).toBeNull();
+    const source = place(sim, 'filterMask');
+    expect(source).toMatchObject({ in: 'source', area: 'sump' });
+    sim = reload(sim);
+    sim.state.kept = [];
+    // With what lies in the pile, and by the button.
+    const pile = sim.state.packs[0]!;
+    standAt(sim, pile.x, pile.y);
+    until(sim, 2, () => !sim.state.player.lost, () => ({ action: sim.state.tick % 10 < 5 }));
+    expect(sim.state.player.lost).toBeNull();
+    expect(heardFrom(sim)).toEqual(sim.area.spawn);
+    goThrough(sim, 'tidewell');
+    expect(leadOf(sim)).toMatchObject({ area: 'sump', item: 'filterMask', at: { x: source.x, y: source.y } });
+    expect(heardFrom(sim)).toEqual({ x: mouthOf('sump').x, y: mouthOf('sump').y });
+    expect(goalOf(sim)).toBe('Find Vale. There is something in the Sump that you will need, and the signal leads there.');
+    goThrough(sim, 'sump');
+    sim.state.kept = [];
+    expect(heardFrom(sim)).toEqual({ x: source.x, y: source.y });
+    standAt(sim, source.x, source.y + 0.5, -Math.PI / 2);
+    until(sim, 2, () => sim.state.player.pack.some((o) => o.item === 'filterMask'), () => ({ action: sim.state.tick % 10 < 5 }));
+    expect(place(sim, 'filterMask')).toMatchObject({ in: 'bag' });
+    // The next fall is no capture any more. Then it is the rule for whoever comes next.
+    applyNow(sim, [{ type: 'drop', item: 'filterMask', count: 1 }]);
+    Object.assign(sim.state.drops.at(-1)!, CONTROL);
+    die(sim);
+    expect(place(sim, 'filterMask')).toMatchObject({ in: 'loose' });
+    lands(sim);
+    expect(place(sim, 'filterMask')).toMatchObject({ in: 'source', area: 'sump' });
+  });
+
+  it.each<[string, readonly ItemId[], (sim: Sim, item: ItemId) => void]>([
+    ['on the open land', KEY_GEAR, (sim, item) => lay(sim, item, 'island', { x: RIDGE.x + 0.5, y: RIDGE.y + 0.5 })],
+    ['behind walls of their own', KEY_GEAR, (sim, item) => {
+      clear(sim, PINES.x, PINES.y, 5);
+      lay(sim, item, 'island', { x: PINES.x + 0.5, y: PINES.y + 0.5 });
+      around(sim, PINES, RING);
+    }],
+    ['in their box at home', KEY_GEAR, (sim, item) => closedBox(sim, item)],
+    ['in a box of a ruin that is closed all around', KEY_GEAR, (sim, item) => closedBox(sim, item, 9)],
+    ['in the room of the Rootcellar farthest in', KEY_GEAR, (sim, item) => lay(sim, item, 'rootcellar', roomTile('rootcellar', 3))],
+    ['in the bag of somebody else, in a cave', KEY_GEAR, (sim, item) => heap(sim, item, 'rootcellar', roomTile('rootcellar', 3))],
+    // Its spores let in whoever has something in there, also the mask itself.
+    ['in the Choir', KEY_GEAR, (sim, item) => lay(sim, item, 'choir', roomTile('choir', 1))],
+    // The mask is in the pile.
+    ['behind the spores of the Sump', KEY_GEAR.filter((item) => item !== 'filterMask'), (sim, item) => lay(sim, item, 'sump', CONTROL)],
+    ['in a bag behind the spores of the Sump', KEY_GEAR.filter((item) => item !== 'filterMask'), (sim, item) => heap(sim, item, 'sump', CONTROL)],
+  ])('finds what they can get to where it was: %s', (_, items, where) => {
+    for (const item of items) {
+      const sim = found(3);
+      where(sim, item);
+      const was = place(sim, item);
+      taken(sim);
+      expect(place(sim, item), item).toEqual(was);
+      expect(gearWrong(sim), item).toBeNull();
+      expect(gearWrong(reload(sim)), item).toBeNull();
+    }
+  });
+
+  it.each<[string, readonly ItemId[], (sim: Sim, item: ItemId) => void]>([
+    ['the mask behind the spores', ['filterMask'], (sim, item) => lay(sim, item, 'sump', CONTROL)],
+    ['the mask in a bag behind the spores', ['filterMask'], (sim, item) => heap(sim, item, 'sump', CONTROL)],
+    ['anything that lies there with the mask', KEY_GEAR.filter((item) => item !== 'filterMask'), (sim, item) => {
+      lay(sim, 'filterMask', 'sump', CONTROL);
+      lay(sim, item, 'sump', CONTROL);
+    }],
+    ['anything out at sea', KEY_GEAR, (sim, item) => lay(sim, item, 'island', { x: 2.5, y: 2.5 })],
+    // From the caves nobody comes back to the map for tests.
+    ['anything on a map to which nothing leads from there', KEY_GEAR, (sim, item) => lay(sim, item, 'test', getArea('test').spawn)],
+    ['anything in a cave whose mouth is closed, and what opens it lies in there', ['machete'], (sim, item) => {
+      sim.state.nodes.island = {};
+      lay(sim, item, 'rootcellar', getArea('rootcellar').spawn);
+    }],
+  ])('finds it at its source if they could not get to it: %s', (_, items, where) => {
+    for (const item of items) {
+      const sim = found(3);
+      where(sim, item);
+      const heaps = sim.state.packs.length;
+      // It is this that nobody would get to.
+      const still = reload(sim);
+      put(still, 'tidewell', getArea('tidewell').cave!.wake!);
+      expect(gearWrong(still), item).toMatch(/^nobody gets to the /);
+      taken(sim);
+      expect(place(sim, item), item).toMatchObject({ in: 'source' });
+      expect(gearWrong(sim), item).toBeNull();
+      expect(gearWrong(reload(sim)), item).toBeNull();
+      // Of a bag only that is taken.
+      expect(sim.state.packs).toHaveLength(heaps + 1);
+      if (heaps) expect(sim.state.packs[0]!.pack).toEqual([{ item: 'wood', n: 3 }]);
+    }
+  });
+
+  it('finds what lies behind a boulder where it was, because that can be broken, as a tree can be felled', () => {
+    const sim = found(3);
+    const a = getArea('tidewell');
+    // The nook in the Tidewell.
+    const [open, all] = (['grown', 'nothing'] as const).map((stands) => reachOf(sim, a, a.spawn, new Set(), stands)) as [Uint8Array, Uint8Array];
+    const t = [...all.keys()].find((o) => all[o] && a.nodeAt[o]! < 0 && [0, 1, -1, a.w, -a.w].every((d) => !open[o + d]))!;
+    expect(t).toBeDefined();
+    lay(sim, 'machete', 'tidewell', { x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 });
+    const was = place(sim, 'machete');
+    taken(sim);
+    expect(place(sim, 'machete')).toEqual(was);
+    expect(gearWrong(sim)).toBeNull();
+    // Whoever comes next knows nothing of it.
+    die(sim);
+    lands(sim);
+    expect(place(sim, 'machete')).toMatchObject({ in: 'source' });
+  });
+
+  it('can pick up over the spores what lies right behind them, so just that stays there', () => {
+    const spores = getArea('sump').nodes.find((n) => n.kind === 'spores')!;
+    const stays: Record<string, boolean> = {};
+    const had: Record<string, boolean> = {};
+    for (const [dx, dy] of [[0, 0], [0, 0.8], [0, 1], [0, 1.2], [0.3, 1], [-0.64, 0.91], [0.9, 0.8], [0, 2]] as const) {
+      const at = { x: spores.x + dx, y: spores.y - dy };
+      const sim = found(3);
+      lay(sim, 'filterMask', 'sump', at);
+      taken(sim);
+      expect(gearWrong(sim), `${dx}, ${dy}`).toBeNull();
+      stays[`${dx}, ${dy}`] = place(sim, 'filterMask').in === 'loose';
+      // And what the button says of it there, to somebody in the passage.
+      Object.assign(sim.state.drops.find((d) => d.item === 'filterMask')!, at);
+      had[`${dx}, ${dy}`] = [-0.2, -0.1, 0, 0.1, 0.2].some((x) => {
+        put(sim, 'sump', { x: spores.x + x, y: spores.y + NODES.spores.radius + PLAYER.radius + 0.001 });
+        sim.state.player.facing = Math.atan2(at.y - sim.state.player.y, at.x - sim.state.player.x);
+        return pickTarget(sim)?.verb === 'pickup';
+      });
+    }
+    expect(stays).toEqual(had);
+    expect(stays).toMatchObject({ '0, 1': true, '0, 1.2': false });
+  });
+
+  it('has everything within reach wherever they fell with the things around them, and nothing has moved without need', { timeout: 120_000 }, () => {
+    const moved = new Set<string>();
+    for (const id of CAVE_IDS) {
+      const a = getArea(id);
+      const { rooms } = a.cave!;
+      for (const bits of [...new Set(rooms)].filter(Boolean)) {
+        const t = [...rooms.keys()].find((o) => rooms[o] === bits && !a.solid[o] && a.nodeAt[o]! < 0);
+        if (t === undefined) continue;
+        for (const items of [['filterMask'], KEY_GEAR] as const) {
+          const at = { x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 };
+          const sim = found(1);
+          put(sim, id, at);
+          for (const item of items) lay(sim, item, id, at);
+          const was = structuredClone(sim.state.drops);
+          taken(sim);
+          const why = `${id}, rooms ${bits.toString(2)}, ${items.join()}`;
+          expect(gearWrong(sim), why).toBeNull();
+          if (items.every((item) => place(sim, item).in === 'loose')) {
+            expect(sim.state.drops, why).toEqual(was);
+            continue;
+          }
+          moved.add(`${id} ${bits.toString(2)}`);
+          sim.state.drops = was;
+          expect(gearWrong(sim), why).toMatch(/^nobody gets to the /);
+        }
+      }
+    }
+    // The control room behind the spores. And two stores, whose growth and rubble nobody has cleared here, once everything that opens them lies in there.
+    expect([...moved].sort()).toEqual(['rootcellar 1000000', 'sump 10000', 'sump 1000000']);
+  });
+
+  it.each(SAVED)('finds everything where it was in a game from an older version: %s', (file) => {
+    const sim = loadOld(file);
+    const all = () => KEY_GEAR.map((item) => whereabouts(sim, item));
+    // Opening it has moved nothing.
+    const old = JSON.parse(readFileSync(`${SAVES}/${file}`, 'utf8')) as GameState;
+    for (const k of old.packs ?? []) expect(sim.state.packs.find((o) => o.id === k.id)).toMatchObject({ x: k.x, y: k.y, pack: k.pack });
+    for (const s of old.structures) if (s.box && !old.fallen?.length) expect(sim.state.structures.find((o) => o.id === s.id)!.box).toEqual(s.box);
+    sim.state.player.captured = false;
+    const was = all();
+    const bag = sim.state.player.pack.map((o) => o.item);
+    if (sim.state.player.defeated) untilCell(sim);
+    else taken(sim);
+    expect(gearWrong(sim)).toBeNull();
+    KEY_GEAR.forEach((item, i) => {
+      if (bag.includes(item)) expect(place(sim, item)).toMatchObject({ in: 'heap', area: 'tidewell' });
+      // What was never laid out in the Tidewell is now, in the same place.
+      else expect(whereabouts(sim, item), item).toMatchObject(was[i]!);
+    });
   });
 });
 
@@ -616,6 +834,10 @@ describe('whoever comes next', () => {
   });
 
   // Nothing was wrong with these games: the hand that plays them walked out of the cave instead of picking up, passed spores without the mask, or stood in a wall that it had just built.
+  it('finds nothing wrong in game 2116, in which somebody puts the mask down behind the spores and is taken there', () => {
+    expect(() => ordeal(2116, 60)).not.toThrow();
+  });
+
   it.each([87, 137, 189, 270, 303, 1140, 2718])('finds nothing wrong in game %i, where only the check itself used to fail', { timeout: 60_000 }, (seed) => {
     expect(() => ordeal(seed, 60)).not.toThrow();
   });

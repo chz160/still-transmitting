@@ -12,7 +12,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, openSave, seal } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
-import { pickTarget } from '../../src/sim/systems/context.ts';
+import { atHand, pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { REQUIRED, sourceOf, whereabouts } from '../../src/sim/systems/required.ts';
 import { fade } from '../../src/sim/systems/ruins.ts';
@@ -621,7 +621,12 @@ describe('remains and journals', () => {
         put(sim, id, f!.journal);
         sim.state.kept = [];
         const verbs: string[] = [];
-        until(sim, 6, () => (verbs.push(...sim.events.map((e) => e.type)), verbs.includes('read') && verbs.includes('packBack')), () => ({ action: sim.state.tick % 20 < 10 }));
+        const press = (what: string) => until(sim, 6, () => (verbs.push(...sim.events.map((e) => e.type)), verbs.includes(what)), () => ({ action: sim.state.tick % 20 < 10 }));
+        press('read');
+        // In a corner of a round room the two may lie on both sides of its wall, a step from one another.
+        if (!verbs.includes('packBack') && !atHand(sim, f!.x, f!.y)) put(sim, id, f!);
+        sim.state.kept = [];
+        press('packBack');
         expect(verbs, `${id} ${seed}`).toEqual(expect.arrayContaining(['packBack', 'read']));
       }
     }

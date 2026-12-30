@@ -144,7 +144,8 @@ export function cloudGeometry(): BufferGeometry {
   return make(v, 0.16);
 }
 
-export const DECOR_MODELS: Record<DecorKind, () => BufferGeometry> = {
+export type ScenicKind = Exclude<DecorKind, 'relay'>;
+export const DECOR_MODELS: Record<ScenicKind, () => BufferGeometry> = {
   /** A quarter of the trunk that goes down through the great cellar. Four of them stand together. */
   trunk: () => {
     const v = new Vox(12, 26, 12);

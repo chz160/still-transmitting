@@ -8,8 +8,10 @@ import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
 import { PROMPTS, type PromptId } from '../data/teaching.ts';
 import { PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
+import { WARDEN } from '../data/warden.ts';
 import { opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
 import { incoming, mustDodge } from '../sim/systems/foes.ts';
+import { isOpenWarden } from '../sim/systems/warden.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
@@ -42,7 +44,7 @@ const TAG_GAP = 4;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it',
 };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
@@ -69,6 +71,9 @@ const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, stri
 };
 /** What is said on coming near a hazard, before it does anything. */
 const HAZARD_SAID: Record<HazardId, string> = { roots: 'Dry roots: step softly', chill: 'Ice-cold water, deep and slow', pores: 'It breathes: cross when it rests' };
+/** As the Warden goes on to each of his phases: what is different now, and what one does about it. */
+const WARDEN_SAID = { 1: 'He gets up. Strike when he has missed', 2: 'He is loose. Let him run into a relay', 3: 'The lights are out. He goes by sound now', 4: 'He sits down. The way to the root is open' };
+const BARK = 'Only bark. Wait until he has missed';
 const NAMES = { rain: 'Rain', fog: 'Fog' };
 /** What is said when the weather is on its way: what it will do, in time to do something about it. */
 const SKY_SAID = { rain: 'Rain soon: cold, no torches', fog: 'Fog soon: you see less far' };
@@ -308,7 +313,7 @@ export class Hud {
     // Nothing else helps against this one.
     this.dodge.classList.toggle('must', lit && mustDodge(sim));
     this.dodge.classList.toggle('off', !ready);
-    this.main.classList.toggle('now', target?.verb === 'attack' && target.foe.mode === 'recover');
+    this.main.classList.toggle('now', target?.verb === 'attack' && (target.foe.mode === 'recover' || ('type' in target.foe && target.foe.type === 'warden' && isOpenWarden(sim, target.foe))));
   }
 
   /** Shows how hurt a Kept or an animal is, above its head. Position in CSS px; null hides it. */
@@ -432,6 +437,9 @@ export class Hud {
       if (e.type === 'shoot' && e.left === 0) this.toast('That was your last arrow');
       if (e.type === 'refused') this.refuse(e.why, e.item);
       if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');
+      if (e.type === 'wardenTurn') this.toast(WARDEN_SAID[e.to], false, WARDEN.said);
+      if (e.type === 'keptHit' && (this.barks = e.bark ? this.barks + 1 : 0) === WARDEN.told) this.toast(BARK, false, WARDEN.said);
+      if (e.type === 'wardenBack') this.toast('He goes back to the root');
       if (e.type !== 'playerHurt') continue;
       if (flashes.steady) this.struck = STRUCK;
       else this.hurtLevel = 1;
@@ -439,6 +447,9 @@ export class Hud {
     const last = events.find((e) => e.type === 'refused');
     this.refused.now = last ? refusal(last.why, last.item) : '';
   }
+
+  /** Blows at the Warden, one after the other, that have done next to nothing. */
+  private barks = 0;
 
   /** What has come into the bag in one moment. A box that is taken down gives back up to seventeen things, so with more than two only the one there is most of is named. */
   private sayPicked(events: readonly SimEvent[]): void {
