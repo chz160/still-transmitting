@@ -3,7 +3,7 @@ import { PLACES, type Barrier, type CaveId } from '../../data/places.ts';
 import { SIGNAL } from '../../data/signal.ts';
 import { GOALS, LAST_CAVE } from '../../data/story.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
-import { fits, has } from '../pack.ts';
+import { has } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, KeptMode } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
@@ -95,9 +95,9 @@ function drowned(sim: Sim): boolean {
 
 /**
  * Whether they are still where they were brought as a captive, and the radio lies there with what they carried. It would come out of a pack that they do not have, and lead them to gear instead of out.
- * What does not fit any more does not count: they have taken the rest, and nothing else says so.
+ * Once they have opened it the radio is out, whatever had to stay there for want of room.
  */
-const withoutRadio = ({ state: { player: p } }: Sim): boolean => p.held && !!p.lost?.carried.some((o) => fits(p, o.item, o.wear));
+const withoutRadio = ({ state: { player: p, packs } }: Sim): boolean => p.held && packs.some((k) => k.id === p.lost?.pack && !k.opened);
 
 /** Whether they are so close to where it leads that it keeps quiet. */
 const closeTo = (sim: Sim, at: { x: number; y: number }): boolean => Math.hypot(at.x - sim.state.player.x, at.y - sim.state.player.y) < SIGNAL.near[sim.area.cave ? 'cave' : 'land'];

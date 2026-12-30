@@ -322,6 +322,10 @@ describe('in the cell, where the radio is in the pack that they do not have', ()
     takeBack(sim, heapOf(sim));
     expect(sim.state.player.lost!.carried).toHaveLength(1);
     expect(wait(sim, SIGNAL.waits + 1)).toHaveLength(1);
+    // Nor does it go quiet again when there is room for that thing later.
+    sim.state.player.pack.pop();
+    expect(goalOf(sim)).not.toContain('your things');
+    expect(wait(sim, SIGNAL.every.cave + 1)).toHaveLength(1);
 
     const bare = captive({ pack: false });
     bare.state.kept = [];
