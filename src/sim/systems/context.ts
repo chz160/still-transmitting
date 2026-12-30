@@ -58,8 +58,8 @@ export const opensPack = (t: Target | null): boolean => t?.verb === 'recover' &&
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
 const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
-/** Does nothing to anybody. The Warden on his root is one of them: from across the room a bow would be on him before Vale could be talked to. */
-const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted';
+/** Does nothing to anybody. The Warden on his root or on his way there is one of them: from across the room a bow would be on him before Vale could be talked to. */
+const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted' || foe.mode === 'back';
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);

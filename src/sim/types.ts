@@ -244,6 +244,7 @@ export interface Player extends Body {
 export type WardenMode =
   | 'rooted' // hangs on the root, until somebody comes near
   | 'wake' // getting up, or going from one phase to the next: nothing hurts him
+  | 'back' // on his way to the root again, because nobody is there any more
   | 'stalk' // going after somebody, or in the dark after what he hears
   | 'swing' // the four blows, each from its first sign until it lands
   | 'slam'

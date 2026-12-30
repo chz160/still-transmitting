@@ -9,7 +9,7 @@ import type { Kept, WardenMode } from '../types.ts';
 import type { Area, Cave } from '../world/area.ts';
 import { spawnKept } from './keptArrive.ts';
 import { enter, isWounded, type Mode, type Senses } from './keptBrain.ts';
-import { canWalk, go, still } from './keptMove.ts';
+import { canWalk, fits, follow, go, setOut, still } from './keptMove.ts';
 import { relayRuns, sees } from './light.ts';
 import { hearFrom } from './noise.ts';
 import { hurtPlayer } from './player.ts';
@@ -116,8 +116,23 @@ export function depthIn(sim: Sim, k: Kept, at: Point): number {
 /** Speed for `go` and `chase`, which let the wounded limp. He does not. */
 const pace = (k: Kept, part: number): number => (SPEED * part) / (isWounded(k) ? AI.limp : 1);
 
+/** So many metres round are better than a tile that he does not fit into the middle of. */
+const TIGHT = 50;
+
 /** Walks to a place, round the few things that stand in the room. They are small and far apart, so he need not know a way: he keeps to one side until he is past. */
 function walk(sim: Sim, k: Kept, to: Point, part: number): void {
+  if (!inChamber(sim, k) && inChamber(sim, to)) {
+    // From out there it is round a corner, so he does need to know the way, and he is too wide to keep close to a wall.
+    const from = { x: k.x, y: k.y };
+    if (k.plan <= 0 || !k.route.length) {
+      k.plan = AI.replan;
+      const cost = (x: number, y: number) => (fits(sim, sim.area, { x: x + 0.5, y: y + 0.5 }, BODY) ? 0 : TIGHT);
+      setOut(sim, k, sim.paths.find(sim.area, k, to, { cost }) ?? [], [k]);
+    }
+    if (!follow(sim, k, pace(k, part))) still(k);
+    return step(sim, k, Math.hypot(k.x - from.x, k.y - from.y));
+  }
+  if (k.route.length) k.route = [];
   const want = Math.atan2(to.y - k.y, to.x - k.x);
   const ahead = Math.min(1.4, Math.hypot(to.x - k.x, to.y - k.y));
   let ang: number | null = null;
@@ -223,7 +238,9 @@ const MODES: Record<WardenMode, Mode> = {
   /** Goes after somebody, or in the dark after what he has heard, until it is time for a blow. */
   stalk(sim, k) {
     const { stage } = sim.state.finale;
-    const room = roomOf(sim.area)!;
+    const { warden } = roomOf(sim.area)!.later;
+    // A run or somebody at the door has led him out. What is in the room is behind a wall now, so he comes in before anything else.
+    if (inChamber(sim) && !inChamber(sim, k)) return walk(sim, k, warden, WARDEN.pace.after);
     if (inTheDark(sim) && !hasHeard(k)) return grope(sim, k);
     const at = target(sim, k);
     const d = Math.hypot(at.x - k.x, at.y - k.y);
@@ -235,11 +252,22 @@ const MODES: Record<WardenMode, Mode> = {
     if (d <= WARDEN.near) return still(k);
     if (stage > 1) return walk(sim, k, at, WARDEN.pace.after);
     // As far as the root lets him.
-    const { warden } = room.later;
     const off = Math.hypot(at.x - warden.x, at.y - warden.y);
     const to = off <= WARDEN.tether ? at : { x: warden.x + ((at.x - warden.x) / off) * WARDEN.tether, y: warden.y + ((at.y - warden.y) / off) * WARDEN.tether };
     if (Math.hypot(to.x - k.x, to.y - k.y) < 0.3) still(k);
     else walk(sim, k, to, WARDEN.pace.tied);
+  },
+
+  /** To the root, as harmless and as safe as if he hung there already, and he gets up again for the same things. So nobody finds him on his feet in a phase that has not begun anew. */
+  back(sim, k, s) {
+    const { warden } = roomOf(sim.area)!.later;
+    if (inChamber(sim) && inChamber(sim, k) && s.d < WARDEN.wakes) return wake(sim, k);
+    const d = Math.hypot(warden.x - k.x, warden.y - k.y);
+    k.facing = turnToward(k.facing, d < 0.4 ? Math.PI / 2 : Math.atan2(warden.y - k.y, warden.x - k.x), WARDEN.turns * DT);
+    // With nobody in the room to see it he takes the last step at once, or gets past whatever was in his way.
+    if (d > 0.4 && (k.t < WARDEN.home || inChamber(sim))) return walk(sim, k, warden, WARDEN.pace.back);
+    Object.assign(k, { ...warden, vx: 0, vy: 0, facing: Math.PI / 2 });
+    enter(k, 'rooted');
   },
 
   swing: wind('swing'),
@@ -287,10 +315,13 @@ const inTheWay = (sim: Sim, k: Kept): boolean => Math.hypot(sim.state.player.x -
 
 /** Nobody is to be heard. He goes here and there in the dark, where somebody might be, and does not strike. */
 function grope(sim: Sim, k: Kept): void {
+  const room = roomOf(sim.area)!;
   const p = sim.state.player;
   if (!k.heard || k.plan <= 0 || Math.hypot(k.heard.x - k.x, k.heard.y - k.y) < 1 || k.stuck > AI.stuckFor) {
     const [ang, r] = [sim.rng.range(-Math.PI, Math.PI), sim.rng.range(WARDEN.dark.near[0], WARDEN.dark.near[1])];
     k.heard = { x: p.x + Math.cos(ang) * r, y: p.y + Math.sin(ang) * r };
+    // Through the door he does not go on a guess.
+    if (!inChamber(sim, k.heard) && bitsAt(sim.area, room, k.heard)) k.heard = { ...room.later.warden };
     k.plan = WARDEN.dark.minds;
     k.stuck = 0;
   }
@@ -321,22 +352,13 @@ function rise(sim: Sim, k: Kept, seconds: number): void {
   sim.emit({ type: 'wardenTurn', id: k.id, x: k.x, y: k.y, to: 3 });
 }
 
-/** Back to the root, with the health with which this phase began. */
+/** Nobody is there any more. He has the health again with which this phase began, and the lights are on until it does. */
 function goBack(sim: Sim, k: Kept): void {
   const { finale } = sim.state;
-  const { warden } = roomOf(sim.area)!.later;
-  if (k.chased <= WARDEN.lets + DT * 1.5) {
-    k.hp = healthAt(finale.stage);
-    finale.relays = [];
-    enter(k, 'stalk');
-    sim.emit({ type: 'wardenBack', id: k.id, x: k.x, y: k.y });
-  }
-  const d = Math.hypot(warden.x - k.x, warden.y - k.y);
-  k.facing = turnToward(k.facing, d < 0.4 ? Math.PI / 2 : Math.atan2(warden.y - k.y, warden.x - k.x), WARDEN.turns * DT);
-  // Nobody is in the room to see that he takes the last step at once, or that something was in his way.
-  if (d > 0.4 && k.t < 12) return walk(sim, k, warden, WARDEN.pace.back);
-  Object.assign(k, { ...warden, vx: 0, vy: 0, facing: Math.PI / 2, chased: 0 });
-  enter(k, 'rooted');
+  finale.relays = [];
+  enter(k, 'back');
+  Object.assign(k, { hp: healthAt(finale.stage), chased: 0, quiet: 0 });
+  sim.emit({ type: 'wardenBack', id: k.id, x: k.x, y: k.y });
 }
 
 /** One tick of him, in the place of what the others do. */
@@ -344,10 +366,10 @@ export function stepWarden(sim: Sim, k: Kept, s: Senses): void {
   // Without his room there is nothing that he could do. Only the root ties him to what he is.
   if (k.mode === 'down' || !roomOf(sim.area)) return still(k);
   if (!(k.mode in MODES) && k.mode !== 'stagger' && k.mode !== 'recover') enter(k, 'rooted');
-  if (isUp(k)) {
+  if (isUp(k) && k.mode !== 'back') {
     k.chased = inChamber(sim) ? 0 : k.chased + DT;
-    if (k.chased > WARDEN.lets) return goBack(sim, k);
-    if (inTheDark(sim)) listen(sim, k, s);
+    if (k.chased > WARDEN.lets) goBack(sim, k);
+    else if (inTheDark(sim)) listen(sim, k, s);
   }
   if (k.mode !== 'stagger' && k.mode !== 'recover') return MODES[k.mode as WardenMode](sim, k, s);
   still(k);
@@ -372,9 +394,10 @@ export function hurtWarden(sim: Sim, k: Kept, damage: number, dx: number, dy: nu
   if (k.mode === 'down') return;
   const inside = inChamber(sim);
   const open = isOpenWarden(sim, k) && inside;
-  const dealt = k.mode === 'rooted' || k.mode === 'wake' || !inside ? 0 : open ? WARDEN.open.least + damage * WARDEN.open.part : damage * WARDEN.hide;
+  const waits = k.mode === 'rooted' || (k.mode === 'back' && inChamber(sim, k));
+  const dealt = waits || k.mode === 'back' || k.mode === 'wake' || !inside ? 0 : open ? WARDEN.open.least + damage * WARDEN.open.part : damage * WARDEN.hide;
   const end = HP * WARDEN.from[finale.stage as 1 | 2 | 3]!;
-  if (k.mode === 'rooted' && inside) wake(sim, k);
+  if (waits && inside) wake(sim, k);
   // No phase is ever passed over, however hard the last blow was.
   if (dealt) k.hp = Math.max(end, k.hp - dealt);
   const over = dealt > 0 && k.hp <= end;

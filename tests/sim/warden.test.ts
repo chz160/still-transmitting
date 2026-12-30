@@ -11,6 +11,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { incoming } from '../../src/sim/systems/foes.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
+import { fits } from '../../src/sim/systems/keptMove.ts';
 import { relayRuns } from '../../src/sim/systems/light.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { canStart, depthIn, inChamber, isOpenWarden, isUp } from '../../src/sim/systems/warden.ts';
@@ -231,6 +232,18 @@ describe('his blows', () => {
     }
   });
 
+  it('are not led astray by somebody who walks against him: he stands, and they are held up', () => {
+    for (const mode of ['wake', 'swing', 'slam', 'recover'] as const) for (const [x, y] of [[0, 1], [-1, 0], [0.7, -0.7]] as const) {
+      const sim = woken({ stage: 2 });
+      const at = { x: W.x + 3, y: W.y + 1 };
+      Object.assign(him(sim), { ...at, vx: 0, vy: 0, mode, t: 0, until: 1.4 });
+      standAt(sim, at.x + x * 2, at.y + y * 2);
+      run(sim, 0.8, () => ({ move: walkTo(sim, him(sim)) }));
+      expect(him(sim), mode).toMatchObject(at);
+      expect(Math.hypot(sim.state.player.x - at.x, sim.state.player.y - at.y), mode).toBeGreaterThan(0.6);
+    }
+  });
+
   it('can each be got out of with one dodge at the button that lights up', () => {
     for (const blow of ['swing', 'slam', 'burst', 'rush'] as const) for (const at of [[0, 2], [1.6, 2], [-2, 0.4]] as const) {
       const sim = woken({ stage: 2 });
@@ -398,7 +411,7 @@ describe('what has been reached stays', () => {
       // Into the way that leads here.
       const door = until(sim, 30, (s) => !inChamber(s), (s) => {
         s.state.player.hp = 100;
-        return { move: getOut(s) };
+        return { move: walkTo(s, ROOM.outside) };
       });
       expect(door, String(stage)).toBeGreaterThan(0);
       run(sim, WARDEN.lets + 14, () => ((sim.state.player.hp = 100), {}));
@@ -406,6 +419,83 @@ describe('what has been reached stays', () => {
       expect(sim.state.finale).toMatchObject({ stage, relays: [] });
     }
   });
+
+  /** Out by the door until he turns round, and so many seconds more. */
+  const outUntilBack = (sim: Sim, more = 0): void => {
+    const out = (s: Sim) => ((s.state.player.hp = 100), { move: walkTo(s, ROOM.outside) });
+    expect(until(sim, 30, (s) => s.events.some((e) => e.type === 'wardenBack'), out)).toBeGreaterThan(0);
+    run(sim, more, () => ((sim.state.player.hp = 100), {}));
+    expect(inChamber(sim)).toBe(false);
+  };
+
+  it.each([0, 1, 2, 3, 4])('whoever comes in again %i s after he has turned round has the whole phase before them, and in the third the dark as well', (more) => {
+    for (const stage of [1, 2, 3] as const) for (const seed of [1, 2]) {
+      const what = `phase ${stage}, seed ${seed}`;
+      const sim = woken({ stage, seed });
+      run(sim, 3, () => ((sim.state.player.hp = 100), {}));
+      him(sim).hp -= 40;
+      outUntilBack(sim, more);
+      let turned = -1;
+      const blows: { hp: number; lit: number }[] = [];
+      for (let i = 0; i < 25 * 30; i++) {
+        sim.state.player.hp = 100;
+        sim.step({ ...idleInput(), move: walkTo(sim, him(sim)) });
+        for (const e of sim.events) {
+          if (e.type === 'wardenTurn') turned = i;
+          if (e.type === 'wardenWindup') blows.push({ hp: him(sim).hp, lit: relays.filter((_, r) => relayRuns(sim, r)).length });
+        }
+        if (turned < 0) expect(blows, what).toEqual([]);
+      }
+      expect(turned, what).toBeGreaterThan(0);
+      expect(blows.length, what).toBeGreaterThan(2);
+      expect(blows[0], what).toEqual({ hp: start(stage), lit: stage === 3 ? 0 : 4 });
+      // Except for one that he has run into, nobody has touched them, so none of them comes on again.
+      if (stage === 3) expect(Math.max(...blows.map((b) => b.lit)), what).toBe(0);
+    }
+  }, 60_000);
+
+  it('on his way back he hurts nobody and nothing hurts him, and who stays away from him sees him hang on the root again', () => {
+    for (const stage of [1, 2, 3] as const) {
+      const sim = woken({ stage });
+      Object.assign(him(sim), { x: W.x + 2, y: W.y + 1 });
+      if (stage > 1) Object.assign(him(sim), { x: W.x + 7, y: W.y - 3 });
+      outUntilBack(sim);
+      const from = { x: him(sim).x, y: him(sim).y };
+      // Into a corner of the room, far from him and from the root.
+      standAt(sim, W.x - 7, W.y + 1);
+      const all = during(sim, 9);
+      expect(all.filter((e) => ['wardenTurn', 'wardenWindup', 'playerHurt'].includes(e.type)), String(stage)).toEqual([]);
+      expect(him(sim), String(stage)).toMatchObject({ mode: 'rooted', hp: start(stage), ...W });
+      expect(sim.state.finale.relays).toEqual([]);
+
+      // A blow does nothing to him, but he gets up.
+      Object.assign(him(sim), { ...from, mode: 'back', t: 0 });
+      sim.step(idleInput());
+      expect(him(sim).mode).toBe('back');
+      hurtKept(sim, him(sim), 30, 0, 1);
+      expect(him(sim), String(stage)).toMatchObject({ mode: 'wake', hp: start(stage) });
+      expect(sim.state.finale.relays).toHaveLength(stage === 3 ? 4 : 0);
+    }
+  });
+
+  it('if the fight has led him out of the room he finds the way in again, from wherever he can stand', () => {
+    for (const stage of [1, 2, 3] as const) {
+      const sim = woken({ stage });
+      let places = 0;
+      for (let x = 30; x < 48; x += 1.5) for (const y of [31.5, 33.9, 36, 41]) {
+        if (!fits(sim, sim.area, { x, y }, KEPT.warden.radius) || inChamber(sim, { x, y })) continue;
+        places++;
+        standAt(sim, W.x + 0.5, W.y - 3);
+        Object.assign(him(sim), { x, y, vx: 0, vy: 0, mode: 'stalk', t: 0, until: 0, plan: 0, route: [], stuck: 0 });
+        const blows: string[] = [];
+        const took = until(sim, 8, (s) => (blows.push(...s.events.filter((e) => e.type === 'wardenWindup').map((e) => e.type)), inChamber(s, him(s))));
+        expect(took, `phase ${stage}, from ${x},${y}`).toBeGreaterThan(0);
+        // Behind the wall there is nobody to strike at.
+        if (took > 1) expect(blows.length, `phase ${stage}, from ${x},${y}`).toBe(0);
+      }
+      expect(places).toBeGreaterThan(20);
+    }
+  }, 60_000);
 
   it('a game that is closed in the middle of it goes on just as it would have, in every phase', () => {
     for (const stage of [1, 2, 3] as const) {
@@ -459,10 +549,10 @@ it.each([1, 2])('the bot goes in at the mouth of the Choir, hears Vale, beats hi
   expect(sim.state.finale).toMatchObject({ stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'after'] });
 }, 120_000);
 
-/** Towards the room before this one, by the shortest way. */
-function getOut(sim: Sim): { x: number; y: number } {
+/** Towards a place, by the shortest way. */
+function walkTo(sim: Sim, at: { x: number; y: number }): { x: number; y: number } {
   const p = sim.state.player;
-  const to = sim.paths.find(sim.area, p, ROOM.outside, { who: 'player' })?.[1] ?? ROOM.outside;
+  const to = sim.paths.find(sim.area, p, at, { who: 'player' })?.[1] ?? at;
   const d = Math.hypot(to.x - p.x, to.y - p.y) || 1;
   return { x: (to.x - p.x) / d, y: (to.y - p.y) / d };
 }

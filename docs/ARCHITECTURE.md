@@ -277,6 +277,7 @@ What is in it and why is in GAME_DESIGN section 11. The numbers are in `data/war
   It belongs to the world and not to a survivor. Only `stage` counts for how far the fight is. There is no way back from a stage.
 - **He is one of `state.kept`**, of the type `warden`, without a `post`. Whatever takes him from there (a defeat, coming in anew, a map that has changed) does no harm: `stepFinale` runs before the Kept and puts him to the root again, with the health that belongs to `stage`. So nothing about a lost fight has to be cleaned up anywhere.
   He has modes of his own (`WardenMode`) and a table for them in `systems/warden.ts`; `recover`, `stagger` and `down` are those of the others.
+  Nobody in the room for 3 s sends him `back`, and from there only `wake` leads into the fight. So every phase begins in `rise`, which is what lets the relays fail.
 - **`depthIn` is the one answer to what a blow of his hits.** The rule, the mark on the ground (`render/blows.ts`), the lit dodge button (`incoming`) and the way of a dodge without a direction (`dodgeWay`) ask it. A new blow is an entry in `BLOWS`, a case there, a way to stand in `render/warden.ts` and a sound in `BLOW_SOUNDS`.
 - **He is always seen** where nothing is in between (`glows` in `systems/light.ts`), because he shines himself.
 - **Nobody else comes in** as long as the player is in the room (`keepOut` in `systems/kept.ts`).

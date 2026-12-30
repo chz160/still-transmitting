@@ -23,6 +23,8 @@ export const WARDEN = {
   tether: 3,
   /** With nobody in the room for this long he goes back there. */
   lets: 3,
+  /** If that takes him longer than this, and nobody sees it, he is there all the same. */
+  home: 12,
   /** Parts of his speed: going round on the root, walking after somebody, going back, feeling his way. */
   pace: { tied: 0.5, after: 0.66, back: 0.7, gropes: 0.35 },
   /** He walks up to somebody as near as this, from middle to middle. */

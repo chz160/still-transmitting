@@ -626,8 +626,10 @@ export function separate(sim: Sim): void {
     const px = k.x - p.x;
     const py = k.y - p.y;
     const pd = Math.hypot(px, py);
-    if (pd < min && !p.dodge) {
+    if (pd < min && !p.dodge && !(k.type === 'warden' && k.mode === 'rush')) {
       const push = (min - pd) * 0.6;
+      // Nobody shoves the Warden about: whoever walks into him is held up. Unless there is a wall behind them, or they could not get out.
+      if (k.type === 'warden' && moveBody(sim, a, p, (-px / (pd || 1)) * push, (-py / (pd || 1)) * push, PLAYER.radius) > push * 0.3) continue;
       moveBody(sim, a, k, (px / (pd || 1)) * push, (py / (pd || 1)) * push, r);
     }
     for (const o of list.slice(i + 1)) {

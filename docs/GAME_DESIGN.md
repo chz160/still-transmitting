@@ -626,12 +626,15 @@ He stands at the root and does nothing until somebody comes within 3.6 m of him 
 | **Run** | 2, 3 | 1 s | a long lane | low, head down |
 
 **When he can be hurt.** The root covers him, so a blow that comes at any time does a fifth of its damage. After three in a row the game says so. After an attack of his that **missed** he is open for 1 to 2 s, in a relay for 3 s, and in the dark to anybody whom he has not heard. If he hits, he is not open but strikes again. So standing before him with the button held loses, and one who gets out of the way
-wins with any weapon. While he is open a blow does 9 and 40 % of its own damage: 21 with a machete, 18 with a spear, 15 with an axe, 19 with an arrow. So a good weapon makes the fight shorter, and none makes it hopeless. Nothing interrupts his blows. While he gets up or goes from one phase to the next nothing hurts him, and he hurts nobody.
+wins with any weapon. While he is open a blow does 9 and 40 % of its own damage: 21 with a machete, 18 with a spear, 15 with an axe, 19 with an arrow. So a good weapon makes the fight shorter, and none makes it hopeless. Nothing interrupts his blows, and nobody can push him aside: whoever walks into him is held up. While he gets up or goes from one phase to the next nothing hurts him, and he hurts nobody.
 
 **In the dark** he is always to be seen: the lichen in his coat glows and he shimmers with it, every step throws a ring on the ground that is drawn through the dark, and the marks of his blows are as bright as before. Each step is heard, too. So neither light nor sound is needed, only easier.
 
-**Losing** follows the rules of section 7. He goes back to the root and has the health with which the phase that he had reached began, for this survivor and for all that come after. The same if the player leaves the room for more than 3 s, goes out of the cave or is carried off. A phase that has been reached is never lost, and
+**Losing** follows the rules of section 7. He goes back to the root and has the health with which the phase that he had reached began, for this survivor and for all that come after. The same if the player leaves the room for more than 3 s, goes out of the cave or is carried off. Until those 3 s are over he still strikes at somebody in the doorway or just beyond it, and nothing hurts him from there. On his way back he is as when he hangs there:
+nothing hurts him, he hurts nobody, and he gets up again if somebody in the room comes within 3.6 m of him or strikes him. The phase then begins anew, and in the third the lights go out again. A phase that has been reached is never lost, and
 nothing that the fight needs can be: any weapon and also bare hands do, and there are no other ways to get stuck. Nothing wounds him from outside the room.
+
+If the fight has led him through the door and the player goes back in past him, he comes in again before he does anything else.
 
 **The other Kept** do not come into this room. As long as the player is in it, those who were after them go back to their posts, and whoever had been called goes away.
 
