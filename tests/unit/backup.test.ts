@@ -579,20 +579,23 @@ describe('a phone that goes off without warning', () => {
     expect(b.link!.code).not.toBe(code);
     db.kept.way = null;
     const c = here();
-    await settle();
-    expect(c.link!.code).toBe(code);
+    await vi.waitFor(() => expect(c.link!.code).toBe(code));
   });
 
   it('knows its copies again as soon as the database answers, if that was late', async () => {
     await here().start(at(10));
     writeDown();
-    await here().now(at(20));
+    const a = here();
+    await a.now(at(20));
+    const { sum } = a.link!;
     db.kept.way = never;
     const b = restart();
     expect(await b.now(at(30))).toBe('other');
     db.kept.way = null;
     // The same page, without a new start.
     await b.now(at(31));
+    // Nothing has waited for it, so it may only be here by now.
+    await vi.waitFor(() => expect(b.link!.sent).toContain(sum));
     expect(await b.now(at(40))).toBeNull();
     expect(await tickThere(b)).toBe(40);
   });
