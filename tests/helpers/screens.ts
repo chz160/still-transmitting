@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
+import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
@@ -11,6 +12,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
+import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
 
 /**
@@ -37,6 +39,7 @@ type Game = TestWindow['__game'] & {
   dark: HTMLElement;
   engine: { lost: boolean };
   clock: { advance(s: number): number };
+  loudness: Loudness;
   controls: { hint(): void; take(yaw: number): Input };
   placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
@@ -49,6 +52,8 @@ type Game = TestWindow['__game'] & {
   setWeather(what: Weather, soon?: boolean): void;
   statsOn: boolean;
   wakeInCell(cause: string): void;
+  stage(scenes: Scene[], leads: boolean, from: number, done: () => void): void;
+  scenes: object;
   defeat(): void;
 };
 export interface Stage {
@@ -64,6 +69,8 @@ export interface Stage {
   /** A campfire behind the player, so that there is a base in which things can be moved. */
   hearth(): void;
   say(...words: string[]): void;
+  /** So many seconds into a shot of a scene. */
+  scene(of: 'OPENING' | 'WAKING', shot: number, t: number): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
   play(ticks: number, action?: boolean): void;
@@ -86,7 +93,7 @@ export interface Stage {
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
-declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings };
+declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING', Scene> };
 
 export interface Screen {
   name: string;
@@ -103,7 +110,7 @@ const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, 
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
 /** As long as a name can be. */
 const LONGEST = { name: 'Anselm Marchetti' };
-const consts = { RADIO_SAID, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -211,6 +218,10 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
   { name: 'the modulator is found', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('N', 'sump'), s.play(3)), sees: '.toast' },
   { name: 'somebody in a black room is heard', open: (s) => (s.cave(), s.foe('charge', { type: 'hollow', area: 'tidewell', x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 }), s.on({ type: 'keptCharge', id: 77, x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 })), sees: '.cues i' },
+  { name: 'one of the blind is near: up to where the stick is quiet', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.play(2)), sees: '.stick.hush.hint b' },
+  { name: 'one of the blind is near, joystick out', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.g.hud.stick.setAttribute('class', 'stick on'), s.play(2)), sees: '.stick.hush.on b' },
+  { name: 'one of the blind has heard the player', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.play(2), s.hush(), s.g.hud.heard(c.HEARD_YOU)), sees: '.toast.ear' },
+  { name: 'one of the blind has heard the player, among other messages', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.needs(20), s.play(2), s.hush(), s.g.hud.heard(c.HEARD_YOU), s.say('+12 Driftwood', 'Your bag is full')), sees: '.toast.ear' },
   { name: 'placing under the ground', open: (s) => (s.cave(), s.g.placing.start(s.g.sim, 'campfire')), sees: '.tag.bad' },
 ];
 
@@ -279,6 +290,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a new day', open: (s) => s.on({ type: 'woke', by: 'need', need: 'warmth', x: 0, y: 0, night: { fires: 2, meat: 3, hares: 2, water: 1 } }) },
   { name: 'in the cell', open: (s) => s.g.wakeInCell('hunger') },
   { name: 'in the cell, after the spores', open: (s) => s.g.wakeInCell('spores') },
+  { name: 'in the cell, not saved', open: (s) => ((s.g.saves.trouble = 'blocked'), s.g.wakeInCell('warmth')), sees: '.note' },
   { name: 'defeat', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'boar', defeated: true, captured: true, pack: [] }), s.g.defeat()) },
   { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
@@ -294,6 +306,13 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the next survivor, and who that is', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, nth: 2 }), s.g.banner.introduce(s.g.sim.state.player), s.play(1)), sees: '.banner' },
   // The version of the screens above still waits, and its button takes the place of the name.
   { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.onNewVersion(null), s.g.pause()), sees: 'h2 small' },
+  { name: 'title, once the opening has been seen', open: (s) => (localStorage.setItem('still-transmitting/opening', '1'), s.g.showTitle()), sees: '[data-act=opening]' },
+  { name: 'title, damaged game, once the opening has been seen', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.'), sees: '[data-act=opening]' },
+  // Every line that is said, because the longest is not the only one that can be cut off.
+  ...OPENING.shots.map((shot, i) => ({ name: `the opening, ${shot.name}`, open: new Function('s', `s.scene('OPENING', ${i}, ${shot.words!.at(-1)!.from + 1})`) as Screen['open'], sees: '.telling' })),
+  { name: 'the opening, after a tap beside the button', open: (s) => (s.scene('OPENING', 0, 3), document.querySelector('.scene')!.dispatchEvent(new Event('pointerdown'))), sees: '.skip.here' },
+  { name: 'the opening, after a call', open: (s) => (s.scene('OPENING', 3, 3), s.g.pause()), sees: '.scene .on' },
+  { name: 'waking up on the shore', open: (s) => s.scene('WAKING', 0, 3), sees: '.skip' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
@@ -387,6 +406,12 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         if (of === undefined) p.lost = bag;
         else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], home: null, deeds: p.deeds });
       },
+      scene(of, shot, t) {
+        const player = g.scenes as unknown as { fresh: boolean; t: number; step(s: number): void };
+        g.stage([window.__scenes[of]], false, shot, () => {});
+        while (player.fresh) player.step(0);
+        player.t = t;
+      },
       say: (...words) => words.forEach((w) => g.hud.toast(w)),
       on(...events) {
         g.hud.onEvents(events as SimEvent[]);
@@ -399,6 +424,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         for (let i = 0; i < ticks; i++) {
           g.sim.step({ move: { x: 0, y: 0 }, action, dodge: false, quick: false, commands: [] });
           const events = [...g.sim.events];
+          g.loudness.step(g.sim);
           g.engine.onEvents(events);
           s.on(...events);
         }

@@ -34,6 +34,33 @@ and they may then keep surviving on the same island.
 Tone: spare, damp, lonely, a little dry. The Kept are colleagues who did not get to leave.
 Never tribal: no masks, bones, totems, face paint, chanting villages, spears or huts.
 
+### The opening
+
+A new game begins with a short scene (`OPENING` in `src/data/scenes.ts`, played by `src/render/scenes` and `src/ui/scene.ts`). It tells the premise and nothing else: who went there, that a light went on for years,
+that others followed it, and what the sea did. **Everything above this heading is for later and may not be told or hinted at in it:** what the beacon is for, what became of Vale and her people, how many they were,
+when it was, and that there is anything to choose. Her people are seen in field gear of a kind that none of the Kept wears.
+
+The pictures tell it. The words are there for the name, and nobody needs them to understand.
+
+| Shot | s | Seen | Moves | Heard, and what is seen doing it | Words |
+|---|---|---|---|---|---|
+| 1 Landing | 7.5 | A bay in the morning, green and empty. A blue launch with a white wheelhouse, three people in it: a woman with red hair and a light coat, one in green, one in blue | The launch runs up the beach. She goes ashore first and looks at the land with a hand over her eyes. The others carry cases | Sea, breeze; the keel on the sand; steps; a case put down | "Dr. Imogen Vale, a field biologist, landed on an island that is on no chart." |
+| 2 Beacon | 8.5 | A hill at dusk: a red and white mast, two tents, a table with a radio, cases | The lamps of the mast flash and all three look up. Then she lights a lantern and walks away into the trees, and one of them looks after her. The light of the lantern goes with her | The ping of the beacon with each flash; the click of the lantern; her steps, fainter and fainter | "She put up a radio beacon." "Then nobody heard from her again." |
+| 3 Years | 7.5 | The same hill. Nobody is there any more | Days and nights run over it. Bushes, ferns and young pines come up in the camp. One tent falls in, then the other. The beacon flashes as before | The same ping; canvas that comes down | "The beacon went on, year after year." |
+| 4 Flotilla | 8 | The open sea at night. Four small orange boats, a lamp and one person in each. Ahead of them a dark island with the red light on it | The boats make for the light. Clouds come up | The same ping; bows in the water | "This spring, volunteers went to look for her. They steered by its light." |
+| 5 Wreck | 7.5 | Black rocks before a beach, rain, breakers | The first boat strikes a rock and breaks in two. One half stays on the rock, the other goes under. The second is thrown on its side, the third turns over. Everybody is in the water in their orange vests, and swims for the beach. It goes dark | Sea, rain; wood that breaks; people who fall into the water; the sinking half creaks | "The sea took every boat." |
+| 6 Waking | 5.4 | The shore of the game itself, close: the survivor on their belly, planks, a ring and a scrap of orange cover beside them | Eyes open, fall shut and open again. The water runs back. They push themselves up, kneel, stand and turn, while the picture draws back to where it is in play | Sea; the water; their clothes; a step | None. The name of the survivor and that of the place come up in play, as always |
+
+Together 44.4 s, of which 39 are the opening. **Waking up** (`WAKING`) is the last of it and also a scene of its own: every later survivor begins with it, wherever they land, at whatever hour and in whatever weather, and as the person that they are.
+What the sea left lies on the nearest level spot, stays there until the player has gone away, and is of no use.
+
+- **The game stands still in a scene.** Nothing happens to anybody, no need falls and no time passes. A game is the same with and without its scenes.
+- **"Skip"** is there from the first moment to the last, in the corner of the thumb that hits. It leads straight into play, past the waking as well. Nothing that one needs to know is only in a scene. A tap elsewhere makes the button stand out for a moment and does nothing else.
+- **A call, a turned phone, a lost picture or leaving full screen** stops it at that moment. "Go on" goes on from there.
+- **It is seen once.** Whoever closes the game in the middle finds the pause page, and "Continue" goes on with the shot in which they were. Once it is over or skipped it does not come back. The title has "See the opening" from then on.
+- **Less flashing:** no days run by in shot 3 and only the plants grow, the beacon shines steadily, and every picture comes out of the dark in two seconds. **Less shaking:** the blows against the rocks do not shake the picture.
+- It works without sound: everything that is heard is seen. Nobody speaks.
+
 ## 2. Time
 
 | | |
@@ -206,6 +233,16 @@ There is one for every captive who gets out. Others have one again only when the
 - Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
   a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
+### Who is heard
+
+Hollows go by noise alone, so while one is near the screen shows how far the player is heard. It says the same in every cave, and is taken from the noises of the simulation, not from the stick.
+
+- **The ring** on the ground has the true radius: close around the feet at rest, 1 m for a quiet step, 4 m for a walk, 8 m for a run, 10 m for a blow of the player that lands (3 m if it hits nobody), an arrow too, 13 m when roots crack. A fine broken line means quiet, a thick whole one loud, so nobody has to tell
+  colours apart. From 9 m on, where it would leave the picture, it gets thicker instead of wider. A sudden noise shows for at least 0.35 s.
+- **The stick** has a broken line in it. As long as the knob stays inside, the steps are quiet. It is there before a thumb is, too.
+- **When:** from the moment in which a living Hollow is within 14 m until all have been farther than 17 m for 1.5 s, so nothing flickers at the border. It fades in and out in 0.4 s and never flashes. Elsewhere there is nothing of it.
+- **The words** "It heard you. Creep aside, then stand still" come in the moment in which a Hollow hears a survivor for the first time, and once more for one who has been taken alive, because it matters most in the cell. It then stands for 0.4 s before it comes. Other messages give way to them.
+
 ### Sound
 
 - All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
@@ -233,10 +270,13 @@ There is one for every captive who gets out. Others have one again only when the
      on top of what they had already done: tracks, flags and at most two blows' damage, which never break a piece. If the raid was beaten before the player fell, nothing more happens. No second raid comes that night.
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
+   - The page before the cell says first what to do: they are blind but come to every sound, creep, and creep aside and stand still if one comes. After that come the ring, that the next defeat is the last, and in two sentences what happened.
+     If the game cannot be saved, the page says so in place of what happened.
+   - One mistake is not the end. Whoever runs until the first guard comes, creeps aside, stands still and creeps on gets out in at least 18 of 20 games. Whoever only runs does not.
    - Closing the game on the page that tells of all this brings the page back.
 2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. If the pack was never fetched from the cell, that place is named as well. Nothing moves until the player goes on, and closing the game brings the card back.
    One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
-3. **New survivor** with a generated name and look lands in a different region's landing point, day continues, needs 80,
+3. **New survivor** with a generated name and look wakes up on the shore ("The opening" in section 1) at a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).
    - **The region** is neither the one that the last one died in nor the one where they landed. A cave counts as the region of its mouth. The landing points are part of the map: water and a way out near, and no cave mouth.
    - **Nothing waits there:** the Kept that were about are gone, the quiet minute of section 5 holds, animals are calm, and none that attack people is within 30 m. No raid comes in that night.

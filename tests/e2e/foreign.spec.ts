@@ -1,6 +1,6 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
-import { countGl, ON_ISLAND } from '../helpers/page.ts';
+import { countGl, ON_ISLAND, withoutScenes } from '../helpers/page.ts';
 import { Foreign, Site } from '../helpers/site.ts';
 
 /*
@@ -12,8 +12,9 @@ declare const window: Window & { __troubles: string[]; __game?: { engine: { fini
 
 const expect = strict.configure({ timeout: 30_000 });
 const test = base.extend<{ site: Site; foreign: Foreign }>({
-  site: async ({}, use) => {
+  site: async ({ context }, use) => {
     const site = await Site.open('A');
+    await withoutScenes(context);
     await use(site);
     site.close();
   },

@@ -54,7 +54,7 @@ export const install = (page: Page): Promise<void> =>
       const faint = (e: Element | null): boolean => e !== null && (getComputedStyle(e).opacity === '0' || faint(e.parentElement));
       // The readout is only for those who test the game.
       const shown = (e: Element) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.readout') && !faint(e);
-      const root = asked ? document.querySelector(asked) : ['.turn', '.dark', '.layer > .page, .layer > .menu', '.hud'].map((s) => document.querySelector(s)).find((e) => e && shown(e));
+      const root = asked ? document.querySelector(asked) : ['.turn', '.dark', '.scene', '.layer > .page, .layer > .menu', '.hud'].map((s) => document.querySelector(s)).find((e) => e && shown(e));
       if (!root) return [`nothing there${asked ? `: ${asked}` : ''}`];
       const all = [...root.querySelectorAll<HTMLElement>('*')].filter(shown);
       for (const s of needs) if (!all.some((e) => e.matches(s))) out.push(`${s} is missing`);

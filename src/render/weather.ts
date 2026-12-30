@@ -120,12 +120,18 @@ export class WeatherView {
     // Clouds stay for as long as it rains, and the first drops fall from the ones that have gathered.
     this.clouds += (of('rain', AHEAD.rain) - this.clouds) * k;
     this.haze += (of('fog', AHEAD.fog) - this.haze) * k;
-    dim(e, CLOUDS, this.clouds, dark);
-    dim(e, HAZE, this.haze, dark);
-    uniforms.uRain.value = now === 'rain' ? there : 0;
-    uniforms.uMist.value = this.haze;
+    this.show(e, dark, this.clouds, this.haze, now === 'rain' ? there : 0);
     // Beyond the usual sight there is nothing to hide, and the veil of the night must not change with it.
-    uniforms.uClear.value = sim.clearFor < DAY_SIGHT ? sim.clearFor : 1e3;
+    if (sim.clearFor < DAY_SIGHT) uniforms.uClear.value = sim.clearFor;
+  }
+
+  /** Hangs so much of it over the picture, 0 to 1 each. A scene on a stage of its own says so itself. */
+  show(e: Environment, dark: number, clouds: number, haze: number, rain: number): void {
+    dim(e, CLOUDS, clouds, dark);
+    dim(e, HAZE, haze, dark);
+    uniforms.uRain.value = rain;
+    uniforms.uMist.value = haze;
+    uniforms.uClear.value = 1e3;
     this.own.uDark.value = dark;
     // As bright as the sky behind it, and never as dark as the night.
     this.own.uRainColor.value.copy(e.sky).multiplyScalar(0.55 + 0.3 * (1 - dark)).lerp(tmp.setHex(0xffffff), 0.12);

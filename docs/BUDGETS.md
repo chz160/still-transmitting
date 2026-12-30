@@ -37,6 +37,9 @@ The heaviest scene on the test map has 198,000 triangles and 178 draw calls, whi
 That scene has the survivor who costs the most with all gear on, five decoys that rattle and the bags of the twelve who are remembered, all at one camp. Bags are one draw call and one shadow, however many lie there: as single things they would take 24.
 Crabs and hares cast no shadow, because each shadow is one more draw call.
 
+**The scenes** (#134) have stages of their own, and nothing of the island is drawn with them. The most that any moment of the opening takes is 105 draw calls and 119,000 triangles, shadows included, and 8.1 MB of textures at the lowest pixel density (`tests/e2e/scenes.spec.ts`).
+Waking up is the game's own picture at the landing with a dozen draw calls more, on an empty beach.
+
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed,
@@ -46,6 +49,9 @@ A night slept on the island is one tick of 15 to 40 ms there, with a raid and ev
 
 **Rain** is one draw call and 1,800 triangles, and nothing at all while it is dry. Its streaks cover about 2% of the picture by day and 0.5% at night, which `tests/e2e/draw-order.spec.ts` sees as 1.19 pixels worked out for each one shown
 instead of 1.17. Fog and the drops on the ground have no pass of their own: they are a few more sums in shaders that run anyway. What they cost a phone has not been measured, because no phone has shown them yet.
+
+**The ring near the blind** is one draw call and 192 triangles, and nothing at all while none of them is within earshot. The heaviest scenes have none, because Hollows stay in caves. There, beside the first Hollow of each cave, the picture
+takes 23 (Tidewell), 20 (Rootcellar), 28 (Sump) and 25 draw calls (Choir) with the ring, and 82,000 triangles at most (`tests/e2e/earshot.spec.ts`).
 
 **Sight and cover.** In the thickest part of the Pinewood it takes 0.14 ms a tick on the test machine to find out who of a raid and of 14 animals can be seen, and 0.06 ms in the wood of the
 test map or behind the walls of a base, without animals. `tests/sim/budget-sight.test.ts` allows 0.4 ms as it would be on the test machine, and 1.4 times what it takes now, counted in yards: see below. Whether somebody is covered from the camera is asked only when something is heard, and takes 0.04 ms there and up to 0.03 ms beside a

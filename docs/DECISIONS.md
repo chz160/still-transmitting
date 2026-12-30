@@ -650,6 +650,19 @@ Small choices made without asking. Newest last.
 - **"You have what Maren left", not "You have your pack again".** Whoever takes the bag of somebody who died never had it. The button says "Take the bag" then, and on the way out of a cave the game says whose bag is still in there. Only their own is "your pack".
 - **"Fall again, and you will not wake"** in the cell, in place of "and it is over": for the game it is not.
 
+## Heard by the blind (#132)
+
+- **A ring on the ground, not a readout beside the bars.** Both were built and looked at on 915x412. "Heard 8 m" with three waves is easy to read, but it stands in the corner, away from the Hollow that one has to watch, and leaves the player to guess whether that one is nearer than 8 m.
+  The ring answers just that, because the Hollow stands inside it or not. It costs a draw call, but only in caves, where there is room for more than a hundred.
+- **"Creep aside, then stand still", not "Stand still".** A Hollow runs to the place where it heard the last step and strikes there. In 20 simulated games everybody who froze on the spot was hit, and of those who first crept aside only 7 were (with 0.6 s to react).
+- **The guards are as they were**: no longer start for the captive, no change to speed, hearing or damage. Whoever knows what to do survives one mistake as the cave is (19 of 20 games with 0.3 s to react, 20 with 0.6 s, 19 with 0.8 s, 17 with a whole second), so what was missing was knowing it.
+- **The words come once for every survivor**, not once in a game: each has a first defeat of their own, and somebody else may be playing by then. Whoever was heard in a cave before they were taken gets them once more in the cell, where the next fall is the last.
+- **The ring counts a blow that lands with the 10 m that others hear.** In the sim that noise belongs to whoever was hit, so that they do not run after their own body, but it is the player who made it, and the next Hollow comes for it. An arrow counts the same,
+  though it is heard from where it hits: a ring that is a little too wide on one side is better than one that says nothing.
+- **The ring gets thicker instead of wider than 9 m.** Cracking roots are heard 13 m away, and a ring of that size lies outside the picture on every phone.
+- **On low phones the stick rests a little lower and nearer the edge**, for everybody and not only near the blind. It is easier to see now, so it must not lie under the labels of the needs.
+- **An unsaved game takes the place of the story on the page before the cell.** The two do not fit on the smallest phone together with what decides over life and death.
+
 ## Moving small things (#131)
 
 - **The piece stands where it stood until it is put down.** No Kept, call, reload or defeat can lose it, and the saved game needs no new field. The price: the player is not seen carrying it. A line stays around it, so that it is clear which of two boxes is meant.
@@ -662,3 +675,23 @@ Small choices made without asking. Newest last.
 - **Moving is quiet**, like looking through a bush (3 m). Nothing is hammered.
 - **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
 - **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.
+
+## The opening, and waking up on the shore (#134)
+
+- **"Skip" skips everything that is left before play, also the waking.** Whoever taps it wants to play, and two taps for one wish are one too many. In the waking it is there as well, although that takes only 5.4 s: the tenth survivor of somebody may land on a bad day.
+- **A tap beside the button does not skip.** Thumbs lie on the glass, and the first tap after "Play" often comes twice. It draws a ring around "Skip" for 1.4 s, so whoever taps to get on finds out where.
+- **After an interruption it waits, and does not go on by itself.** Somebody who comes back from a call has to see that it is still there. "Go on" is a tap, and only a tap can ask for full screen and sound again.
+- **Whoever closes the game in the middle goes on at the beginning of the shot in which they were,** by way of the pause page, as with every game. Not at the exact second: half a line read is no line. Never from the beginning of the opening, unless they had only seen the first shot. The game counts as begun from the
+  first picture on and is saved then, so the phone may close the page at any moment.
+- **That is kept on this phone and not in the save.** A save says what happened on the island, and this did not. So a backup that is loaded on another phone goes straight into play.
+- **The title offers "See the opening" only once it has begun here.** A new player should have one thing to tap. It leads back to the title and starts no game.
+- **What the scene is made of is made in the dark before it, with "Skip" already there,** and not while "Starting…" is on the button. So nobody waits for a scene that they do not want. Behind the title it is made first of all that can wait, for those who have no game yet, so usually there is nothing left to wait for.
+- **The number of people and years is not said.** "Year after year" and three people. The five and the eleven years are for the journals of the caves, and whoever counts may see only that some are not in the picture.
+- **Vale is seen to walk away into the trees at dusk with a lantern, and her people look on.** It says that she vanished and leaves open how. Nothing green glows, nobody stands in the trees, and nobody looks afraid.
+- **A day of the years goes by in about two seconds,** not faster: a light that goes on and off many times a second is what the setting for less flashing is there against, and nobody could follow it.
+- **The boats strike rocks in the rain, without lightning.** It would be the brightest flash of the game, and nothing in the game has lightning.
+- **Everybody who is thrown into the water is seen swimming for the shore.** They are the survivors of this game, the first of them the player.
+- **The survivor lies with their head inland and the sea behind them,** whichever way that is, and turns to where the game has them look while they get up. So the picture does not jump when play begins.
+- **Planks, a ring and a scrap of cover lie beside them and stay until they have left.** They cannot be picked up. To take them away before the player's eyes would be odd, and to give them a use would make a game with the scene another one than without.
+- **No name in the waking.** Name and place come up in play as before (#29), once.
+- **Words stay for a second and 0.3 s for each word at the least.** That is slower than most people read, and a test holds it.

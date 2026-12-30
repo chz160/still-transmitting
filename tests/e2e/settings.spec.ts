@@ -113,6 +113,8 @@ test('where the browser keeps nothing they hold until the page is closed, and da
   await pick(page, 'Small').tap();
   await button(page, 'Back').tap();
   await button(page, 'Play').tap();
+  // Nor does it keep that the tests go past the opening.
+  await button(page, 'Skip').tap();
   await frames(page, 5);
   expect(await shows(page)).toMatchObject({ left: true, action: 92 });
   await button(page, 'Pause').tap();

@@ -69,7 +69,7 @@ bot ───────────────┘                            
     again and again must count from when it was due, not from the picture that noticed (`Score`), or it falls behind when there are fewer pictures. A new part of the sound with parts of its own has to be named in the test of `pace.spec.ts` that watches every method.
   - `own: true` is for what the player does: nothing steps back for it. `playAt` gets it from `OWN_EVENTS`, everything that the bag or a box plays has it, and a plain `sound.play` for a deed of the player must say it itself.
   - `Scape` reads the game with every picture and says what is around the player: the beds (`BEDS`: sea, wind, fire, beacon, rain, fog, cave), the mood and the stage. `Score` turns mood and stage into notes and figures. Neither knows about WebAudio, so both run in unit tests. While `Scape.hums` the figure waits, unless the effects are off.
-    When it plays is `RADIO`, what it consists of is `FIGURES` (`data/music.ts`): the recipe `received` and the trace in `ui/wire.ts` are both made from the same strokes, so they cannot differ. `ui/radio.ts` decides which words of `RADIO_SAID` go with a figure, and `platform/told.ts` keeps on the phone what has been said.
+    When it plays is `RADIO`, what it consists of is `FIGURES` (`data/music.ts`): the recipe `received` and the trace in `ui/wire.ts` are both made from the same strokes, so they cannot differ. `ui/radio.ts` decides which words of `RADIO_SAID` go with a figure, and `platform/told.ts` keeps on the phone what has been said. The words about the blind are kept there too, by survivor.
     `tests/e2e/heard.spec.ts` plays the game and looks at what reaches the browser's audio, so a part that is no longer joined to the rest fails there.
     A bed must come from something that is seen, and nothing in one may be alive.
   - `LOUD` in `data/levels.ts` is how loud a sound is meant to be on a phone's speaker, `LEVELS` the factor that gets it there. After a change to a recipe `tests/e2e/listen.spec.ts` says which factor is right.
@@ -184,6 +184,8 @@ bot ───────────────┘                            
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
   that two things about as near do not take turns. Water is all one there, so the marker keeps to its bank by itself: `main.ts` hands the last one back as `bank`. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.
   So is what has to wait in a raid for a damaged piece that they are on their way to (`toRescue`), also while `raid.left` is on its way back, and what need not because it stands in their way (`inTheWay`).
+- **How far the player is heard** near the blind: `ui/loudness.ts` reads `state.noises` after every tick and says how wide the ring is, whether it is there, and when the words are due. A new thing that the player does and whose noise does not carry their id has to be added to `isOwn` there. `render/earshot.ts` draws the ring, one mesh in one draw call, and
+  `Controls.hush` shows the quiet part of the stick, whose size comes from `PLAYER.quietTilt`. When it comes and goes is `EARSHOT` in `data/cues.ts`. `tests/helpers/prisoner.ts` has simulated people in the cell, who know no more than a player does.
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
 
 ## Areas
@@ -355,6 +357,33 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - The paused game draws only while `Engine.stale` is set. Whatever changes how the paused picture looks must set it.
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
   the browser refuses a picture from the start. Never keep a reference to either.
+
+## Scenes
+
+Short scenes that are told by pictures (#134): the opening, and waking up on the shore. All that is in one is data in `src/data/scenes.ts`: `Scene` is a list of `Shot`s. The player for them knows no scene by name.
+
+- **`Stage`** (`render/scenes/stage.ts`) shows a shot. `set` is either a stage of its own out of `SETS`, a small made-up piece of land and water (`set.ts`) in a `Scene` of three.js of its own, or `world`, the map of the game around the player (`Engine.act`).
+  Places are in metres. On the map of the game they count from the player and "south" is toward the nearest sea, so the same data fits every landing.
+- **`Cast`** (`cast.ts`) puts people, things, lamps and waves where they are at a moment. **Everything follows from the time in the shot alone**, so a shot can begin anywhere, looks the same every time and can wait at any moment. Only what flies up (`bursts`) and what is heard depend on having come by.
+- **`ScenePlayer`** (`ui/scene.ts`) has the clock, the dark, the words, the sounds and the buttons. `Game.tell(scenes)` plays some of them before play goes on, in the mode `scene`, in which no tick is run. **Nothing of a scene may write to `sim.state`**; `tests/e2e/scenes.spec.ts` compares the hash before and after.
+- **How far this phone has got** is in `platform/scenes.ts`, by the seed and the number of the survivor. It is no part of the save.
+- **No graphics program is built for a scene.** It uses the materials of the engine, and `Engine.lend` moves the sun, the sky, the rain and the bits that fly into the scene that is drawn, so the lights are the same. Whatever needs a new material needs an example in `Engine.looks` like everything else.
+- **Models** come from `Stage.pieces`. `Engine.rehearse` puts them at the front of the queue behind the title for whoever is new here. What is missing is made in the dark before the first picture (`Engine.rehearsal`), with "Skip" on the screen, so nobody waits for a scene that they do not want. While a shot is on
+  the screen nothing is made at all. What a stage took of the graphics memory is given back at the end (`Stage.end`).
+
+**To add one** (the capture #135, the end of somebody and their camp #136, the first raid #137, Vale and the Warden #33):
+
+1. Write its shots as a table like that in section 1 of `GAME_DESIGN.md`: what is seen, what moves, what is heard and who does it, the words, the seconds.
+2. Add a `Scene` to `data/scenes.ts` and to `SCENES`. A value is either fixed or a list of moments, `[at, value]`, or `[at, value, 'soft']` to come to it gently.
+   - *Camera:* `at`, `near` (1 is as in play) and `turn`.
+   - *People:* `who` is `player`, one of the crew, a `Look` or `{ kept: 'watcher' }`. A `path` makes them walk, `face` turns them when they stand, `pose` is a list of names in `STANCES`, and `free` is as in play. `on` puts them on a thing. `carries` gives them something.
+   - *Things:* any model of `SceneModel`, a landmark (`place:mast`) or a plant (`node:pine`). What is not there from the beginning to the end has `from` and `to`; that is also how a tent turns into a fallen one.
+   - *Light and weather:* `time`, `bright`, `rain`, `clouds`, `lamps`, and `dark` for fading. *Sound:* `beds`, and `heard`, where `by` names who is seen doing it. *Words:* `words`.
+3. For a new stage add one to `SETS`; for a new thing a model in `render/scenes/models.ts`; for a new way to stand a line in `STANCES`.
+4. Play it with `Game.tell([IT])` where it belongs, and ask `Engine.rehearse(IT)` for its models some time before. A cave or a camp of the player is `world`: it is there already. The camera then looks from the player, so for something farther away put the player there first or give the shot a place on its own stage.
+5. `tests/unit/scenes.test.ts` goes through `SCENES` by itself: reading time, order, whether what is heard is in the picture. Add its lines to `tests/helpers/screens.ts`, and give it a test that it changes nothing.
+
+Tests about play go past all scenes with `scenes=off` in the local storage (`NO_SCENES` in `tests/helpers/address.ts`), which only preview builds know.
 
 ## Getting ready
 

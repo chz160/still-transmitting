@@ -50,6 +50,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   A phone that goes off at any moment still knows its own copies afterwards (#145). Where a copy is not known, "Back up now" names the survivor and the day of both games before anything is replaced.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
   to the light. The second defeat is final for this survivor.
+  Noah was caught there at once and had not understood that he should creep (#132). The page now says first what to do. Near a Hollow, in every cave, a ring on the ground shows how far the player is heard, the stick shows up to where it is quiet, and the first time that one hears the player a line says what to do.
+  The Hollows themselves are as they were. Simulated people who only run get out in 3 of 20 games, those who only walk in 11, those who make one mistake and then do what the game says in 19 or 20, those who creep in all. **Whether people see the ring and get out is for the next playtest.**
 - After the second defeat somebody else goes on in the same world (#29). A page says who died, how long they lived, of what, and where their bag lies. Then another survivor with a name and a look of their own comes ashore in another region,
   with needs at 80, a torch, two rations and a bandage, and with a first defeat of their own. Everything done to the world stays: barriers, clues, the map, the camp, boxes, weather and time. The bag lies where the last one fell, or as near to it as bare hands
   can get, so that nothing that is needed to finish is ever lost. Closing the game at any moment leads back to the page or to the next survivor. A backup holds it too.
@@ -85,6 +87,9 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
   blows; the waterskin, with which one carries ten drinks instead of three (#128); and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
   They are cut to every survivor (#29): four builds, nine cuts of hair and hats, each piece in orange, and what they have of their own stays in front.
+
+- The opening (#134): a new game begins with five short shots without speech, 39 s together, that tell why the player is here and nothing of what is to be found out. It goes on into the survivor waking up on the shore, and every later survivor wakes up like that,
+  wherever they land. "Skip" is there all the time. A call or a closed page loses nothing, and the title shows it again. Later scenes need only data: "Scenes" in `docs/ARCHITECTURE.md`. **No phone has shown it yet.**
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -187,6 +192,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
+- Waking up on the shore: did you know at once that this is you, and did it feel like the same person when you began to walk? After the third survivor, is it still welcome?
 - Close the game completely and open it again: how soon is the title there, and if you tap Play at once, how long does it say "Starting…"? Does the title jump or change when the picture behind it appears?
 - The first time that a Kept comes, a wall is damaged or a gate opens: does the picture still halt for a moment?
 - The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?
@@ -209,7 +216,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
 - Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Did you change your plans when rain or fog was announced, and was half a minute enough? Did you know why your torch went out, and that it was the rain that made you cold?
 - Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Did the fog feel dangerous, or only grey? Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
-- Waking in the cell: was it clear what had happened and what to do, or did you have to read the page twice? Did you know that the next defeat is the last?
+- The cell: did you see how loud you were, and did you get out?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?
 - The mouths that you could not open: did the words on the button tell you what to look for? Did you remember those places when you had it, and did you find them again?
