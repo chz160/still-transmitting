@@ -3173,8 +3173,13 @@ button.tile {
   .settings .list:has([data-flip='tips']) {
     grid-template-columns: 1.4fr 1fr;
   }
-  .settings .list:has([data-flip='tips']) > :not([data-flip='vibration'], .missing:not(.low), [data-flip='tips']) {
+  .settings .list:has([data-flip='tips']) > * {
     grid-column: 1 / -1;
+  }
+  .settings .list > [data-flip='tips'],
+  .settings .list > [data-flip='vibration'],
+  .settings .list > .missing:not(.low) {
+    grid-column: auto;
   }
   .settings .list .missing {
     align-self: center;
