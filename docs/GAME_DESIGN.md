@@ -261,6 +261,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 - **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
 - **In caves** everything echoes, the player's own steps less than the rest, and they are quieter than outside, so that they stand out no more than on grass or sand. That is only what the player hears: the Kept hear a step as far as anywhere else.
 - **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
+- **The signal of the beacon** (section 12) is the only sound with a mark that is no warning, and it neither looks nor sounds like one.
 - **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
 - **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
 
@@ -560,9 +561,47 @@ Losing follows the normal defeat rules; the Warden resets to the start of the ph
 
 ## 12. Fifteen clues
 
-Each is a short note (under 70 words) in someone's voice. All are in the caves: 3 in the Tidewell and 4 in each of the others. None is required to finish, but Vale's dialogue changes with 10 or more.
+Each is a note of under 70 words with its signature, written by somebody who was there. All are in the caves: 3 in the Tidewell and 4 in each of the others. None is required to finish, but Vale's dialogue changes with 10 or more. The words are in
+`src/data/clues.ts` and the people in `src/data/story.ts`; a test holds the two together.
 
-Each is a spot in a cave that is looked at with the large button and stays found. In the Tidewell these are marks on a wall (store), a torn chart (drowned room) and a ship's log (hall). `src/data/clues.ts` has those of the other caves. Until the notes are written (#32) each says one sentence.
+**What happened**, by the years since the landing. The notes are taken from this, and anything new about the past has to fit it:
+
+| Year | What | Told by |
+|---|---|---|
+| 1 | In April Dr. Imogen Vale lands with five others to study the Choir: **Tobias Renn**, engineer and her second, **Judith Crane**, surveyor, **Stefan Moll**, radio, **Agnes Pell**, doctor, and **Hugh Lomax**, stores. In May Renn puts up the mast, and they find that the root goes dim while it sends a steady note. Judith finds that all the lichen hangs on one root under the northern hill, sleeps beside it, and by July she has stopped speaking. She is the first. Vale sends their supply boat away by radio and puts her voice on the beacon: *do not come*. The voices of the expedition are not heard again outside | rootSketch (2 June), seedJars (20 June) |
+| 2 | They dig the Sump to find the end of the root. In September it comes through the wall. Cold slows it, so Renn lets the basin fill with water. Judith stands in it | pumpLog (30 September), waterMarks (4 November) |
+| 3 | In January, the second winter, the modulator burns out. The beacon goes on as a bare carrier, which every ship takes for a call for help. Renn mends the part by March and never takes it up: he has begun to listen. Stefan hears ships answer and cannot warn them, because his transmitter is in the beacon. In October the salvage boat *Constance* comes, skipper **Bette Harrow**, and winters in the cabin. Her mate **Dan Sorley** walks to the beacon and comes back Kept | wiringPlan (18 March), openRadio (12 October), chart (24 November) |
+| 4 | The castaways of several boats eat together, thirty in November and nineteen in January. Stefan is among those who no longer do. Agnes finds the word for them: kept. Hugh and Bette follow | storeBook (8 January), sixCoats (10 February) |
+| 5 | **Clara Wenning**, a passenger of the *Marigold*, writes down what the root sings. When a storm weakens the beacon for nine minutes, the Kept are quick. Agnes and Clara follow | noteSheets (6 May) |
+| 6 | The cutter *Good Intent*, master **Edmund Thole**, comes to help. Vale waves them off from the rocks, and they take it for joy. Renn has gone to the root to look after the relays, and it grows around him | logbook (17 March) |
+| 7 | In autumn Vale comes with fire to end it. Renn stands in front of the root and holds her until it is out | cutCoat (2 November) |
+| 8 | The Kept take **Peter Lunn** and **Joss Merrick** of the *Linnet* from the beach. Joss gets out of the cell, and is caught again | marks |
+| 9 | Vale scratches the names of everybody who came into the wall | nameRows (1 January) |
+| 12 | The flotilla follows the beacon and breaks on the rocks, eleven years after the landing. Vale is half Choir by now and says *we* | lastDiary, the player |
+
+What nobody on the island knows for certain, and no note says: whether the Choir wants anything. The Kept bring whoever they find to where it can be heard, and what they do beyond that, each remembers from their work.
+
+What the notes are for, in the order in which the caves open: the Tidewell says that the beacon has lured others before, that the Kept are people from the boats, and that those in the caves hear and do not see. The Rootcellar says what the root is and
+what it does to whoever sleeps near it. The Sump says what the beacon is for, and what the modulator is and where. The Choir says what is lost with either end of the story, and that Vale is still somebody who answers. Each stands by itself, so any can be missed.
+**Reading.** The button in front of one says "Read". The note opens on a page of its own, on paper or on stone, and the world stands still. It is in the journal from that moment on, also if the game is closed on the page. The journal, a page of the bag, lists what was found by cave and says how many there are, but not where. What was found since it was last opened is marked as new, and a dot on its button says so from the other pages. It belongs to the world, so the next survivor has all of it.
+
+Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is.
+
+Not to be said by anything before the end: that Vale would die with the root (#34), and that the engineer is still a danger (#33). A note may let somebody guess it.
+
+**The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
+
+**The goal** stands above the notes in the journal, in one sentence that is true at that moment. It never names a cave that nobody has seen, nor gear that nobody has held.
+
+**The signal.** The radio in the pack, which crackles with the talk of the Kept (section 6), also picks up the beacon. Its note runs in the root and is clearest where the root is open, and that is at the caves:
+
+- **It leads** to the next cave that can be opened, and to the Choir in the end: from there backwards, whatever still shuts a cave asks for its key gear, and that for the cave it lies in. If the gear has been taken from there and is not in the bag, the signal leads to where it lies, be it a
+  box, the floor or the bag of somebody who died. If that is in a cave, it leads to the mouth, and inside to the thing itself. In a cave that has nothing more to give, it leads to the way out; in the Choir, to the end of it.
+- **It is heard** first 30 s after the first survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
+- **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads. It comes when that is over. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
+- **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
+- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the first signal is being explained, so that nobody has to read about both at once.
+- **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way.
 
 ## 13. Pacing target
 
