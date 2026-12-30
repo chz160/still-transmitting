@@ -132,10 +132,12 @@ const toClearing = (page: Page) =>
   });
 
 test.describe('Play', () => {
+  /** Play asks, and Get up asks once more as long as it has not come: this stand-in never shows that it has. */
+  const ASKED = ['fullscreen', 'lock landscape', 'fullscreen', 'lock landscape'];
   test('goes full screen, then asks for landscape', async ({ page }) => {
     const errors = errorsOf(page);
     await play(page, 'works');
-    expect(await page.evaluate(() => (window as any).__calls)).toEqual(['fullscreen', 'lock landscape']);
+    expect(await page.evaluate(() => (window as any).__calls)).toEqual(ASKED);
     expect(errors).toEqual([]);
   });
 
@@ -151,7 +153,7 @@ test.describe('Play', () => {
     test(`starts the game when full screen ${kind}`, async ({ page }) => {
       const errors = errorsOf(page);
       await play(page, kind);
-      if (kind !== 'missing') expect(await page.evaluate(() => (window as any).__calls)).toEqual(['fullscreen', 'lock landscape']);
+      if (kind !== 'missing') expect(await page.evaluate(() => (window as any).__calls)).toEqual(ASKED);
       await toClearing(page);
       const f = await Fingers.on(page);
       await f.down(1, 160, 280);
