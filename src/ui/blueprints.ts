@@ -2,6 +2,7 @@ import type { ItemId } from '../data/items.ts';
 import { STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { count } from '../sim/pack.ts';
 import { missing } from '../sim/systems/build.ts';
+import { isRuin } from '../sim/systems/structures.ts';
 import type { Sim } from '../sim/sim.ts';
 import { make } from './hud.ts';
 import { icon } from './icons.ts';
@@ -75,15 +76,19 @@ export class BuildTab implements Tab {
       el.setAttribute('aria-label', `${name}, ${size.join(' by ')}. ${about} You have ${sayNeeds(pack, needs)}.`);
     }
     const { pieces, needs } = openNeeds(sim);
-    const some = sim.state.structures.some((s) => s.area === sim.area.id);
+    const here = sim.state.structures.filter((s) => s.area === sim.area.id);
+    const acts = [
+      here.some((s) => STRUCTURES[s.kind].movable && !isRuin(s)) && `<button class="go quiet" data-do="move">${icon('move')}Move</button>`,
+      here.length > 0 && `<button class="go quiet" data-do="clear">${icon('clear')}Take down</button>`,
+    ].filter(Boolean).join('');
     const open = pieces
       ? `<p>${pieces === 1 ? 'One piece is' : `${pieces} pieces are`} marked out. Still needed:</p><div class="needs-row wrap">${haveNeed(pack, needs)}</div>`
       : '<p>Marking out is free. Then hold the big button to put materials in.</p>';
-    this.panel.innerHTML = `<div class="scroll"><h2>Build</h2>${open}</div>${some ? `<div class="acts"><button class="go quiet" data-do="clear">${icon('clear')}Take down</button></div>` : ''}`;
+    this.panel.innerHTML = `<div class="scroll"><h2>Build</h2>${open}</div>${acts && `<div class="acts tools">${acts}</div>`}`;
   }
 
   press(b: HTMLElement): void {
-    const tool = b.dataset.do === 'clear' ? 'clear' : (b.dataset.plan as StructureKind | undefined);
+    const tool = b.dataset.do === 'clear' || b.dataset.do === 'move' ? b.dataset.do : (b.dataset.plan as StructureKind | undefined);
     if (!tool) return;
     this.shell.sound('tap');
     this.shell.place(tool);

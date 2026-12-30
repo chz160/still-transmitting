@@ -659,6 +659,7 @@ Small choices made without asking. Newest last.
 - **Pieces of a ruin do nothing until they are whole.** A bed among the moss that works would make the ruin the next camp for nothing, and a fire that burns there would look like the player's own. Repair costs less than a new piece, because what is left counts: a stone wall at 40 % takes six tenths of the price.
   Together with half of what was in the boxes, the bag and the journal that makes the way worthwhile, and nothing in the game needs it.
 - **Repair at a ruin wants a press of its own.** Whoever fells trees beside one with the thumb down must not find their wood in a stranger's wall. It also stands behind nearly everything else that is in reach.
+- **A piece of a ruin stays where it is until it is whole.** "Repair it first" stands there for whoever wants to move it (#131). Otherwise the box of a ruin could be carried into the camp for nothing. Nor do its walls and its fire hold a base in its place, as they are nobody's.
 - **A gate of a ruin hangs open.** Closed, it would let the player through and nobody else, which is what only one's own gate does.
 - **The required things of a box that falls lie on the ground there,** where they glint. They only go back to where they came from when the whole ruin fades, as the design says.
 - **Those who live there are heard first.** They stand at their posts from about 30 m on, which is outside of any picture. The first time that somebody comes within 18 m of one, it is on the radio, and then every 7 s while nobody has seen them. The list of who lives there is in the record of the survivor, so it is in the save.
@@ -674,3 +675,16 @@ Small choices made without asking. Newest last.
 - **Remains are a shroud with stones on its edges and an orange band.** Somebody has covered them. Nobody says who.
 - **Games of version 12** get their ruins when they are opened. Which pieces were whose is not in them, so whatever stood before the last bag of somebody was thrown down is theirs, unless the living one has built or slept in that camp and has no other: nobody shall come back to a ruin in place of the camp in which they saved.
 - **The bot** reads a journal that it sees within 14 m, as it goes for bags, and takes from boxes in ruins what it needs once it has stood in front of them. It does not mend ruins, and goes nowhere just to look for one.
+
+## Moving small things (#131)
+
+- **The piece stands where it stood until it is put down.** No Kept, call, reload or defeat can lose it, and the saved game needs no new field. The price: the player is not seen carrying it. A line stays around it, so that it is clear which of two boxes is meant.
+- **"Move" stays in hand like "Take down".** Bag, Build, Move, then two taps for each piece, and one to stop: six for one piece, eight for two. Putting the tool away after each would be five and ten. Whoever tidies up a base moves more than one thing.
+- **Picking up is a tap and not a hold.** Nothing has happened yet, and the first cancel leaves the piece alone. Putting down is a tap like for a new piece.
+- **What cannot be moved is what holds a base in its place.** A move ends within 14 m (`HOME.reach`) of a finished campfire, shelter, wall, gate or spike trap that the piece stood within 14 m of. The base as the Kept see it (`sim.home`) would not do: its middle comes along with every box, so in enough steps
+  the whole of it could be carried away. So a snare in the wood, far from any base, cannot be moved: it gives back one wood, and "Only within the base" is what was asked for.
+- **Hidden Kept are given away by nothing.** Only those who fight, or are seen, are a reason to refuse. One who creeps up to the box unseen goes on to its new place: moving it shakes nobody off.
+- **Not at all during a raid, however far off they are.** Boxes and benches would make a wall that costs nothing and can be put up again wherever it is needed. New walls can still be built, as they cost something.
+- **Moving is quiet**, like looking through a bush (3 m). Nothing is hammered.
+- **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
+- **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.

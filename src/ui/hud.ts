@@ -24,7 +24,7 @@ import { icon, itemIcon, type IconName } from './icons.ts';
 import { make } from './make.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
-import { clearLabel, type Tag } from './tag.ts';
+import { clearLabel, moveLabel, type Tag } from './tag.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
@@ -316,21 +316,23 @@ export class Hud {
   showPlacing(sim: Sim, placing: Placing): void {
     const { on, tool, spot, piece, progress } = placing;
     const clear = tool === 'clear';
-    const mode = !on ? '' : clear ? 'clear' : 'plan';
+    // One that is in hand is placed like a new one.
+    const choose = tool === 'move' && placing.lifted === null;
+    const mode = !on ? '' : clear ? 'clear' : choose ? 'move' : 'plan';
     if (this.pad.dataset.placing !== mode) {
       this.pad.dataset.placing = mode;
       this.marks.stale = true;
-      if (on) this.placer.innerHTML = `${icon(clear ? 'clear' : 'place')}<u>${icon('close')}</u>`;
+      if (on) this.placer.innerHTML = `${icon(clear ? 'clear' : choose ? 'move' : 'place')}<u>${icon('close')}</u>`;
     }
     // The outline goes away without having been cancelled, which has to be said.
     if (placing.waiting && !this.waited) this.toast('Placing waits: danger');
     this.waited = placing.waiting;
     if (!on) return;
-    this.placer.classList.toggle('off', clear ? !piece : spot === null || spot.problem !== null);
+    this.placer.classList.toggle('off', clear ? !piece : choose ? !piece || placing.fixed !== null : spot === null || spot.problem !== null);
     // What was just marked out is no mistake.
-    this.placer.classList.toggle('done', !clear && spot?.fresh === true);
+    this.placer.classList.toggle('done', !clear && (spot?.fresh === true || spot?.problem === 'same'));
     this.placer.style.setProperty('--held', progress.toFixed(3));
-    const label = clear ? clearLabel(sim, piece) : spot?.problem ? 'Cannot be placed here' : 'Place here';
+    const label = clear ? clearLabel(sim, piece) : choose ? moveLabel(piece, placing.fixed) : spot?.problem ? 'Cannot be placed here' : 'Place here';
     if (this.placer.getAttribute('aria-label') !== label) this.placer.setAttribute('aria-label', label);
   }
 

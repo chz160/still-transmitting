@@ -38,7 +38,7 @@ type Game = TestWindow['__game'] & {
   engine: { lost: boolean };
   clock: { advance(s: number): number };
   controls: { hint(): void; take(yaw: number): Input };
-  placing: { start(sim: object, tool: StructureKind | 'clear'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null };
+  placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
   backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
@@ -62,6 +62,8 @@ export interface Stage {
   foe(mode: string, more?: object): void;
   /** A piece in front of the player. */
   piece(kind: StructureKind, more?: Partial<Structure>): void;
+  /** A campfire behind the player, so that there is a base in which things can be moved. */
+  hearth(): void;
   say(...words: string[]): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
@@ -147,6 +149,13 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'taking down, nothing near', open: (s) => s.g.placing.start(s.g.sim, 'clear'), sees: '.tag' },
   { name: 'taking down a full box', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag.away' },
   { name: 'taking down, let go too soon', open: (s) => (s.piece('wall'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.hasty = true)) },
+  { name: 'moving, a box to pick up', open: (s) => (s.piece('storage'), s.hearth(), s.g.placing.start(s.g.sim, 'move')), sees: '[data-placing=move] .btn.place:not(.off)' },
+  { name: 'moving, what cannot be moved', open: (s) => (s.piece('stoneWall'), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
+  { name: 'moving, a box of a ruin', open: (s) => (s.piece('storage', { ruin: 1 }), s.hearth(), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
+  { name: 'moving, one that has not left its place', open: (s) => (s.piece('collector'), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.lifted = 900), (s.g.placing.rot = 1), s.g.placing.aim(s.g.sim)), sees: '[data-placing=plan] .btn.place.done' },
+  { name: 'moving, to a free place', open: (s) => (s.piece('collector', { y: Math.floor(s.g.sim.state.player.y) + 2 }), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.lifted = 900), s.g.placing.aim(s.g.sim)), sees: '[data-placing=plan] .btn.place:not(.off)' },
+  { name: 'moving, while one of them is at work on the base', open: (s) => (s.piece('storage'), s.hearth(), s.foe('wreck', { x: s.g.sim.state.player.x + 7, prey: 900 }), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
+  { name: 'moved', open: (s) => (s.piece('collector'), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.moved = 900)), sees: '.tag' },
   { name: 'a region', open: (s) => ((s.g.sim.state.known.region = 'orchard'), s.on({ type: 'region', region: 'orchard' })), sees: '.banner' },
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
@@ -250,6 +259,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'cooking at a fire', open: (s) => (s.pack(['rawMeat', 2], ['wood', 3]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 }), s.on({ type: 'openCook', id: 900, recipe: 'cookedMeat' }), window.__frames(2)) },
   { name: 'cooking at a fire that needs no wood', open: (s) => (s.pack(['rawMeat', 2]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 }), s.on({ type: 'openCook', id: 900, recipe: 'cookedMeat' }), s.tap('.menu [data-do=feed]')) },
   { name: 'blueprints', open: (s) => (s.piece('wall'), s.bag('build')) },
+  { name: 'blueprints, with something that can be moved', open: (s) => (s.pack(['wood', 1]), s.piece('storage', { done: false, solid: false, put: {} }), s.bag('build')), sees: '[data-do=move]' },
   { name: 'blueprints, with pieces marked out', open: (s) => (s.pack(['wood', 1]), s.piece('wall', { done: false, solid: false, put: {} }), s.bag('build')) },
   { name: 'map', open: (s) => s.bag('map', '.pin.cave') },
   { name: 'map, a cave that is barred', open: (s) => s.bag('map', '.pin[data-place=sump]') },
@@ -394,6 +404,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.sim.state.structures.push({ id: 900, kind, area: 'island', x: Math.floor(p.x) + 1, y: Math.floor(p.y), rot: 1, put: { wood: 8 }, done: true, solid: true, hp: 5, ...box, ...more } as Structure);
         g.sim.base.refresh();
       },
+      hearth: () => s.piece('campfire', { id: 901, x: Math.floor(g.sim.state.player.x) - 2, hp: 40 }),
       lost: (x, y, of) => {
         const { state } = g.sim;
         const pack = [{ item: 'wood' as const, n: 1 }];

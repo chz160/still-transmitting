@@ -272,6 +272,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   ruin: { type: 'ruin', nth: 1, name: 'Tomas Farrow' },
   reclaimed: { type: 'reclaimed', id: 5, kind: 'wall' },
   placed: { type: 'placed', id: 5, kind: 'wall' },
+  relocated: { type: 'relocated', id: 5, kind: 'storage' },
   worked: { type: 'worked', verb: 'build', id: 5, kind: 'wall', done: false },
   openBox: { type: 'openBox', id: 5 },
   openCook: { type: 'openCook', id: 5, recipe: 'cookedMeat' },

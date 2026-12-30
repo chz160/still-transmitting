@@ -81,6 +81,10 @@ export const LOOKS: readonly Look[] = [
 
 interface Shown {
   piece: Structure;
+  /** Where it stood when this was made. */
+  x: number;
+  y: number;
+  rot: number;
   code: number;
   geometry: BufferGeometry;
   matrix: Matrix4;
@@ -237,7 +241,7 @@ export class StructuresView {
       const known = this.shown.get(s.id);
       if (!known) {
         if (this.near(sim, s)) return true;
-      } else if (++n && known.code !== codeOf(sim, s)) return true;
+      } else if (++n && (known.code !== codeOf(sim, s) || known.x !== s.x || known.y !== s.y || known.rot !== s.rot)) return true;
     }
     return n !== this.shown.size;
   }
@@ -269,7 +273,7 @@ export class StructuresView {
       matrix.elements[4] = lean[0];
       matrix.elements[6] = lean[1];
       near.push({ s, code, matrix });
-      this.shown.set(s.id, { piece: s, code, geometry: structureGeometry(lookOf(code)), matrix, lean });
+      this.shown.set(s.id, { piece: s, x: s.x, y: s.y, rot: s.rot, code, geometry: structureGeometry(lookOf(code)), matrix, lean });
       if (code & 1 && this.fires.length < FLAMES) this.fires.push(s.kind === 'standingTorch' ? { x, y: y + 1.6, z, size: 0.7 } : { x, y: y + 0.2, z, size: 1.05 });
     }
     for (const { s, code, matrix } of near) {

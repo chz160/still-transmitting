@@ -253,7 +253,7 @@ There is one for every captive who gets out. Others have one again only when the
    - **When:** in the moment in which the next one comes ashore, under the page about the end, and never later. Things grow fast on this island, so it is old at once, also for somebody who lands close by.
    - **A box that falls** loses what was in it, but for required items, which lie on the ground there.
    - **Use:** nothing in a ruin works: no sleep, no fire, no bench, no light, and the Kept do not take it for a camp. The gate hangs open for everybody. **Repair** on the large button, with a press of its own, makes a piece whole for the usual price, and then it is the player's. A box opens as it is.
-     Pieces can be taken down for the usual 50%.
+     Pieces can be taken down for the usual 50%, but not moved before they are whole, and a ruin is no base within which to move anything.
    - **Who lives there:** one Watcher, two, or a Caller with two. They stand guard like those of the cell in section 5, they are at their posts before the place comes into the picture, one of them is heard on the radio before anybody stumbles into them, and nobody comes back who was killed or driven away.
      Nobody lives in a ruin in which the player has a camp.
 6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map. It is under 90 words and stops the game. Each sentence is true, and says only what that survivor did or saw. How it ended is said below it by the game, with where the bag lies.
@@ -273,6 +273,11 @@ and can be repaired for materials in proportion, also from inside while somebody
 
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.
+
+**Moving:** what one person could carry can be put somewhere else for free: storage box, workbench, drying rack, water collector, standing torch and snare. It is chosen
+beside "Take down": one tap at the piece, one at its new place. Damage, uses, contents and what is still to come stay as they are. The piece stands where it stood until it is put down.
+The place has to be good for building, and within 14 m of a finished piece that cannot be moved and that the piece stood within 14 m of too. Not during a raid, not while one of the Kept fights within 8 m
+of the player, the piece or its new place, or is seen within 5 m of them (8 m if it is after something built). It is heard within 3 m, not 8 m like building.
 
 **Where:** on dry ground within 3.5 m, and all of a piece on one level. Trails, planks over water and the floors inside landmarks will do. Not in water,
 on a landmark, or where something grows or lies: that has to be gathered first, and stays away for as long as the piece stands. Nothing may be built
