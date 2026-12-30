@@ -134,6 +134,7 @@ test('what others bring into the page while the game is played disturbs nobody',
 });
 
 test.describe('what belongs to the game and does not come is told, and Play tries again', () => {
+  const styles = async (page: Page, site: Site) => /\/assets\/[^"]+\.css/.exec(await (await page.request.get(site.url)).text())![0];
   const MISSING: Record<string, (page: Page, site: Site) => Promise<() => Promise<unknown>>> = {
     'its script': async (_, site) => {
       site.faults.set(SCRIPT, 'refuse');
@@ -144,9 +145,28 @@ test.describe('what belongs to the game and does not come is told, and Play trie
       return () => page.unrouteAll();
     },
     'its style sheet': async (page, site) => {
-      const path = /\/assets\/[^"]+\.css/.exec(await (await page.request.get(site.url)).text())![0];
-      site.faults.set(path, 'refuse');
+      site.faults.set(await styles(page, site), 'refuse');
       return async () => site.faults.clear();
+    },
+    // On a slow processor the browser often tells of it before it goes on with the page. Here a script in between holds the page back until then. After a lost connection there is
+    // a sheet, but it belongs to nobody, and asking for its rules is an error.
+    'its style sheet, and the error is over before the title is made': async (page, site) => {
+      await page.route(`**${await styles(page, site)}`, (route) => route.abort('connectionreset'));
+      await page.route(`${site.url}/`, async (route) => {
+        const html = await (await route.fetch()).text();
+        await route.fulfill({ contentType: 'text/html', body: html.replace('<div id="app">', '<script src="/between.js"></script>$&') });
+      });
+      await page.route('**/between.js', async (route) => {
+        await page.waitForFunction(() => window.__troubles.includes('LINK'), null, { polling: 50 });
+        expect(await page.evaluate(() => 'early' in window)).toBe(false);
+        await route.fulfill({ contentType: 'text/javascript', body: '' });
+      });
+      return () => page.unrouteAll();
+    },
+    // As from a network that wants a login first. The browser takes it for an empty style sheet, without any error.
+    'its style sheet, with some other page in its place': async (page, site) => {
+      await page.route(`**${await styles(page, site)}`, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Log in</h1>' }));
+      return () => page.unrouteAll();
     },
   };
   for (const [what, lose] of Object.entries(MISSING)) {

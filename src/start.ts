@@ -124,24 +124,22 @@ onLeaveFullscreen(forget);
  * its statistics to the live one, extensions add theirs, and whatever refuses or breaks those must not keep anybody from the game.
  */
 const own = (url: string) => ['assets', 'src'].some((dir) => url.startsWith(`${location.origin}/${dir}/`));
-const isStyle = (l: HTMLLinkElement) => l.rel === 'stylesheet' && own(l.href);
 
 // Without the game nothing here would ever answer. An error of loading does not rise, so it is caught on its way down.
 window.addEventListener('error', (e) => {
   // What the game fetches later is told by the game.
   if (early.arrived) return;
-  const from = e.target;
-  if (from instanceof HTMLScriptElement && own(from.src)) early.fail(false);
-  else if (from instanceof HTMLLinkElement && isStyle(from)) bare();
+  if (e.target instanceof HTMLScriptElement && own(e.target.src)) early.fail(false);
   // A browser that is too old gets no further than this.
   else if (e instanceof ErrorEvent && own(e.filename)) early.fail(true);
 }, true);
 
-/** The style sheet did not come, and nobody could play without it. What little there is to read and to press should still be dark, and large enough for a thumb. */
-function bare(): void {
-  if (early.failed) return;
+/*
+ * Nobody could play without the game's style sheet. The browser holds this script back until that is there or lost, so one of its values tells which. Nothing else does: the error may
+ * have come before anybody here could hear it, there is none if some other page was sent in its place, and the link has a sheet in any case, which may not even be read.
+ * What little there is to read and to press should still be dark, and large enough for a thumb.
+ */
+if (!getComputedStyle(document.documentElement).getPropertyValue('--ink')) {
   early.fail(false);
   document.head.append(make('<style>body{margin:24px;background:#0c1518;color:#eef3ee;font:20px sans-serif}h1 span{display:block}button{min-width:160px;min-height:56px;font:inherit}svg{width:64px}</style>'));
 }
-// The browser holds this script back until it knows what becomes of the style sheet, so the error may be over.
-if ([...document.querySelectorAll('link')].some((l) => isStyle(l) && !l.sheet)) bare();

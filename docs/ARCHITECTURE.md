@@ -334,7 +334,9 @@ Three things take long on a phone: building the game, building graphics programs
 - **The page is not always as it was built.** Cloudflare adds a script for its statistics to the start page of the live site, before `</body>`, and extensions add what they like. Ad blockers, some browsers and
   some home networks refuse such things. So only a file of the game's own (`own` in `start.ts`: what Vite puts into `/assets`) may say that the game is not there: its script with all that this imports, and its style sheet. And nothing
   may wait for `load`, which a script that never answers holds back for minutes. What the game itself fetches later, of which there is nothing yet, has to be awaited in `begin`, which tells a failure on the title, or be told by whoever asks for it.
-  `tests/e2e/foreign.spec.ts` adds such things to the page as Cloudflare does.
+  Whether the style sheet came is not told by its error, which may be over before `start.ts` runs, nor by `link.sheet`, which is there in any case, but by one of its values (`--ink`).
+  Three things of others would still hold the game up for as long as they give no answer, because browsers keep to the order of the page: a style sheet; a plain script without `async` or `defer` before the game's or at the end of the body; and a module before the game's. Nothing
+  adds one today: Cloudflare's script is a module at the end. `tests/e2e/foreign.spec.ts` adds such things to the page as Cloudflare does.
 - **What the browser says only once must be heard before the first piece.** The page has loaded long before the game is there. So `hearBrowser` (`platform/offline.ts`) listens at the top of `main.ts` for the offer to install, `keepOffline`
   asks for a new version that has taken over meanwhile, `start.ts` stops the zooming and does what the settings say (`ui/dress.ts`), and a tap on Play makes the `AudioContext` that `Sound` takes over (`early.audio`). A listener that is new in `Game` or in
   `keepOffline` needs the question what happens to an event before that. Storing the game and looking for a new version wait until the game is there: they would compete with it.
