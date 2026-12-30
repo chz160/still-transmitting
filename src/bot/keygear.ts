@@ -112,6 +112,11 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
   for (const item of KEY_GEAR) {
     const all = found.filter((o) => o.item === item);
     const n = all.reduce((sum, o) => sum + o.n, 0);
+    // Fitted into the beacon it has done what it is for. Then there must be none left.
+    if (item === 'modulator' && sim.state.finale.end?.choice === 'transmit') {
+      if (n && !given) return `the ${item} has been fitted, and is there once more: ${all.map(at).join(', ')}`;
+      continue;
+    }
     if (!n) return `the ${item} is nowhere any more`;
     if (n > 1 && !given) return `there are ${n} of the ${item}: ${all.map(at).join(', ')}`;
   }

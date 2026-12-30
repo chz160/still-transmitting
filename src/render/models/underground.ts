@@ -164,16 +164,19 @@ export const DECOR_MODELS: Record<ScenicKind, () => BufferGeometry> = {
     return make(v, 1 / 12, true);
   },
   /** Where all of the root comes together. Bark that has split over what shines inside it, and arms that run off to every side. */
-  heart: () => {
-    const v = new Vox(25, 18, 25);
-    v.blob(12.5, 6, 12.5, 11, 11, 11, (x, y, z, r) => (y < 0 || (r < 0.8 && r > 0.6) ? -1 : r > 0.8 && hash2(x >> 2, (y >> 2) + (z >> 2) * 9, 95) < 0.52 ? shade(BARK, (hash2(x >> 1, y + z, 96) - 0.5) * 0.2) : -1));
-    for (let x = 0; x < 25; x++) for (let z = 0; z < 25; z++) for (let y = 0; y < 16; y++) {
-      if (Math.hypot((x - 12) / 9.4, (y - 6) / 9.4, (z - 12) / 9.4) < 1 && v.get(x, y, z) < 0) v.set(x, y, z, hash2(x >> 1, y >> 1, 97 + z) < 0.5 ? AMBER : 0xffd27a, true);
-    }
-    for (let k = 0; k < 8; k++) for (let i = 8; i < 13; i++) v.box(Math.round(12 + Math.cos(k * 0.785) * i), 0, Math.round(12 + Math.sin(k * 0.785) * i), 2, 2, 2, BARK);
-    return make(v, 0.125, true);
-  },
+  heart: () => heart(true),
 };
+
+/** Alive, or burnt out: the same bark, and nothing behind it that shines. */
+export function heart(alive: boolean): BufferGeometry {
+  const v = new Vox(25, 18, 25);
+  v.blob(12.5, 6, 12.5, 11, 11, 11, (x, y, z, r) => (y < 0 || (r < 0.8 && r > 0.6) ? -1 : r > 0.8 && hash2(x >> 2, (y >> 2) + (z >> 2) * 9, 95) < 0.52 ? shade(alive ? BARK : 0x2a2224, (hash2(x >> 1, y + z, 96) - 0.5) * 0.2) : -1));
+  for (let x = 0; x < 25; x++) for (let z = 0; z < 25; z++) for (let y = 0; y < 16; y++) {
+    if (Math.hypot((x - 12) / 9.4, (y - 6) / 9.4, (z - 12) / 9.4) < 1 && v.get(x, y, z) < 0) v.set(x, y, z, alive ? (hash2(x >> 1, y >> 1, 97 + z) < 0.5 ? AMBER : 0xffd27a) : hash2(x >> 1, y >> 1, 97 + z) < 0.3 ? 0x5d5552 : 0x1d1819, alive);
+  }
+  for (let k = 0; k < 8; k++) for (let i = 8; i < 13; i++) v.box(Math.round(12 + Math.cos(k * 0.785) * i), 0, Math.round(12 + Math.sin(k * 0.785) * i), 2, 2, 2, alive ? BARK : 0x2a2224);
+  return make(v, 0.125, true);
+}
 
 /** Knots of the root that light the Choir. Told from the ship's lamps of the other caves by their shape. */
 export function rootLightGeometry(): BufferGeometry {

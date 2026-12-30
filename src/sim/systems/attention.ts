@@ -7,6 +7,7 @@ import type { Sim } from '../sim.ts';
 import type { AreaId, SimEvent } from '../types.ts';
 import type { Home } from './home.ts';
 import { endRaid, missRaid, nearness, planRaid } from './raid.ts';
+import { interest } from './after.ts';
 import { stepTraces } from './traces.ts';
 import { dayNumber, dayTime, phase } from './time.ts';
 import { rattling } from './decoy.ts';
@@ -72,7 +73,7 @@ export function fade(sim: Sim, seconds: number): void {
   // There is rock between a cave and those who would have to hear it.
   const drawn = !sim.area.cave && rattling(sim).length > 0;
   const fires = phase(sim) === 'night' ? sim.lamps.filter((l) => l.kind === 'campfire').length : 0;
-  stir(sim, ((fires * ATTENTION.fire - ATTENTION.fades - (away ? ATTENTION.fadesAway : 0) - (drawn ? ATTENTION.decoy : 0)) * seconds) / 60);
+  stir(sim, ((fires * ATTENTION.fire * interest(sim) - ATTENTION.fades - (away ? ATTENTION.fadesAway : 0) - (drawn ? ATTENTION.decoy : 0)) * seconds) / 60);
 }
 
 /** The stage that belongs to the value now. No raid can begin on the first nights, whatever the caps are set to. */
@@ -107,9 +108,10 @@ export function stepAttention(sim: Sim): void {
   // There is rock between whatever happens in a cave and those on the island, and nobody goes up to tell them.
   if (!sim.area.cave) {
     const share = carries(sim);
+    const cares = interest(sim);
     for (const e of sim.events) {
       const gain = gainOf(e, share);
-      if (gain) stir(sim, gain);
+      if (gain) stir(sim, gain * cares);
     }
     // A decoy is there to lead away from the player, not to them.
     for (const n of sim.state.noises) if (n.radius >= ATTENTION.loud && n.kind !== 'rattle') a.loud = { area: sim.state.player.area, x: n.x, y: n.y };

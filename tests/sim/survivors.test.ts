@@ -117,6 +117,9 @@ describe('the state', () => {
     s.packs[0]!.pack.push(...(['machete', 'lantern', 'steelPick'] as const).map((item) => ({ item, n: 1 })));
     die(sim, 'thirst');
     const was = cloneState(s);
+    // What the last one was looking for is no matter of the world. They have not been told yet either.
+    expect(was.finale.seeks).toBe(true);
+    was.finale.seeks = false;
     next(sim);
     for (const [k, whose] of Object.entries(WHOSE)) if (whose === 'world') expect(s[k as keyof GameState], k).toEqual(was[k as keyof GameState]);
     for (const [k, whose] of Object.entries(KNOWN)) if (whose === 'world') expect(s.known[k as 'seen'], k).toEqual(was.known[k as 'seen']);

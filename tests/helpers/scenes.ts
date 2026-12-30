@@ -18,7 +18,7 @@ export type SceneWindow = Window & TestWindow & {
     scenes: { at: At | null; halted: boolean; dark: number; levels: Record<string, { gain: number }>; step(s: number): void };
     offer(s: GameState): void; tell(s: Scene[]): void; onTrouble(t: string): void; onNewVersion(v: string): void; setWeather(w: string): void; look(): Promise<void>;
   };
-  __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING' | 'TAKEN' | 'VALE_MET' | 'WARDEN_MET', Scene>; __loss: { loseContext(): void; restoreContext(): void };
+  __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING' | 'TAKEN' | 'VALE_MET' | 'WARDEN_MET' | 'SILENCED' | 'TRANSMITTED', Scene>; __loss: { loseContext(): void; restoreContext(): void };
 };
 declare const window: SceneWindow;
 

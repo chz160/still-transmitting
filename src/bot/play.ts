@@ -1,3 +1,4 @@
+import type { EndId } from '../data/after.ts';
 import type { StyleId } from '../data/bot.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { TIME } from '../data/light.ts';
@@ -25,6 +26,8 @@ export interface PlayOptions {
   area?: AreaId;
   style?: StyleId;
   ears?: readonly Ears[];
+  /** What it chooses at the root, if it gets there. */
+  end?: EndId;
   log?: (line: string) => void;
   /** Asked before every tick, for tests that want to look in. */
   each?: (sim: Sim, input: Input) => void;
@@ -43,6 +46,8 @@ export interface Result {
   /** Times that it walked into a cave and out again, what it found to look at, and what is kept in caves and it has now. */
   visits: number;
   clues: number;
+  /** How it brought the story to its end, if it did. */
+  end: EndId | null;
   /** Key gear that it has in the end, with it or in a box. */
   gear: ItemId[];
   /** Days that the first one lived, with a decimal, and what brought them down in the end. */
@@ -124,7 +129,7 @@ class Stood extends Wrong {}
 
 /** Books with nothing in them yet. */
 export const blank = (seed: number, style: StyleId): Result => ({
-  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, end: null, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
 
@@ -134,9 +139,9 @@ export const gearOf = ({ player, structures }: GameState): ItemId[] => {
   return ITEM_IDS.filter((id) => ITEMS[id].required && own.has(id));
 };
 
-export function play({ seed, days = 3, area = 'island', style = 'careful', ears = [], log, each }: PlayOptions): Result {
+export function play({ seed, days = 3, area = 'island', style = 'careful', ears = [], end, log, each }: PlayOptions): Result {
   let sim = newGame({ seed, area });
-  const bot = new Bot({ seed, style, ears, ...(log && { log }) });
+  const bot = new Bot({ seed, style, ears, ...(end && { end }), ...(log && { log }) });
   const out = blank(seed, style);
   const first = dayNumber(sim);
   let twin: Twin | null = null;
@@ -244,6 +249,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   }
   const { player: p } = sim.state;
   out.clues = sim.state.known.clues.length;
+  out.end = sim.state.finale.end?.choice ?? null;
   out.gear = gearOf(sim.state);
   out.survivors = p.nth;
   out.days = ended?.days ?? sim.seconds / TIME.day;

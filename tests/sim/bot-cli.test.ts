@@ -59,7 +59,7 @@ it('tells what one of them does', () => {
 });
 
 it.each([
-  [['--style', 'perfect'], 'no style perfect'], [['--map', 'moon'], 'no map moon'], [['--seeds', 'many'], '--seeds has to be a whole number from 1 on, not many'],
+  [['--style', 'perfect'], 'no style perfect'], [['--map', 'moon'], 'no map moon'], [['--end', 'happily'], 'no end happily'], [['--seeds', 'many'], '--seeds has to be a whole number from 1 on, not many'],
   [['--seed', '-1'], '--seed has to be a whole number from 0 on, not -1'], [['--seed=-1'], '--seed has to be a whole number from 0 on, not -1'], [['--sed', '4'], "'--sed'"],
   [['--need', '-1'], '--need has to be a number from 0 on, not -1'], [['--from', '-3'], '--from has to be a whole number from 0 on, not -3'],
   [['--seed='], '--seed needs a value: a whole number from 0 on'], [['--from', ' ', '--seeds', '1'], '--from needs a value'],

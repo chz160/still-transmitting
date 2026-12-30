@@ -47,9 +47,23 @@ describe('what Vale says', () => {
     for (const said of [/does not begin anew/, /relays/, /walk softly/]) expect(again).toMatch(said);
   });
 
-  it('leaves the choice to the player: neither what there is to choose, nor what would become of her', () => {
-    expect(all).not.toMatch(/\b(modulator|burn|fire|silence|switch(ed)? off|cut it|kill|die|dies|dying)\b/i);
+  it('leaves the choice to the player: neither what there is to choose, nor what would become of her, before they stand at the root', () => {
+    expect(TALK_IDS.filter((id) => id !== 'ends' && id !== 'stays').flatMap((id) => TALKS[id]).join('\n')).not.toMatch(/\b(modulator|burn|fire|silence|switch(ed)? off|cut it|kill|die|dies|dying)\b/i);
     expect(TALKS.after.join(' ')).toMatch(/not decided/);
+  });
+
+  it('says what is lost with either end to whoever asks again, and what she does not know, but not what she would do', () => {
+    const [, silence, transmit, open] = TALKS.ends as [string, string, string, string];
+    // The same two losses that the page at the root names (GAME_DESIGN section 1), as much about the one as about the other.
+    expect(silence).toMatch(/nobody is called here again.*goes with it, and so do I/s);
+    expect(transmit).toMatch(/people know, and stay away.*everybody here goes on as they are/s);
+    expect(Math.abs(words(silence) - words(transmit))).toBeLessThanOrEqual(8);
+    expect(open.match(/We do not know/g)).toHaveLength(2);
+    expect(open).toMatch(/yours either way/);
+    // Neither is called the better one, and she asks for nothing.
+    expect(TALKS.ends.join(' ')).not.toMatch(/\b(should|better|best|worse|right|wrong|please|choose|want us|I would|we would|hope)\b/i);
+    // Afterwards there is only one world in which she still says anything.
+    expect(TALKS.stays.join(' ')).toMatch(/That is me, eleven years late/);
   });
 
   it('and everything else about the two keeps to people', () => {

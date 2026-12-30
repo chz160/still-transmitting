@@ -1,6 +1,7 @@
 import { Color, Group, InstancedMesh, Matrix4, Mesh, Vector3, type Material } from 'three';
 import type { Shot } from '../data/scenes.ts';
 import type { Sim } from '../sim/sim.ts';
+import { isSilent } from '../sim/systems/after.ts';
 import { relayRuns } from '../sim/systems/light.ts';
 import { isUp, wardenOf } from '../sim/systems/warden.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -102,6 +103,8 @@ export class ChamberView {
     this.marks.update(sim, k, dt, pixel);
     this.light(sim);
     this.talks(sim, dt);
+    // With the root she is gone too.
+    this.vale.group.visible = !isSilent(sim);
     this.vale.figure.mesh.visible = without !== 'vale';
     this.hold(sim);
     this.waves = this.waves.filter((w) => (w.age += dt) < RING.lasts);

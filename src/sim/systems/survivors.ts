@@ -166,6 +166,8 @@ export function nextSurvivor(sim: Sim): void {
   s.woken = 0;
   // Nobody has told them where they are.
   s.known.region = null;
+  // Nor what they were looking for. They can ask at the root themselves.
+  s.finale.seeks = false;
   sim.told = {};
   signalIn(sim, SIGNAL.ashore);
   sim.emit({ type: 'landed', x, y });

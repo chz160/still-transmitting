@@ -4,13 +4,14 @@ import { DT, PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import { G, groundAt } from '../world/area.ts';
+import { isSilent } from './after.ts';
 import { isOpen } from './caves.ts';
 import { hurtPlayer } from './player.ts';
 
 /** The hazards of the caves: roots that crack, and the root that breathes. The cold of the black water is a need like any other cold (`needs.ts`). */
 
-/** Seconds since the root last began to swell. It goes by the clock of the world, so nothing has to be saved. */
-export const breathAt = (sim: Sim): number => (sim.state.tick / TICK_RATE) % BREATH.every;
+/** Seconds since the root last began to swell. It goes by the clock of the world, so nothing has to be saved. Dead, it rests for good. */
+export const breathAt = (sim: Sim): number => (isSilent(sim) ? BREATH.every - 1 : (sim.state.tick / TICK_RATE) % BREATH.every);
 
 /** Whether spores are coming out of the pores now. */
 export const blows = (sim: Sim): boolean => {

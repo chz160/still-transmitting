@@ -2569,6 +2569,175 @@ button.tile {
     margin-top: 0;
   }
 }
+/*
+ * The choice at the root. Two cards of the same size on both sides of the middle, each as near to a thumb as the other, and "Not yet" between the thumbs below them. The second page has what was picked in
+ * the same place, and its button in the row below, on the other side of the screen from the card that led there.
+ */
+.page.decide {
+  grid-template: auto auto auto / minmax(0, 1fr) 150px minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 14px 16px;
+  background: #0a1214ec;
+}
+.decide header {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 18px;
+}
+.decide header p {
+  color: var(--dim);
+}
+.decide .end {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px 20px 18px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+  background: var(--panel-solid);
+  text-align: left;
+  font-weight: 500;
+}
+.decide button.end {
+  width: calc(100% + 83px);
+}
+.decide button.end + .end {
+  grid-column: 3;
+  margin-left: -83px;
+}
+.decide .end b {
+  font-size: 22px;
+}
+.decide .end p {
+  max-width: none;
+  font-size: 18px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.decide .end p b {
+  font-size: inherit;
+}
+.decide article.end {
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 620px;
+}
+.page.decide .go {
+  min-width: 0;
+  padding: 0 12px;
+  line-height: 1.15;
+}
+.decide .not {
+  grid-area: 3 / 2;
+}
+.decide .do {
+  grid-row: 3;
+  justify-self: center;
+  width: 100%;
+  max-width: 260px;
+}
+.decide.left .do {
+  grid-column: 3;
+}
+.decide.right .do {
+  grid-column: 1;
+}
+/* The credits, and what is different after them. */
+.page.credits {
+  grid-template-columns: minmax(0, 390px) minmax(0, 390px);
+  align-items: center;
+  gap: 36px;
+}
+.credits > div {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+.credits .go {
+  justify-self: start;
+  margin-top: 8px;
+}
+.credits .made {
+  padding-left: 36px;
+  border-left: 2px solid var(--line);
+}
+.credits p {
+  max-width: none;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.after ul {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 19px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.after p {
+  max-width: 62ch;
+  color: var(--dim);
+  text-wrap: balance;
+}
+@media (max-height: 345px), (max-height: 400px) and (max-width: 760px) {
+  .page.decide {
+    gap: 7px 10px;
+    grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr);
+    padding: calc(var(--st) + 6px) calc(var(--sr) + 10px) calc(var(--sb) + 6px) calc(var(--sl) + 10px);
+  }
+  .decide h2,
+  .credits h2 {
+    font-size: 19px;
+    line-height: 1.2;
+  }
+  .page.credits {
+    padding: calc(var(--st) + 5px) calc(var(--sr) + 14px) calc(var(--sb) + 5px) calc(var(--sl) + 14px);
+    gap: 14px;
+  }
+  .credits > div {
+    gap: 5px;
+  }
+  .credits .made {
+    padding-left: 14px;
+  }
+  .credits .go {
+    margin-top: 3px;
+  }
+  .decide .end {
+    gap: 3px;
+    padding: 8px 12px 9px;
+  }
+  .decide button.end {
+    width: calc(100% + 61px);
+  }
+  .decide button.end + .end {
+    margin-left: -61px;
+  }
+  .decide .end b {
+    font-size: 18px;
+  }
+  .decide .end p {
+    font-size: 16px;
+    line-height: 1.22;
+  }
+  .page.decide .go {
+    font-size: 17px;
+  }
+  .credits p {
+    line-height: 1.22;
+  }
+  .after ul {
+    gap: 4px;
+    font-size: 17px;
+    line-height: 1.22;
+  }
+}
 /* Something the player has to know about their game. */
 .page .note {
   max-width: 52ch;
@@ -2955,14 +3124,15 @@ button.tile {
   font-size: 26px;
   line-height: 1;
 }
-/* With this fifth row the last two switches share one. */
-.settings .list:has([data-act='home']) {
+/* With the last rows two share one, or a low phone has no room for all of them. */
+.settings .list:has([data-act='credits']) {
   grid-template-columns: 1fr 1fr;
 }
-.settings .list:has([data-act='home']) > * {
+.settings .list:has([data-act='credits']) > * {
   grid-column: 1 / -1;
 }
-.settings .list:has([data-act='home']) > :is([data-flip='lessShake'], [data-flip='lessFlash']) {
+.settings .list > :is([data-flip='lessShake'], [data-flip='lessFlash']),
+.settings .list:has([data-act='home']) > .switch[data-act] {
   grid-column: auto;
   white-space: normal;
 }

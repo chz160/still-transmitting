@@ -20,6 +20,8 @@ export class Ending implements Layer {
 
   think(m: Mind): Act | null {
     const { view: v } = m;
+    // The scene and the pages after it have a single way on.
+    if (v.away) return { why: 'sails', commands: [{ type: v.away === 'leaving' ? 'left' : 'return' }], rest: true };
     const c = v.chamber;
     if (!c) return this.goBack(m);
     const { warden } = c;
@@ -30,10 +32,29 @@ export class Ending implements Layer {
       return this.fight(m, c);
     }
     if (c.unheard) return this.talk(m, c);
-    if (warden.beaten || !this.isFit(m)) return null;
+    if (warden.beaten) return this.decide(m, c);
+    if (!this.isFit(m)) return null;
     const move = m.legs.toward('warden', warden, 2);
     return move && { why: 'goes to the root', move };
   }
+
+  /** Goes to the root and says there what it was told to choose. Without the modulator it asks where that is, once, and leaves the room to those layers that fetch things. */
+  private decide(m: Mind, c: Chamber): Act | null {
+    const { end } = m;
+    if (!end || !c.root) return null;
+    const lacks = end === 'transmit' && !m.have('modulator');
+    if (lacks && this.sent === m.view.me.nth) return null;
+    if (c.asked) {
+      if (lacks) this.sent = m.view.me.nth;
+      return { why: lacks ? 'asks where the modulator is' : `chooses to ${end}`, commands: [lacks ? { type: 'seek' } : { type: 'choose', end }] };
+    }
+    const t = m.view.target;
+    if (t?.verb === 'decide') return m.press(t, 'stands at the root');
+    const move = m.legs.toward('root', c.root, 0.8);
+    return move && { why: 'goes to the root', move };
+  }
+  /** Which of them has asked already. */
+  private sent = 0;
 
   /** Rolled out through the door. If it is still fit it goes in again. */
   private goBack(m: Mind): Act | null {
