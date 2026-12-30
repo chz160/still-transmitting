@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { LANDINGS, SITES } from '../../src/data/island.ts';
-import { PLACES } from '../../src/data/places.ts';
+import { BARRIERS, PLACES } from '../../src/data/places.ts';
 import { REGION_IDS, REGIONS } from '../../src/data/regions.ts';
 import { BEACON } from '../../src/data/beacon.ts';
 import { TIME } from '../../src/data/light.ts';
@@ -246,7 +246,8 @@ test('a ruined base far away costs nothing to draw', async ({ page }) => {
 
 test('a cave mouth offers to go in, and one that cannot be entered yet says what bars the way', async ({ page }) => {
   await start(page);
-  const says: string[] = [];
+  const asks = Object.values(BARRIERS).map((o) => o.asks);
+  const OTHER = 'Rain soon: cold, no torches';
   for (const id of ['rootcellar', 'sump', 'choir', 'tidewell'] as const) {
     const mouth = await page.evaluate((id) => window.__game.sim.area.places.find((p) => p.id === id)!.mouth!, id);
     await visit(page, mouth.x, mouth.y + 1.2);
@@ -256,17 +257,20 @@ test('a cave mouth offers to go in, and one that cannot be entered yet says what
     await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
     await action.tap();
     // Read at once: a message goes by the real clock, and may be gone when a slow machine asks for it.
-    const said = await page.evaluate(() => {
+    const said = await page.evaluate((other) => {
+      // Others may come up at any moment, as the one about the weather does. Here one always does.
+      window.__game.hud.toast(other);
       window.__frames(4);
       return [...document.querySelectorAll('.toast')].map((t) => t.textContent);
-    });
-    // The first of them is open.
-    expect(said.length, id).toBe(id === 'tidewell' ? 0 : 1);
+    }, OTHER);
+    expect(said, id).toContain(OTHER);
+    // What bars the way, once and nothing else of the kind. The first of them is open.
+    const by = PLACES[id].cave!;
+    expect(said.filter((t) => asks.includes(t!)), id).toEqual(by === 'open' ? [] : [BARRIERS[by].asks]);
     expect(await page.evaluate(() => window.__game.sim.state.player.area), id).toBe(id === 'tidewell' ? 'tidewell' : 'island');
-    says.push(...said);
   }
-  expect(new Set(says).size).toBe(3);
-  for (const s of says) expect(s.length).toBeLessThan(48);
+  expect(new Set(asks).size).toBe(3);
+  for (const s of asks) expect(s.length).toBeLessThan(48);
 });
 
 test('landmarks open up in front of the player from every side', async ({ page }) => {

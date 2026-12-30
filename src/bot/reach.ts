@@ -8,7 +8,7 @@ import { G, type Area } from '../sim/world/area.ts';
 
 /**
  * Where somebody can get to on a map, worked out from its ground and from what is open in the state, for whoever checks the game. It shares nothing with how the game itself decides that
- * (`bareReach` in `sim/systems/remains.ts`, `Paths`), so a mistake there cannot hide here.
+ * (`reachFrom` in `sim/systems/required.ts`, `Paths`), so a mistake there cannot hide here.
  */
 
 const OPENS = new Map((Object.keys(ITEMS) as ItemId[]).flatMap((id) => (ITEMS[id].tool?.clears ? [[ITEMS[id].tool.clears, id] as const] : [])));
@@ -16,10 +16,10 @@ const OPENS = new Map((Object.keys(ITEMS) as ItemId[]).flatMap((id) => (ITEMS[id
 export const opens = (keys: ReadonlySet<ItemId>, by: Barrier): boolean => keys.has(OPENS.get(by)!);
 
 /**
- * 1 for every tile that can be walked to with some key gear. A door needs none, a tree or a boulder is left where it is. What is built can be taken down with bare hands, so it is only in
- * the way if `built` says so.
+ * 1 for every tile that can be walked to with some key gear. A door needs none. `stands` is what somebody leaves as it is on the way: `all`, or only what has `grown` there, because what is built
+ * can be taken down with bare hands, or `nothing`, because whoever has time can fell the tree as well and make a pick for the boulder.
  */
-export function reachOf(sim: Sim, a: Area, from: Point, keys: ReadonlySet<ItemId>, built = false): Uint8Array {
+export function reachOf(sim: Sim, a: Area, from: Point, keys: ReadonlySet<ItemId>, stands: 'all' | 'grown' | 'nothing' = 'grown'): Uint8Array {
   const out = new Uint8Array(a.w * a.h);
   const todo = [Math.floor(from.y) * a.w + Math.floor(from.x)];
   out[todo[0]!] = 1;
@@ -28,10 +28,10 @@ export function reachOf(sim: Sim, a: Area, from: Point, keys: ReadonlySet<ItemId
     const x = t % a.w;
     for (const o of [x > 0 ? t - 1 : t, x < a.w - 1 ? t + 1 : t, t - a.w, t + a.w]) {
       if (o < 0 || o >= out.length || out[o] || a.ground[o] === G.wall || a.ground[o] === G.deep || a.solid[o] || Math.abs(a.height[o]! - a.height[t]!) > 1) continue;
-      if (built && sim.base.blocks(a, o, 'player')) continue;
+      if (stands === 'all' && sim.base.blocks(a, o, 'player')) continue;
       const n = sim.nodeOn(a, o);
       const def = n && NODES[n.kind];
-      if (def && def.radius > 0 && def.harvest !== 'force' && !(def.barrier && opens(keys, def.barrier))) continue;
+      if (def?.barrier ? !opens(keys, def.barrier) : stands !== 'nothing' && def && def.radius > 0 && def.harvest !== 'force') continue;
       out[o] = 1;
       todo.push(o);
     }
