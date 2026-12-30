@@ -1,6 +1,7 @@
 import { ANIMALS } from '../data/animals.ts';
 import type { Stage } from '../data/attention.ts';
 import type { RadioWord } from '../data/music.ts';
+import type { Need } from '../data/needs.ts';
 import { CARD_IDS, CARD_RULE as RULE, CARDS, LINES, NEED_CARDS, TAKE_DOWN, type CardId } from '../data/teaching.ts';
 import { DT } from '../data/tuning.ts';
 import { keepTold, readTold } from '../platform/told.ts';
@@ -16,6 +17,8 @@ import type { RadioWords } from './radio.ts';
 /** What `platform/told.ts` keeps of it. */
 const kept = (c: CardId) => `card ${c}`;
 const TAKEN_DOWN = 'take down';
+/** That this need has been told once, by a card or by a message. */
+const toldOf = (n: Need) => `need ${n}`;
 
 /** The words of the radio that a card says as well (`RADIO_SAID`). Whichever comes first, the other does not come any more. */
 const SAYS: Partial<Record<CardId, readonly RadioWord[]>> = { scout: ['what', 'scout', 'quiet'], probe: ['scout', 'probe'], raid: ['raid'] };
@@ -41,6 +44,8 @@ export class Cards {
   private waited = 0;
   /** The stage that the radio has been heard at. Nothing is said about a sound that has not come yet. */
   private heard: Stage | null = null;
+  /** The need that nothing has been said about because its card is on the way, and for how long. */
+  private owed: { need: Need; for: number } | null = null;
 
   constructor(private radio: RadioWords) {}
 
@@ -84,7 +89,7 @@ export class Cards {
     if (coming && scene === 'open') return null;
     const now: Record<CardId, () => boolean> = {
       raid: () => coming && scene === 'missed',
-      need: () => NEED_IDS.some((n) => needLevel(p, n) > 0),
+      need: () => this.need(sim) !== null,
       probe: () => stage === 'probe' && this.heard === stage,
       scout: () => stage === 'scout' && this.heard === stage,
       flag: () => sim.state.traces.some((t) => t.kind === 'flag' && t.area === p.area && Math.hypot(t.x - p.x, t.y - p.y) < RULE.flag && sees(sim, t)),
@@ -98,14 +103,37 @@ export class Cards {
     return this.off || (!(raid && !raid.over && scene === 'open') && this.quiet >= LINES.apart && this.stopped >= LINES.apart && !this.due(sim, scene));
   }
 
-  /** Whether a card will say this instead of a message. Call it with what a tick has brought. */
-  takes(sim: Sim, e: SimEvent, scene: Waits): boolean {
-    return e.type === 'need' && e.level === 1 && this.due(sim, scene) === 'need';
+  /**
+   * What is told of a tick, with everything that happened in it. The first time that a need gets low, nothing is said about it while its card is on the way, and then exactly once: by the card, or by a
+   * message if that cannot come, or not soon. Every other need is said at once.
+   */
+  tell(sim: Sim, scene: Waits): readonly SimEvent[] {
+    this.open(sim);
+    const { player: p } = sim.state;
+    const said = sim.events.filter((e) => e.type !== 'need' || e.level > 1 || this.told.has(toldOf(e.need)));
+    for (const e of said) if (e.type === 'need') this.keep(sim, toldOf(e.need));
+    const first = this.need(sim);
+    const waits = !p.defeated && this.due(sim, scene) === 'need' && this.stopped + RULE.owed >= RULE.apart;
+    if (first === null || !waits) this.owed = null;
+    else if (this.owed?.need === first) this.owed.for += DT;
+    else this.owed = { need: first, for: 0 };
+    const late = NEED_IDS.filter((n) => needLevel(p, n) > 0 && !this.told.has(toldOf(n)) && !(this.owed?.need === n && this.owed.for < RULE.owed));
+    if (!late.length) return said;
+    for (const n of late) this.keep(sim, toldOf(n));
+    this.owed = this.owed && late.includes(this.owed.need) ? null : this.owed;
+    return [...said, ...late.map((need): SimEvent => ({ type: 'need', need, level: needLevel(p, need) as 1 | 2 }))];
+  }
+
+  /** The title and the text of a card. */
+  wordsOf(sim: Sim, card: CardId): { title: string; text: string } {
+    return card === 'need' ? NEED_CARDS[this.need(sim) ?? worst(sim)] : CARDS[card];
   }
 
   /** The player has read it. Not before that: whoever closes the game on a card sees it again. */
   read(sim: Sim, card: CardId): void {
     this.open(sim);
+    const need = card === 'need' && this.need(sim);
+    if (need) this.keep(sim, toldOf(need));
     this.keep(sim, kept(card));
     this.radio.knows(sim, SAYS[card] ?? []);
   }
@@ -129,6 +157,13 @@ export class Cards {
     return this.told.has(kept(card)) || ((card === 'scout' || card === 'probe') && this.radio.has(sim, card));
   }
 
+  /** The need that a card would be about: the one that waits for it, or else the worst that nothing has been said about yet. */
+  private need(sim: Sim): Need | null {
+    const open = NEED_IDS.filter((n) => needLevel(sim.state.player, n) > 0 && !this.told.has(toldOf(n)));
+    if (this.owed && open.includes(this.owed.need)) return this.owed.need;
+    return open.length ? worst(sim, open) : null;
+  }
+
   private keep(sim: Sim, word: string): void {
     this.open(sim);
     if (this.told.has(word)) return;
@@ -139,7 +174,7 @@ export class Cards {
   private open(sim: Sim): void {
     const { seed } = sim.state;
     if (seed === this.seed) return;
-    Object.assign(this, { seed, told: new Set(readTold(seed)), heard: null });
+    Object.assign(this, { seed, told: new Set(readTold(seed)), heard: null, owed: null });
   }
 }
 
@@ -152,9 +187,4 @@ export function safe(sim: Sim): boolean {
   return !animals.some((an) => an.area === p.area && an.mode !== 'down' && (isAngryMode(an) || (ANIMALS[an.kind].fights && far(an) < RULE.boar)));
 }
 
-/** The title and the text of a card. That about the needs goes by the one that is worst off now. */
-export function wordsOf(sim: Sim, card: CardId): { title: string; text: string } {
-  if (card !== 'need') return CARDS[card];
-  const { needs } = sim.state.player;
-  return NEED_CARDS[[...NEED_IDS].sort((a, b) => needs[a] - needs[b])[0]!];
-}
+const worst = (sim: Sim, of: readonly Need[] = NEED_IDS): Need => [...of].sort((a, b) => sim.state.player.needs[a] - sim.state.player.needs[b])[0]!;

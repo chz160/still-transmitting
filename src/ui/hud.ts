@@ -97,7 +97,7 @@ export class Hud {
         <div class="needs"><div>${NEED_IDS.slice(0, 2).map(needMeter).join('')}</div>${NEED_IDS.slice(2).map(needMeter).join('')}</div>
       </div>
       <div class="middle">
-        <button class="prompt" data-b="skip" aria-live="polite" hidden><span></span>${icon('close')}</button>
+        <div class="prompt" aria-live="polite" hidden><span></span><button data-b="skip" aria-label="Skip the first steps">${icon('close')}</button></div>
         <div class="toasts" aria-live="polite"></div>
       </div>
       <div class="corner">
@@ -142,7 +142,7 @@ export class Hud {
   /** The part of the stamina bar that hunger has closed. */
   private closed = this.q('.stamina u');
   private toasts = this.q('.toasts');
-  private prompt = this.button('skip');
+  private prompt = this.q('.prompt');
   private asked: PromptId | null = null;
   private middle = this.q('.middle');
   private readout = this.q('.readout');
@@ -218,7 +218,7 @@ export class Hud {
     const steering = this.stick.classList.contains('on');
     if (steering !== this.steering) this.marks.stale = true;
     this.steering = steering;
-    // A label that has grown takes room from the messages.
+    // A label that has grown takes room from the messages, and what has gone gives it back.
     if (this.marks.stale) this.trim();
     this.marks.update();
   }
@@ -480,7 +480,11 @@ export class Hud {
     this.trim();
     this.marks.stale = true;
     // Not after a time of its own: that would run while a slow frame keeps the message from being drawn, and take it away half read or before it was ever seen.
-    el.addEventListener('animationend', () => el.remove());
+    el.addEventListener('animationend', () => {
+      el.remove();
+      // There may be room for a prompt again.
+      this.marks.stale = true;
+    });
   }
 
   /** Whether something other than the talk of the Kept is being explained. Their own lines come far enough apart. */
@@ -502,13 +506,9 @@ export class Hud {
   showPrompt(id: PromptId | null): void {
     if (id === this.asked) return;
     this.asked = id;
+    if (id) this.prompt.firstElementChild!.textContent = PROMPTS[id].text;
     this.marks.stale = true;
-    this.prompt.hidden = !id;
-    this.root.dataset.points = (id && PROMPTS[id].points) ?? '';
-    if (!id) return;
-    const { text } = PROMPTS[id];
-    this.prompt.firstElementChild!.textContent = text;
-    this.prompt.setAttribute('aria-label', `${text}. Tap here to skip the first steps`);
+    this.trim();
   }
 
   /** The game stands still, whatever the reason. What is said only once waits for as long, and is not lost behind a page. */
@@ -520,20 +520,21 @@ export class Hud {
   private trim(): void {
     const { children } = this.toasts;
     this.prompt.hidden = !this.asked;
-    if (!children.length) return;
-    // On the lowest phones the quick button is right below them.
-    const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
-    // A prompt above them takes some of it. If not even one message fits below that, it makes room: it will still be true when the message has gone.
-    const all = (quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - this.middle.getBoundingClientRect().top - 12) : MESSAGE_ROOM);
-    const newest = children[children.length - 1]!.getBoundingClientRect().height;
-    if (this.asked && this.prompt.offsetHeight + newest > all) this.prompt.hidden = true;
-    const room = this.asked && !this.prompt.hidden ? all - this.prompt.offsetHeight : all;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
-      const said = [...children];
-      const old = said.slice(0, -1);
-      const spare = (...signs: string[]) => old.find((e) => !signs.some((s) => e.classList.contains(s)));
-      (spare('radio', 'once', 'ear') ?? spare('ear') ?? said.at(-1)!).remove();
+    if (children.length) {
+      // On the lowest phones the quick button is right below them.
+      const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
+      const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - this.middle.getBoundingClientRect().top - 12) : MESSAGE_ROOM;
+      while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
+        const all = [...children];
+        const old = all.slice(0, -1);
+        const spare = (...signs: string[]) => old.find((e) => !signs.some((s) => e.classList.contains(s)));
+        (spare('radio', 'once', 'ear') ?? spare('ear') ?? all.at(-1)!).remove();
+      }
+      // No message goes for a prompt: it is still true when they have gone, and is there again then.
+      if (this.prompt.offsetHeight + this.toasts.offsetHeight > room) this.prompt.hidden = true;
     }
+    // No ring without the words that belong to it.
+    this.root.dataset.points = (this.asked && !this.prompt.hidden && PROMPTS[this.asked].points) || '';
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */

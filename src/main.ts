@@ -75,7 +75,7 @@ import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
-import { Cards, wordsOf } from './ui/cards.ts';
+import { Cards } from './ui/cards.ts';
 import { FirstSteps } from './ui/firstSteps.ts';
 import { RaidScene } from './ui/raidScene.ts';
 import { Placing, type Tool } from './ui/placing.ts';
@@ -833,8 +833,10 @@ class Game {
     this.halt();
     this.wire.clear();
     this.card = card;
-    this.pages.open('card', cardPage(wordsOf(this.sim, card)), { on: () => this.resume() }, true);
-    this.sound.play('tap', { as: ['ui/open'] });
+    this.pages.open('card', cardPage(this.cards.wordsOf(this.sim, card)), { on: () => this.resume() }, true);
+    // The same as with the message that it stands for.
+    if (card === 'need') this.sound.play('warn');
+    else this.sound.play('tap', { as: ['ui/open'] });
     this.forgetBack = onBack(() => {
       this.resume();
       return this.pages.name !== 'card';
@@ -1075,10 +1077,12 @@ class Game {
         this.placing.onEvents(this.sim.events);
         this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
-        this.hud.onEvents(this.sim.events.filter((e) => !this.cards.takes(this.sim, e, this.waits)));
+        // A low need may wait for its card, and its sound with it.
+        const told = this.cards.tell(this.sim, this.waits);
+        this.hud.onEvents(told);
         if (this.hud.explains) this.cards.spoke();
         this.banner.onEvents(this.sim.events);
-        this.react(this.sim.events);
+        this.react(told);
         this.guide(input);
         const sign = this.signs.step(this.sim, this.brush);
         if (sign) this.playAt(sign.sound, sign.x, sign.y);

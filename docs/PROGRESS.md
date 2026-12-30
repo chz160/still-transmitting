@@ -31,7 +31,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
-- The first steps and the cards (#36). A new game asks with short prompts for six things, from walking to a fire, and one tap ends that. Five cards stop the game once each and say what the radio, a probe, a raid, a survey flag or a low need is and what to do. They never come in a fight, in a cave or two in a row, and
+- The first steps and the cards (#36). A new game asks with short prompts for six things, from walking to a fire, and one tap on the cross ends that. Five cards stop the game once each and say what the radio, a probe, a raid, a survey flag or a low need is and what to do. They never come in a fight, in a cave or two in a row, and
   "Tips for new players" in the settings turns all of it off. What is said only once now waits behind a pause, a call and a turned phone too. A scripted player gets through the first steps in under a minute of play; **whether they help a person is a question below.**
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the

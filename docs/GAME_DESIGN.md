@@ -271,9 +271,10 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.md` ("Who explains what, and when"). Never what the story is about.
 
 - **The first steps.** Short prompts at the top of the screen, under 12 words each, for the first survivor of a new game on the first day: walk, take something, fell a tree, turn the camera, make a club, build a fire. Each goes with what the player does, puts a yellow ring around the control that it speaks of, and is gone once the thing
-  is done. A tap on it ends all of them. Nothing waits for them, and danger and everything else that has something to say comes first.
+  is done. A tap on its cross ends all of them. Nothing waits for them, and danger and everything else that has something to say comes first.
 - **Five cards** stop the game once each, the first time that: the Kept take an interest (scouts), they will test the walls (probe), a raid is coming and its scene could not be shown, a survey flag is near, a need gets low. Title and text are under 25 words: what it is, and what to do. One tap goes on.
   None comes while anything is about to hit, in a cave or with something in hand to build, and there is a minute between two.
+  A low need waits for its card for 20 s at most and is then said in a message, as is every other one.
 - **In passing**, once each: that pieces can be taken down again, after three are finished; and what to do about a raid, after its scene.
 - What is said only once waits while the game stands still, whatever the reason.
 

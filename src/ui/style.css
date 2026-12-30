@@ -801,7 +801,7 @@ svg {
   justify-items: center;
   gap: 4px;
 }
-/* What a new player can do next. All of it is one button, which takes the first steps away. */
+/* What a new player can do next. A tap on the words does nothing: they may ask for a tap somewhere else. */
 .prompt {
   display: flex;
   align-items: center;
@@ -817,13 +817,21 @@ svg {
   line-height: 20px;
   text-align: center;
   text-wrap: balance;
-  pointer-events: auto;
 }
 .prompt[hidden] {
   display: none;
 }
-.prompt svg {
+/* The cross takes the first steps away. For a thumb it is larger than it looks, and reaches over the rim. */
+.prompt button {
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -7px -14px -7px -8px;
+  pointer-events: auto;
+}
+.prompt svg {
   width: 18px;
   height: 18px;
   color: var(--dim);
@@ -877,6 +885,12 @@ svg {
     border-radius: 13px;
     font-size: 16px;
     line-height: 18px;
+  }
+  /* Here it also lies under the end of the words, or these would need another line. */
+  .prompt button {
+    justify-items: end;
+    padding-right: 9px;
+    margin: -4px -9px -4px -21px;
   }
 }
 /* What the radio is about: longer than what everybody can see for themselves, and with the sign and the colour of its trace. What to do about the blind stays as long. */

@@ -8,9 +8,11 @@ import { cloneState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { HEARD_YOU } from '../../src/ui/loudness.ts';
+import { ASLEEP } from '../../src/ui/pages.ts';
 import { stored } from '../helpers/address.ts';
 import { atStage } from '../helpers/attention.ts';
 import { evening, untilThen } from '../helpers/night.ts';
+import { NOTCH } from '../helpers/audit.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 import { intentOf, stepsTo, wordsIn } from '../helpers/pupil.ts';
 import { AWAY, hide } from '../helpers/scenes.ts';
@@ -19,8 +21,8 @@ import { AWAY, hide } from '../helpers/scenes.ts';
 
 declare const window: Window & TestWindow & {
   __game: {
-    show(sim: object): void; explain(card: CardId): void; openBag(): void; goOn(): void; restart(): void; cards: { off: boolean }; steps: { prompt: string | null }; raidScene: { stands(sim: object): string };
-    placing: { tool: string | null }; engine: { cameraYaw: number }; sayRadio(words: string): void; hud: { heard(text: string): void; toast(text: string, radio?: boolean, ms?: number): void }; scenes: { at: object | null };
+    show(sim: object): void; explain(card: CardId): void; openBag(): void; goOn(): void; restart(): void; cards: { off: boolean }; steps: { prompt: string | null; step(): void }; raidScene: { stands(sim: object): string };
+    placing: { tool: string | null; start(sim: object, tool: string): void; stop(): void }; engine: { cameraYaw: number }; sayRadio(words: string): void; sound: { play(name: string, ...more: unknown[]): void }; hud: { heard(text: string): void; toast(text: string, radio?: boolean, ms?: number): void }; scenes: { at: object | null };
   };
   __settings: PhoneSettings; __said: { text: string; at: number }[];
 };
@@ -36,6 +38,17 @@ const tick = (page: Page) => page.evaluate(() => window.__game.sim.state.tick);
 const prompt = (page: Page) => page.locator('.prompt');
 const card = (page: Page) => page.locator('.page.card');
 const goOn = (page: Page) => page.getByRole('button', { name: 'Go on', exact: true });
+/** A page does nothing for a moment after it has been drawn, which here takes a frame. */
+const awake = async (page: Page) => {
+  await frames(page, 1);
+  await page.waitForTimeout(ASLEEP + 100);
+};
+const close = async (page: Page) => {
+  await awake(page);
+  await goOn(page).tap();
+  await frames(page, 2);
+  await expect(card(page)).toHaveCount(0);
+};
 const told = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('still-transmitting/told') ?? '{}') as { said?: string[] }).said ?? []);
 
 async function open(page: Page): Promise<void> {
@@ -205,7 +218,7 @@ test('somebody who knows nothing gets through the first steps by the prompts alo
   await expect(card(page)).toHaveCount(0);
 });
 
-test('a prompt goes for good with one tap on it, and there is none for the next survivor, while a new game has them again', async ({ page }) => {
+test('a prompt goes for good with one tap on its cross, and there is none for the next survivor, while a new game has them again', async ({ page }) => {
   await open(page);
   expect(await until(page, prompt(page), 5)).toBeGreaterThan(TEACHING.first - 0.5);
   await expect(prompt(page)).toHaveText('Drag the ring to walk');
@@ -220,7 +233,11 @@ test('a prompt goes for good with one tap on it, and there is none for the next 
   await expect(prompt(page)).toBeHidden();
   await page.evaluate(() => (window.__game.sim.state.animals = []));
   await until(page, prompt(page), 6);
-  await prompt(page).tap();
+  // Whoever taps the words wants to do what they say.
+  await page.touchscreen.tap(...(await middle(prompt(page).locator('span'))));
+  await frames(page, 2);
+  await expect(prompt(page)).toBeVisible();
+  await prompt(page).getByRole('button', { name: 'Skip the first steps' }).tap();
   await frames(page, 2);
   await expect(prompt(page)).toBeHidden();
   await expect(page.locator('.toast')).toHaveText(SKIPPED);
@@ -240,6 +257,43 @@ test('a prompt goes for good with one tap on it, and there is none for the next 
     window.__frames(200);
   });
   await expect(prompt(page)).toBeHidden();
+});
+
+test('on the lowest phones a prompt makes room for a message, with its ring, and is there again when that has gone', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 260 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: NOTCH });
+  await open(page);
+  // With the quick button there.
+  await page.evaluate(() => {
+    const p = window.__game.sim.state.player;
+    p.pack.push({ item: 'berries', n: 3 });
+    Object.assign(p, { quick: 'berries', needs: { ...p.needs, hunger: 50 } });
+  });
+  await until(page, prompt(page), 5);
+  const hud = page.locator('.hud');
+  // One about a button on two lines, and then one on three.
+  for (const [id, points] of [['gather', 'action'], ['find', '']] as const) {
+    // The player stands still, so that the game itself does not ask for anything else meanwhile.
+    await page.evaluate((id) => {
+      const g = window.__game;
+      g.steps.step = () => {};
+      g.steps.prompt = id;
+      window.__frames(2);
+    }, id);
+    await expect(prompt(page)).toBeVisible();
+    await expect(hud).toHaveAttribute('data-points', points);
+    await page.evaluate(() => (window.__game.hud.toast('The rain put out your torch. Stone club in hand', false, 1e6), window.__frames(2)));
+    await expect(page.locator('.toast')).toHaveCount(1);
+    await expect(prompt(page)).toBeHidden();
+    await expect(hud).toHaveAttribute('data-points', '');
+    await page.evaluate(() => document.querySelector('.toast')!.getAnimations()[0]!.finish());
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await frames(page, 2);
+    await expect(prompt(page)).toHaveText(PROMPTS[id].text);
+    await expect(prompt(page)).toBeVisible();
+    await expect(hud).toHaveAttribute('data-points', points);
+  }
 });
 
 test('what is done before anybody has asked is never asked for, and a game that is older than this phone knows has no first steps', async ({ page }) => {
@@ -264,6 +318,8 @@ test('what is done before anybody has asked is never asked for, and a game that 
 function afternoon(change: (sim: Sim) => void = () => {}): GameState {
   const sim = evening('watch', { from: 170 });
   Object.assign(sim.state, { visits: null, kept: [], animals: [], groups: {} });
+  // On the fourth day the signal has long been explained.
+  sim.state.story.heard = true;
   Object.assign(sim.state.player, { sinceHurt: 100, needs: { thirst: 90, warmth: 90, hunger: 90 } });
   change(sim);
   return cloneState(sim.state);
@@ -289,9 +345,7 @@ test('the first need that weakens stops the game for one card instead of a messa
     await frames(page, 2);
     await expect(card(page), how).toBeVisible();
   }
-  await page.waitForTimeout(500);
-  await goOn(page).tap();
-  await frames(page, 3);
+  await close(page);
   expect(await mode(page)).toBe('playing');
   await expect(card(page)).toHaveCount(0);
   expect(await told(page)).toContain('card need');
@@ -305,6 +359,86 @@ test('the first need that weakens stops the game for one card instead of a messa
   await expect(card(page)).toHaveCount(0);
 });
 
+test('of two needs that get low one after the other the first has its card and the second a message, each with its sound', async ({ page }) => {
+  await open(page);
+  await goOnWith(page, afternoon((s) => Object.assign(s.state.player.needs, { thirst: 25.05, hunger: 25.1 })));
+  await page.evaluate(() => {
+    const g = window.__game;
+    window.__said = [];
+    const note = (text: string) => window.__said.push({ text, at: g.sim.state.tick / 30 });
+    const { toast } = g.hud;
+    g.hud.toast = function (text, ...more) {
+      note(text);
+      toast.call(this, text, ...more);
+    };
+    const { play } = g.sound;
+    g.sound.play = function (name, ...more) {
+      if (name === 'warn') note(name);
+      play.call(this, name, ...more);
+    };
+  });
+  const said = () => page.evaluate(() => window.__said.map((s) => s.text));
+  await frames(page, 2 * TICK_RATE);
+  expect(await said()).toEqual(['Hungry: you tire sooner', 'warn']);
+  // The card waits for the message, which goes by the clock on the wall.
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await until(page, card(page), CARD_RULE.owed);
+  await expect(card(page)).toContainText(NEED_CARDS.thirst.title);
+  await close(page);
+  await frames(page, 5 * 30);
+  expect(await said()).toEqual(['Hungry: you tire sooner', 'warn', 'warn']);
+});
+
+/** A survey flag right beside the player. Unlike a need its card has all the time there is. */
+const flagged = (sim: Sim): void => {
+  const { player: p, tick } = sim.state;
+  sim.state.traces = [{ kind: 'flag', area: p.area, x: p.x + 1, y: p.y, facing: 0, until: tick + 9000 }];
+};
+
+test('two cards that are due at once never come one right after the other', async ({ page }) => {
+  await open(page);
+  await goOnWith(page, afternoon((s) => (flagged(s), (s.state.player.needs.hunger = 20))));
+  await until(page, card(page), 15);
+  await expect(card(page)).toContainText(NEED_CARDS.hunger.title);
+  await close(page);
+  await frames(page, (CARD_RULE.apart - 1) * 30);
+  await expect(card(page)).toHaveCount(0);
+  await until(page, card(page), 10);
+  await expect(card(page)).toContainText(CARDS.flag.title);
+});
+
+test('no card comes with something in hand to build, with a thumb on a button or under a message, but right after that', async ({ page }) => {
+  await open(page);
+  await goOnWith(page, afternoon(flagged));
+  const cdp = await page.context().newCDPSession(page);
+  const thumb = new Finger(cdp, 1);
+  const outline = (there: boolean) => page.evaluate((there) => {
+    const { placing, sim } = window.__game;
+    if (there) placing.start(sim, 'wall');
+    else placing.stop();
+  }, there);
+  // For twice as long as it takes otherwise. Each begins before the last one ends.
+  const nothing = async (why: string, seconds: number) => {
+    await frames(page, seconds * 2 * TICK_RATE);
+    expect(await mode(page), why).toBe('playing');
+    await expect(card(page), why).toHaveCount(0);
+  };
+  await outline(true);
+  await nothing('an outline in hand', CARD_RULE.settled + CARD_RULE.hands);
+  // This button does something only when the thumb goes up, so the game itself knows nothing of it until then.
+  await thumb.put(...(await middle(page.locator('[data-b=rotate]'))));
+  await frames(page, 1);
+  await outline(false);
+  await nothing('a thumb on a button', CARD_RULE.hands);
+  // An ordinary one, which would go by the clock on the wall.
+  await page.evaluate(() => (window.__game.hud.toast('It is raining'), document.querySelector('.toast')!.getAnimations()[0]!.pause()));
+  await thumb.lift();
+  await nothing('a message', CARD_RULE.hands);
+  await page.evaluate(() => document.querySelector('.toast')!.remove());
+  await until(page, card(page), 1);
+  await expect(card(page)).toContainText(CARDS.flag.title);
+});
+
 test('a game that was closed on a card shows it again, and one that was read on a key or the back gesture is read', async ({ page }) => {
   await open(page);
   await goOnWith(page, afternoon((s) => (s.state.player.needs.hunger = 15)));
@@ -312,7 +446,7 @@ test('a game that was closed on a card shows it again, and one that was read on 
   await again(page);
   await until(page, card(page), 15);
   await expect(card(page)).toContainText(NEED_CARDS.hunger.title);
-  await page.waitForTimeout(500);
+  await awake(page);
   await page.keyboard.press('Escape');
   await frames(page, 3);
   await expect(card(page)).toHaveCount(0);
@@ -344,7 +478,7 @@ test('neither a thumb that was down before a card nor the tap that closes it doe
   await right.lift();
   await frames(page, 2);
   await expect(card(page)).toBeVisible();
-  await page.waitForTimeout(500);
+  await awake(page);
   await right.put(...(await middle(goOn(page))));
   await right.lift();
   await frames(page, 2);
@@ -380,9 +514,7 @@ test('the first clicks of the radio bring the card about them, once they have be
   await expect(card(page)).toContainText(CARDS.scout.title);
   const radio: readonly string[] = Object.values(RADIO_SAID);
   expect((await page.evaluate(() => window.__said)).filter((s) => radio.includes(s.text))).toEqual([]);
-  await page.waitForTimeout(500);
-  await goOn(page).tap();
-  await frames(page, 2);
+  await close(page);
   // Then the rest of what there is to say about the radio, and none of what the card has said.
   await frames(page, 60 * 30);
   const said = (await page.evaluate(() => window.__said)).map((s) => s.text);
@@ -431,7 +563,7 @@ for (const [name, say, look] of [
       'the bag': [() => page.locator('[data-b=bag]').tap(), () => page.locator('[data-do=close]').tap()],
       'a call': [() => hide(page, true), async () => (await hide(page, false), await page.getByRole('button', { name: 'Resume' }).tap())],
       'the phone upright': [() => AWAY['the phone turned upright']![0](page), async () => (await AWAY['the phone turned upright']![1](page), await page.getByRole('button', { name: 'Resume' }).tap())],
-      'a card': [() => page.evaluate(() => window.__game.explain('flag')), async () => (await page.waitForTimeout(500), await goOn(page).tap())],
+      'a card': [() => page.evaluate(() => window.__game.explain('flag')), () => close(page)],
     };
     const words = page.locator(look);
     /** How far the message is, in ms of its own time. */

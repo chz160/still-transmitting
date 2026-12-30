@@ -10,7 +10,7 @@ import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { leaveTrace } from '../../src/sim/systems/traces.ts';
 import { idleInput, type Input, type SimEvent } from '../../src/sim/types.ts';
-import { Cards, wordsOf, type Waits } from '../../src/ui/cards.ts';
+import { Cards, type Waits } from '../../src/ui/cards.ts';
 import { RadioWords } from '../../src/ui/radio.ts';
 import { atStage } from '../helpers/attention.ts';
 import { evening } from '../helpers/night.ts';
@@ -167,7 +167,7 @@ describe('a card', () => {
     // And is still there for the next time.
     sim.state.player.needs.warmth = 20;
     expect(waits(cards, sim, 60)?.[0]).toBe('need');
-    expect(wordsOf(sim, 'need').title).toBe(NEED_CARDS.warmth.title);
+    expect(cards.wordsOf(sim, 'need').title).toBe(NEED_CARDS.warmth.title);
   });
 
   it('stays away with the tips turned off, and then the needs and the radio say what they always did', () => {
@@ -175,7 +175,7 @@ describe('a card', () => {
     cards.off = true;
     const sim = calm((s) => CARD_IDS.forEach((id) => id !== 'probe' && HAPPENS[id](s, cards)));
     expect(waits(cards, sim, 60)).toBeNull();
-    expect(cards.takes(sim, { type: 'need', need: 'thirst', level: 1 }, 'missed')).toBe(false);
+    expect(cards.tell(sim, 'missed')).toEqual([{ type: 'need', need: 'thirst', level: 1 }]);
     expect(cards.mayTalk(sim, 'missed')).toBe(true);
     expect(cards.line(calm(), false, 'missed')).toBeNull();
   });
@@ -252,15 +252,120 @@ describe('the radio and the cards', () => {
     keepTold(sim.state.seed, ['what', 'scout']);
     expect(waits(cards, sim, 60)).toBeNull();
   });
+});
 
-  it('take the place of the first need that is said in a few words, and of no other', () => {
+describe('a need that gets low', () => {
+  /** Goes on for so many seconds with the game itself, in the order that `Game.tick` has. Everything that is told about the needs, with the second. */
+  function told(cards: Cards, sim: Sim, seconds: number, { each = () => {}, input = {}, ...how }: { each?: (t: number) => void; input?: Partial<Input>; busy?: boolean; scene?: Waits } = {}): [number, string][] {
+    const all: [number, string][] = [];
+    for (let i = 0; i < seconds * TICK_RATE; i++) {
+      const t = i / TICK_RATE;
+      each(t);
+      const scene = how.scene ?? 'missed';
+      const card = cards.step(sim, { ...idleInput(), ...input }, how.busy ?? false, false, scene);
+      if (card) {
+        all.push([t, `card ${cards.wordsOf(sim, card).title}`]);
+        cards.read(sim, card);
+        cards.begin(true);
+      }
+      sim.step(idleInput());
+      for (const e of cards.tell(sim, scene)) if (e.type === 'need') all.push([t, `${e.need} ${e.level}`]);
+    }
+    return all;
+  }
+  const words = (all: [number, string][]) => all.map(([, w]) => w);
+  const low = (needs: object) => calm((s) => Object.assign(s.state.player.needs, needs));
+
+  it('is told by its card alone, and each other one by a message at once, also while the card is on its way', () => {
+    const all = told(made(), low({ thirst: 25.05, hunger: 25.1 }), 90);
+    expect(words(all).sort()).toEqual([`card ${NEED_CARDS.thirst.title}`, 'hunger 1']);
+    // As soon as it is low, and not once the card is read.
+    expect(all.find(([, w]) => w === 'hunger 1')![0]).toBeLessThan(1);
+    kept = {};
+    expect(words(told(made(), low({ thirst: 25.05, hunger: 26 }), 90))).toEqual([`card ${NEED_CARDS.thirst.title}`, 'hunger 1']);
+  });
+
+  it.each<[string, (sim: Sim) => void, boolean]>([
+    ['one of them watches from near', (s) => { const p = s.state.player; s.state.kept = []; spawnKept(s, 'watcher', p.x + 15, p.y).mode = 'watch'; }, false],
+    ['there is something in hand', () => {}, true],
+  ])('gets its message soon if the card is held up, and no card after that: %s', (_, change, busy) => {
     const cards = made();
-    const low = (need: 'thirst' | 'hunger', level: 1 | 2 = 1): SimEvent => ({ type: 'need', need, level });
-    const sim = calm((s) => HAPPENS.need(s, cards));
-    expect(cards.takes(sim, low('thirst'), 'missed')).toBe(true);
-    expect(cards.takes(sim, low('thirst', 2), 'missed')).toBe(false);
-    cards.read(sim, 'need');
-    expect(cards.takes(sim, low('hunger'), 'missed')).toBe(false);
+    const sim = low({ thirst: 25.05 });
+    const all = told(cards, sim, 30, { busy, each: () => change(sim) });
+    expect(words(all)).toEqual(['thirst 1']);
+    expect(all[0]![0]).toBeGreaterThan(CARD_RULE.owed - 1);
+    expect(all[0]![0]).toBeLessThan(CARD_RULE.owed + 1);
+    sim.state.kept = [];
+    // Well before it hurts, with nothing else low.
+    const { needs } = sim.state.player;
+    Object.assign(needs, { thirst: 24, warmth: 90 });
+    expect(told(cards, sim, CARD_RULE.apart)).toEqual([]);
+    Object.assign(needs, { thirst: 24, warmth: 90 });
+    expect(told(made(), sim, 30), 'after a reload').toEqual([]);
+    // The card is still there for the first need that it can come for.
+    needs.hunger = 25.01;
+    expect(words(told(cards, sim, 30))).toEqual([`card ${NEED_CARDS.hunger.title}`]);
+  });
+
+  it('has its card also for somebody who walks all the time and has only just closed another page', () => {
+    const cards = made();
+    const sim = low({ thirst: 25.05 });
+    cards.begin(false);
+    expect(words(told(cards, sim, 30, { input: { move: { x: 1, y: 0 } } }))).toEqual([`card ${NEED_CARDS.thirst.title}`]);
+  });
+
+  it('is said at once where no card comes, and then not told again outside', () => {
+    const cards = made();
+    const sim = low({ thirst: 25.05 });
+    const p = sim.state.player;
+    const home = p.area;
+    const all = told(cards, sim, 90, { each: (t) => (p.area = t < 3 ? 'tidewell' : home) });
+    expect(words(all)).toEqual(['thirst 1']);
+    expect(all[0]![0]).toBeLessThan(1);
+  });
+
+  it.each<[string, Waits]>([['the scene of the raid is still to come', 'open'], ['the raid has a card of its own first', 'missed']])('is said at once while %s, and not again after it', (_, scene) => {
+    const cards = made();
+    const sim = calm((s) => (HAPPENS.raid(s, cards), (s.state.player.needs.thirst = 25.05)));
+    const all = told(cards, sim, 2, { scene });
+    expect(words(all).filter((w) => !w.startsWith('card'))).toEqual(['thirst 1']);
+    expect(words(told(cards, sim, 20, { scene: 'seen' }))).toEqual([]);
+    sim.state.attention.raid = null;
+    expect(words(told(cards, sim, 90)).filter((w) => w !== `card ${CARDS.raid.title}`)).toEqual([]);
+  });
+
+  it('is said at once for a while after another card, when none may come', () => {
+    const cards = made();
+    const sim = low({ thirst: 25.05 });
+    cards.begin(true);
+    const all = told(cards, sim, 90);
+    expect(words(all)).toEqual(['thirst 1']);
+    expect(all[0]![0]).toBeLessThan(1);
+  });
+
+  it('is said each time that it happens again, and when it begins to hurt', () => {
+    const cards = made();
+    const sim = low({ thirst: 25.05 });
+    expect(words(told(cards, sim, 20))).toEqual([`card ${NEED_CARDS.thirst.title}`]);
+    const { needs } = sim.state.player;
+    needs.thirst = 60;
+    told(cards, sim, 1);
+    needs.thirst = 25.05;
+    expect(words(told(cards, sim, 5))).toEqual(['thirst 1']);
+    needs.thirst = 0.01;
+    expect(words(told(cards, sim, 5))).toEqual(['thirst 2']);
+    // Also if that comes before anything else was said, which is then not made up for.
+    kept = {};
+    expect(words(told(made(), low({ thirst: 0 }), 30))).toEqual(['thirst 2']);
+  });
+
+  it('is told once with the tips turned off, and has no card when they are turned on again', () => {
+    const cards = made();
+    cards.off = true;
+    const sim = low({ thirst: 25.05 });
+    expect(words(told(cards, sim, 5))).toEqual(['thirst 1']);
+    cards.off = false;
+    expect(told(cards, sim, 90)).toEqual([]);
   });
 });
 

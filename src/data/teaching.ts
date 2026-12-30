@@ -66,7 +66,7 @@ export const CARDS: Record<Exclude<CardId, 'need'>, Words> = {
   raid: { title: 'They are coming', text: 'Get behind your walls with a weapon in hand, and mend what they strike. They give up, or leave at dawn.' },
   flag: { title: 'A survey flag', text: 'Not yours. They mark where they mean to come back. Put up walls here, or make less noise.' },
 };
-/** The first need that weakens the player. The others are only said in a few words, as is this one if the cards are turned off. */
+/** The first need that weakens the player. The others are only said in a few words, as is this one if the cards are turned off or no card can come in time. */
 export const NEED_CARDS: Record<Need, Words> = {
   thirst: { title: 'You are thirsty', text: 'Your stamina returns slowly. Take water at a pool, boil it at a fire, then drink.' },
   warmth: { title: 'You are cold', text: 'You walk and work more slowly. Warm up at a fire, carry a torch, or find a roof.' },
@@ -83,6 +83,8 @@ export const CARD_RULE = {
   hands: 1.2,
   still: 0.6,
   patience: 12,
+  /** So long a need that gets low goes without words because its card is on the way. Then it is said in a message instead, whatever has held the card up. More than `settled` and `patience`, so whoever walks all the time gets the card. */
+  owed: 20,
   /** Since anything took health. */
   hurt: 8,
   /** None of the Kept is this near, and no boar. Those who are on their way in a raid come on fast. */
