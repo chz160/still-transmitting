@@ -8,6 +8,7 @@ import type { ItemId } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { RUIN } from '../../src/data/ruins.ts';
+import { STRUCTURES } from '../../src/data/structures.ts';
 import { REMEMBERED } from '../../src/data/survivors.ts';
 import { PICKUP, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -24,7 +25,7 @@ import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { atStage } from '../helpers/attention.ts';
 import { clear, settle, standAt } from '../helpers/build.ts';
 import { untilCell } from '../helpers/captive.ts';
-import { found, heir, toldBy } from '../helpers/heir.ts';
+import { found, heir, STEPS, store, toldBy } from '../helpers/heir.ts';
 import { run, until } from '../helpers/inputs.ts';
 import { ordeal } from '../helpers/ordeal.ts';
 import { CAVE_IDS } from '../helpers/reach.ts';
@@ -115,6 +116,8 @@ describe('the check of what it takes to finish', () => {
     const box = plant(sim, 'storage', PINES.x, PINES.y, { box: [{ item: 'machete', n: 1 }] });
     sim.base.refresh();
     expect(gearWrong(sim, { landed: true })).toBeNull();
+    // The check looks around a single tile (`canTake`). A larger box would need another one.
+    expect(STRUCTURES[box.kind].size).toEqual([1, 1]);
     const walls = around(sim, box, SIDES);
     // Whoever has built that can take it down again, so for them nothing is wrong.
     expect(gearWrong(sim)).toBeNull();
@@ -140,6 +143,41 @@ describe('the check of what it takes to finish', () => {
       },
     });
     expect(twice.broken).toMatch(/^there are 2 of the machete/);
+  });
+
+  it('asks a game of the bot for more after every death: a thing that a landing leaves behind walls ends it', () => {
+    /** The bot dies on its first day, and the machete is in a box at home, with walls on so many sides. They come after the game has looked after everything, as if it had forgotten to. */
+    const after = (sides: typeof SIDES | []) => {
+      let landings = 0;
+      const r = play({
+        seed: 1, days: 1,
+        each: (sim) => {
+          const { state: s } = sim;
+          if (s.tick !== 20 * TICK_RATE) return;
+          s.caves.tidewell = { rooms: 1, laid: ['machete'] };
+          clear(sim, PINES.x, PINES.y, 4);
+          const box = plant(sim, 'storage', PINES.x, PINES.y, { box: [{ item: 'machete', n: 1 }] });
+          Object.assign(s.player, { captured: true, hp: 0.001 });
+          s.player.needs.thirst = 0;
+          const emit = sim.emit.bind(sim);
+          sim.emit = (e) => {
+            emit(e);
+            if (e.type !== 'landed') return;
+            landings++;
+            // The box has to stand for this, and nearly half of them do not.
+            if (!s.structures.includes(box)) throw new Error('the box fell');
+            around(sim, box, sides);
+          };
+        },
+      });
+      expect(landings).toBe(1);
+      return r;
+    };
+    expect(after([]).broken).toBeNull();
+    // Somebody alive could take the walls down, so it takes the strict question to notice.
+    const r = after(SIDES);
+    expect(r).toMatchObject({ survivors: 2, broken: expect.stringMatching(/^the machete is out of reach of bare hands, at structures\.0\.box\.0 .*\(tick \d+\)$/) });
+    expect(failures([r], 0).join()).toMatch(/out of reach of bare hands/);
   });
 });
 
@@ -402,6 +440,30 @@ describe('whoever comes next', () => {
     const { seconds, through, log } = heir(sim, told, needs, to);
     expect(seconds, log.slice(-8).join('\n')).toBeGreaterThan(0);
     expect(through.at(-1)).toBe(to);
+  });
+
+  it.each(STEPS)('finds the $needs for the $to in the box of a ruin, or beside it if that has fallen, by the signal alone', { timeout: 60_000 }, ({ been, needs, to }) => {
+    const left = new Set(['box', 'loose']);
+    for (let seed = 1; left.size && seed <= 30; seed++) {
+      const sim = found(seed, been);
+      const home = camps[seed % 4]!;
+      const away = camps[(seed + 2) % 4]!;
+      store(sim, home);
+      // The page also says where they died. That must be no help.
+      put(sim, 'island', { x: away.x + 0.5, y: away.y + 0.5 });
+      const told = dies(sim);
+      const now = place(sim, needs);
+      if (!left.delete(now.in)) continue;
+      expect(now).toMatchObject({ area: 'island' });
+      expect(Math.hypot(now.x - home.x, now.y - home.y)).toBeLessThan(3);
+      expect(told.bags).toEqual([]);
+      // Somebody who does not hear it stays on the shore, so it is nothing else that has led them there.
+      expect(heir(reload(sim), told, needs, to, { seed, days: 0.5, deaf: true }).seconds).toBe(-1);
+      const { seconds, through, log } = heir(sim, told, needs, to, { seed });
+      expect(seconds, `${now.in}, seed ${seed}\n${log.slice(-8).join('\n')}`).toBeGreaterThan(0);
+      expect(through).toEqual([to]);
+    }
+    expect([...left]).toEqual([]);
   });
 
   it('finds it at its source, like the first of them, when nobody can tell them of it', () => {

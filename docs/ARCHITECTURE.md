@@ -291,7 +291,8 @@ no state in between that could be saved, so whoever closes the game at any momen
   fields that `nextSurvivor` names. A decoy that rattles belongs to the world, too: no time passes at a landing, so it just goes on. `tests/sim/survivors.test.ts` has the list of every field with "world" or "person" (`WHOSE`, `KNOWN`, `PERSON`) and fails for one that is not on it.
 - **Where they land:** `Area.landings`, which `sim/world/island.ts` makes from the landing points on the drawing, each with its region. Give one to every region of a new map that has a shore. `nextLanding` picks by the seed and the number of the survivor.
 - **What stays within reach** (`systems/remains.ts`): `bareReach` floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. `restingPlace` finds the nearest tile of that for a heap.
-  `rescue` does it for all heaps. A required thing that lies loose or in the box of a ruin and is out of reach goes back to its source instead (`backToSource`). Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
+  `rescue` does it for all heaps. A required thing out of reach, loose or in the box of a ruin, goes back to its source instead (`backToSource`).
+  Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
 - **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, the camp, `deeds`, and
   `bags`: each heap with things of theirs (an id in `state.packs`) and which things. That is what they had with them, which lies with the remains, and what they never fetched from the cell. So somebody can have two, or none, and `area`, `x` and `y` are the place of the
   remains and not always that of a bag. `rescue` moves that place together with the heap. When one is forgotten, what is theirs in those heaps goes too, and their ruin if it still stands (`fade`), but for required things; things of others in the same heap stay. The ruins, the remains and the journal are made from this.
@@ -333,10 +334,15 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   it is reached or has to wait. `obtain` gets any item with all that goes into it, `workAt` and `workOn` walk up to something and hold the button, `goNear` walks.
   When no goal is left and everything is seen, the bot walks about.
 - **Styles and numbers** are in `data/bot.ts`: careful, careless, and wakeful, who is careful but never sleeps.
-- **`keygear.ts` says whether the game can still be finished** (`gearWrong`), and is the only check of that: for the tests, for every game of the bot (every 10 s, and at every defeat, capture and landing) and for `npm run ordeal`. It uses nothing of `systems/required.ts` or `systems/remains.ts`, or it would share their mistakes.
-  It goes through the whole state for anything that is `{ item, n }`, so a thing in a place that it does not know is an error: whoever adds one says in `HOLDS` how a player gets at it. Then it walks the maps with what can be had, one key opening the way to the next, up to the end of the Choir (`reach.ts`).
-  `landed` asks for more: everything that is not at its source is within reach of bare hands.
-- **`npm run ordeal`** plays games in which everything happens in any order (`tests/helpers/ordeal.ts`), and deaths anywhere after which a bot that knows nothing of the island has to get into the next cave with what the page about the death and the map tell it (`tests/helpers/heir.ts`). It prints the seed of whatever fails. `tests/sim/required.test.ts` has a short run of both, the bot job of CI a long one.
+- **`keygear.ts` says whether the game can still be finished** (`gearWrong`). It is the only check of that, for the tests, for `npm run ordeal` and for every game of the bot: every 10 s, and at every defeat,
+  capture and landing. It uses nothing of `systems/required.ts` or `systems/remains.ts`, or it would share their mistakes.
+  - It goes through the whole state for anything that is `{ item, n }`. A thing in a place that it does not know is an error: whoever adds one says in `HOLDS` how a player gets at it.
+  - Then it walks the maps with what can be had, one key opening the way to the next, up to the end of the Choir (`reach.ts`).
+  - `landed` asks for more: everything that is not at its source is within reach of bare hands. `play.ts` asks that at every landing.
+- **`npm run ordeal`** looks for ways to break it, and prints the seed of whatever fails. The bot job of CI has a long run, `tests/sim/required.test.ts` a short one.
+  - `tests/helpers/ordeal.ts`: games in which everything happens in any order. It also takes each thing with the button, so it does not only rely on what the check calls within reach.
+  - `tests/helpers/heir.ts`: a death anywhere, with the gear in the bag or in a box at home, which then stands or has fallen. A bot that knows nothing of the island has to get into the next cave.
+    It has the page about the death, the map, the goal in the journal and the signal. Of that it gets only the direction, and it does not search the island on its own. Nobody is about in these games: they show that the way can be found, not that it can be survived.
 - **`check.ts` holds what must always be true**: proper numbers, a bag that is not too full, no person or animal inside a wall or a tree, and a game that goes on the same after it was saved and
   opened. `play.ts` also ends a game when an error is thrown, or when the bot walks or works for a minute and gets nowhere. `Rut` finds the one that is
   busy for five minutes and only repeats itself: nothing new in its bag, camp and map, whether it walks to and fro or stands there. An act that is meant to be a wait says so with `rest`. The table calls

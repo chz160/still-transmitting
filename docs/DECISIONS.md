@@ -721,11 +721,13 @@ Small choices made without asking. Newest last.
 
 ## No game that cannot be won (#31)
 
-- **What is out of reach goes back to its cave, and no longer to the nearest free place.** That is what the issue asks for. The other way put a machete on the ground beside a closed camp, where nothing speaks of it. At its source it is where whoever comes new looks anyway. A bag is still moved to the nearest place: the page about the death says where it lies.
+- **What is out of reach goes back to its cave, and no longer to the nearest free place.** That is what the issue asks for. The other way put a machete on the ground beside a closed camp, and the game has no word for why it lies there. At its source it is where whoever comes new looks anyway. A bag is still moved to the nearest place: the page about the death says where it lies.
 - **A corner does not count as reach.** A loose thing with walls on all four sides was taken for reachable if a tile across a corner was free, but no hand gets around that corner.
 - **The spores of the Choir let whoever has left key gear in there come back for it,** also without the mask, as they already do for a bag. The way out needs no mask, so whoever had put theirs down inside would have stood before a closed cave until they died. The bag has no button for that, but nothing in the game rules it out.
 - **"Cannot be reached" means by whoever has just landed.** For somebody who is alive nothing is moved: what they have walled in they can open again, and a thing that vanished from there would be a riddle.
 - **The check uses no code of the rules that it checks,** and calls a thing in an unknown place lost. It is meant to be a nuisance to whoever adds a new place for things. It does have to be told who may go through a mouth. That the spores really let somebody in for a loose thing is therefore only shown by a test that walks through with the button.
+- **What was kept at home is found by the signal (#32), and by nothing else.** The page about the death names bags only. The test for it plays somebody who gets the direction of the signal and nothing more, and stays where they are without it.
+  A first version of that test let them search on their own as well, and passed with a signal that pointed the wrong way: a whole island is searched in a few minutes.
 - **A raid that takes the player is none that they have lived through,** in the journal and in what checks it.
 
 ## Being taken alive (#135)

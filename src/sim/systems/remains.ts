@@ -101,7 +101,7 @@ export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
     for (const k of [...s.packs, ...s.fallen].filter((o) => o.area === id)) if (!reach[Math.floor(k.y) * a.w + Math.floor(k.x)]) Object.assign(k, restingPlace(sim, a, reach, k));
     // What it takes to finish is no part of anybody's remains when it lies about or in a box. Out of reach it goes back to its cave, where whoever knows nothing of it looks for it.
     for (const d of s.drops.filter((o) => o.area === id && ITEMS[o.item].required && !atSource(a, o))) {
-      // Behind spores as well. The mouth would let the next one in for it (`shutBy`), but nothing tells them so.
+      // Behind spores as well. The mouth would let the next one in for it (`shutBy`), but it looks as closed as ever.
       const shut = a.cave && PLACES[id as PlaceId].cave === 'spores';
       if (!shut && atHand(d)) continue;
       s.drops.splice(s.drops.indexOf(d), 1);
