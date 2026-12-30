@@ -1,4 +1,5 @@
 import { expect as strict, test, type Locator, type Page } from '@playwright/test';
+import { GEAR } from '../../src/data/gear.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import { NEEDS, WEAK } from '../../src/data/needs.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
@@ -205,6 +206,60 @@ test('dropping the satchel says that more fell out', async ({ page }) => {
   await expect(page.locator('.caption')).toHaveText('Dropped satchel, 5 fell out');
   expect(await audit(page, { root: '.menu' })).toEqual([]);
 });
+
+/** 48 px tiles, and those that are larger. */
+for (const [width, height] of [[568, 260], [740, 360]] as const) {
+  test(`drinks: how many there are of how many, where the room comes from, and what becomes of them without the waterskin, at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await start(page);
+    await page.evaluate(() => (document.body.style.cssText = 'font-family: "DejaVu Sans"'));
+    const facts = page.locator('.facts');
+    const caption = page.locator('.caption');
+    const amount = (item: ItemId) => tile(page, item).locator('b');
+    for (const lefty of [false, true]) {
+      await page.evaluate((lefty) => window.__game.hud.root.classList.toggle('lefty', lefty), lefty);
+      await carry(page, [['dirtyWater', 2], ['cleanWater', 1], ['stew', 4]], { needs: { hunger: 90, thirst: 40, warmth: 90 } });
+      await open(page);
+      await expect(amount('dirtyWater')).toHaveText('2/3');
+      await expect(amount('cleanWater')).toHaveText('1/3');
+      await expect(amount('stew')).toHaveText('4');
+      await expect(tile(page, 'dirtyWater')).toHaveAttribute('aria-label', /2/);
+      await expect(caption).toHaveText('3 of 14 places. Drinks 3/3');
+      await tile(page, 'cleanWater').tap();
+      await expect(facts).toContainText('A waterskin holds 10.');
+      expect(await audit(page, { root: '.menu' })).toEqual([]);
+      await does(page, 'close').tap();
+
+      await carry(page, [['dirtyWater', 3], ['cleanWater', 7], ['waterskin', 1]], { needs: { hunger: 90, thirst: 40, warmth: 90 } });
+      await open(page);
+      await expect(amount('cleanWater')).toHaveText('7/10');
+      await expect(caption).toHaveText('3 of 14 places. Drinks 10/10');
+      // Beside its number the picture can still be told, and the number stays inside its tile.
+      const fits = await tile(page, 'cleanWater').evaluate((e) => {
+        const [t, b] = [e.getBoundingClientRect(), e.querySelector('b')!];
+        const range = document.createRange();
+        range.selectNodeContents(b);
+        const r = range.getBoundingClientRect();
+        return { inside: r.left >= t.left && r.right <= t.right && r.bottom <= t.bottom, size: parseFloat(getComputedStyle(b).fontSize) };
+      });
+      expect(fits.inside).toBe(true);
+      expect(fits.size).toBeGreaterThanOrEqual(16);
+      await tile(page, 'cleanWater').tap();
+      await expect(facts).toContainText('Your waterskin holds 10.');
+      // The same as without one.
+      await expect(page.getByRole('img', { name: 'Water from 40 to 80' })).toBeVisible();
+      await tile(page, 'waterskin').tap();
+      await expect(facts).toContainText('Without it you keep your 10 drinks, but can take no more.');
+      await does(page, 'drop').tap();
+      await expect(caption).toHaveText('Dropped it, kept 10 drinks');
+      expect((await player(page)).pack).toEqual([{ item: 'dirtyWater', n: 3 }, { item: 'cleanWater', n: 7 }]);
+      await expect(amount('cleanWater')).toHaveText('7/3');
+      expect(await audit(page, { root: '.menu' })).toEqual([]);
+      await does(page, 'close').tap();
+      await page.evaluate(() => (window.__game.sim.state.drops.length = 0));
+    }
+  });
+}
 
 test('recipes: what can be made comes first, and each shows its materials and its station', async ({ page }) => {
   await start(page);
@@ -730,7 +785,7 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         await does(page, 'close').tap();
         // Twenty places with the satchel. In two turns every item has been in there, and has been chosen.
         for (const [part, needs] of [[EVERYTHING.slice(0, 19), { hunger: 41, thirst: 32, warmth: 73 }], [EVERYTHING.slice(18), { hunger: 100, thirst: 100, warmth: 100 }]] as const) {
-          await carry(page, [...part.map((item): Carried => (item === 'torch' ? [item, 1, 100] : [item, ['wood', 'arrow', 'fibre'].includes(item) ? 30 : 1])), ['satchel', 1]], { weapon: part.includes('bow') ? 'bow' : null, hp: 64, needs });
+          await carry(page, [...part.map((item): Carried => (item === 'torch' ? [item, 1, 100] : [item, ['wood', 'arrow', 'fibre'].includes(item) ? 30 : GEAR.drinks.has(item) ? 10 : 1])), ['satchel', 1]], { weapon: part.includes('bow') ? 'bow' : null, hp: 64, needs });
           await open(page);
           for (const item of part) {
             await tile(page, item).tap();

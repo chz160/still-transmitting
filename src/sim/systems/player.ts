@@ -7,7 +7,7 @@ import { CHILL } from '../../data/hazards.ts';
 import { isStroke, NODES, type Harvest } from '../../data/nodes.ts';
 import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
-import { count, has, keyTo, stow, take } from '../pack.ts';
+import { count, has, keepsOut, keyTo, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Cause, Input, Player } from '../types.ts';
@@ -20,7 +20,7 @@ import { takeBack } from './capture.ts';
 import { lookAt } from './caves.ts';
 import { cookFirst } from './crafting.ts';
 import { throwDecoy } from './decoy.ts';
-import { gives, softened } from './gear.ts';
+import { softened } from './gear.ts';
 import { collect, spill } from './drops.ts';
 import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
@@ -165,7 +165,7 @@ function stepIn(sim: Sim, p: Player, foe: Foe, from: Point): void {
 /** Says once about each heap that it stays behind, before the button goes on to something else. More of it beside the same heap needs no second word. */
 function mentionFull(sim: Sim): void {
   const lying = leftLying(sim);
-  if (lying.length && !lying.some((d) => d.left)) sim.emit({ type: 'refused', why: 'bagFull' });
+  if (lying.length && !lying.some((d) => d.left)) sim.emit({ type: 'refused', why: keepsOut(sim.state.player, lying[0]!.item, lying[0]!.wear)! });
   for (const d of lying) d.left = true;
 }
 
@@ -377,9 +377,8 @@ export function quickItem(p: Player): ItemId | null {
   const hurt = p.hp < QUICK.hurtBelow;
   const options: Option[] = [];
   for (const { item } of p.pack) {
-    const { kind } = ITEMS[item];
-    if (!ITEMS[item].use) continue;
-    const use = gives(p, item);
+    const { kind, use } = ITEMS[item];
+    if (!use) continue;
     const ill = (use.health ?? 0) < 0;
     const offer = (urgency: number, gives: number, room: number) => {
       const gain = Math.min(gives, room);
@@ -429,7 +428,7 @@ function startUse(p: Player, item: ItemId): void {
 function finishUse(sim: Sim, p: Player, item: ItemId): void {
   if (!take(p.pack, item, 1)) return;
   if (ITEMS[item].kind === 'gadget') return throwDecoy(sim);
-  const use = gives(p, item);
+  const use = ITEMS[item].use!;
   for (const need of ['hunger', 'thirst', 'warmth'] as const) p.needs[need] = Math.max(0, Math.min(NEEDS.full, p.needs[need] + (use[need] ?? 0)));
   p.stamina = Math.min(staminaCap(p), p.stamina + (use.breath ?? 0));
   const health = use.health ?? 0;
@@ -441,8 +440,10 @@ function finishUse(sim: Sim, p: Player, item: ItemId): void {
 
 /** One handful of water into the bag. */
 function draw(sim: Sim, p: Player): void {
-  if (stow(p, WATER.item, 1)) sim.emit({ type: 'refused', why: 'bagFull' });
-  else sim.emit({ type: 'pickup', item: WATER.item, n: 1, x: p.x, y: p.y });
+  const why = keepsOut(p, WATER.item);
+  if (why) return sim.emit({ type: 'refused', why });
+  stow(p, WATER.item, 1);
+  sim.emit({ type: 'pickup', item: WATER.item, n: 1, x: p.x, y: p.y });
 }
 
 /** Damage from any source. Returns true if it landed. */

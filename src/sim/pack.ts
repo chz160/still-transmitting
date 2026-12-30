@@ -1,6 +1,7 @@
+import { GEAR } from '../data/gear.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import type { Barrier } from '../data/places.ts';
-import type { Stack } from './types.ts';
+import type { Obstacle, Stack } from './types.ts';
 
 /** The only place that knows how things stack, wear and fit. Everything else asks here. */
 
@@ -44,13 +45,47 @@ export function add(pack: Stack[], limit: number, item: ItemId, n: number, wear?
   return n;
 }
 
-/** Adds to a player's own pack, up to its size. Returns how many did not fit. */
-export const stow = (owner: { pack: Stack[] }, item: ItemId, n: number, wear?: number): number => add(owner.pack, limitWith(owner.pack, item), item, n, wear);
+/** Drinks of all kinds together. */
+export const drinksIn = (pack: readonly Stack[]): number => pack.reduce((n, s) => n + (GEAR.drinks.has(s.item) ? s.n : 0), 0);
+/**
+ * How many drinks the owner of this pack has room for. Only asked when something goes in. Whoever has more, because the waterskin is gone or the game is from before
+ * there was a limit, keeps them and takes no more until there is room.
+ */
+export const mostDrinks = (owner: { pack: Stack[] }): number => (has(owner.pack, 'waterskin') ? GEAR.carries.waterskin : GEAR.carries.bare);
 
-/** Whether there is room for at least one more. */
-export function fits(owner: { pack: Stack[] }, item: ItemId, wear?: number): boolean {
+/** The only way into a player's own pack: up to its size, and to so many drinks. */
+function put(pack: Stack[], item: ItemId, n: number, wear?: number, most = mostDrinks({ pack })): number {
+  const k = GEAR.drinks.has(item) ? Math.min(n, Math.max(0, most - drinksIn(pack))) : n;
+  return n - k + add(pack, limitWith(pack, item), item, k, wear);
+}
+/** Adds to a player's own pack. Returns how many did not fit. */
+export const stow = (owner: { pack: Stack[] }, item: ItemId, n: number, wear?: number): number => put(owner.pack, item, n, wear);
+
+/** What keeps one more of this out of the bag, or null if it fits. The drinks come first: with too many of those, a free place would not help. */
+export function keepsOut(owner: { pack: Stack[] }, item: ItemId, wear?: number): Obstacle | null {
   const { pack } = owner;
-  return pack.length < limitWith(pack, item) || pack.some((s) => alike(s, item, wear) && s.n < ITEMS[item].stack);
+  if (GEAR.drinks.has(item) && drinksIn(pack) >= mostDrinks(owner)) return has(pack, 'waterskin') ? 'enoughWater' : 'noWaterskin';
+  return pack.length < limitWith(pack, item) || pack.some((s) => alike(s, item, wear) && s.n < ITEMS[item].stack) ? null : 'bagFull';
+}
+/** Whether there is room for at least one more. */
+export const fits = (owner: { pack: Stack[] }, item: ItemId, wear?: number): boolean => keepsOut(owner, item, wear) === null;
+
+/** Puts in whatever fits of many stacks, and leaves the rest in the list. First what brings room of its own, and what must not be lost. `took` hears how many of each went in. */
+export function stowAll(owner: { pack: Stack[] }, stacks: Stack[], took: (s: Stack, n: number) => void = () => {}): void {
+  const worth = ({ item }: Stack) => (item === 'satchel' ? 0 : ITEMS[item].required ? 1 : item === 'waterskin' ? 2 : 3);
+  // A pack that could be carried just so stays in the order that its owner gave it.
+  if (!owner.pack.length && stacks.length <= packSize({ pack: stacks }) && drinksIn(stacks) <= mostDrinks({ pack: stacks })) {
+    owner.pack.push(...stacks.splice(0));
+    for (const s of owner.pack) took(s, s.n);
+    return;
+  }
+  stacks.sort((a, b) => worth(a) - worth(b));
+  for (const s of stacks) {
+    const rest = stow(owner, s.item, s.n, s.wear);
+    took(s, s.n - rest);
+    s.n = rest;
+  }
+  stacks.splice(0, stacks.length, ...stacks.filter((s) => s.n > 0));
 }
 
 /** Takes up to n out, from the last stack first, and returns them stack by stack so that each keeps its wear. */
@@ -90,12 +125,16 @@ export function move(pack: Stack[], from: number, to: number): void {
   } else [pack[from], pack[to]] = [o, s];
 }
 
-/** Whether all of n would fit once the materials are out of the pack. Changes nothing. */
-export function fitsAfter(owner: { pack: Stack[] }, used: Partial<Record<ItemId, number>>, item: ItemId, n: number): boolean {
-  const pack = owner.pack.map((s) => ({ ...s }));
+/** Takes materials out and puts in what they become. Returns how many did not fit. A drink that is boiled or brewed is still one drink, so that works with too many of them as well. */
+export function turnInto(owner: { pack: Stack[] }, used: Partial<Record<ItemId, number>>, item: ItemId, n: number): number {
+  const { pack } = owner;
+  const had = drinksIn(pack);
   for (const [id, k] of Object.entries(used) as [ItemId, number][]) remove(pack, id, k);
-  return stow({ pack }, item, n) === 0;
+  return put(pack, item, n, undefined, Math.max(mostDrinks(owner), had));
 }
+
+/** Whether all of n would fit then. Changes nothing. */
+export const fitsAfter = (owner: { pack: Stack[] }, used: Partial<Record<ItemId, number>>, item: ItemId, n: number): boolean => turnInto({ pack: owner.pack.map((s) => ({ ...s })) }, used, item, n) === 0;
 
 /** How many stacks would no longer fit if this one were gone: a satchel takes its room with it. Changes nothing. */
 export function excessWithout(owner: { pack: Stack[] }, gone: Stack): number {
