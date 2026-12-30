@@ -73,6 +73,9 @@ export interface Stage {
   hearth(): void;
   say(...words: string[]): void;
   /** So many seconds into a shot of a scene. */
+  /** The same in the scene of the end of whoever is there. */
+  end(shot: number, t: number): void;
+  show(scenes: Scene[], shot: number, t: number): void;
   scene(of: 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING', shot: number, t: number): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
@@ -368,6 +371,9 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'waking up on the shore', open: (s) => s.scene('WAKING', 0, 3), sees: '.skip' },
   ...TAKEN.shots.map((shot, i) => ({ name: `being taken, ${shot.name}`, open: new Function('s', `s.scene('TAKEN', ${i}, 2.6)`) as Screen['open'], sees: '.skip' })),
   { name: 'being taken, after a call', open: (s) => (s.scene('TAKEN', 1, 3), s.g.pause()), sees: '.scene .on' },
+  { name: 'the end of a survivor, where they fell', open: (s) => s.end(0, 1.5), sees: '.skip' },
+  { name: 'the end of a survivor, days later', open: (s) => s.end(1, 4), sees: '.skip' },
+  { name: 'the end of a survivor, after a call', open: (s) => (s.end(1, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'before the first raid', open: (s) => s.scene('GATHERING', 1, 3), sees: '.telling' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
@@ -480,8 +486,15 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         p.nth = 2;
       },
       scene(of, shot, t) {
+        s.show([window.__scenes[of]], shot, t);
+      },
+      end(shot, t) {
+        Object.assign(g.sim.state.player, { hp: 0, defeated: true, captured: true, cause: 'thirst' });
+        s.show([(g.engine as unknown as { endOfSurvivor(): Scene }).endOfSurvivor()], shot, t);
+      },
+      show(scenes, shot, t) {
         const player = g.scenes as unknown as { fresh: boolean; t: number; step(s: number): void };
-        g.stage([window.__scenes[of]], false, shot, () => {});
+        g.stage(scenes, false, shot, () => {});
         while (player.fresh) player.step(0);
         player.t = t;
       },

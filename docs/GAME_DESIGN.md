@@ -288,7 +288,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    - One mistake is not the end. Whoever runs until the first guard comes, creeps aside, stands still and creeps on gets out in at least 18 of 20 games. Whoever only runs does not.
    - Closing the game on the page that tells of all this, or in the scene before it, brings the page back.
 2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. If the pack was never fetched from the cell, that place is named as well. Nothing moves until the player goes on, and closing the game brings the card back.
-   One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
+   One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own. Before the card a short scene shows the end (below).
 
    **The scene of the first defeat** (`TAKEN` in `src/data/captureScene.ts`). It knows neither how the survivor fell nor where, so it fits every cause and every place. The one who does it is a Watcher as in play: a changed castaway in sea gear.
 
@@ -299,6 +299,21 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    | 2 Thrown | 6 | The cell with its lamp, and its open door. The Kept stands in it and holds the survivor up | They are thrown in and stay where they fall, on their belly. The Kept steps back and the door swings shut. Then it is dark | The cave, drops; steps; a thud; the door creaks and knocks |
 
    Together 11.8 s. There are no words in it, and no blood. "Skip" is there from the end of the fall on and leads to the page, which always comes. The rules of section 1 hold for it: the game stands still, a call stops it, it works without sound, and less flashing and less shaking calm it.
+
+   **The scene of the end** (`src/data/endScene.ts`, `src/render/scenes/ending.ts`). It shows only what is true: the survivor as they look and lie there, the camp as it stood, and the very ruin that the next one can come to. So it is another one for everybody.
+
+   | Shot | s | Seen | Moves | Heard, and what is seen doing it |
+   |---|---|---|---|---|
+   | The fall | 1.4 | The place where they fell | It goes dark | As in play |
+   | 1 Fallen | 2.9 | The same place at the same hour and in the same weather. The survivor lies there, and nobody else is about any more | The camera draws back from them. Then it is dark | What is around them: the breeze, rain, the sea, or the cave and its drops |
+   | 2 Days | 5.6 | Their camp from farther off, all of it, with the fire still burning at dusk | Two nights and a shower go over it. The fire goes out. One piece after the other leans and comes down in dust, or bends and is overgrown from the ground up, and small plants come up, until it is the ruin of rule 5 on a bright day. What they carried and their journal lie where the next one will find them | Breeze, the sea where there is one, the rain; wood that creaks and gives way, a few times |
+
+   - **Nothing stands in front of it.** Trees between the camera and the camp, or what the dead have left, are not in the second shot. If a slope or a landmark hides it, the camera looks from another side than in play.
+   - **Without anything built** the days go over the place where they lie. A single campfire is a camp.
+   - **Under the ground** no day comes. Whoever has a camp above is seen to lie there, and then the camp. Whoever has none has only the first shot, 4.6 s long, in which the light goes slowly.
+   - Together 9.9 s with the fall, or 6 s. No words, no blood, nobody who comes to the ruin, and nothing that says where the next one lands.
+   - "Skip" is there from the end of the fall on and leads to the card, which always comes. The game was saved when they fell, so closing it at any moment leads to the card as well. The rules of section 1 hold: the game stands still, a call stops it, it works without sound.
+     With less flashing the hour, the clouds and the brightness stay as they are. The camp still changes, and the shower still falls.
 
 3. **New survivor** with a generated name and look wakes up on the shore ("The opening" in section 1) at a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).

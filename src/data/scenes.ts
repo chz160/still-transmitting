@@ -10,7 +10,7 @@ import type { Bed } from './sounds.ts';
 import { FIRST_LOOK, type Look } from './survivors.ts';
 
 /**
- * Short scenes that are told by pictures: the opening, waking up on the shore, and being taken alive (captureScene.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
+ * Short scenes that are told by pictures: the opening, waking up on the shore, being taken alive (captureScene.ts) and the end of a survivor (endScene.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
  * player for them (`render/scenes`, `ui/scene.ts`) knows no scene by name, so another one needs only data. "Scenes" in docs/ARCHITECTURE.md says how to add one.
  *
  * GAME_DESIGN section 1 holds the secrets of the game. Nothing of them may be in the opening, not even as a hint: `tests/unit/scenes.test.ts` looks for the words.
@@ -134,7 +134,7 @@ export interface Light extends While {
 export interface Burst {
   at: number;
   from: Spot;
-  of: 'spray' | 'sand' | 'splinters';
+  of: 'spray' | 'sand' | 'splinters' | 'dust';
   n: number;
 }
 
@@ -156,8 +156,8 @@ export interface Line {
 export interface Shot {
   name: string;
   seconds: number;
-  /** A made-up stage, or `world`: the map of the game, around the player. */
-  set: SetId | 'world';
+  /** A made-up stage, a piece of the map of the game somewhere else (`PlotId`), or `world`: that map around the player. */
+  set: SetId | PlotId | 'world';
   /** On the map of the game: which way is "south", as a model turns, if not toward the sea. The same in all such shots of a scene. */
   way?: number;
   camera: {
@@ -186,6 +186,8 @@ export interface Shot {
   swell?: { high: number; from: number; to: number; across: number };
   /** The survivor who is on the map of the game. They look inland while `face` is 0, and where the game has them look at 1. */
   player?: { pose: Track<StanceId>; face?: Track<number> };
+  /** On the map of the game: nobody but the survivor is in the picture. */
+  alone?: true;
   /** A sheet of water runs up the shore and back: how far from the player its edge is, in metres toward the sea. */
   wash?: Track<number>;
   people?: readonly Person[];
@@ -194,7 +196,7 @@ export interface Shot {
   bursts?: readonly Burst[];
   /** The picture is struck, by so many metres. Not for those who want less shaking. */
   jolts?: readonly { at: number; by: number }[];
-  beds?: Partial<Record<Bed, number>>;
+  beds?: Partial<Record<Bed, Track<number>>>;
   heard?: readonly Heard[];
   words?: readonly Line[];
 }
@@ -205,6 +207,9 @@ export interface Scene {
   /** Things of the last shot that stay on the map after it, until the player has gone away. */
   leaves?: readonly string[];
 }
+
+/** A piece of the map of this game that is cut out for one scene, wherever it is: the camp of the survivor, or where they lie. What stands there comes from the game (`render/scenes/plot.ts`). */
+export type PlotId = 'home' | 'grave';
 
 type Ground = keyof typeof G;
 
@@ -310,8 +315,8 @@ const ASIDE = 0.42;
 const LAMP = 0xffd79a;
 const BEACON_RED = 0xff3b30;
 /** Where the lamps of the mast are when it stands at a place in its full size: `MAST_AT` and `MAST_LAMPS` in render/models/landmarks.ts. */
-const lampsOf = (x: number, up: number, z: number, size = 1) => [3.75, 7.25, 11].map((y) => [x - 1.5 * size, up + y * size, z - 0.5 * size] as const);
-const mastLamps = (at: readonly Spot[], power: Light['power'], size: number, from?: number): Light[] =>
+export const lampsOf = (x: number, up: number, z: number, size = 1) => [3.75, 7.25, 11].map((y) => [x - 1.5 * size, up + y * size, z - 0.5 * size] as const);
+export const mastLamps = (at: readonly Spot[], power: Light['power'], size: number, from?: number): Light[] =>
   at.map((spot, i) => ({ id: i ? `beacon ${i}` : 'beacon', at: spot, color: BEACON_RED, size, power, ...(from !== undefined && { from }) }));
 
 /** The volunteers. Everybody of the flotilla wears its orange, and each came in a boat of their own. The first is the first survivor of every game. */

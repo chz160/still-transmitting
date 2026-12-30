@@ -86,7 +86,9 @@ test.describe('with the scenes', () => {
       Object.assign(player, { hp: 0.001, captured: true });
       player.needs.thirst = 0;
     });
-    await frames(page, 90);
+    await frames(page, 60);
+    await expect.poll(async () => (await frames(page, 5), scene(page))).toBe('end');
+    await button(page, 'Skip').tap();
     await button(page, 'Next survivor').tap();
     // They only wake up on the shore.
     await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('waking');

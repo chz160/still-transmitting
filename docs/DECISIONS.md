@@ -742,6 +742,22 @@ Small choices made without asking. Newest last.
 - **Its models wait behind everything else** until somebody falls, because most minutes of play end without that. If somebody falls in the first seconds, the rest is made in the dark after the fall, with "Skip" on the screen.
 - **A game that is offered ends any scene.** A saved game that is found late takes the place of the one that has just begun, and that one's scene with it.
 
+## The end of a survivor (#136)
+
+- **The ruin in the scene is made by the game, on a copy.** The game makes it only when the next one comes ashore, after the card, and that stays so: a game that is closed on the card is still that of the dead. For the picture the state is copied, "Next survivor" is pressed on the copy, and the scene shows what is there then.
+  The dice of a ruin depend on the seed and the number of the survivor alone, so it is the same ruin whenever the button is really pressed. A test compares the whole state of the copy with the real one, for camps of every size, without one, and under the ground.
+- **Of that copy only the camp and what lies there is shown.** It also knows where the next one lands and who has moved into the ruin. Neither is in the picture.
+- **Trees that would hide the camp are left out of the second shot,** as if somebody had cut a window into the wood. In play they open around the player, but a hole as large as a camp would cut its own walls open as well. In about three of ten places in the pinewood nothing or little of a grave was to be seen before.
+  Ground and landmarks cannot be left out, so the camera takes a quarter or a half turn where they hide the most of it. That is rare: about one place in thirty. Its own walls may hide something, as they do in play.
+- **The bag, the cloth and the journal lie there from the beginning of the days on,** or as soon as whatever stands on their place has gone. They are where the game will have put them, which for somebody who died in a place that cannot be reached is not where they fell.
+- **Those who were after them have gone when the picture comes back.** A raid that goes on around the dead would be a second story, and this one is about what they leave behind.
+- **They are turned across the picture** where they would lie with their head or feet toward the camera, because somebody who lies like that looks on a phone as if they stood there with open arms. It is only in the scene, and at night it is brighter around them than in play for the same reason.
+- **A second or two for each day,** as in the opening. Nothing is faster than that, or it would flash.
+- **Four of the falling pieces are heard,** not all: a hundred would be a noise.
+- **It is as short as it can be and still be understood,** 8.5 s after the fall, because everybody sees it several times. It is not left out after the first time: it is another camp each time, and one tap ends it.
+- **It does not come again after the game was closed in the middle,** as with being taken alive. The card is what comes back.
+- **The short models are made while they fall, the ruin itself in the dark after it.** That takes longer than a picture may, and nobody sees a halt while the screen is black.
+
 ## The opening, and waking up on the shore (#134)
 
 - **"Skip" skips everything that is left before play, also the waking.** Whoever taps it wants to play, and two taps for one wish are one too many. In the waking it is there as well, although that takes only 5.4 s: the tenth survivor of somebody may land on a bad day.
