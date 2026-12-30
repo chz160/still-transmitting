@@ -6,13 +6,16 @@ import { RUIN } from '../../src/data/ruins.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
 import { REMEMBERED } from '../../src/data/survivors.ts';
 import { wrongWith } from '../../src/bot/check.ts';
+import { gearWrong } from '../../src/bot/keygear.ts';
 import { journalOf } from '../../src/sim/journal.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, openSave, seal } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
+import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { REQUIRED, sourceOf, whereabouts } from '../../src/sim/systems/required.ts';
+import { fade } from '../../src/sim/systems/ruins.ts';
 import { canPlace, gapTo, isRuin, shelterNear } from '../../src/sim/systems/structures.ts';
 import type { AreaId, Fallen, GameState, SimEvent, Stack, Structure } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
@@ -558,11 +561,21 @@ describe('what it takes to finish', () => {
 
 /* Within reach */
 
+it('that falls sends those away who lived in it, and nobody else', () => {
+  const { sim, f } = fallen(6);
+  const [home, other] = [spawnKept(sim, 'watcher', PINES.x, PINES.y), spawnKept(sim, 'watcher', PINES.x + 2, PINES.y)];
+  home.ruin = f.nth;
+  fade(sim, f);
+  expect(f.left).toBe('grave');
+  expect(sim.state.kept.map((k) => k.id)).toEqual([other.id]);
+});
+
 describe('remains and journals', () => {
   it('can be got to from the shore when the walls of a ruin stand all around the place', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const { sim } = fallen(seed, COAST);
       const s = sim.state;
+      s.caves.tidewell = { rooms: 1, laid: ['machete', 'lantern'] };
       // Every wall of the ruin has stayed, and has no gate.
       s.structures = [];
       const [X, Y] = [PINES.x, PINES.y];
@@ -583,9 +596,10 @@ describe('remains and journals', () => {
       };
       const [, f] = s.fallen;
       for (const o of [f!, f!.journal, s.fallen[0]!.journal, ...s.packs]) expect(ok(o), JSON.stringify(o)).toBe(true);
-      expect(s.packs.flatMap((k) => k.pack.map((o) => o.item)).sort()).toEqual(['lantern', 'machete']);
+      expect(s.packs.flatMap((k) => k.pack.map((o) => o.item))).toEqual(['machete']);
       expect(box.box).toEqual(boxOf('wood'));
-      expect(whereabouts(sim, 'lantern').filter((w) => w.in !== 'source')).toMatchObject([{ in: 'heap' }]);
+      expect(whereabouts(sim, 'lantern')).toMatchObject([{ in: 'source', area: 'tidewell' }]);
+      expect(gearWrong(sim, { landed: true })).toBeNull();
     }
   });
 

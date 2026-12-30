@@ -24,12 +24,22 @@ const dice = (seed: number, nth: number): Rng => Rng.seeded(seed ^ Math.imul(nth
 
 const isNeeded = (o: Stack): boolean => ITEMS[o.item].required === true;
 
-/** Half of the stacks of a box, whichever they are. What is needed to finish is not looted, and does not count. */
-function loot(rng: Rng, box: Stack[]): Stack[] {
+/** Half of the stacks of a box, whichever they are, but at least so many. What is needed to finish is not looted, and does not count. */
+function loot(rng: Rng, box: Stack[], least = 0): Stack[] {
   const left = box.filter((o) => !isNeeded(o));
   const half = left.length * RUIN.stacks;
-  for (let n = Math.floor(half) + (rng.chance(half % 1) ? 1 : 0); left.length > n; ) left.splice(rng.int(0, left.length - 1), 1);
+  for (let n = Math.max(least, Math.floor(half) + (rng.chance(half % 1) ? 1 : 0)); left.length > n; ) left.splice(rng.int(0, left.length - 1), 1);
   return box.filter((o) => isNeeded(o) || left.includes(o));
+}
+
+/**
+ * The packs that somebody has opened are looted like boxes when the living one dies, or they would be a safer store than those. One that nobody has touched is still tied up, and stays as it is. So does
+ * the one that is about to be thrown down. Something is always left, because the page about the end may just have said that a bag lies there.
+ */
+export function lootPacks(sim: Sim): void {
+  const { packs, player, seed } = sim.state;
+  const rng = dice(~seed, player.nth);
+  for (const k of packs) if (k.opened) k.pack = loot(rng, k.pack, 1);
 }
 
 /**

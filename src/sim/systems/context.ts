@@ -49,9 +49,12 @@ export type Target = Common &
  */
 const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, game: 13, obstacle: 14, behind: 15 };
 
+/** Nothing of a heap fits into the bag. A press then opens the page on which things can be swapped, so this is no obstacle like any other. */
+export const opensPack = (t: Target | null): boolean => t?.verb === 'recover' && t.obstacle !== undefined;
+
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || t.verb === 'look' || t.verb === 'read' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
@@ -128,7 +131,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     if (p.striking && rank > RANK.hunt) return;
     if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     if (rank === RANK.hunt && busyThumb(p)) return;
-    const first = target.obstacle ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
+    const first = target.obstacle && !opensPack(target) ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
     all.push({ rank: first, dist, off: Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)), kept, target });
   };
   for (const source of SOURCES) source(sim, offer, bank);
@@ -137,7 +140,7 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
-    if (rescue && aside(c) >= rescue.off && !URGENT.has(c.target.verb) && !inTheWay(sim, c, rescue.gap)) continue;
+    if (rescue && aside(c) >= rescue.off && (!URGENT.has(c.target.verb) || opensPack(c.target)) && !inTheWay(sim, c, rescue.gap)) continue;
     const stray = c.rank === RANK.hunt && !means(p, c, all);
     if (stray && p.pressed?.verb === 'refused') continue;
     const rank = stray ? about : c.rank;
@@ -365,7 +368,8 @@ function lostPacks(sim: Sim, offer: Offer): void {
     const d = Math.hypot(lost.x - p.x, lost.y - p.y);
     if (lost.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, lost)) continue;
     const obstacle = staysThere(p, lost);
-    offer(RANK.story, d, d - PICKUP.buttonRadius, { verb: 'recover', x: lost.x, y: lost.y, lost, ...(obstacle && { obstacle }) });
+    // Whoever has seen what is left there is not waiting for it any more.
+    offer(obstacle ? RANK.tend : RANK.story, d, d - PICKUP.buttonRadius, { verb: 'recover', x: lost.x, y: lost.y, lost, ...(obstacle && { obstacle }) });
   }
 }
 

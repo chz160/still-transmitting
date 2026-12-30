@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
+import { END } from '../data/endScene.ts';
 import { BREATH } from '../data/hazards.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { PLACES } from '../data/places.ts';
@@ -49,6 +50,7 @@ import { dropGeometry, toolGeometry } from './models/tools.ts';
 import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
+import { endOf, type Ending } from './scenes/ending.ts';
 import { seaward, Stage, type Anchor } from './scenes/stage.ts';
 import { numberAt } from './scenes/track.ts';
 import { TracesView } from './traces.ts';
@@ -111,6 +113,13 @@ const targetBytes = (t: RenderTarget) => {
 
 /** Seconds between two flakes from the same spores, and from how far away they are drawn. */
 const SMOKE = { every: 0.16, within: 16 };
+
+/** Somebody who lies with their head or their feet right toward the camera looks as if they stood there. They are turned until they lie across the picture. */
+export function acrossFrom(turn: number, camera: number): number {
+  const off = angleDiff(turn, camera);
+  return camera + Math.sign(off || 1) * Math.max(ACROSS.least, Math.min(ACROSS.most, Math.abs(off)));
+}
+const ACROSS = { least: 1.2, most: 1.9 };
 
 export class Engine {
   /** Missing only while `lost` is true because the browser has refused a picture from the start. */
@@ -398,6 +407,9 @@ export class Engine {
     this.structures.reset();
     this.particles.clear();
     this.stage.forget();
+    this.stage.drop();
+    this.ending?.plot?.rest();
+    this.ending = null;
     this.bump.x = this.bump.y = this.shake = 0;
     this.own.radius = 0;
     this.rooms.reset();
@@ -725,11 +737,15 @@ export class Engine {
     const a = sim.area;
     const q = this.level;
 
-    this.player.sync(p, a, alpha, dt, sim.masked);
     const { shot } = this;
-    this.syncKept(sim, alpha, dt);
-    this.syncAnimals(sim, alpha, dt);
-    this.syncLoose(sim, alpha);
+    // They lie there by now, however few pictures there were of the fall.
+    if (shot?.shot.alone && p.defeated) this.player.pose.down = 1;
+    this.player.sync(p, a, alpha, dt, sim.masked);
+    if (shot?.shot.alone) this.player.group.rotation.y = acrossFrom(this.player.group.rotation.y, this.yaw);
+    const alone = shot?.shot.alone === true;
+    this.syncKept(sim, alpha, dt, alone);
+    this.syncAnimals(sim, alpha, dt, alone);
+    this.syncLoose(sim, alpha, alone);
     this.decoys.update(sim, alpha, this.settings.shake === 0);
 
     const at = this.player.group.position;
@@ -774,6 +790,9 @@ export class Engine {
     this.steady.hold(this.env, dayTime(sim), at.x, at.z);
     if (!a.cave) this.air.apply(regionAt(a, p.x, p.y), this.env, dt);
     this.weather.apply(sim, this.env, darkness(sim), dt);
+    const bright = shot ? numberAt(shot.shot.bright ?? 1, shot.t) : 1;
+    this.env.ambient *= bright;
+    this.env.sunPower *= bright;
     this.weather.fall(fx, this.focus.y, fz, this.camera);
     this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), sim.seconds);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
@@ -795,6 +814,7 @@ export class Engine {
     const there = model === undefined ? null : this.structures.modelOf(model);
     this.ghost.show(o?.look ?? null, a, o?.id === undefined ? there && { geometry: there.geometry } : there, this.time);
     this.light(at, dt);
+    uniforms.uOwnColor.value.multiplyScalar(bright);
 
     this.laid = !able;
     if (this.laid) return;
@@ -898,6 +918,8 @@ export class Engine {
     this.stage.end(stays);
     // Nobody waits any more for what has not been made of it by now, and one of the Kept may come at any moment.
     for (const todo of this.rehearsed.values()) this.models.later(todo);
+    // Nor will that one come again.
+    this.rehearsed.delete(END.id);
     this.lend(this.scene);
     this.zoom(1);
     this.bump.x = this.bump.y = 0;
@@ -916,6 +938,30 @@ export class Engine {
   }
   /** What is made for each scene. Some of it may still be in the queue. */
   private rehearsed = new Map<string, (() => void)[]>();
+
+  /** The survivor has fallen for the last time. Begins to make the piece of the map that the scene of it is played on, so that most of it is there when they lie on the ground. */
+  foreseeEnd(): void {
+    this.ending = endOf(this.sim!, { turn: this.cameraYaw, blocks: this.plain, decor: this.level.decor });
+    if (this.ending.plot) this.models.soon(this.ending.plot.early);
+  }
+  private ending: Ending | null = null;
+
+  /** The scene of it, whose models are still to be asked for like those of any other. */
+  endOfSurvivor(): Tale {
+    if (!this.ending) this.foreseeEnd();
+    const { plot, set, scene } = this.ending!;
+    const tale = scene();
+    this.stage.lay(tale.id, set, plot);
+    // Whoever was there before had another one.
+    this.rehearsed.delete(tale.id);
+    this.ending = null;
+    return tale;
+  }
+
+  /** Whether a scene can be played at once, without any dark in which something is made. */
+  has(tale: Tale): boolean {
+    return this.ready && this.stage.has(tale, this.sim!.state.player.look);
+  }
 
   /** Whether a scene can be played without a stutter. If not, gets on with it for about so many ms, while the screen is still dark. */
   rehearsal(tale: Tale, ms: number): boolean {
@@ -936,7 +982,7 @@ export class Engine {
   private act({ shot, t, clock }: { shot: Shot; t: number; clock: number }, look: Vector3): void {
     const { area, state: { player: p } } = this.sim!;
     const { group, figure } = this.player;
-    this.anchor ??= { x: p.x, y: p.y, sea: seaward(area, p.x, p.y), floor: (x, y) => groundY(area, x, y) };
+    this.anchor ??= { x: p.x, y: p.y, sea: shot.way ?? seaward(area, p.x, p.y), floor: (x, y) => groundY(area, x, y) };
     const { sea } = this.anchor;
     this.stage.play(shot, t, clock, this.camera, p.look, { group: this.actors, anchor: this.anchor });
     if (shot.player) {
@@ -1061,10 +1107,10 @@ export class Engine {
     }
   }
 
-  private syncKept(sim: Sim, alpha: number, dt: number): void {
+  private syncKept(sim: Sim, alpha: number, dt: number, none: boolean): void {
     const seen = this.seen;
     seen.clear();
-    for (const k of sim.state.kept) {
+    for (const k of none ? [] : sim.state.kept) {
       if (k.area !== sim.state.player.area) continue;
       seen.add(k.id);
       let v = this.kept.get(k.id);
@@ -1078,11 +1124,11 @@ export class Engine {
     this.prune(this.kept, seen);
   }
 
-  private syncAnimals(sim: Sim, alpha: number, dt: number): void {
+  private syncAnimals(sim: Sim, alpha: number, dt: number, none: boolean): void {
     const seen = this.seen;
     const p = sim.state.player;
     seen.clear();
-    for (const an of sim.state.animals) {
+    for (const an of none ? [] : sim.state.animals) {
       if (!onStage(an, p)) continue;
       seen.add(an.id);
       let v = this.animals.get(an.id);
@@ -1104,7 +1150,7 @@ export class Engine {
     }
   }
 
-  private syncLoose(sim: Sim, alpha: number): void {
+  private syncLoose(sim: Sim, alpha: number, still: boolean): void {
     const a = sim.area;
     const seen = this.seen;
     seen.clear();
@@ -1129,7 +1175,7 @@ export class Engine {
       this.drops.delete(id);
     }
     seen.clear();
-    for (const r of sim.state.arrows) {
+    for (const r of still ? [] : sim.state.arrows) {
       seen.add(r.id);
       let m = this.arrows.get(r.id);
       if (!m) {

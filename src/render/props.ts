@@ -123,6 +123,9 @@ interface Item {
   standing: boolean;
 }
 
+const isTall = (it: Item) => it.node !== null && it.h > 0.5 && !(it.standing && BARE.has(it.node.kind));
+const standingOf = (it: Item): Standing => ({ x: it.x, y: it.y, z: it.z, h: it.h, size: Math.hypot(it.m[0]!, it.m[2]!), model: it.batch.mesh.geometry });
+
 /** What the camera sees, for leaving out what it does not. */
 export interface View {
   x: number;
@@ -364,9 +367,13 @@ export class PropsView {
 
   /** Everything around a point that is tall enough to cover somebody. */
   *tall(x: number, y: number, within: number): Generator<Standing> {
-    for (const it of this.items) {
-      if (it.node && it.h > 0.5 && !(it.standing && BARE.has(it.node.kind)) && Math.hypot(it.x - x, it.z - y) < within) yield { x: it.x, y: it.y, z: it.z, h: it.h, size: Math.hypot(it.m[0]!, it.m[2]!), model: it.batch.mesh.geometry };
-    }
+    for (const it of this.items) if (isTall(it) && Math.hypot(it.x - x, it.z - y) < within) yield standingOf(it);
+  }
+
+  /** Leaves out what of that is in the way, until the next `refill`. For a picture that is not cut open. */
+  leaveOut(inTheWay: (t: Standing) => boolean): void {
+    this.items = this.items.filter((it) => !isTall(it) || !inTheWay(standingOf(it)));
+    this.stale = true;
   }
 
   /** The model that stands on a tile, as it is drawn right now. */

@@ -15,6 +15,11 @@ const SQUASH = Math.sin(0.66);
 const WIDE = 2;
 type HoldButton = 'action' | 'dodge' | 'quick' | 'place';
 
+/** The keys that stand for a button. */
+const KEYS: Record<string, HoldButton> = { Space: 'action', ShiftLeft: 'dodge', KeyQ: 'quick', KeyF: 'place' };
+const OTHER_KEYS: readonly string[] = ['KeyE', 'KeyR', 'KeyT', 'KeyG', 'KeyI', 'Tab'];
+const isButton = (code: string): boolean => Object.hasOwn(KEYS, code) || OTHER_KEYS.includes(code);
+
 /**
  * Gathers touch, mouse and keyboard into one Input per tick. Presses are latched, so a tap shorter than a tick still counts.
  */
@@ -26,6 +31,10 @@ export class Controls {
   private commands: Command[] = [];
   /** With the fingers on each. */
   private buttons: { el: HTMLElement; ids: Set<number> }[] = [];
+  /** On any button at all, also on those that act only when it is lifted. */
+  private fingers = new Set<number>();
+  /** Some button has been pressed since the last tick. */
+  private touched = false;
   private knob: HTMLElement;
   /** Somebody near goes by steps alone. */
   private hushed = false;
@@ -49,6 +58,13 @@ export class Controls {
     zone.addEventListener('pointerdown', this.down);
     zone.addEventListener('pointermove', this.move);
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(t, this.up);
+    // The zone lies in the same layer as all the buttons. On the way down, because some of them keep the press to themselves.
+    zone.parentElement!.addEventListener('pointerdown', (e) => {
+      if (!(e.target as Element).closest('button')) return;
+      this.fingers.add(e.pointerId);
+      this.touched = true;
+    }, true);
+    for (const t of ['pointerup', 'pointercancel'] as const) window.addEventListener(t, (e) => this.fingers.delete(e.pointerId), true);
     window.addEventListener('keydown', this.key);
     window.addEventListener('keyup', this.key);
     window.addEventListener('blur', () => this.release());
@@ -82,6 +98,11 @@ export class Controls {
     return { pressed: this.pressed.has(name), held: this.held.has(name) || this.pressed.has(name) };
   }
 
+  /** Some button is down, whatever it does and whenever it does it, or was since the last tick. Not the stick. Read before `take`, which forgets the last tick. */
+  get busy(): boolean {
+    return this.touched || this.fingers.size > 0 || [...this.keys].some(isButton);
+  }
+
   send(c: Command): void {
     this.commands.push(c);
   }
@@ -91,6 +112,8 @@ export class Controls {
     this.held.clear();
     this.pressed.clear();
     this.keys.clear();
+    this.fingers.clear();
+    this.touched = false;
     for (const b of this.buttons) {
       b.ids.clear();
       b.el.classList.remove('down');
@@ -188,8 +211,8 @@ export class Controls {
     if (e.code === 'Tab' && this.enabled) e.preventDefault();
     if (isDown) this.keys.add(e.code);
     else this.keys.delete(e.code);
-    const map: Record<string, HoldButton> = { Space: 'action', ShiftLeft: 'dodge', KeyQ: 'quick', KeyF: 'place' };
-    const b = map[e.code];
+    if (isDown && isButton(e.code)) this.touched = true;
+    const b = KEYS[e.code];
     if (!b) return;
     if (!isDown) this.held.delete(b);
     if (!this.enabled) return;
@@ -237,6 +260,7 @@ export class Controls {
     };
     this.commands = [];
     this.pressed.clear();
+    this.touched = false;
     return input;
   }
 }

@@ -5,11 +5,12 @@ import type { KeptType } from './enemies.ts';
 import { TIME, type LightKind } from './light.ts';
 import type { NodeKind } from './nodes.ts';
 import type { CaveId, PlaceId } from './places.ts';
+import { GATHERING } from './raidScene.ts';
 import type { Bed } from './sounds.ts';
 import { FIRST_LOOK, type Look } from './survivors.ts';
 
 /**
- * Short scenes that are told by pictures: the opening, waking up on the shore, and being taken alive (captureScene.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
+ * Short scenes that are told by pictures: the opening, waking up on the shore, being taken alive (captureScene.ts) and the end of a survivor (endScene.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
  * player for them (`render/scenes`, `ui/scene.ts`) knows no scene by name, so another one needs only data. "Scenes" in docs/ARCHITECTURE.md says how to add one.
  *
  * GAME_DESIGN section 1 holds the secrets of the game. Nothing of them may be in the opening, not even as a hint: `tests/unit/scenes.test.ts` looks for the words.
@@ -32,8 +33,8 @@ export type ModelRef = SceneModel | `place:${PlaceId}` | `node:${NodeKind}` | `l
 
 /** Those who came to the island first. They look like nobody that the player meets later, or the opening would give something away. */
 export type CrewId = 'vale' | 'surveyor' | 'boatman';
-/** `player` is the survivor of this game. */
-export type Who = 'player' | CrewId | Look | { kept: KeptType };
+/** `player` is the survivor of this game. One of the Kept wears what those of its kind with that `id` do in the game. */
+export type Who = 'player' | CrewId | Look | { kept: KeptType; id?: number };
 
 type Turn = readonly [x: number, y: number, z: number];
 /** How somebody holds themselves, as turns of the bones in radians. A limb goes forward with a negative x. What is not in here moves as it does in the game: it walks, or it breathes. */
@@ -63,6 +64,8 @@ export const STANCES = {
   looksUp: { head: [-0.55, 0, 0], body: [-0.06, 0, 0] },
   shades: { head: [-0.3, 0, 0], armR: [-2.35, 0, -0.75] },
   points: { armR: [-1.65, 0, 0], head: [-0.2, 0, 0] },
+  /** Still, whatever they were doing. For somebody whom a scene has stopped in the middle of a step. */
+  stands: { body: [0.05, 0, 0], head: [0, 0, 0], armL: [0, 0, -0.08], armR: [0, 0, 0.08], legL: [0, 0, 0], legR: [0, 0, 0] },
   bends: { body: [0.95, 0, 0], head: [-0.2, 0, 0], armL: [-1.1, 0, 0], armR: [-1.2, 0, 0] },
   /** On the belly, the arms ahead: put down there by the sea, and not laid down to rest. */
   lies: { up: 0.17, lean: [1.47, 0, 0], body: [0, 0, 0.06], head: [-0.3, 0.75, 0], armL: [-2.75, 0, -0.5], armR: [-2.2, 0, 0.75], legL: [0.02, 0, -0.12], legR: [0.05, 0, 0.16] },
@@ -131,7 +134,7 @@ export interface Light extends While {
 export interface Burst {
   at: number;
   from: Spot;
-  of: 'spray' | 'sand' | 'splinters';
+  of: 'spray' | 'sand' | 'splinters' | 'dust';
   n: number;
 }
 
@@ -153,8 +156,10 @@ export interface Line {
 export interface Shot {
   name: string;
   seconds: number;
-  /** A made-up stage, or `world`: the map of the game, around the player. */
-  set: SetId | 'world';
+  /** A made-up stage, a piece of the map of the game somewhere else (`PlotId`), or `world`: that map around the player. */
+  set: SetId | PlotId | 'world';
+  /** On the map of the game: which way is "south", as a model turns, if not toward the sea. The same in all such shots of a scene. */
+  way?: number;
   camera: {
     /** What it looks at. */
     at: Track<Spot>;
@@ -181,6 +186,8 @@ export interface Shot {
   swell?: { high: number; from: number; to: number; across: number };
   /** The survivor who is on the map of the game. They look inland while `face` is 0, and where the game has them look at 1. */
   player?: { pose: Track<StanceId>; face?: Track<number> };
+  /** On the map of the game: nobody but the survivor is in the picture. */
+  alone?: true;
   /** A sheet of water runs up the shore and back: how far from the player its edge is, in metres toward the sea. */
   wash?: Track<number>;
   people?: readonly Person[];
@@ -189,7 +196,7 @@ export interface Shot {
   bursts?: readonly Burst[];
   /** The picture is struck, by so many metres. Not for those who want less shaking. */
   jolts?: readonly { at: number; by: number }[];
-  beds?: Partial<Record<Bed, number>>;
+  beds?: Partial<Record<Bed, Track<number>>>;
   heard?: readonly Heard[];
   words?: readonly Line[];
 }
@@ -200,6 +207,9 @@ export interface Scene {
   /** Things of the last shot that stay on the map after it, until the player has gone away. */
   leaves?: readonly string[];
 }
+
+/** A piece of the map of this game that is cut out for one scene, wherever it is: the camp of the survivor, or where they lie. What stands there comes from the game (`render/scenes/plot.ts`). */
+export type PlotId = 'home' | 'grave';
 
 type Ground = keyof typeof G;
 
@@ -284,6 +294,18 @@ export const SETS = {
     ],
     woods: [{ kind: 'pine', n: 20, at: [32, 4], reach: [28, 4], size: [0.8, 1.2] }],
   },
+  /** A glade in a wood, from where they look at the base. No tree stands where its crown would hide the glade from the camera. */
+  wood: {
+    size: [64, 64],
+    bottom: 4,
+    hills: [{ at: [32, 32], reach: [60, 60], high: 8, edge: 0.3, shore: 'grass', top: 'forest' }],
+    woods: [
+      { kind: 'pine', n: 90, at: [32, 32], reach: [24, 24], size: [0.9, 1.35], clear: [[32, 32, 6], [34.5, 37.5, 6], [37, 43, 7]] },
+      { kind: 'deadTree', n: 14, at: [33, 34], reach: [13, 11], size: [0.9, 1.2], clear: [[32, 32, 6]] },
+      { kind: 'fern', n: 60, at: [32, 33], reach: [13, 12], size: [0.8, 1.4], clear: [[32, 32, 2]] },
+      { kind: 'bush', n: 14, at: [32, 33], reach: [14, 12], size: [0.6, 1], clear: [[32, 32, 5.5]] },
+    ],
+  },
   ...CAPTURE_SETS,
 } as const satisfies Record<string, SceneSet>;
 export type SetId = keyof typeof SETS;
@@ -293,8 +315,8 @@ const ASIDE = 0.42;
 const LAMP = 0xffd79a;
 const BEACON_RED = 0xff3b30;
 /** Where the lamps of the mast are when it stands at a place in its full size: `MAST_AT` and `MAST_LAMPS` in render/models/landmarks.ts. */
-const lampsOf = (x: number, up: number, z: number, size = 1) => [3.75, 7.25, 11].map((y) => [x - 1.5 * size, up + y * size, z - 0.5 * size] as const);
-const mastLamps = (at: readonly Spot[], power: Light['power'], size: number, from?: number): Light[] =>
+export const lampsOf = (x: number, up: number, z: number, size = 1) => [3.75, 7.25, 11].map((y) => [x - 1.5 * size, up + y * size, z - 0.5 * size] as const);
+export const mastLamps = (at: readonly Spot[], power: Light['power'], size: number, from?: number): Light[] =>
   at.map((spot, i) => ({ id: i ? `beacon ${i}` : 'beacon', at: spot, color: BEACON_RED, size, power, ...(from !== undefined && { from }) }));
 
 /** The volunteers. Everybody of the flotilla wears its orange, and each came in a boat of their own. The first is the first survivor of every game. */
@@ -481,7 +503,7 @@ export const WAKING: Scene = {
   }],
 };
 
-export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN];
+export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING];
 
 /** How the player for scenes behaves. */
 export const SCENE_RULES = {

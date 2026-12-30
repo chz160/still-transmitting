@@ -212,6 +212,18 @@ above that and for every three days after the third, seven at most, and there is
 their nerve breaks or it gets light. While walls keep them out, Breakers go for a place that lets them in: near, and weak rather than strong. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
 as long as they sleep. If a need wakes them before the raid is due, it still comes.
 
+**Before the first raid of a game** a scene of 5.9 s shows what the hum and the glow mean (`src/data/raidScene.ts`). As in the opening the game stands still in it, "Skip" is there from the first moment, and it can wait at any moment. The player then stands where they stood.
+
+| Shot | s | Seen | Moves | Heard, and what is seen doing it | Words |
+|---|---|---|---|---|---|
+| 1 Away | 1.1 | The base, as in play | The picture leaves the player toward the side that they will come from, and goes dark | Breeze | |
+| 2 Wood | 4 | A glade among pines at dusk. Hooded figures with a green glow about them. Far off, on the other side of the picture, a small fire, if one burns at the base | They step out of the trees on the side of the screen from which they will really come, stop, and all look the other way, toward the fire. One points there | The hum, by the first of them; steps, a bush | "They are gathering in the trees." |
+| 3 Back | 0.8 | The base | The picture comes back to the player from the same side | Breeze | |
+
+- **It comes only when nothing can happen:** at dusk, at least 20 s before the raid, to somebody at their base who has their hands free and no thumb on any button, was not hurt, and has none of the Kept about. The exact rule is in `DECISIONS.md`. If there is no such moment before the first raid, it never comes.
+- **It says no more than the signs do:** that they come, and from where. The picture is the same whoever and however many they are. The hum, the glow and the words about the radio come as they always do, before it, after it and without it.
+- **Once in a game,** and never after a raid that this phone has seen or that the game itself remembers, also on another phone. Whoever closes the game in the middle of it comes back into play.
+
 **Under the ground** the player is away from the island. Attention falls as it does far from the base, and what happens in a cave does not raise it: no blow, killing or broken door in there. Fires that burn at the
 base at night still do. The stage still turns at dusk and dawn. Glow, hum, birds, footprints and flags belong to the island: in a cave none of it is heard or seen, and all of it is as it should be at the first step outside.
 **A cave is a place to hide from a raid, but not a way to be rid of it:**
@@ -276,7 +288,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    - One mistake is not the end. Whoever runs until the first guard comes, creeps aside, stands still and creeps on gets out in at least 18 of 20 games. Whoever only runs does not.
    - Closing the game on the page that tells of all this, or in the scene before it, brings the page back.
 2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. If the pack was never fetched from the cell, that place is named as well. Nothing moves until the player goes on, and closing the game brings the card back.
-   One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
+   One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own. Before the card a short scene shows the end (below).
 
    **The scene of the first defeat** (`TAKEN` in `src/data/captureScene.ts`). It knows neither how the survivor fell nor where, so it fits every cause and every place. The one who does it is a Watcher as in play: a changed castaway in sea gear.
 
@@ -288,6 +300,21 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 
    Together 11.8 s. There are no words in it, and no blood. "Skip" is there from the end of the fall on and leads to the page, which always comes. The rules of section 1 hold for it: the game stands still, a call stops it, it works without sound, and less flashing and less shaking calm it.
 
+   **The scene of the end** (`src/data/endScene.ts`, `src/render/scenes/ending.ts`). It shows only what is true: the survivor as they look and lie there, the camp as it stood, and the very ruin that the next one can come to. So it is another one for everybody.
+
+   | Shot | s | Seen | Moves | Heard, and what is seen doing it |
+   |---|---|---|---|---|
+   | The fall | 1.4 | The place where they fell | It goes dark | As in play |
+   | 1 Fallen | 2.9 | The same place at the same hour and in the same weather. The survivor lies there, and nobody else is about any more | The camera draws back from them. Then it is dark | What is around them: the breeze, rain, the sea, or the cave and its drops |
+   | 2 Days | 5.6 | Their camp from farther off, all of it, with the fire still burning at dusk | Two nights and a shower go over it. The fire goes out. One piece after the other leans and comes down in dust, or bends and is overgrown from the ground up, and small plants come up, until it is the ruin of rule 5 on a bright day. What they carried and their journal lie where the next one will find them | Breeze, the sea where there is one, the rain; wood that creaks and gives way, a few times |
+
+   - **Nothing stands in front of it.** Trees between the camera and the camp, or what the dead have left, are not in the second shot. If a slope or a landmark hides it, the camera looks from another side than in play.
+   - **Without anything built** the days go over the place where they lie. A single campfire is a camp.
+   - **Under the ground** no day comes. Whoever has a camp above is seen to lie there, and then the camp. Whoever has none has only the first shot, 4.6 s long, in which the light goes slowly.
+   - Together 9.9 s with the fall, or 6 s. No words, no blood, nobody who comes to the ruin, and nothing that says where the next one lands.
+   - "Skip" is there from the end of the fall on and leads to the card, which always comes. The game was saved when they fell, so closing it at any moment leads to the card as well. The rules of section 1 hold: the game stands still, a call stops it, it works without sound.
+     With less flashing the hour, the clouds and the brightness stay as they are. The camp still changes, and the shower still falls.
+
 3. **New survivor** with a generated name and look wakes up on the shore ("The opening" in section 1) at a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).
    - **The region** is neither the one that the last one died in nor the one where they landed. A cave counts as the region of its mouth. The landing points are part of the map: water and a way out near, and no cave mouth.
@@ -297,14 +324,16 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
      Two who follow each other never have the same hair, clothes, orange piece or own thing. Names never come twice within the last 12.
    - **What stays** is everything that was done to the world or found out about it: barriers, rooms, clues, landmarks, the map, structures, boxes, what lies about, decoys that still rattle, plants, animals, weather, time. **What begins anew** is the body, the bag and the hands, and whether they were taken before.
 4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed). Reachable means: on foot and with bare hands from where the next one lands, or from the mouth of a cave;
-   not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. Whatever required thing lies loose out of reach is moved in the same way.
+   not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. A required thing that is not part of anybody's bag and is out of reach by the same measure, loose or in a box, goes back to its source.
+   For whoever put it down themselves it stays where it is. The spores of the Choir let in anybody who has a bag or a required thing in there.
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
    overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
    - **Whose it is:** everything that stands and is not already a ruin is of whoever is alive. When they die all of it, wherever it stands, is one ruin: several camps, or a single torch post. The journal and whoever lives there are in the camp that counted as home.
      A piece of an older ruin that they had made whole again goes with theirs; what they left alone stays the ruin that it was. What was only marked out is gone. Somebody who built nothing leaves no ruin, and their journal lies beside their remains.
    - **When:** in the moment in which the next one comes ashore, under the page about the end, and never later. Things grow fast on this island, so it is old at once, also for somebody who lands close by.
+   - **Packs on the ground** that somebody has opened are looted by the same half, but for one thing at least and all required items. One that nobody has touched stays whole, and so does the bag of the one who has just died.
    - **A box that falls** loses what was in it, but for required items, which lie on the ground there.
-   - **Use:** nothing in a ruin works: no sleep, no fire, no bench, no light, and the Kept do not take it for a camp. The gate hangs open for everybody. **Repair** on the large button, with a press of its own, makes a piece whole for the usual price, and then it is the player's. A box opens as it is.
+   - **Use:** nothing in a ruin works: no sleep, no fire, no bench, no light, and the Kept do not take it for a camp. The gate hangs open for everybody. **Repair** on the large button, with a press of its own, makes a piece whole for the usual price, and then it is the player's. A box opens as it is and gives what is in it, but takes nothing before it is whole.
      Pieces can be taken down for the usual 50%, but not moved before they are whole, and a ruin is no base within which to move anything.
    - **Who lives there:** one Watcher, two, or a Caller with two. They stand guard like those of the cell in section 5, they are at their posts before the place comes into the picture, one of them is heard on the radio before anybody stumbles into them, and nobody comes back who was killed or driven away.
      Nobody lives in a ruin in which the player has a camp.
@@ -314,7 +343,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    After the twelfth who died after them somebody is forgotten, and the marker goes. If few of those have built anything, it may still be a ruin: then all of that goes, and required items return as above.
 8. **Never unwinnable:** cleared barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
    Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
-   source. A test checks this after every death. One that lies about glints now and then while the player can see it.
+   source. From where the next one lands each of them is within reach of bare hands or at its source, and the bot checks this after every death. One that lies about glints now and then while the player can see it.
 
 ## 8. Building
 
@@ -357,6 +386,14 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 
 **Drinks:** a player carries 3, and 10 with a waterskin. Dirty water, clean water and herb tea count together, and each kind takes one place. Stew is a meal and does not count. That goes for every way into the pack, and what does not fit stays where it is. Boiling and brewing always work, because their number
 stays the same. Who has more than that, because the waterskin is gone or from an older game, keeps them and can drink them, but takes no more until there is room. Boxes and collectors have their own sizes.
+
+**A pack that does not go into the bag all at once** (#141). This is the same for a pack of one's own, for that of a survivor before, and for what lies at a ruin.
+
+- One press takes everything that there is room for. First a satchel, if there is none in the bag, then key gear, what was in the hand, other weapons and arrows, tools, worn gear and the waterskin, bandages, food and drink, and materials last (`WORTH` in `src/data/items.ts`). What was in the hand is in the
+  hand again. The words say how much was taken, how much is still there, and why.
+- The rest looks like one: the pack lies there slack and open, with the bedroll undone. The button says "Take what is left", or "Open what is left" if none of it fits, and beside it stands how many things there are.
+- If nothing fits, a press of its own opens a page with the bag on one side and the pack on the other, as at a box. One tap puts a thing down or takes one. The pack takes 14 things; if more lie there already, somebody with a full bag can still put down one for each that they take. Nothing makes a noise there and no time passes. A pack out of which the last thing is taken is gone.
+- A box that is taken down gives a satchel, key gear and a waterskin first, so nothing is left lying that there is room for with them.
 
 **Resources:** wood, stone, fibre, leaves, resin, hide, feather, scrap, rope.
 **Food and drink:** berries, raw meat, cooked meat, dried meat, dirty water, clean water, herb tea, stew, herbs, ration.

@@ -22,7 +22,7 @@ import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { remainsAt, rescue } from './remains.ts';
-import { fade, leaveRuin } from './ruins.ts';
+import { fade, leaveRuin, lootPacks } from './ruins.ts';
 import { signalIn } from './signal.ts';
 import { putDown } from './ways.ts';
 
@@ -81,6 +81,8 @@ function bury(sim: Sim, landing: Point): void {
   const p = s.player;
   const at = remainsAt(sim, landing);
   const bags: Bag[] = [];
+  // First, because what they carried may come onto one of them.
+  lootPacks(sim);
   if (p.pack.length) bags.push({ carried: p.pack, pack: throwDown(sim, { id: sim.id(), area: p.area, ...at, pack: p.pack.map((o) => ({ ...o })), weapon: p.weapon, quick: p.quick }).id });
   // It may have come onto the same heap again.
   if (p.lost && bags[0]?.pack === p.lost.pack) bags[0].carried.push(...p.lost.carried);
