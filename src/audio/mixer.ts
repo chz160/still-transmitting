@@ -138,11 +138,12 @@ export class Mixer {
     if (!this.volumes.effects) return;
     if (look && !own && DUCK.for.includes(look)) this.duck(secondsOf(name));
     const urgency = look && !own ? URGENCY[look] : OWN_URGENCY;
+    const step = as?.find((p) => FEET.has(p));
+    // Before anything has to give way, which goes by how loud each really is.
+    if (step && this.under) gain *= FEET_UNDER[step] ?? 1;
     const alike = this.effects.filter((p) => p.name === name);
     if (alike.length >= VOICES.alike && !this.makeRoom(alike, urgency, gain)) return;
     if (this.effects.length >= VOICES.effects && !this.makeRoom(this.effects, urgency, gain)) return;
-    const step = as?.find((p) => FEET.has(p));
-    if (step && this.under) gain *= FEET_UNDER[step] ?? 1;
     this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency);
   }
 

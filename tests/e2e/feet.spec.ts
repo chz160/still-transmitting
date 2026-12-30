@@ -106,13 +106,46 @@ test('in every cave a step stands out no more than one on grass or on sand, on a
 test('whoever goes softly in a cave still hears it, and hears a walk and a run apart from it', async () => {
   test.slow();
   const { open, under } = await all('softly');
-  const grass = open.find((o) => o.on === 'grass')!;
-  for (const l of under) for (const out of ['phone', 'full'] as const) expect.soft(l[out].most, `${l.on}, ${out}`).toBeGreaterThan(grass[out].most * 0.6);
+  const [grass, sand] = (['grass', 'sand'] as const).map((g) => open.find((o) => o.on === g)!) as [Line, Line];
+  for (const l of under) {
+    for (const out of ['phone', 'full'] as const) {
+      expect.soft(l[out].most, `${l.on}, ${out}`).toBeGreaterThan(grass[out].most * 0.6);
+      // They have to stay audible, so they are not held to grass, but to sand and a tenth.
+      for (const of of ['most', 'whole'] as const) expect.soft(l[out][of], `${l.on}, ${out}, ${of}, against sand`).toBeLessThan(sand[out][of] * 1.1);
+    }
+  }
   for (const part of new Set(UNDER.map((u) => u.part))) {
     const [run, walk, softly] = await Promise.all(NAMES.map(async (gait) => loudest([await steps(part, true, gait)], RATE, true)));
     expect(run! - walk!, part).toBeGreaterThan(3);
     expect(walk! - softly!, part).toBeGreaterThan(6);
   }
+});
+
+/** In dB above what is always heard in the cave, as `listen.spec.ts` asks it of the cues: clearly, and at least a little. */
+const BACK = { run: 6, walk: 3 };
+
+test('on every ground of a cave the echo of a run and of a walk can be heard over what is always there', async () => {
+  test.slow();
+  const FIRST = 0.15; // Nothing has come back yet.
+  const AFTER = 1.2;
+  const out: string[] = [];
+  for (const u of UNDER) {
+    const one = (under: boolean, gait: Gait) => once(`one ${u.part} ${under} ${gait}`, () => take({ seconds: START + AFTER + 0.3, under, effects: [{ at: START, name: nameOf(u.part), options: { gain: GAITS[gait], as: [u.part], own: true } }] }));
+    const bed = bands(await beds({ [u.bed]: 1 }), RATE);
+    const usual = BANDS.map((_, k) => bed.map((f) => f[k]!).sort((a, b) => a - b)[bed.length >> 1]!);
+    for (const gait of ['run', 'walk'] as const) {
+      const [wet, dry] = [await one(true, gait), await one(false, gait)];
+      const [a, b] = [cut(wet, START, START + FIRST), cut(dry, START, START + FIRST)];
+      // The same step outside, made as loud as the one in the cave, is all of it but the echo.
+      const share = a.reduce((n, v, i) => n + v * b[i]!, 0) / b.reduce((n, v) => n + v * v, 0);
+      const echo = wet.map((v, i) => v - share * dry[i]!);
+      expect(peak(cut(echo, START, START + FIRST)), `${u.part}: what is left before anything comes back`).toBeLessThan(peak(a) / 100);
+      const by = Math.max(...bands(cut(echo, START + FIRST, START + AFTER), RATE).flatMap((f) => f.map((v, k) => db(v) - db(usual[k]!))));
+      out.push(`${u.cave}: ${u.ground}, ${gait} ${by.toFixed(1)}`);
+      expect.soft(by, out.at(-1)).toBeGreaterThan(BACK[gait]);
+    }
+  }
+  console.log(`how far the echo of a step stands out of the bed on a phone, in dB\n${out.join('\n')}`);
 });
 
 test('steps come back from the rock too, but far less than anything else', async () => {
@@ -125,7 +158,8 @@ test('steps come back from the rock too, but far less than anything else', async
   };
   const [step, stroke] = [await back('step/cave', 'step', ['step/cave']), await back('with/stone', 'mine', ['with/stone'])];
   console.log(`what comes back: of a step ${step.toFixed(1)} dB, of a stroke ${stroke.toFixed(1)} dB`);
-  expect(stroke).toBeGreaterThan(-20);
+  // chz160 liked the echo as it is, so this is held to the number and not to `ECHO`, which it would follow.
+  expect(Math.abs(stroke - -10)).toBeLessThan(1);
   expect(step).toBeGreaterThan(-36);
   expect(step).toBeLessThan(stroke - 6);
 });

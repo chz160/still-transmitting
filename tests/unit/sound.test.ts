@@ -131,6 +131,8 @@ it('lets the steps of the player go by the volume of the effects, and only under
   const { ctx, mix } = mixer();
   /** How loud it is played, and the volume that it goes through. */
   const last = (play: () => void) => {
+    // What came before is over, so nothing has to give way.
+    ctx.pass(5);
     play();
     const out = [...ctx.sources].at(-1)!.to[0]!;
     return { gain: out.gain.value, volume: out.to[0]!.to[0]! };
@@ -146,6 +148,18 @@ it('lets the steps of the player go by the volume of the effects, and only under
   expect([step().gain, other().gain]).toEqual([FEET_UNDER['step/cave'], 1]);
   mix.setUnder(false);
   expect(step().gain).toBe(1);
+});
+
+it('lets no walk push out a run that sounds in the same water under ground, though both are played quieter there', () => {
+  const { ctx, mix } = mixer();
+  const splash = (gain: number) => mix.play('splash', { as: ['step/water'], own: true, gain });
+  mix.setUnder(true);
+  for (let i = 0; i < VOICES.alike; i++) splash(1);
+  const before = ctx.begun;
+  splash(0.65);
+  expect(ctx.begun).toBe(before);
+  splash(1);
+  expect(ctx.begun).toBe(before + 1);
 });
 
 describe('sound on a phone', () => {
