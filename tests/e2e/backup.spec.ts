@@ -549,6 +549,27 @@ test('a code that was forgotten in another tab is not taken for one without a co
   expect(await audit(page)).toEqual([]);
 });
 
+test('whoever loads a copy while the game goes on in another tab is told so, and not left with a game that nobody keeps', async ({ page, context }) => {
+  const n = net();
+  const other = await context.newPage();
+  // This one still knows of no game.
+  await open(other, n);
+  await start(page, n);
+  await turnOn(page);
+  await button(page, 'Back').tap();
+  await button(page, 'Resume').tap();
+  await frames(page, 5);
+  await pause(page);
+  await expect.poll(() => page.evaluate(() => window.__game.saves.trouble)).toBeNull();
+  const played = await tick(page);
+  await button(other, 'Load a backup').tap();
+  await button(other, 'Load').tap();
+  await button(other, 'Load it').tap();
+  await button(other, 'Play here').tap();
+  await expect(heading(other, 'Paused')).toBeVisible();
+  expect(await tick(other)).toBe(played);
+});
+
 test('a copy that is further on is named so, and one that changes while the question is open is asked about again', async ({ page }) => {
   const n = net();
   await start(page, n);

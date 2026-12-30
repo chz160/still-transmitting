@@ -100,6 +100,8 @@ export interface Stage {
   fell(more?: object): void;
   bag(tab: string, press?: string): void;
   tap(selector: string): void;
+  /** Such as an iPhone. */
+  noFullscreen(): void;
   /** Takes away what has been said so far. */
   hush(): void;
   /** Says it again, for somebody who is at a place that takes the mask. */
@@ -344,6 +346,10 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
+  // In a browser that cannot put a page in full screen.
+  { name: 'settings, picture, without full screen', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')), sees: '[data-act=home]' },
+  { name: 'settings, the way to full screen with a game', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]'), s.tap('[data-act=home]')), sees: '.steps .go' },
+  { name: 'settings, the way to full screen before the first game', open: (s) => (s.noFullscreen(), s.g.showTitle(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]'), s.tap('[data-act=home]')), sees: '.steps p' },
   { name: 'pause', open: (s) => s.g.pause() },
   { name: 'pause, not saved', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), (s.g.saves.trouble = 'full'), s.g.pause()), sees: '.note' },
   { name: 'pause, new version', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause(), s.g.onNewVersion('new')), sees: '.news' },
@@ -438,6 +444,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.backup.memory = null;
         g.shade = 0;
         delete (navigator as { vibrate?: unknown }).vibrate;
+        delete (document as { fullscreenEnabled?: unknown }).fullscreenEnabled;
         g.hud.stick.className = 'stick';
         g.steps.prompt = null;
         delete g.steps.inBag;
@@ -573,6 +580,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         if (press) tap(`.menu ${press}`);
       },
       tap,
+      noFullscreen: () => void Object.defineProperty(document, 'fullscreenEnabled', { value: false, configurable: true }),
       hush: () => document.querySelectorAll('.toast').forEach((e) => e.remove()),
       masked() {
         if (!g.sim.masked) throw new Error('the mask is not on');

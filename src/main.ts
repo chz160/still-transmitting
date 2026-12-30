@@ -182,6 +182,8 @@ class Game {
     (bus) => bus === 'effects' && this.sound.play('pickup', { own: true }),
     () => this.shutSettings(),
     () => this.sound.play('tap'),
+    () => this.here !== null,
+    () => this.settingsToBackup(),
   );
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
@@ -258,11 +260,19 @@ class Game {
     this.backupPages = new BackupPages({
       pages: this.pages,
       backup: this.backup,
-      here: () => (this.mode === 'title' && !isFinal(this.sim) ? null : this.sim.state),
+      here: () => this.here,
       dayOf: (state) => dayOf(new Sim(state)),
+      keep: (state) => {
+        // Closing the page now must not put the open game over this one.
+        this.begun = false;
+        if (this.saves.trouble !== 'newer') this.saves.claim();
+        return this.saves.replace(state);
+      },
       load: (state) => {
         this.offer(state);
         this.begin();
+        // Found out before the game was open, when nobody was there to hear it.
+        if (this.saves.trouble === 'taken') this.onTrouble('taken');
       },
       unsaved: () => this.saves.trouble !== null,
       reload: () => void reloadNewest(),
@@ -330,6 +340,8 @@ class Game {
       this.steps.turned();
     };
     this.controls.onPause = () => {
+      // The game behind that page is not the one on the phone any more.
+      if (this.backupPages.loading) return;
       // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
       if (this.pages.name === 'clue') return hearsBack() ? undefined : this.shutNote();
       return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();
@@ -873,6 +885,11 @@ class Game {
     this.placing.start(this.sim, tool);
   }
 
+  /** The game that is open, or null if there is none to speak of. */
+  private get here(): GameState | null {
+    return this.mode === 'title' && !isFinal(this.sim) ? null : this.sim.state;
+  }
+
   private openSettings(again: () => void): void {
     this.sound.unlock();
     // In this order, because the page measures what there is room for.
@@ -884,12 +901,21 @@ class Game {
       // Something more urgent may have taken its place.
       if (this.pages.name === 'settings') again();
     };
+    this.settingsToBackup = () => {
+      this.forgetBack();
+      this.forgetBack = () => {};
+      this.backupPages.open(() => {
+        this.openSettings(again);
+        this.settingsPage.showHome();
+      });
+    };
     this.forgetBack = onBack(() => {
       this.shutSettings();
       return true;
     });
   }
   private shutSettings = () => {};
+  private settingsToBackup = () => {};
 
   private shutBag(): void {
     if (this.inMenu) this.sound.play('tap', { as: ['ui/close'] });

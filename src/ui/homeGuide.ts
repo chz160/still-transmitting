@@ -4,9 +4,11 @@ const SEEN = 'still-transmitting/home-guide';
 /** Also counts where the browser keeps nothing. */
 let closed = false;
 
-/** Only what the browser can do decides, never which one it says it is. */
+/** Whether only the home screen leads to a full screen. What the browser can do decides, never which one it says it is. */
+export const needsHome = (): boolean => !canFullscreen() && !isInstalled();
+
 function wanted(): boolean {
-  if (closed || canFullscreen() || isInstalled()) return false;
+  if (closed || !needsHome()) return false;
   try {
     return localStorage.getItem(SEEN) === null;
   } catch {
@@ -20,11 +22,23 @@ export const homeGuide = (): string =>
     ? `
     <aside class="home">
       <h2>Play in full screen</h2>
-      <p>In your browser, tap ${SHARE} Share, perhaps under •••. Then “Add to Home Screen”.</p>
-      <p class="dim">Do it first: a game begun here may not come along.</p>
+      ${HOW}
+      <p class="dim">${FIRST} Find this later in Settings, under Picture.</p>
       <button class="go quiet" data-act="closeGuide">Got it</button>
     </aside>`
     : '';
+
+/**
+ * The same in the settings, where it can always be found again. Whoever has a `game` already is told how to take it along, because the icon may open with a storage of its own. That comes first: the way to the
+ * home screen leads out of the game, and whoever follows it line by line would not read what stands below. The words name the buttons of the backup page, whether or not the backup is on.
+ */
+export const homeSteps = (game: boolean): string => `
+  <div class="steps">
+    <h3>Play in full screen</h3>
+    ${game ? '<p>Your game may not come along, so take its code first. Open Backup, tap “Turn on” if it is there, then “Copy”.</p><button class="go quiet" data-act="backup">Open Backup</button>' : ''}
+    ${HOW}
+    <p>${game ? 'Open the icon. Tap “Load a backup”.' : FIRST}</p>
+  </div>`;
 
 /** Takes the card away for good. */
 export function closeHomeGuide(page: HTMLElement): void {
@@ -38,3 +52,5 @@ export function closeHomeGuide(page: HTMLElement): void {
 }
 
 const SHARE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V2M6.5 5.2 10 1.8l3.5 3.4M6.5 8H4v10h12V8h-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const HOW = `<p>In your browser, tap ${SHARE} Share, perhaps under •••. Then “Add to Home Screen”.</p>`;
+const FIRST = 'Do it first: a game begun here may stay here.';

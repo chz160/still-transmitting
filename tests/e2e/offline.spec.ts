@@ -7,7 +7,7 @@ import type { Saved } from '../../src/sim/save.ts';
 import { backupServer, newerCopy } from '../helpers/backupServer.ts';
 import { labelOf, Site } from '../helpers/site.ts';
 
-declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __offered: boolean; __changed: boolean; __told: number; __registered: boolean; __late: boolean; __release(sure: boolean): void; __go(): void; __game: { backup: Backup; showNewer(): void; pages: { name: string }; saves: { trouble: string | null; sure(state: object): Promise<boolean> }; sound: { ctx: AudioContext } } };
+declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __offered: boolean; __changed: boolean; __told: number; __registered: boolean; __late: boolean; __release(sure: boolean): void; __waits: (() => void)[]; __go(): void; __game: { backup: Backup; showNewer(): void; pages: { name: string }; saves: { trouble: string | null; sure(state: object): Promise<boolean> }; sound: { ctx: AudioContext } } };
 
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
@@ -658,10 +658,11 @@ test.describe('a new version does not load by itself', () => {
 
   test('and the button does not say "Wait…" for ever, if the phone has thrown the version away and the server never answers', async ({ page, site }) => {
     const errors = await prepare(page);
-    // The game waits 15 s for an answer.
+    // The game waits 15 s for an answer. Here they are over when the test says so, or a slow machine would look at the button too late.
     await page.addInitScript(() => {
       const real = window.setTimeout;
-      window.setTimeout = ((f: () => void, ms?: number) => real(f, ms === 15_000 ? 1500 : ms)) as typeof setTimeout;
+      window.__waits = [];
+      window.setTimeout = ((f: () => void, ms?: number) => (ms === 15_000 ? window.__waits.push(f) : real(f, ms))) as typeof setTimeout;
     });
     const loads = counted(page);
     await visit(page, site);
@@ -670,7 +671,9 @@ test.describe('a new version does not load by itself', () => {
     await page.evaluate(async () => void (await Promise.all((await caches.keys()).map((k) => caches.delete(k)))));
     site.faults.set('*', 'hang');
     await finger(page, 'pointerup');
+    await expect.poll(() => page.evaluate(() => window.__waits.length)).toBe(1);
     await expect(button(page, 'Wait…')).toBeVisible();
+    await page.evaluate(() => window.__waits.pop()!());
     await expect(button(page, 'Play')).toBeVisible();
     await page.waitForTimeout(LONG);
     await button(page, 'Play').tap();

@@ -313,7 +313,7 @@ Small choices made without asking. Newest last.
 - **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone. (Before play has started it now opens by itself, see #117 below.)
 - **The game does not offer to be installed.** Where the browser would lay such an offer over the page (Android), it is held back, because that can happen in the middle of play. Whoever
   wants the game on the home screen finds it in the browser's menu. These browsers have full screen anyway.
-- **The guide to the home screen stands on the title page, beside Play, and nowhere else.** That is before the first game, which matters: on an iPhone the game on the home screen
+- **The guide to the home screen stands on the title page, beside Play.** That is before the first game, which matters: on an iPhone the game on the home screen
   has a storage of its own, so a game begun in Safari does not come along. The card says so. Someone who comes back to a game does not see the title page, and is not told to leave it behind.
   A note about lost or unsaved games takes the place of the card, because there is no room for both.
 - **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
@@ -331,6 +331,9 @@ Small choices made without asking. Newest last.
 - **If one phone deletes the copy and another one still has the code**, that one makes the copy again at its next turn. Its player has turned the backup on and still wants it.
 - **On the pages that ask before something is gone for good, the button for it sleeps for half a second**, because a double tap on "Forget code" ended on "Delete copy too".
 - **Loading puts the present game aside** instead of only saving over it: the two copies on the phone are written in turn, so after two minutes it would have been gone. There is room for one.
+- **A game that is loaded waits three seconds at most for the phone to have written it to the disk (#150).** "Back" does nothing meanwhile: the new game may be there already.
+  If the phone cannot write the game to the disk, because it is full or the database does not answer, it does not claim to know the copy, so the player is asked once before that is replaced: after a restart the older game
+  could be back. localStorage does not count, because a browser that is closed by force may lose the last seconds of it.
 - **"Load a backup" is on the title page as well.** On a new phone nobody would look for it in the pause menu of a game they have not started.
 - **A copy that was not renewed for half a year is deleted**, and the page says so. Each backup clears away a few old ones, so there is no schedule to run.
 - **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of
@@ -548,6 +551,8 @@ Small choices made without asking. Newest last.
 - **The left-handed layout is a true mirror image (#37).** Before, only the pad and the stick changed sides, and the bars stayed above the pad, where the largest buttons leave no room. Now the bars are always above the stick, and the two corner buttons above the pad.
 - **Three sizes of buttons: 85 %, 100 % and 125 %.** A free scale would mean layouts that nobody has looked at. The size stops growing where the pad would no longer fit under the corner buttons, and no button is ever under 48 px. On narrow phones it also stops where the name of a place would no longer fit between Dodge and the joystick.
   Where the largest are not at least 5 % larger than the normal ones, the page says "This screen is too small for larger buttons": a choice that does nothing looks like a fault. The stick keeps its size, because it comes to where the thumb is.
+- **The way to full screen can be found again in the settings, under Picture (#165).** The first person who played on an iPhone had closed the card and could not find it again. The entry is there by the same rule as the card, whether or not that was closed. It opens in the place of the list, because a fourth tab does not fit under the others on the lowest phone.
+  Whoever has a game is told that it may not come along, and gets the backup page with one tap. This stands first, then the way to the home screen, then what to tap in the new icon: adding the icon leads away from here, so whoever follows the page line by line would not read what stands below. It names the buttons ("Turn on" if it is there, then "Copy"), which leads to the code whether or not there is a backup already. It says neither that the game is there nor that it is lost: it depends on the phone. An upright phone shows only "Turn your phone", as everywhere, so the entry is read sideways.
 - **All settings are on one page with three tabs,** which looks the same from the title page and from the pause page, and opens on the tab where it was left. One long list would have to scroll, and on a small phone nobody would find the end of it.
 - **Settings are for the phone and not for the game,** each by itself: a damaged value costs only that one setting. Only what the player chose is kept, so that less shaking and less flashing go on following the phone's setting for reduced motion until then.
   Volumes and the smoother picture stay where they were kept before, so that nobody has to set them again.
@@ -880,3 +885,11 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 **Words wait while the game stands still.** Before, messages about the radio waited only behind the bag and a box, and went by unseen behind a pause, a call or a turned phone. Now whatever stops the game sets `Hud.still`, and what is said only once waits with it, unseen, for as long as that lasts.
 
 **The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.
+
+## Tests on a busy machine (#142)
+
+- **A test of the simulation may work for 120 seconds of processor time** (`tests/helpers/limit.ts`), not 120 seconds on the clock. Vitest's own limit cannot end a test that is at work, only call it too slow afterwards, so on a busy machine it failed tests that were fine.
+  `{ meta: { seconds } }` sets another one. A `timeout` in Vitest's way still counts, by both clocks. Vitest's limit of ten minutes is only for a test that waits for something that never comes.
+- **Whoever tests a wait ends it from the test.** The 15 seconds for a server that never answers, and the patience of the bot with a game that hangs, run out when the test has seen what comes before that.
+- **Pictures that are compared pixel by pixel are drawn at a fixed quality.** The automatic one steps down in between, and two pictures on both sides of a step differ by a shadow.
+- **The browser tests have eleven machines in CI**, seven for the even split and four for heavy files. No part should need much more than half of its 20 minutes, because the same tests can take twice as long in the next run.
