@@ -9,6 +9,7 @@ import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { PLACES } from '../data/places.ts';
 import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
+import type { Scene as Tale, Shot } from '../data/scenes.ts';
 import { RAIN } from '../data/weather.ts';
 import { FIRST_LOOK, type Look } from '../data/survivors.ts';
 import type { Target } from '../sim/systems/context.ts';
@@ -16,10 +17,11 @@ import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
-import { darkness, dayTime } from '../sim/systems/time.ts';
+import { darkAt, darkness, dayTime } from '../sim/systems/time.ts';
 import { skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Animal, AreaId, Player, SimEvent } from '../sim/types.ts';
+import { angleDiff } from '../sim/move.ts';
 import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
@@ -46,6 +48,8 @@ import { dropGeometry, toolGeometry } from './models/tools.ts';
 import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
+import { seaward, Stage, type Anchor } from './scenes/stage.ts';
+import { numberAt } from './scenes/track.ts';
 import { TracesView } from './traces.ts';
 import { StructuresView } from './structures.ts';
 import { TerrainView, WATER_Y } from './terrain.ts';
@@ -54,6 +58,8 @@ import { WeatherView } from './weather.ts';
 /** Height of the view in metres. Small enough that a figure is about a thumb tall on a phone. */
 const VIEW_HEIGHT = 10.5;
 const DISTANCE = 60;
+/** How far shadows reach to each side of the player, in metres. */
+const SHADOWS = 15;
 /** From how far away, in metres, what others do can still be felt in the picture, and how near it is felt in full. */
 const JOLT = 8;
 const JOLT_FULL = 3;
@@ -184,6 +190,9 @@ export class Engine {
   /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
   private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
+  /** Plays the shots of a scene, with what is in this engine. */
+  readonly stage: Stage;
+  private shot: { shot: Shot; t: number; clock: number } | null = null;
   readonly programs: Programs;
   readonly models = new ModelQueue();
   private land = (x: number, y: number, z: number, dx: number, dz: number) => {
@@ -196,16 +205,18 @@ export class Engine {
   constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group,
     );
+    this.lend(this.scene);
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.03;
     const cam = this.sun.shadow.camera;
-    cam.left = cam.bottom = -15;
-    cam.right = cam.top = 15;
+    cam.left = cam.bottom = -SHADOWS;
+    cam.right = cam.top = SHADOWS;
     cam.near = 1;
     cam.far = 70;
+    this.stage = new Stage({ blocks: this.plain, ...this.terrain.paints, bits: this.particles, lantern: () => this.landmarks.lantern() });
     this.programs = new Programs(this.scene, this.camera, this.sun, this.looks());
     try {
       this.renderer = this.open(canvas);
@@ -312,6 +323,8 @@ export class Engine {
   private found(): void {
     this.lost = this.drawn = false;
     this.canvas.style.visibility = '';
+    // All programs are built with the lights of the game's own picture. A scene takes them again with its next one.
+    this.lend(this.scene);
     this.readSamples();
     this.applyQuality();
     this.programs.restart(this.level.shadow > 0);
@@ -380,6 +393,7 @@ export class Engine {
     this.terrain.clear();
     this.structures.reset();
     this.particles.clear();
+    this.stage.forget();
     this.bump.x = this.bump.y = this.shake = 0;
     this.own.radius = 0;
     this.rooms.reset();
@@ -464,7 +478,7 @@ export class Engine {
       this.sun.shadow.map = null;
     }
     if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
-    this.programs.settle(this.renderer);
+    this.programs.settle(this.renderer, this.sun.parent as Scene);
     this.props.density = q.decor;
     this.particles.amount = this.weather.amount = q.particles;
     this.dirty = true;
@@ -704,6 +718,7 @@ export class Engine {
     const q = this.level;
 
     this.player.sync(p, a, alpha, dt, sim.masked);
+    const { shot } = this;
     this.syncKept(sim, alpha, dt);
     this.syncAnimals(sim, alpha, dt);
     this.syncLoose(sim, alpha);
@@ -717,16 +732,17 @@ export class Engine {
     this.focus.z += (at.z + (p.vy / 5) * ahead - this.focus.z) * k;
     this.focus.y += (at.y + 0.7 - this.focus.y) * (1 - Math.exp(-dt * 5));
     this.yaw = this.swing.step(dt);
+    const look = this.middle.set(0, 0, 0);
+    if (shot) this.act(shot, look);
+    else this.stage.tidy(p.x, p.y);
+    this.zoom(shot ? numberAt(shot.shot.camera.near, shot.t) : 1);
     this.bump.x *= Math.exp(-dt * 13);
     this.bump.y *= Math.exp(-dt * 13);
     this.shake = Math.max(0, this.shake - dt);
     const j = this.shake * 0.5 * this.settings.shake;
-    const fx = this.focus.x + this.bump.x + Math.sin(this.time * 71) * j;
-    const fz = this.focus.z + this.bump.y + Math.sin(this.time * 83) * j;
-    const flat = Math.cos(ELEVATION) * DISTANCE;
-    this.camera.position.set(fx + Math.sin(this.yaw) * flat, this.focus.y + Math.sin(ELEVATION) * DISTANCE, fz + Math.cos(this.yaw) * flat);
-    this.camera.lookAt(fx, this.focus.y, fz);
-    this.camera.updateMatrixWorld();
+    const fx = this.focus.x + look.x + this.bump.x + Math.sin(this.time * 71) * j;
+    const fz = this.focus.z + look.z + this.bump.y + Math.sin(this.time * 83) * j;
+    this.aimAt(fx, this.focus.y + look.y, fz, this.yaw + (shot ? numberAt(shot.shot.camera.turn ?? 0, shot.t) : 0));
     this.glints.update(sim, this.time, this.camera.quaternion);
 
     this.models.enter(a);
@@ -740,7 +756,7 @@ export class Engine {
       this.refillAt = sim.state.tick + 150;
     }
     this.view.x = fx;
-    this.view.y = this.focus.y;
+    this.view.y = this.focus.y + look.y;
     this.view.z = fz;
     this.view.yaw = this.yaw;
     this.view.halfW = this.camera.right / this.camera.zoom;
@@ -769,24 +785,154 @@ export class Engine {
     this.ghost.show(o?.look ?? null, a, o?.id === undefined ? null : this.structures.modelOf(o.id), this.time);
     this.light(at, dt);
 
-    this.renderer.info.reset();
     this.laid = !able;
     if (this.laid) return;
-    this.renderer.render(this.scene, this.camera);
+    this.present(this.scene);
+    // Ground arrives one piece a frame, so a paused game goes on drawing until it is all there.
+    this.stale = this.terrain.waiting || this.rooms.opening;
+  }
+
+  /** Puts the camera around a point. */
+  private aimAt(x: number, y: number, z: number, yaw: number): void {
+    const flat = Math.cos(ELEVATION) * DISTANCE;
+    this.camera.position.set(x + Math.sin(yaw) * flat, y + Math.sin(ELEVATION) * DISTANCE, z + Math.cos(yaw) * flat);
+    this.camera.lookAt(x, y, z);
+    this.camera.updateMatrixWorld();
+  }
+
+  private zoom(near: number): void {
+    if (this.camera.zoom === near) return;
+    this.camera.zoom = near;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Draws what has been set up. */
+  private present(scene: Scene): void {
+    const q = this.level;
+    this.renderer.info.reset();
+    this.renderer.render(scene, this.camera);
     this.drawn = true;
     if (this.returning) {
       this.returning = false;
       this.onBack();
     }
     if (__PREVIEW__) this.programs.watch(this.renderer);
-    // Ground arrives one piece a frame, so a paused game goes on drawing until it is all there.
-    this.stale = this.terrain.waiting || this.rooms.opening;
     const info = this.renderer.info;
     this.stats.calls = info.render.calls;
     this.stats.triangles = info.render.triangles;
     this.stats.geometries = info.memory.geometries;
     this.stats.textures = info.memory.textures;
     this.stats.quality = this.settings.quality !== 'auto' ? q.name : `auto ${q.name}${this.quality.aim === 30 ? ', aims for 30' : ''}`;
+  }
+
+  /** The sun, the rain and all that flies about are wherever the picture is made: on the map of the game, or on the stage of a scene. */
+  private lend(to: Scene): void {
+    if (this.sun.parent === to) return;
+    to.add(this.particles.mesh, this.sun, this.sun.target, this.hemi, this.weather.mesh);
+    if (this.had && !this.lost) this.programs.settle(this.renderer, to);
+  }
+
+  /** Draws a moment of a scene. `clock` is the time since it began. The simulation stands still meanwhile, and nothing in here writes to it. */
+  play(shot: Shot, t: number, clock: number, dt: number): void {
+    if (this.lost || !this.ready) return;
+    if (this.unfit) this.fit();
+    if (shot.set === 'world') {
+      this.lend(this.scene);
+      this.shot = { shot, t, clock };
+      this.render(1, dt, null);
+      this.shot = null;
+      return;
+    }
+    this.lend(this.stage.scene);
+    this.time += dt;
+    const { stage, env, camera } = this;
+    const before = clock - dt;
+    this.jolt(shot, t, dt);
+    this.zoom(numberAt(shot.camera.near, t));
+    const at = stage.aim(shot, t, this.middle);
+    const [x, y, z] = [at.x + this.bump.x, at.y, at.z + this.bump.y];
+    this.aimAt(x, y, z, numberAt(shot.camera.turn ?? Math.PI / 4, t));
+    stage.play(shot, t, before + dt, camera, this.sim!.state.player.look, null);
+    const sky = stage.sky(shot, t);
+    const dark = darkAt(sky.time);
+    environmentAt(sky.time, env);
+    env.ambient *= sky.bright;
+    env.sunPower *= sky.bright;
+    this.weather.show(env, dark, sky.clouds, 0, sky.rain);
+    this.weather.fall(x, y, z, camera);
+    this.particles.update(dt);
+    this.shine(x, y, z, SHADOWS / camera.zoom);
+    // Nobody stands in this picture for whom anything has to be hidden, opened or lit.
+    const u = uniforms;
+    u.uPlayer.value.set(x, y, z);
+    u.uSight.value = 1e3;
+    u.uVeil.value = 0;
+    u.uCut.value.set(0, 0, 0, 1e6);
+    u.uLampPower.value.set(0, 0);
+    for (const f of u.uFoes.value) f.w = 0;
+    const lamp = stage.light;
+    u.uOwn.value.set(lamp.at.x, lamp.at.y + 0.6, lamp.at.z, lamp.power > 0 ? lamp.radius : 0);
+    u.uOwnColor.value.copy(lamp.color).multiplyScalar(lamp.power);
+    const rooms = u.uRoomSize.value.clone();
+    u.uRoomSize.value.set(0, 0);
+    this.present(stage.scene);
+    u.uRoomSize.value.copy(rooms);
+    this.stale = false;
+  }
+
+  /** The picture belongs to the game again. `stays` is what the scene leaves lying on the map. */
+  endScene(stays: readonly string[] = []): void {
+    this.stage.end(stays);
+    this.lend(this.scene);
+    this.zoom(1);
+    this.bump.x = this.bump.y = 0;
+    this.anchor = null;
+    this.stale = true;
+  }
+
+  /** Makes the models of a scene ahead of time, before those of anything that is not needed yet. */
+  rehearse(tale: Tale): void {
+    if (this.rehearsed.has(tale.id)) return;
+    this.rehearsed.add(tale.id);
+    this.models.soon(this.stage.pieces(tale, this.sim!.state.player.look));
+  }
+  private rehearsed = new Set<string>();
+
+  /** Whether a scene can be played without a stutter. If not, gets on with it for about so many ms, while the screen is still dark. */
+  rehearsal(tale: Tale, ms: number): boolean {
+    this.rehearse(tale);
+    const end = performance.now() + ms;
+    while (!this.stage.has(tale) && performance.now() < end) this.models.step();
+    return this.stage.has(tale);
+  }
+
+  /** How far to the side something in the scene is on the screen, from -1 to 1. Null if it is not there to be seen. */
+  sideOf(id: string): number | null {
+    const at = this.stage.spotOf(id, this.middle);
+    return at && Math.max(-1, Math.min(1, at.project(this.camera).x));
+  }
+
+  /** What a scene adds to the picture of the game: the survivor does what it says, and `look` is where the camera looks from them. */
+  private act({ shot, t, clock }: { shot: Shot; t: number; clock: number }, look: Vector3): void {
+    const { area, state: { player: p } } = this.sim!;
+    const { group, figure } = this.player;
+    this.anchor ??= { x: p.x, y: p.y, sea: seaward(area, p.x, p.y), floor: (x, y) => groundY(area, x, y) };
+    const { sea } = this.anchor;
+    this.stage.play(shot, t, clock, this.camera, p.look, { group: this.actors, anchor: this.anchor });
+    if (shot.player) {
+      const inland = sea + Math.PI;
+      group.rotation.y = inland + angleDiff(group.rotation.y, inland) * numberAt(shot.player.face ?? 1, t);
+      this.stage.pose(figure, shot.player.pose, t);
+    }
+    this.stage.aim(shot, t, look).applyAxisAngle(UP, sea);
+  }
+  private anchor: Anchor | null = null;
+
+  /** The picture is struck in a scene. */
+  private jolt(shot: Shot, t: number, dt: number): void {
+    this.bump.x *= Math.exp(-dt * 9);
+    this.bump.y *= Math.exp(-dt * 9);
+    for (const j of shot.jolts ?? []) if (j.at <= t && j.at > t - dt) this.nudge(0.6, 0.8, j.by);
   }
 
   /**
@@ -799,32 +945,44 @@ export class Engine {
     // Every sample has a colour and a depth. The picture is then resolved into one more colour buffer.
     let bytes = this.samples ? one * (this.samples * 2 + 1) : one * 2;
     if (this.sun.shadow.map) bytes += targetBytes(this.sun.shadow.map);
-    this.scene.traverse((o) => {
+    for (const s of [this.scene, this.stage.scene]) s.traverse((o) => {
       if (o instanceof SkinnedMesh && o.skeleton.boneTexture) bytes += dataBytes(o.skeleton.boneTexture);
     });
     bytes += dataBytes(uniforms.uLampGlow.value) + dataBytes(uniforms.uLampFrom.value) + dataBytes(uniforms.uRooms.value);
     this.stats.textureBytes = bytes;
   }
 
-  private light(at: Vector3, dt = 0): void {
+  /** Sun, sky and air as `env` has them, with shadows for so many metres to each side of a point. */
+  private shine(x: number, y: number, z: number, reach: number): void {
     const e = this.env;
+    const cam = this.sun.shadow.camera;
+    if (cam.right !== reach) {
+      cam.left = cam.bottom = -reach;
+      cam.right = cam.top = reach;
+      cam.updateProjectionMatrix();
+    }
     this.sun.color.copy(e.sun);
     this.sun.intensity = e.sunPower;
     this.hemi.color.copy(e.sky);
     this.hemi.groundColor.copy(e.ground);
     this.hemi.intensity = e.ambient;
     // Snapping to shadow texels stops shadow edges from crawling while walking.
-    const texel = 30 / (this.level.shadow || 1024);
-    const sx = Math.round(at.x / texel) * texel;
-    const sz = Math.round(at.z / texel) * texel;
-    this.sun.target.position.set(sx, at.y, sz);
+    const texel = (reach * 2) / (this.level.shadow || 1024);
+    const sx = Math.round(x / texel) * texel;
+    const sz = Math.round(z / texel) * texel;
+    this.sun.target.position.set(sx, y, sz);
     const flat = Math.cos(e.sunHeight) * 35;
-    this.sun.position.set(sx + Math.sin(e.sunTurn) * flat, at.y + Math.sin(e.sunHeight) * 35, sz + Math.cos(e.sunTurn) * flat);
+    this.sun.position.set(sx + Math.sin(e.sunTurn) * flat, y + Math.sin(e.sunHeight) * 35, sz + Math.cos(e.sunTurn) * flat);
     uniforms.uTime.value = this.time;
-    uniforms.uPlayer.value.copy(at);
     uniforms.uFog.value.copy(e.fog);
-    this.lightPools(at, dt);
     this.renderer.setClearColor(e.fog);
+  }
+
+  private light(at: Vector3, dt = 0): void {
+    const e = this.env;
+    this.shine(at.x, at.y, at.z, SHADOWS);
+    uniforms.uPlayer.value.copy(at);
+    this.lightPools(at, dt);
     // Paler than the night, darker than a fog by day.
     const pale = e.fog.r + e.fog.g + e.fog.b < 0.4;
     uniforms.uShape.value.copy(e.fog).lerp(pale ? PALE : INK, pale ? 0.24 : 0.6);
@@ -1009,6 +1167,7 @@ export class Engine {
   }
 }
 
+const UP = new Vector3(0, 1, 0);
 const tint = new Color();
 const PALE = new Color(0x4a6470);
 const INK = new Color(0x1c2624);

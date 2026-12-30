@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
+import { NO_SCENES, SITE, stored } from './tests/helpers/address.ts';
 
 const external = process.env.BASE_URL;
-const local = `http://localhost:${process.env.PORT ?? 4173}`;
 
 // Some tests call the game's own code outside of a page, where nobody has written this into it as Vite does.
 Object.assign(globalThis, { __PREVIEW__: true });
@@ -14,9 +14,9 @@ export default defineConfig({
   fullyParallel: true,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: external ?? local,
+    baseURL: SITE,
     // Most tests need the small map: they know every tree on it. Those about the island itself empty this again with `ON_ISLAND`.
-    storageState: { cookies: [], origins: [{ origin: new URL(external ?? local).origin, localStorage: [{ name: 'map', value: 'test' }] }] },
+    storageState: stored({ ...NO_SCENES, map: 'test' }),
     // Pixel 9 Pro CSS size in landscape, minus nothing: full screen is the normal way to play.
     viewport: { width: 915, height: 412 },
     deviceScaleFactor: 1,
@@ -29,5 +29,5 @@ export default defineConfig({
   },
   webServer: external
     ? undefined
-    : { command: 'npm run serve', url: local, reuseExistingServer: !process.env.CI },
+    : { command: 'npm run serve', url: SITE, reuseExistingServer: !process.env.CI },
 });
