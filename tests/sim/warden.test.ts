@@ -190,7 +190,7 @@ describe('his blows', () => {
       expect(all[blow]?.length, blow).toBeGreaterThan(0);
       expect(Math.min(...all[blow]!), blow).toBeGreaterThanOrEqual(BLOWS[blow].windup - 0.05);
     }
-  }, 60_000);
+  });
 
   it.each(['swing', 'slam', 'burst'] as const)('%s: hits whoever stands in the mark when it lands, and nobody else', (blow) => {
     const seen = new Set<boolean>();
@@ -321,7 +321,7 @@ describe('the three phases', () => {
       expect(sim.state.player.defeated, kit).toBe(true);
       expect(sim.state.finale.stage, kit).toBeLessThanOrEqual(1);
     }
-  }, 60_000);
+  });
 });
 
 describe('the dark', () => {
@@ -452,7 +452,7 @@ describe('what has been reached stays', () => {
       // Except for one that he has run into, nobody has touched them, so none of them comes on again.
       if (stage === 3) expect(Math.max(...blows.map((b) => b.lit)), what).toBe(0);
     }
-  }, 60_000);
+  });
 
   it('on his way back he hurts nobody and nothing hurts him, and who stays away from him sees him hang on the root again', () => {
     for (const stage of [1, 2, 3] as const) {
@@ -495,7 +495,7 @@ describe('what has been reached stays', () => {
       }
       expect(places).toBeGreaterThan(20);
     }
-  }, 60_000);
+  });
 
   it('a game that is closed in the middle of it goes on just as it would have, in every phase', () => {
     for (const stage of [1, 2, 3] as const) {
@@ -540,14 +540,14 @@ describe('the automated player', () => {
     const middle = won.sort((a, b) => a - b)[Math.floor((won.length - 1) / 2)];
     expect(middle).toBeGreaterThan(25);
     expect(middle).toBeLessThan(150);
-  }, 120_000);
+  });
 });
 
 it.each([1, 2])('the bot goes in at the mouth of the Choir, hears Vale, beats him, hears her again and comes out, seed %i', (seed) => {
   const sim = before('choir', seed);
   expect(outing(sim, 'choir', { seed, limit: 600 })).toMatchObject({ back: true, taken: false, wrong: null });
   expect(sim.state.finale).toMatchObject({ stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'after'] });
-}, 120_000);
+});
 
 /** Towards a place, by the shortest way. */
 function walkTo(sim: Sim, at: { x: number; y: number }): { x: number; y: number } {

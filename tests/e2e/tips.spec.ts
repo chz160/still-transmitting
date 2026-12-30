@@ -58,15 +58,28 @@ async function open(page: Page): Promise<void> {
   await page.goto('/');
   await page.evaluate(() => (window.__game.play(), window.__frames(2)));
 }
-/** Goes on with a game that was made ready outside the browser. */
-async function goOnWith(page: Page, state: GameState): Promise<void> {
-  await page.evaluate((s) => {
+/** Goes on with a game that was made ready outside the browser. `said` is what this phone has explained in it before. */
+async function goOnWith(page: Page, state: GameState, said: string[] = []): Promise<void> {
+  await page.evaluate(([s, said]) => {
     const g = window.__game;
+    if (said.length) localStorage.setItem('still-transmitting/told', JSON.stringify({ seed: s.seed, said }));
     const Own = g.sim.constructor as new (s: GameState) => Sim;
     g.show(new Own(s));
     g.play();
     window.__frames(2);
-  }, state);
+  }, [state, said] as const);
+}
+/**
+ * For `goOnWith`, where a test is about something else. That line comes by itself in the home of `afternoon`, at a quiet moment, and has a test of its own. It goes by the clock on the wall, and cards and radio
+ * wait for it, as they should. A fast machine plays a minute and a half of the game in that time, so a test that counts seconds of the game would find nothing but the waiting.
+ */
+const TAKEN_DOWN = ['take down'];
+/** The time that a message is there has gone by. Before "nothing comes", or it would only prove that whatever comes waits for the message. */
+async function read(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll('.toast')) for (const a of e.getAnimations()) a.finish();
+  });
+  await expect(page.locator('.toast')).toHaveCount(0);
 }
 /** Closes the browser and goes on with the game that was kept. */
 async function again(page: Page): Promise<void> {
@@ -327,7 +340,7 @@ function afternoon(change: (sim: Sim) => void = () => {}): GameState {
 
 test('the first need that weakens stops the game for one card instead of a message, one tap goes on, and it does not come again', async ({ page }) => {
   await open(page);
-  await goOnWith(page, afternoon((s) => (s.state.player.needs.thirst = 25.05)));
+  await goOnWith(page, afternoon((s) => (s.state.player.needs.thirst = 25.05)), TAKEN_DOWN);
   await until(page, card(page), 40);
   await expect(card(page)).toContainText(NEED_CARDS.thirst.title);
   await expect(card(page)).toContainText(NEED_CARDS.thirst.text);
@@ -355,6 +368,7 @@ test('the first need that weakens stops the game for one card instead of a messa
     window.__frames(60);
   });
   await expect(page.locator('.toast')).toContainText(['Hungry: you tire sooner']);
+  await read(page);
   await frames(page, (CARD_RULE.apart + 5) * 30);
   await expect(card(page)).toHaveCount(0);
 });
@@ -501,7 +515,7 @@ test('neither a thumb that was down before a card nor the tap that closes it doe
 
 test('the first clicks of the radio bring the card about them, once they have been heard, and no words beside it', async ({ page }) => {
   await open(page);
-  await goOnWith(page, afternoon((s) => atStage(s, 'scout')));
+  await goOnWith(page, afternoon((s) => atStage(s, 'scout')), TAKEN_DOWN);
   await page.evaluate(() => {
     window.__said = [];
     const { toast } = window.__game.hud;
@@ -537,12 +551,14 @@ test('that pieces come down again is said once at home, and tips that are turned
   state.seed++;
   state.player.needs.thirst = 25.05;
   await goOnWith(page, state);
+  // The need is told as it was before there were cards.
+  await frames(page, 2 * TICK_RATE);
+  expect(await page.evaluate(() => window.__game.sim.state.player.warned.thirst)).toBe(1);
+  await read(page);
   await frames(page, 40 * 30);
   await expect(card(page)).toHaveCount(0);
   await expect(line).toHaveCount(0);
   expect((await told(page)).filter((s) => /^(card|step|take)/.test(s))).toEqual([]);
-  // The need is told as it was before there were cards.
-  expect(await page.evaluate(() => window.__game.sim.state.player.warned.thirst)).toBe(1);
   // It counts at once, also for what is there now.
   await page.evaluate(() => (window.__settings.set({ tips: true }), window.__game.restart(), window.__frames(2)));
   await until(page, prompt(page), 5);
@@ -606,6 +622,7 @@ test.describe('with the scenes', () => {
     });
     expect(await page.evaluate(() => window.__game.raidScene.stands(window.__game.sim))).toBe('seen');
     await expect(page.locator('.toast.once')).toHaveText(AFTER_SCENE);
+    await read(page);
     await frames(page, 15 * 30);
     await expect(card(page)).toHaveCount(0);
   });
