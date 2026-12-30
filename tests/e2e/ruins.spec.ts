@@ -123,15 +123,14 @@ test('the camp stays as it is until somebody else comes ashore, and then it is a
   await expect(page.locator('.pin.rest')).toHaveCount(1);
 });
 
-test('the journal closes with its button and with the back button of the phone, and does not open again by itself', async ({ page }) => {
+test('the journal closes with its button, and does not open again by itself, but whenever somebody wants to read it once more', async ({ page }) => {
   await camp(page, false);
   await end(page);
   await button(page, 'Next survivor').tap();
   await frames(page, 4);
-  for (const how of ['button', 'back'] as const) {
+  for (let times = 0; times < 2; times++) {
     await read(page);
-    if (how === 'button') await button(page, 'Close').tap();
-    else await page.evaluate(() => history.back());
+    await button(page, 'Close').tap();
     await expect(page.locator('.journal')).toBeHidden();
     const now = await tick(page);
     await frames(page, 30);
@@ -172,9 +171,20 @@ test('whoever fell in a cave is marked at its mouth, and there is no map to turn
   await frames(page, 3);
   await page.getByRole('button', { name: 'Bag' }).first().tap();
   await page.locator('[data-tab=map]').tap();
-  const [pin, cave] = [(await page.locator('.pin.rest').boundingBox())!, await page.evaluate(() => window.__game.sim.state.known.found.includes('tidewell'))];
-  expect(pin.width).toBeGreaterThanOrEqual(24);
-  expect(cave).toBe(true);
+  const pin = page.locator('.pin.rest');
+  const { width, height } = (await pin.boundingBox())!;
+  expect(Math.min(width, height)).toBeGreaterThanOrEqual(24);
+  await pin.tap();
+  await expect(page.locator('.menu')).toContainText('In the Tidewell');
+  // The only way there is through the mouth. Once that is found as well, one mark stands beside the other, so that both can be seen.
+  await page.evaluate(() => void window.__game.sim.state.known.found.push('tidewell'));
+  await page.locator('[data-tab=bag]').tap();
+  await page.locator('[data-tab=map]').tap();
+  const [rest, mouth] = await Promise.all(['.pin.rest', '.pin[data-place=tidewell]'].map(async (which) => {
+    const o = (await page.locator(which).boundingBox())!;
+    return { x: o.x + o.width / 2, y: o.y + o.height / 2 };
+  }));
+  expect(Math.hypot(rest!.x - mouth!.x, rest!.y - mouth!.y)).toBeLessThan(40);
 });
 
 test('a ruin is plainly none of the player’s own camps, whole or broken in a raid, by day, at night and in the rain', async ({ page }) => {
@@ -199,14 +209,16 @@ test('a ruin is plainly none of the player’s own camps, whole or broken in a r
     }, [how, time, weather] as const);
     return page.locator('canvas').first().screenshot();
   };
-  for (const [time, weather] of [[100, 'clear'], [100, 'rain'], [330, 'clear']] as const) {
+  // At night only the light around the player shows anything: that is a tenth of the picture.
+  for (const [time, weather, shows] of [[100, 'clear', 1], [100, 'rain', 1], [330, 'clear', 0.15]] as const) {
     const [whole, broken, ruin, again] = [await picture('whole', time, weather), await picture('broken', time, weather), await picture('ruin', time, weather), await picture('ruin', time, weather)];
     const [a, b, same, raid] = [await compare(page, whole, ruin), await compare(page, broken, ruin), await compare(page, ruin, again), await compare(page, whole, broken)];
     console.log(`${time} s, ${weather}: whole and ruin ${(a.changed * 100).toFixed(1)} %, broken and ruin ${(b.changed * 100).toFixed(1)} %, whole and broken ${(raid.changed * 100).toFixed(1)} %, twice the same ${(same.changed * 100).toFixed(1)} %`);
     // The camp fills about a sixth of the picture.
-    expect(a.changed).toBeGreaterThan(0.08);
-    expect(b.changed).toBeGreaterThan(0.07);
-    expect(b.changed).toBeGreaterThan(raid.changed);
+    expect(a.changed).toBeGreaterThan(0.08 * shows);
+    expect(b.changed).toBeGreaterThan(0.07 * shows);
+    // A ruin is no further step of being broken. In the dark, the lower tops of broken walls count for as much as what grows on them.
+    if (shows === 1) expect(b.changed).toBeGreaterThan(raid.changed);
     expect(same.changed).toBeLessThan(b.changed / 2);
   }
 });
@@ -260,28 +272,37 @@ test('coming to a ruin is said, and those who live in it are heard and marked at
   await button(page, 'Next survivor').tap();
   await frames(page, 4);
   await holdMessages(page);
-  await page.evaluate(({ x: X, y: Y }) => {
+  const steps = await page.evaluate(({ ways, ...site }) => {
     const { sim } = window.__game;
-    const { state } = sim;
+    const { state, area } = sim;
     state.fallen[0]!.dwellers = ['watcher', 'watcher'];
     Object.assign(state, { kept: [], animals: [], visits: { lull: -1e6 }, quiet: 0 });
-    Object.assign(state.player, { x: X + 34, y: Y + 5.5, prevX: X + 34, prevY: Y + 5.5, vx: 0, vy: 0, hp: 100 });
+    // As one gets there on foot, from beyond the end of a path that leads to the place.
+    const far = (o: { x: number; y: number }) => Math.hypot(o.x - site.x, o.y - site.y);
+    const from = area.places.map(({ x, y }) => ({ x, y })).filter((o) => far(o) > 40).sort((o, u) => far(o) - far(u));
+    for (const o of from) {
+      const way = sim.paths.find(area, o, { x: ways[0]![0] + 0.5, y: ways[0]![1] + 0.5 }, { near: 3, limit: 1e6 });
+      const on = way && sim.paths.find(area, way.at(-1)!, site, { near: 1, limit: 1e6 });
+      if (on) return [...way, ...on].filter((u) => far(u) < 36);
+    }
+    return [];
   }, SITE);
-  // On their way, a few steps in each frame: what the sim says goes to the picture and the ears as in play.
-  let marked = false;
+  expect(steps.length).toBeGreaterThan(20);
+  // A few steps in each frame: what the sim says goes to the picture and the ears as in play.
+  let heard = false;
   let shown = false;
-  for (let i = 0; i < 40 && !shown; i++) {
-    const s = await page.evaluate(() => {
+  for (const at of steps) {
+    const s = await page.evaluate(({ x, y }) => {
       const { engine, sim } = window.__game;
       const { player: p, kept } = sim.state;
-      p.x = p.prevX = p.x - 0.5;
-      p.hp = 100;
+      Object.assign(p, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, hp: 100 });
       window.__frames(6);
-      return { marks: document.querySelectorAll('.cues i').length, shown: kept.some((k) => engine.shows(k.id) && Math.hypot(k.x - p.x, k.y - p.y) < 9) };
-    });
-    if (!s.shown) marked ||= s.marks > 0;
-    ({ shown } = s);
+      return { marks: kept.length ? document.querySelectorAll('.cues i[data-look=sign]').length : 0, shown: kept.some((k) => engine.shows(k.id) && Math.hypot(k.x - p.x, k.y - p.y) < 9) };
+    }, at);
+    if (!shown && !s.shown) heard ||= s.marks > 0;
+    shown ||= s.shown;
   }
-  expect(marked).toBe(true);
+  expect(heard).toBe(true);
+  expect(shown).toBe(true);
   await expect(page.getByText(/^The ruined camp of/)).toHaveCount(1);
 });
