@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
+import { TAKEN } from '../../src/data/captureScene.ts';
 import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
 import type { ItemId } from '../../src/data/items.ts';
@@ -71,7 +72,7 @@ export interface Stage {
   hearth(): void;
   say(...words: string[]): void;
   /** So many seconds into a shot of a scene. */
-  scene(of: 'OPENING' | 'WAKING', shot: number, t: number): void;
+  scene(of: 'OPENING' | 'WAKING' | 'TAKEN', shot: number, t: number): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
   play(ticks: number, action?: boolean): void;
@@ -96,7 +97,7 @@ export interface Stage {
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
-declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING', Scene> };
+declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING' | 'TAKEN', Scene> };
 
 export interface Screen {
   name: string;
@@ -341,6 +342,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the opening, after a tap beside the button', open: (s) => (s.scene('OPENING', 0, 3), document.querySelector('.scene')!.dispatchEvent(new Event('pointerdown'))), sees: '.skip.here' },
   { name: 'the opening, after a call', open: (s) => (s.scene('OPENING', 3, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'waking up on the shore', open: (s) => s.scene('WAKING', 0, 3), sees: '.skip' },
+  ...TAKEN.shots.map((shot, i) => ({ name: `being taken, ${shot.name}`, open: new Function('s', `s.scene('TAKEN', ${i}, 2.6)`) as Screen['open'], sees: '.skip' })),
+  { name: 'being taken, after a call', open: (s) => (s.scene('TAKEN', 1, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 

@@ -51,6 +51,28 @@ function making(what: () => void): number {
   return made.n - before;
 }
 
+describe('what is wanted soon or later', () => {
+  it('goes before or behind the rest, again and again, but nothing comes back that is made already', () => {
+    const q = new ModelQueue();
+    const order: string[] = [];
+    const some = (name: string, n: number) => Array.from({ length: n }, (_, i) => () => void order.push(`${name}${i}`));
+    (q as unknown as { todo: (() => void)[] }).todo = some('rest', 2);
+    const [scene, other] = [some('scene', 4), some('other', 1)];
+    q.soon(scene);
+    q.later(other);
+    q.step();
+    // Skipped: what is left of it waits for all others.
+    q.later(scene);
+    q.step();
+    // And wanted after all.
+    q.soon(scene);
+    while (!q.done) q.step();
+    expect(order).toEqual(['scene0', 'rest0', 'scene1', 'scene2', 'scene3', 'rest1', 'other0']);
+    q.soon(scene);
+    expect(q.done).toBe(true);
+  });
+});
+
 describe('once the queue is empty', () => {
   it('it has made a model or a few parts of one at each step, and none twice', () => {
     expect(steps.length).toBeGreaterThan(100);
