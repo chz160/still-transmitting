@@ -9,7 +9,7 @@ import { SOME_LOOKS } from '../helpers/looks.ts';
 
 const PARTS = Object.keys(LOOKS) as (keyof Look)[];
 const subsets = <T>(all: readonly T[]): T[][] => all.reduce<T[][]>((sets, o) => [...sets, ...sets.map((s) => [...s, o])], [[]]);
-/** Every shape of a trunk, and every shape of a head. The two never touch. */
+/** Every shape of a trunk, and every shape of a head. They are looked at one by one here, and `ties.test.ts` holds each against each. */
 const TRUNKS: Look[] = (['middle', 'broad'] as const).flatMap((build) => LOOKS.orange.flatMap((orange) => LOOKS.own.map((own) => ({ ...FIRST_LOOK, build, orange, own }))));
 const HEADS: Look[] = LOOKS.cut.flatMap((cut) => LOOKS.own.map((own) => ({ ...FIRST_LOOK, cut, own })));
 
