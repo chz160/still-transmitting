@@ -1,7 +1,8 @@
 import { ANIMALS } from '../data/animals.ts';
 import type { Stage } from '../data/attention.ts';
 import type { RadioWord } from '../data/music.ts';
-import type { Need } from '../data/needs.ts';
+import { TIME } from '../data/light.ts';
+import { LASTS, NEEDS, WARMTH, type Need } from '../data/needs.ts';
 import { CARD_IDS, CARD_RULE as RULE, CARDS, LINES, NEED_CARDS, TAKE_DOWN, type CardId } from '../data/teaching.ts';
 import { DT } from '../data/tuning.ts';
 import { keepTold, readTold } from '../platform/told.ts';
@@ -11,6 +12,7 @@ import { hardPressed } from '../sim/systems/danger.ts';
 import { sees } from '../sim/systems/light.ts';
 import { NEED_IDS, needLevel } from '../sim/systems/needs.ts';
 import { isRuin } from '../sim/systems/structures.ts';
+import { dayTime } from '../sim/systems/time.ts';
 import type { Input, SimEvent } from '../sim/types.ts';
 import type { RadioWords } from './radio.ts';
 
@@ -19,6 +21,9 @@ const kept = (c: CardId) => `card ${c}`;
 const TAKEN_DOWN = 'take down';
 /** That this need has been told once, by a card or by a message. */
 const toldOf = (n: Need) => `need ${n}`;
+
+/** Points that each need loses in a second at most, where a card may come. The black water of the Sump is colder, but that is in a cave. */
+const FALLS: Record<Need, number> = { thirst: NEEDS.full / LASTS.thirst, warmth: WARMTH.cooling, hunger: NEEDS.full / LASTS.hunger };
 
 /** The words of the radio that a card says as well (`RADIO_SAID`). Whichever comes first, the other does not come any more. */
 const SAYS: Partial<Record<CardId, readonly RadioWord[]>> = { scout: ['what', 'scout', 'quiet'], probe: ['scout', 'probe'], raid: ['raid'] };
@@ -38,6 +43,8 @@ export class Cards {
   private since: number = RULE.apart;
   private stopped: number = RULE.apart;
   private quiet: number = LINES.apart;
+  /** Seconds since it was said that pieces can come down again. No card comes for as long after that as after another card. */
+  private hinted: number = RULE.apart;
   /** Seconds since a button was last used, since they last walked, and for how long a card has only waited for them to stand still. */
   private free = 0;
   private stood = 0;
@@ -71,12 +78,18 @@ export class Cards {
     this.since += DT;
     this.stopped += DT;
     this.quiet += DT;
+    this.hinted += DT;
     this.free = busy || input.action || input.dodge || input.quick || input.commands.length ? 0 : this.free + DT;
     this.stood = input.move.x || input.move.y ? 0 : this.stood + DT;
     const card = this.due(sim, scene);
-    if (!card || speaks || this.since < RULE.settled || this.stopped < RULE.apart || this.quiet < LINES.apart || this.free < RULE.hands || !safe(sim)) return null;
+    if (!card || speaks || this.gap > 0 || this.free < RULE.hands || !safe(sim)) return null;
     if (this.stood < RULE.still && (this.waited += DT) < RULE.patience) return null;
     return card;
+  }
+
+  /** Seconds until a card may come at the earliest, because of what was there before. */
+  private get gap(): number {
+    return Math.max(RULE.settled - this.since, RULE.apart - Math.min(this.stopped, this.hinted), LINES.apart - this.quiet);
   }
 
   /** What there is to explain now, whether or not this is the moment for it. */
@@ -105,7 +118,7 @@ export class Cards {
 
   /**
    * What is told of a tick, with everything that happened in it. The first time that a need gets low, nothing is said about it while its card is on the way, and then exactly once: by the card, or by a
-   * message if that cannot come, or not soon. Every other need is said at once.
+   * message if that cannot come, or not soon enough to do something about it. Every other need is said at once.
    */
   tell(sim: Sim, scene: Waits): readonly SimEvent[] {
     this.open(sim);
@@ -113,14 +126,13 @@ export class Cards {
     const said = sim.events.filter((e) => e.type !== 'need' || e.level > 1 || this.told.has(toldOf(e.need)));
     for (const e of said) if (e.type === 'need') this.keep(sim, toldOf(e.need));
     const first = this.need(sim);
-    const waits = !p.defeated && this.due(sim, scene) === 'need' && this.stopped + RULE.owed >= RULE.apart;
-    if (first === null || !waits) this.owed = null;
-    else if (this.owed?.need === first) this.owed.for += DT;
-    else this.owed = { need: first, for: 0 };
-    const late = NEED_IDS.filter((n) => needLevel(p, n) > 0 && !this.told.has(toldOf(n)) && !(this.owed?.need === n && this.owed.for < RULE.owed));
+    const waited = first === null ? 0 : this.owed?.need === first ? this.owed.for + DT : 0;
+    // How long it can still wait. By what is left of it and not only by the clock, because it may have been low already when the game was opened.
+    const left = first === null ? 0 : Math.min(RULE.owed - waited, p.needs[first] / FALLS[first] - RULE.ahead);
+    this.owed = first !== null && left > 0 && this.gap <= left && !p.defeated && this.due(sim, scene) === 'need' ? { need: first, for: waited } : null;
+    const late = NEED_IDS.filter((n) => needLevel(p, n) > 0 && !this.told.has(toldOf(n)) && this.owed?.need !== n);
     if (!late.length) return said;
     for (const n of late) this.keep(sim, toldOf(n));
-    this.owed = this.owed && late.includes(this.owed.need) ? null : this.owed;
     return [...said, ...late.map((need): SimEvent => ({ type: 'need', need, level: needLevel(p, need) as 1 | 2 }))];
   }
 
@@ -147,8 +159,12 @@ export class Cards {
   line(sim: Sim, speaks: boolean, scene: Waits): string | null {
     this.open(sim);
     if (this.off || this.told.has(TAKEN_DOWN) || speaks || this.free < RULE.hands) return null;
-    if (sim.state.structures.filter((s) => s.done && !isRuin(s)).length < TAKE_DOWN.pieces || !this.mayTalk(sim, scene) || !safe(sim)) return null;
+    if (this.stopped < RULE.apart || sim.state.structures.filter((s) => s.done && !isRuin(s)).length < TAKE_DOWN.pieces || !this.mayTalk(sim, scene) || !safe(sim)) return null;
+    // At dusk a raid may be decided on, and its card must not have to wait for this.
+    const dusk = TIME.duskStarts - dayTime(sim);
+    if (dusk > 0 && dusk <= RULE.apart) return null;
     this.keep(sim, TAKEN_DOWN);
+    this.hinted = 0;
     return TAKE_DOWN.text;
   }
 

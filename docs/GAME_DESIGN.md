@@ -274,15 +274,15 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
   is done. A tap on its cross ends all of them. Nothing waits for them, and danger and everything else that has something to say comes first.
 - **Five cards** stop the game once each, the first time that: the Kept take an interest (scouts), they will test the walls (probe), a raid is coming and its scene could not be shown, a survey flag is near, a need gets low. Title and text are under 25 words: what it is, and what to do. One tap goes on.
   None comes while anything is about to hit, in a cave or with something in hand to build, and there is a minute between two.
-  A low need waits for its card for 20 s at most and is then said in a message, as is every other one.
-- **In passing**, once each: that pieces can be taken down again, after three are finished; and what to do about a raid, after its scene.
+  A low need waits for its card for 20 s at most, and never so long that less than 15 s are left until it hurts. Then it is said in a message, as is every other one.
+- **In passing**, once each: that pieces can be taken down again, after three are finished and a minute away from any card; and what to do about a raid, after its scene.
 - What is said only once waits while the game stands still, whatever the reason.
 
 ### Settings
 
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, tips for new players, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
-- **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
+- **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, also when the backup is not of this game or has stopped, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
 - **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
 - **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
 
