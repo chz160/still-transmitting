@@ -286,6 +286,8 @@ test('birds sing by day with a small mark, and when one of the Kept comes near t
   await open(page, false);
   const sim = evening('watch', { from: 150 });
   sim.state.visits = null;
+  // The beacon has a mark of its own, which says nothing about birds.
+  sim.state.story.next = 1e9;
   const seen = await page.evaluate((state) => {
     const g = window.__game;
     const inner = g as unknown as Inner;

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ANIMAL_KINDS, ARRIVAL, LIVES } from '../../src/data/animals.ts';
 import { FIRST_LOOK, FIRST_NAMES, LAST_NAMES } from '../../src/data/survivors.ts';
 import { TIME } from '../../src/data/light.ts';
+import { SIGNAL } from '../../src/data/signal.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
@@ -97,6 +99,15 @@ describe('older versions', () => {
     const next = scriptedInputs(3);
     for (let i = 0; i < 900; i++) sim.step(next());
     expect(misfits(json<Shape>(`v${SAVE_VERSION}.shape.json`), cloneState(sim.state))).toEqual([]);
+  });
+
+  it.each(GAMES.filter((g) => Number(/\d+/.exec(g)![0]) < 14))('%s, from before the signal, hears it half a minute later with its explanation, and finds what it has read as new in the journal', (game) => {
+    const old = json<GameState>(`${game}.json`);
+    const { tick, story, known } = opened(seal(old, 1, 'a', BUILD));
+    // The notes have words of their own now, which nobody has read.
+    expect(story).toEqual({ next: tick + SIGNAL.ashore * TICK_RATE, heard: false, noted: 0 });
+    expect(known.clues).toEqual(old.known?.clues ?? []);
+    expect(old.known?.clues ?? []).toHaveLength(Number(/\d+/.exec(game)![0]) >= 9 ? 1 : 0);
   });
 
   it('from before the animals get as many as a new game, one by one and out of sight, but none on the test map', () => {
