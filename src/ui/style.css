@@ -2034,16 +2034,20 @@ button.tile {
 .page .dim {
   color: var(--dim);
 }
-/* What decides whether they get out: larger than the story below it. */
+/* What decides whether they get out comes first and is larger than the story below it. Closer together than other pages, or it would not fit on a low phone. */
+.captured {
+  gap: 10px;
+}
 .captured ul {
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 20px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.3;
 }
 .captured p {
+  line-height: 1.3;
   text-wrap: balance;
 }
 /* Why the game is not saved takes the place of the story. They do not fit together on a small phone. */
