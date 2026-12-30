@@ -226,6 +226,12 @@ test('whoever closes the game at any moment of it is in the cell when they come 
     }
     if (t) await until(page, shot, t);
     const was = await state(page);
+    // The phone may end it without a word, so nothing that is done on leaving counts. It was all kept before the first picture.
+    await page.evaluate(async () => {
+      const { saves } = window.__game as unknown as { saves: { save(): void; slowly: Promise<unknown> } };
+      saves.save = () => {};
+      await saves.slowly;
+    });
     await page.reload();
     await expect(page.getByText('You are in a cave')).toBeVisible();
     expect(await state(page)).toBe(was);
