@@ -77,11 +77,12 @@ export interface Stage {
   say(...words: string[]): void;
   /** Shows what a new player can do next. */
   ask(prompt: PromptId): void;
-  /** So many seconds into a shot of a scene. */
-  /** The same in the scene of the end of whoever is there. */
-  end(shot: number, t: number): void;
-  show(scenes: Scene[], shot: number, t: number): void;
+  /** One of the scenes that are the same for everybody, stopped so many seconds into one of its shots. */
   scene(of: 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING', shot: number, t: number): void;
+  /** The same for the end of whoever is there, who dies for it. That scene is made of the game as it is now. */
+  end(shot: number, t: number): void;
+  /** The same for any scenes, one after the other. The other two come here. `shot` counts through all of them. */
+  show(scenes: Scene[], shot: number, t: number): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
   play(ticks: number, action?: boolean): void;

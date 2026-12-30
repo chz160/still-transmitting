@@ -314,7 +314,7 @@ no state in between that could be saved, so whoever closes the game at any momen
   (`kept.ruin`) and says when somebody comes to one. The dice are of the ruin alone, so nothing that is added to a landing changes them.
 - **Required things** (`systems/required.ts`): `whereabouts(sim, item)` lists every place where one is: bag, box, heap, loose, or `source` for one that nobody has come upon yet. In a sound game there is exactly one. `sourceOf` and `backToSource` know where it came from.
 - **Journals** (`sim/journal.ts`, words in `data/journal.ts`): `journalOf(record)` makes the sentences from the record alone, every time. `journalLines(record)` gives plain lines for any other list of them. For a new fact: a number or a name in `deeds`, counted in `stepDeeds` (or where it is done, if a page can do it), a line in `JOURNAL` and its place in `TELLS`, how to
-  fill it in `facts`, and in `tests/helpers/ledger.ts` how it can be checked: that file writes down what the bot really does and reads each sentence back out of its words. `restsOf` says where the remains and bags are, for the page and the map.
+  fill it in `facts`, and in `tests/helpers/ledger.ts` how it can be checked: that file writes down what the bot really does and reads each sentence back out of its words. `restsOf` says where the remains and bags are, for the page and the map, and whether a bag of somebody else lies there (`other`).
 - **What ruins look like** (`render/models/ruins.ts`): `overgrow` takes the finished piece and makes it lower, grey, mossy and hung with vines, in three ways; `leanOf` says how crooked it stands. It works for any new kind of piece by itself; `STANDS` has how much of it is left. `render/remains.ts` lists everything else of the dead as parts
   of the one mesh `StructuresView.worn`.
 - **Looks** are names in `data/survivors.ts`; `outfitFor` (`render/models/people.ts`) turns them into a figure and `engine.become` puts it on the screen. How tall somebody is lies on the bones and not in the geometry; only broad people have a trunk of other blocks. Gear is cut to it, see "What is worn".
@@ -349,10 +349,11 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - **`keygear.ts` says whether the game can still be finished** (`gearWrong`). It is the only check of that, for the tests, for `npm run ordeal` and for every game of the bot: every 10 s, and at every defeat,
   capture and landing. It uses nothing of `systems/required.ts` or `systems/remains.ts`, or it would share their mistakes.
   - It goes through the whole state for anything that is `{ item, n }`. A thing in a place that it does not know is an error: whoever adds one says in `HOLDS` how a player gets at it.
-  - Then it walks the maps with what can be had, one key opening the way to the next, up to the end of the Choir (`reach.ts`).
+  - Then it walks the maps with what can be had, one key opening the way to the next, up to the end of the Choir (`reach.ts`). Spores stop a body and not a hand, so what lies right behind them can be had (`overSpores`).
   - `landed` asks for more: everything that is not at its source is within reach of bare hands. `play.ts` asks that at every landing.
 - **`npm run ordeal`** looks for ways to break it, and prints the seed of whatever fails. The bot job of CI has a long run, `tests/sim/required.test.ts` a short one.
   - `tests/helpers/ordeal.ts`: games in which everything happens in any order. It also takes each thing with the button, so it does not only rely on what the check calls within reach.
+    Only the ways are skipped, and only those that somebody could walk: it stays behind spores without the mask, and looks at what the button says before it presses.
   - `tests/helpers/heir.ts`: a death anywhere, with the gear in the bag or in a box at home, which then stands or has fallen. A bot that knows nothing of the island has to get into the next cave.
     It has the page about the death, the map, the goal in the journal and the signal. Of that it gets only the direction, and it does not search the island on its own. Nobody is about in these games: they show that the way can be found, not that it can be survived.
 - **`check.ts` holds what must always be true**: proper numbers, a bag that is not too full, no person or animal inside a wall or a tree, and a game that goes on the same after it was saved and
@@ -399,7 +400,7 @@ Short scenes that are told by pictures (#134, #135, #136): the opening, waking u
 
 - **`Stage`** (`render/scenes/stage.ts`) shows a shot. `set` is either a stage of its own out of `SETS`, a small made-up piece of land and water (`set.ts`) in a `Scene` of three.js of its own, or `world`, the map of the game around the player (`Engine.act`).
   Places are in metres. On the map of the game they count from the player and "south" is toward the nearest sea, so the same data fits every landing. A shot with a `way` has its south there instead.
-- **A piece of the real map** that is somewhere else than the player, or that has to change, is a `Plot` (`plot.ts`, a third kind of `set`, named by a `PlotId`). It cuts the ground, the plants, the landmarks, everything built and what the dead have left out of the map around a point, with the models of the game,
+- **A piece of the real map** that is somewhere else than the player, or that has to change, is a `Plot` (`plot.ts`, a third kind of `set`, named by a `PlotId`). It cuts the ground, the plants, the landmarks, everything built, what lies loose and what the dead have left out of the map around a point, with the models of the game,
   and leads from one state of the world to another while `growth` goes from 0 to 1. Nothing opens in it as it does in front of the player, so `Plot.plant` leaves out the trees that stand before what is to be seen, and `viewOf` finds a side from which no slope hides it. It is there for one scene: `Stage.lay` takes it in and `Stage.end` gives it back.
 - **A scene can depend on the game.** That of the end (`ending.ts`) looks up the facts and has `data/endScene.ts` make its shots of them, so it is not in `SCENES`. `Engine.foreseeEnd` begins with its models when the survivor falls, and `Engine.endOfSurvivor` hands the scene over when they lie there.
   What will be there afterwards is worked out by the game itself on a copy (`Aftermath`): never by a second set of rules, and never on the state that is played. `tests/unit/ending.test.ts` holds both.
@@ -551,6 +552,7 @@ copy. A save from a newer version is left alone. A game goes on exactly like one
 | `/opening`, the opening has been seen here | The title does not offer it again until it has begun once more |
 | `/open`, which tab has the game | None: no tab is open after that |
 | `/backup` | None any more, see "Cloud backup" |
+| `still-transmitting/versions`, which versions have run in this visit (`src/platform/renewal.ts`) | It is in sessionStorage, for one tab and one visit, and under this name for every map. A new version may open by itself once more, or wait on the pause page |
 
 ### If you change the shape of the state
 
@@ -608,11 +610,29 @@ database `still-transmitting/backup`, written with strict durability. Browsers w
 
 - `Backup.secure` makes both the same by the later one (`n`). It runs when the page opens and after every change, and the checksum of a copy is in both before the copy is sent. If both have the same code, what either knows is kept.
 - A database that does not answer is waited for once, three seconds, and only by the backup itself. Until it has been read, a copy that goes out by itself does not make localStorage the later one.
+- **The game comes first (#164).** `Backup.keep` puts the game on the disk (`Saves.firmly`) before the checksum of its copy is written down, and that before the copy leaves. A phone that knows a copy replaces it without
+  asking, so it must never know one that is later than the game it may come back with. See below.
 - "Forget code" leaves `{ n }` in the database, without the code, so that an older localStorage does not bring it back. If the database fails just then, `{ n }` stays in localStorage instead.
 - It is a database of its own because one that is being written keeps others waiting, and the game's saves must not wait for this.
 
 `tests/e2e/backup-kill.spec.ts` kills a real browser before, while and after a copy is sent. That does not touch what the system holds in memory, so it would pass without strict durability too, and a phone
 whose power goes would lose it. `tests/e2e/backup.spec.ts` therefore checks that each write is strict and complete before a copy leaves. `tests/unit/backup.test.ts` has the rare cases.
+
+**Never over a later copy without asking (#164).** Ordinary saves go by themselves, as quickly as the browser does it, and nothing about them has to do with the backup. Only when a copy is due, `Saves.firmly` writes
+the save that is there already once more, strictly, into its own place. So it takes nothing from another tab, and a game that has only been opened is not claimed. Then:
+
+- If that takes longer than three seconds, or does not work, the copy goes out all the same. Its checksum is then only in the memory of the page (`Backup.loose`), whose game is the later one. It is written down
+  once the game has arrived (`Backup.follow`). If the page ends before that, the next one asks once. A phone whose database never works is therefore asked once after each start.
+- A page that was asleep does not take the time for its own: it waits another moment (`soon`), and `firmly` tries twice.
+- Somebody new can play, and turn the backup on, before a slow browser has said that there is no game yet. `firmly` waits for that, and for the first save after it.
+- `Link.tick` says when in its game the copy was made, and `Link.of` the same for each checksum. An earlier state of the same game is never sent without asking, also if the answer about the later copy got lost, and the
+  pause page says that the backup is further on (`Backup.stalled`). When the player goes on with such a game, `Backup.goOn` drops the checksums of all later copies, or it would count as the later one after some
+  play. This also goes for a game that was put aside and is loaded again.
+- That is in localStorage at once, before it is known whether another tab has the game, because the page may be closed at any moment. If another tab has it, the note is put back.
+- `Link.from` keeps an older note in the other place from bringing the dropped checksums back.
+- **The database may not have answered yet**, which is the very case in which a phone offers an older game. It may then know of a later copy that localStorage never heard of. So the note keeps how far each game was when
+  the player went on with it (`went`, the earliest counts), over as many visits as it takes. Once the database answers, `Backup.secure` first drops from its note every copy that is later than that.
+- `Link.loaded` stands for a copy that was loaded while its game could not be written strictly. The words of the question, and of the note about an older game that has come back, go by it.
 
 **A copy that this phone does not know** stops it (`failed: 'other'`), also if it is its own from before a restart: nothing on the phone can prove that. "Back up now" then fetches the copy and says
 of both games who and which day. "Replace it" goes for that copy only: if yet another one has come by then, the question comes again.
@@ -620,13 +640,16 @@ That holds for a copy that cannot be opened and for one that was just deleted, t
 
 **Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. The order matters (#150):
 
-1. `Saves.replace` writes the loaded game with strict durability. This is the only save of a game that is strict. The open game is not saved any more from here on.
+1. `Saves.replace` writes the loaded game with strict durability. The open game is not saved any more from here on.
 2. Only then does `Backup.adopt` write down that this phone knows the copy. The other way round, a phone that goes off in between comes back with the older game and renews it over the later copy.
 3. The page waits three seconds for 1 at most. After that the game goes on, and the phone has the code without the checksum, so it would ask. The checksum follows when the game is written, and copies wait for that.
 
 Only the database counts. If it does not work, the game goes to localStorage, but the browser writes that down seconds later, and one that is closed by force before that comes back with the older game.
 So the checksum never follows then, nor if the phone is full, and the player is asked once before the copy is replaced. The one exception is a browser that keeps nothing at all: there is no older game to come back.
 `tests/e2e/backup-kill.spec.ts` sees this order in a real browser, and kills it before, after, and while its database does not answer.
+
+A game may be loaded before it is known what is on the phone, if localStorage has lost every trace of that. If a game is found then (`Game.look`), it is put aside and the loaded one stays. If there is no room for that, or
+the one that was found is from a newer version, that one comes up, with a word about the loaded one.
 
 A copy from a newer version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
 
