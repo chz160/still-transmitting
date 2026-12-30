@@ -258,6 +258,36 @@ describe('each layer on its own', () => {
     expect(pack.map((s) => s.item)).toEqual(['resin', 'spear', 'berries']);
   });
 
+  it('takes back what it has thrown out when it has a use for it, also out of its sight, and fells no tree for that', () => {
+    for (const away of [4, 15]) {
+      const sim = newGame({ seed: 1, area: 'test', peaceful: true });
+      const p = sim.state.player;
+      p.pack = [{ item: 'stoneAxe', n: 1 }, { item: 'wood', n: 6 }];
+      const mind = new Mind({ seed: 1, style: 'careful' });
+      let blows = 0;
+      sim.step({ ...idleInput(), commands: [{ type: 'drop', item: 'wood', count: 6 }] });
+      letPlay(sim, [], 1, { mind });
+      const pile = { ...sim.state.drops[0]! };
+      letPlay(sim, [{ name: 'away', think: () => ({ why: 'goes', move: { x: Math.cos((11 * Math.PI) / 8), y: Math.sin((11 * Math.PI) / 8) } }) }], 25, { mind, done: () => Math.hypot(p.x - pile.x, p.y - pile.y) > away });
+      expect(Math.hypot(p.x - pile.x, p.y - pile.y)).toBeGreaterThan(away);
+      mind.perceive(sim);
+      expect(mind.view.drops).toHaveLength(away > 10 ? 0 : 1);
+      expect(count(p.pack, 'wood')).toBe(0);
+      letPlay(sim, [{ name: 'fetch', think: (m) => gather(m, { wood: { worth: 1, most: 6 } }, 'wood') }], 30, {
+        mind,
+        done: () => {
+          blows += sim.events.filter((e) => e.type === 'nodeHit').length;
+          return count(p.pack, 'wood') > 0;
+        },
+      });
+      expect(count(p.pack, 'wood')).toBe(6);
+      expect(blows).toBe(0);
+      // Once it sees that nothing lies there any more, it does not go there again.
+      mind.perceive(sim);
+      expect(mind.memory.thrown.size).toBe(0);
+    }
+  });
+
   it('dodges a raised arm if it notices it, and hits back', () => {
     const lost = (slips: number) => {
       let sum = 0;

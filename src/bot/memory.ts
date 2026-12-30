@@ -8,7 +8,7 @@ import { Paths, type Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
 import { darkness } from '../sim/systems/time.ts';
 import { gapTo, isRuin, middleOf } from '../sim/systems/structures.ts';
-import type { Structure } from '../sim/types.ts';
+import type { Drop, Structure } from '../sim/types.ts';
 import { G, isWater, type Area } from '../sim/world/area.ts';
 import { exposed, isBeast, onScreen, piecesNow, visible, type View } from './view.ts';
 
@@ -57,6 +57,9 @@ export class Memory {
     this.paths = new Paths(sim);
   }
 
+  /** What it has put down itself. */
+  readonly thrown = new Map<number, Readonly<Drop>>();
+
   /** After a game was loaded the same bot goes on in another `Sim`. */
   attach(sim: Sim): void {
     if (sim === this.sim) return;
@@ -103,6 +106,12 @@ export class Memory {
       this.beasts = [...this.beasts.filter((b) => !same(b, h)), { id: 0, x: h.x, y: h.y, at: tick }];
     }
   }
+  /** Whoever has put something down knows where it is, until they come by and it is gone. */
+  lookForThrown({ drops }: View): void {
+    for (const [id, d] of this.thrown) if (visible(this.sim, d.x, d.y)) this.thrown.delete(id);
+    for (const d of drops) if (d.shed) this.thrown.set(d.id, { ...d });
+  }
+
   /** Where a boar may be, as far as the bot knows. */
   get boars(): readonly Point[] {
     return this.beasts;

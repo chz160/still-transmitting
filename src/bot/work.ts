@@ -8,7 +8,7 @@ import { HARVEST, PLAYER, TICK_RATE } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import { bestTool, type Target } from '../sim/systems/context.ts';
 import { drinksIn, fits, mostDrinks } from '../sim/pack.ts';
-import type { Structure } from '../sim/types.ts';
+import type { Drop, Structure } from '../sim/types.ts';
 import { FAR, type Flood, type KnownNode } from './memory.ts';
 import type { Act, Mind } from './mind.ts';
 import { middle, standBeside } from './places.ts';
@@ -116,7 +116,7 @@ function labour(m: Mind, n: KnownNode): number {
 export type Wish = Partial<Record<ItemId, { worth: number; most: number }>>;
 
 /** The known thing that gives most for the time that it takes. */
-function bestSource(m: Mind, wish: Wish, flood: Flood): KnownNode | null {
+function bestSource(m: Mind, wish: Wish, flood: Flood): { node: KnownNode | null; rate: number } {
   let best: KnownNode | null = null;
   let most = 0;
   for (const n of m.memory.standing()) {
@@ -131,6 +131,22 @@ function bestSource(m: Mind, wish: Wish, flood: Flood): KnownNode | null {
     const rate = gain / (steps / PLAYER.walkSpeed + labour(m, n) + 0.8);
     if (rate > most) [best, most] = [n, rate];
   }
+  return { node: best, rate: most };
+}
+
+/**
+ * What it has thrown away itself and has a use for again, if that is the quickest. It never gets it by walking over it, and whoever fells another tree beside their own wood
+ * makes a noise for nothing.
+ */
+function thrownOut(m: Mind, wish: Wish, flood: Flood, rate: number): Readonly<Drop> | null {
+  let best: Readonly<Drop> | null = null;
+  for (const d of m.memory.thrown.values()) {
+    const w = !d.delay && fits(m.view.me, d.item, d.wear) ? wish[d.item] : undefined;
+    if (!w || m.memory.avoided(`drop ${d.id}`)) continue;
+    const steps = m.memory.stepsTo(flood, d.x, d.y);
+    const now = steps === FAR ? 0 : (Math.min(w.most, d.n) * w.worth) / (steps / PLAYER.walkSpeed + 0.8);
+    if (now > rate) [best, rate] = [d, now];
+  }
   return best;
 }
 
@@ -140,18 +156,23 @@ export function gather(m: Mind, wish: Wish, why: string): Act | null {
   const names = Object.keys(wish).join(' ');
   // Several goals may look for different things in the same tick. What has not been found is not looked for again at once: the search is a long one.
   if (memory.avoided(`find ${names}`)) return null;
-  if (m.seek?.names !== names || v.tick >= m.seek.until || !stands(m, m.seek.node)) {
-    const node = bestSource(m, wish, memory.flood(v.me));
-    if (!node) {
+  if (m.seek?.names !== names || v.tick >= m.seek.until || !('drop' in m.seek ? memory.thrown.has(m.seek.drop) : stands(m, m.seek.node))) {
+    const flood = memory.flood(v.me);
+    const { node, rate } = bestSource(m, wish, flood);
+    const own = thrownOut(m, wish, flood, rate);
+    if (!node && !own) {
       memory.avoid(`find ${names}`, 2);
       return null;
     }
-    m.seek = { names, node, until: v.tick + 12 * TICK_RATE };
+    m.seek = { names, ...(own ? { drop: own.id } : { node: node! }), until: v.tick + 12 * TICK_RATE };
     m.pause = v.tick + Math.round(m.style.dawdle * m.rng.range(0.5, 1.5) * TICK_RATE);
   }
-  const { node } = m.seek;
+  const { seek } = m;
   if (v.tick < m.pause) return byTheWay(m, v.target) ? m.press(v.target!, 'by the way') : { why: `${why}: looks around` };
-  const act = workAt(m, `node ${node.tile}`, node, (t) => 'node' in t && NODES[t.kind].drops.some((d) => wish[d.item]), `${why}: ${node.kind}`);
+  const own = 'drop' in seek ? memory.thrown.get(seek.drop)! : null;
+  const act = 'drop' in seek
+    ? workAt(m, `drop ${seek.drop}`, own!, (t) => t.verb === 'pickup' && t.drop.id === seek.drop, `${why}: takes back ${own!.item}`, 0)
+    : workAt(m, `node ${seek.node.tile}`, seek.node, (t) => 'node' in t && NODES[t.kind].drops.some((d) => wish[d.item]), `${why}: ${seek.node.kind}`);
   if (!act) m.seek = null;
   return act;
 }

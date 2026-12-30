@@ -71,7 +71,7 @@ export class Mind {
   /** Where it walks to when there is nothing else to do. */
   walk: Point | null = null;
   /** The source that it has picked for what it needs, and until when it sticks to it. */
-  seek: { names: string; node: KnownNode; until: number } | null = null;
+  seek: ({ names: string; until: number } & ({ node: KnownNode } | { drop: number })) | null = null;
   /** The tile where it draws water. */
   well: number | null = null;
   /** Looks around until then. */
@@ -118,6 +118,7 @@ export class Mind {
     this.view = this.senses.look(sim);
     this.memory.look();
     this.memory.lookForBoars(this.view);
+    this.memory.lookForThrown(this.view);
   }
 
   /** Somebody else has come ashore. Whoever holds the phone still knows the island, but nothing that they were about to do is of any use on this side of it, and their camp is far away. */
