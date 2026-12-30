@@ -81,7 +81,7 @@ describe('the page with the choice', () => {
   });
 
   it('what is different afterwards is what the rules say', () => {
-    expect(AFTERWARDS.silence.join(' ')).toMatch(/half as much, and no more than three come in a raid/);
+    expect(AFTERWARDS.silence.join(' ')).toMatch(/half as much, and at most three come in a raid/);
     expect([AFTER.silence.gains, AFTER.silence.raid]).toEqual([0.5, 3]);
     for (const end of ENDS) for (const line of AFTERWARDS[end]) expect(afterPage(end)).toContain(line);
   });
@@ -104,8 +104,8 @@ describe('the credits', () => {
     expect(paper).toContain('All art, music, sound and text in Still Transmitting is original');
     expect(paper).toMatch(/made by code .*\n?.*Nothing is recorded or sampled, and nobody speaks/s);
     expect(paper).toContain("those of the player's phone");
-    const said = CREDITS.made.join(' ');
-    for (const words of ['All art, music, sound and text is original', 'made by code', 'Nothing is recorded, and nobody speaks', 'letters are those of your phone']) expect(said).toContain(words);
+    const said = creditsPage(null, 'Back');
+    for (const words of ['All art, music, sound and text is original', 'Nothing is recorded, and nobody speaks', 'three.js (MIT licence)', 'the letters of your phone']) expect(said).toContain(words);
   });
 
   const over = (before: number): Sim => {
@@ -120,13 +120,13 @@ describe('the credits', () => {
   it('tell of the game that has come to its end: the day, who decided, who was there before, and the notes', () => {
     const html = creditsPage(over(2), 'Go on');
     expect(html).toContain('Day 21. Ada gave the beacon a voice.');
-    expect(html).toContain('Before Ada: Nr1, one day; Nr2, 2 days.');
+    expect(html).toContain('Before them: Nr1, one day; Nr2, 2 days.');
     expect(html).toContain('Notes found: 1 of 15');
     expect(creditsPage(over(0), 'Go on')).toContain('Nobody lived here before them.');
     // Whoever came after that has had no part in it.
     const later = over(1);
     later.state.fallen.push({ ...later.state.fallen[0]!, nth: 2, name: 'Ada' });
-    expect(creditsPage(later, 'Back')).toContain('Before Ada: Nr1, one day.');
+    expect(creditsPage(later, 'Back')).toContain('Before them: Nr1, one day.');
     const many = creditsPage(over(NAMED + 3), 'Go on');
     expect(many).toContain('and 3 more');
     expect(many.match(/Nr\d/g)).toHaveLength(NAMED);

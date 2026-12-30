@@ -15,13 +15,13 @@ interface Words {
 }
 export const CHOICE: Record<EndId, Words> = {
   silence: {
-    name: 'Silence it',
-    card: ['Burn the root, cut the beacon.', 'Nobody is called here again.', 'The Choir dies, and Vale too.'],
+    name: 'Silence the beacon',
+    card: ['Burn the root.', 'Nobody is called again.', 'The Choir and Vale die.'],
     sure: ['You set fire to the root and cut the beacon. It stays dark for good.', 'Nobody is called here again. The Choir dies. Vale is half of it, and dies with it.'],
   },
   transmit: {
     name: 'Keep transmitting',
-    card: ['Fit the modulator into it.', 'It warns people to stay away.', 'The Choir and the Kept live on.'],
+    card: ['Fit the modulator.', 'It warns people off.', 'The Choir lives on.'],
     sure: ['You fit the modulator into the beacon. That uses it up.', 'It warns people to stay away, in Vale’s words. The Choir lives, and so do the Kept. Vale stays to tend it.'],
   },
 };
@@ -37,7 +37,7 @@ export function choicePage(seed: number, has: boolean): string {
   const card = (end: EndId) => `<button class="end" data-act="${end}"><b>${CHOICE[end].name}</b>${lines(CHOICE[end].card)}</button>`;
   return `
   <section class="page veil decide" role="dialog" aria-label="The beacon">
-    <header><h2>What becomes of the beacon?</h2><p>${has ? FOR_GOOD : 'You lack the modulator.'}</p></header>
+    <header><h2>What will you do?</h2><p>${has ? FOR_GOOD : 'You lack the modulator.'}</p></header>
     ${order.map(card).join('')}
     ${NOT_YET}
   </section>`;

@@ -50,7 +50,7 @@ export type DecorKind = 'trunk' | 'pump' | 'heart' | 'relay';
 /** How many tiles each fills on every side of its own, and whether it is too high to see over. */
 export const DECOR: Record<DecorKind, { half: number; high: boolean }> = { trunk: { half: 0, high: true }, pump: { half: 0, high: false }, heart: { half: 1, high: true }, relay: { half: 0, high: false } };
 export const CAVE_DECOR: Record<string, DecorKind> = { t: 'trunk', p: 'pump', Q: 'heart', '&': 'relay' };
-/** Where Vale stands and the Warden before somebody wakes him, and a place that is kept free for the way out (#34). */
+/** Where Vale stands and the Warden before somebody wakes him, and a place that is kept free: behind it is the way out, which only the endings show. */
 export type LaterId = 'vale' | 'warden' | 'wayOut';
 export const CAVE_LATER: Record<string, LaterId> = { V: 'vale', K: 'warden', Z: 'wayOut' };
 /** Lights that nobody carries. The first is a lamp of the Kept, the second belongs to the root, the third is the sky at the mouth of the cave. */

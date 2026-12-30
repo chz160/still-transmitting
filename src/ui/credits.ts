@@ -20,7 +20,7 @@ function story({ state: { finale, fallen, known } }: Sim): string {
   const named = before.slice(-NAMED);
   const more = before.length - named.length;
   return `<p><b>Day ${dayOf(end.tick)}. ${end.by.name} ${DID[end.choice]}.</b></p>
-      ${named.length ? `<p>Before ${end.by.name}: ${named.map((o) => `${o.name}, ${lived(o.until - o.ashore.tick)}`).join('; ')}${more ? `; and ${more} more` : ''}.</p>` : '<p>Nobody lived here before them.</p>'}
+      ${named.length ? `<p>Before them: ${named.map((o) => `${o.name}, ${lived(o.until - o.ashore.tick)}`).join('; ')}${more ? `; and ${more} more` : ''}.</p>` : '<p>Nobody lived here before them.</p>'}
       <p>Notes found: ${known.clues.length} of ${CLUE_COUNT}</p>`;
 }
 
@@ -30,16 +30,15 @@ export const creditsPage = (sim: Sim | null, back: string): string => `
     <div>
       <h2>${CREDITS.title}</h2>
       ${sim ? story(sim) : ''}
-      <button class="go" data-act="on">${back}</button>
     </div>
-    <div class="made">${CREDITS.made.map((p) => `<p>${p}</p>`).join('')}${CREDITS.uses.map((o) => `<p>${o.name} ${o.for} (${o.licence} licence).</p>`).join('')}</div>
+    <div class="made">${CREDITS.made.map((p) => `<p>${p}</p>`).join('')}<p>With ${CREDITS.uses.map((o) => `${o.name} (${o.licence} licence)`).join(', ')} and the letters of your phone.</p><button class="go" data-act="on">${back}</button></div>
   </section>`;
 
 /** What is different from now on, said once. The rules are in `data/after.ts` and `sim/systems/after.ts`. */
 export const AFTERWARDS: Record<EndId, readonly string[]> = {
   silence: [
     'The mast is dark. Nobody follows it here any more.',
-    'Nobody leads the Kept. They notice you half as much, and no more than three come in a raid.',
+    'Nobody leads the Kept. They notice you half as much, and at most three come in a raid.',
     'The root is dead, and Vale is gone.',
   ],
   transmit: [
@@ -48,12 +47,12 @@ export const AFTERWARDS: Record<EndId, readonly string[]> = {
     'Vale is still down there, if you want to talk to her.',
   ],
 };
-export const TURNED = 'The boat holds you and little fuel, and there is only open sea. You can turn it round.';
+export const TURNED = 'There is little fuel, and only open sea. You can turn the boat round.';
 
 export const afterPage = (end: EndId): string => `
   <section class="page solid after" role="dialog" aria-label="What is different now">
     <h2>What is different now</h2>
     <ul>${AFTERWARDS[end].map((p) => `<li>${p}</li>`).join('')}</ul>
     <p>${TURNED}</p>
-    <div class="row"><button class="go" data-act="back">Back to the island</button><button class="go quiet" data-act="title">To the title</button></div>
+    <div class="row"><button class="go" data-act="back">Back to the island</button><button class="go quiet" data-act="new">New game</button></div>
   </section>`;

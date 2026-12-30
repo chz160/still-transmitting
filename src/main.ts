@@ -1004,6 +1004,7 @@ class Game {
     if (this.engine.lost) return;
     applyNow(this.sim, [{ type: 'choose', end }]);
     if (!isAway(this.sim)) return;
+    this.forgetBack();
     this.autosave(true);
     this.copyAway();
     this.sail();
@@ -1034,7 +1035,10 @@ class Game {
 
   private tellAfter(): void {
     this.stay();
-    this.pages.open('after', afterPage(this.sim.state.finale.end!.choice), { back: this.soon(() => this.turnBack()), title: () => this.showTitle() }, true);
+    this.pages.open('after', afterPage(this.sim.state.finale.end!.choice), {
+      back: this.soon(() => this.turnBack()),
+      new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: () => this.tellAfter(), over: this.soon(() => this.restart()) }),
+    }, true);
     this.said = null;
   }
 

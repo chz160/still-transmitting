@@ -90,7 +90,7 @@ export interface Cave {
   /** For whoever asks which lights are on: all of the lamps and relays, and the lamps outside of the room with the relays. */
   allOn: Lamp[];
   farOff: Lamp[];
-  /** Where Vale and the Warden are, and where the way out will be (#34). */
+  /** Where Vale and the Warden are, and where the way out is, which only the endings show. */
   later: Partial<Record<LaterId, { x: number; y: number }>>;
   /** What lies there from the beginning. */
   gear: { item: ItemId; x: number; y: number }[];

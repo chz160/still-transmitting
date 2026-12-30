@@ -269,7 +269,7 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
 - **Things that only stand there** (`CAVE_DECOR`: trunk, pump, heart of the root) are solid tiles with a model in `render/models/underground.ts`.
 - **The last room of the Choir** (room 5) has three places in its plan: `V` for Vale, `K` for the Warden, `Z` for the way out to the sea cave. They are in `area.cave.later` under `vale`, `warden` and `wayOut`. See "The last room" below.
 - **Guards who see** (mode `guard`) stand at their post, turn, and believe what they see after `GUARD.believes`. `heard` sends them to a place and back.
-- **Not there yet:** more than one way out of a cave (#34).
+- **Not there:** more than one way out of a cave. The one behind the last room is only in the endings.
 
 ### The last room: Vale and the Warden
 
@@ -287,16 +287,16 @@ What is in it and why is in GAME_DESIGN section 11. The numbers are in `data/war
 - **The picture** is `render/chamber.ts` (her, the relays that go out, the roots that hold him, the root itself), `render/warden.ts` (his figure) and `render/blows.ts` (the mark: one draw call). Its models are in `render/models/chamber.ts` and wait in the queue.
 - **The entrances** are `data/valeScene.ts` and `data/wardenScene.ts`. `Game.meet` plays them on the event `met`, which the sim emits whether anybody shows a scene or not. `Game.interlude` is for any scene that comes in the middle of play and goes back to it; that before the first raid uses it too. A shot `without` somebody of the room leaves out the real one, because the scene has them itself.
 - **Her pages** are `ui/talk.ts`. `Game.talk` opens them on the event `talk`, and they go on, close and go back like a note.
-- **The bot** (`layers/ending.ts`) hears her out, fights when it is fit, and goes home once he sits (`Mind.won`).
+- **The bot** (`layers/ending.ts`) hears her out, fights when it is fit, and goes home once he sits (`Mind.won`), or decides first if it was told what.
 
-**For #34, the choice:**
+**The choice** (#34) hangs on `state.finale.end`, which is null until somebody has decided and never again after that. `systems/ending.ts` has everything up to the shore, `systems/after.ts` what is different from then on, `data/after.ts` the numbers.
 
-1. The room is open when `state.finale.stage` is 4. He sits at the root, the lights are on, nobody else comes in, and Vale talks (`after`, or `afterKnown` with ten notes). Both end with that nothing is decided yet. A choice at the root, or in her words, starts from there.
-2. The heart (`Q` in the plan, the kind `heart` in `CAVE_DECOR`) is solid and has no target of its own yet. One more function in `SOURCES` of `systems/context.ts` gives it one, as `vale` and `relays` do there.
-3. A further talk is an entry in `TALKS` and a line in `talkNow`. `talkPage` has two buttons, "Go on" and "Leave"; a page with a choice should be one of its own, so that a tap that leads on can never choose.
-4. `area.cave.later.wayOut` is floor in the north of the room on which nothing stands, for the way to the sea cave.
-5. What has been chosen needs a field in `state.finale`, and so a version of the save. `GOALS_MET.root` in `data/story.ts` is what the journal says until then.
-6. No words of hers or of the game say yet what there is to choose, or that she would die with the root. `tests/unit/vale.test.ts` checks that, and has to change with it.
+1. `rootAt` gives the heart its target (`decide` in `systems/context.ts`) once `finale.stage` is 4. The action only emits `root`. `Game.choose` opens the first page (`ui/choice.ts`), and the page sends `choose` or `seek` as a command; `canChoose` is asked again by the sim. While the page is open the world stands still.
+2. `end.at` says how far they are: `leaving` (the scene is due), `away` (it has been shown) and `back`. As long as it is not `back`, `isAway` is true and `Sim.step` runs nothing but `stepAway`, which takes `left` and `return`. No tick is counted. `Game.sail` goes on wherever the game was closed: every way into play asks `isAway` first.
+3. `endingScene(end, facts)` in `data/endings.ts` makes the scene. `SILENCED` and `TRANSMITTED` are one of each, for the queue and the tests; the models are the same at every hour. They are rehearsed when the player is in that cave and nothing has been decided.
+4. **Whoever adds something that the Kept do, that adds to their attention, or that shines in the last cave** asks `isSilent` and `isHaven` there, and adds a line to `tests/sim/ending.test.ts`. `interest` is the factor for attention, `muster` the size of a raid.
+5. Where the modulator is, is `holdsOf` (`whereabouts` and those of the Kept who carry it) and in words `tellWhere`. `finale.seeks` makes `leadOf` lead there and the journal say so.
+6. **The bot** decides by input alone: `play({ end: 'silence' })`, or `npm run bot -- --end silence`. It hears Vale out, presses the button at the root, answers the page (`Chamber.asked`), and sends `left` and `return` (`View.away`). Without the modulator it asks once, and leaves it to the other layers to fetch things (`finale.seeks` leads the signal there). With no `end` it leaves the root alone. `Result.end` says what came of it.
 
 ### Being taken, and lost packs
 
@@ -422,7 +422,7 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 
 ## Scenes
 
-Short scenes that are told by pictures (#134, #135, #136): the opening, waking up on the shore, being taken alive, and the end of a survivor. All that is in one is data, in `src/data/scenes.ts` or in a file of its own beside it (`captureScene.ts`): `Scene` is a list of `Shot`s. The player for them knows no scene by name.
+Short scenes that are told by pictures (#134, #135, #136, #34): the opening, waking up on the shore, being taken alive, the end of a survivor, and both endings of the story. All that is in one is data, in `src/data/scenes.ts` or in a file of its own beside it (`captureScene.ts`): `Scene` is a list of `Shot`s. The player for them knows no scene by name.
 
 - **`Stage`** (`render/scenes/stage.ts`) shows a shot. `set` is either a stage of its own out of `SETS`, a small made-up piece of land and water (`set.ts`) in a `Scene` of three.js of its own, or `world`, the map of the game around the player (`Engine.act`).
   Places are in metres. On the map of the game they count from the player and "south" is toward the nearest sea, so the same data fits every landing. A shot with a `way` has its south there instead.

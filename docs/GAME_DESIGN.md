@@ -38,11 +38,11 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
 
 **Where.** The button in front of the root says "Decide" once the engineer sits, and always needs a press of its own. It opens a page, and the world stands still. Vale can be asked first, and as often as one likes.
 
-**The page** says what each choice does, in three short sentences each, on two cards of the same size, colour and distance from the thumbs. Nothing is chosen beforehand. Which of the two is on the left goes by the game, so half of all players find them the other way round, and the place says nothing about which is right.
+**The page** says what each choice does, in three short sentences each (the second page says it in full), on two cards of the same size, colour and distance from the thumbs. Nothing is chosen beforehand. Which of the two is on the left goes by the game, so half of all players find them the other way round, and the place says nothing about which is right.
 "Not yet" is on every page of it, always in the same place. It leads back to the room, and nothing has happened.
 
-**Two steps.** A tap on a card only opens the second page. That one names the choice once more, says that it cannot be undone, and has the button that does it beside the cards, where no card was. After each page has been drawn it does nothing for 0.35 s, and a finger that was down before does not count, so neither a double tap nor a held
-button can go through. A game that is closed on either page has chosen nothing.
+**Two steps.** A tap on a card only opens the second page. That one says the same once more in full, that it cannot be undone, and has the button that does it: in the row below, and on the other side of the screen from the card that was tapped, so away from that finger. "Not yet" stays between the thumbs. Both ends have the same button in the same
+colour. After each page has been drawn it does nothing for 0.35 s, and a finger that was down before does not count, so neither a double tap nor a held button can go through. A game that is closed on either page has chosen nothing.
 
 **Without the modulator** both cards are there all the same. The second page of "Keep transmitting" then says where the modulator is instead of asking: in the Sump, in a box and whose, in the bag of somebody who fell, on the ground, or with one of the Kept, and in which part of the island or which cave. "Lead me there" lets the signal
 and the goal in the journal lead to it, over whatever gear that takes, until it is in the bag, and then back to the root. The choice waits. Fitting it uses it up.
@@ -56,15 +56,15 @@ Made of what is true in this game (`src/data/endings.ts`): the survivor as they 
 | Shot | s | Silence it | Keep transmitting |
 |---|---|---|---|
 | 1 Root | 5 | The survivor at the root. The four relays fail one after another, each with its sound, and it gets dark. Then a fire comes up at the root | The survivor bends over the root with the modulator. The relays come on brighter, one after another, and then all of them beat together |
-| 2 Vale | 5 | By the light of the fire Vale comes to where Tobias sits, and sits down beside him. The survivor stands, and then goes | Vale stands at a relay with a hand on it. Tobias sits. The first words of the warning, over the signal |
-| 3 Boat | 4 | A low cave open to the sea, and a small orange tender. The light of the fire behind them goes out while the survivor casts off | The same cave. Vale stands at the edge with a lamp and looks after them |
-| 4 Sea | 5 | The island from the sea, at the hour and in the weather of the game. The mast is dark, and there is no sound but water and wind. The tender goes away from it | The same, with the lamps of the mast beating, and the rest of the warning over the signal |
+| 2 Vale | 5 | By the light of the fire Vale, who could not leave her place for eleven years, comes to where Tobias sits, and sits down beside him. The survivor stands there, and then goes | Vale stands in her tangle as before. She looks up at her own words, the first line of the warning over the signal, and raises a hand as the survivor goes |
+| 3 Boat | 4 | The way out: a narrow basin among the rocks, open to the sea, and a small orange tender. The light of the fire in the mouth of the cave goes out while the survivor casts off | The same. The cold light of the relays beats in the mouth |
+| 4 Sea | 5 | The island from the sea, at the hour and in the weather of the game. The mast is dark, and there is no sound but water and wind. The tender goes away from it | The same, with the lamps of the mast beating, and the next line of the warning over the signal |
 
 19 s each. Less flashing: the relays go out and come on slowly, and the lamps shine steadily.
 
 **The warning** is text, over a tone that is made by code. Nobody speaks. On the island it is the same few lines, which are in `src/data/after.ts`.
 
-**The credits** are one page: the days, the survivors who came before this one, the notes found, what the game is made with and under which licence. One tap ends them. They can be read again from the settings, without the numbers of the game for whoever has not finished it.
+**The credits** are one page: the day, who decided what, the last three survivors who came before and how long they lived, the notes found, what the game is made with and under which licence. One tap ends them. They can be read again from the settings, under Picture, without the numbers of the game for whoever has not finished it.
 
 ### Afterwards
 
@@ -82,7 +82,7 @@ No time has passed, all that they had is with them, and all that they have built
 - **The spores before the mouth** of the last cave stay in both, and so does what grows in the others: that takes longer to go than anybody will be there.
 - **Decided once.** The next survivor finds the world as it is, is told in one message after coming ashore what was decided and by whom, and nothing asks again. The root has no button any more.
 - **Permanent death** changes nothing about any of this. If somebody falls in the fight, or between the fight and the choice, the next one finds the last room as it was left (section 11), and the modulator by its place (section 7, rule 8).
-- Being taken alive, the cell, ruins and records go on by the same rules as before. There is no more to find out, only days to be lived. A new game can be started from the pause page as always.
+- Being taken alive, the cell, ruins and records go on by the same rules as before. There is no more to find out, only days to be lived. A new game can be started from the page after the credits and from the pause page as always.
 
 ### The opening
 

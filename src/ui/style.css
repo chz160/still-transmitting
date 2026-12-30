@@ -2687,7 +2687,7 @@ button.tile {
 }
 @media (max-height: 345px), (max-height: 400px) and (max-width: 760px) {
   .page.decide {
-    gap: 7px 10px;
+    gap: 6px 10px;
     grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr);
     padding: calc(var(--st) + 6px) calc(var(--sr) + 10px) calc(var(--sb) + 6px) calc(var(--sl) + 10px);
   }
@@ -2732,8 +2732,13 @@ button.tile {
   .credits p {
     line-height: 1.22;
   }
+  .page.after {
+    gap: 5px;
+    padding-top: calc(var(--st) + 5px);
+    padding-bottom: calc(var(--sb) + 5px);
+  }
   .after ul {
-    gap: 4px;
+    gap: 2px;
     font-size: 17px;
     line-height: 1.22;
   }
@@ -3135,6 +3140,10 @@ button.tile {
 .settings .list:has([data-act='home']) > .switch[data-act] {
   grid-column: auto;
   white-space: normal;
+}
+.settings .list:has([data-act='home']) > .switch[data-act] {
+  gap: 6px;
+  padding: 2px 12px 2px 14px;
 }
 /* How to play in full screen. */
 .steps {
