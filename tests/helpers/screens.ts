@@ -121,6 +121,8 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
   { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm'), sees: '.toast' },
   { name: 'three messages beside the quick button', open: (s) => (s.needs(20), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
+  { name: 'no more drinks without a waterskin, and what is left of a pack because of that', open: (s) => (s.pack(['cleanWater', 3]), s.on({ type: 'refused', why: 'noWaterskin' }, { type: 'packBack', x: 0, y: 0, left: 1, why: 'noWaterskin' })), sees: '.toast' },
+  { name: 'a waterskin that is full', open: (s) => (s.pack(['dirtyWater', 10], ['waterskin', 1]), s.on({ type: 'refused', why: 'enoughWater' })), sees: '.toast' },
   { name: 'eating', open: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, act: c.EATING }) },
   { name: 'just hit, without a flash', open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }), sees: '.health.struck' },
   { name: 'something in reach', open: (s) => s.piece('storage') },
@@ -225,6 +227,10 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'bag, half burned, and what is only carried', open: (s) => (s.pack(['torch', 1], ['satchel', 1]), (s.g.sim.state.player.pack[0]!.wear = 60), s.bag('bag', '[data-item=satchel]')) },
   { name: 'bag, a decoy', open: (s) => (s.pack(['decoy', 2]), s.bag('bag', '[data-item=decoy]')) },
   { name: 'bag, a drink with the waterskin', open: (s) => (s.pack(['cleanWater', 2], ['waterskin', 1]), s.bag('bag', '[data-item=cleanWater]')) },
+  { name: 'bag, a drink without the waterskin', open: (s) => (s.pack(['dirtyWater', 1], ['cleanWater', 1], ['herbTea', 1]), s.bag('bag', '[data-item=dirtyWater]')), sees: '.tile b.of' },
+  { name: 'bag, as many drinks as there can be', open: (s) => (s.pack(['dirtyWater', 10], ['cleanWater', 10], ['herbTea', 10], ['waterskin', 1], ['satchel', 1], ['wood', 30]), s.bag('bag', '[data-item=herbTea]')), sees: '.tile b.of' },
+  { name: 'bag, the waterskin with more than fits without it', open: (s) => (s.pack(['cleanWater', 10], ['waterskin', 1]), s.bag('bag', '[data-item=waterskin]')) },
+  { name: 'bag, the waterskin thrown away', open: (s) => (s.pack(['cleanWater', 10], ['waterskin', 1]), s.bag('bag', '[data-item=waterskin]'), s.tap('.menu [data-do=drop]'), s.tap('.menu [data-item=cleanWater]')), sees: '.caption.said' },
   { name: 'craft', open: (s) => s.bag('craft', '[data-recipe=rope]') },
   { name: 'craft, made', open: (s) => (s.bag('craft', '[data-recipe=rope]'), s.tap('.menu [data-do=make]'), s.tap('[data-tab=bag]')) },
   { name: 'craft, refused', open: (s) => (s.pack(['wood', 1]), s.bag('craft', '[data-recipe=stoneAxe]'), s.tap('.menu [data-do=make]')) },
@@ -243,6 +249,8 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'box, damaged', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 })) },
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
+  { name: 'box, a drink that does not fit', open: (s) => (s.pack(['cleanWater', 3]), s.piece('storage', { box: [{ item: 'herbTea', n: 10 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=box] button.tile')), sees: '.hold.bag p.why' },
+  { name: 'box, the waterskin put into it', open: (s) => (s.pack(['waterskin', 1], ['cleanWater', 10]), s.piece('storage', { box: [] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },
 ];
 

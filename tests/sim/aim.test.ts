@@ -220,7 +220,7 @@ describe('at the shores of the island', () => {
     for (const side of [Math.PI, Math.PI / 2, -Math.PI / 2]) {
       const n = each(7, side, (s, deer, name) => {
         const { pack } = p;
-        p.pack = [...pack, { item: 'dirtyWater', n: 10 }];
+        p.pack = [...pack, { item: 'waterskin', n: 1 }, { item: 'dirtyWater', n: 10 }];
         turn(sim, s.to);
         expect(pickTarget(sim), `${name}, deer at ${side}`).toMatchObject({ verb: 'fill', obstacle: 'enoughWater' });
         if (tapped++ % 10 === 0) {
@@ -282,7 +282,7 @@ describe('at the shores of the island', () => {
         turn(sim, s.to);
         const p = sim.state.player;
         const pack = p.pack;
-        p.pack = [...pack];
+        p.pack = [...pack, { item: 'waterskin', n: 1 }];
         run(sim, 4, (o) => ({ action: o.state.tick % 3 === 0 }));
         expect([count(p.pack, 'dirtyWater') >= 4, count(p.pack, 'arrow')], name).toEqual([true, 10]);
         p.pack = pack;

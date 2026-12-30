@@ -86,7 +86,7 @@ Never tribal: no masks, bones, totems, face paint, chanting villages, spears or 
   chosen: the one that gives most for the worse of thirst and hunger, or else for the other. That page has an "Add wood" button too, so more wood takes two presses and no step; it goes to the fire that was pressed. A thumb that adds wood goes
   on adding wood while it stays down, and only the next press cooks. If only the bag is too full, the button is dim and says so. Cook is not offered while somebody whom the player sees within 8 m is
   after them. Closing the page gives the same button back, and the bag still opens on the side where the player left it.
-- **Water:** at a pond or stream the button takes one dirty water at a time, up to a stack of 10. The sea is salt and gives nothing. Water comes after all other work
+- **Water:** at a pond or stream the button takes one dirty water at a time, up to 3 drinks, or 10 with a waterskin (section 9). The sea is salt and gives nothing. Water comes after all other work
   because it never runs out, so a held thumb still gets to the reeds beside it. Drunk as it is, dirty water costs 8 health for 25 thirst; boiled it
   gives 40 and costs nothing.
 
@@ -289,6 +289,9 @@ built can be taken down by hand, by whoever stands beside it, on either side. Ea
 
 Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 
+**Drinks:** a player carries 3, and 10 with a waterskin. Dirty water, clean water and herb tea count together, and each kind takes one place. Stew is a meal and does not count. That goes for every way into the pack, and what does not fit stays where it is. Boiling and brewing always work, because their number
+stays the same. Who has more than that, because the waterskin is gone or from an older game, keeps them and can drink them, but takes no more until there is room. Boxes and collectors have their own sizes.
+
 **Resources:** wood, stone, fibre, leaves, resin, hide, feather, scrap, rope.
 **Food and drink:** berries, raw meat, cooked meat, dried meat, dirty water, clean water, herb tea, stew, herbs, ration.
 **Other:** bandage, poultice, arrows, decoy, hide coat, padded vest, waterskin, satchel, modulator.
@@ -324,7 +327,7 @@ what the blow will come from; a bow without arrows is fists.
 | Bandage / poultice | health +30 in 1.6 s / health +65 in 1.8 s |
 | Hide coat | warmth +30, and rain cools less (section 3) |
 | Padded vest | blows of the Kept and charges of boars do a quarter less. Not cold, hunger, thirst, bad water or spores |
-| Waterskin | dirty water, clean water and tea give 1.4 times the thirst: 35, 56 and 49. Stew does not come out of it |
+| Waterskin | room for 10 drinks instead of 3. What a drink gives stays the same. It takes one place |
 | Satchel | 6 more places |
 | Bow and arrows | 26 damage from up to 11 m. A shot is heard 4 m away, no farther than a step. Two in three arrows can be picked up where they fell. The button says how many are left |
 | Decoy | below |

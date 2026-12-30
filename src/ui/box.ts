@@ -1,14 +1,14 @@
 import { ITEMS } from '../data/items.ts';
 import { BOX, STRUCTURES } from '../data/structures.ts';
 import { vibrate } from '../platform/screen.ts';
-import { count, excessWithout, packSize } from '../sim/pack.ts';
+import { count, drinksIn, excessWithout, keepsOut, mostDrinks, packSize } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { repairNeeds } from '../sim/systems/build.ts';
 import { pieceById } from '../sim/systems/structures.ts';
 import type { Loot, Stack } from '../sim/types.ts';
-import { setRows } from './bag.ts';
+import { amount, sayAmount, setRows } from './bag.ts';
 import { nudge } from './craft.ts';
-import { make } from './hud.ts';
+import { make, refusal } from './hud.ts';
 import { icon, itemIcon } from './icons.ts';
 import { onTap } from './input.ts';
 import { haveNeed, sayNeeds } from './materials.ts';
@@ -18,7 +18,6 @@ import { Roll } from './roll.ts';
 
 type Side = 'bag' | 'box';
 const HINTS: Record<Side, string> = { bag: 'Tap to put in the box', box: 'Tap to take out' };
-const FULL: Record<Side, string> = { bag: 'Your bag is full', box: 'The box is full' };
 /** How long, in ms, the place of a stack that has just been moved sleeps. The next stack slides into it, and the second half of a double tap would take that too. */
 const AGAIN = 350;
 
@@ -103,10 +102,13 @@ export class BoxPage {
 
   private tile(side: Side, s: Stack, i: number): string {
     const { name, stack, tool } = ITEMS[s.item];
-    const held = side === 'bag' && this.sim.state.player.weapon === s.item;
+    const p = this.sim.state.player;
+    const held = side === 'bag' && p.weapon === s.item;
+    // Only the bag has less room for drinks than for other things.
+    const [html, says] = side === 'bag' ? [amount(p, s), sayAmount(p, s)] : stack > 1 ? [`<b>${s.n}</b>`, `${s.n}`] : ['', ''];
     const left = s.wear !== undefined && tool?.burns ? s.wear / tool.burns : null;
-    return `<button class="tile${this.moved.has(s) ? ' fresh' : ''}" data-tile="${i}" data-item="${s.item}" aria-label="${[name, stack > 1 && s.n, held && 'in your hand'].filter(Boolean).join(', ')}">
-      ${itemIcon(s.item)}${held ? `<span>${icon('hand')}</span>` : ''}${stack > 1 ? `<b>${s.n}</b>` : ''}${left === null ? '' : `<u style="--left:${left.toFixed(3)}"></u>`}</button>`;
+    return `<button class="tile${this.moved.has(s) ? ' fresh' : ''}" data-tile="${i}" data-item="${s.item}" aria-label="${[name, says, held && 'in your hand'].filter(Boolean).join(', ')}">
+      ${itemIcon(s.item)}${held ? `<span>${icon('hand')}</span>` : ''}${html}${left === null ? '' : `<u style="--left:${left.toFixed(3)}"></u>`}</button>`;
   }
 
   private tell(side: Side, text: string, how: 'said' | 'why' | '' = ''): void {
@@ -136,7 +138,7 @@ export class BoxPage {
     const gone = before - count(this.stacks(from), item);
     this.tell(from, HINTS[from]);
     if (!gone) {
-      this.tell(to, FULL[to], 'why');
+      this.tell(to, to === 'box' ? 'The box is full' : refusal(keepsOut(this.sim.state.player, item, s.wear) ?? 'bagFull'), 'why');
       this.refuse(button);
       return;
     }
@@ -144,6 +146,10 @@ export class BoxPage {
     if (gone === n) this.last = { side: from, i, at };
     const what = `${gone > 1 ? `${gone} ` : ''}${ITEMS[item].name.toLowerCase()}`;
     this.tell(to, gone < n ? `Full. Only ${what} fitted` : `${to === 'box' ? 'Put in' : 'Took'} ${what}`, gone < n ? 'why' : 'said');
+    const p = this.sim.state.player;
+    const drinks = drinksIn(p.pack);
+    // They stay in the bag. It is said here, because it is the waterskin that has gone.
+    if (from === 'bag' && item === 'waterskin' && drinks > mostDrinks(p)) this.tell('bag', `Kept ${drinks} drinks, room for ${mostDrinks(p)}`, 'why');
     this.moved = new Set(this.stacks(to).filter((o) => had.get(o) !== o.n));
     this.game.sound(to === 'box' ? 'rustle' : 'pickup');
     this.update();

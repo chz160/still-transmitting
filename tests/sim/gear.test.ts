@@ -8,10 +8,10 @@ import type { Barrier } from '../../src/data/places.ts';
 import { RECIPE_IDS, RECIPES } from '../../src/data/recipes.ts';
 import { FIRE, POLE, STRUCTURES } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
-import { count, keyTo, PACK_STACKS, packSize } from '../../src/sim/pack.ts';
+import { count, keyTo, mostDrinks, PACK_STACKS, packSize } from '../../src/sim/pack.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { bestTool, readyWeapon, weaponStats } from '../../src/sim/systems/context.ts';
-import { gives, softened } from '../../src/sim/systems/gear.ts';
+import { softened } from '../../src/sim/systems/gear.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { ownLight, sightRadius } from '../../src/sim/systems/light.ts';
 import { surroundings, warmthTarget } from '../../src/sim/systems/needs.ts';
@@ -67,7 +67,7 @@ const EFFECTS: Record<string, (item: ItemId | null) => unknown> = {
   },
   'makes room': (item) => packSize({ pack: item ? [{ item, n: 1 }] : [] }),
   'gives light': (item) => Math.round(sightRadius(night(item, true))),
-  'makes a drink go further': (item) => gives(field(...(item ? [item] : [])).state.player, 'cleanWater').thirst,
+  'makes room for drinks': (item) => mostDrinks({ pack: item ? [{ item, n: 1 }] : [] }),
   'is a weapon': (item) => weaponStats(item && WEAPON_IDS.includes(item) ? item : null),
   'fells trees': (item) => bestTool(field(...(item ? [item] : [])).state.player, 'chop').power,
   'breaks rock': (item) => bestTool(field(...(item ? [item] : [])).state.player, 'mine').power,
@@ -167,10 +167,7 @@ const PROMISES: Record<ItemId, [string, () => void]> = {
     expect([EFFECTS['keeps dry']!(null), EFFECTS['keeps dry']!('hideCoat')]).toEqual([true, false]);
   }],
   paddedVest: ['Takes a quarter off every blow.', () => expect([blow('kept'), blow('kept', 'paddedVest'), blow('boar', 'paddedVest')]).toEqual([20, 15, 15])],
-  waterskin: ['Each drink goes nearly half as far again.', () => {
-    expect(GEAR.waterskin).toBe(1.4);
-    expect((['dirtyWater', 'cleanWater', 'herbTea'] as const).map((id) => used(id, 'waterskin').thirst)).toEqual([35, 56, 49]);
-  }],
+  waterskin: ['Room for ten drinks instead of three.', () => expect([mostDrinks({ pack: [{ item: 'waterskin', n: 1 }] }), mostDrinks({ pack: [] })]).toEqual([10, 3])],
   satchel: ['Room for six more things.', () => expect(packSize({ pack: [{ item: 'satchel', n: 1 }] })).toBe(PACK_STACKS + 6)],
   modulator: ['It gives a signal a voice.', () => expect(WAITS.modulator).toBeDefined()],
 
@@ -256,9 +253,9 @@ describe('gear', () => {
     expect(softened(p, 'kept')).toBe(GEAR.vest);
   });
 
-  it('a waterskin counts when the quick button weighs one drink against another, and for nothing that is eaten', () => {
+  it('a waterskin changes nothing about what is eaten or drunk, nor about what the quick button offers', () => {
+    for (const id of ITEM_IDS) if (ITEMS[id].use) expect(used(id, 'waterskin'), id).toEqual(used(id));
     const p = field('waterskin').state.player;
-    for (const id of ITEM_IDS) if (ITEMS[id].use && !GEAR.drinks.has(id)) expect(gives(p, id), id).toEqual(ITEMS[id].use);
     p.pack.push({ item: 'berries', n: 1 }, { item: 'cleanWater', n: 1 });
     Object.assign(p.needs, { hunger: 60, thirst: 60 });
     expect(quickItem(p)).toBe('cleanWater');
