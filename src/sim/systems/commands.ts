@@ -8,6 +8,7 @@ import { dismantle, isKind, mend, place, stoke, transfer } from './build.ts';
 import { isFinal } from './capture.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
+import { relocate } from './relocate.ts';
 import { signalIn } from './signal.ts';
 import { nextSurvivor } from './survivors.ts';
 import { tooWet } from './weather.ts';
@@ -62,6 +63,9 @@ function run(sim: Sim, c: Command): void {
       break;
     case 'dismantle':
       dismantle(sim, c.id);
+      break;
+    case 'relocate':
+      relocate(sim, c.id, c.x, c.y, c.rot);
       break;
     case 'mend':
       mend(sim, c.id);

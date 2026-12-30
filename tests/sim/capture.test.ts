@@ -30,6 +30,7 @@ import { getArea } from '../../src/sim/world/world.ts';
 import { camp, FIELD, bare, standAt } from '../helpers/build.ts';
 import { armed, breakOut, captive, FULL_PACK, untilCell } from '../helpers/captive.ts';
 import { run, scriptedInputs, until } from '../helpers/inputs.ts';
+import { prisoner, type Ending, type Way } from '../helpers/prisoner.ts';
 
 const cave = getArea('tidewell');
 const cells = cave.cave!;
@@ -491,6 +492,24 @@ describe('getting out with nothing', () => {
     }
     seconds.sort((a, b) => a - b);
     console.log(`with empty hands out in ${seconds[0]!.toFixed(0)} to ${seconds.at(-1)!.toFixed(0)} s, ${seconds[10]!.toFixed(0)} in the middle`);
+  });
+
+  it('is easy for one who creeps, and one mistake is not the end: whoever runs until the first guard comes, then creeps aside and stands still, gets out in 18 of 20 games', { timeout: 120_000 }, () => {
+    const games = (way: Way, slow?: number) => Array.from({ length: 20 }, (_, i) => prisoner(way, i + 1, { ...(slow && { slow }) }));
+    const out = (all: Ending[]) => all.filter((e) => e.out).length;
+    expect(games('creeps').filter((e) => e.out && !e.hits)).toHaveLength(20);
+    // As it is about people: some look twice before they do something.
+    for (const slow of [0.3, 0.6]) {
+      const learns = games('learns', slow);
+      console.log(`one mistake, ${slow} s to do something about it: ${out(learns)} of 20 get out, ${learns.filter((e) => e.hits).length} of them hit`);
+      expect(out(learns)).toBeGreaterThanOrEqual(18);
+    }
+    // Whoever learns nothing from it is still caught: nothing of this has made the guards any more harmless.
+    const [runs, walks] = [games('runs'), games('walks')];
+    console.log(`runs all the way: ${out(runs)} of 20 get out; walks all the way: ${out(walks)}, and ${walks.filter((e) => e.hits).length} are hit`);
+    expect(out(runs)).toBeLessThanOrEqual(5);
+    expect(walks.filter((e) => e.hits).length).toBeGreaterThan(10);
+    expect(out(runs) + out(walks)).toBeLessThan(20);
   });
 
   it('works for one who has been caught in the middle of the room, by running', () => {

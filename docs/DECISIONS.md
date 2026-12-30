@@ -661,3 +661,29 @@ Small choices made without asking. Newest last.
 - **The goal says "a place that you have not seen yet"** for a cave that was never seen. The name would be the first that a player hears of it.
 - **The machete is no secret of the Tidewell:** the goal speaks of "something that you will need" until somebody has had it in their hands.
 - **Notes are in the typeface of a book,** everything else in the game's own. It is the one of the phone, so nothing has to be loaded.
+
+## Heard by the blind (#132)
+
+- **A ring on the ground, not a readout beside the bars.** Both were built and looked at on 915x412. "Heard 8 m" with three waves is easy to read, but it stands in the corner, away from the Hollow that one has to watch, and leaves the player to guess whether that one is nearer than 8 m.
+  The ring answers just that, because the Hollow stands inside it or not. It costs a draw call, but only in caves, where there is room for more than a hundred.
+- **"Creep aside, then stand still", not "Stand still".** A Hollow runs to the place where it heard the last step and strikes there. In 20 simulated games everybody who froze on the spot was hit, and of those who first crept aside only 7 were (with 0.6 s to react).
+- **The guards are as they were**: no longer start for the captive, no change to speed, hearing or damage. Whoever knows what to do survives one mistake as the cave is (19 of 20 games with 0.3 s to react, 20 with 0.6 s, 19 with 0.8 s, 17 with a whole second), so what was missing was knowing it.
+- **The words come once for every survivor**, not once in a game: each has a first defeat of their own, and somebody else may be playing by then. Whoever was heard in a cave before they were taken gets them once more in the cell, where the next fall is the last.
+- **The ring counts a blow that lands with the 10 m that others hear.** In the sim that noise belongs to whoever was hit, so that they do not run after their own body, but it is the player who made it, and the next Hollow comes for it. An arrow counts the same,
+  though it is heard from where it hits: a ring that is a little too wide on one side is better than one that says nothing.
+- **The ring gets thicker instead of wider than 9 m.** Cracking roots are heard 13 m away, and a ring of that size lies outside the picture on every phone.
+- **On low phones the stick rests a little lower and nearer the edge**, for everybody and not only near the blind. It is easier to see now, so it must not lie under the labels of the needs.
+- **An unsaved game takes the place of the story on the page before the cell.** The two do not fit on the smallest phone together with what decides over life and death.
+
+## Moving small things (#131)
+
+- **The piece stands where it stood until it is put down.** No Kept, call, reload or defeat can lose it, and the saved game needs no new field. The price: the player is not seen carrying it. A line stays around it, so that it is clear which of two boxes is meant.
+- **"Move" stays in hand like "Take down".** Bag, Build, Move, then two taps for each piece, and one to stop: six for one piece, eight for two. Putting the tool away after each would be five and ten. Whoever tidies up a base moves more than one thing.
+- **Picking up is a tap and not a hold.** Nothing has happened yet, and the first cancel leaves the piece alone. Putting down is a tap like for a new piece.
+- **What cannot be moved is what holds a base in its place.** A move ends within 14 m (`HOME.reach`) of a finished campfire, shelter, wall, gate or spike trap that the piece stood within 14 m of. The base as the Kept see it (`sim.home`) would not do: its middle comes along with every box, so in enough steps
+  the whole of it could be carried away. So a snare in the wood, far from any base, cannot be moved: it gives back one wood, and "Only within the base" is what was asked for.
+- **Hidden Kept are given away by nothing.** Only those who fight, or are seen, are a reason to refuse. One who creeps up to the box unseen goes on to its new place: moving it shakes nobody off.
+- **Not at all during a raid, however far off they are.** Boxes and benches would make a wall that costs nothing and can be put up again wherever it is needed. New walls can still be built, as they cost something.
+- **Moving is quiet**, like looking through a bush (3 m). Nothing is hammered.
+- **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
+- **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.

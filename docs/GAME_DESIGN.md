@@ -206,6 +206,16 @@ There is one for every captive who gets out. Others have one again only when the
 - Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
   a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
+### Who is heard
+
+Hollows go by noise alone, so while one is near the screen shows how far the player is heard. It says the same in every cave, and is taken from the noises of the simulation, not from the stick.
+
+- **The ring** on the ground has the true radius: close around the feet at rest, 1 m for a quiet step, 4 m for a walk, 8 m for a run, 10 m for a blow of the player that lands (3 m if it hits nobody), an arrow too, 13 m when roots crack. A fine broken line means quiet, a thick whole one loud, so nobody has to tell
+  colours apart. From 9 m on, where it would leave the picture, it gets thicker instead of wider. A sudden noise shows for at least 0.35 s.
+- **The stick** has a broken line in it. As long as the knob stays inside, the steps are quiet. It is there before a thumb is, too.
+- **When:** from the moment in which a living Hollow is within 14 m until all have been farther than 17 m for 1.5 s, so nothing flickers at the border. It fades in and out in 0.4 s and never flashes. Elsewhere there is nothing of it.
+- **The words** "It heard you. Creep aside, then stand still" come in the moment in which a Hollow hears a survivor for the first time, and once more for one who has been taken alive, because it matters most in the cell. It then stands for 0.4 s before it comes. Other messages give way to them.
+
 ### Sound
 
 - All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
@@ -234,6 +244,9 @@ There is one for every captive who gets out. Others have one again only when the
      on top of what they had already done: tracks, flags and at most two blows' damage, which never break a piece. If the raid was beaten before the player fell, nothing more happens. No second raid comes that night.
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
+   - The page before the cell says first what to do: they are blind but come to every sound, creep, and creep aside and stand still if one comes. After that come the ring, that the next defeat is the last, and in two sentences what happened.
+     If the game cannot be saved, the page says so in place of what happened.
+   - One mistake is not the end. Whoever runs until the first guard comes, creeps aside, stands still and creeps on gets out in at least 18 of 20 games. Whoever only runs does not.
    - Closing the game on the page that tells of all this brings the page back.
 2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. If the pack was never fetched from the cell, that place is named as well. Nothing moves until the player goes on, and closing the game brings the card back.
    One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
@@ -264,6 +277,11 @@ and can be repaired for materials in proportion, also from inside while somebody
 
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.
+
+**Moving:** what one person could carry can be put somewhere else for free: storage box, workbench, drying rack, water collector, standing torch and snare. It is chosen
+beside "Take down": one tap at the piece, one at its new place. Damage, uses, contents and what is still to come stay as they are. The piece stands where it stood until it is put down.
+The place has to be good for building, and within 14 m of a finished piece that cannot be moved and that the piece stood within 14 m of too. Not during a raid, not while one of the Kept fights within 8 m
+of the player, the piece or its new place, or is seen within 5 m of them (8 m if it is after something built). It is heard within 3 m, not 8 m like building.
 
 **Where:** on dry ground within 3.5 m, and all of a piece on one level. Trails, planks over water and the floors inside landmarks will do. Not in water,
 on a landmark, or where something grows or lies: that has to be gathered first, and stays away for as long as the piece stands. Nothing may be built

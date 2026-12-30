@@ -12,6 +12,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
+import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
 
 /**
@@ -38,8 +39,9 @@ type Game = TestWindow['__game'] & {
   dark: HTMLElement;
   engine: { lost: boolean };
   clock: { advance(s: number): number };
+  loudness: Loudness;
   controls: { hint(): void; take(yaw: number): Input };
-  placing: { start(sim: object, tool: StructureKind | 'clear'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null };
+  placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
   backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
@@ -62,6 +64,8 @@ export interface Stage {
   foe(mode: string, more?: object): void;
   /** A piece in front of the player. */
   piece(kind: StructureKind, more?: Partial<Structure>): void;
+  /** A campfire behind the player, so that there is a base in which things can be moved. */
+  hearth(): void;
   say(...words: string[]): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
@@ -104,7 +108,7 @@ const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, let
 const LONGEST = { name: 'Anselm Marchetti' };
 /** The one with the most to read. */
 const LONG_NOTE = CLUE_IDS.reduce((a, b) => (CLUES[b].note.join('').length > CLUES[a].note.join('').length ? b : a));
-const consts = { RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -140,6 +144,12 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'taking down, nothing near', open: (s) => s.g.placing.start(s.g.sim, 'clear'), sees: '.tag' },
   { name: 'taking down a full box', open: (s) => (s.piece('storage'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag.away' },
   { name: 'taking down, let go too soon', open: (s) => (s.piece('wall'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.hasty = true)) },
+  { name: 'moving, a box to pick up', open: (s) => (s.piece('storage'), s.hearth(), s.g.placing.start(s.g.sim, 'move')), sees: '[data-placing=move] .btn.place:not(.off)' },
+  { name: 'moving, what cannot be moved', open: (s) => (s.piece('stoneWall'), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
+  { name: 'moving, one that has not left its place', open: (s) => (s.piece('collector'), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.lifted = 900), (s.g.placing.rot = 1), s.g.placing.aim(s.g.sim)), sees: '[data-placing=plan] .btn.place.done' },
+  { name: 'moving, to a free place', open: (s) => (s.piece('collector', { y: Math.floor(s.g.sim.state.player.y) + 2 }), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.lifted = 900), s.g.placing.aim(s.g.sim)), sees: '[data-placing=plan] .btn.place:not(.off)' },
+  { name: 'moving, while one of them is at work on the base', open: (s) => (s.piece('storage'), s.hearth(), s.foe('wreck', { x: s.g.sim.state.player.x + 7, prey: 900 }), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
+  { name: 'moved', open: (s) => (s.piece('collector'), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.moved = 900)), sees: '.tag' },
   { name: 'a region', open: (s) => ((s.g.sim.state.known.region = 'orchard'), s.on({ type: 'region', region: 'orchard' })), sees: '.banner' },
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
@@ -209,6 +219,10 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
   { name: 'the modulator is found', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('N', 'sump'), s.play(3)), sees: '.toast' },
   { name: 'somebody in a black room is heard', open: (s) => (s.cave(), s.foe('charge', { type: 'hollow', area: 'tidewell', x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 }), s.on({ type: 'keptCharge', id: 77, x: c.CAVE.X![0], y: c.CAVE.X![1] - 9 })), sees: '.cues i' },
+  { name: 'one of the blind is near: up to where the stick is quiet', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.play(2)), sees: '.stick.hush.hint b' },
+  { name: 'one of the blind is near, joystick out', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.g.hud.stick.setAttribute('class', 'stick on'), s.play(2)), sees: '.stick.hush.on b' },
+  { name: 'one of the blind has heard the player', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.play(2), s.hush(), s.g.hud.heard(c.HEARD_YOU)), sees: '.toast.ear' },
+  { name: 'one of the blind has heard the player, among other messages', open: (s) => (s.cave('2'), s.foe('listen', c.BLIND), s.needs(20), s.play(2), s.hush(), s.g.hud.heard(c.HEARD_YOU), s.say('+12 Driftwood', 'Your bag is full')), sees: '.toast.ear' },
   { name: 'placing under the ground', open: (s) => (s.cave(), s.g.placing.start(s.g.sim, 'campfire')), sees: '.tag.bad' },
 ];
 
@@ -236,6 +250,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'cooking at a fire', open: (s) => (s.pack(['rawMeat', 2], ['wood', 3]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 }), s.on({ type: 'openCook', id: 900, recipe: 'cookedMeat' }), window.__frames(2)) },
   { name: 'cooking at a fire that needs no wood', open: (s) => (s.pack(['rawMeat', 2]), s.piece('campfire', { hp: 40, burns: s.g.sim.state.tick + 6000 }), s.on({ type: 'openCook', id: 900, recipe: 'cookedMeat' }), s.tap('.menu [data-do=feed]')) },
   { name: 'blueprints', open: (s) => (s.piece('wall'), s.bag('build')) },
+  { name: 'blueprints, with something that can be moved', open: (s) => (s.pack(['wood', 1]), s.piece('storage', { done: false, solid: false, put: {} }), s.bag('build')), sees: '[data-do=move]' },
   { name: 'blueprints, with pieces marked out', open: (s) => (s.pack(['wood', 1]), s.piece('wall', { done: false, solid: false, put: {} }), s.bag('build')) },
   { name: 'map', open: (s) => s.bag('map', '.pin.cave') },
   { name: 'map, a cave that is barred', open: (s) => s.bag('map', '.pin[data-place=sump]') },
@@ -284,6 +299,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a new day', open: (s) => s.on({ type: 'woke', by: 'need', need: 'warmth', x: 0, y: 0, night: { fires: 2, meat: 3, hares: 2, water: 1 } }) },
   { name: 'in the cell', open: (s) => s.g.wakeInCell('hunger') },
   { name: 'in the cell, after the spores', open: (s) => s.g.wakeInCell('spores') },
+  { name: 'in the cell, not saved', open: (s) => ((s.g.saves.trouble = 'blocked'), s.g.wakeInCell('warmth')), sees: '.note' },
   { name: 'defeat', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'boar', defeated: true, captured: true, pack: [] }), s.g.defeat()) },
   { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
@@ -383,6 +399,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.sim.state.structures.push({ id: 900, kind, area: 'island', x: Math.floor(p.x) + 1, y: Math.floor(p.y), rot: 1, put: { wood: 8 }, done: true, solid: true, hp: 5, ...box, ...more } as Structure);
         g.sim.base.refresh();
       },
+      hearth: () => s.piece('campfire', { id: 901, x: Math.floor(g.sim.state.player.x) - 2, hp: 40 }),
       lost: (x, y, of) => {
         const { state } = g.sim;
         const pack = [{ item: 'wood' as const, n: 1 }];
@@ -404,6 +421,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         for (let i = 0; i < ticks; i++) {
           g.sim.step({ move: { x: 0, y: 0 }, action, dodge: false, quick: false, commands: [] });
           const events = [...g.sim.events];
+          g.loudness.step(g.sim);
           g.engine.onEvents(events);
           s.on(...events);
         }

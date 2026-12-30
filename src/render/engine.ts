@@ -28,6 +28,7 @@ import { DecoysView } from './decoys.ts';
 import { outfitFor } from './models/people.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
+import { EarshotView } from './earshot.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
 import { cavernModels, CavernsView, swollen } from './caverns.ts';
@@ -162,8 +163,11 @@ export class Engine {
   private actors = new Group();
   private marker = new TargetMarker();
   private ghost = new GhostView();
+  private earshot = new EarshotView();
+  /** How far the player is heard, in metres, and how much of the ring that shows it is there. */
+  loud = { radius: 0, share: 0 };
   /** What is about to be placed, or the piece with this id that is about to be taken down. */
-  outline: { look: GhostLook; id?: number } | null = null;
+  outline: { look: GhostLook; id?: number; like?: number } | null = null;
   private sun = new DirectionalLight(0xffffff, 2);
   private hemi = new HemisphereLight(0xffffff, 0x888888, 1.5);
   private dirty = true;
@@ -196,7 +200,7 @@ export class Engine {
   constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
     this.settings = { quality, shake: 1 };
     this.scene.add(
-      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
+      this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh, this.earshot.mesh,
     );
     this.actors.add(this.player.group);
     this.sun.shadow.bias = -0.0008;
@@ -521,6 +525,10 @@ export class Engine {
         case 'placed':
           this.dirty = true;
           break;
+        case 'relocated':
+          this.dirty = true;
+          this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 7, speed: 1.2, up: 0.8, size: 0.12, life: 0.5, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+          break;
         case 'pieceGone':
           this.dirty = true;
           if (!seesPlace(this.sim!, e)) break;
@@ -765,8 +773,11 @@ export class Engine {
     this.smoke(sim, dt);
     this.particles.update(dt);
     this.placeMarker(target, dt);
+    this.earshot.show(at, this.loud, (this.camera.top - this.camera.bottom) / window.innerHeight);
     const o = this.outline;
-    this.ghost.show(o?.look ?? null, a, o?.id === undefined ? null : this.structures.modelOf(o.id), this.time);
+    const model = o?.id ?? o?.like;
+    const there = model === undefined ? null : this.structures.modelOf(model);
+    this.ghost.show(o?.look ?? null, a, o?.id === undefined ? there && { geometry: there.geometry } : there, this.time);
     this.light(at, dt);
 
     this.renderer.info.reset();

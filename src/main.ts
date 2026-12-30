@@ -41,7 +41,7 @@ import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
-import { seesPlace } from './sim/systems/structures.ts';
+import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
@@ -64,6 +64,7 @@ import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, P
 import { SettingsPage } from './ui/settings.ts';
 import { notePage, openingPage } from './ui/note.ts';
 import { Updates } from './ui/updates.ts';
+import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
 import { Placing, type Tool } from './ui/placing.ts';
@@ -142,6 +143,8 @@ class Game {
   private score = new Score();
   private wire = new Wire();
   private radio = new RadioWords();
+  /** How far the blind hear the player. */
+  readonly loudness = new Loudness();
   private players = {
     note: (...n: Parameters<Sound['note']>) => this.sound.note(...n),
     // Seen and heard in the same moment.
@@ -234,6 +237,7 @@ class Game {
     early.layer.after(this.dark);
     this.pages.onPress = () => this.sound.play('tap');
     this.engine.setSim(this.sim);
+    this.engine.loud = this.loudness;
     // The world stands still without a picture, and only a tap starts it again, so the player can look around first.
     this.engine.onLost = () => {
       this.forget();
@@ -259,13 +263,13 @@ class Game {
     this.controls.bind(this.hud.button('quick'), 'quick', () => this.placing.settled);
     this.controls.bind(this.hud.button('place'), 'place');
     this.controls.onTurn = () => {
-      if (!this.placing.on || this.placing.tool === 'clear') return;
+      if (!this.placing.on || !this.placing.turns) return;
       this.placing.turn(this.sim);
       this.sound.play('tap');
     };
     this.controls.onCancel = () => {
       if (!this.placing.on) return;
-      this.placing.stop();
+      this.placing.back(this.sim);
       this.sound.play('tap', { as: ['ui/close'] });
     };
     this.controls.onRotate = (by) => {
@@ -791,6 +795,7 @@ class Game {
     this.glow.update(null, 0, 0);
     this.gathering.update(null, 0, 0);
     this.wire.clear();
+    this.loudness.clear();
     this.hud.marks.clear();
   }
 
@@ -828,6 +833,8 @@ class Game {
         this.stepping = true;
         this.sim.step(this.controls.take(this.engine.cameraYaw));
         this.stepping = false;
+        const heard = this.loudness.step(this.sim);
+        if (heard) this.hud.heard(heard);
         this.placing.onEvents(this.sim.events);
         this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
@@ -850,17 +857,19 @@ class Game {
     const target = this.mode === 'playing' && !this.sim.state.player.defeated ? pickTarget(this.sim, undefined, this.bank) : null;
     this.bank = target?.verb === 'fill' ? target.tile : -1;
     this.outline();
+    if (this.mode === 'playing') this.loudness.update(dt);
     const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     // Nor behind the title until the game is ready, which it is sooner that way. And no page waits while everything for a picture is made in one go.
     const due = (this.mode !== 'paused' && this.engine.ready) || this.engine.stale;
-    if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
+    if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.marked(target));
     this.sayTrouble();
     // Before the marks, which make room for it in the same frame. The name of another map already stands in the dark before it.
     if (this.mode === 'playing' && this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
     if (this.mode === 'playing' && !between) {
       this.showFoe(dt);
       this.showTag(target);
+      if (this.controls.hush(this.loudness.on)) this.hud.marks.stale = true;
       // Last, because the marks make room for all of the above.
       this.hud.update(this.sim, target, dt);
       this.warn(dt);
@@ -923,11 +932,20 @@ class Game {
     this.play();
   }
 
-  /** Hands the engine what is about to be placed or taken down. */
+  /** What gets a line around it: what the button acts on, but nothing beside a piece that is about to go. One that is being moved keeps the line until it has left. */
+  private marked(target: Target | null): Target | null {
+    const { on, tool, lifted } = this.placing;
+    if (!on || target?.verb === 'attack' || (tool !== 'clear' && tool !== 'move')) return target;
+    const piece = lifted === null ? null : pieceById(this.sim, lifted);
+    return piece && this.placing.spot?.problem !== 'same' ? { verb: 'store', ...middleOf(piece), piece } : null;
+  }
+
+  /** Hands the engine what is about to be placed, moved or taken down. */
   private outline(): void {
-    const { spot, piece } = this.placing;
-    if (spot) this.engine.outline = spot.fresh ? null : { look: { ...spot, ok: !spot.problem } };
-    else this.engine.outline = piece && { look: { ...piece, ok: false }, id: piece.id };
+    const { spot, piece, lifted } = this.placing;
+    // One that has not left its place yet is as good as marked there.
+    if (spot) this.engine.outline = spot.fresh ? null : { look: { ...spot, ok: !spot.problem || spot.problem === 'same' }, ...(lifted !== null && (spot.problem === 'same' ? { id: lifted } : { like: lifted })) };
+    else this.engine.outline = piece && { look: { ...piece, ok: this.placing.tool === 'move' && !this.placing.fixed }, id: piece.id };
   }
 
   /** The buttons for placing, and a few words next to the outline or to what is being built. */
@@ -1119,6 +1137,10 @@ class Game {
           break;
         case 'placed':
           at('rustle', e.x, e.y, 0.6);
+          vibrate('placed');
+          break;
+        case 'relocated':
+          at('thud', e.x, e.y, 0.5);
           vibrate('placed');
           break;
         case 'openBox':
