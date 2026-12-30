@@ -47,6 +47,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   It goes on with the next survivor. After starting over, the pause page says that the copy is still of the old game.
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
   game is as before, and the copy is renewed on a pause once there is one again.
+  A phone that goes off at any moment still knows its own copies afterwards (#145). Where a copy is not known, "Back up now" names the survivor and the day of both games before anything is replaced.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
   to the light. The second defeat is final for this survivor.
   Noah was caught there at once and had not understood that he should creep (#132). The page now says first what to do. Near a Hollow, in every cave, a ring on the ground shows how far the player is heard, the stick shows up to where it is quiet, and the first time that one hears the player a line says what to do.
