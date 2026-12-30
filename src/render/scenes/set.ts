@@ -2,6 +2,7 @@ import { InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Group, type Mat
 import { SETS, type Scatter, type SceneSet, type SetId } from '../../data/scenes.ts';
 import { createArea, G, SEA, type Area } from '../../sim/world/area.ts';
 import { hash2, noise2 } from '../../sim/world/noise.ts';
+import { getArea } from '../../sim/world/world.ts';
 import { propGeometry, SHADOWLESS, VARIANTS } from '../models/props.ts';
 import { CHUNK, meshChunk, WATER_Y } from '../terrain.ts';
 import { castPart } from '../voxel.ts';
@@ -29,9 +30,26 @@ export class SetView {
 
   private land(): Area {
     if (this.area) return this.area;
-    const { size: [w, h], bottom, hills } = this.def;
+    const { size: [w, h], bottom, hills, cave } = this.def;
     // The name only has to be one that there is.
     const a = createArea('test', w, h);
+    if (cave) {
+      const real = getArea(cave.id);
+      const rooms = new Uint16Array(w * h);
+      for (let z = 0; z < h; z++) {
+        const [from, at] = [(z + cave.from[1]) * real.w + cave.from[0], z * w];
+        a.height.set(real.height.subarray(from, from + w), at);
+        a.ground.set(real.ground.subarray(from, from + w), at);
+        rooms.set(real.cave!.rooms.subarray(from, from + w), at);
+      }
+      for (const [x0, z0, x1, z1] of cave.without) {
+        for (let z = z0; z < z1; z++) {
+          a.height.fill(SEA, z * w + x0, z * w + x1);
+          a.ground.fill(G.wall, z * w + x0, z * w + x1);
+        }
+      }
+      return (this.area = { ...a, cave: { ...real.cave!, rooms } });
+    }
     a.height.fill(bottom);
     for (let z = 0; z < h; z++) {
       for (let x = 0; x < w; x++) {

@@ -585,6 +585,20 @@ describe('moving', () => {
     expect(hashState(sim.state)).toBe(hashState(idle.state));
   });
 
+  it('says of a piece of a ruin that it has to be repaired first, and goes for one of the player’s own beside it', () => {
+    const { play, s, placing, sim } = base();
+    s.ruin = 1;
+    sim.base.refresh();
+    play.take('move');
+    expect([placing.piece?.id, placing.fixed, says(play)]).toEqual([s.id, 'ruin', 'Repair it first']);
+    expect(moveLabel(s, placing.fixed)).toBe('The ruined storage box cannot be moved now. Repair it first');
+    play.tap();
+    expect([placing.lifted, placing.refused]).toEqual([null, true]);
+    const own = raise(sim, 'storage', X, Y - 1);
+    play.tick();
+    expect([placing.piece?.id, placing.fixed]).toEqual([own.id, null]);
+  });
+
   it('says of the rest that it cannot be moved, but offers a box that stands beside a wall', () => {
     for (const kind of STAYS) {
       const { play, s, placing } = base(kind);

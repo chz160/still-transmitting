@@ -1,15 +1,16 @@
 import type { G } from '../sim/world/area.ts';
+import { CAPTURE_SETS, CAPTURE_STANCES, TAKEN } from './captureScene.ts';
 import type { SoundName } from './cues.ts';
 import type { KeptType } from './enemies.ts';
-import { TIME } from './light.ts';
+import { TIME, type LightKind } from './light.ts';
 import type { NodeKind } from './nodes.ts';
-import type { PlaceId } from './places.ts';
+import type { CaveId, PlaceId } from './places.ts';
 import { GATHERING } from './raidScene.ts';
 import type { Bed } from './sounds.ts';
 import { FIRST_LOOK, type Look } from './survivors.ts';
 
 /**
- * Short scenes that are told by pictures: the opening, and waking up on the shore. A scene is all in here: what stands there, who does what, where the camera looks, what is heard and what is said. The
+ * Short scenes that are told by pictures: the opening, waking up on the shore, and being taken alive (captureScene.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
  * player for them (`render/scenes`, `ui/scene.ts`) knows no scene by name, so another one needs only data. "Scenes" in docs/ARCHITECTURE.md says how to add one.
  *
  * GAME_DESIGN section 1 holds the secrets of the game. Nothing of them may be in the opening, not even as a hint: `tests/unit/scenes.test.ts` looks for the words.
@@ -28,7 +29,7 @@ export type Flat = readonly [x: number, z: number];
 /** The models that are made for scenes alone (`render/scenes/models.ts`). */
 export type SceneModel = 'launch' | 'boat' | 'bow' | 'stern' | 'wave' | 'tent' | 'tentDown' | 'table' | 'cases' | 'case' | 'flotsam' | 'lantern';
 /** Those, and whatever the game has already. */
-export type ModelRef = SceneModel | `place:${PlaceId}` | `node:${NodeKind}`;
+export type ModelRef = SceneModel | `place:${PlaceId}` | `node:${NodeKind}` | `light:${LightKind}`;
 
 /** Those who came to the island first. They look like nobody that the player meets later, or the opening would give something away. */
 export type CrewId = 'vale' | 'surveyor' | 'boatman';
@@ -70,6 +71,7 @@ export const STANCES = {
   lies: { up: 0.17, lean: [1.47, 0, 0], body: [0, 0, 0.06], head: [-0.3, 0.75, 0], armL: [-2.75, 0, -0.5], armR: [-2.2, 0, 0.75], legL: [0.02, 0, -0.12], legR: [0.05, 0, 0.16] },
   lifts: { up: 0.3, lean: [1.18, 0, 0], body: [-0.3, 0, 0], head: [-0.55, 0, 0], armL: [-1.05, 0, -0.2], armR: [-1.05, 0, 0.2], legL: [0.12, 0, -0.08], legR: [0.12, 0, 0.1] },
   kneels: { up: 0.4, lean: [0, 0, 0], body: [0.5, 0, 0], head: [0.15, 0, 0], armL: [-0.75, 0, -0.1], armR: [-0.55, 0, 0.1], legL: [-1.35, 0, 0], legR: [1.05, 0, 0] },
+  ...CAPTURE_STANCES,
   swims: { afloat: true, up: -0.12, lean: [1.1, 0, 0], head: [-0.8, 0, 0], armL: [-2.6, 0, -0.5], armR: [-2.6, 0, 0.5] },
 } as const satisfies Record<string, Stance>;
 export type StanceId = keyof typeof STANCES;
@@ -90,7 +92,11 @@ export interface Person extends While {
   up?: Track<number>;
   /** Which way they look, in radians from south, against the clock as seen from above. Without it they look where they last went. */
   face?: Track<number>;
+  /** They look that way also while they move: whoever pulls, is pulled or is thrown does not go where they look. */
+  faces?: true;
   pose?: Track<StanceId>;
+  /** With closed eyes. */
+  asleep?: true;
   /** In both hands. */
   carries?: SceneModel;
 }
@@ -208,6 +214,8 @@ export interface SceneSet {
   bottom: number;
   /** Hills, the later ones over the earlier: their middle, how far they reach, how high they are, over which part of that they rise, and what they are made of below the first two steps and above. */
   hills: readonly { at: Flat; reach: Flat; high: number; edge: number; shore: Ground; top: Ground; rough?: number }[];
+  /** In place of hills a piece of a cave of the game, as large as `size`, whose north-western corner is the tile `from` of its map. The light is that of the cave. */
+  cave?: { id: CaveId; from: Flat; /** What is taken away down to the floor, so that one can look in, and is bare rock there: from west and north to east and south. */ without: readonly (readonly [x0: number, z0: number, x1: number, z1: number])[] };
   /** What is scattered over them, on dry ground. */
   woods?: readonly Scatter[];
   /** What comes up over the years (`Shot.growth`). */
@@ -293,6 +301,7 @@ export const SETS = {
       { kind: 'bush', n: 14, at: [32, 33], reach: [14, 12], size: [0.6, 1], clear: [[32, 32, 5.5]] },
     ],
   },
+  ...CAPTURE_SETS,
 } as const satisfies Record<string, SceneSet>;
 export type SetId = keyof typeof SETS;
 
@@ -404,8 +413,9 @@ const sails = (id: string, who: Look, from: Flat, to: Flat, seconds: number): { 
   people: [{ id: `${id} sailor`, who, on: id, path: [0, -0.75], up: 0.32, face: 0, pose: 'steers' }],
   lamps: [{ id: `${id} lamp`, on: id, at: [0, 1.75, 0.55], color: LAMP, size: 1.5, power: 1 }],
 });
+/** All of them stay above the words, which take the lowest quarter of the smallest screen. */
 const FLEET = [
-  sails('first boat', FIRST_LOOK, [30, 50], [37.5, 38], 8), sails('second boat', SECOND, [37, 53], [43, 40.5], 8), sails('third boat', THIRD, [23, 53], [31.5, 42], 8), sails('fourth boat', FOURTH, [44, 56], [48.5, 44], 8),
+  sails('first boat', FIRST_LOOK, [30, 50], [37.5, 38], 8), sails('second boat', SECOND, [34.6, 45.8], [41.2, 34.9], 8), sails('third boat', THIRD, [23, 53], [31.5, 42], 8), sails('fourth boat', FOURTH, [40, 47], [44.8, 36.5], 8),
 ];
 
 const FLOTILLA_SAILS: Shot = {
@@ -488,7 +498,7 @@ export const WAKING: Scene = {
   }],
 };
 
-export const SCENES: readonly Scene[] = [OPENING, WAKING, GATHERING];
+export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING];
 
 /** How the player for scenes behaves. */
 export const SCENE_RULES = {

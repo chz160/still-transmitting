@@ -75,7 +75,8 @@ export class Menu implements Shell {
   readonly fresh = new Set<ItemId>();
   sim!: Sim;
   private craft = new CraftTab(this);
-  readonly tabs: Tab[] = [new ItemsTab(this), this.craft, new BuildTab(this), new MapTab(this)];
+  private map = new MapTab(this);
+  readonly tabs: Tab[] = [new ItemsTab(this), this.craft, new BuildTab(this), this.map];
   private tab = this.tabs[0]!;
   /** Where the player left it, while it is only open for cooking. */
   private left: Tab | null = null;
@@ -98,8 +99,8 @@ export class Menu implements Shell {
     });
   }
 
-  /** Call once `root` is in the page. It comes back on the side where it was left. With something to cook it shows that, and the next time the side from before. */
-  open(sim: Sim, cook?: { recipe: RecipeId; fire: number }): void {
+  /** Call once `root` is in the page. It comes back on the side where it was left. With something to cook, or somebody to look for on the map by their number, it shows that, and the next time the side from before. */
+  open(sim: Sim, cook?: { recipe: RecipeId; fire: number }, rest?: number): void {
     this.sim = sim;
     this.asleep = cook ? Infinity : 0;
     // The next frame comes once this one has been drawn. On a slow phone that takes a while, and whoever presses again until then still means the button that was there.
@@ -109,7 +110,11 @@ export class Menu implements Shell {
       this.left = this.tab;
       this.craft.choose(cook.recipe, cook.fire);
     }
-    this.show(cook ? this.craft : this.tab);
+    if (rest !== undefined) {
+      this.left = this.tab;
+      this.map.choose(rest);
+    }
+    this.show(cook ? this.craft : rest !== undefined ? this.map : this.tab);
   }
 
   private turnTo(tab: Tab): void {

@@ -12,6 +12,7 @@ import { PLAYER } from '../data/tuning.ts';
 import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
 import { Sim } from './sim.ts';
+import { makeUp } from './systems/ruins.ts';
 import { mapWidth } from './systems/places.ts';
 import { tilesUnder } from './systems/structures.ts';
 import { idleInput, type AreaId, type GameState } from './types.ts';
@@ -19,7 +20,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -102,6 +103,30 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
     const heap = p.captured && s.packs.find((k: OldState) => k.area === 'tidewell');
     p.lost = heap ? { pack: heap.id, carried: heap.pack.map((o: OldState) => ({ ...o })) } : null;
   },
+  // #30. Ruins and journals. The camps of those who have died so far still stand as they were. Here it is only worked out whose pieces they are: `openSave` makes the ruins (`makeUp`).
+  12: (s) => {
+    const p = s.player;
+    for (const { deeds } of [p, ...s.fallen]) Object.assign(deeds, { out: false, first: { built: null, beaten: null }, raids: 0, raided: false, mended: 0, ruins: [] });
+    p.deeds.out = p.deeds.taken !== null && !p.held;
+    p.deeds.raided = Boolean(s.attention.raid?.group) && !s.attention.raid.over;
+    const wide: Record<string, number> = { shelter: 2 };
+    const middle = (o: OldState) => [o.x + (wide[o.kind] ?? 1) / 2, o.y + (wide[o.kind] ?? 1) / 2] as const;
+    // Things are numbered as they come. So whatever has a lower number than the bag of somebody was there before they died, and a camp is that of the first of whom that is true.
+    const mine = (o: OldState) => o.done && !s.fallen.some((f: OldState) => f.bags.some((b: OldState) => b.pack > o.id));
+    for (const f of s.fallen) {
+      f.deeds.out = f.deeds.taken !== null && f.area !== 'tidewell';
+      Object.assign(f, { shore: null, region: null, left: null, dwellers: [], journal: { area: f.area, x: f.x, y: f.y, read: false } });
+      const { home } = f;
+      f.home = null;
+      const inCamp = (o: OldState) => home && o.area === home.area && Math.hypot(middle(o)[0] - home.x, middle(o)[1] - home.y) < home.r + 4;
+      // Somebody who fell with nothing on them has no bag to tell by. Their camp is known, and whether anybody has done anything since.
+      const untold = !f.bags.length && f.nth === p.nth - 1 && !p.deeds.built && !p.deeds.nights;
+      const before = s.structures.filter((o: OldState) => o.ruin === undefined && (untold ? inCamp(o) : f.bags.some((b: OldState) => b.pack > o.id)));
+      // The one who is alive has built there as well, or has slept there and nowhere else: it is their camp by now, and stays as it is.
+      const lived = (!untold && s.structures.some((o: OldState) => mine(o) && inCamp(o))) || (!untold && p.deeds.nights > 0 && !s.structures.some((o: OldState) => mine(o) && o.kind === 'shelter') && before.some((o: OldState) => o.kind === 'shelter' && inCamp(o)));
+      for (const o of before) if (!lived || !inCamp(o)) o.ruin = f.nth;
+    }
+  },
 };
 
 /** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
@@ -145,7 +170,7 @@ export const sumOf = ({ n, by, v, build, land, text }: Omit<Saved, 'sum'>) => ch
 
 /** Every area that something in the state is in. It may be a state from before there were animals, packs that lie about, caves to go into, decoys, or others who came before. */
 function areasOf(s: Omit<GameState, 'animals' | 'packs' | 'caves' | 'decoys' | 'fallen'> & Partial<GameState>): AreaId[] {
-  const things = [s.player, ...(s.fallen ?? []), ...s.structures, ...s.drops, ...(s.animals ?? []), ...(s.packs ?? []), ...(s.decoys ?? []), ...(s.kept ?? [])];
+  const things = [s.player, ...(s.fallen ?? []).flatMap((o) => [o, o.journal ?? []].flat()), ...s.structures, ...s.drops, ...(s.animals ?? []), ...(s.packs ?? []), ...(s.decoys ?? []), ...(s.kept ?? [])];
   return [...new Set<AreaId>([...things.map((o) => o.area), ...(Object.keys({ ...s.nodes, ...s.caves }) as AreaId[])])].sort();
 }
 
@@ -175,6 +200,9 @@ export function isSaved(o: unknown): o is Saved {
   return typeof s === 'object' && s !== null && Number.isInteger(s.n) && s.n! >= 0 && s.n! < MOST && Number.isInteger(s.v) && typeof s.by === 'string' && typeof s.text === 'string';
 }
 
+/** The version from which on the camp of somebody who has died is made a ruin at once. */
+const RUINS_SINCE = 13;
+
 /** Reads a stored copy, brings it up to this version and makes sure that the game can go on from it. */
 export function openSave(saved: unknown, build: string): Opened {
   if (!isSaved(saved) || saved.sum !== sumOf(saved)) return { problem: 'damaged' };
@@ -184,6 +212,7 @@ export function openSave(saved: unknown, build: string): Opened {
     migrate(state);
     if (!isKnown(state)) throw new Error('something in it is not in this version');
     for (const id of areasOf(state)) if (saved.land[id] !== printOf(id)) fitToMap(state, id);
+    if (saved.v < RUINS_SINCE) makeUp(new Sim(state));
     // Better to find out now than to fall over at every start.
     new Sim(cloneState(state)).step(idleInput());
     return { state };
@@ -208,8 +237,8 @@ function isKnown(s: GameState): boolean {
   const items = [...p.pack, ...s.drops, ...[...s.packs.map((o) => o.pack), ...[p.lost ?? [], ...s.fallen.map((o) => o.bags)].flat().map((o) => o.carried)].flat(), ...s.structures.flatMap((o) => [o.box ?? [], o.taken ?? []].flat()), ...s.kept.flatMap((o) => o.loot ?? [])];
   return (
     items.every((o) => Object.hasOwn(ITEMS, o.item)) &&
-    s.structures.every((o) => Object.hasOwn(STRUCTURES, o.kind)) &&
-    [...s.kept.map((o) => o.type), ...(s.attention.raid?.left ?? [])].every((type) => Object.hasOwn(KEPT, type)) &&
+    [...s.structures.map((o) => o.kind), ...s.fallen.flatMap((o) => o.home?.kinds ?? []), ...[p, ...s.fallen].flatMap((o) => o.deeds.first.built?.kind ?? [])].every((kind) => Object.hasOwn(STRUCTURES, kind)) &&
+    [...s.kept.map((o) => o.type), ...s.fallen.flatMap((o) => o.dwellers), ...(s.attention.raid?.left ?? [])].every((type) => Object.hasOwn(KEPT, type)) &&
     s.traces.every((o) => Object.hasOwn(TRACES, o.kind)) &&
     Object.hasOwn(STAGES, s.attention.stage) &&
     [s.weather.now, s.weather.next ?? 'clear'].every((o) => WEATHERS.includes(o)) &&
@@ -270,7 +299,7 @@ function fitToMap(s: GameState, id: AreaId): void {
   // What was lost must be where one can get at it. The way in is.
   for (const k of s.packs) if (k.area === id && !free(k.x, k.y, PLAYER.radius)) Object.assign(k, a.spawn);
   // The remains lie where the pack does.
-  for (const o of s.fallen) if (o.area === id && !free(o.x, o.y, PLAYER.radius)) Object.assign(o, a.spawn);
+  for (const o of s.fallen.flatMap((f) => [f, f.journal])) if (o.area === id && !free(o.x, o.y, PLAYER.radius)) Object.assign(o, a.spawn);
   for (const d of s.drops) {
     const n = sim.nodeOn(a, Math.floor(d.y) * a.w + Math.floor(d.x));
     const buried = n !== null && Math.hypot(n.x - d.x, n.y - d.y) < NODES[n.kind].radius;

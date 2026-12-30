@@ -1,6 +1,7 @@
 import { Group, Scene, Vector3, type Camera, type Material } from 'three';
 import { TIME } from '../../data/light.ts';
-import { SETS, type Burst, type Scene as Tale, type SetId, type Shot } from '../../data/scenes.ts';
+import type { CaveId } from '../../data/places.ts';
+import { SETS, type Burst, type Scene as Tale, type SceneSet, type SetId, type Shot } from '../../data/scenes.ts';
 import type { Look } from '../../data/survivors.ts';
 import type { Burst as Bits, Particles } from '../effects.ts';
 import { flashes } from '../flashes.ts';
@@ -57,23 +58,27 @@ export class Stage {
     return s;
   }
 
-  /** All models of a scene, one short piece of work at a time. `player` is made by whoever has them. */
+  /** What a scene needs is not the same for everybody if the survivor is in it. */
+  keyOf({ id, shots }: Tale, player: Look): string {
+    return shots.some((o) => o.people?.some((p) => p.who === 'player')) ? `${id} ${JSON.stringify(player)}` : id;
+  }
+
+  /** All models of a scene, one short piece of work at a time. */
   pieces(tale: Tale, player: Look): (() => void)[] {
-    if (this.has(tale)) return [];
     const { shots } = tale;
     const sets = [...new Set(shots.map((o) => o.set))].filter((id): id is SetId => id in SETS);
     const models = [...new Set(shots.flatMap((o) => [...(o.things ?? []).map((t) => t.model), ...(o.people ?? []).flatMap((p) => p.carries ?? []), ...(o.swell ? ['wave' as const] : [])]))];
     return [
       ...sets.flatMap((id) => this.setOf(id).pieces()),
       ...models.map((id) => () => void modelGeometry(id)),
-      ...shots.flatMap((o) => o.people ?? []).map(({ who }) => () => void whoGeometry(who === 'player' ? player : who)),
-      () => void this.made.add(tale.id),
+      ...shots.flatMap((o) => o.people ?? []).map(({ who, asleep }) => () => void whoGeometry(who === 'player' ? player : who, asleep)),
+      () => void this.made.add(this.keyOf(tale, player)),
     ];
   }
 
   /** Whether all of a scene is made, so that it can be played without a stutter. */
-  has(tale: Tale): boolean {
-    return this.made.has(tale.id);
+  has(tale: Tale, player: Look): boolean {
+    return this.made.has(this.keyOf(tale, player));
   }
 
   /** Sets a shot up if it is not there yet, and puts everything in it where it is at `t`. `on` is the map of the game, for a shot that is played there. */
@@ -127,6 +132,11 @@ export class Stage {
   sky({ time = TIME.start, still, bright = 1, clouds = 0, rain = 0 }: Shot, t: number): { time: number; bright: number; clouds: number; rain: number } {
     const hour = still !== undefined && flashes.steady ? still : numberAt(time, t);
     return { time: hour % TIME.day, bright: numberAt(bright, t), clouds: numberAt(clouds, t), rain: numberAt(rain, t) };
+  }
+
+  /** The cave that a shot is in, which has a light of its own at every hour. */
+  caveOf({ set }: Shot): CaveId | undefined {
+    return set === 'world' ? undefined : (SETS[set] as SceneSet).cave?.id;
   }
 
   /** Where the camera looks, in the world. */

@@ -57,6 +57,24 @@ it('exactly what one person could carry can be moved, and it takes a line in the
   }
 });
 
+it('nothing of a ruin can be moved before it is whole, and a ruin is no base to move anything within', () => {
+  for (const kind of MOVABLE) {
+    const sim = camp();
+    const s: Structure = raise(sim, kind, X, Y);
+    Object.assign(s, { ruin: 1, hp: 10 });
+    sim.base.refresh();
+    expect([canLift(sim, s), canMove(sim, s, X, Y - 2, 0)], kind).toEqual(['ruin', 'ruin']);
+    move(sim, s, X, Y - 2);
+    expect(s, kind).toMatchObject({ x: X, y: Y, ruin: 1 });
+    // The player's own, beside nothing but what somebody else has left.
+    delete s.ruin;
+    expect(canLift(sim, s), kind).toBeNull();
+    for (const o of sim.state.structures) if (o !== s) o.ruin = 1;
+    sim.base.refresh();
+    expect(canLift(sim, s), kind).toBe('noBase');
+  }
+});
+
 describe('a piece that is moved', () => {
   it('stays the very same: damage, what is in it, what is still to come, and no material changes hands', () => {
     const more: Partial<Record<StructureKind, Partial<Structure>>> = {

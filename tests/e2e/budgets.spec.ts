@@ -112,6 +112,13 @@ async function worstScene(page: Page, step = 2, region = -1) {
         ...(kind === 'collector' && { water: 5, since: 0 }),
       };
     });
+    // Right beside it what is left of the camp of somebody else, overgrown: half of what they had, of every kind, a box that is empty among it.
+    sim.state.structures.push(...Array.from({ length: 25 }, (_, i) => {
+      const kind = kinds[i % 4 === 0 ? 2 + (i % 3) % 2 : i % kinds.length]!;
+      return {
+        id: 3000 + i, kind, area: area.id, x: Math.floor(p.x) - 6 + (i % 9), y: Math.floor(p.y) + 3 + Math.floor(i / 9), rot: 0 as const, put: { wood: 1 }, done: true, hp: 1, solid: true, ruin: 1, ...(kind === 'storage' && { box: [] }),
+      };
+    }));
     sim.base.refresh();
     // One behind a trunk or a wall would not be drawn: each goes on around the player, slowly closer, until it can be seen. Nobody looks at these
     // frames, and painting one can take a second on a busy machine.
@@ -138,7 +145,11 @@ async function worstScene(page: Page, step = 2, region = -1) {
     (engine as unknown as { become(look: object): void }).become(who);
     p.pack = (['machete', 'hideCoat', 'paddedVest', 'satchel', 'waterskin', 'lantern', 'filterMask'] as const).map((item) => ({ item, n: 1 }));
     sim.state.decoys = [0, 1, 2, 3, 4].map((i) => ({ id: 1200 + i, area: area.id, x: p.x + Math.cos(i * 1.3) * 2, y: p.y + Math.sin(i * 1.3) * 2, from: { x: p.x, y: p.y }, air: 0, left: 10.6, blows: 3, told: false }));
-    // The bags of all who are remembered, as if every one of them had died at this camp.
+    // All who are remembered, as if every one of them had died at this camp: their remains, their journals, the markers of the oldest, and their bags.
+    sim.state.fallen = Array.from({ length: bags }, (_, i) => {
+      const at = (r: number, a: number) => ({ area: area.id, x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r });
+      return { nth: i + 1, name: `N ${i}`, look: p.look, ashore: p.ashore, until: 9, cause: 'kept' as const, ...at(2.4 + (i % 3) * 0.7, i * 0.52), bags: [], shore: null, region: null, home: null, left: i < bags - 5 ? 'grave' as const : 'ruin' as const, dwellers: [], journal: { ...at(3.4 + (i % 2), i * 0.52 + 0.3), read: false }, deeds: p.deeds };
+    });
     sim.state.packs = Array.from({ length: bags }, (_, i) => ({ id: 1300 + i, area: area.id, x: p.x + Math.cos(i * 0.55) * (1.5 + (i % 3) * 0.8), y: p.y + Math.sin(i * 0.55) * (1.5 + (i % 3) * 0.8), pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }));
     // Felled in the picture but still standing in the state, so that this frame has the trees twice.
     const near = area.nodes.filter((n) => isTree(n.kind)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);

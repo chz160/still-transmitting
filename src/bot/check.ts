@@ -1,12 +1,23 @@
 import { ANIMALS } from '../data/animals.ts';
 import { KEPT } from '../data/enemies.ts';
 import { ITEMS } from '../data/items.ts';
+import { RUIN } from '../data/ruins.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { blockedTile, obstacleDepth } from '../sim/move.ts';
 import { packSize } from '../sim/pack.ts';
 import { cloneState, hashState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
+import { REQUIRED, whereabouts } from '../sim/systems/required.ts';
 import type { Body, Input } from '../sim/types.ts';
+
+/** A thing that it takes to finish of which there is not exactly one. Of a game that was played from its start, to which nobody has given anything. */
+export function notOne(sim: Sim): string | null {
+  for (const item of REQUIRED) {
+    const { length } = whereabouts(sim, item);
+    if (length !== 1) return `the ${item} is in ${length} places`;
+  }
+  return null;
+}
 
 /** What must be true of the game at every moment, whoever plays it and however badly. */
 
@@ -39,6 +50,10 @@ export function wrongWith(sim: Sim, thorough = false): string | null {
   const everywhere = [...p.pack, ...drops, ...structures.flatMap((s) => s.box ?? []), ...packs.flatMap((k) => k.pack)];
   const lost = Object.values(caves).flatMap((c) => c.laid).find((item) => ITEMS[item].required && !everywhere.some((s) => s.item === item));
   if (lost) return `the ${lost} is nowhere any more`;
+  const ruins = sim.state.fallen.filter((f) => f.left === 'ruin').map((f) => f.nth);
+  if (ruins.length > RUIN.most) return `${ruins.length} ruins`;
+  const stray = structures.find((s) => s.ruin !== undefined && !ruins.includes(s.ruin));
+  if (stray) return `a ${stray.kind} of a ruin that is not there`;
   const area = sim.area;
   const bodies: [string, Body, number, 'player' | 'kept'][] = [
     ['the player', p, PLAYER.radius, 'player'],

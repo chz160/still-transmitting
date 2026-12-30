@@ -865,8 +865,10 @@ export class Engine {
     this.aimAt(x, y, z, numberAt(shot.camera.turn ?? Math.PI / 4, t));
     stage.play(shot, t, before + dt, camera, this.sim!.state.player.look, null);
     const sky = stage.sky(shot, t);
-    const dark = darkAt(sky.time);
-    environmentAt(sky.time, env);
+    const cave = stage.caveOf(shot);
+    const dark = cave ? 1 : darkAt(sky.time);
+    if (cave) underGround(cave, env);
+    else environmentAt(sky.time, env);
     env.ambient *= sky.bright;
     env.sunPower *= sky.bright;
     this.weather.show(env, dark, sky.clouds, 0, sky.rain);
@@ -894,6 +896,8 @@ export class Engine {
   /** The picture belongs to the game again. `stays` is what the scene leaves lying on the map. */
   endScene(stays: readonly string[] = []): void {
     this.stage.end(stays);
+    // Nobody waits any more for what has not been made of it by now, and one of the Kept may come at any moment.
+    for (const todo of this.rehearsed.values()) this.models.later(todo);
     this.lend(this.scene);
     this.zoom(1);
     this.bump.x = this.bump.y = 0;
@@ -901,25 +905,30 @@ export class Engine {
     this.stale = true;
   }
 
-  /** Makes the models of a scene ahead of time, before those of anything that is not needed yet. */
-  rehearse(tale: Tale): void {
-    if (this.rehearsed.has(tale.id)) return;
-    this.rehearsed.add(tale.id);
-    this.models.soon(this.stage.pieces(tale, this.sim!.state.player.look));
+  /** Makes the models of a scene ahead of time for the survivor that there is now: before those of anything that is not needed yet, or, if the scene may never come, after all others. */
+  rehearse(tale: Tale, when: 'soon' | 'later' = 'soon'): void {
+    const { look } = this.sim!.state.player;
+    const key = this.stage.keyOf(tale, look);
+    let todo = this.rehearsed.get(key);
+    if (!todo) this.rehearsed.set(key, (todo = this.stage.pieces(tale, look)));
+    else if (when === 'later' || this.stage.has(tale, look)) return;
+    this.models[when](todo);
   }
-  private rehearsed = new Set<string>();
+  /** What is made for each scene. Some of it may still be in the queue. */
+  private rehearsed = new Map<string, (() => void)[]>();
 
   /** Whether a scene can be played at once, without any dark in which something is made. */
   has(tale: Tale): boolean {
-    return this.ready && this.stage.has(tale);
+    return this.ready && this.stage.has(tale, this.sim!.state.player.look);
   }
 
   /** Whether a scene can be played without a stutter. If not, gets on with it for about so many ms, while the screen is still dark. */
   rehearsal(tale: Tale, ms: number): boolean {
     this.rehearse(tale);
+    const { look } = this.sim!.state.player;
     const end = performance.now() + ms;
-    while (!this.stage.has(tale) && performance.now() < end) this.models.step();
-    return this.stage.has(tale);
+    while (!this.stage.has(tale, look) && performance.now() < end) this.models.step();
+    return this.stage.has(tale, look);
   }
 
   /** How far to the side something in the scene is on the screen, from -1 to 1. Null if it is not there to be seen. */
@@ -1156,7 +1165,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = t.verb === 'recover' ? this.fittings.modelOf(t.lost.id) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter') around = t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 

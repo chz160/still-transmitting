@@ -29,7 +29,8 @@ export function stepIslandVisits(sim: Sim): void {
   const { attention, groups, player: p, quiet, tick, visits } = sim.state;
   if (p.area !== 'island' || !visits) return;
   if (tick % TICK_RATE === 0) sim.state.kept = sim.state.kept.filter((k) => !isLost(sim, k));
-  const about = sim.state.kept.filter((k) => k.area === p.area && k.mode !== 'down').length;
+  // Those who sit in a ruin do not count, or somebody who lives near one would have no other visitors.
+  const about = sim.state.kept.filter((k) => k.area === p.area && k.mode !== 'down' && !(k.ruin !== undefined && k.mode === 'guard')).length;
   const { group, lull } = REGIONS[regionAt(sim.area, p.x, p.y)].kept;
   const come = ({ who, errand }: Party) => {
     const all = arriveTogether(sim, who);

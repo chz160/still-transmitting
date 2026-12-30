@@ -3,6 +3,8 @@ import { BARRIERS, MAP_CELL, PLACES, type PlaceId } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import { screenToWorld, worldToScreen } from '../render/direction.ts';
 import { GROUND, WATER } from '../render/palette.ts';
+import { restsOf, whereIs, type Rest } from '../sim/journal.ts';
+import type { Fallen } from '../sim/types.ts';
 import { isSeen, mapWidth } from '../sim/systems/places.ts';
 import { shutBy } from '../sim/systems/ways.ts';
 import { G, heightAt, regionAt, SEA, type Area } from '../sim/world/area.ts';
@@ -16,6 +18,8 @@ const RIM = 26;
 const LEAST = 36;
 /** A region gets its name on the map once so many of its squares are known. With one or two, the name would be larger than the place. */
 const NAMED_FROM = 6;
+/** Between the middles of two marks, in CSS px. */
+const APART = 20;
 /** How far out at sea a name may stand, and how finely the land nearest to it is looked for, in CSS px. */
 const AT_SEA = 60;
 const FINE = 1;
@@ -32,7 +36,7 @@ export class MapTab implements Tab {
   readonly list = make('<div class="map"></div>');
   readonly panel = make('<div class="about"></div>');
   private canvas = document.createElement('canvas');
-  private chosen: PlaceId | null = null;
+  private chosen: string | null = null;
   /** What the canvas shows. */
   private painted = '';
   /** The regions of the land around a point, for those that were asked for on this map. */
@@ -44,6 +48,24 @@ export class MapTab implements Tab {
     this.list.append(this.canvas);
     // The page is laid out anew when the phone's bars come and go.
     new ResizeObserver(() => this.list.isConnected && this.draw()).observe(this.list);
+  }
+
+  /** Opens at the remains of the survivor with this number. */
+  choose(nth: number): void {
+    this.chosen = this.rests[0] && (this.rests.find((o) => o.of.nth === nth) ?? this.rests[0]).id;
+  }
+
+  /** Where those lie whose journals have been read, by what those say. A place under the ground is marked at the way in. */
+  private get rests(): (Rest & { id: string; of: Fallen })[] {
+    const { area, state } = this.shell.sim;
+    if (area.cave) return [];
+    return state.fallen.filter((of) => of.journal.read).flatMap((of) => restsOf(this.shell.sim, of).filter((o) => o.area === area.id).map((o, i) => ({ ...o, of, id: `rest ${of.nth} ${i}` })));
+  }
+
+  /** Everything that can be chosen, one after the other. */
+  private get marks(): { id: string; x: number; y: number }[] {
+    const { found } = this.known;
+    return [...found.flatMap((id) => this.shell.sim.area.places.find((p) => p.id === id) ?? []), ...this.rests];
   }
 
   caption(): string {
@@ -84,6 +106,12 @@ export class MapTab implements Tab {
       if (!isSeen(seen, cell) || (a.height[Math.floor(y) * a.w + Math.floor(x)] ?? 0) < SEA - 1) continue;
       const at = worldToScreen(x, y, yaw);
       [left, right, down, up] = [Math.min(left, at.right), Math.max(right, at.right), Math.min(down, at.up), Math.max(up, at.up)];
+    }
+    if (left <= right) {
+      for (const o of this.rests) {
+        const at = worldToScreen(o.x, o.y, yaw);
+        [left, right, down, up] = [Math.min(left, at.right), Math.max(right, at.right), Math.min(down, at.up), Math.max(up, at.up)];
+      }
     }
     if (left > right) left = right = down = up = 0;
     const mid = screenToWorld((left + right) / 2, (down + up) / 2, yaw);
@@ -126,6 +154,13 @@ export class MapTab implements Tab {
         const { name, cave } = PLACES[place.id];
         marks.push(put(`<button class="pin${cave ? ' cave' : ''}" data-place="${place.id}" aria-label="${name}" aria-pressed="${place.id === this.chosen}"></button>`, this.spot(place.x, place.y)));
         taken.push(this.spot(place.x, place.y));
+      }
+      for (const o of this.rests) {
+        const at = this.spot(o.x, o.y);
+        // Two marks at one place would look like one.
+        while (taken.slice(1).some((t) => Math.hypot(t.x - at.x, t.y - at.y) < APART)) at.x += APART;
+        marks.push(put(`<button class="pin rest" data-place="${o.id}" aria-label="${o.of.name}" aria-pressed="${o.id === this.chosen}"></button>`, at));
+        taken.push(at);
       }
       const { right, up } = worldToScreen(Math.cos(p.facing), Math.sin(p.facing), this.view.yaw);
       const turn = Math.atan2(right, up);
@@ -205,7 +240,7 @@ export class MapTab implements Tab {
     const { seen, found } = this.known;
     const sharp = Math.min(2, window.devicePixelRatio || 1);
     // The ground is a lot of work, and tapping a mark does not change it.
-    const now = [seen, found.length, w, h, sharp, this.view.yaw, a.id].join();
+    const now = [seen, found.length, w, h, sharp, this.view.yaw, this.view.scale, this.view.midX, this.view.midY, a.id].join();
     if (now === this.painted) return;
     this.painted = now;
     this.lies.clear();
@@ -252,33 +287,40 @@ export class MapTab implements Tab {
   private tell(): void {
     const { found, region, seen } = this.known;
     let says: string;
-    if (this.chosen) {
-      const { name, about, region: where } = PLACES[this.chosen];
-      const shut = shutBy(this.shell.sim, this.chosen);
+    const rest = this.rests.find((o) => o.id === this.chosen);
+    if (rest) {
+      const { at, bag, of, remains } = rest;
+      const where = whereIs(at);
+      const lies = remains ? (bag ? 'The remains lie here, with the bag beside them.' : 'The remains lie here. The bag is not there any more.') : 'Another bag that this survivor lost is here.';
+      says = `<h2>${of.name}</h2><p>${where[0]!.toUpperCase()}${where.slice(1)}</p><p>${lies}</p>`;
+    } else if (this.chosen) {
+      const id = this.chosen as PlaceId;
+      const { name, about, region: where } = PLACES[id];
+      const shut = shutBy(this.shell.sim, id);
       says = `<h2>${name}</h2><p>${REGIONS[where].name}</p><p>${about}${shut ? ` ${BARRIERS[shut].shut}` : ''}</p>`;
     } else {
       says = !seen ? '<h2>No map</h2>' : `<h2>${region ? REGIONS[region].name : 'The island'}</h2><p>You are here.</p><p>${found.length ? 'Tap a mark to see what you found there.' : 'Places that you find are marked here.'}</p>`;
     }
     this.panel.innerHTML = `<div class="scroll">${says}</div>`;
-    if (found.length) this.panel.append(make('<div class="acts"><div class="pair"><button class="go quiet" data-step="-1" aria-label="Place before">Back</button><button class="go quiet" data-step="1" aria-label="Next place">Next</button></div></div>'));
+    if (this.marks.length) this.panel.append(make('<div class="acts"><div class="pair"><button class="go quiet" data-step="-1" aria-label="Place before">Back</button><button class="go quiet" data-step="1" aria-label="Next place">Next</button></div></div>'));
   }
 
   press(b: HTMLElement): void {
-    const { found } = this.known;
+    const all = this.marks.map((o) => o.id);
     if (b.dataset.place) {
-      const id = b.dataset.place as PlaceId;
+      const id = b.dataset.place;
       this.chosen = id === this.chosen ? this.beside(id) : id;
     } else if (b.dataset.step) {
-      const at = this.chosen ? found.indexOf(this.chosen) : b.dataset.step === '1' ? -1 : 0;
-      this.chosen = found[(at + Number(b.dataset.step) + found.length) % found.length]!;
+      const at = this.chosen ? all.indexOf(this.chosen) : b.dataset.step === '1' ? -1 : 0;
+      this.chosen = all[(at + Number(b.dataset.step) + all.length) % all.length]!;
     } else return;
     this.shell.sound('tap');
     this.update();
   }
 
   /** On a small phone two marks can lie under one thumb. Another tap goes on to the other one, or puts the page back as it was. */
-  private beside(id: PlaceId): PlaceId | null {
-    const all = this.shell.sim.area.places.filter((p) => this.known.found.includes(p.id));
+  private beside(id: string): string | null {
+    const all = this.marks;
     const from = all.find((p) => p.id === id)!;
     const far = (p: { x: number; y: number }) => Math.hypot(p.x - from.x, p.y - from.y) * this.view.scale;
     return all.filter((p) => p.id !== id && far(p) < 40).sort((p, q) => far(p) - far(q))[0]?.id ?? null;

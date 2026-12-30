@@ -70,10 +70,22 @@ test('the page says who it was, how long they lived and what ended it, and one l
   await frames(page, 60);
   expect((await who(page)).tick).toBe(tick);
 
+  // Enough of them that some fall and some stay, whatever the dice say.
+  const built = await page.evaluate(() => {
+    const { state } = window.__game.sim;
+    const [camp] = state.structures;
+    for (let i = 0; i < 30; i++) state.structures.push({ ...structuredClone(camp!), id: 1000 + i, kind: 'standingTorch', x: camp!.x + 2 + (i % 6), y: camp!.y - Math.floor(i / 6) });
+    return state.structures.map((o) => o.id);
+  });
   await button(page, 'Next survivor').tap();
   await frames(page, 4);
   const second = await who(page);
-  expect(second).toMatchObject({ nth: 2, defeated: false, captured: false, hp: 100, mode: 'playing', fallen: [first.name], pieces: first.pieces, cause: null });
+  expect(second).toMatchObject({ nth: 2, defeated: false, captured: false, hp: 100, mode: 'playing', fallen: [first.name], cause: null });
+  // It is the same world: what stands there is what the first one built, and is the ruin of that one now.
+  const left = await page.evaluate(() => window.__game.sim.state.structures.map(({ id, ruin }) => ({ id, ruin })));
+  expect(left.length).toBeGreaterThan(0);
+  expect(left.length).toBeLessThan(built.length);
+  for (const o of left) expect(built.includes(o.id) && o.ruin === 1).toBe(true);
   expect(second.name).not.toBe(first.name);
   expect(second.look).not.toBe(first.look);
   expect(Math.hypot(second.x - first.x, second.y - first.y)).toBeGreaterThan(40);

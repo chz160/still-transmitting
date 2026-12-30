@@ -1,68 +1,25 @@
 import { readFileSync } from 'node:fs';
-import { expect as strict, test, type Page } from '@playwright/test';
+import { expect as strict, test } from '@playwright/test';
 import { TIME } from '../../src/data/light.ts';
 import { OPENING, WAKING, type Scene } from '../../src/data/scenes.ts';
-import type { PhoneSettings } from '../../src/platform/settings.ts';
+import { FIRST_LOOK, type Look } from '../../src/data/survivors.ts';
+import { outfitFor, personGeometry } from '../../src/render/models/people.ts';
 import { hashState } from '../../src/sim/save.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { stored } from '../helpers/address.ts';
-import { compare, countGl, holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
+import { compare } from '../helpers/page.ts';
+import { at, AWAY, becomes, button, frames, long, mode, open, running, state, until, type SceneWindow } from '../helpers/scenes.ts';
+
+declare const window: SceneWindow;
 
 /** The opening and waking up on the shore, as a player comes to them. Every other test goes past them (`NO_SCENES`). */
-
-interface At {
-  scene: string;
-  shot: string;
-  t: number;
-}
-declare const window: Window & TestWindow & {
-  __game: {
-    begun: boolean; banner: { root: HTMLElement; next: unknown[] }; controls: { enabled: boolean }; sound: { log: string[] };
-    scenes: { at: At | null; halted: boolean; dark: number; levels: Record<string, { gain: number }>; step(s: number): void };
-    offer(s: GameState): void; tell(s: Scene[]): void; onTrouble(t: string): void; onNewVersion(v: string): void; setWeather(w: string): void; look(): Promise<void>;
-  };
-  __settings: PhoneSettings; __scenes: { OPENING: Scene; WAKING: Scene }; __loss: { loseContext(): void; restoreContext(): void };
-};
 
 const expect = strict.configure({ timeout: 20_000 });
 test.use({ storageState: stored({}) });
 test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
-const long = (s: Scene) => s.shots.reduce((n, o) => n + o.seconds, 0);
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const frames = (page: Page, n: number, ms = 50) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
-const at = (page: Page) => page.evaluate(() => window.__game.scenes.at);
-const mode = (page: Page) => page.evaluate(() => window.__game.mode);
-const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
-
-/** The title, with nothing drawn unless asked for. */
-async function open(page: Page, draw = false): Promise<void> {
-  await countGl(page, draw);
-  await holdFrames(page);
-  await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
-  await page.goto('/');
-}
-/** A button that starts something says "Starting…" until everything is ready, which takes some pictures and some time. So it steps on until something is there. */
-const becomes = (page: Page, what: () => Promise<unknown>, wanted: unknown) =>
-  expect.poll(async () => (await frames(page, 1), what())).toEqual(wanted);
-const running = (page: Page) => expect.poll(async () => (await at(page)) !== null || (await frames(page, 1), false)).toBe(true);
-/** Plays the scene on until it is so far. What a stage is made of may take some frames of dark first. */
-async function until(page: Page, shot: string, t: number): Promise<void> {
-  await running(page);
-  const there = await page.evaluate(([shot, t]) => {
-    for (let i = 0; i < 2000; i++) {
-      const { at } = window.__game.scenes;
-      if (!at) return false;
-      if (at.shot === shot && at.t >= t) return true;
-      window.__frames(1, 50);
-    }
-    return false;
-  }, [shot, t] as const);
-  expect(there, `${shot} at ${t} s`).toBe(true);
-}
-
 test('a new game begins with the opening, goes on into waking up, and from there into play, with nothing changed in the game', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();
@@ -179,37 +136,6 @@ test('a tap beside the button does not skip, and shows where the button is', asy
   expect(await mode(page)).toBe('scene');
 });
 
-const hide = (page: Page, hidden: boolean) =>
-  page.evaluate((h) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
-/** Everything that takes the player away in the middle, and brings them back. */
-const AWAY: Record<string, [go: (page: Page) => Promise<unknown>, back: (page: Page) => Promise<unknown>]> = {
-  'a call': [(page) => hide(page, true), (page) => hide(page, false)],
-  'the phone turned upright': [
-    async (page) => {
-      await page.setViewportSize({ width: 412, height: 915 });
-      await expect(page.locator('.turn')).toBeVisible();
-    },
-    async (page) => {
-      await page.setViewportSize({ width: 915, height: 412 });
-      await expect(page.locator('.turn')).toBeHidden();
-    },
-  ],
-  'leaving full screen': [(page) => page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange'))), () => Promise.resolve()],
-  'the picture lost': [
-    async (page) => {
-      await page.evaluate(() => (window.__loss = window.__game.engine.renderer.getContext().getExtension('WEBGL_lose_context')!).loseContext());
-      await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeVisible();
-    },
-    async (page) => {
-      await page.evaluate(() => window.__loss.restoreContext());
-      await pictureBack(page);
-      await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
-    },
-  ],
-};
 for (const [what, [go, back]] of Object.entries(AWAY)) {
   test(`${what} in the middle of a scene loses nothing: it waits at that moment, and a tap goes on with it`, async ({ page }) => {
     await open(page);
@@ -272,6 +198,40 @@ test('another game that is opened, on this phone or from a backup, does not go o
   await becomes(page, () => mode(page), 'playing');
 });
 
+test('a saved game that is found only after a scene has begun takes its place, and can be gone on with', async ({ page }) => {
+  await open(page);
+  await button(page, 'Play').tap();
+  await until(page, 'flotilla', 3);
+  await page.evaluate(() => window.__game.look());
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await expect(page.locator('.scene')).toBeHidden();
+  expect(await page.evaluate(() => window.__game.engine.camera.zoom)).toBe(1);
+  await button(page, 'Continue').tap();
+  await running(page);
+  await button(page, 'Skip').tap();
+  await becomes(page, () => mode(page), 'playing');
+});
+
+test('what is left to be made for the opening waits behind the Kept and the animals once it has been skipped', async ({ page }) => {
+  await open(page);
+  // Not one frame more than it takes, or there would be nothing left.
+  await button(page, 'Play').tap();
+  const where = () => page.evaluate(() => {
+    const e = window.__game.engine as unknown as { models: { todo: object[] }; rehearsed: Map<string, object[]> };
+    const own = new Set([...e.rehearsed.values()].flat());
+    const at = e.models.todo.map((o, i) => (own.has(o) ? i : -1)).filter((i) => i >= 0);
+    return { first: at[0] ?? -1, left: at.length, others: e.models.todo.length - at.length };
+  });
+  const before = await where();
+  expect(before.left).toBeGreaterThan(10);
+  expect(before.others).toBeGreaterThan(10);
+  expect(before.first).toBe(0);
+  await button(page, 'Skip').tap();
+  const after = await where();
+  expect(after.others).toBeGreaterThan(0);
+  expect(after.first).toBe(after.others);
+});
+
 test('a new version waits until the scene is over', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();
@@ -322,11 +282,16 @@ test('the next survivor wakes up as the person that they are, and is told who an
   await until(page, 'shore', 1.5);
   const now = await page.evaluate(() => {
     const { player } = window.__game.sim.state;
-    const { mesh, bones } = (window.__game.engine as unknown as { player: { figure: { mesh: { geometry: object }; bones: { rotation: { x: number } }[] } } }).player.figure;
-    return { nth: player.nth, name: player.name, lies: bones[0]!.rotation.x, own: mesh.geometry !== undefined, defeated: player.defeated };
+    const { mesh, bones } = (window.__game.engine as unknown as { player: { figure: { mesh: { geometry: { attributes: { color: { array: ArrayLike<number> } } } }; bones: { rotation: { x: number } }[] } } }).player.figure;
+    return { nth: player.nth, name: player.name, look: player.look, lies: bones[0]!.rotation.x, defeated: player.defeated, colours: Array.from(mesh.geometry.attributes.color.array) };
   });
   expect(now).toMatchObject({ nth: 2, defeated: false });
   expect(now.lies).toBeGreaterThan(1.3);
+  // In what they wear, and not in what the last one wore.
+  const dressed = (look: Look) => Array.from(personGeometry(outfitFor(look)).attributes.color!.array);
+  expect(now.look.clothes).not.toBe(FIRST_LOOK.clothes);
+  expect(now.colours).toEqual(dressed(now.look));
+  expect(now.colours).not.toEqual(dressed(FIRST_LOOK));
   const was = await state(page);
   await until(page, 'shore', 5.3);
   expect(await state(page)).toBe(was);
@@ -476,5 +441,5 @@ test('the memory that the stages take on the graphics chip is given back', async
   expect(await count()).toEqual(once);
   // The figures, boats and tents, but none of the ground.
   expect(once.geometries - before.geometries).toBeLessThan(70);
-  expect(new Set(OPENING.shots.map((s) => s.set)).size).toBe(4);
+  expect(new Set(OPENING.shots.map((o) => o.set)).size).toBe(4);
 });

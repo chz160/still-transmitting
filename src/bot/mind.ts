@@ -142,7 +142,7 @@ export class Mind {
   }
   /** Whether it has this with it or in a box. */
   owns(item: ItemId): boolean {
-    return this.have(item) > 0 || this.memory.pieces().some((s) => s.box?.some((o) => o.item === item));
+    return this.have(item) > 0 || this.memory.boxes().some((s) => s.box!.some((o) => o.item === item));
   }
   need(item: ItemId): void {
     this.needed.set(item, this.view.tick);
@@ -184,7 +184,7 @@ export class Mind {
 
   /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
   press(t: Target, why: string): Act {
-    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep';
+    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read';
     const { act } = this.view.me;
     // What takes a press of its own happens by itself after that.
     if (own && act?.kind === 'work') return { why };

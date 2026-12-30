@@ -4,7 +4,7 @@ import { vibrate } from '../platform/screen.ts';
 import { count, drinksIn, excessWithout, keepsOut, mostDrinks, packSize } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { repairNeeds } from '../sim/systems/build.ts';
-import { pieceById } from '../sim/systems/structures.ts';
+import { isRuin, pieceById } from '../sim/systems/structures.ts';
 import type { Loot, Stack } from '../sim/types.ts';
 import { amount, sayAmount, setRows } from './bag.ts';
 import { nudge } from './craft.ts';
@@ -91,6 +91,8 @@ export class BoxPage {
       el.querySelector('header span')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
     }
     const s = pieceById(this.sim, this.id);
+    // In one line also on the smallest phone, or everything below would move up as soon as it is mended.
+    this.sides.box.querySelector('h2')!.textContent = s && isRuin(s) ? 'Ruined box' : STRUCTURES.storage.name;
     const needs = s ? repairNeeds(s) : [];
     const { pack } = this.sim.state.player;
     this.mender.hidden = !needs.length;
@@ -160,7 +162,7 @@ export class BoxPage {
   private mend(): void {
     const s = pieceById(this.sim, this.id);
     if (!s) return;
-    const was = s.hp;
+    const [was, ruined] = [s.hp, isRuin(s)];
     const need = repairNeeds(s)[0]!;
     this.game.send([{ type: 'mend', id: this.id }]);
     if (s.hp === was) {
@@ -168,7 +170,7 @@ export class BoxPage {
       return this.refuse(this.mender);
     }
     this.moved.clear();
-    this.tell('box', repairNeeds(s).length ? 'Repaired a little' : 'As good as new', 'said');
+    this.tell('box', repairNeeds(s).length ? 'Repaired a little' : ruined ? 'It is yours now' : 'As good as new', 'said');
     this.update();
   }
 

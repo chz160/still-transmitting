@@ -18,6 +18,10 @@ export class Banner {
   private next: { note: string; name: string; here: (sim: Sim) => boolean }[] = [];
   private t = 0;
   private on = false;
+  /** Where the name stands, or would if it did not have to wait. Null while there is none. */
+  box: DOMRect | null = null;
+  /** Something the player needs right now is in its place, so it waits and its time does not run. */
+  waits = false;
 
   onEvents(events: readonly SimEvent[]): void {
     for (const e of events) {
@@ -47,7 +51,7 @@ export class Banner {
    * and its buttons need the room, and whoever builds knows where they are.
    */
   update(sim: Sim, dt: number, placing = false): boolean {
-    if (placing) {
+    if (placing || (this.on && this.waits)) {
       this.root.hidden = true;
       return false;
     }
@@ -67,6 +71,7 @@ export class Banner {
       this.on = up = true;
     }
     this.root.hidden = !this.on;
+    this.box = this.on ? this.root.getBoundingClientRect() : null;
     if (this.on) this.root.style.opacity = Math.min(1, (this.t + 0.05) / FADE, (STAYS - this.t) / FADE).toFixed(2);
     return up;
   }
@@ -74,6 +79,7 @@ export class Banner {
   clear(): void {
     this.next = [];
     this.on = false;
+    this.box = null;
     this.root.hidden = true;
   }
 }

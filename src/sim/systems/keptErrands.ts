@@ -12,7 +12,7 @@ import { enter, flee, watchAgain, windUp, type Mode } from './keptBrain.ts';
 import { groupOf } from './keptGroup.ts';
 import { canHit, chase, dryCost, fearsLight, fireAt, follow, orbit, reachFrom, setOut, still, wayOut } from './keptMove.ts';
 import { inTheLight, isPrey, wreckRange } from './quarry.ts';
-import { faceOf, gapTo, hurtStructure, middleOf, pieceById } from './structures.ts';
+import { faceOf, gapTo, hurtStructure, isRuin, middleOf, pieceById } from './structures.ts';
 import { prizeIn, rob } from './theft.ts';
 import { flagWay, leaveTrace } from './traces.ts';
 
@@ -106,7 +106,7 @@ function pickPiece(sim: Sim, k: Kept): Structure | null {
   const thief = !kept.some((o) => o.group === k.group && (o.loot || (o !== k && pieceById(sim, o.prey)?.kind === 'storage')));
   const all: { s: Structure; d: number }[] = [];
   for (const s of sim.breakables) {
-    if (!KNOCKS.has(s.kind) || others.has(s.id) || (s.kind === 'storage' && !(thief && prizeIn(s))) || !isPrey(sim, k, s)) continue;
+    if (!KNOCKS.has(s.kind) || isRuin(s) || others.has(s.id) || (s.kind === 'storage' && !(thief && prizeIn(s))) || !isPrey(sim, k, s)) continue;
     const d = gapTo(s, k);
     // Whatever stands open to them comes first, then the gates.
     if (d < PROBE.notices) all.push({ s, d: d - (s.kind === 'storage' ? PROBE.notices : s.kind === 'gate' ? PROBE.gate : 0) });

@@ -344,27 +344,43 @@ export function wholeGeometry(g: BufferGeometry): BufferGeometry {
   return all;
 }
 
-/** One geometry out of many standing models, each turned by quarter turns around its foot and put in its place. They cast no shadow. */
-export function mergeUpright(parts: { geometry: BufferGeometry; x: number; y: number; z: number; quarters: number }[]): BufferGeometry {
+/** A standing model in its place, turned by quarter turns around its foot. */
+export interface Part {
+  geometry: BufferGeometry;
+  x: number;
+  y: number;
+  z: number;
+  quarters: number;
+  /** How far it leans, along x and z for each metre of height. */
+  lean?: readonly [number, number];
+  /** Its shadow comes from here. Otherwise it has none, or something else casts it. */
+  casts?: boolean;
+}
+
+/** One geometry out of many of these. */
+export function mergeUpright(parts: Part[]): BufferGeometry {
   const sum = (of: (g: BufferGeometry) => number) => parts.reduce((n, p) => n + of(p.geometry), 0);
   const verts = sum((g) => g.getAttribute('position').count);
   const pos = new Float32Array(verts * 3);
   const nor = new Int8Array(verts * 3);
   const col = new Uint16Array(verts * 3);
   const glow = new Uint8Array(verts);
-  const idx = new Uint32Array(sum((g) => rangesOf(g).main[1]));
+  const main = sum((g) => rangesOf(g).main[1]);
+  const idx = new Uint32Array(main + parts.reduce((n, p) => n + (p.casts ? rangesOf(p.geometry).shadow[1] : 0), 0));
   let v = 0;
   let i = 0;
-  for (const { geometry: g, x, y, z, quarters } of parts) {
+  let dark = main;
+  for (const { geometry: g, x, y, z, quarters, lean = [0, 0], casts } of parts) {
     const from = g.getAttribute('position').array;
     const facing = g.getAttribute('normal').array;
     const c = [1, 0, -1, 0][quarters & 3]!;
     const s = [0, 1, 0, -1][quarters & 3]!;
     for (let k = 0; k < from.length; k += 3) {
       const to = v * 3 + k;
-      pos[to] = x + from[k]! * c - from[k + 2]! * s;
-      pos[to + 1] = y + from[k + 1]!;
-      pos[to + 2] = z + from[k]! * s + from[k + 2]! * c;
+      const h = from[k + 1]!;
+      pos[to] = x + from[k]! * c - from[k + 2]! * s + lean[0] * h;
+      pos[to + 1] = y + h;
+      pos[to + 2] = z + from[k]! * s + from[k + 2]! * c + lean[1] * h;
       nor[to] = facing[k]! * c - facing[k + 2]! * s;
       nor[to + 1] = facing[k + 1]!;
       nor[to + 2] = facing[k]! * s + facing[k + 2]! * c;
@@ -373,6 +389,7 @@ export function mergeUpright(parts: { geometry: BufferGeometry; x: number; y: nu
     glow.set(g.getAttribute('glow').array, v);
     const index = g.index!.array;
     for (let k = 0; k < rangesOf(g).main[1]; k++) idx[i++] = v + index[k]!;
+    if (casts) for (let [k, n] = rangesOf(g).shadow; n > 0; k++, n--) idx[dark++] = v + index[k]!;
     v += from.length / 3;
   }
   const out = new BufferGeometry();
@@ -381,7 +398,7 @@ export function mergeUpright(parts: { geometry: BufferGeometry; x: number; y: nu
   out.setAttribute('color', new BufferAttribute(col, 3, true));
   out.setAttribute('glow', new BufferAttribute(glow, 1, true));
   out.setIndex(new BufferAttribute(idx, 1));
-  setRanges(out, { main: [0, idx.length], whole: [0, idx.length], shadow: [0, 0] });
+  setRanges(out, { main: [0, main], whole: [0, main], shadow: [main, idx.length - main] });
   return out;
 }
 

@@ -1,9 +1,12 @@
 import type { BufferGeometry } from 'three';
-import type { PlaceId } from '../../data/places.ts';
+import type { LightKind } from '../../data/light.ts';
 import type { NodeKind } from '../../data/nodes.ts';
+import type { PlaceId } from '../../data/places.ts';
 import type { CrewId, ModelRef, SceneModel, Who } from '../../data/scenes.ts';
 import { FLOTILLA } from '../../data/survivors.ts';
 import { hash2 } from '../../sim/world/noise.ts';
+import { keptGeometry } from '../actors.ts';
+import { lampGeometry } from '../fittings.ts';
 import { landmarkGeometry } from '../models/landmarks.ts';
 import { once } from '../models/once.ts';
 import { outfitFor, outfitOf, personGeometry, type Outfit } from '../models/people.ts';
@@ -180,7 +183,8 @@ export function modelGeometry(ref: ModelRef): BufferGeometry {
       return toGeometry(meshVox(emptyMesh(), v, { size, origin: [v.w / 2, 0, v.d / 2] }));
     });
   }
-  const [from, id] = ref.split(':') as ['place' | 'node', string];
+  const [from, id] = ref.split(':') as ['place' | 'node' | 'light', string];
+  if (from === 'light') return lampGeometry(id as LightKind);
   return from === 'place' ? landmarkGeometry(id as PlaceId) : propGeometry(id as NodeKind, 0);
 }
 
@@ -193,4 +197,6 @@ const CREW: Record<CrewId, Outfit> = {
 
 /** `player` is nobody that a scene could make: the game has that figure already. */
 export const outfitOfWho = (who: Exclude<Who, 'player'>): Outfit => (typeof who === 'string' ? CREW[who] : 'kept' in who ? outfitOf(who.kept, who.id) : outfitFor(who));
-export const whoGeometry = (who: Exclude<Who, 'player'>): BufferGeometry => once(`scene who ${JSON.stringify(who)}`, () => personGeometry(outfitOfWho(who)));
+export const whoGeometry = (who: Exclude<Who, 'player'>, asleep = false): BufferGeometry =>
+  // The Kept are made for the game anyway.
+  typeof who === 'object' && 'kept' in who ? keptGeometry(outfitOfWho(who)) : once(`scene who ${JSON.stringify(who)} ${asleep}`, () => personGeometry({ ...outfitOfWho(who), asleep }));
