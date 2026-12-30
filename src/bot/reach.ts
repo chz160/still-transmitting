@@ -1,6 +1,7 @@
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import type { Barrier } from '../data/places.ts';
+import { PICKUP, PLAYER } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, type Area } from '../sim/world/area.ts';
@@ -36,6 +37,29 @@ export function reachOf(sim: Sim, a: Area, from: Point, keys: ReadonlySet<ItemId
     }
   }
   return out;
+}
+
+/**
+ * Whether the hand gets over spores to something that lies on the ground: those stop a body and nothing else. From the nearest that somebody can stand on their side, straight over them, and as
+ * far as the button works. Whatever else is in between is taken to be in the way.
+ */
+export function overSpores(sim: Sim, a: Area, reach: Uint8Array, o: Point): boolean {
+  const own = Math.floor(o.y) * a.w + Math.floor(o.x);
+  return a.nodes.some((n) => {
+    if (n.kind !== 'spores' || !sim.nodeOn(a, n.tile)) return false;
+    return [n.tile - 1, n.tile + 1, n.tile - a.w, n.tile + a.w].some((t) => {
+      if (!reach[t]) return false;
+      const near = (v: number, tile: number) => Math.max(tile + PLAYER.radius, Math.min(tile + 1 - PLAYER.radius, v));
+      const from = { x: near(o.x, t % a.w), y: near(o.y, Math.floor(t / a.w)) };
+      const far = Math.hypot(o.x - from.x, o.y - from.y);
+      if (far >= PICKUP.buttonRadius) return false;
+      for (let d = 0; d < far; d += 0.05) {
+        const at = Math.floor(from.y + ((o.y - from.y) * d) / far) * a.w + Math.floor(from.x + ((o.x - from.x) * d) / far);
+        if (![t, n.tile, own].includes(at)) return false;
+      }
+      return a.ground[own] !== G.wall && !a.solid[own] && Math.abs(a.height[own]! - a.height[t]!) <= 1;
+    });
+  });
 }
 
 /** Whether a hand gets to a tile from where somebody can walk: from that tile, or over one of its sides, if no cliff is in between. Over a corner there may be two walls. */

@@ -177,6 +177,26 @@ describe('a pack that does not go into the bag all at once', () => {
     expect(p.pack).toEqual(now);
   });
 
+  it('gives an empty hand the weapon of the pack also if one of the same kind was in the bag already, whatever was taken', () => {
+    // With the button, and the second spear has to stay there for want of room.
+    const sim = beside([one('spear'), ...FOUND, ...KIT.slice(0, 6)], [one('lantern'), one('spear')]);
+    press(sim);
+    expect(names(heap(sim).pack)).toEqual(['spear']);
+    expect(sim.state.player.weapon).toBe('spear');
+    // And from the page.
+    const swaps = (bag: Stack[], hand: ItemId | null = null) => {
+      const sim = beside(bag, [one('spear'), one('rope', 2)]);
+      sim.state.player.weapon = hand;
+      applyNow(sim, [{ type: 'fetch', id: heap(sim).id, from: 1 }]);
+      expect(names(heap(sim).pack)).toEqual(['spear']);
+      return sim.state.player.weapon;
+    };
+    expect(swaps([one('spear')])).toBe('spear');
+    // Not out of nowhere, and not in place of what they have chosen since.
+    expect(swaps([one('stone')])).toBeNull();
+    expect(swaps([one('spear'), one('machete')], 'machete')).toBe('machete');
+  });
+
   it('is only within reach of whoever stands there, and turns away what makes no sense', () => {
     const sim = beside(FOUND.slice(0, 2));
     const { id } = heap(sim);

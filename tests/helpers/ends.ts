@@ -1,12 +1,16 @@
 import { SITES } from '../../src/data/island.ts';
+import type { ItemId } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
-import type { AreaId } from '../../src/sim/types.ts';
+import type { AreaId, Drop } from '../../src/sim/types.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
 import { clear, standAt } from './build.ts';
-import { camp, plant, put } from './ruins.ts';
+import { camp, die, next, plant, put } from './ruins.ts';
+
+/** Free tiles in the thick of the wood, each with trees between it and the camera. */
+const WOOD = [[95, 72], [97, 72], [99, 73], [101, 73], [94, 74]] as const;
 
 /** Survivors whose next fall is the last, each in another place and with something else to leave behind. For the scene of their end (`render/scenes/ending.ts`). */
 
@@ -61,6 +65,16 @@ const hidden = (at: number, x: number, y: number, more: (sim: Sim) => void = () 
   return sim;
 };
 
+/** Something that somebody has put down there. */
+const loose = (sim: Sim, item: ItemId, x: number, y: number, n = 1): Drop => {
+  const d: Drop = { id: sim.id(), area: sim.area.id, x, y, item, n, delay: 0 };
+  sim.state.drops.push(d);
+  return d;
+};
+/** A pack that lies there since somebody was there. */
+const pack = (sim: Sim, x: number, y: number, opened: boolean) =>
+  void sim.state.packs.push({ id: sim.id(), area: sim.area.id, x, y, pack: [{ item: 'wood', n: 3 }, { item: 'rope', n: 1 }], weapon: null, quick: null, ...(opened && { opened }) });
+
 export const ENDS = {
   'in a camp': () => camped(200, 'fen'),
   'in a camp of a hundred pieces in the wood': () => camped(130, 'pinewood', hundred),
@@ -100,6 +114,38 @@ export const ENDS = {
   }),
   'in a cave, with a camp above it': () => under(camped(200, 'fen'), 'rootcellar'),
   'in a cave, with nothing built': () => under(day(200), 'sump'),
+  'in a camp with a pack that is still tied up, and one that has been opened': () => camped(200, 'fen', (sim, x, y) => {
+    pack(sim, x + 2.5, y + 2.5, true);
+    pack(sim, x - 1.5, y + 2.5, false);
+  }),
+  'in a small camp beside that of somebody before them': () => {
+    const sim = day(200);
+    const { x, y } = SITE('fen');
+    clear(sim, x - 3, y, 9);
+    camp(sim, x, y);
+    standAt(sim, x + 0.5, y + 1.5);
+    die(sim);
+    next(sim);
+    sim.state.player.captured = true;
+    plant(sim, 'shelter', x - 8, y - 1);
+    plant(sim, 'campfire', x - 6, y + 2, { burns: sim.state.tick + 9000 });
+    plant(sim, 'storage', x - 8, y + 2, { box: [] });
+    standAt(sim, x - 6.5, y + 3.6);
+    sim.base.refresh();
+    return sim;
+  },
+  'far from their camp, which stands among trees': () => hidden(130, SITE('coast').x + 0.5, SITE('coast').y + 0.5, (sim) => {
+    (['campfire', 'workbench', 'storage', 'standingTorch', 'dryingRack'] as const).forEach((kind, i) => plant(sim, kind, WOOD[i]![0], WOOD[i]![1], { ...(kind === 'storage' && { box: [] }), ...(kind === 'dryingRack' && { hung: [] }) }));
+    loose(sim, 'scrap', 99.5, 74.5);
+  }),
+  'in a camp with key gear in its boxes and things lying about': () => camped(200, 'fen', (sim, x, y) => {
+    (['machete', 'lantern', 'steelPick', 'filterMask'] as const).forEach((item, i) => plant(sim, 'storage', x - 1 + i, y - 1, { box: [{ item: 'wood', n: 9 }, { item, n: 1 }] }));
+    loose(sim, 'wood', x - 1.6, y + 2.7, 5);
+    loose(sim, 'stone', x + 5.4, y + 2.2, 2);
+    // Behind walls on all sides nobody gets at it, and it goes back to where it came from.
+    loose(sim, 'modulator', x + 6.5, y - 2.5);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) plant(sim, 'stoneWall', x + 6 + dx, y - 3 + dy);
+  }),
   'in the cell': () => under(day(200), 'tidewell'),
 } as const satisfies Record<string, () => Sim>;
 export type End = keyof typeof ENDS;

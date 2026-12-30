@@ -1,15 +1,17 @@
-import { Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, Raycaster, Vector3 } from 'three';
+import { type BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAPTURE } from '../../src/data/caves.ts';
 import { END, END_OF_FIRE, endAt } from '../../src/data/endScene.ts';
+import { ITEM_IDS, ITEMS } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { Shot, Track } from '../../src/data/scenes.ts';
 import { ELEVATION } from '../../src/render/direction.ts';
 import { acrossFrom } from '../../src/render/engine.ts';
-import { lostPackGeometry } from '../../src/render/models/caves.ts';
+import { lostPackGeometry, openedPackGeometry } from '../../src/render/models/caves.ts';
 import { once } from '../../src/render/models/once.ts';
 import { journalGeometry, markerGeometry, shroudGeometry, sproutGeometry, SPROUTS } from '../../src/render/models/ruins.ts';
 import { flameGeometry, structureGeometry } from '../../src/render/models/structures.ts';
+import { dropGeometry, dropTurn } from '../../src/render/models/tools.ts';
 import { Remains } from '../../src/render/remains.ts';
 import { Aftermath, endOf } from '../../src/render/scenes/ending.ts';
 import { fatesOf } from '../../src/render/scenes/plot.ts';
@@ -19,6 +21,8 @@ import { hashState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { burning, middleOf } from '../../src/sim/systems/structures.ts';
+import type { Drop } from '../../src/sim/types.ts';
+import { heightAt } from '../../src/sim/world/area.ts';
 import { ENDS, type End } from '../helpers/ends.ts';
 import { die } from '../helpers/ruins.ts';
 
@@ -59,24 +63,46 @@ function shown(group: Group): Map<string, Matrix4[]> {
   return out;
 }
 /** Everything of the kinds that the dead leave: bags, cloths, books and markers, and what grows in a ruin. */
-const LEFT = [once('lost pack', lostPackGeometry), shroudGeometry(), journalGeometry(), markerGeometry()].map((g) => g.uuid);
+const OPENED = once('opened pack', openedPackGeometry).uuid;
+const LEFT = [once('lost pack', lostPackGeometry), once('opened pack', openedPackGeometry), shroudGeometry(), journalGeometry(), markerGeometry()].map((g) => g.uuid);
 const GREEN = Array.from({ length: SPROUTS }, (_, i) => sproutGeometry(i).uuid);
 const FLAME = once('scene flame', flameGeometry).uuid;
 /** What the game draws of that near a place, and what the scene does, in the same words. */
 const lying = (sim: Sim, near: { x: number; y: number }, reach: number, kinds: string[]) =>
-  new Remains().parts(sim, (x, y) => Math.hypot(x - near.x, y - near.y) < reach).filter((p) => kinds.includes(p.geometry.uuid)).map((p) => `${p.geometry.uuid} ${p.x.toFixed(2)} ${p.y.toFixed(2)} ${p.z.toFixed(2)}`).sort();
+  new Remains().parts(sim, () => true).filter((p) => Math.hypot(p.x - near.x, p.z - near.y) < reach && kinds.includes(p.geometry.uuid)).map((p) => `${p.geometry.uuid} ${p.x.toFixed(2)} ${p.y.toFixed(2)} ${p.z.toFixed(2)}`).sort();
 const laid = (all: Map<string, Matrix4[]>, near: { x: number; y: number }, reach: number, kinds: string[]) =>
   kinds.flatMap((id) => (all.get(id) ?? []).map((m) => [id, m] as const)).filter(([, { elements: e }]) => Math.hypot(e[12]! - near.x, e[14]! - near.y) < reach && e[5]! > 0.99)
     .map(([id, { elements: e }]) => `${id} ${e[12]!.toFixed(2)} ${e[13]!.toFixed(2)} ${e[14]!.toFixed(2)}`).sort();
 
+const LOOSE = new Set(ITEM_IDS.map((id) => dropGeometry(id).uuid));
+/** Every corner of a model that stands like this. */
+const corners = (g: BufferGeometry, m: Matrix4): Vector3[] => {
+  const p = g.getAttribute('position');
+  return Array.from({ length: p.count }, (_, i) => new Vector3().fromBufferAttribute(p, i).applyMatrix4(m));
+};
+/** Where a loose thing lies in the game, as the engine draws it. */
+const layAt = (sim: Sim, d: Drop) => new Matrix4().makeRotationY(dropTurn(d.id)).setPosition(d.x, heightAt(sim.area, Math.floor(d.x), Math.floor(d.y)) / 2, d.y);
+/** What of these loose things is not there, and how many corners of others are. */
+function looseIn(group: Group, sim: Sim, all: Drop[]): { missing: string[]; others: number } {
+  const there = group.children[0]!.children.flatMap((o) => {
+    if (o instanceof InstancedMesh) return o.visible && LOOSE.has(o.geometry.uuid) ? Array.from({ length: o.count }, (_, i) => new Matrix4().fromArray(o.instanceMatrix.array, i * 16)).flatMap((m) => corners(o.geometry, m)) : [];
+    return o instanceof Mesh && o.name === 'loose' ? corners(o.geometry, new Matrix4()) : [];
+  });
+  const models = all.map((d) => ({ d, at: corners(dropGeometry(d.item), layAt(sim, d)) }));
+  return {
+    missing: models.filter(({ at }) => !at.every((p) => there.some((o) => o.distanceTo(p) < 1e-3))).map(({ d }) => `${d.item} ${d.id}`),
+    others: there.length - models.reduce((n, { at }) => n + at.length, 0),
+  };
+}
+
 /** What grows there, and what else of the map can be in the way: the ground and the landmarks. */
 const plants = (group: Group) => group.children[0]!.children.filter((o) => o instanceof Group);
-const land = (group: Group) => group.children[0]!.children.filter((o) => o instanceof Mesh && !(o instanceof InstancedMesh));
+const land = (group: Group) => group.children[0]!.children.filter((o) => o instanceof Mesh && !(o instanceof InstancedMesh) && o.name !== 'loose');
 /** How much of one that stands or lies there the camera sees past those, from places all over it. */
-function open(group: Group, before: Object3D[], turn: number, geometry: string, matrix: Matrix4): number {
+function open(group: Group, before: Object3D[], turn: number, geometry: string | BufferGeometry, matrix: Matrix4): number {
   const root = group.children[0]!;
-  const model = root.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.geometry.uuid === geometry)!;
-  const { boundingBox: box } = (model.geometry.computeBoundingBox(), model.geometry);
+  const model = typeof geometry === 'string' ? root.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.geometry.uuid === geometry)!.geometry : geometry;
+  const { boundingBox: box } = (model.computeBoundingBox(), model);
   const way = new Vector3(Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION));
   let [seen, all] = [0, 0];
   for (const x of [0.1, 0.5, 0.9]) for (const y of [0.5, 1]) for (const z of [0.1, 0.5, 0.9]) {
@@ -170,6 +196,15 @@ describe.each(names)('the end of somebody who dies %s', (name) => {
     expect(laid(shown(group), middle, 12, LEFT)).toEqual(lying(real, middle, 12, LEFT));
   });
 
+  it('begins with everything that lies loose there, and ends with what does afterwards, each in its place', () => {
+    const real = ended(name);
+    applyNow(real, [{ type: 'next' }]);
+    for (const [k, o] of [[0, sim], [1, real]] as const) {
+      grows(k);
+      expect(looseIn(group, sim, o.state.drops.filter((d) => d.area === 'island' && Math.hypot(d.x - middle.x, d.y - middle.y) < 12)), `at ${k}`).toEqual({ missing: [], others: 0 });
+    }
+  });
+
   it('has nothing grow that is not there afterwards, one after the other and never back again', () => {
     const many = (k: number) => {
       grows(k);
@@ -211,6 +246,10 @@ describe.each(names)('the end of somebody who dies %s', (name) => {
           past.push(open(group, land(group), turn, id, m));
         }
       }
+      for (const d of o.state.drops) {
+        if (d.area !== 'island' || Math.hypot(d.x - middle.x, d.y - middle.y) > (END.fits / numberAt(days!.camera.near, 9)) * 0.9) continue;
+        expect(open(group, plants(group), turn, dropGeometry(d.item), layAt(sim, d)), `at ${k}, ${d.item}`).toBeGreaterThan(0.6);
+      }
       // A hut that somebody has built a wall around hides a part of it, and that is how it is.
       expect(past.filter((o) => o > 0.6).length / past.length).toBeGreaterThan(0.7);
     }
@@ -230,6 +269,62 @@ describe.each(names)('the end of somebody who dies %s', (name) => {
       const v = plot.spotOf(h.by, new Vector3())!.project(camera);
       expect(Math.max(Math.abs(v.x), Math.abs(v.y)), h.by).toBeLessThan(1);
     }
+  });
+});
+
+describe('what the ends above are there for', () => {
+  const after = (name: End) => {
+    const sim = ended(name);
+    const [was, there] = [structuredClone(sim.state), built(sim)];
+    return { was, will: new Aftermath(sim).get().state, ...there };
+  };
+
+  it('is key gear that falls out of a box: it lies there as soon as the box is gone, and not while that still stands', () => {
+    const { was, will, group, grows } = after('in a camp with key gear in its boxes and things lying about');
+    const boxes = was.structures.filter((s) => s.box?.some((o) => ITEMS[o.item].required));
+    const fell = will.drops.filter((d) => ITEMS[d.item].required);
+    expect(fell.length).toBeGreaterThan(0);
+    expect(fell.length).toBeLessThan(boxes.length);
+    expect(was.drops.some((d) => d.item === 'modulator')).toBe(true);
+    expect(will.drops.some((d) => d.item === 'modulator')).toBe(false);
+    const sim = ended('in a camp with key gear in its boxes and things lying about');
+    const fates = fatesOf(sim, new Aftermath(sim).get(), sim.area);
+    const many = (item: Drop['item'], k: number) => (grows(k), shown(group).get(dropGeometry(item).uuid)?.length ?? 0);
+    for (const d of fell) {
+      const box = boxes.find((s) => s.box!.some((o) => o.item === d.item))!;
+      const at = fates.find((f) => f.s.id === box.id)!.at!;
+      expect([many(d.item, 0), many(d.item, at), many(d.item, at + END.decay.falls + 0.01)], d.item).toEqual([0, 0, 1]);
+    }
+    expect([many('modulator', 0), many('modulator', 0.4), many('modulator', 1)]).toEqual([1, 1, 0]);
+  });
+
+  it('is an opened pack beside one that is tied up, and each looks like what it is', () => {
+    const { group, grows } = after('in a camp with a pack that is still tied up, and one that has been opened');
+    for (const k of [0, 1]) {
+      grows(k);
+      expect(shown(group).get(OPENED), `at ${k}`).toHaveLength(1);
+    }
+  });
+
+  it('is a ruin that stays as it is, in the same picture as a camp that becomes one', () => {
+    const { was, will, group, grows } = after('in a small camp beside that of somebody before them');
+    const old = was.structures.filter((s) => s.ruin !== undefined);
+    expect(old.length).toBeGreaterThan(10);
+    expect(will.structures.filter((s) => s.ruin === 1)).toEqual(old);
+    expect(will.structures.some((s) => s.ruin === 2)).toBe(true);
+    const theirs = ended('in a small camp beside that of somebody before them');
+    theirs.state.structures = theirs.state.structures.filter((s) => s.ruin !== undefined);
+    for (const k of [0, 0.3, 0.6, 1]) {
+      grows(k);
+      expect(missing(theirs, shown(group), { x: old[0]!.x, y: old[0]!.y }, 20), `at ${k}`).toEqual([]);
+    }
+  });
+
+  it('is a camp whose owner lies somewhere else, so that only the pieces themselves say which trees are in the way', () => {
+    const { was, will, plot } = after('far from their camp, which stands among trees');
+    const [f] = will.fallen;
+    expect(Math.min(...was.structures.map((s) => Math.hypot(s.x - f!.x, s.y - f!.y)))).toBeGreaterThan(40);
+    expect(plot).not.toBeNull();
   });
 });
 
