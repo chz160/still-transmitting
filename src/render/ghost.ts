@@ -92,8 +92,8 @@ export class GhostView {
     return mat;
   }
 
-  /** `there` is the piece as it is drawn, for one that is about to go. */
-  show(look: GhostLook | null, area: Area, there: Outlined | null, time: number): void {
+  /** `there` is the piece as it is drawn, for one that is about to go, or only its model, for one that comes from somewhere else. */
+  show(look: GhostLook | null, area: Area, there: Pick<Outlined, 'geometry'> & Partial<Outlined> | null, time: number): void {
     this.group.visible = look !== null;
     if (!look) return;
     const { kind, x, y, rot, ok } = look;

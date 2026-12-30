@@ -391,6 +391,182 @@ test('taking down: through the bag, and only while the button is held', async ({
   expect([await heard(page), await page.evaluate(() => window.shaken), await marks()]).toEqual([['crack'], [], 1]);
 });
 
+/** A fire behind the player, which makes a base of the place. */
+const hearth = (page: Page) => raise(page, 'campfire', { id: 799, x: AT.x - 3, y: AT.y + 3, hp: 40, put: {} });
+/** The box, whatever else stands there. */
+const box = async (page: Page) => (await built(page)).filter((s) => s.kind === 'storage');
+async function takeUp(page: Page): Promise<void> {
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  await does(page, 'move').tap();
+  await frames(page, 20);
+  await button(page, 'place').tap();
+  await frames(page, 20);
+}
+/** One step to the north, looking east as before, where there is nothing. */
+const goNorth = (page: Page) => page.evaluate(({ x, y }) => {
+  Object.assign(window.__game.sim.state.player, { x: x - 0.5, y: y - 1.5, prevX: x - 0.5, prevY: y - 1.5, vx: 0, vy: 0, facing: 0 });
+  window.__frames(3);
+}, AT);
+
+test('moving: through the bag, one tap at the box and one at its new place, and all that is in it comes along', async ({ page }) => {
+  await start(page);
+  await raise(page, 'wall', { hp: 160 });
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  // Nothing here could be moved, so it is not offered.
+  await expect(does(page, 'clear')).toBeVisible();
+  await expect(does(page, 'move')).toHaveCount(0);
+  await page.locator('.rail .close').tap();
+  await page.evaluate(() => void (window.__game.sim.state.structures = []));
+  await hearth(page);
+  const things = [{ item: 'wood' as const, n: 30 }, { item: 'torch' as const, n: 1, wear: 60 }];
+  await raise(page, 'storage', { hp: 41, box: things });
+  await button(page, 'bag').tap();
+  await does(page, 'move').tap();
+  await frames(page, 20);
+  expect(await small(page)).toEqual(['cancel', 'place']);
+  await expect(page.locator('.tag')).toHaveText('Storage box Tap to move');
+  await expect(button(page, 'place')).toHaveAttribute('aria-label', 'Pick up the storage box to move it');
+  const outline = () => page.evaluate(() => window.__game.engine.outline);
+  expect(await outline()).toMatchObject({ look: { kind: 'storage', ...AT, ok: true }, id: 701 });
+  await button(page, 'place').tap();
+  await frames(page, 20);
+  expect(await small(page)).toEqual(['cancel', 'place', 'turn']);
+  await expect(page.locator('.tag')).toHaveText('Walk to its new place');
+  expect(await outline()).toMatchObject({ look: { ...AT, ok: true }, id: 701 });
+  // Not yet: it would come down where it stands.
+  await button(page, 'place').tap();
+  await frames(page, 3);
+  await goNorth(page);
+  await expect(page.locator('.tag')).toHaveText('Storage box goes here');
+  expect(await outline()).toMatchObject({ look: { x: AT.x, y: AT.y - 2, rot: 1, ok: true }, like: 701 });
+  await button(page, 'turn').tap();
+  await frames(page, 2);
+  expect(await box(page)).toMatchObject([{ ...AT, rot: 1, hp: 41 }]);
+  await heard(page);
+  await page.evaluate(() => (window.shaken = []));
+  await button(page, 'place').tap();
+  await frames(page, 4);
+  expect(await box(page)).toMatchObject([{ id: 701, x: AT.x, y: AT.y - 2, rot: 2, hp: 41, solid: true, box: things }]);
+  expect([await heard(page), await page.evaluate(() => window.shaken), await page.locator('.cues i').count()]).toEqual([['thud'], [12], 0]);
+  await expect(page.locator('.tag')).toHaveText('It stands here now');
+  expect(await page.evaluate(() => window.__game.sim.state.player.pack)).toEqual([]);
+  // It is drawn there and nowhere else.
+  const drawn = await page.evaluate(() => [...window.__game.engine.structures.modelOf(701)!.matrix.elements].slice(12));
+  expect([drawn[0], drawn[2]]).toEqual([AT.x + 0.5, AT.y - 1.5]);
+  // One tap puts the tool away, and the button opens the box where it is now.
+  await frames(page, 20);
+  await button(page, 'cancel').tap();
+  await frames(page, 20);
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+  await press(page, 'action');
+  await frames(page, 30);
+  await page.mouse.up();
+  await expect(page.locator('[data-side=box] header b')).toHaveText('2/16');
+});
+
+test('moving: a call, the pause page, a turned phone, a Kept, cancel and a reload leave the box where it was, whole', async ({ page }) => {
+  await start(page);
+  await hearth(page);
+  const things = [{ item: 'stone' as const, n: 9 }];
+  await raise(page, 'storage', { box: things });
+  const whole = async (how: string) => expect(await box(page), how).toMatchObject([{ ...AT, rot: 1, hp: 100, box: things }]);
+  const inHand = () => page.evaluate(() => window.__game.placing.lifted);
+  await takeUp(page);
+  await goNorth(page);
+  expect(await inHand()).toBe(701);
+  const goOn = async (how: string) => {
+    await whole(how);
+    await page.getByRole('button', { name: 'Resume' }).tap();
+    await frames(page, 3);
+    await whole(how);
+    expect([await inHand(), await small(page)], how).toEqual([701, ['cancel', 'place', 'turn']]);
+  };
+  // The thumb is on the button when the page comes up.
+  await press(page, 'pause');
+  await page.mouse.up();
+  await goOn('pause');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await goOn('a call');
+  await page.setViewportSize({ width: 412, height: 915 });
+  await expect(page.locator('.turn')).toBeVisible();
+  await page.setViewportSize({ width: 915, height: 412 });
+  await expect(page.locator('.turn')).toBeHidden();
+  await goOn('turned');
+  await visit(page, 4, 'charge');
+  expect(await page.evaluate(() => (window.__frames(1), document.querySelector('.toasts')!.textContent))).toContain('Placing waits');
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+  await whole('a Kept');
+  await page.evaluate(() => void (window.__game.sim.state.kept = []));
+  await frames(page, 100);
+  expect(await inHand()).toBe(701);
+  // Cancel first leaves the box alone, and then puts the tool away.
+  await button(page, 'cancel').tap();
+  await frames(page, 20);
+  expect([await inHand(), await small(page)]).toEqual([null, ['cancel', 'place']]);
+  await button(page, 'cancel').tap();
+  await frames(page, 20);
+  expect(await small(page)).toEqual(['bag', 'dodge']);
+  await whole('cancel');
+  await page.evaluate(({ x, y }) => {
+    Object.assign(window.__game.sim.state.player, { x: x - 0.5, y: y + 0.5, facing: 0 });
+    window.__frames(3);
+  }, AT);
+  await takeUp(page);
+  await goNorth(page);
+  expect(await inHand()).toBe(701);
+  await button(page, 'pause').tap();
+  // What a reload would find.
+  const kept = await page.evaluate(() => JSON.parse(JSON.stringify(window.__game.sim.state.structures)) as Structure[]);
+  expect(kept.filter((s) => s.kind === 'storage')).toMatchObject([{ ...AT, rot: 1, hp: 100, box: things }]);
+  await page.reload();
+  await page.evaluate(() => window.__frames(5));
+  await page.getByRole('button', { name: /Resume|Continue/ }).first().tap();
+  await frames(page, 5);
+  await whole('a reload');
+  expect(await inHand()).toBeNull();
+});
+
+test('moving: says what stays where it is, and that it has to wait for a raid', async ({ page }) => {
+  await start(page);
+  await hearth(page);
+  await raise(page, 'gate');
+  await raise(page, 'snare', { y: AT.y + 8, solid: false, put: {} });
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  await does(page, 'move').tap();
+  await frames(page, 20);
+  await expect(page.locator('.tag')).toHaveText('Gate cannot be moved');
+  await expect(page.locator('.tag')).toHaveClass(/bad/);
+  await expect(button(page, 'place')).toHaveClass(/off/);
+  await expect(button(page, 'place').locator('u')).toBeVisible();
+  await heard(page);
+  await page.evaluate(() => (window.shaken = []));
+  await button(page, 'place').tap();
+  await frames(page, 3);
+  expect([await heard(page), await page.evaluate(() => window.shaken.length), await small(page)]).toEqual([['tap'], 1, ['cancel', 'place']]);
+  // Those who have come for a raid are farther off than any that would be a reason to stop building.
+  await visit(page, 12, 'watch');
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    Object.assign(sim.state.structures[1]!, { kind: 'storage', box: [] });
+    sim.state.kept[0]!.group = 5;
+    sim.state.groups[5] = { raid: true, broken: false } as never;
+    sim.base.refresh();
+    window.__game.placing.aim(sim);
+    // Only the words. No time passes.
+    window.__frames(1, 0);
+  });
+  await expect(page.locator('.tag')).toHaveText('Not during a raid');
+  expect(await page.evaluate(() => window.__game.placing.fixed)).toBe('raid');
+});
+
 test('storage: one tap moves a stack, each side says what happened and when it is full', async ({ page }) => {
   await start(page);
   await carry(page, ['wood', 20], ['stone', 14], ['spear', 1]);
@@ -548,11 +724,14 @@ for (const lefty of [false, true]) {
       const clear = () => (hud.marks as unknown as { live: { el: HTMLElement }[] }).live.splice(0).forEach((m) => m.el.remove());
       const rack = { id: 700, area: sim.area.id, kind: 'dryingRack' as const, ...at, rot: 1 as const, put: { wood: 6, rope: 2 }, done: true, solid: true, hp: 100, hung: [-1e6, 1e6] };
       const lines = { id: 701, area: sim.area.id, kind: 'shelter' as const, ...at, rot: 1 as const, put: {}, done: false, solid: false, hp: 0 };
+      const box = { ...rack, kind: 'storage' as const, box: [] };
+      const fire = { ...rack, id: 702, x: at.x - 3, y: at.y + 3, kind: 'campfire' as const };
       /** What the player has in hand before and after, what stands there, and the words that belong to the state after. */
       const steps = [
         { from: null, to: 'shelter', there: [], says: 'Shelter' },
         { from: null, to: 'wall', there: [rack], says: 'Something is here' },
         { from: null, to: 'clear', there: [rack], says: 'Gives back' },
+        { from: null, to: 'move', there: [box, fire], says: 'Tap to move' },
         { from: 'shelter', to: null, there: [], says: '' },
         { from: 'wall', to: null, there: [lines], says: 'Shelter' },
       ] as const;
@@ -621,7 +800,7 @@ for (const lefty of [false, true]) {
     }, [lefty, Object.keys(MARKS) as (keyof typeof MARKS)[], inset, AT] as const);
     console.log(`${found.n} marks, ${found.pushed} of them well inside the picture, farthest aside ${found.aside.toFixed(2)} radians`);
     expect(found.problems).toEqual([]);
-    expect(found.n).toBe(2 * 11 * Object.keys(MARKS).length * 48);
+    expect(found.n).toBe(2 * 12 * Object.keys(MARKS).length * 48);
     expect(found.pushed).toBeGreaterThan(0);
     // It still points the right way when it goes round something.
     expect(found.aside).toBeLessThan(1.31);
@@ -680,6 +859,34 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
         expect(await audit(page, { inset, root: '.menu' }), `${how}, storage keeps the satchel out`).toEqual([]);
         await does(page, 'close').tap();
         await frames(page, 20);
+
+        await button(page, 'bag').tap();
+        await page.locator('[data-tab=build]').tap();
+        await does(page, 'move').tap();
+        await frames(page, 20);
+        // A box by itself is no base.
+        await expect(page.locator('.tag')).toHaveText('Only within the base');
+        expect(await audit(page, { inset, root: '.hud' }), `${how}, moving a box that has to stay`).toEqual([]);
+        await hearth(page);
+        await expect(page.locator('.tag')).toHaveText('Storage box Tap to move');
+        expect(await audit(page, { inset, root: '.hud' }), `${how}, moving, before`).toEqual([]);
+        await button(page, 'place').tap();
+        await frames(page, 20);
+        for (const facing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+          await face(page, facing);
+          await expect(page.locator('.tag')).toHaveText(facing ? 'Storage box goes here' : 'Walk to its new place');
+          expect(await audit(page, { inset, root: '.hud' }), `${how}, moving towards ${facing}`).toEqual([]);
+        }
+        await face(page, 0);
+        for (let i = 0; i < 2; i++) {
+          await button(page, 'cancel').tap();
+          await frames(page, 20);
+        }
+        await page.evaluate(() => {
+          const { sim } = window.__game;
+          sim.state.structures = sim.state.structures.filter((s) => s.kind === 'storage');
+          sim.base.refresh();
+        });
 
         await button(page, 'bag').tap();
         await page.locator('[data-tab=build]').tap();

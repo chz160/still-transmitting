@@ -12,12 +12,16 @@ import { hurtAnimal, spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { inSight } from '../../src/sim/systems/light.ts';
-import { canPlace, footprint, type PlaceProblem } from '../../src/sim/systems/structures.ts';
+import type { MoveProblem } from '../../src/sim/systems/relocate.ts';
+import { canPlace, footprint } from '../../src/sim/systems/structures.ts';
 import { idleInput, type Command, type Input, type KeptMode, type Turn } from '../../src/sim/types.ts';
 import { G, heightAt } from '../../src/sim/world/area.ts';
 import { openNeeds } from '../../src/ui/blueprints.ts';
 import { hardPressed, Placing, type Tool } from '../../src/ui/placing.ts';
-import { clearLabel, tagFor } from '../../src/ui/tag.ts';
+import { cloneState, hashState } from '../../src/sim/save.ts';
+import { Sim as Game } from '../../src/sim/sim.ts';
+import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { clearLabel, moveLabel, tagFor } from '../../src/ui/tag.ts';
 import { bare, clear, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
 
 const { x: X, y: Y } = FIELD;
@@ -502,6 +506,171 @@ describe('taking down', () => {
   });
 });
 
+describe('moving', () => {
+  const STAYS: StructureKind[] = ['campfire', 'shelter', 'wall', 'stoneWall', 'gate', 'spikeTrap'];
+  const says = (play: Play) => tagFor(play.sim, play.placing, null)!.html.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]*>/g, '');
+  /** A box right before the player, with a fire near by that makes a base of the place. */
+  const base = (kind: StructureKind = 'storage') => {
+    const play = field();
+    raise(play.sim, 'campfire', X - 3, Y + 3);
+    const s = raise(play.sim, kind, X, Y, 1);
+    if (s.box) s.box = [{ item: 'wood', n: 30 }];
+    return { play, s, sim: play.sim, placing: play.placing };
+  };
+  /** Picks it up, walks north and looks at the free ground there. */
+  const carryNorth = (play: Play) => {
+    play.tap();
+    play.run(PLACING.settle);
+    standAt(play.sim, X - 0.5, Y - 1.5);
+    play.tick();
+  };
+
+  it('takes two taps: one at the piece, one at its new place, and the hands are free for the next', () => {
+    const { play, s, sim, placing } = base();
+    play.take('move');
+    expect([placing.piece?.id, placing.fixed, placing.spot, placing.turns]).toEqual([s.id, null, null, false]);
+    expect([says(play), moveLabel(placing.piece, placing.fixed)]).toEqual(['Storage box Tap to move', 'Pick up the storage box to move it']);
+    play.tap();
+    expect([placing.lifted, placing.piece, placing.turns, play.sent]).toEqual([s.id, null, true, []]);
+    // As it stood, and where it stood: there it would not move at all.
+    expect(placing.spot).toEqual({ kind: 'storage', x: X, y: Y, rot: 1, problem: 'same', fresh: false });
+    expect(says(play)).toBe('Walk to its new place');
+    play.run(PLACING.settle);
+    standAt(sim, X - 0.5, Y - 1.5);
+    play.tick();
+    expect(says(play)).toBe('Storage box goes here');
+    placing.turn(sim);
+    play.tap();
+    expect(play.sent).toEqual([{ type: 'relocate', id: s.id, x: X, y: Y - 2, rot: 2 }]);
+    expect(s).toMatchObject({ x: X, y: Y - 2, rot: 2, box: [{ item: 'wood', n: 30 }] });
+    expect([placing.tool, placing.lifted, placing.on, says(play)]).toEqual(['move', null, true, 'It stands here now']);
+    const next = raise(sim, 'workbench', X, Y + 1);
+    standAt(sim, X - 0.5, Y + 1.5);
+    play.run(PLACING.settle);
+    expect([placing.piece?.id, says(play)]).toEqual([next.id, 'Workbench Tap to move']);
+  });
+
+  it('is not finished by the second half of a double tap, nor picked up again by one', () => {
+    const { play, s, sim, placing } = base();
+    play.take('move');
+    play.tap();
+    standAt(sim, X - 0.5, Y - 1.5);
+    play.tap();
+    expect([play.sent, placing.lifted]).toEqual([[], s.id]);
+    play.run(PLACING.settle);
+    play.tap();
+    play.tap();
+    expect([play.sent.length, placing.lifted]).toEqual([1, null]);
+  });
+
+  it('changes nothing in the game until it is put down, and cancel leaves the piece where it is', () => {
+    const { play, s, sim, placing } = base();
+    const idle = new Game(cloneState(sim.state));
+    const pass = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 30); i++) idle.step(idleInput());
+    };
+    play.take('move');
+    pass(PLACING.settle + 0.1);
+    play.tap();
+    play.run(1);
+    pass(1 + 2 / 30);
+    expect(placing.lifted).toBe(s.id);
+    expect(hashState(sim.state)).toBe(hashState(idle.state));
+    placing.back(sim);
+    expect([placing.tool, placing.lifted, placing.spot, placing.piece?.id]).toEqual(['move', null, null, s.id]);
+    placing.back(sim);
+    expect([placing.tool, placing.on, play.sent]).toEqual([null, false, []]);
+    expect(hashState(sim.state)).toBe(hashState(idle.state));
+  });
+
+  it('says of the rest that it cannot be moved, but offers a box that stands beside a wall', () => {
+    for (const kind of STAYS) {
+      const { play, s, placing } = base(kind);
+      play.take('move');
+      expect([placing.piece?.id, placing.fixed]).toEqual([s.id, 'fixed']);
+      expect([tagFor(play.sim, placing, null)!.look, says(play)]).toEqual(['bad', `${STRUCTURES[kind].name} cannot be moved`]);
+      play.tap();
+      expect([placing.lifted, placing.refused], kind).toEqual([null, true]);
+    }
+    const { play, s, placing, sim } = base();
+    raise(sim, 'wall', X, Y - 1);
+    standAt(sim, X - 0.5, Y + 0.2, -0.4);
+    play.take('clear');
+    expect(placing.piece!.kind).toBe('wall');
+    play.take('move');
+    expect(placing.piece!.id).toBe(s.id);
+    standAt(sim, X - 0.5, Y + 6.5);
+    play.tick();
+    expect([placing.piece, says(play), moveLabel(null, null)]).toEqual([null, 'Walk up to a piece', 'Move: nothing near']);
+  });
+
+  it('says why it cannot be put down: something in the way, or too far from the base', () => {
+    const { play, sim, placing, s } = base();
+    raise(sim, 'wall', X, Y - 2);
+    play.take('move');
+    carryNorth(play);
+    expect([placing.spot!.problem, says(play)]).toEqual(['taken', 'Something is here']);
+    play.tap();
+    expect([play.sent, placing.refused, placing.lifted]).toEqual([[], true, s.id]);
+    sim.state.structures = [s];
+    sim.base.refresh();
+    play.tick();
+    expect([placing.spot!.problem, says(play)]).toEqual(['noBase', 'Only within the base']);
+  });
+
+  it('waits while a Kept comes, and after a blow, with the piece still in mind and still in its place', () => {
+    const { play, s, sim, placing } = base();
+    play.take('move');
+    carryNorth(play);
+    const k = kept(sim, 6, 'charge');
+    play.tick(true);
+    expect([placing.on, placing.waiting, placing.spot, play.sent]).toEqual([false, true, null, []]);
+    sim.state.kept = sim.state.kept.filter((o) => o !== k);
+    play.run(PLACING.calm + PLACING.settle + 0.2);
+    expect([placing.on, placing.lifted, placing.spot!.problem]).toEqual([true, s.id, null]);
+    placing.onEvents([{ type: 'playerHurt', dx: 1, dy: 0, damage: 5 } as never]);
+    expect([placing.on, placing.lifted]).toEqual([false, s.id]);
+    expect(s).toMatchObject({ x: X, y: Y, rot: 1 });
+  });
+
+  it('says that there is a raid, or somebody at work on the base, who is no reason to stop building', () => {
+    const { play, sim, placing, s } = base();
+    play.take('move');
+    const k = kept(sim, 7, 'wreck', 'breaker');
+    k.prey = s.id;
+    placing.aim(sim);
+    expect([placing.fixed, says(play), hardPressed(sim)]).toEqual(['danger', 'Not while they are near', false]);
+    k.x = k.prevX = X + 30;
+    placing.aim(sim);
+    expect(placing.fixed).toBeNull();
+    bind(sim, [k], true);
+    placing.aim(sim);
+    expect([says(play), moveLabel(s, placing.fixed)]).toEqual(['Not during a raid', 'The storage box cannot be moved now. Not during a raid']);
+  });
+
+  it('is over if the piece is broken meanwhile or the player leaves for another map', () => {
+    for (const how of ['broken', 'gone'] as const) {
+      const { play, s, sim, placing } = base();
+      play.take('move');
+      carryNorth(play);
+      if (how === 'broken') dismantle(sim, s.id);
+      else s.area = 'island';
+      sim.base.refresh();
+      placing.aim(sim);
+      expect([placing.lifted, placing.spot, placing.turns], how).toEqual([null, null, false]);
+      play.tap();
+      expect(play.sent, how).toEqual([]);
+    }
+  });
+
+  it('is for one press at a time, however long the thumb stays down', () => {
+    const { play, placing, s } = base();
+    play.take('move');
+    play.run(3, true);
+    expect([placing.lifted, play.sent]).toEqual([s.id, []]);
+  });
+});
+
 it('adds up what is still needed for all that is marked out', () => {
   const { sim } = field();
   fill(sim, mark(sim, 'wall', X, Y), 1);
@@ -540,7 +709,7 @@ describe('on the island', () => {
   /** Puts the player on each of these places in turn, looks four ways with every piece in hand, and presses. Counts what was said. */
   const round = (sim: Sim, places: readonly { x: number; y: number }[]) => {
     const placing = new Placing();
-    const said = new Map<PlaceProblem | 'fine', number>();
+    const said = new Map<MoveProblem | 'fine', number>();
     const done = new Set<StructureKind>();
     for (const { x, y } of places) {
       if (!sim.paths.open(sim.area, x, y)) continue;

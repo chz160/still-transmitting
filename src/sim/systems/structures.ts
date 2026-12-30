@@ -201,9 +201,10 @@ export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'ove
 
 /**
  * Whether a ghost may be put down with its north-west corner on this tile: null for yes, or what is wrong. Only reads the state, so the screens,
- * the automated player and the command all get the same answer. A Kept in the way does not matter, because a ghost stops nobody.
+ * the automated player and the command all get the same answer. A Kept in the way does not matter, because a ghost stops nobody. `but` is a piece
+ * that is about to leave its place, and so is in nobody's way.
  */
-export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, rot: Turn): PlaceProblem | null {
+export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, rot: Turn, but: Structure | null = null): PlaceProblem | null {
   const a = sim.area;
   const p = sim.state.player;
   const r = footprint(kind, x, y, rot);
@@ -219,7 +220,7 @@ export function canPlace(sim: Sim, kind: StructureKind, x: number, y: number, ro
   if (some((t) => a.ground[t] === G.wall)) return 'rock';
   if (some((t) => a.solid[t] !== 0)) return 'landmark';
   if (some((t) => a.height[t] !== a.height[tiles[0]!])) return 'uneven';
-  if (some((t) => sim.base.at(a, t) !== null)) return 'taken';
+  if (some((t) => ![null, but].includes(sim.base.at(a, t)))) return 'taken';
   if (some((t) => sim.nodeOn(a, t) !== null)) return 'overgrown';
   if (some((t) => t === Math.floor(p.y) * a.w + Math.floor(p.x))) return 'player';
   if (a.doors.some((d) => Math.hypot(Math.max(r.x0 - d.x, 0, d.x - r.x1), Math.max(r.y0 - d.y, 0, d.y - r.y1)) < BUILD.keepFree)) return 'keepFree';
