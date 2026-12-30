@@ -105,7 +105,7 @@ visible to the page and not counted; phones that resolve antialiasing on the fly
 | high | 2 | 51.8 MB | 18 MB | 69.8 MB |
 
 **Sim time** takes the shortest of three identical runs for each tick, so that other programs on the machine do not count.
-On the island, for the night that passes in one tick, and for saving, the tests count processor time (`tests/helpers/busy.ts`), which goes on only while the code itself runs.
+On the island, for making its map and the pieces of its ground, for the night that passes in one tick, and for saving, the tests count processor time (`tests/helpers/busy.ts`), which goes on only while the code itself runs.
 
 **Yards.** Where a limit is close, a slow machine must not pass for slow code. So the test does a fixed piece of similar work in every tick as well (`tests/helpers/yardstick.ts`, 0.04 ms on the test machine), and counts how many times that the
 real work takes. On the test machine seeing takes 1.6 yards in the wood, 1.5 at a base and 3.5 in the Pinewood, within 5% however busy it is. With every line walked twice it is 2.7, 2.5 and 5.8, and the limits lie between the two. Raise a limit in yards only for something that

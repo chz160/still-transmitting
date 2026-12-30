@@ -46,6 +46,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Until all that this page has begun by itself is through, however long that takes. */
+const through = (b: Backup) => b['last'];
 const tickThere = async (b: Backup) => {
   const r = await b.fetch(b.link!.code);
   return 'state' in r ? r.state.tick : r.failed;
@@ -159,11 +161,17 @@ describe('backing up', () => {
 });
 
 describe('by itself', () => {
-  const settle = () => new Promise((done) => setTimeout(done, 30));
+  /** The moment in between is for whatever comes although it should not. What is right does not depend on it. */
+  const settle = async (b: Backup) => {
+    await through(b);
+    await new Promise((done) => setTimeout(done, 30));
+    await through(b);
+  };
 
   it('does nothing without a backup', async () => {
-    phone().auto(at(10));
-    await settle();
+    const b = phone();
+    b.auto(at(10));
+    await settle(b);
     expect(requests).toEqual([]);
   });
 
@@ -172,13 +180,13 @@ describe('by itself', () => {
     const b = phone();
     await b.start(at(10));
     b.auto(at(20));
-    await settle();
+    await settle(b);
     b.auto(at(30));
-    await settle();
+    await settle(b);
     expect(await tickThere(b)).toBe(20);
     vi.setSystemTime(Date.now() + EVERY);
     b.auto(at(40));
-    await settle();
+    await settle(b);
     expect(await tickThere(b)).toBe(40);
   });
 
@@ -187,7 +195,7 @@ describe('by itself', () => {
     await b.start(at(10));
     way = down;
     expect(() => b.auto(at(20))).not.toThrow();
-    await settle();
+    await settle(b);
     expect(b.link).toMatchObject({ failed: 'away' });
     way = null;
     expect(await b.now(at(30))).toBeNull();
@@ -200,21 +208,21 @@ describe('by itself', () => {
     await b.start(at(10));
     way = down;
     b.auto(at(20));
-    await settle();
+    await settle(b);
     const n = requests.length;
     way = null;
     vi.setSystemTime(Date.now() + EVERY_AWAY - 1);
     b.auto(at(30));
-    await settle();
+    await settle(b);
     expect(requests).toHaveLength(n);
     vi.setSystemTime(Date.now() + 1);
     b.auto(at(40));
-    await settle();
+    await settle(b);
     expect(await tickThere(b)).toBe(40);
     // And then as seldom as ever.
     vi.setSystemTime(Date.now() + EVERY_AWAY);
     b.auto(at(50));
-    await settle();
+    await settle(b);
     expect(await tickThere(b)).toBe(40);
   });
 
@@ -222,7 +230,7 @@ describe('by itself', () => {
     const b = phone();
     await b.start(at(500));
     b.auto(at(1, 2));
-    await settle();
+    await settle(b);
     expect(await b.now(at(1, 2))).toBe('other');
     expect(await tickThere(b)).toBe(500);
     // Only when the player says so.
@@ -232,6 +240,7 @@ describe('by itself', () => {
   });
 
   it('stops when the copy comes from another phone, until the player decides', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const old = phone();
     await old.start(at(10));
     const { code } = old.link!;
@@ -243,11 +252,13 @@ describe('by itself', () => {
     expect(await other.now(at(900))).toBeNull();
     hold(first);
     old.auto(at(20));
-    await settle();
+    await settle(old);
     expect(old.link!.failed).toBe('other');
     const n = requests.length;
+    // Long enough for the next one, if nothing were in the way.
+    vi.setSystemTime(Date.now() + EVERY);
     old.auto(at(30));
-    await settle();
+    await settle(old);
     expect(requests).toHaveLength(n);
     expect(await tickThere(old)).toBe(900);
     expect(await old.now(at(40), await seenBy(old))).toBeNull();
@@ -598,15 +609,14 @@ describe('a phone that goes off without warning', () => {
     first.setItem('still-transmitting/backup', JSON.stringify(link));
     const b = here();
     expect(b.link).toMatchObject(link);
-    await settle();
+    await through(b);
     expect(db.kept.there).toMatchObject(link);
     expect(await b.now(at(20))).toBeNull();
     expect(b.link!.code).toBe(link.code);
   });
 
   it('writes nothing down on a phone without a backup', async () => {
-    here();
-    await settle();
+    await through(here());
     expect(db.kept.there).toBeUndefined();
     expect([...first.map]).toEqual([]);
   });
@@ -619,7 +629,7 @@ describe('a phone that goes off without warning', () => {
     expect([...first.map]).toEqual([]);
     expect(JSON.stringify(db.kept.there)).toMatch(/^\{"n":\d+\}$/);
     const b = restart();
-    await settle();
+    await through(b);
     expect(b.link).toBeNull();
     expect([...first.map]).toEqual([]);
     // The next one is there to stay, also if somebody has set the clock back.
@@ -628,7 +638,7 @@ describe('a phone that goes off without warning', () => {
     const { code } = b.link!;
     first.map.clear();
     const c = here();
-    await settle();
+    await through(c);
     expect(c.link!.code).toBe(code);
   });
 
@@ -643,7 +653,7 @@ describe('a phone that goes off without warning', () => {
     expect(JSON.stringify([...first.map])).not.toContain('code');
     db.kept.way = null;
     const b = here();
-    await settle();
+    await through(b);
     expect(b.link).toBeNull();
     expect([...first.map]).toEqual([]);
   });
@@ -712,7 +722,8 @@ describe('a phone that goes off without warning', () => {
     expect(b.link!.code).not.toBe(code);
     db.kept.way = null;
     const c = here();
-    await vi.waitFor(() => expect(c.link!.code).toBe(code));
+    await through(c);
+    expect(c.link!.code).toBe(code);
   });
 
   it('knows its copies again as soon as the database answers, if that was late', async () => {
@@ -727,8 +738,9 @@ describe('a phone that goes off without warning', () => {
     db.kept.way = null;
     // The same page, without a new start.
     await b.now(at(31));
-    // Nothing has waited for it, so it may only be here by now.
-    await vi.waitFor(() => expect(b.link!.sent).toContain(sum));
+    // Nothing has waited for it. The database does one thing after the other, so once it has done this one, it has answered.
+    await db.vault.change(() => undefined);
+    expect(b.link!.sent).toContain(sum);
     expect(await b.now(at(40))).toBeNull();
     expect(await tickThere(b)).toBe(40);
   });
@@ -753,13 +765,17 @@ describe('a phone that goes off without warning', () => {
     await a.start(at(10));
     let answer = () => {};
     const slow = new Promise<void>((done) => (answer = done));
-    way = async (go) => {
-      const r = await go();
-      await slow;
-      return r;
-    };
-    const one = a.now(at(20));
-    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    let one!: Promise<unknown>;
+    await new Promise<void>((arrived) => {
+      way = async (go) => {
+        const r = await go();
+        arrived();
+        await slow;
+        return r;
+      };
+      one = a.now(at(20));
+    });
+    expect(requests).toHaveLength(2);
     way = async (go) => {
       await go();
       return down();
@@ -792,13 +808,17 @@ describe('a phone that goes off without warning', () => {
     await a.start(at(10));
     let answer = () => {};
     const slow = new Promise<void>((done) => (answer = done));
-    way = async (go) => {
-      const r = await go();
-      await slow;
-      return r;
-    };
-    const one = a.now(at(20));
-    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    let one!: Promise<unknown>;
+    await new Promise<void>((arrived) => {
+      way = async (go) => {
+        const r = await go();
+        arrived();
+        await slow;
+        return r;
+      };
+      one = a.now(at(20));
+    });
+    expect(requests).toHaveLength(2);
     // It hears that there is another copy, but not that its own has taken the place of that.
     way = async (go) => {
       const r = await go();

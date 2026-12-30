@@ -1,9 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
+import { WAITS } from '../helpers/busy.ts';
 
 const bot = (...args: string[]) => botWith([], ...args);
+/** Seconds of processor time, for the bot itself and for each process that it starts. Whatever takes longer never ends. By the clock on the wall, a busy machine would look the same. */
+const MOST = 100;
 const botWith = (preload: string[], ...args: string[]) => {
-  const r = spawnSync(process.execPath, ['--import', 'tsx', ...preload, 'scripts/bot.ts', ...args], { encoding: 'utf8', timeout: 100_000 });
+  const node = [process.execPath, '--import', 'tsx', ...preload, 'scripts/bot.ts', ...args];
+  // The clock on the wall is only for one that waits for something that never comes.
+  const r = spawnSync('sh', ['-c', `ulimit -t ${MOST} && exec "$@"`, 'sh', ...node], { encoding: 'utf8', timeout: WAITS });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 
@@ -40,9 +45,9 @@ it('exits with an error if the only game was not good enough, however it was ask
 it('counts a process that dies or never ends as a broken game, and plays the rest', () => {
   const bad = ['--import', './tests/helpers/badBot.mjs'];
   // One process, so that somebody has to take over from the one that died. Nothing else could make this run fail.
-  const died = botWith(bad, '--seeds', '4', '--from', '1', '--days', '1', '--jobs', '1', '--need', '0', '--patience', '20');
+  const died = botWith(bad, '--seeds', '4', '--from', '1', '--days', '1', '--jobs', '1', '--need', '0', '--patience', '2');
   expect(died.err).toContain('seed 2: its process died (7)');
-  expect(died.err).toContain('seed 3: did not end within 20 s');
+  expect(died.err).toContain('seed 3: did not end within 2 s');
   expect(died.code).toBe(1);
   for (const [seed, end] of [[1, 'alive'], [2, 'BROKEN'], [3, 'BROKEN'], [4, 'alive']]) expect(died.out).toMatch(new RegExp(`^\\| +${seed} \\| +[\\d.]+ \\| +${end} \\|`, 'm'));
 });

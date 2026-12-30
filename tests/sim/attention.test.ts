@@ -995,7 +995,8 @@ describe('a night asleep', () => {
 });
 
 describe('six days', () => {
-  it('bring clearly fewer raids to somebody quiet than to somebody loud', () => {
+  // Forty seconds of work.
+  it('bring clearly fewer raids to somebody quiet than to somebody loud', { meta: { seconds: 400 } }, () => {
     const seeds = [1, 2, 3, 4];
     const quiet = seeds.map((s) => live(s, QUIET));
     const loud = seeds.map((s) => live(s, LOUD));
@@ -1011,6 +1012,5 @@ describe('six days', () => {
       expect(l.raids.every((d) => d >= 3)).toBe(true);
       expect(new Set(l.raids).size, 'at most one in a night').toBe(l.raids.length);
     }
-  // Forty seconds of work, and much longer on a machine that is busy with other things.
-  }, 400_000);
+  });
 });
