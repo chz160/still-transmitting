@@ -3,6 +3,7 @@ import { KEPT, type KeptType } from '../../src/data/enemies.ts';
 import { DECOY } from '../../src/data/gear.ts';
 import { NOISE } from '../../src/data/noise.ts';
 import { TIME } from '../../src/data/light.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { blockedTile, obstacleDepth } from '../../src/sim/move.ts';
 import { count } from '../../src/sim/pack.ts';
@@ -12,9 +13,10 @@ import { fade } from '../../src/sim/systems/attention.ts';
 import { throwDecoy } from '../../src/sim/systems/decoy.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { sees } from '../../src/sim/systems/light.ts';
 import { quickItem } from '../../src/sim/systems/player.ts';
 import { sleep } from '../../src/sim/systems/sleep.ts';
-import type { Kept, SimEvent } from '../../src/sim/types.ts';
+import type { Input, Kept, KeptMode, SimEvent } from '../../src/sim/types.ts';
 import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { captive } from '../helpers/captive.ts';
 import { run, until } from '../helpers/inputs.ts';
@@ -224,6 +226,8 @@ describe('those who can see', () => {
       const events = log(sim, 2);
       expect(sim.lamps.length).toBeGreaterThan(0);
       expect([of(events, 'keptLured'), k.wise ?? false]).toEqual([goes ? 1 : 0, goes]);
+      // It is afraid, which is not the same as seeing through it.
+      expect([of(events, 'fooled'), of(events, 'unmoved')]).toEqual([goes ? 1 : 0, 0]);
     }
   });
 
@@ -374,6 +378,226 @@ describe('what is said about it', () => {
     const opened = openSave(JSON.parse(JSON.stringify(seal(cloneState(sim.state), 1, 'a', 'b'))), 'b');
     if (!('state' in opened)) throw new Error(opened.problem);
     expect(said(log(new Sim(opened.state), 2))).toEqual([]);
+  });
+});
+
+/** One that can no longer be drawn away by a tin: it knows what that is, or whom it has come for. */
+const settled = (sim: Sim, k: Kept) => !KEPT[k.type].blind && (!!k.wise || !!sim.state.groups[k.group]?.raid);
+/** On its way to that tin, or at it. */
+const after = (k: Kept, d: { x: number; y: number }) => (KEPT[k.type].blind ? k.mode === 'hunt' || k.mode === 'strike' : k.mode === 'lured') && k.heard?.x === d.x && k.heard.y === d.y;
+
+/**
+ * Plays for as long as the only tin rattles, and compares every word with what is seen to happen: before it, in that moment and until the end. Gives back what was said, and when.
+ */
+function judge(sim: Sim, input: (sim: Sim) => Partial<Input> = () => ({}), name = ''): { said: string[]; at: number } {
+  const said: string[] = [];
+  let at = -1;
+  /** Those of whom it was said that they are not fooled, so none of them may go any more. */
+  let vouched: Kept[] = [];
+  /** For how many ticks on end somebody in sight was on their way, and for how many nobody in reach was left who could go while somebody who hears it does not care. */
+  let [going, cold] = [0, 0];
+  let [d] = sim.state.decoys;
+  for (let i = 0; i < (DECOY.rattles + 1) * 30 && !sim.state.player.defeated; i++) {
+    run(sim, 1 / 30, input(sim));
+    d ??= sim.state.decoys[0];
+    const word = said.length;
+    for (const e of sim.events) if (e.type === 'fooled' || e.type === 'unmoved') said.push(e.type);
+    if (!d || !sim.state.decoys.length) continue;
+    const tin = d;
+    const all = sim.state.kept.filter((k) => k.mode !== 'down');
+    const seen = all.filter((k) => sees(sim, k));
+    const near = (k: Kept) => d!.air <= 0 && gap(k, tin) < NOISE.rattle;
+    // The words go by where they stood before their own step in this tick. At the edge of sight that makes a difference.
+    const wasSeen = (k: Kept) => sees(sim, { x: k.prevX, y: k.prevY });
+    const goes = seen.some((k) => after(k, tin) && wasSeen(k));
+    const open = all.filter((k) => !settled(sim, k) || k.mode === 'lured');
+    if (said.length > word) {
+      at = i / 30;
+      if (said.at(-1) === 'fooled') strict(goes || going > 0, `${name}: nobody in sight goes, at ${at}`);
+      else {
+        strict(!all.some((k) => after(k, tin)), `${name}: somebody is on their way, at ${at}`);
+        strict(!open.some((k) => sees(sim, k) && wasSeen(k)), `${name}: one in sight can still fall for it, at ${at}`);
+        strict(seen.some((k) => settled(sim, k)), `${name}: it is about nobody, at ${at}`);
+        vouched = seen;
+      }
+    }
+    for (const k of vouched) strict(!after(k, tin), `${name}: one that is not fooled goes there after all, at ${i / 30}`);
+    going = goes ? going + 1 : 0;
+    cold = d.left < DECOY.rattles - DECOY.verdict && !open.some((k) => near(k) || sees(sim, k)) && seen.some((k) => near(k) && k.mode !== 'flee' && wasSeen(k) && !after({ ...k, mode: 'lured' }, tin)) ? cold + 1 : 0;
+    strict(said.length > 0 || (going < 3 && cold < 3), `${name}: nothing is said, at ${i / 30}`);
+  }
+  strict(said.length < 2, `${name}: ${said.join()}`);
+  return { said, at };
+}
+function strict(holds: boolean, why: string): void {
+  if (!holds) throw new Error(why);
+}
+
+describe('the words are true the first time, and stay true', () => {
+  it.each([
+    ['a calm Breaker 2 m away', 'breaker', 2, {}],
+    ['a calm Breaker 3 m away', 'breaker', 3, {}],
+    ['a calm Caller 2 m away', 'caller', 2, {}],
+    ['a calm Watcher 3 m away', 'watcher', 3, {}],
+    ['a Caller that circles', 'caller', 6, { mode: 'circle' }],
+    ['a Caller that charges', 'caller', 5, { mode: 'charge' }],
+    ['a Watcher that charges', 'watcher', 5, { mode: 'charge', until: 1.5 }],
+    ['a Breaker that circles', 'breaker', 5, { mode: 'circle' }],
+  ] as [string, KeptType, number, Partial<Kept>][])('%s is never said not to be fooled, whoever goes later', (_name, type, d, how) => {
+    // The player stands there, or runs away from it, which is what gives it the chance to go and look.
+    for (const move of [{ x: 0, y: 0 }, { x: -1, y: 0 }]) {
+      const sim = field(Math.PI / 2);
+      sim.state.player.hp = 1e4;
+      near(sim, type, d, 0, { until: 999, ...how });
+      throwDecoy(sim);
+      expect(judge(sim, () => ({ move })).said).not.toContain('unmoved');
+    }
+  });
+
+  it('a guard that notices the player as the tin lands has not seen through it', () => {
+    const sim = field(Math.PI / 2);
+    const k = near(sim, 'watcher', 8, 0, { mode: 'guard', post: { x: FIELD.x + 8, y: FIELD.y } });
+    throwDecoy(sim);
+    let spotted = false;
+    const { said } = judge(sim, () => ((spotted ||= sim.events.some((e) => e.type === 'keptSpot')), {}));
+    expect(spotted).toBe(true);
+    expect([k.wise, said]).toEqual([undefined, []]);
+  });
+
+  it('waits for a calm one that stands too near, and is said as soon as that one is gone', () => {
+    const sim = field(Math.PI / 2);
+    near(sim, 'watcher', 9, -0.5, { until: 999, wise: true });
+    const k = near(sim, 'caller', 3, 0, { mode: 'stagger', until: 999 });
+    throwDecoy(sim);
+    const events = log(sim, 4);
+    expect([of(events, 'fooled'), of(events, 'unmoved')]).toEqual([0, 0]);
+    sim.state.kept.splice(sim.state.kept.indexOf(k), 1);
+    expect(of(log(sim, 1), 'unmoved')).toBe(1);
+  });
+
+  it('of one that sees through it a word comes a second after the tin is down, of raiders too, whatever they are doing', () => {
+    for (const mode of ['watch', 'circle', 'charge'] as const) {
+      for (const raid of [false, true]) {
+        const sim = field(Math.PI / 2);
+        const k = near(sim, 'watcher', 8, 0, { mode, until: 999, ...(!raid && { wise: true }) });
+        bind(sim, [k], raid);
+        throwDecoy(sim);
+        const { said, at } = judge(sim);
+        expect(said, mode).toEqual(['unmoved']);
+        expect(at).toBeGreaterThan(DECOY.verdict);
+        expect(at).toBeLessThan(DECOY.verdict + DECOY.flight + 0.2);
+      }
+    }
+  });
+
+  it('one that went there unseen, and turned on the player, has not seen through that tin', () => {
+    const sim = field(Math.PI / 2);
+    sim.state.tick = (TIME.nightStarts + 40) * 30;
+    const k = near(sim, 'watcher', 12, 0, { until: 999 });
+    lay(sim, FIELD.x + 7, FIELD.y);
+    const said: SimEvent[] = log(sim, 2);
+    expect(k.mode).toBe('lured');
+    // Something in the dark makes it join a fight.
+    Object.assign(k, { mode: 'circle', t: 0, until: 999 });
+    sim.state.player.pack.push({ item: 'lantern', n: 1 });
+    Object.assign(k, { x: FIELD.x + 6 });
+    said.push(...log(sim, 3));
+    expect([of(said, 'fooled'), of(said, 'unmoved')]).toEqual([0, 0]);
+  });
+
+  it('nothing is said about one that runs away, whether it knows what a tin is or not', () => {
+    for (const more of [{}, { wise: true as const }]) {
+      const sim = field(Math.PI / 2);
+      const k = near(sim, 'watcher', 4, 0, { mode: 'flee', ...more });
+      // On its way, so that it hears it for long enough.
+      lay(sim, FIELD.x + 11, FIELD.y + 3);
+      const events = log(sim, DECOY.verdict + 0.1);
+      expect([k.mode, sees(sim, k)]).toEqual(['flee', true]);
+      expect([of(events, 'fooled'), of(events, 'unmoved')]).toEqual([0, 0]);
+      expect(judge(sim).said).toEqual([]);
+    }
+  });
+
+  it('while it is on its way to one tin it is not said to see through the next, but afterwards it is', () => {
+    const sim = field(Math.PI / 2);
+    near(sim, 'watcher', 9, 0, { until: 999 });
+    throwDecoy(sim);
+    run(sim, 1.5);
+    lay(sim, FIELD.x + 5, FIELD.y - 4);
+    const [first, second] = sim.state.decoys;
+    const said: [string, number][] = [];
+    until(sim, 25, () => {
+      for (const e of sim.events) if (e.type === 'unmoved' || e.type === 'fooled') said.push([e.type, sim.state.decoys.length]);
+      return !sim.state.decoys.length;
+    });
+    // By then the first is trodden on.
+    expect(said).toEqual([['unmoved', 1]]);
+    expect([first!.told, second!.told]).toEqual([true, true]);
+  });
+
+  it('comes once, when somebody who does not care walks up to several tins', () => {
+    const sim = field();
+    for (let i = 0; i < 4; i++) lay(sim, FIELD.x + 4 + i, FIELD.y + 3);
+    run(sim, 3);
+    bind(sim, [near(sim, 'watcher', 9, 0, { until: 999 })], true);
+    expect(of(log(sim, 5), 'unmoved')).toBe(1);
+  });
+
+  /** All that they can be busy with. The Warden is not in the game yet. */
+  const BUSY: Record<Exclude<KeptType, 'warden'>, KeptMode[]> = {
+    watcher: ['watch', 'guard', 'scout', 'probe', 'retreat', 'circle', 'charge', 'strike', 'recover', 'evade', 'stagger', 'flee', 'down', 'fetch'],
+    caller: ['watch', 'scout', 'probe', 'retreat', 'circle', 'charge', 'lead', 'call', 'recover', 'stagger', 'flee', 'down', 'fetch'],
+    breaker: ['watch', 'guard', 'scout', 'probe', 'retreat', 'circle', 'charge', 'strike', 'sweep', 'recover', 'flee', 'down', 'wreck'],
+    hollow: ['listen', 'hunt', 'strike', 'recover', 'stagger', 'flee', 'down'],
+  };
+  const TYPES = Object.keys(BUSY) as (keyof typeof BUSY)[];
+
+  /** One of them in the field, in the middle of something. */
+  function busy(sim: Sim, r: Rng, type: KeptType, mode: KeptMode, d: number, ang: number): Kept {
+    const k = near(sim, type, d, ang, { mode, until: r.pick([0.4, 2, 60]) });
+    if (mode === 'guard') k.post = { x: k.x, y: k.y };
+    if (mode === 'down' || r.chance(0.15)) k.hp = KEPT[type].hp * 0.2;
+    if (type !== 'hollow' && r.chance(0.3)) k.wise = true;
+    return k;
+  }
+
+  it('whoever is there, whatever they are doing and wherever they stand: one word at the most for each tin, and never an untrue one', () => {
+    const r = Rng.seeded(122);
+    const tally: Record<string, number> = {};
+    const moves = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: -1, y: 0 }, { x: 0.3, y: 0.3 }, { x: 0.6, y: -0.8 }];
+    const play = (first: [keyof typeof BUSY, KeptMode, number], others: number) => {
+      const sim = field(r.range(-3, 3));
+      const night = r.chance(0.35);
+      if (night) sim.state.tick = (TIME.nightStarts + 40) * 30;
+      if (r.chance(0.5)) sim.state.player.pack.push({ item: 'lantern', n: 1 });
+      sim.state.player.hp = 1e4;
+      const all = [busy(sim, r, first[0], first[1], first[2], r.range(-3, 3))];
+      for (let i = 0; i < others; i++) {
+        const type = r.pick(TYPES);
+        all.push(busy(sim, r, type, r.pick(BUSY[type]), r.range(2, 18), r.range(-3, 3)));
+      }
+      const raid = r.chance(0.2);
+      if (raid || r.chance(0.5)) {
+        bind(sim, all, raid);
+        const { mode } = all[0]!;
+        if (mode === 'scout' || mode === 'probe') sim.state.groups[all[0]!.group]!.errand = { do: mode, x: FIELD.x, y: FIELD.y, r: 5, until: sim.state.tick + 300, left: 2 };
+      }
+      const move = r.pick(moves);
+      const fights = r.chance(0.25);
+      const name = JSON.stringify([night, raid, fights, move, all.map((k) => [k.type, k.mode, +gap(k, FIELD).toFixed(1), k.wise])]);
+      if (r.chance(0.5)) throwDecoy(sim);
+      else lay(sim, FIELD.x + r.range(-9, 9), FIELD.y + r.range(-9, 9));
+      const word = judge(sim, () => ({ move, action: fights }), name).said[0] ?? 'nothing';
+      for (const about of [word, `${first[0]} ${word}`]) tally[about] = (tally[about] ?? 0) + 1;
+    };
+    // Each kind in each mode, near and far, alone and in company.
+    for (const type of TYPES) for (const mode of BUSY[type]) for (const d of [2, 3.5, 6, 9, 13]) for (const others of [0, 2]) play([type, mode, d], others);
+    console.log(JSON.stringify(tally));
+    // It has something to say in all of these ways, or the test would show nothing.
+    for (const word of ['fooled', 'unmoved', 'nothing']) expect(tally[word], word).toBeGreaterThan(40);
+    for (const type of TYPES) expect(tally[`${type} fooled`], type).toBeGreaterThan(10);
+    // Of a Hollow it is never said, so there is only the company that it is in.
+    for (const type of TYPES) if (type !== 'hollow') expect(tally[`${type} unmoved`], type).toBeGreaterThan(10);
   });
 });
 

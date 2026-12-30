@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
+import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -97,7 +98,7 @@ const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0,
 /** Where the letters in the plan of each cave are in the game, and one place of each sort of its rooms, lights and hazard. */
 const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Zlr^*@\d]/.test(c)))) as Record<string, [number, number]>;
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
-const consts = { EATING, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { RADIO_SAID, EATING, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -135,7 +136,12 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
-  { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')) },
+  { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')), sees: '.wire .trace' },
+  { name: 'the radio of two sets, over the name of a place', open: (s) => (s.g.wire.show('answer'), Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.wire .trace' },
+  { name: 'the radio of a whole crowd, and words about a piece', open: (s) => (s.g.wire.show('crowd'), s.g.placing.start(s.g.sim, 'shelter')), sees: '.wire .trace' },
+  ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio: ${word}`, open: new Function('s', `s.g.wire.show('ticks'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
+  // Each of them, because the longest words are not always those that take the most lines.
+  ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio, with other messages: ${word}`, open: new Function('s', `s.needs(20), s.say('+12 Driftwood', 'Your bag is full'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
 
@@ -196,6 +202,7 @@ export const CAVE_SCREENS: Screen[] = [
 export const MENU_SCREENS: Screen[] = [
   { name: 'bag', open: (s) => s.bag('bag') },
   { name: 'bag, empty', open: (s) => (s.pack(), s.needs(12), s.bag('bag')) },
+  { name: 'bag, over a line about the radio that is still to be read', open: (s) => (s.g.hud.toast(c.RADIO_SAID.what, true), s.bag('bag')) },
   { name: 'bag, food', open: (s) => s.bag('bag', '[data-item=stew]') },
   { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
   { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },
