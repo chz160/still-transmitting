@@ -14,7 +14,7 @@ import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { inSight } from '../../src/sim/systems/light.ts';
 import type { MoveProblem } from '../../src/sim/systems/relocate.ts';
 import { canPlace, footprint } from '../../src/sim/systems/structures.ts';
-import { idleInput, type Command, type Input, type KeptMode, type Turn } from '../../src/sim/types.ts';
+import { idleInput, type Command, type Drop, type Input, type KeptMode, type Turn } from '../../src/sim/types.ts';
 import { G, heightAt } from '../../src/sim/world/area.ts';
 import { openNeeds } from '../../src/ui/blueprints.ts';
 import { hardPressed, Placing, type Tool } from '../../src/ui/placing.ts';
@@ -389,6 +389,24 @@ describe('when a Kept comes', () => {
     kept(sim, 4, 'listen', 'hollow');
     sim.state.kept.shift();
     expect(hardPressed(sim)).toBe(true);
+  });
+
+  it('says what the button would take of what the player has put down, and nothing over anything else that lies there', () => {
+    const { sim, placing } = field();
+    const p = sim.state.player;
+    const drop: Drop = { id: 900, area: 'test', x: p.x + 0.6, y: p.y, item: 'stone', n: 9, delay: 0, shed: true };
+    sim.state.drops = [drop];
+    const says = () => tagFor(sim, placing, pickTarget(sim))?.html.replace(/<[^>]*>/g, '');
+    expect(says()).toBe('Pick up 9');
+    drop.n = 1;
+    expect(says()).toBe('Pick up ');
+    p.pack = Array.from({ length: 14 }, () => ({ item: 'leaves', n: 30 }));
+    expect(pickTarget(sim)).toMatchObject({ verb: 'pickup', obstacle: 'bagFull' });
+    expect(says()).toBeUndefined();
+    p.pack = [];
+    delete drop.shed;
+    expect(pickTarget(sim)).toMatchObject({ verb: 'pickup' });
+    expect(says()).toBeUndefined();
   });
 
   it('is in the way of no fight with its words', () => {

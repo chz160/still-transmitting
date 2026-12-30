@@ -183,7 +183,7 @@ export class Hud {
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
-    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : LABELS[target.verb];
+    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : LABELS[target.verb] + (target.verb === 'pickup' && target.drop.shed ? ` ${target.drop.n > 1 ? `${target.drop.n} ` : ''}${ITEMS[target.drop.item].name.toLowerCase()}` : '');
     if (label + weapon + dim + left !== this.face) {
       this.face = label + weapon + dim + left;
       this.main.dataset.verb = verb;

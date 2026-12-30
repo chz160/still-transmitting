@@ -424,7 +424,7 @@ export interface Drop {
   wanted?: true;
   /** The player has been told that the bag has no room for it. */
   left?: true;
-  /** Put down on purpose, and the player has not stepped away from it since. Until then only the button picks it up again. */
+  /** Put down on purpose. Walking over it never picks it up again, only a press of the button that is meant for it. */
   shed?: true;
 }
 

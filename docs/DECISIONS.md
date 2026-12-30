@@ -880,3 +880,14 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 **Words wait while the game stands still.** Before, messages about the radio waited only behind the bag and a box, and went by unseen behind a pause, a call or a turned phone. Now whatever stops the game sets `Hud.still`, and what is said only once waits with it, unseen, for as long as that lasts.
 
 **The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.
+
+## What was put down stays down (#172)
+
+- **No time after which it can be taken again.** The fault would only come later: whoever goes on working beside it would have it back after that time.
+- **It is not offered while it falls.** A thumb that comes down right after the bag has closed is meant for something else. That is a third of a second, and the next press takes it.
+- **It is not offered in a fight** (`inFight`, as with cooking). Somebody who taps fast would take the stones back between two blows. Everything else on the ground is, because it may be an arrow.
+- **What falls out of a bag that got smaller is not marked.** The player put the satchel down and not the rest. Take the satchel up again, and the rest comes along by walking.
+- **It stays marked for the next survivor.** The one at the phone is the same. In a bag, a box or a thief's hands a thing has no mark, so what comes out of those is like any other.
+- **Whoever stands on it with their back to a way in, a box, a bag that nothing more fits out of or something that they have read gets it.** The issue says that it comes only when nothing else has work for the button. Taken to the letter, a thing right in a mouth could never be had again, because a mouth is offered from 2.4 m and a hand
+  reaches 1.9 m; and neither could one in the corner behind the chart in the Tidewell. A test goes over every spot at all mouths and clues, and `npm run ordeal` found the bag. Whoever looks at the mouth or the box still gets that.
+- **The words are over the thing and not on the button,** as with cooking: there is no room for them on it. A screen reader hears "Pick up 9 stone" at the button. With a full bag there are none: the button is dim, and a tap says why.

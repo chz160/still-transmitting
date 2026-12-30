@@ -184,7 +184,7 @@ export class Mind {
 
   /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
   press(t: Target, why: string): Act {
-    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read';
+    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || (t.verb === 'pickup' && t.drop.shed);
     const { act } = this.view.me;
     // What takes a press of its own happens by itself after that.
     if (own && act?.kind === 'work') return { why };

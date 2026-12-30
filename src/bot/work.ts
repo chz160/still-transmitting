@@ -68,7 +68,7 @@ export function workAt(m: Mind, key: string, at: Point, is: Is, why: string, nea
   if (byTheWay(m, t)) return m.press(t!, `${t!.verb} by the way`);
   if (Math.hypot(at.x - v.me.x, at.y - v.me.y) < 2.4) {
     errand.there ??= v.tick;
-    // Something that lies there, or water that waits, has the button before the work has. The quickest way past it is to take it.
+    // Something that lies there, or water that waits, has the button before the work has. The quickest way past it is to take it. What it threw away itself is never before any work.
     if (t && !t.obstacle && ((t.verb === 'pickup' && !t.drop.shed) || t.verb === 'take')) return t.noted ? { why: 'waits for what is falling' } : m.press(t, `${t.verb}: it is in the way`);
     // So does an animal that stands there. It gives meat. Only a boar is better left alone: if it does not go, the bot does.
     if (t?.verb === 'attack' && 'kind' in t.foe && !isBeast(t.foe.kind)) return m.press(t, `hits the ${t.foe.kind}: it is in the way`);
@@ -78,8 +78,8 @@ export function workAt(m: Mind, key: string, at: Point, is: Is, why: string, nea
     }
   }
   const late = v.tick - errand.since > BOT.errand * TICK_RATE || (errand.there !== null && v.tick - errand.there > BOT.fumbles * TICK_RATE);
-  // What it threw away itself, or a box, is also offered before a plant. It goes around to the other side of that.
-  const block = errand.there !== null && t && !t.obstacle && ((t.verb === 'pickup' && t.drop.shed) || ('piece' in t && key.startsWith('node'))) ? t : null;
+  // A box is also offered before a plant. It goes around to the other side of that.
+  const block = errand.there !== null && t && !t.obstacle && 'piece' in t && key.startsWith('node') ? t : null;
   const d = block ? Math.hypot(at.x - block.x, at.y - block.y) || 1 : 1;
   const move = late ? null : block ? m.legs.toward(`${key}, around`, { x: at.x + (at.x - block.x) / d, y: at.y + (at.y - block.y) / d }, 0) : m.legs.toward(key, at, near);
   if (move) return { why, move };
@@ -266,7 +266,7 @@ export function workOn(m: Mind, what: string, s: Readonly<Structure>, is: Is, wh
   const t = m.view.target;
   if (t && mine(t)) side.since = null;
   // On the spot it waits for what the button offers.
-  else if (there && side.at && t?.verb !== 'pickup') return { why };
+  else if (there && side.at && (t?.verb !== 'pickup' || t.drop.shed)) return { why };
   return workAt(m, key, side.at ?? middle(s), mine, why, 0);
 }
 

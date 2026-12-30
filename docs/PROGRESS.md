@@ -174,8 +174,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   never got one together in four days, because it did not think of leaving things in the box.
 - Machete and lantern take two more places, for good. So once it has them it leaves the spear and the torch behind (`OUTDONE` in `src/data/bot.ts`). Before it did, its bag was so full that it threw out and picked up the same wood for days and slept
   beside a dead fire. People may feel the same squeeze: ask.
-- What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
-  it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
+- What lies on the ground, and a storage box, get the button before plants do. So a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
+  What the bot or a player has put down themselves is not in the way any more: it comes after all work and stays there until somebody presses for it (#172). Noah had run into that.
 
 - **With the survivors (#29) both tables are the same as with the gear alone,** measured again after the two had been joined, all three ways to play over three and over ten days. Nobody dies for good in these games: the one who is taken gets out and lives.
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
