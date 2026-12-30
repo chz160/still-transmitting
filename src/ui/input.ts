@@ -1,7 +1,10 @@
 import { LAYOUT, type Layout } from '../data/controls.ts';
 import { screenToWorld } from '../render/direction.ts';
+import { PLAYER } from '../data/tuning.ts';
 import type { Command, Input } from '../sim/types.ts';
 
+/** Of the knob on the stick, in CSS px. As in the stylesheet. */
+const KNOB = 27;
 /** Distance from the stick's centre, in CSS px, that counts as full tilt. */
 const STICK_RADIUS = 50;
 /** The camera looks down at a slant, so a metre of ground is drawn this much shorter up the screen than across it (engine ELEVATION). */
@@ -24,6 +27,8 @@ export class Controls {
   /** With the fingers on each. */
   private buttons: { el: HTMLElement; ids: Set<number> }[] = [];
   private knob: HTMLElement;
+  /** Somebody near goes by steps alone. */
+  private hushed = false;
   enabled = false;
   /** Where the buttons lie, for the simulation. */
   layout: Layout = LAYOUT;
@@ -38,6 +43,9 @@ export class Controls {
 
   constructor(private zone: HTMLElement, private ring: HTMLElement) {
     this.knob = ring.firstElementChild as HTMLElement;
+    // So wide that the whole knob is inside it for as long as the steps are quiet.
+    const quiet = PLAYER.quietTilt * STICK_RADIUS + KNOB;
+    Object.assign((ring.lastElementChild as HTMLElement).style, { width: `${quiet * 2}px`, height: `${quiet * 2}px`, margin: `${-quiet}px` });
     zone.addEventListener('pointerdown', this.down);
     zone.addEventListener('pointermove', this.move);
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(t, this.up);
@@ -92,9 +100,24 @@ export class Controls {
 
   /** Shows a faint stick at rest until the player has found it. */
   hint(): void {
-    if (this.used) return;
+    if (!this.used) this.rest();
+  }
+
+  private rest(): void {
     this.ring.removeAttribute('style');
     this.ring.classList.add('hint');
+  }
+
+  /** Shows up to where the stick is quiet, also while no thumb is on it: it has to be known before the first step. Returns whether that is news. */
+  hush(on: boolean): boolean {
+    if (on === this.hushed) return false;
+    this.hushed = on;
+    this.ring.classList.toggle('hush', on);
+    if (this.stick.id < 0) {
+      if (on) this.rest();
+      else if (this.used) this.ring.classList.remove('hint');
+    }
+    return true;
   }
 
   private down = (e: PointerEvent) => {
@@ -132,6 +155,7 @@ export class Controls {
     this.stick.dx = this.stick.dy = 0;
     this.ring.classList.remove('on', 'run');
     this.knob.style.transform = '';
+    if (this.hushed) this.rest();
   }
 
   private draw(): void {

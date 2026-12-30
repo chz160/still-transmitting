@@ -621,3 +621,14 @@ Small choices made without asking. Newest last.
 - **A tin that rattles when somebody dies goes on.** It lies on another shore than the next one, and those who were after the dead are gone, so it does nothing but run down and leave its scrap.
 - **"You have what Maren left", not "You have your pack again".** Whoever takes the bag of somebody who died never had it. The button says "Take the bag" then, and on the way out of a cave the game says whose bag is still in there. Only their own is "your pack".
 - **"Fall again, and you will not wake"** in the cell, in place of "and it is over": for the game it is not.
+
+## Heard by the blind (#132)
+
+- **A ring on the ground, not a readout beside the bars.** Both were built and looked at on 915x412. "Heard 8 m" with three waves is easy to read, but it stands in the corner, away from the Hollow that one has to watch, and leaves the player to guess whether that one is nearer than 8 m.
+  The ring answers just that, because the Hollow stands inside it or not. It costs a draw call, but only in caves, where there is room for more than a hundred.
+- **"Creep aside, then stand still", not "Stand still".** A Hollow runs to the place where it heard the last step and strikes there. In 20 simulated games everybody who froze on the spot was hit, and of those who first crept aside only 7 were (with 0.6 s to react).
+- **The guards are as they were**: no longer start for the captive, no change to speed, hearing or damage. Whoever knows what to do survives one mistake as the cave is (19 of 20 games with 0.3 s to react, 20 with 0.6 s, 19 with 0.8 s, 17 with a whole second), so what was missing was knowing it.
+- **The words come once for every survivor**, not once in a game: each has a first defeat of their own, and somebody else may be playing by then.
+- **The ring gets thicker instead of wider than 9 m.** Cracking roots are heard 13 m away, and a ring of that size lies outside the picture on every phone.
+- **On low phones the stick rests a little lower and nearer the edge**, for everybody and not only near the blind. It is easier to see now, so it must not lie under the labels of the needs.
+- **An unsaved game takes the place of the story on the page before the cell.** The two do not fit on the smallest phone together with what decides over life and death.

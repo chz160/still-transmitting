@@ -85,7 +85,7 @@ export class Hud {
     <div class="layer hud" hidden>
       <div class="layer hurt"></div>
       <div class="stick-zone"></div>
-      <div class="stick"><i></i></div>
+      <div class="stick"><i></i><b></b></div>
       <div class="layer cues"></div>
       <div class="foe" hidden><b></b><i></i></div>
       <div class="tag" aria-live="polite" hidden></div>
@@ -212,7 +212,7 @@ export class Hud {
     this.struck = Math.max(0, this.struck - dt);
     this.health.classList.toggle('struck', this.struck > 0);
     const steering = this.stick.classList.contains('on');
-    if (steering && !this.steering) this.marks.stale = true;
+    if (steering !== this.steering) this.marks.stale = true;
     this.steering = steering;
     // A label that has grown takes room from the messages.
     if (this.marks.stale) this.trim();
@@ -440,10 +440,19 @@ export class Hud {
 
   /** With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. */
   toast(text: string, radio = false): void {
+    this.say(text, radio ? 'radio' : undefined);
+  }
+
+  /** What to do now that one of the blind has heard the player. It stays as long as what is said about the radio, and longer than anything else that is there. */
+  heard(text: string): void {
+    this.say(text, 'ear');
+  }
+
+  private say(text: string, sign?: 'radio' | 'ear'): void {
     const el = document.createElement('div');
-    el.className = radio ? 'toast radio' : 'toast';
+    el.className = sign ? `toast ${sign}` : 'toast';
     el.textContent = text;
-    if (radio) el.insertAdjacentHTML('afterbegin', icon('radio'));
+    if (sign) el.insertAdjacentHTML('afterbegin', icon(sign));
     this.toasts.append(el);
     this.trim();
     this.marks.stale = true;
@@ -451,7 +460,7 @@ export class Hud {
     el.addEventListener('animationend', () => el.remove());
   }
 
-  /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, but the newest always stays. */
+  /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, and the newest always stays, unless what to do about the blind would have to go for it. */
   private trim(): void {
     const { children } = this.toasts;
     if (!children.length) return;
@@ -459,8 +468,10 @@ export class Hud {
     const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
     const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
     while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
-      const old = [...children].slice(0, -1);
-      (old.find((e) => !e.classList.contains('radio')) ?? old[0]!).remove();
+      const all = [...children];
+      const old = all.slice(0, -1);
+      const spare = (...signs: string[]) => old.find((e) => !signs.some((s) => e.classList.contains(s)));
+      (spare('radio', 'ear') ?? spare('ear') ?? all.at(-1)!).remove();
     }
   }
 
