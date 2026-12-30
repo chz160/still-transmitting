@@ -591,3 +591,125 @@ describe('a game that takes the place of another one', () => {
     expect(asked).toEqual([['readonly', 'default'], ['readwrite', 'strict'], ['readwrite', 'default']]);
   });
 });
+
+describe('a game that must be on the disk before its copy leaves', () => {
+  it('is written once more, strictly and in its own place, while ordinary saves stay as they are', async () => {
+    const main = new Fake();
+    const { saves } = await page(main, new Fake(true));
+    saves.save(at(10));
+    saves.save(at(20));
+    await settle();
+    saves.save(at(30));
+    expect(await saves.firmly(at(30))).toBe(true);
+    expect([...main.ticks].sort()).toEqual([20, 30]);
+    saves.save(at(40));
+    await settle();
+    expect(main.strict.filter(Boolean)).toHaveLength(1);
+    expect(main.strict.at(-1)).toBe(false);
+  });
+
+  it('is not said to be there before it is, nor if it only went to the other place', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const { saves } = await page(main, quick);
+    main.hangs = true;
+    saves.save(at(10));
+    let safe: boolean | null = null;
+    const done = saves.firmly(at(10)).then((o) => (safe = o));
+    await settle();
+    expect(safe).toBeNull();
+    main.hangs = false;
+    expect(await done).toBe(true);
+    main.fails = 'UnknownError';
+    saves.save(at(20));
+    expect(await saves.firmly(at(20))).toBe(false);
+    expect(quick.ticks).toContain(20);
+    // Once the database works again, it goes there as well.
+    main.fails = null;
+    expect(await saves.firmly(at(20))).toBe(true);
+    expect(main.ticks).toContain(20);
+  });
+
+  it('is not said to be there if this state was never handed over', async () => {
+    const { saves } = await page(new Fake(), new Fake(true));
+    expect(await saves.firmly(at(10))).toBe(false);
+    saves.save(at(10));
+    expect(await saves.firmly(at(20))).toBe(false);
+  });
+
+  it('is there right after a start too, also from another build or out of the quick place, and is not taken from another tab', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const a = await page(main, quick);
+    a.saves.save(at(10));
+    await settle();
+    main.hangs = true;
+    a.saves.save(at(20), true);
+    await settle();
+    // Closed before the database had it. The quick one did.
+    const slots = structuredClone(main.slots);
+    const again = Object.assign(new Fake(), { slots });
+    const b = await page(again, quick, 'another build');
+    expect(b.found.state?.tick).toBe(20);
+    expect(await b.saves.firmly(b.found.state!)).toBe(true);
+    expect([...again.ticks].sort()).toEqual([10, 20]);
+    expect(again.strict).toEqual([true]);
+    // The page that wrote it still may go on with it.
+    const c = await page(again, quick);
+    await c.saves.firmly(c.found.state!);
+    await b.saves.check();
+    expect(b.troubles).toEqual([]);
+    main.hangs = false;
+  });
+
+  it('counts if another tab has gone on with it, but not if that is another game', async () => {
+    const main = new Fake();
+    const a = await page(main, new Fake(true));
+    a.saves.save(at(10));
+    await settle();
+    const b = await page(main, new Fake(true));
+    b.saves.save(at(20));
+    await settle();
+    expect(await a.saves.firmly(at(10))).toBe(true);
+    expect([...main.ticks].sort()).toEqual([10, 20]);
+    b.saves.save({ ...at(30), seed: 2 });
+    b.saves.save({ ...at(40), seed: 2 });
+    await settle();
+    expect(await a.saves.firmly(at(10))).toBe(false);
+    expect(a.troubles).toEqual([]);
+  });
+
+  it('gets a second try, because a page that was asleep has lost its patience although the answer is there', async () => {
+    const main = new Fake();
+    const { saves } = await page(main, new Fake(true));
+    saves.save(at(10));
+    await settle();
+    const real = main.write.bind(main);
+    let tries = 0;
+    main.write = async (...a) => {
+      if (!tries++) throw new DOMException('no answer', 'TimeoutError');
+      return real(...a);
+    };
+    expect(await saves.firmly(at(10))).toBe(true);
+    expect(tries).toBe(2);
+  });
+
+  it('needs no place in a browser that never kept anything', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    main.fails = quick.fails = 'SecurityError';
+    storage();
+    const { saves } = await page(main, quick);
+    saves.save(at(10));
+    expect(await saves.firmly(at(10))).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('may take the place of one that is found only now, if that is in safety', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const a = await page(main, quick);
+    a.saves.save(at(10));
+    await settle();
+    const again = new Saves(BUILD, undefined, main, quick);
+    void again.load();
+    expect(await again.replace(at(900), () => true)).toBe(true);
+    expect([...main.ticks].sort()).toEqual([10, 900]);
+  });
+});
