@@ -10,11 +10,13 @@ import { onTap } from './input.ts';
 
 /** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
 export const PAGE_NAMES = [
-  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'woke', 'captured', 'defeat', 'journal',
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'woke', 'captured', 'defeat', 'journal',
   'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
 ] as const;
 export type PageName = (typeof PAGE_NAMES)[number];
 
+/** How long a page does nothing after the action button has opened it and it can be seen, in ms. It comes up under that thumb, and the second half of a double tap must not cook or burn anything. */
+export const ASLEEP = 350;
 /** What each button does, by its `data-act`. It gets the button that was tapped. */
 type Actions = Record<string, (b: HTMLElement) => void>;
 
@@ -39,10 +41,17 @@ export class Pages {
     };
   }
 
-  open(name: PageName, html: string, actions: Actions = {}): void {
+  /** `asleep` if it comes up under a thumb that may tap twice: then it does nothing for a moment after it has been drawn. */
+  open(name: PageName, html: string, actions: Actions = {}, asleep = false): void {
     this.close();
     this.name = name;
-    this.current = make(html);
+    const page = make(html);
+    this.current = page;
+    if (asleep) {
+      let until = Infinity;
+      requestAnimationFrame(() => (until = performance.now() + ASLEEP));
+      page.addEventListener('pointerdown', (e) => e.timeStamp < until && e.stopPropagation(), { capture: true });
+    }
     onTap(this.current, this.answer(actions));
     this.root.append(this.current);
   }

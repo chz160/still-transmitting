@@ -24,6 +24,7 @@ import { stepHazards, wearsMask } from './systems/hazards.ts';
 import { stepNoise } from './systems/noise.ts';
 import { stepRuins } from './systems/ruins.ts';
 import { stepPlaces } from './systems/places.ts';
+import { stepSignal } from './systems/signal.ts';
 import { stepNeeds } from './systems/needs.ts';
 import { clearFor, stepWeather } from './systems/weather.ts';
 import { runCommands } from './systems/commands.ts';
@@ -106,6 +107,7 @@ export class Sim {
     stepNoise(this);
     stepAttention(this);
     stepPlaces(this);
+    stepSignal(this);
     stepDeeds(this);
   }
 

@@ -835,31 +835,21 @@ for (const [width, height] of [[740, 360], [915, 412]] as const) {
 }
 
 for (const [width, height] of [[740, 360], [915, 412]] as const) {
-  test(`the rail has room for a fourth tab at ${width}x${height} with a notch and home bar`, async ({ page }) => {
+  test(`the rail has room for all five tabs at ${width}x${height} with a notch and home bar`, async ({ page }) => {
     const inset = { left: 47, right: 47, top: 0, bottom: 21 };
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
     await page.setViewportSize({ width, height });
     await start(page);
     await carry(page, [['wood', 30], ['stoneAxe', 1], ['berries', 4]]);
-    // Stands in for the one that #14 brings.
-    await page.evaluate(() => {
-      const { menu } = window.__game as unknown as { menu: { root: HTMLElement; tabs: { id: string }[] } };
-      const rail = menu.root.querySelector('.rail')!;
-      if (menu.tabs.length > 3) return;
-      const more = rail.querySelector('[data-tab=craft]')!.cloneNode(true) as HTMLElement;
-      more.dataset.tab = 'blueprints';
-      more.querySelector('span')!.textContent = 'Build';
-      rail.querySelector('[data-tab=craft]')!.after(more);
-    });
     for (const [lefty, wide] of [[false, false], [true, false], [false, true], [true, true]]) {
       await page.evaluate(([lefty, wide]) => {
         document.querySelector('.hud')!.classList.toggle('lefty', lefty);
         document.body.style.cssText = wide ? 'letter-spacing: 0.06em; font-family: "DejaVu Sans"' : '';
       }, [lefty, wide] as const);
       await open(page);
-      await expect(page.locator('.rail button')).toHaveCount(5);
-      for (const tab of ['bag', 'craft', 'map']) {
+      await expect(page.locator('.rail button')).toHaveCount(6);
+      for (const tab of ['bag', 'craft', 'build', 'map', 'journal']) {
         await page.locator(`[data-tab=${tab}]`).tap();
         expect(await audit(page, { inset, root: '.menu' }), `${tab}, ${lefty ? 'left' : 'right'}-handed${wide ? ', wide font' : ''}`).toEqual([]);
       }
