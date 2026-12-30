@@ -6,6 +6,8 @@
   --line: #ffffff2b;
   --signal: #ff8b5e;
   --signal-ink: #24110a;
+  /* What a new player can do next. */
+  --guide: #ffd35a;
   --good: #8fd694;
   --bad: #ff7a6b;
   --sl: env(safe-area-inset-left, 0px);
@@ -521,6 +523,10 @@ svg {
 .hud:has(+ .layer > .menu) {
   visibility: hidden;
 }
+/* On a small phone its words lie where these are. */
+.hud:has(+ .layer > .card) > :is(.top, .tag, .banner, .wire) {
+  visibility: hidden;
+}
 
 /* Condition, top left */
 .vitals {
@@ -789,8 +795,66 @@ svg {
   background: repeating-linear-gradient(135deg, #0b1214 0 3px, #8d949a 3px 5px);
 }
 /* Between the bars and the corner buttons: thumbs and the player cover everywhere else. */
-.toasts {
+.middle {
   margin-top: 4px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+/* What a new player can do next. A tap on the words does nothing: they may ask for a tap somewhere else. */
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 5px 10px 5px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--guide);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 20px;
+  text-align: center;
+  text-wrap: balance;
+}
+.prompt[hidden] {
+  display: none;
+}
+/* The cross takes the first steps away. For a thumb it is larger than it looks, and reaches over the rim. */
+.prompt button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -7px -14px -7px -8px;
+  pointer-events: auto;
+}
+.prompt svg {
+  width: 18px;
+  height: 18px;
+  color: var(--dim);
+}
+/* The control that it speaks of. */
+.hud[data-points='action'] .btn.main,
+.hud[data-points='bag'] .btn.bag,
+.hud[data-points='rotate'] .btn[data-b='rotate'],
+.hud[data-points='place'] .btn.place,
+.hud[data-points='stick'] .stick.hint {
+  outline: 4px solid var(--guide);
+  outline-offset: 2px;
+}
+.hud[data-points='stick'] .stick.hint {
+  opacity: 0.9;
+}
+/* The same in the bag, where there is no room for words. */
+.menu[data-lesson='craft'] :is([data-tab='craft']:not([aria-pressed='true']), [data-do='make']),
+.menu[data-lesson='build'] :is([data-tab='build']:not([aria-pressed='true']), [data-plan='campfire']) {
+  outline: 4px solid var(--guide);
+  outline-offset: -4px;
+}
+.toasts {
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -815,6 +879,19 @@ svg {
     padding: 3px 8px;
     line-height: 18px;
   }
+  .prompt {
+    gap: 3px;
+    padding: 2px 4px 2px 7px;
+    border-radius: 13px;
+    font-size: 16px;
+    line-height: 18px;
+  }
+  /* Here it also lies under the end of the words, or these would need another line. */
+  .prompt button {
+    justify-items: end;
+    padding-right: 9px;
+    margin: -4px -9px -4px -21px;
+  }
 }
 /* What the radio is about: longer than what everybody can see for themselves, and with the sign and the colour of its trace. What to do about the blind stays as long. */
 .toast:is(.radio, .ear) {
@@ -829,9 +906,12 @@ svg {
   height: 20px;
   color: #a9f0d6;
 }
-/* It is said only once in a game, so it waits until the bag or the box that hides it is closed. */
-.hud:has(+ .layer > .menu) .toast:is(.radio, .once, .ear) {
+/* It is said only once in a game, so it waits for as long as the game stands still: behind the bag, a page or a card, in a call, and while the phone is upright. */
+.hud.still .toast:is(.radio, .once, .ear) {
   animation-play-state: paused;
+}
+.hud.still .middle {
+  visibility: hidden;
 }
 /* With reduced motion: the same time to read, without the slide. */
 @keyframes toast-still {
@@ -2811,6 +2891,9 @@ button.tile {
   text-align: left;
   white-space: nowrap;
 }
+.switch b {
+  font-weight: inherit;
+}
 .switch.down {
   filter: brightness(1.2);
 }
@@ -2839,6 +2922,12 @@ button.tile {
   margin-left: 25px;
   background: #fff;
 }
+/* Four rows of switches leave no room for the little phone. */
+@media (max-height: 400px) {
+  .sample {
+    display: none;
+  }
+}
 @media (max-height: 345px), (max-width: 700px) {
   .page.settings {
     gap: 2px 12px;
@@ -2860,9 +2949,11 @@ button.tile {
     display: none;
   }
   .settings .side,
-  .settings .list,
   .volumes {
     gap: 6px;
+  }
+  .settings .list {
+    gap: 4px;
   }
   .settings .side button,
   .settings .switch,
@@ -2885,7 +2976,9 @@ button.tile {
     font-size: 16px;
   }
   .settings .missing {
-    padding: 2px 10px;
+    padding: 0 10px;
+    font-size: 16px;
+    line-height: 1.12;
   }
   .settings .version {
     padding-left: 10px;
@@ -3095,6 +3188,26 @@ button.tile {
 .journal .go {
   min-width: 0;
   padding: 0 22px;
+}
+/* The last two share a row, or the four and the line below them would not fit above a home bar. */
+@media (max-height: 300px) {
+  .settings .list:has([data-flip='tips']) {
+    grid-template-columns: 1.4fr 1fr;
+  }
+  .settings .list:has([data-flip='tips']) > * {
+    grid-column: 1 / -1;
+  }
+  .settings .list > [data-flip='tips'],
+  .settings .list > [data-flip='vibration'],
+  .settings .list > .missing:not(.low) {
+    grid-column: auto;
+  }
+  .settings .list .missing {
+    align-self: center;
+  }
+  .settings [data-flip='tips'] b {
+    display: none;
+  }
 }
 @media (max-height: 345px), (max-width: 700px) {
   .page.journal {

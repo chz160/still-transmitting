@@ -26,6 +26,7 @@ const TABS = {
     ${choice('buttons', 'Button size', SIZES.map((s) => [s, SIZE_WORDS[s]]))}
     <p class="missing low" hidden>This screen is too small for larger buttons.</p>
     ${canVibrate() ? flip('vibration', 'Vibration') : '<p class="missing">Vibration is not possible in this browser.</p>'}
+    ${flip('tips', 'Tips<b> for new players</b>')}
     <div class="sample" aria-hidden="true"><i class="thumb"></i><i class="one"></i><i class="two"></i><i class="three"></i><i class="four"></i></div>`,
   picture: () => `
     ${choice('quality', 'Quality', QUALITIES.map((q) => [q, QUALITY_WORDS[q]]))}

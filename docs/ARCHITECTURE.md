@@ -79,6 +79,12 @@ bot ───────────────┘                            
 - **Settings** (`platform/settings.ts`, page in `ui/settings.ts`) belong to the phone, not to the game: they are not in the save. `settings.now` has what counts, `settings.set` keeps it, and `Game.obey` does what it says, at once.
   Only what the player chose is kept, each part is checked by itself, and the rest goes by the phone (`prefers-reduced-motion`). Volumes and the smoother picture keep their own, older places (`volumes.ts`, `smooth.ts`).
   A new one needs a line in `Chosen`, `VALID` and `count`, one in `TABS`, and what it does in `obey`.
+- **What is explained** (`data/teaching.ts`; the order of all that speaks is in `DECISIONS.md`, "Who explains what, and when"). `FirstSteps` (`ui/firstSteps.ts`) decides which prompt is there, `Cards` (`ui/cards.ts`) when a card stops the game and whether anything else may be said now. Both only look at the game, run without a browser, and keep what was
+  said in `platform/told.ts`. `Game.guide` asks after each tick, `Game.teach` shows it with each picture.
+  - **To say something else only once:** ask `cards.mayTalk` first, and call `Game.instruct`, or `cards.spoke` after a message of its own. Then nothing else explains anything for a while.
+  - **A new card** is a line in `CARD_IDS` (by what matters most), its words in `CARDS`, and in `Cards.due` when there is something to explain. If the radio says the same, `SAYS`. **A new prompt** is a line in `PROMPTS` and its moment in `FirstSteps.choose`; `tests/helpers/pupil.ts` has to understand it, or the scripted first run fails.
+  - Whatever stops the game sets `Game.mode`, and that tells `Hud.still`. So messages with the class `once`, `radio` or `ear` wait behind anything that will ever be opened.
+  - Browser tests play without all this (`NO_SCENES` in `tests/helpers/address.ts`), except `tests/e2e/tips.spec.ts`.
   - The size of the buttons is `--buttons`, and `--u` in `style.css` is what a px of the pad's drawing measures then, never so much that the pad would leave the screen or no room for a name between it and the joystick. Where that leaves no larger buttons, the page finds out by trying (`hasRoom`) and says so. `less-shake` and `less-flash` are classes on `<html>`.
   - **Whatever flashes, flickers or swells asks `flashes.steady` first** (`render/flashes.ts`), and then has to tell what it told in another way. `tests/e2e/flashing.spec.ts` has a list of the moments: add yours. In caves
     that is the flicker of lamps, the light of the root that breathes, the glint on key gear, a room that opens and the change of map, which fades in through `Game.shade`. What only moves, like the jerk of a struck figure (`flinch`), stays.
@@ -538,6 +544,8 @@ copy. A save from a newer version is left alone. A game goes on exactly like one
 | `/aside`, the game put aside before another is loaded | The way back to that game, if the phone goes off within seconds of loading a copy. The game loaded is safe |
 | `/settings`, volumes, the smoother picture | The last change has to be made again |
 | `/told`, the guide to the home screen seen | Something is explained once more |
+| `/scene`, how far the player has got with the opening | The opening begins a few pictures earlier, or from its beginning. Once the survivor has moved it does not come back |
+| `/opening`, the opening has been seen here | The title does not offer it again until it has begun once more |
 | `/open`, which tab has the game | None: no tab is open after that |
 | `/backup` | None any more, see "Cloud backup" |
 
@@ -607,8 +615,17 @@ whose power goes would lose it. `tests/e2e/backup.spec.ts` therefore checks that
 of both games who and which day. "Replace it" goes for that copy only: if yet another one has come by then, the question comes again.
 That holds for a copy that cannot be opened and for one that was just deleted, too: `Backup.now` takes the checksum that may go, or an empty one if nothing may.
 
-**Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. A copy from a newer
-version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
+**Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. The order matters (#150):
+
+1. `Saves.replace` writes the loaded game with strict durability. This is the only save of a game that is strict. The open game is not saved any more from here on.
+2. Only then does `Backup.adopt` write down that this phone knows the copy. The other way round, a phone that goes off in between comes back with the older game and renews it over the later copy.
+3. The page waits three seconds for 1 at most. After that the game goes on, and the phone has the code without the checksum, so it would ask. The checksum follows when the game is written, and copies wait for that.
+
+Only the database counts. If it does not work, the game goes to localStorage, but the browser writes that down seconds later, and one that is closed by force before that comes back with the older game.
+So the checksum never follows then, nor if the phone is full, and the player is asked once before the copy is replaced. The one exception is a browser that keeps nothing at all: there is no older game to come back.
+`tests/e2e/backup-kill.spec.ts` sees this order in a real browser, and kills it before, after, and while its database does not answer.
+
+A copy from a newer version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
 
 **Checking a deployment:** `BASE_URL=https://… npm run check:backup` goes through all of it with a made-up game and deletes it again. The unit tests run the server's code on
 real SQLite (`tests/helpers/backupServer.ts`), and the browser tests answer the page with the same. To try the Worker itself without an account: `npm run build:preview && npm run embed`, then
