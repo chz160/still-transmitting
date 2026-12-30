@@ -11,6 +11,8 @@ import type { Need, Region } from '../data/needs.ts';
 import type { Barrier, CaveId, PlaceId } from '../data/places.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
+import type { TalkId } from '../data/vale.ts';
+import type { Blow, Stage as Phase } from '../data/warden.ts';
 import type { Look } from '../data/survivors.ts';
 import type { Weather } from '../data/weather.ts';
 import type { RngState } from './rng.ts';
@@ -141,12 +143,14 @@ export type PlayerAct =
   | { kind: 'use'; t: number; dur: number; done: boolean; item: ItemId }
   | { kind: 'work'; t: number; dur: number; done: boolean; verb: WorkVerb; piece: number }
   /** Drawing water. */
-  | { kind: 'fill'; t: number; dur: number; done: boolean };
+  | { kind: 'fill'; t: number; dur: number; done: boolean }
+  /** Starting a relay of the beacon, by its place in the list of the room. */
+  | { kind: 'start'; t: number; dur: number; done: boolean; relay: number };
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue' | 'journal';
-  /** An id, the tile for a node, the number of the survivor for a journal, or the place in the list of the area's places or clues. Water is all one, and a cave has one way out, so these are always 0. */
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue' | 'journal' | 'relay' | 'vale';
+  /** An id, the tile for a node, the number of the survivor for a journal, or the place in the list of the area's places, clues or relays. Water is all one, a cave has one way out, and there is one Vale, so these are always 0. */
   id: number;
 }
 
@@ -236,7 +240,18 @@ export interface Player extends Body {
   lost: Bag | null;
 }
 
+/** What only the Warden does (`systems/warden.ts`). Like the others he is also open (`recover`), caught in a relay (`stagger`) and beaten (`down`). */
+export type WardenMode =
+  | 'rooted' // hangs on the root, until somebody comes near
+  | 'wake' // getting up, or going from one phase to the next: nothing hurts him
+  | 'stalk' // going after somebody, or in the dark after what he hears
+  | 'swing' // the four blows, each from its first sign until it lands
+  | 'slam'
+  | 'burst'
+  | 'brace' // about to run
+  | 'rush'; // running
 export type KeptMode =
+  | WardenMode
   | 'guard' // at its post in a cave, until it sees or hears somebody
   | 'watch' // stand off and stare
   | 'retreat' // back away from an approaching player
@@ -560,6 +575,18 @@ export interface CaveState {
   laid: ItemId[];
 }
 
+/** What has happened in the last room of the Choir. It belongs to the world, so whoever comes next goes on from there. */
+export interface Finale {
+  /** The phase of the Warden that somebody has reached: 0 as long as nobody has woken him, 4 once he is beaten. */
+  stage: Phase;
+  /** Whose entrance has been shown. In the game and not on the phone, because it happens once in this world, and a lost fight or a move to another phone must not bring it again. */
+  met: ('vale' | 'warden')[];
+  /** What Vale has said, each once, the last of them at the end. */
+  talks: TalkId[];
+  /** In the dark phase, until which tick each relay runs. Empty at any other time, when all of them do. */
+  relays: number[];
+}
+
 /**
  * The whole save. Plain JSON only. Any change to a field, here or in a type that is used here, needs a new `SAVE_VERSION`: see "Saves" in
  * docs/ARCHITECTURE.md. A test fails otherwise.
@@ -602,6 +629,7 @@ export interface GameState {
   story: { next: number; heard: boolean; noted: number };
   /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
   woken: number;
+  finale: Finale;
 }
 
 /** Things that just happened, for sound, particles and the HUD. Cleared every tick. */
@@ -633,7 +661,8 @@ export type SimEvent =
   | { type: 'pieceGone'; id: number; kind: StructureKind; x: number; y: number; broken: boolean }
   /** A spike trap went off under someone. */
   | { type: 'sprung'; id: number; x: number; y: number }
-  | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean; trap?: true }
+  /** `bark` if it was the Warden and only met the root on him. */
+  | { type: 'keptHit'; id: number; x: number; y: number; dx: number; dy: number; damage: number; dead: boolean; trap?: true; bark?: true }
   | { type: 'keptSpot'; id: number; x: number; y: number }
   /** `sweep`: this one has to be dodged. */
   | { type: 'keptWindup'; id: number; x: number; y: number; seconds: number; sweep?: true }
@@ -726,5 +755,23 @@ export type SimEvent =
   | { type: 'ruin'; nth: number; name: string; x: number; y: number }
   /** A piece of a ruin is whole again, and theirs from now on. */
   | { type: 'reclaimed'; id: number; kind: StructureKind; x: number; y: number }
+  /** Vale or the Warden has been met for the first time in this game. Their entrance is shown now. */
+  | { type: 'met'; who: 'vale' | 'warden'; x: number; y: number }
+  /** Vale says something. */
+  | { type: 'talk'; talk: TalkId; x: number; y: number }
+  /** The Warden gets up in this phase, or goes over to it, or is beaten (4). */
+  | { type: 'wardenTurn'; id: number; x: number; y: number; to: 1 | 2 | 3 | 4 }
+  /** The player has left the room, and he goes back to the root. */
+  | { type: 'wardenBack'; id: number; x: number; y: number }
+  | { type: 'wardenStep'; id: number; x: number; y: number }
+  | { type: 'wardenWindup'; id: number; x: number; y: number; blow: Blow; seconds: number }
+  /** Off he goes. */
+  | { type: 'wardenRush'; id: number; x: number; y: number }
+  /** `at` is where the root has come up, if it was that. */
+  | { type: 'wardenStrike'; id: number; x: number; y: number; blow: Blow; hit: boolean; at?: { x: number; y: number } }
+  /** He has run into this relay. */
+  | { type: 'wardenCrash'; id: number; x: number; y: number; relay: number }
+  /** A relay has failed, or the player has started it again. */
+  | { type: 'relay'; index: number; x: number; y: number; on: boolean }
   /** The beacon is heard in the radio, from where it leads. `first`: nobody has heard it in this game. */
   | { type: 'signal'; x: number; y: number; first: boolean };

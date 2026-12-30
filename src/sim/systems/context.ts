@@ -2,6 +2,7 @@ import { ANIMALS } from '../../data/animals.ts';
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
 import { BUILD, STRUCTURES } from '../../data/structures.ts';
+import { RELAY, VALE } from '../../data/warden.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
 import { fits, has, keepsOut, keyTo } from '../pack.ts';
@@ -17,6 +18,7 @@ import { staysThere } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
+import { canStart, valeAt } from './warden.ts';
 import { gapTo, isRuin, middleOf, nearestPoint } from './structures.ts';
 import { leftInside, shutBy } from './ways.ts';
 
@@ -34,6 +36,7 @@ export type Target = Common &
     | { verb: WorkVerb | 'cook'; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
     | { verb: 'recover'; lost: LostPack } | { verb: 'look'; clue: ClueId; index: number }
     | { verb: 'read'; of: Fallen }
+    | { verb: 'talk' } | { verb: 'start'; index: number }
   );
 
 /**
@@ -54,13 +57,13 @@ export const opensPack = (t: Target | null): boolean => t?.verb === 'recover' &&
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && t.foe.mode === 'down');
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
 
 /** What does not have to wait while raiders are at a wall: the fight, what lies about, and the walls themselves. */
-const URGENT: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['attack', 'pickup', 'recover', 'enter', 'build', 'repair']);
+const URGENT: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['attack', 'pickup', 'recover', 'enter', 'build', 'repair', 'start']);
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
 type Offer = (rank: number, dist: number, past: number, target: Target) => void;
@@ -75,7 +78,7 @@ interface Choice {
 }
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals];
+const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals, vale, relays];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -108,6 +111,8 @@ export function aimAt(t: Target | null): Aim | null {
   if (t.verb === 'enter') return { on: 'place', id: t.index };
   if (t.verb === 'look') return { on: 'clue', id: t.index };
   if (t.verb === 'read') return { on: 'journal', id: t.of.nth };
+  if (t.verb === 'talk') return { on: 'vale', id: 0 };
+  if (t.verb === 'start') return { on: 'relay', id: t.index };
   if (t.verb === 'recover') return { on: 'pack', id: t.lost.id };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
   return t.verb === 'pickup' ? { on: 'drop', id: t.drop.id } : { on: 'node', id: t.node };
@@ -128,7 +133,8 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     const now = aimAt(target)!;
     const kept = p.aim?.on === now.on && p.aim.id === now.id;
     if (past >= (!kept ? 0 : target.verb === 'attack' ? TARGET.lingerFoe : TARGET.linger)) return;
-    if (p.striking && rank > RANK.hunt) return;
+    // Nor on a relay: whoever holds on after a blow means the next one.
+    if (p.striking && (rank > RANK.hunt || target.verb === 'start')) return;
     if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     if (rank === RANK.hunt && busyThumb(p)) return;
     const first = target.obstacle && !opensPack(target) ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
@@ -413,6 +419,24 @@ function journals(sim: Sim, offer: Offer): void {
     if (area !== p.area || d >= PLACE.lookReach + TARGET.linger || !inArmsWay(sim, sim.area, p, { x, y })) continue;
     offer(read ? RANK.tend : RANK.story, d, d - PLACE.lookReach, { verb: 'read', x, y, of });
   }
+}
+
+/** Vale talks to whoever stands before her, as often as they like, but not while the Warden is up. */
+function vale(sim: Sim, offer: Offer): void {
+  const at = valeAt(sim);
+  if (!at) return;
+  const p = sim.state.player;
+  const d = Math.hypot(at.x - p.x, at.y - p.y);
+  if (d < VALE.reach + TARGET.linger && inArmsWay(sim, sim.area, p, at)) offer(RANK.story, d, d - VALE.reach, { verb: 'talk', ...at });
+}
+
+/** A relay of the beacon that has failed. */
+function relays(sim: Sim, offer: Offer): void {
+  const p = sim.state.player;
+  sim.area.cave?.relays.forEach(({ x, y }, index) => {
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d < RELAY.reach + TARGET.linger && canStart(sim, index) && inArmsWay(sim, sim.area, p, { x, y })) offer(RANK.job, d, d - RELAY.reach, { verb: 'start', x, y, index });
+  });
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */

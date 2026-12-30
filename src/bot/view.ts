@@ -3,12 +3,14 @@ import { HEARING } from '../data/cues.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import { ANIMALS, type AnimalKind } from '../data/animals.ts';
 import type { KeptType } from '../data/enemies.ts';
+import type { Blow } from '../data/warden.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Point } from '../sim/path.ts';
 import { pickTarget, type Target } from '../sim/systems/context.ts';
 import { incoming } from '../sim/systems/foes.ts';
+import { blowOf, depthIn, inChamber, isUp, talkNow, wardenOf } from '../sim/systems/warden.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
-import { inSight, sees } from '../sim/systems/light.ts';
+import { inSight, relayRuns, sees } from '../sim/systems/light.ts';
 import { rainedOn } from '../sim/systems/weather.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
 import type { AnimalMode, Body, Drop, KeptMode, LostPack, Player, Structure } from '../sim/types.ts';
@@ -43,6 +45,8 @@ export interface View {
   journals: (Point & { nth: number })[];
   /** What stands in sight in a cave to be looked at, and has not been yet. */
   clues: Point[];
+  /** The last room of the Choir, for whoever is in it. */
+  chamber: Chamber | null;
   /** Seconds since the root last began to swell with light, or null where it does not reach. */
   breath: number | null;
 }
@@ -57,6 +61,18 @@ export interface SeenKept extends Point {
   raised: number | null;
   /** The blow is for something that was built. */
   atPiece: boolean;
+}
+
+/** What one sees and hears in the room of the Warden. */
+export interface Chamber {
+  vale: Point;
+  /** Something that Vale has not said yet, as far as somebody knows who has heard her out. */
+  unheard: boolean;
+  /** Where he is: in sight, or where his last step was, which is drawn through the dark. */
+  warden: Point & { d: number; doing: KeptMode; up: boolean; beaten: boolean };
+  /** The mark of a blow that is on its way, since when, whether the player stands in it, and which way it is out of there. */
+  mark: { blow: Blow; since: number; inside: boolean; out: number } | null;
+  relays: (Point & { index: number; on: boolean })[];
 }
 
 /** An animal in plain view, in the same way. */
@@ -104,6 +120,8 @@ export const piecesNow = (sim: Sim): Readonly<Structure>[] => sim.state.structur
 
 export class Senses {
   private heard: Heard[] = [];
+  /** Where the Warden was last seen or heard to tread. */
+  private tread: Point | null = null;
   constructor(private ears: readonly Ears[]) {}
 
   look(sim: Sim): View {
@@ -133,7 +151,24 @@ export class Senses {
       packs: state.packs.filter((k) => k.area === p.area && visible(sim, k.x, k.y)).sort((a, b) => away(a) - away(b)),
       journals: state.fallen.filter(({ journal: j }) => !j.read && j.area === p.area && visible(sim, j.x, j.y)).map(({ nth, journal: { x, y } }) => ({ nth, x, y })).sort((a, b) => away(a) - away(b)),
       clues: (sim.area.cave?.clues ?? []).filter((c) => !state.known.clues.includes(c.id) && visible(sim, c.x, c.y)),
+      chamber: this.chamber(sim),
       breath: sim.area.cave?.hazard?.id === 'pores' ? breathAt(sim) : null,
+    };
+  }
+
+  private chamber(sim: Sim): Chamber | null {
+    const k = wardenOf(sim);
+    const { cave } = sim.area;
+    if (!k || !cave || !inChamber(sim)) return (this.tread = null);
+    const { finale, player: p, tick } = sim.state;
+    for (const e of sim.events) if (e.type === 'wardenStep' || e.type === 'wardenWindup' || e.type === 'wardenStrike' || e.type === 'wardenCrash') this.tread = { x: e.x, y: e.y };
+    if (sees(sim, k) || !this.tread) this.tread = { x: k.x, y: k.y };
+    const blow = blowOf(k);
+    return {
+      vale: cave.later.vale!, unheard: !finale.talks.includes(talkNow(sim)),
+      warden: { ...this.tread, d: Math.hypot(this.tread.x - p.x, this.tread.y - p.y), doing: k.mode, up: isUp(k), beaten: finale.stage === 4 },
+      mark: blow && { blow, since: tick - Math.round(k.t * TICK_RATE), inside: depthIn(sim, k, p) > 0, out: (incoming(sim) ?? k.facing) + Math.PI },
+      relays: cave.relays.map(({ x, y }, index) => ({ index, x, y, on: relayRuns(sim, index) })),
     };
   }
 }

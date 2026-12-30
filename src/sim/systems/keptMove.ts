@@ -79,7 +79,7 @@ export const fits = (sim: Sim, a: Area, at: Point, r: number) =>
   canStand(sim, a, at.x, at.y, r, heightAt(a, Math.floor(at.x), Math.floor(at.y))) && obstacleDepth(sim, a, at.x, at.y, r) === 0;
 
 /** Whether a body of this width can walk straight there. Stricter than `lineClear`, which lets shoulders catch on ledges. */
-function canWalk(sim: Sim, a: Area, k: Kept, to: Point, from: Point = k): boolean {
+export function canWalk(sim: Sim, a: Area, k: Kept, to: Point, from: Point = k): boolean {
   const r = KEPT[k.type].radius;
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.3));
   let h = heightAt(a, Math.floor(from.x), Math.floor(from.y));
@@ -605,7 +605,7 @@ export function canHit(sim: Sim, a: Area, from: Point, to: Point): boolean {
 
 /** On its way somewhere, rather than waiting or holding its ground. */
 const underWay = (k: Kept) => k.vx * k.vx + k.vy * k.vy > 0.25;
-const FIRM: ReadonlySet<Kept['mode']> = new Set(['strike', 'sweep', 'recover', 'stagger']);
+const FIRM: ReadonlySet<Kept['mode']> = new Set(['strike', 'sweep', 'recover', 'stagger', 'rooted', 'wake', 'swing', 'slam', 'burst', 'brace', 'rush']);
 const URGENT: ReadonlySet<Kept['mode']> = new Set(['charge', 'flee', 'fetch', 'drag', 'hunt']);
 /** Who makes way for whom: the lower for the higher. */
 const claim = (k: Kept) => (FIRM.has(k.mode) ? 3 : !underWay(k) ? 0 : URGENT.has(k.mode) ? 2 : 1);

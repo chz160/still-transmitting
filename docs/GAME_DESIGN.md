@@ -574,15 +574,70 @@ wreckage 3 days, boulders 6 days, crates 8 days.
 **Wreckage** lies around the wrecks, the camp and other places where things were left behind. It gives 1 scrap and half the time 1 wood, by hand, so nothing
 that needs scrap has to wait for a crate.
 
-## 11. The Warden
+## 11. The last room: Vale and the Warden
 
-Renn, the engineer, fused to the root in a round chamber with four carrier relays.
+The end of the Choir is a round chamber, 23 by 14 m, with room to run. In the north stands the heart of the root, and before it **Tobias Renn**, the engineer, whom the root has grown around. In each quarter of the room stands one of the
+four **carrier relays** that he once put up. **Vale** stands at the west wall. Numbers are in `src/data/warden.ts`, her words in `src/data/vale.ts`.
 
-1. **Tethered** (100–65%): sweeping arm swings and a slam with a ring on the floor. 
-2. **Walking** (65–30%): tears free, charges; charges into a relay stagger him for 3 s.
-3. **Lights out** (30–0%): the relays fail and the room goes dark; he hunts by sound. Relays can be restarted with the context button for light.
+### Vale
 
-Losing follows the normal defeat rules; the Warden resets to the start of the phase he had reached.
+She is half Choir and says *we*, and she still answers. She does not fight, nothing can hurt her, and she does not leave her place. She is met as soon as somebody comes into the room and sees her, with a short entrance (below).
+
+The button in front of her says "Talk". Her words come on a page of their own, a few sentences at a time, and the world stands still. A tap leads on, and "Leave" ends it at any point. She can be talked to again as often as one likes, but not while the engineer is on his feet.
+
+| When | What she says |
+|---|---|
+| The first time | Who she is, that the notes in the caves tell it better than she does, and that he gets up when somebody comes near the root |
+| With 10 or more of the 15 notes found | That it shows: whoever has read them asks other questions. That there is something to decide here, and that she would sooner not do it alone |
+| After somebody has fought him and he hangs on the root again | That he goes on where he was, that he runs without looking, and that in the dark he goes by his ears. In turn with one of the first two |
+| After the fight | That he is not dead, only off duty, and that the way to the root is open. With 10 notes in other words |
+
+She says nothing of what happens to her if the root dies, and that there is something to decide, but not between what. That is for the choice itself (#34).
+
+### The Warden
+
+He stands at the root and does nothing until somebody comes within 3.6 m of him or strikes him. The first time in a game this has a short entrance too. He has 420 health in three phases.
+
+1. **Tethered** (100–65%). He hangs on the root and can go no farther than 3 m from where he stood. Near him he strikes, and to whoever keeps away the ground opens.
+2. **Walking** (65–30%). He tears himself loose, walks after them and runs at whoever is far off. If he runs into a relay, it holds him for 3 s.
+3. **Lights out** (30–0%). The root goes dark and the relays fail, one after another. He does not see any more, and goes by what he hears: the last sound, for 4.5 s. Whoever walks softly can come up to him. A dark relay can be **started again** with the button, in 0.9 s.
+   It gives light for 20 s, and the noise brings him: he runs at it, and into it.
+
+**His four blows.** Each has a wind-up of 0.85 s or more, a pose, a mark on the ground and a sound of its own, and any one of the three is enough to know which it is. The mark shows exactly what will be hit, and fills up until it lands. The dodge button lights up for whoever stands in it. All can be walked out of by somebody who starts at once, and dodged later than that.
+
+| Blow | Phases | Wind-up | On the ground | Pose |
+|---|---|---|---|---|
+| **Arm** | all | 0.85 s | a wide sector before him, 3.2 m | one arm far back |
+| **Slam** | all | 1.2 s | a ring all round him, 4 m | both arms over his head |
+| **Root** | 1 | 1 s | a small ring under the player's feet | one hand in the ground |
+| **Run** | 2, 3 | 1 s | a long lane | low, head down |
+
+**When he can be hurt.** The root covers him, so a blow that comes at any time only grazes him. After an attack of his that **missed** he is open for 1 to 2 s, in a relay for 3 s, and in the dark to anybody whom he has not heard. If he hits, he is not open but strikes again. So standing before him with the button held loses, and one who gets out of the way
+wins with any weapon. Nothing interrupts his blows. While he gets up or goes from one phase to the next nothing hurts him, and he hurts nobody.
+
+**In the dark** he is always to be seen: the lichen in his coat glows, every step throws a ring on the ground that is drawn through the dark, and the marks of his blows are as bright as before. Each step is heard, too. So neither light nor sound is needed, only easier.
+
+**Losing** follows the rules of section 7. He goes back to the root and has the health with which the phase that he had reached began, for this survivor and for all that come after. The same if the player leaves the room for more than 3 s, goes out of the cave or is carried off. A phase that has been reached is never lost, and
+nothing that the fight needs can be: any weapon and also bare hands do, and there are no other ways to get stuck. Nothing wounds him from outside the room.
+
+**The other Kept** do not come into this room. As long as the player is in it, those who were after them go back to their posts, and whoever had been called goes away.
+
+**Beaten** he sits down at the root, alive. The root lets go of him, and the lights come on again. He stays there, and the room is open: to Vale, to the root, and to what comes next (#34).
+
+### The two entrances
+
+Vale's (`src/data/valeScene.ts`) and his (`src/data/wardenScene.ts`), played like all others (section 1, "The opening").
+
+| Shot | s | Seen | Heard |
+|---|---|---|---|
+| Vale 1 | 3.6 | The room from the side: the root glows, the relays shine, and by the wall stands a woman in a light coat with her back to us. She turns her head | The hum of the relays, a drop of water |
+| Vale 2 | 3.4 | Her face, near. Lichen glows in one sleeve and up her neck, the red hair is grey on that side. She raises a hand half way, as if she had to remember how | Her coat |
+| Warden 1 | 3 | The root. What looked like part of it is a man, sitting. His hand opens | Roots that creak |
+| Warden 2 | 3.6 | He gets up, and the roots in his back tighten. He is far bigger than the player, who stands before him | Roots that tear, a deep breath |
+
+- **Once in a game,** and the game itself remembers it: they belong to what has happened in this world, so they come neither after a lost fight nor on another phone to which the game was moved. They are marked as seen when they begin.
+- **Nothing can hit** while they run, because the game stands still, nor in the 2 s after, in which he is getting up.
+- They tell nothing that one has to know. The game says in words that he gets up.
 
 ## 12. Fifteen clues
 
@@ -612,7 +667,7 @@ what it does to whoever sleeps near it. The Sump says what the beacon is for, an
 
 Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is.
 
-Not to be said by anything before the end: that Vale would die with the root (#34), and that the engineer is still a danger (#33). A note may let somebody guess it.
+Not to be said by anything before the end: that Vale would die with the root (#34), and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
 
 **The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
 

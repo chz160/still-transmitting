@@ -1,7 +1,7 @@
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { PLACES, type Barrier, type CaveId } from '../../data/places.ts';
 import { SIGNAL } from '../../data/signal.ts';
-import { GOALS, LAST_CAVE } from '../../data/story.ts';
+import { GOALS, GOALS_MET, LAST_CAVE } from '../../data/story.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
 import type { Sim } from '../sim.ts';
@@ -84,7 +84,7 @@ export function signalIn(sim: Sim, seconds: number): void {
 export const signalHour = (sim: Sim): keyof typeof SIGNAL.every => (sim.area.cave ? 'cave' : darkness(sim) > 0.5 ? 'night' : 'day');
 
 /** Modes in which somebody comes for the player, also if the player does not see them. */
-const COMING: ReadonlySet<KeptMode> = new Set(['charge', 'strike', 'sweep', 'hunt', 'call', 'circle']);
+const COMING: ReadonlySet<KeptMode> = new Set(['charge', 'strike', 'sweep', 'hunt', 'call', 'circle', 'wake', 'stalk', 'swing', 'slam', 'burst', 'brace', 'rush']);
 
 /** Whether there is something that the player should listen to instead. In a cave its keepers are always near, so there it takes one who has noticed something. */
 function drowned(sim: Sim): boolean {
@@ -117,8 +117,20 @@ export function stepSignal(sim: Sim): void {
   signalIn(sim, SIGNAL.every[signalHour(sim)]);
 }
 
+/** In the cave where she is, with nothing more to fetch. */
+function atTheEnd({ state: { finale: { stage, met, talks } } }: Sim): string {
+  if (!met.includes('vale')) return GOALS.end;
+  if (stage === 4) return GOALS_MET.root;
+  return talks.length ? GOALS_MET.warden : GOALS_MET.talk;
+}
+
 /** What the player is to do now, in one sentence. It goes by the same lead as the signal and knows when that is quiet, so the two never say different things. */
 export function goalOf(sim: Sim): string {
+  // Somebody has found her already.
+  return sim.state.finale.met.includes('vale') ? wayTo(sim).replace(GOALS_MET.find, GOALS_MET.met) : wayTo(sim);
+}
+
+function wayTo(sim: Sim): string {
   if (withoutRadio(sim)) return GOALS.captive;
   const lead = leadOf(sim);
   const { known, caves, player: p } = sim.state;
@@ -127,7 +139,7 @@ export function goalOf(sim: Sim): string {
   const there = lead.area === p.area;
   // At the mouth of the cave in which it lies they are close to the cave, and not yet to the thing.
   if (lead.item && lead.held && (there || !near)) return GOALS[near ? 'fetchNear' : 'fetch'].replace('{item}', ITEMS[lead.item].name.toLowerCase());
-  if (there) return lead.item ? GOALS.here : GOALS.end;
+  if (there) return lead.item ? GOALS.here : atTheEnd(sim);
   if (sim.area.cave) return GOALS[near ? 'outNear' : 'out'];
   const id = getArea(lead.area).cave!.id;
   if (!known.found.includes(id) && !caves[id]) return GOALS[near ? 'unseenNear' : 'unseen'];

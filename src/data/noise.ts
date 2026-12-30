@@ -24,6 +24,8 @@ export const NOISE = {
   collapse: 20,
   /** A decoy, for as long as it runs. */
   rattle: 14,
+  /** A relay of the beacon that starts up. In the dark it brings the Warden from anywhere in the room. */
+  relay: 24,
 } as const;
 
 export type NoiseKind = keyof typeof NOISE | 'step';

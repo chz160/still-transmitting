@@ -2462,6 +2462,32 @@ button.tile {
     min-height: 52px;
   }
 }
+/* What somebody says. It is no thing that lies there, so it has no paper, and the room is still to be seen behind it. */
+.paper.voice {
+  --paper: #141b1c;
+  border-left: 4px solid #ffc36b;
+  color: #f4efe2;
+}
+.page .voice p {
+  font-size: 21px;
+}
+.talk .go + .go {
+  margin-top: 4px;
+}
+@media (max-width: 800px), (max-height: 380px) {
+  .page .voice p {
+    font-size: 19px;
+  }
+}
+@media (max-width: 660px), (max-height: 330px) {
+  .page .voice p {
+    font-size: 18px;
+    line-height: 25px;
+  }
+  .talk .go + .go {
+    margin-top: 0;
+  }
+}
 /* Something the player has to know about their game. */
 .page .note {
   max-width: 52ch;

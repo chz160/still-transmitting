@@ -80,6 +80,8 @@ export class Mind {
   lacks: ItemId | null = null;
   /** Caves in which it has seen all that there is. */
   readonly through = new Set<CaveId>();
+  /** The Warden has sat down, so there is nothing more to do in the last cave. */
+  won = false;
   /** The day on which it last went home for the night. */
   homeBound = -1;
   /** It has gone to the fire because of the cold, and stays there until it is warm. */
@@ -184,7 +186,7 @@ export class Mind {
 
   /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
   press(t: Target, why: string): Act {
-    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read';
+    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || t.verb === 'talk';
     const { act } = this.view.me;
     // What takes a press of its own happens by itself after that.
     if (own && act?.kind === 'work') return { why };

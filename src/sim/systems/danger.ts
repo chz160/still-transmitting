@@ -8,7 +8,7 @@ import { sees } from './light.ts';
 /** Whether somebody is about whom the player has to look after first. None of this gives away one who is hidden, unless they are already coming. */
 
 /** Modes in which one that is near does not want to fight. A Hollow that listens has heard nothing yet. */
-const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'flee', 'down', 'listen', 'lured']);
+const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'flee', 'down', 'listen', 'lured', 'rooted']);
 
 /** Whether the player needs both thumbs for a fight. */
 export function hardPressed(sim: Sim): boolean {
