@@ -21,9 +21,23 @@ export function rob(sim: Sim, s: Structure): Loot | null {
   const n = Math.min(THEFT.most, Math.floor(from.n * THEFT.part));
   from.n -= n;
   s.taken = { item: from.item, n };
+  throwLid(sim, s);
+  return { item: from.item, n };
+}
+
+/** Beside the box, wherever there is room. */
+function throwLid(sim: Sim, s: Structure): void {
   const at = middleOf(s);
   for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) if (leaveTrace(sim, 'lid', { x: at.x + dx * 0.95, y: at.y + dy * 0.95 }, Math.atan2(dy, dx), sim.areaOf(s.area))) break;
-  return { item: from.item, n };
+}
+
+const pickUpLid = (sim: Sim, s: Structure): void => void (sim.state.traces = sim.state.traces.filter((t) => t.kind !== 'lid' || t.area !== s.area || gapTo(s, t) > 1));
+
+/** Carries a box somewhere else, by `put`. If the player has not yet seen what is missing, the lid lies beside it there too. */
+export function withLid(sim: Sim, s: Structure, put: () => void): void {
+  if (s.taken) pickUpLid(sim, s);
+  put();
+  if (s.taken) throwLid(sim, s);
 }
 
 /** The player has seen what is missing. The lid goes back on. */
@@ -31,7 +45,7 @@ export function closeBox(sim: Sim, s: Structure): Loot | undefined {
   const { taken } = s;
   if (!taken) return undefined;
   delete s.taken;
-  sim.state.traces = sim.state.traces.filter((t) => t.kind !== 'lid' || t.area !== s.area || gapTo(s, t) > 1);
+  pickUpLid(sim, s);
   return taken;
 }
 

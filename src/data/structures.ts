@@ -21,6 +21,8 @@ export interface StructureDef {
   tall: boolean;
   /** Built in rows, so whoever has marked one out goes on with the next. */
   row?: true;
+  /** One person could carry it, so it can be put somewhere else within the base. What is not marked like this holds the base in its place. */
+  movable?: true;
 }
 
 export const STRUCTURES: Record<StructureKind, StructureDef> = {
@@ -29,13 +31,13 @@ export const STRUCTURES: Record<StructureKind, StructureDef> = {
   wall: { name: 'Wall', about: 'Keeps them out for a while.', size: [1, 1], cost: { wood: 4 }, hp: 160, blocks: 'all', tall: true, row: true },
   stoneWall: { name: 'Stone wall', about: 'Keeps them out for longer.', size: [1, 1], cost: { wood: 3, stone: 6 }, hp: 380, blocks: 'all', tall: true, row: true },
   gate: { name: 'Gate', about: 'Opens for you and nobody else.', size: [1, 1], cost: { wood: 5, rope: 1 }, hp: 180, blocks: 'kept', tall: true },
-  storage: { name: 'Storage box', about: 'Room for sixteen stacks.', size: [1, 1], cost: { wood: 8 }, hp: 100, blocks: 'all', tall: false },
+  storage: { name: 'Storage box', about: 'Room for sixteen stacks.', size: [1, 1], cost: { wood: 8 }, hp: 100, blocks: 'all', tall: false, movable: true },
   spikeTrap: { name: 'Spike trap', about: 'Hurts what steps on it, five times.', size: [1, 1], cost: { wood: 4, rope: 2 }, hp: 60, blocks: 'none', tall: false, row: true },
-  snare: { name: 'Snare', about: 'Catches a hare if you give it time, five times.', size: [1, 1], cost: { wood: 2, rope: 1 }, hp: 30, blocks: 'none', tall: false },
-  collector: { name: 'Water collector', about: 'Clean water, drop by drop.', size: [1, 1], cost: { wood: 5, leaves: 3 }, hp: 60, blocks: 'all', tall: false },
-  dryingRack: { name: 'Drying rack', about: 'Dries three pieces of meat.', size: [1, 1], cost: { wood: 5, rope: 1 }, hp: 60, blocks: 'all', tall: false },
-  workbench: { name: 'Workbench', about: 'For things that hands alone cannot make.', size: [1, 1], cost: { wood: 8, stone: 4 }, hp: 120, blocks: 'all', tall: false },
-  standingTorch: { name: 'Standing torch', about: 'Burns through the night.', size: [1, 1], cost: { wood: 2, resin: 1 }, hp: 40, blocks: 'all', tall: false },
+  snare: { name: 'Snare', about: 'Catches a hare if you give it time, five times.', size: [1, 1], cost: { wood: 2, rope: 1 }, hp: 30, blocks: 'none', tall: false, movable: true },
+  collector: { name: 'Water collector', about: 'Clean water, drop by drop.', size: [1, 1], cost: { wood: 5, leaves: 3 }, hp: 60, blocks: 'all', tall: false, movable: true },
+  dryingRack: { name: 'Drying rack', about: 'Dries three pieces of meat.', size: [1, 1], cost: { wood: 5, rope: 1 }, hp: 60, blocks: 'all', tall: false, movable: true },
+  workbench: { name: 'Workbench', about: 'For things that hands alone cannot make.', size: [1, 1], cost: { wood: 8, stone: 4 }, hp: 120, blocks: 'all', tall: false, movable: true },
+  standingTorch: { name: 'Standing torch', about: 'Burns through the night.', size: [1, 1], cost: { wood: 2, resin: 1 }, hp: 40, blocks: 'all', tall: false, movable: true },
 };
 
 export const STRUCTURE_IDS = Object.keys(STRUCTURES) as StructureKind[];

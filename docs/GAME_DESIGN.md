@@ -264,6 +264,11 @@ and can be repaired for materials in proportion, also from inside while somebody
 Blueprints are in the bag. While placing, an outline goes ahead of the player, and place, turn and cancel take the places of dodge, quick item and bag. Those
 come back at once when a Kept comes close. Walls and spike traps can be placed one after another. Taking down is chosen in the bag and needs the button held.
 
+**Moving:** what one person could carry can be put somewhere else for free: storage box, workbench, drying rack, water collector, standing torch and snare. It is chosen
+beside "Take down": one tap at the piece, one at its new place. Damage, uses, contents and what is still to come stay as they are. The piece stands where it stood until it is put down.
+The place has to be good for building, and within 14 m of a finished piece that cannot be moved and that the piece stood within 14 m of too. Not during a raid, not while one of the Kept fights within 8 m
+of the player, the piece or its new place, or is seen within 5 m of them (8 m if it is after something built). It is heard within 3 m, not 8 m like building.
+
 **Where:** on dry ground within 3.5 m, and all of a piece on one level. Trails, planks over water and the floors inside landmarks will do. Not in water,
 on a landmark, or where something grows or lies: that has to be gathered first, and stays away for as long as the piece stands. Nothing may be built
 within 4 m of a cave mouth or a landing point, so whoever comes out there always has room. Any other way may be walled up, but never for good: all that is
