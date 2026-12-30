@@ -86,6 +86,8 @@ class Phone {
   sent = 0;
   /** The browser's databases do not even open. */
   hung = false;
+  /** What the browser has written down of localStorage about the backup, if it is not the latest. It does so when it likes, so a test that needs one certain state has to say which. */
+  stored: [key: string, value: string] | null = null;
   private readonly dir = mkdtempSync(join(tmpdir(), 'st-phone-'));
   private context: BrowserContext | null = null;
 
@@ -100,6 +102,7 @@ class Phone {
     await holdFrames(page);
     await watched(page);
     if (this.hung) await page.addInitScript(() => void (indexedDB.open = (() => ({})) as unknown as typeof indexedDB.open));
+    if (this.stored) await page.addInitScript(([key, value]) => localStorage.setItem(key, value), this.stored);
     await page.route('**/api/backup', async (route) => {
       const q = route.request();
       const { way } = this;
@@ -560,6 +563,61 @@ test.describe('a copy of a game that is not on the disk', () => {
     expect(phone.server.rows()[0]!.sum).toBe(sum);
     await button(page, 'Replace it').tap();
     await expect(said(page)).toHaveText('Your game has been copied.');
+    expect(phone.server.rows()[0]!.sum).not.toBe(sum);
+  });
+
+  test('is not replaced without asking when the backup is turned on again, because the phone has kept no more than the new code and the database does not answer', async () => {
+    let page = await phone.on();
+    await play(page, 'Play');
+    phone.way = 'is lost';
+    await button(page, 'Backup').tap();
+    await button(page, 'Turn on').tap();
+    await expect.poll(() => phone.sent).toBe(1);
+    const early = await page.evaluate(() => Object.entries(localStorage as unknown as Record<string, string>).find(([key]) => key.endsWith('/backup'))!);
+    expect(Object.keys(JSON.parse(early[1]) as object).sort()).toEqual(['fresh', 'n']);
+    await phone.off();
+
+    phone.way = 'arrives';
+    page = await phone.on();
+    await button(page, 'Continue').tap();
+    await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+    await page.evaluate(() => window.__frames(5));
+    // This is the older game, in the quick place.
+    await page.evaluate(() => window.__game.pause(true));
+    await button(page, 'Resume').tap();
+    await page.evaluate(() => window.__frames(60));
+    await page.evaluate(() => window.__game.pause());
+    await button(page, 'Backup').tap();
+    await button(page, 'Turn on').tap();
+    await expect(said(page)).toHaveText('Your game has a copy now. Write the code down.');
+    const code = (await page.locator('.code').textContent())!;
+    const { sum } = phone.server.rows()[0]!;
+    const copied = await tick(page);
+    // Closed as it should be, or it would be up to chance whether the older game is there. What the browser has not written down of the backup comes with `stored`.
+    await phone.off();
+
+    phone.hung = true;
+    phone.stored = early;
+    page = await phone.on();
+    await button(page, 'Play the older one').tap({ timeout: 60_000 });
+    expect(await tick(page)).toBeLessThan(copied);
+    await button(page, 'Continue').tap();
+    await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+    await page.evaluate(() => window.__frames(5));
+    await page.evaluate(() => window.__game.pause());
+    await button(page, 'Backup').tap();
+    await button(page, 'Turn on').tap();
+    // The code that the player has written down, and no claim that this game is safe there.
+    await expect(page.locator('.code')).toHaveText(code, { timeout: 30_000 });
+    await expect(said(page)).toHaveText('This phone does not know the copy, so it no longer renews it. Back up now shows both games first.');
+    expect(phone.server.rows()[0]!.sum).toBe(sum);
+    await button(page, 'Back up now').tap();
+    await expect(page.getByRole('heading', { name: 'Replace the copy?' })).toBeVisible({ timeout: 30_000 });
+    await expect(text(page)).toContainText('The copy is a little further on.');
+    expect(phone.server.rows()[0]!.sum).toBe(sum);
+    await button(page, 'Replace it').tap();
+    await expect(said(page)).toHaveText('Your game has been copied.', { timeout: 30_000 });
+    expect(phone.server.rows()).toHaveLength(1);
     expect(phone.server.rows()[0]!.sum).not.toBe(sum);
   });
 });

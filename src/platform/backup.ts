@@ -65,6 +65,13 @@ export type Stalled =
  * What is written down, in two places: a link, or without one only `n`, which says that the code was forgotten. It then keeps an older link in the other place from
  * coming back. `fresh` is a code that was made and has no copy yet. It is kept for the next try, because the first one may have arrived.
  *
+ * How the two places come together (`Backup.secure`), and what this phone may replace without asking:
+ * - `n`: the higher one is the later note, and wins. What the player chooses always gets a higher one.
+ * - The checksums (`sum`, `sent`) of both are put together if both have the same code. Knowing one means that this copy may go without a question.
+ * - `from`: except those in a note whose `n` is not higher than this. The player went back to an earlier game, loaded a copy, or turned the backup on where there was a copy that nobody here knew.
+ * - `went`: what the other place could not be told yet. It is applied to its note before anything else.
+ * - `Backup.loose` is in neither place: copies that only the open page may replace.
+ *
  * `went` is for the time in which the other place does not answer: when each game was, by its seed, as the player went on with it. The other place may know of a later copy of that game, which then no
  * longer counts, and nothing here would show that.
  */
@@ -289,31 +296,37 @@ export class Backup {
     });
   }
 
-  /** Makes a code and the first copy. There is no backup before that has worked. If there is one by then, its code stays. */
+  /**
+   * Makes a code and the first copy. There is no backup before that has worked. If there is one by then, its code stays. Gives `other` if the backup is on but the copy is not of this game as it is
+   * now: the player is then asked before it is replaced, as ever.
+   */
   start(state: GameState): Promise<Failure | null> {
     const saved = this.wrap(state);
     const { seed, tick } = state;
     const copy = copyOf(saved.sum, state);
     const safe = this.keep(state);
     return this.queue(async () => {
-      // The player may have been shown that code already, so nothing may take its place. It came from another tap or another tab.
-      const there = (link: Link) => (link.seed === seed ? null : 'other');
-      if (this.link) return there(this.link);
+      // The player may have been shown that code already, so nothing may take its place. It came from another tap, another tab or the other place.
+      const there = () => (this.stalled({ seed, tick }) ? 'other' : null);
+      if (this.link) return there();
       const code = this.here.fresh ?? this.fresh ?? makeCode();
       this.fresh = code;
       const sure = await soon(safe);
-      // Whatever lies under this code is replaced without a question, so the rule is the same as for a checksum.
+      // Whatever lies under this code may be replaced without a question the next time, so the rule is the same as for a checksum.
       if (sure) await this.write({ fresh: code }, false);
-      if (this.link) return there(this.link);
-      const link: Link = { code, sum: '', sent: [], ...(sure && known(copy)), seed: 0, at: null, tried: 0, failed: null };
-      this.loose = sure ? [] : [copy];
-      const failed = await this.put(link, saved, { seed, tick }, sure, true);
-      if (failed) return failed;
-      if (this.link) return there(this.link);
+      if (this.link) return there();
+      const link: Link = { code, sum: '', sent: [], seed, at: null, tried: 0, failed: null };
+      this.loose.push(copy);
+      // A stored code is only new if the other place says so too: a phone that went off may have forgotten that there is a backup already. Without that, only what this page has sent may go.
+      const isNew = this.met && this.here.fresh === code;
+      const failed = await this.put(link, saved, { seed, tick }, sure, isNew || undefined);
+      if (failed && failed !== 'other') return failed;
+      if (this.link) return there();
       this.fresh = null;
-      await this.write(link, true);
+      // If there is a copy that this phone does not know, it stays that way, whatever the other place says later: the player is about to be asked.
+      await this.write({ ...link, failed, ...(sure && known(link, ...this.loose.splice(0))) }, true, failed !== null);
       if (!sure) this.follow(code, saved.sum, safe);
-      return null;
+      return failed;
     });
   }
 
@@ -363,7 +376,7 @@ export class Backup {
     void this.now(state).catch(() => {});
   }
 
-  /** `over` as in `now`, or true for whatever is there: under a code that nobody has been shown yet. */
+  /** `over` as in `now`, or true for whatever is there: under a code that is certain to be new, so that nobody has been shown it yet. */
   private async put(link: Link, saved: Saved, { seed, tick }: Moment, sure: boolean, over?: string | true): Promise<Failure | null> {
     const body = await pack(JSON.stringify(saved));
     if (body.length > MOST_PACKED) return 'refused';
