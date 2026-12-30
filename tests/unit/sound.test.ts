@@ -300,7 +300,7 @@ describe('volumes', () => {
 
 it('every sound is short enough to be a clip, and the trace on the screen stays as long as its figure', () => {
   for (const n of CLIP_NAMES) expect(secondsOf(n), n).toBeLessThan(6);
-  for (const f of Object.keys(FIGURE_SECONDS) as Figure[]) expect(FIGURE_SECONDS[f], f).toBeGreaterThanOrEqual(secondsOf(`figure/${f}`) - 0.05);
+  for (const f of Object.keys(FIGURE_SECONDS) as Figure[]) expect(Math.abs(FIGURE_SECONDS[f] - secondsOf(`figure/${f}`)), f).toBeLessThan(0.1);
   expect(lengthOf((v) => v.tone('sine', 1, 1, 0.5, 1, 0.2, 0.1, 0.2))).toBeCloseTo(1.03);
   for (const b of BED_NAMES) expect(BEDS[b].seen.length, b).toBeGreaterThan(5);
   expect(Object.keys(STAGES) satisfies string[] as Stage[]).toHaveLength(4);

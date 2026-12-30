@@ -1,5 +1,5 @@
 /**
- * The beacon in the survivor's receiver, which leads from cave to cave (GAME_DESIGN section 12). Times are seconds, distances metres. It is meant to be heard now and then by somebody who is
+ * The beacon in the survivor's radio, which leads from cave to cave (GAME_DESIGN section 12). Times are seconds, distances metres. It is meant to be heard now and then by somebody who is
  * busy with something else, so it is rare: about three times in a day.
  */
 export const SIGNAL = {
@@ -24,4 +24,4 @@ export const SIGNAL = {
 } as const;
 
 /** What is said at the first of them in a game. */
-export const SIGNAL_WORDS = 'Your receiver picks up her beacon. It is clearest that way.';
+export const SIGNAL_WORDS = 'Your radio picks up her beacon. It is clearest that way.';

@@ -47,7 +47,7 @@ export function newGame({ seed, area = 'test', peaceful = false }: NewGameOption
     structures: [],
     nodes: {},
     caves: {},
-    story: { next: SIGNAL.ashore * TICK_RATE, told: false, noted: 0 },
+    story: { next: SIGNAL.ashore * TICK_RATE, heard: false, noted: 0 },
     woken: 0,
   };
   const sim = new Sim(state);

@@ -38,8 +38,8 @@ const GRID = 128 / RATE;
 const RUN_IN = 0.1;
 const SEAM = 0.35;
 
-/** What a player hears in the first seconds is made first. */
-const FIRST: readonly ClipName[] = ['tap', 'step/sand', 'step/shingle', 'step/grass', 'step/earth', 'step/water', 'swing', 'chirp', 'take/leaves', 'take/wood', 'take/stones', 'get/soft', 'get/wood', 'get/stone', 'play/warm', 'play/pluck'];
+/** What a player hears in the first seconds is made first. The radio too: after a load it says at once how things stand, and then not again for a while. */
+const FIRST: readonly ClipName[] = ['tap', 'figure/ticks', 'figure/answer', 'figure/crowd', 'step/sand', 'step/shingle', 'step/grass', 'step/earth', 'step/water', 'swing', 'chirp', 'take/leaves', 'take/wood', 'take/stones', 'get/soft', 'get/wood', 'get/stone', 'play/warm', 'play/pluck'];
 
 const seedOf = (name: string) => [...name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
 

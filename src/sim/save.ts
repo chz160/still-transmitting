@@ -104,7 +104,7 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   },
   // #32. The signal, and the journal. The clues that were found so far had no notes, so all of them are new in it.
   12: (s) => {
-    s.story = { next: s.tick + 900, told: false, noted: 0 };
+    s.story = { next: s.tick + 900, heard: false, noted: 0 };
   },
 };
 

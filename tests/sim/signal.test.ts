@@ -160,7 +160,7 @@ describe('where the signal leads', () => {
     expect(leadOf(sim)).toMatchObject({ area: bag.area, item: 'filterMask', held: true, at: { x: bag.x, y: bag.y } });
     expect(goalOf(sim)).toContain('filter mask');
     // It has been explained once. They hear it for the first time all the same, soon after they have come ashore.
-    sim.state.story.told = true;
+    sim.state.story.heard = true;
     const heard = wait(sim, SIGNAL.ashore + 2);
     expect(heard).toHaveLength(1);
     expect(heard[0]).toMatchObject({ first: false });

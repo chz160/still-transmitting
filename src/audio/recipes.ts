@@ -1,5 +1,5 @@
 import type { SoundName } from '../data/cues.ts';
-import type { Figure, Instrument } from '../data/music.ts';
+import { FIGURES, FIGURE_SECONDS, type Figure, type Instrument } from '../data/music.ts';
 import type { Bed, Part } from '../data/sounds.ts';
 import type { Recipe } from './voice.ts';
 
@@ -210,7 +210,7 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('sine', 2489, 2486, 0.25, 0.025, 0, 0.02, 0.1);
   },
   /**
-   * The beacon in the receiver: one clean note, long and then short, always at the same pitch. Everything that warns slides, beats, crackles or goes up and down, so this does none of it.
+   * The beacon in the radio: one clean note, long and then short, always at the same pitch. Everything that warns slides, beats, crackles or goes up and down, so this does none of it.
    */
   signal: (v) => {
     for (const [at, hold] of [[0, 0.75], [1.15, 0.15]] as const) {
@@ -647,25 +647,20 @@ export const TUNED: Record<Instrument, { recipe: Recipe; note: number }> = {
   },
 };
 
-export const FIGURE_SOUNDS: Record<Figure, Recipe> = {
-  /** Three dry strokes and one that is late. */
-  ticks: (v) => {
-    for (const [i, at] of [0, 0.22, 0.44, 1.05].entries()) {
-      v.tone('triangle', i === 3 ? 1320 : 1108, i === 3 ? 1320 : 1108, 0.11, 0.2, at, 0.003);
-      v.noise('bandpass', 2300, 2000, 6, 0.03, 0.2, at, 0.003);
+/** Seconds from one spark of a crackle to the next. As with a phone beside a loudspeaker: too quick to count, too slow to be a note. */
+const SPARK = 0.027;
+/** The radio in the pack: faint static while it picks something up, and in it what it picks up. */
+const received = (figure: Figure): Recipe => (v) => {
+  const seconds = FIGURE_SECONDS[figure];
+  v.noise('bandpass', 2100, 1900, 0.9, 0.12, 0.035, 0, 0.04, seconds - 0.25);
+  for (const { at, lasts, of, loud } of FIGURES[figure]) {
+    if (of === 'key') {
+      v.noise('bandpass', 1900, 1700, 5, 0.035, 1.5 * loud, at);
+      v.noise('bandpass', 880, 860, 7, 0.05, 1.3 * loud, at);
+      continue;
     }
-  },
-  /** A high note and a low one that does not fit it, bowed. */
-  answer: (v) => {
-    v.blend('sawtooth', [523.3, 526], [900, 2200], 0.35, 0.13, 0, 0.12, 0.35);
-    v.blend('sawtooth', [370, 372.5], [1900, 700], 0.6, 0.15, 0.9, 0.1, 0.3);
-  },
-  /** The carrier itself, seven beats to a breath, with a note that rubs against it. */
-  carrier: (v) => {
-    for (let i = 0; i < 7; i++) {
-      const gain = [0.5, 0.6, 0.75, 0.9, 1, 0.85, 0.65][i]!;
-      v.blend('sawtooth', [110, 164.8, 174.6], [2000, 700], 0.3, 0.1 * gain, i * 0.42, 0.03);
-      v.blend('square', [622.3, 659.3], [2600, 1400], 0.28, 0.07 * gain, i * 0.42, 0.04);
-    }
-  },
+    const near = of === 'near';
+    for (let t = 0, i = 0; t < lasts; t += SPARK, i++) v.noise('bandpass', near ? 2500 : 1050, near ? 2300 : 1000, near ? 3 : 3.5, 0.02, (near ? 1.3 : 1.6) * loud * (i % 3 ? 0.8 : 1), at + t, 0.002);
+  }
 };
+export const FIGURE_SOUNDS: Record<Figure, Recipe> = { ticks: received('ticks'), answer: received('answer'), crowd: received('crowd') };

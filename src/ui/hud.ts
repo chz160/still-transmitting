@@ -401,7 +401,7 @@ export class Hud {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
-      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, SIGNAL.explained);
+      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
       if (e.type === 'masked') this.toast('Filter mask on');
       if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
@@ -438,12 +438,15 @@ export class Hud {
     if (cause in BARRIERS) this.onBarred();
   }
 
-  /** `ms` for one that takes longer to read than most. */
-  toast(text: string, ms = 0): void {
+  /**
+   * With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. `ms` is for something else that is said only once in a game and stays that long.
+   */
+  toast(text: string, radio = false, ms = 0): void {
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = radio ? 'toast radio' : ms ? 'toast once' : 'toast';
     if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
+    if (radio) el.insertAdjacentHTML('afterbegin', icon('radio'));
     this.toasts.append(el);
     this.trim();
     this.marks.stale = true;
@@ -451,14 +454,22 @@ export class Hud {
     el.addEventListener('animationend', () => el.remove());
   }
 
-  /** Lets the oldest messages go if there is no room for all. */
+  /** Whether there is something to read that is said only once in a game. */
+  get explains(): boolean {
+    return this.toasts.querySelector('.radio, .once') !== null;
+  }
+
+  /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, but the newest always stays. */
   private trim(): void {
     const { children } = this.toasts;
     if (!children.length) return;
     // On the lowest phones the quick button is right below them.
     const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
     const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) children[0]!.remove();
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
+      const old = [...children].slice(0, -1);
+      (old.find((e) => !e.matches('.radio, .once')) ?? old[0]!).remove();
+    }
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */

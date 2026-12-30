@@ -558,9 +558,9 @@
   },
   "seed": "number",
   "story": {
+   "heard": "boolean",
    "next": "number",
-   "noted": "number",
-   "told": "boolean"
+   "noted": "number"
   },
   "structures": [
    {

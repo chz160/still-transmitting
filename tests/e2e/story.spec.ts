@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../../src/data/clues.ts';
+import { RADIO_SAID } from '../../src/data/music.ts';
 import { SIGNAL_WORDS } from '../../src/data/signal.ts';
 import { OPENING } from '../../src/data/story.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
@@ -272,6 +273,27 @@ test('the signal is seen as well as heard, points to where it leads, and is expl
   // Quieter at night.
   const night = await next({ tick: Math.round((480 + 400) * 30) });
   expect(night.played.map((o) => o.gain! < 1)).toEqual([true]);
+});
+
+test('the beacon and the talk of the Kept come over one radio, and are never explained at the same time', async ({ page }) => {
+  await begin(page);
+  await holdMessages(page);
+  const said = await page.evaluate(() => {
+    const g = window.__game as unknown as { players: { figure(f: string, gain: number): void }; hud: { toast(text: string): void; onEvents(events: object[]): void } };
+    const look = () => [...document.querySelectorAll('.toast')].map((e) => e.textContent);
+    g.hud.onEvents([{ type: 'signal', x: 400, y: 20, first: true }]);
+    g.players.figure('ticks', 1);
+    const both = look();
+    // It is said only once, so it outlasts whatever else is said meanwhile.
+    for (const n of [1, 2, 3, 4]) g.hud.toast(`+${n} Driftwood`);
+    const crowded = look();
+    document.querySelectorAll('.toast').forEach((e) => e.remove());
+    g.players.figure('ticks', 1);
+    return { both, crowded, later: look() };
+  });
+  expect(said.both).toEqual([SIGNAL_WORDS]);
+  expect(said.crowded).toContain(SIGNAL_WORDS);
+  expect(said.later).toEqual([RADIO_SAID.what]);
 });
 
 test('the mark of the signal looks like none of the warnings, and holds still with less shaking', async ({ page }) => {

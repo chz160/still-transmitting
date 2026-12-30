@@ -25,7 +25,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Traps and snares wear and can be repaired.
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. There are three volumes.
-  **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
+  The first radio was heard in a playtest and taken for a siren, so it is rarer now, is made of static, and says once in a game what it is (#125). **Nobody has listened to the new one.** All of it was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
   Under the ground there is only the rock, with drops, an echo and music of its own.
 - Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
   Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
@@ -237,7 +237,9 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Sound, which nobody has listened to yet.** Play ten minutes with the phone's own speaker, and then with headphones:
   1. Is anything unpleasant, too loud or too quiet, or tiring after a while? Say which: steps, tools, blows, music, sea and wind.
   2. With your eyes off the screen, could you tell what a sound was and from which side it came: one of the Kept behind you, an animal, a blow that is coming? What did you mix up?
-  3. Did you notice that the music changed as the Kept got more interested, and that a small trace is drawn at the lower edge with it? Does the trace help, or does it give away too much?
+  3. Your radio (#125): does it still get on your nerves, or is it now too rare? Did the few words make clear what it is, that it is about how interested the Kept are in you, and what you can do about it? Did you ever still take it for something to follow, or for a
+     place nearby? Does the small trace at the lower edge help, or does it give away too much?
+     Did you still want to open the bag for it? And one of the Kept who tests you near by still calls with a high and a low note: what did you take that for?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
   back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?

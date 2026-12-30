@@ -150,8 +150,12 @@ A hit is noise whoever is hit, a Kept, the player or an animal. Killing an anima
 
 A change of stage takes effect at the next dusk or dawn, so there is always warning.
 
-**The radio in the pack** picks something up in every stage but the first, over whatever music the hour has, and it is drawn as a small trace at the lower edge of the screen while it plays: three ticks and a late one (scout), a high note
-and a low one that answers (probe), a throb that swells (raid). It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
+**The radio in the pack** picks something up in every stage but the first: a few clicks of a key (scout), two sets that answer each other (probe), a whole crowd at once (raid). It is broken static without a note or a beat, so that it is no siren and nothing to
+follow, and it has no direction. It is heard when the stage turns, once more 25 seconds later, and then every 80 to 120 seconds, which is less than a twentieth of any five minutes. While it plays, it is drawn as a small trace beside a small radio at the lower edge of the
+screen, stroke for stroke. A look into the bag or a short way through a cave does not start it anew. It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
+**What it is, is said once in a game**, one short line with each figure. The very first says that the radio works by itself and that one should keep quiet, because there is no radio in the bag and nothing to switch. Then come what they do in this stage, that noise and fires at night
+draw them, that quiet and distance lose them, and once that it is silent because they have lost interest. No line sends the player to the bag or tells how many are heard. A line waits while the bag is open, and other messages give way to it. Nothing is
+said while one of them is near, on the night of a raid or in a cave. After that the radio is on its own, also after a reload.
 
 **The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
 that stand close together. The Kept go for it while the player is within 40 m of it. Before there is a base, or far from it, scouts go round the
@@ -507,14 +511,14 @@ Not to be said by anything before the end: that Vale would die with the root (#3
 
 **The goal** stands above the notes in the journal, in one sentence that is true at that moment. It never names a cave that nobody has seen, nor gear that nobody has held.
 
-**The signal.** Every survivor carries a small receiver from the boats. The note of the beacon runs in the root and is clearest where the root is open, and that is at the caves:
+**The signal.** The radio in the pack, which crackles with the talk of the Kept (section 6), also picks up the beacon. Its note runs in the root and is clearest where the root is open, and that is at the caves:
 
 - **It leads** to the next cave that can be opened, and to the Choir in the end: from there backwards, whatever still shuts a cave asks for its key gear, and that for the cave it lies in. If the gear has been taken from there and is not in the bag, the signal leads to where it lies, be it a
   box, the floor or the bag of somebody who died. If that is in a cave, it leads to the mouth, and inside to the thing itself. In a cave that has nothing more to give, it leads to the way out; in the Choir, to the end of it.
 - **It is heard** first 30 s after the first survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
 - **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads. It comes when that is over. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
 - **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
-- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of the Kept and the figures of the stages.
+- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the first signal is being explained, so that nobody has to read about both at once.
 - **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way.
 
 ## 13. Pacing target

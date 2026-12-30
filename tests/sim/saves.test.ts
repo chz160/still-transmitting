@@ -105,7 +105,7 @@ describe('older versions', () => {
     const old = json<GameState>(`${game}.json`);
     const { tick, story, known } = opened(seal(old, 1, 'a', BUILD));
     // The notes have words of their own now, which nobody has read.
-    expect(story).toEqual({ next: tick + SIGNAL.ashore * TICK_RATE, told: false, noted: 0 });
+    expect(story).toEqual({ next: tick + SIGNAL.ashore * TICK_RATE, heard: false, noted: 0 });
     expect(known.clues).toEqual(old.known?.clues ?? []);
     expect(old.known?.clues ?? []).toHaveLength(Number(/\d+/.exec(game)![0]) >= 9 ? 1 : 0);
   });

@@ -116,8 +116,8 @@ export function stepSignal(sim: Sim): void {
   if (!at) return signalIn(sim, SIGNAL.every.day);
   // It goes on as soon as they have what they came for, or have walked past.
   if (Math.hypot(at.x - p.x, at.y - p.y) < SIGNAL.near[sim.area.cave ? 'cave' : 'land']) return signalIn(sim, SIGNAL.waits);
-  sim.emit({ type: 'signal', x: at.x, y: at.y, first: !story.told });
-  story.told = true;
+  sim.emit({ type: 'signal', x: at.x, y: at.y, first: !story.heard });
+  story.heard = true;
   signalIn(sim, SIGNAL.every[signalHour(sim)]);
 }
 

@@ -571,8 +571,8 @@ export interface GameState {
   nodes: Partial<Record<AreaId, Record<number, NodeChange>>>;
   /** Those that somebody has been in. */
   caves: Partial<Record<AreaId, CaveState>>;
-  /** How the story is told. `next` is the tick at which the signal of the beacon is due, `told` whether it has been explained, and `noted` how many of `known.clues` the journal has shown. */
-  story: { next: number; told: boolean; noted: number };
+  /** How the story is told. `next` is the tick at which the signal of the beacon is due, `heard` whether it has been explained, and `noted` how many of `known.clues` the journal has shown. */
+  story: { next: number; heard: boolean; noted: number };
   /** The day in whose night somebody last came to the sleeper, or 0. They come once in a night at most. */
   woken: number;
 }
@@ -689,5 +689,5 @@ export type SimEvent =
   | { type: 'masked' }
   /** `first`: nobody had looked at this before. */
   | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number }
-  /** The beacon is heard in the receiver, from where it leads. `first`: nobody has heard it in this game. */
+  /** The beacon is heard in the radio, from where it leads. `first`: nobody has heard it in this game. */
   | { type: 'signal'; x: number; y: number; first: boolean };
