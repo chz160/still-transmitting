@@ -12,7 +12,8 @@ import { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
-import { goalOf, leadOf, sourceOf } from '../../src/sim/systems/signal.ts';
+import { backToSource } from '../../src/sim/systems/required.ts';
+import { goalOf, heardFrom, leadOf } from '../../src/sim/systems/signal.ts';
 import { goThrough, shutBy } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
@@ -57,7 +58,7 @@ describe('where the signal leads', () => {
     for (let i = 0; i < 20 && way.at(-1) !== LAST_CAVE; i++) {
       const cave = leadOf(sim).area as CaveId;
       way.push(cave);
-      expect(sourceOf(sim), cave).toEqual(mouth(cave));
+      expect(heardFrom(sim), cave).toEqual(mouth(cave));
       if (shutBy(sim, cave) && PLACES[cave].cave !== 'spores') open(sim, cave);
       expect(shutBy(sim, cave), `${cave} can be gone into`).toBeNull();
       goThrough(sim, cave);
@@ -65,18 +66,18 @@ describe('where the signal leads', () => {
       const { item } = leadOf(sim);
       if (cave === LAST_CAVE) break;
       const gear = sim.area.cave!.gear.find((g) => g.item === item)!;
-      expect(sourceOf(sim)).toEqual({ x: gear.x, y: gear.y });
+      expect(heardFrom(sim)).toEqual({ x: gear.x, y: gear.y });
       sim.state.drops = sim.state.drops.filter((d) => d.item !== item);
       give(sim, item!);
       expect(to(sim)).not.toBe(cave);
-      expect(sourceOf(sim)).toEqual(sim.area.spawn);
+      expect(heardFrom(sim)).toEqual(sim.area.spawn);
       goThrough(sim, cave);
     }
     expect(way).toEqual(CAVE_IDS);
     // To where Vale will be, and nowhere else from then on.
-    expect(sourceOf(sim)).toEqual(sim.area.cave!.later.vale);
+    expect(heardFrom(sim)).toEqual(sim.area.cave!.later.vale);
     goThrough(sim, LAST_CAVE);
-    expect(sourceOf(sim)).toEqual(mouth(LAST_CAVE));
+    expect(heardFrom(sim)).toEqual(mouth(LAST_CAVE));
   });
 
   it('leaves out what somebody has no need of, because they have the gear already', () => {
@@ -101,8 +102,21 @@ describe('where the signal leads', () => {
     goThrough(sim, 'rootcellar');
     goThrough(sim, 'rootcellar');
     // Somebody was in there and has come out without it.
-    expect(sourceOf(sim)).toEqual(mouth('rootcellar'));
+    expect(heardFrom(sim)).toEqual(mouth('rootcellar'));
     expect(goalOf(sim)).toContain('something in the Rootcellar');
+  });
+
+  it('leads back into the cave when what a forgotten survivor had is there again', () => {
+    const sim = fresh();
+    sim.state.caves.tidewell = { rooms: 1, laid: ['machete', 'lantern'] };
+    sim.state.known.found.push('tidewell');
+    // With the ruin of the oldest one goes the box in which it was (#30).
+    backToSource(sim, 'machete');
+    expect(leadOf(sim)).toMatchObject({ area: 'tidewell', item: 'machete', held: false });
+    expect(heardFrom(sim)).toEqual(mouth('tidewell'));
+    goThrough(sim, 'tidewell');
+    expect(goalOf(sim)).toBe('Find Vale. There is something in this cave that you will need first.');
+    expect(heardFrom(sim)).toEqual(sim.area.cave!.gear.filter((g) => g.item === 'machete').map(({ x, y }) => ({ x, y }))[0]);
   });
 
   it('leads to gear wherever it lies: in a box, on the ground, and in the bag of somebody who died, on the island and in a cave', () => {
@@ -114,36 +128,36 @@ describe('where the signal leads', () => {
     const drop = { id: 900, area: 'island' as const, ...at, item: 'filterMask' as const, n: 1, delay: 0 };
     sim.state.drops = [drop];
     expect(leadOf(sim)).toMatchObject({ area: 'island', item: 'filterMask', held: true });
-    expect(sourceOf(sim)).toEqual(at);
+    expect(heardFrom(sim)).toEqual(at);
 
     sim.state.drops = [];
     const box = raise(sim, 'storage', Math.floor(p.x) + 6, Math.floor(p.y) - 6);
     box.box = [{ item: 'wood', n: 3 }, { item: 'filterMask', n: 1 }];
-    expect(sourceOf(sim)).toEqual({ x: box.x + 0.5, y: box.y + 0.5 });
+    expect(heardFrom(sim)).toEqual({ x: box.x + 0.5, y: box.y + 0.5 });
 
     box.box = [];
     const bag = { id: 901, area: 'island' as const, ...at, pack: [{ item: 'filterMask' as const, n: 1 }], weapon: null, quick: null };
     sim.state.packs = [bag];
-    expect(sourceOf(sim)).toEqual(at);
+    expect(heardFrom(sim)).toEqual(at);
     expect(goalOf(sim)).toBe('Find Vale. You need the filter mask for that, and the signal leads to where it lies.');
 
     // In the cell: first to the mouth, and then to the bag.
     Object.assign(bag, { area: 'tidewell', x: 34.5, y: 21.5 });
-    expect(sourceOf(sim)).toEqual(mouth('tidewell'));
+    expect(heardFrom(sim)).toEqual(mouth('tidewell'));
     goThrough(sim, 'tidewell');
-    expect(sourceOf(sim)).toEqual({ x: 34.5, y: 21.5 });
+    expect(heardFrom(sim)).toEqual({ x: 34.5, y: 21.5 });
     // In another cave it leads out of that.
     goThrough(sim, 'tidewell');
     goThrough(sim, 'sump');
-    expect(sourceOf(sim)).toEqual(sim.area.spawn);
+    expect(heardFrom(sim)).toEqual(sim.area.spawn);
     // Behind the very spores that it is needed for. They let in whoever has left a bag there.
     goThrough(sim, 'sump');
     Object.assign(bag, { area: 'choir', x: 40, y: 50 });
-    expect(sourceOf(sim)).toEqual(mouth('choir'));
+    expect(heardFrom(sim)).toEqual(mouth('choir'));
 
     // Of two the nearer one.
     sim.state.drops = [{ ...drop, x: p.x + 3, y: p.y }];
-    expect(sourceOf(sim)).toEqual({ x: p.x + 3, y: p.y });
+    expect(heardFrom(sim)).toEqual({ x: p.x + 3, y: p.y });
   });
 
   it('takes the next one who comes ashore to what the last one had', () => {
@@ -168,7 +182,7 @@ describe('where the signal leads', () => {
 
   it('says nothing where nothing leads there', () => {
     const sim = newGame({ seed: 2, area: 'test', peaceful: true });
-    expect(sourceOf(sim)).toBeNull();
+    expect(heardFrom(sim)).toBeNull();
     expect(wait(sim, 60)).toEqual([]);
   });
 });

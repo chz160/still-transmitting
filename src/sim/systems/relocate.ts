@@ -4,7 +4,7 @@ import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { Structure, Turn } from '../types.ts';
 import { hardPressed, keptNear, raidOn } from './danger.ts';
-import { canPlace, footprint, middleOf, pieceById, settlePiece, type PlaceProblem } from './structures.ts';
+import { canPlace, footprint, isRuin, middleOf, pieceById, settlePiece, type PlaceProblem } from './structures.ts';
 import { withLid } from './theft.ts';
 
 /**
@@ -13,21 +13,23 @@ import { withLid } from './theft.ts';
  */
 
 /** Why a piece has to stay where it is, wherever it was to go. */
-export type StayProblem = 'fixed' | 'noBase' | 'raid' | 'danger';
+export type StayProblem = 'fixed' | 'ruin' | 'noBase' | 'raid' | 'danger';
 export type MoveProblem = PlaceProblem | StayProblem | 'same';
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
- * What holds the base in its place near a piece: finished, and not to be moved itself. Without that two boxes could be carried across the island, each a little
+ * What holds the base in its place near a piece: finished, not of a ruin, and not to be moved itself. Without that two boxes could be carried across the island, each a little
  * past the other in turn.
  */
 const anchors = (sim: Sim, s: Structure): Point[] =>
-  sim.state.structures.filter((o) => o.done && o.area === s.area && !STRUCTURES[o.kind].movable).map(middleOf).filter((at) => apart(at, middleOf(s)) <= HOME.reach);
+  sim.state.structures.filter((o) => o.done && !isRuin(o) && o.area === s.area && !STRUCTURES[o.kind].movable).map(middleOf).filter((at) => apart(at, middleOf(s)) <= HOME.reach);
 
 /** Whether a piece can be picked up now: null for yes, or what is wrong. */
 export function canLift(sim: Sim, s: Structure): StayProblem | null {
   if (!STRUCTURES[s.kind].movable) return 'fixed';
+  // It stands where somebody else has put it, until it is the player's own.
+  if (isRuin(s)) return 'ruin';
   if (raidOn(sim)) return 'raid';
   if (hardPressed(sim) || keptNear(sim, [sim.state.player, middleOf(s)])) return 'danger';
   return anchors(sim, s).length ? null : 'noBase';

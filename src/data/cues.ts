@@ -148,7 +148,7 @@ export const EARSHOT = {
  * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
-  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle',
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
 ]);
 
 export type SignName = 'brush' | 'tread' | 'murmur';

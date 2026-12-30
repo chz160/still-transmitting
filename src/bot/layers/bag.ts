@@ -3,7 +3,7 @@ import { TICK_RATE } from '../../data/tuning.ts';
 import type { Layer } from '../mind.ts';
 import { middle } from '../places.ts';
 import { staysThere } from '../../sim/systems/capture.ts';
-import { goNear, makeRoom, spare, wants } from '../work.ts';
+import { goNear, makeRoom, spare, wants, workAt } from '../work.ts';
 
 /** Keeps room in the bag, and picks up what lies around. */
 
@@ -43,6 +43,11 @@ export const loot: Layer = {
       const move = m.legs.toward(`pack ${bag.id}`, bag, 1);
       if (move) return { why: 'goes for the bag that lies there', move };
       memory.avoid(`pack ${bag.id}`);
+    }
+    const [journal] = v.journals.filter((j) => !memory.avoided(`journal ${j.nth}`) && Math.hypot(j.x - p.x, j.y - p.y) < BOT.bagFrom);
+    if (journal) {
+      const read = workAt(m, `journal ${journal.nth}`, journal, (o) => o.verb === 'read', 'reads the journal that lies there');
+      if (read) return read;
     }
     const near = v.drops
       .filter((d) => !d.shed && !d.wanted && wants(m, d.item) && !memory.avoided(`drop ${d.id}`) && Math.hypot(d.x - p.x, d.y - p.y) < 7)

@@ -1,5 +1,6 @@
 import { DECOY } from '../../src/data/gear.ts';
 import { KEPT } from '../../src/data/enemies.ts';
+import { STRUCTURES } from '../../src/data/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
@@ -111,13 +112,23 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   Object.assign(p, {
     name: 'Maren Quist', look: { skin: 'olive', hair: 'grey', cut: 'braid', build: 'tall', clothes: 'wine', orange: 'bib', own: 'ropeCoil' }, nth: 2, ashore: { tick: 1200, x: X, y: Y },
     lost: { pack: s.packs[0]!.id, carried: structuredClone(s.packs[0]!.pack) },
-    deeds: { since: 1200, beaten: 2, hunted: 1, built: 9, nights: 1, regions: ['coast', 'pinewood'], caves: ['tidewell'], read: ['logbook'], opened: ['island rootcellar'], taken: 2000 },
+    deeds: { since: 1200, beaten: 2, hunted: 1, built: 9, nights: 1, regions: ['coast', 'pinewood'], caves: ['tidewell'], read: ['logbook'], opened: ['island rootcellar'], taken: 2000, out: true, first: { built: { kind: 'campfire', tick: 1500 }, beaten: 1900 }, raids: 1, raided: true, mended: 2, ruins: ['Tomas Farrow'] },
   });
   s.fallen = [{
     nth: 1, name: 'Tomas Farrow', look: { skin: 'tan', hair: 'dark', cut: 'short', build: 'middle', clothes: 'navy', orange: 'vest', own: 'none' }, ashore: { tick: 0, x: X + 1, y: Y + 1 }, until: 1200, cause: 'thirst',
-    area, x: X + 2.5, y: Y + 1.5, bags: [{ pack: s.packs[1]!.id, carried: [{ item: 'rope', n: 3 }, { item: 'torch', n: 1, wear: 12.5 }] }], home: { area, x: X, y: Y, r: 6.5 },
-    deeds: { since: 600, beaten: 1, hunted: 0, built: 3, nights: 0, regions: ['coast'], caves: ['rootcellar'], read: ['seedJars'], opened: ['rootcellar 0-6'], taken: 900 },
+    area, x: X + 2.5, y: Y + 1.5, bags: [{ pack: s.packs[1]!.id, carried: [{ item: 'rope', n: 3 }, { item: 'torch', n: 1, wear: 12.5 }] }], shore: 'coast', region: 'pinewood',
+    home: { area, x: X + 9, y: Y + 9, r: 2.5, region: 'pinewood', kinds: ['storage', 'wall', 'shelter'] }, left: 'ruin', dwellers: ['watcher', 'caller'], journal: { area, x: X + 6.5, y: Y + 7.5, read: true },
+    deeds: { since: 600, beaten: 1, hunted: 0, built: 3, nights: 0, regions: ['coast'], caves: ['rootcellar'], read: ['seedJars'], opened: ['rootcellar 0-6'], taken: 900, out: true, first: { built: { kind: 'wall', tick: 700 }, beaten: null }, raids: 0, raided: false, mended: 0, ruins: [] },
   }];
+
+  // What is left of the camp of the first, a little way off, and one of the two who live in it.
+  for (const [kind, x, y, rot] of [['wall', 8, 8, 0], ['storage', 10, 7, 0]] as const) {
+    const o = mark(sim, kind, X + x, Y + y, rot);
+    Object.assign(o, { put: { ...STRUCTURES[kind].cost }, done: true, solid: true, ruin: 1, hp: STRUCTURES[kind].hp * 0.4, ...(kind === 'storage' && { box: [{ item: 'rope', n: 2 }] }) });
+  }
+  sim.base.refresh();
+  const lives = spawnKept(sim, 'watcher', X + 7.5, Y + 10.5);
+  Object.assign(lives, { mode: 'guard', post: { x: X + 7.5, y: Y + 10.5 }, ruin: 1 });
 
   // The fallen tree next to the camp has been found by walking about.
   if (area === 'island') s.known.found.push('tower');

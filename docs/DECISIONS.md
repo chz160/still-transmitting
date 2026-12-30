@@ -324,8 +324,10 @@ Small choices made without asking. Newest last.
 - **The backup renews itself once it is on**, after sleep and on a pause, at most every five minutes, or a minute after a try that got no answer. A usual copy has about 3 KB.
   Whoever has to think of it has no backup on the day that they need one.
 - **A copy is never replaced by another game without asking.** After a lost or damaged save the player first starts a new game, and that must not put an end to the copy. Each game has a
-  seed of its own, and that tells them apart. The same goes for a copy that has come from another phone in the meantime: this phone then stops.
+  seed of its own, and that tells them apart. The same goes for a copy that this phone does not know: it then stops.
   Either way the pause page says so until the player decides. A run usually ends in a defeat and a new game, so staying quiet would leave most players without a backup.
+- **A phone that has stopped renewing its backup does not claim that another phone did it (#145).** It cannot know: it may also have been another browser, the game on the home screen, or itself before a restart.
+  A phone that already has the message is not cured by itself, for the same reason. "Back up now" shows of both games who, which day and which is further on, and the button for the later one stands first.
 - **If one phone deletes the copy and another one still has the code**, that one makes the copy again at its next turn. Its player has turned the backup on and still wants it.
 - **On the pages that ask before something is gone for good, the button for it sleeps for half a second**, because a double tap on "Forget code" ended on "Delete copy too".
 - **Loading puts the present game aside** instead of only saving over it: the two copies on the phone are written in turn, so after two minutes it would have been gone. There is room for one.
@@ -628,14 +630,14 @@ Small choices made without asking. Newest last.
 - **Only the first look is fixed.** The first survivor looks as the player always did; the name comes from the same list as all others, also in games from before.
 - **Two in a row differ in four parts and not just in one,** because at sixty pixels skin and hair colour alone are hardly seen. No two in a row can be alike.
 - **The page about the end gives no advice any more.** Until now it said how the next try could go better ("When an arm goes up, dodge"). Under the name of somebody who has just died that reads like blame. The needs say the same in play.
-- **It says where the bag is, by the name of the region or the cave,** and the map does not show it. The mark comes with the journal (#30).
+- **It says where the bag is, by the name of the region or the cave,** and the map does not show it. The mark comes from the journal (#30).
 - **"To the title" is there and small.** Whoever has just lost somebody may want to stop. The title then leads back to the same page and not past it. So a wholly new game after a death is started
   as always, from the pause page of the next survivor: a new game throws the island away, and that should not lie next to the way on.
 - **Whoever never got their pack back from the cell has left it in two places,** if they have gathered something since: where they fell, and in the Tidewell. The page names both, and the record has both (`bags`).
 - **The next one comes ashore at the tap, and not when the last one dies.** So there is never a survivor whom nobody has seen, and time does not go on while the page is open.
 - **They come to in the time of day in which the last one died,** also at night. To let half a day pass would take away dusk and dawn from the camp once more. The shore is empty for a minute, and they have a torch.
 - **Whoever falls again in the cell** has their things in the heap there or with them. Both stay in the cave, which is open to bare hands. In the Choir, behind the spores, the cave lets everybody in for as long as a heap lies in it.
-- **A camp of the dead still counts as the camp** of the next one, until it becomes a ruin (#30): they can sleep there, and the Kept know where it is.
+- **A camp of the dead** is a ruin by the time that the next one is ashore (#30, below).
 - **Twelve are remembered.** That is 18 kB at the very most, and more than anybody is likely to lose. A heap of somebody who is forgotten goes, except for required things.
 - **The name of the player is said at the start and on the pause page.** Without that nobody would know who has died.
   On narrow phones the name goes from the pause page while "Update now" is there (#117), and on the lowest ones while there is a note: the longest names would lie under the buttons in the corners.
@@ -663,6 +665,34 @@ Small choices made without asking. Newest last.
 - **The machete is no secret of the Tidewell:** the goal speaks of "something that you will need" until somebody has had it in their hands.
 - **Notes are in the typeface of a book,** everything else in the game's own. It is the one of the phone, so nothing has to be loaded.
 
+## Ruins, remains and journals (#30)
+
+- **Whoever is alive owns all that stands and is no ruin.** Pieces have no owner and need none: there is only ever one builder at a time. So at a death all of it goes, however many camps there are and however far apart, as one ruin with one journal. A torch post far away goes with it: it is overgrown too, and
+  a lamp that still stood sound out there would be taken for the next one's own.
+- **What somebody mends is theirs.** From the last stroke of the repair on, a piece of an old ruin is a piece of their camp, and becomes part of *their* ruin when they die. The pieces that they never touched stay in the older one, right beside it. To sleep in a ruin takes a shelter that has been mended, so there is no half way.
+- **Nobody who built nothing leaves a ruin.** Their journal lies a step from their remains instead. They do not count among the five.
+- **It is a ruin from the landing on, and looks old at once.** Everything happens in the one tick between two survivors, while the page about the end is over the picture, so nobody can ever see it change. The other way, to let it go to ruin little by little while nobody looks, would have made the first minutes
+  of the next one, when most would go there, a walk to a camp that still works. That time does not pass between them (#29) stays true: on this island things grow fast, which is what the place is about. The game does not explain it.
+- **Pieces of a ruin do nothing until they are whole.** A bed among the moss that works would make the ruin the next camp for nothing, and a fire that burns there would look like the player's own. Repair costs less than a new piece, because what is left counts: a stone wall at 40 % takes six tenths of the price.
+  Together with half of what was in the boxes, the bag and the journal that makes the way worthwhile, and nothing in the game needs it.
+- **Repair at a ruin wants a press of its own.** Whoever fells trees beside one with the thumb down must not find their wood in a stranger's wall. It also stands behind nearly everything else that is in reach.
+- **A piece of a ruin stays where it is until it is whole.** "Repair it first" stands there for whoever wants to move it (#131). Otherwise the box of a ruin could be carried into the camp for nothing. Nor do its walls and its fire hold a base in its place, as they are nobody's.
+- **A gate of a ruin hangs open.** Closed, it would let the player through and nobody else, which is what only one's own gate does.
+- **The required things of a box that falls lie on the ground there,** where they glint. They only go back to where they came from when the whole ruin fades, as the design says.
+- **Those who live there are heard first.** They stand at their posts from about 30 m on, which is outside of any picture. The first time that somebody comes within 18 m of one, it is on the radio, and then every 7 s while nobody has seen them. The list of who lives there is in the record of the survivor, so it is in the save.
+- **They go when they are beaten, and also when they are driven off.** Whoever has fled from there does not stand there again a minute later.
+- **The journal says only what is counted, and only that it happened.** No sentence says what somebody did not do: a game from before this version knows too little for that. No sentence uses a word of the story, says what a clue was, or speaks of a place that the writer never entered.
+  "I have seen things under the ground that I will not write down here" is all that it says of clues, because they are to be found in the caves.
+- **Nobody writes their own end,** so the last line is of the game, smaller and in its own words, with where the bag lies.
+- **There is room for about six sentences** (60 words, under 90 with all that is around them). `TELLS` in `src/data/journal.ts` says which go first: where they landed and lived, that they were taken and got out, raids, caves. The words of each are drawn by name and number, so the same survivor always tells it alike.
+- **Whoever is forgotten takes their ruin along.** That is only seen when most of the twelve after them have built nothing. To remember them for as long as it stands would keep records without an end in mind, and a ruin without a journal would be one that can never go. It happens at a landing, like everything else.
+- **"Whoever finds this: I was here."** is only for somebody who died with next to nothing to tell. Otherwise the page would hold a single line.
+- **What lies in a cave is marked at its mouth,** because the map does not show caves from within.
+- **All of the dead is one mesh.** Ruins, shrouds, bags, journals, markers and the plants between them are in the mesh in which the damaged pieces were already. Five ruins cost as many draw calls as one broken wall and its shadow. The heap of bags of #29 gave up its own two calls for that.
+- **Remains are a shroud with stones on its edges and an orange band.** Somebody has covered them. Nobody says who.
+- **Games of version 12** get their ruins when they are opened. Which pieces were whose is not in them, so whatever stood before the last bag of somebody was thrown down is theirs, unless the living one has built or slept in that camp and has no other: nobody shall come back to a ruin in place of the camp in which they saved.
+- **The bot** reads a journal that it sees within 14 m, as it goes for bags, and takes from boxes in ruins what it needs once it has stood in front of them. It does not mend ruins, and goes nowhere just to look for one.
+
 ## Heard by the blind (#132)
 
 - **A ring on the ground, not a readout beside the bars.** Both were built and looked at on 915x412. "Heard 8 m" with three waves is easy to read, but it stands in the corner, away from the Hollow that one has to watch, and leaves the player to guess whether that one is nearer than 8 m.
@@ -688,6 +718,18 @@ Small choices made without asking. Newest last.
 - **Moving is quiet**, like looking through a bush (3 m). Nothing is hammered.
 - **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
 - **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.
+
+## Being taken alive (#135)
+
+- **The game is in the cell before the first picture,** and is saved there. The scene only tells of the half day that has gone by. So nothing that ends it (a tap, a call, an empty battery) can lead anywhere else, and nothing can be won or lost by skipping it.
+- **It does not come again after the game was closed in the middle.** "Continue" leads to the page, which is what they have to read. The opening goes on where it was because it is the beginning of everything; this one is a way of ten seconds to a place where they are already.
+- **It is always night and rain on a beach that is not on the map,** whatever the hour and the place of the fall. Half a day goes by, so nobody can say that it was not so, and one picture that is well lit beats many that are not. Being dragged out of a cave and to another one needs nothing else either.
+- **It is always the same one of the Kept,** a Watcher, also for whom a boar or thirst has brought down. Somebody has found them. That is all that the picture says, and the page says the cause.
+- **They are thrown into the cell, not laid down.** At the size of a phone a push with both arms can be read at once, and it says in what spirit they are kept. Nobody hits anybody and nobody bleeds.
+- **The cell of the scene is the one of the game,** cut out of the same map, with the same lamp and the same door. So the player knows where they are when they get up, and that the door is what keeps them. The rock before the camera is taken away.
+- **No words.** What decides over life and death is on the page after it, and nothing else should have been read before that.
+- **Its models wait behind everything else** until somebody falls, because most minutes of play end without that. If somebody falls in the first seconds, the rest is made in the dark after the fall, with "Skip" on the screen.
+- **A game that is offered ends any scene.** A saved game that is found late takes the place of the one that has just begun, and that one's scene with it.
 
 ## The opening, and waking up on the shore (#134)
 

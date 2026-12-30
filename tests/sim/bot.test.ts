@@ -743,7 +743,11 @@ describe('what counts as a broken game', () => {
       let last = 0;
       const r = play({ seed, each: (sim) => {
         // The first tick in the loaded game is the one after the long one.
-        if (sims.size === 1 && !sims.has(sim)) slept = sim.state.tick - last > 1;
+        if (sims.size === 1 && !sims.has(sim)) {
+          slept = sim.state.tick - last > 1;
+          // Whoever keeps books of the game hears of that night all the same.
+          expect(sim.events.some((e) => e.type === 'woke'), `seed ${seed}`).toBe(slept);
+        }
         sims.add(sim);
         last = sim.state.tick;
       } });

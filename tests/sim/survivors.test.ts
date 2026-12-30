@@ -72,7 +72,9 @@ function put(sim: Sim, area: AreaId, at: { x: number; y: number }): void {
  */
 type Whose = 'world' | 'person' | 'changed';
 const WHOSE: Record<keyof GameState, Whose> = {
-  v: 'world', seed: 'world', rng: 'world', tick: 'world', weather: 'world', structures: 'world', nodes: 'world', caves: 'world', traces: 'world', drops: 'world',
+  v: 'world', seed: 'world', rng: 'world', tick: 'world', weather: 'world', nodes: 'world', caves: 'world', drops: 'world',
+  // What the dead have built is a ruin now, and there are no fresh footprints in it (tests/sim/ruins.test.ts).
+  structures: 'changed', traces: 'changed',
   // A tin goes on rattling where it lies until its cord has run down. It is on another shore than the next one, and calls nobody who could be after them.
   decoys: 'world',
   player: 'person', woken: 'person',
@@ -791,8 +793,12 @@ describe('the place of somebody who died before', () => {
       die(sim);
       next(sim);
       const was = { ...s.fallen[0]! };
+      // Nothing can be built on a journal, so this one lies outside.
+      Object.assign(s.fallen[0]!.journal, { x: 72.5, y: 118.5 });
       put(sim, 'island', { x: 72.5, y: 120.5 });
       PLACES_TO_DIE['in a base that is walled in on all sides']!(sim);
+      // Of a base of their own some walls would be gone. These belong to a ruin already, and stay.
+      for (const o of s.structures) o.ruin = 1;
       put(sim, 'island', { x: 72.5, y: 120.5 });
       die(sim);
       next(sim);
@@ -942,13 +948,13 @@ describe('those who were after the one who died', () => {
         run(sim, 2);
         expect(s.kept.length).toBeGreaterThan(2);
       }
-      const pieces = structuredClone(s.structures);
+      const pieces = s.structures.map((o) => o.id);
       die(sim);
       next(sim);
       expect(s.attention).toMatchObject({ value: Math.min(value, ASHORE.attention), stage: 'watch', loud: null, raid: null });
       expect(s.quiet).toBe(s.tick + QUIET_OUT * 30);
       expect(s.kept).toEqual([]);
-      expect(s.structures).toEqual(pieces);
+      expect(s.structures.every((o) => pieces.includes(o.id) && o.ruin === 1)).toBe(true);
       run(sim, 40);
       expect(s.kept.filter((k) => k.group && s.groups[k.group]?.errand)).toEqual([]);
       expect(s.attention.raid).toBeNull();
@@ -978,7 +984,7 @@ it('fits into the budget of a save with as many records as there can be', () => 
   const s = sim.state;
   for (let i = 0; i < REMEMBERED + 2; i++) {
     armed(sim);
-    s.player.deeds = { since: 9_999_999, beaten: 999, hunted: 999, built: 999, nights: 99, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: [...CAVE_IDS], read: Object.values(CLUES_OF).flat(), opened: ['island rootcellar', 'island sump', 'rootcellar 0-6', 'rootcellar 4-5', 'sump 0-6'], taken: 9_999_999 };
+    s.player.deeds = { since: 9_999_999, beaten: 999, hunted: 999, built: 999, nights: 99, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: [...CAVE_IDS], read: Object.values(CLUES_OF).flat(), opened: ['island rootcellar', 'island sump', 'rootcellar 0-6', 'rootcellar 4-5', 'sump 0-6'], taken: 9_999_999, out: true, first: { built: { kind: 'standingTorch', tick: 9_999_999 }, beaten: 9_999_999 }, raids: 99, raided: false, mended: 999, ruins: s.fallen.map((o) => o.name) };
     // Nobody has more to leave than one full bag in the cell and another where they fell.
     const lost = { id: sim.id(), area: 'tidewell' as const, x: 33.5, y: 20.5, pack: structuredClone(s.player.pack), weapon: null, quick: null };
     s.player.lost = { pack: throwDown(sim, lost).id, carried: structuredClone(s.player.pack) };

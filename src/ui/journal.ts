@@ -1,96 +1,28 @@
-import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../data/clues.ts';
-import { PLACES } from '../data/places.ts';
-import { PEOPLE } from '../data/story.ts';
-import { goalOf } from '../sim/systems/signal.ts';
-import { make } from './hud.ts';
-import { icon } from './icons.ts';
-import type { Shell, Tab } from './menu.ts';
-import { Roll } from './roll.ts';
+import { journalOf, restsOf, whereIs, type Rest } from '../sim/journal.ts';
+import type { Sim } from '../sim/sim.ts';
+import type { Fallen } from '../sim/types.ts';
 
-/** One heading in the journal and what is under it. */
-interface Section {
-  title: string;
-  rows: string[];
+/** Where the remains are and what is still there, and that the map shows it. Not in the hand of the one who wrote the rest. */
+function found(sim: Sim, f: Fallen): string {
+  const rests = restsOf(sim, f);
+  // The line before this one has just said where they fell.
+  const where = (o: Rest) => (o.at === (f.region ?? f.area) ? 'there' : whereIs(o.at));
+  const bags = [...new Set(rests.filter((o) => o.bag).map(where))];
+  if (bags.length > 1) return `The bags still lie ${bags.join(' and ')}. The map shows both.`;
+  if (bags.length) return `The bag still lies ${bags[0]!}. ${rests.length > 1 ? 'The map shows it, and the remains.' : 'It is on your map now.'}`;
+  return `The remains lie ${where(rests[0]!)}. They are on your map now.`;
 }
 
-/** What the survivors know: the notes from the caves, and what there is to do. It belongs to the world, so whoever comes ashore next finds all of it in here. */
-export class JournalTab implements Tab {
-  readonly id = 'journal';
-  readonly label = 'Journal';
-  readonly icon = 'journal';
-  private roll = new Roll('notes');
-  readonly list = this.roll.root;
-  readonly panel = make('<div class="about"></div>');
-  /** Found since the journal was last looked at. They stay marked for as long as the menu is open. */
-  private fresh = new Set<ClueId>();
-
-  /** How far down the list was when a note was opened from it. A list that leaves the page forgets that. */
-  private at = 0;
-
-  constructor(private shell: Shell) {}
-
-  caption(): string {
-    return `${this.found.length} of ${CLUE_COUNT} notes found`;
-  }
-
-  private get found(): readonly ClueId[] {
-    return this.shell.sim.state.known.clues;
-  }
-
-  hasNews(): boolean {
-    return this.found.length > this.shell.sim.state.story.noted;
-  }
-
-  begin(): void {
-    this.fresh.clear();
-    this.roll.scroller.scrollTop = 0;
-  }
-
-  open(): void {
-    for (const id of this.found.slice(this.shell.sim.state.story.noted)) this.fresh.add(id);
-    // Draws the page as well.
-    this.shell.send({ type: 'noted' });
-    // What is new may be far down. Its heading stands above it if it is the first of its cave.
-    const { scroller } = this.roll;
-    const first = scroller.querySelector('.entry:has(i)');
-    if (first) {
-      const on = first.previousElementSibling?.matches('h3') ? first.previousElementSibling : first;
-      scroller.scrollTop += on.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    }
-    this.roll.mark();
-  }
-
-  release(): void {}
-
-  /** Every part of the journal, in the order in which it stands there. One with nothing in it is left out, heading and all. The journals of those who came before (#30) are one more. */
-  private sections(): Section[] {
-    const caves = [...new Set(CLUE_IDS.map((id) => CLUES[id].cave))];
-    return caves.map((cave) => ({ title: PLACES[cave].name, rows: CLUE_IDS.filter((id) => CLUES[id].cave === cave && this.found.includes(id)).map((id) => this.row(id)) }));
-  }
-
-  private row(id: ClueId): string {
-    const { name, by } = CLUES[id];
-    return `<button class="row entry" data-clue="${id}"><b>${name}</b>${this.fresh.has(id) ? '<i>New</i>' : ''}<span>${PEOPLE[by].name}</span></button>`;
-  }
-
-  update(): void {
-    const html = this.sections().filter((s) => s.rows.length).map((s) => `<h3>${s.title}</h3>${s.rows.join('')}`).join('');
-    const { scroller } = this.roll;
-    const at = scroller.scrollTop;
-    scroller.innerHTML = html || `<p class="none">${icon('journal')}Notes that you find are kept here.</p>`;
-    scroller.scrollTop = at;
-    this.roll.mark();
-    this.panel.innerHTML = `<div class="scroll"><h2>What now</h2><p class="goal">${goalOf(this.shell.sim)}</p></div>`;
-  }
-
-  press(b: HTMLElement): void {
-    if (!b.dataset.clue) return;
-    this.at = this.roll.scroller.scrollTop;
-    this.shell.read(b.dataset.clue as ClueId);
-  }
-
-  back(): void {
-    this.roll.scroller.scrollTop = this.at;
-    this.roll.mark();
-  }
+/** The page of a journal. The words come from `sim/journal.ts`. `map` says whether there is a map to show it on: under the ground there is none. */
+export function journalPage(sim: Sim, f: Fallen, map: boolean): string {
+  const { name, lines, end } = journalOf(f);
+  return `
+  <section class="page solid journal" role="dialog" aria-label="The journal of ${name}">
+    <div class="sheet"><div class="scroll">
+      <h2>${name}</h2>
+      <p>${lines.map((o) => o.text).join(' ')}</p>
+      <p class="end">${end} ${found(sim, f)}</p>
+    </div></div>
+    <div class="side"><button class="go" data-act="up">Close</button>${map ? '<button class="go quiet" data-act="map">See the map</button>' : ''}</div>
+  </section>`;
 }

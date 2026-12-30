@@ -2,6 +2,7 @@ import type { BufferGeometry } from 'three';
 import type { ItemId } from '../../data/items.ts';
 import { STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import { hash2 } from '../../sim/world/noise.ts';
+import { overgrow } from './ruins.ts';
 import { emptyMesh, meshShadow, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
 
 /** A tile is ten blocks wide. Models face +z. */
@@ -280,14 +281,17 @@ export interface Look {
   open: boolean;
   /** How far a collector has filled, up to `FULL`, which it is if nothing is said. */
   water?: number;
+  /** Which way it has gone to ruin, from 1. Not at all if nothing is said. */
+  ruin?: number;
 }
 export const FULL = 3;
 
-function model({ kind, stage, damage, open, water = FULL }: Look): Vox {
+function model({ kind, stage, damage, open, water = FULL, ruin }: Look): Vox {
   const [w, d] = STRUCTURES[kind].size;
   if (stage === 0) return marks(new Vox(w * 10, 5, d * 10));
   // A box without its lid looks as it did before it had one.
   const v = open ? (kind === 'storage' ? MAKERS.storage(2) : gate(3, true)) : MAKERS[kind](stage as Stage);
+  if (ruin) return overgrow(v, kind, ruin);
   if (kind === 'collector' && stage === 3) level(v, water);
   if (stage < 3) return marks(widened(v, w * 10, d * 10));
   // It is so slight that a bit broken off would leave nothing of it, although it still works.
@@ -321,7 +325,7 @@ function level(v: Vox, water: number): void {
 
 const cache = new Map<string, BufferGeometry>();
 export function structureGeometry(look: Look): BufferGeometry {
-  const key = `${look.kind} ${look.stage} ${look.damage} ${look.open} ${look.kind === 'collector' ? look.water ?? FULL : ''}`;
+  const key = `${look.kind} ${look.stage} ${look.damage} ${look.open} ${look.ruin ?? 0} ${look.kind === 'collector' ? look.water ?? FULL : ''}`;
   let g = cache.get(key);
   if (g) return g;
   const v = model(look);

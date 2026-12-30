@@ -8,7 +8,7 @@ import type { Obstacle, Player, Stack, Structure, Turn, WorkVerb } from '../type
 import { cookFirst } from './crafting.ts';
 import { spill } from './drops.ts';
 import { inFight } from './foes.ts';
-import { armed, burning, canPlace, contents, dryOn, gapTo, middleOf, pieceById, removePiece, settlePiece, waterIn } from './structures.ts';
+import { armed, burning, canPlace, contents, dryOn, gapTo, isRuin, middleOf, pieceById, removePiece, settlePiece, waterIn } from './structures.ts';
 import { sleep, sleepProblem } from './sleep.ts';
 import { closeBox } from './theft.ts';
 import { phase, untilDawn } from './time.ts';
@@ -90,6 +90,13 @@ function jobs(sim: Sim, s: Structure): Job[] {
     out.push({ verb: 'take', item, ...(obstacle && { obstacle }) });
   };
 
+  // What is left in a box is there for whoever comes. Everything else has to be made whole first, and then it is theirs.
+  if (isRuin(s)) {
+    if (s.kind === 'storage') out.push({ verb: 'store' });
+    // It can wait, and what grows between the walls goes first.
+    put('repair', patchWith(s), { idle: true });
+    return out;
+  }
   if (s.kind === 'collector' && waterIn(s) > 0) get(COLLECTOR.item);
   if (s.kind === 'snare' && s.caught) get(SNARE.item);
   if (s.kind === 'dryingRack' && dryOn(sim, s) > 0) get(RACK.to);
@@ -151,6 +158,7 @@ export function work(sim: Sim, id: number, verb: WorkVerb): void {
     case 'repair':
       take(p.pack, item!, 1);
       s.hp = mended(s);
+      if (isRuin(s) && s.hp >= STRUCTURES[s.kind].hp) reclaim(sim, s);
       break;
     case 'feed':
       take(p.pack, item!, 1);
@@ -191,9 +199,31 @@ export function hang(sim: Sim, s: Structure): void {
 
 /** The last material is in. */
 function finish(sim: Sim, s: Structure): void {
-  const { tick } = sim.state;
   s.done = true;
   s.hp = STRUCTURES[s.kind].hp;
+  begin(sim, s);
+  sim.base.refresh();
+  settlePiece(sim, s);
+}
+
+/** A piece of a ruin is whole again. It belongs to the one who has done that, and does its work as if it were new. */
+function reclaim(sim: Sim, s: Structure): void {
+  delete s.ruin;
+  const { box } = s;
+  begin(sim, s);
+  if (box) s.box = box;
+  // A gate has let everybody through until now, and somebody may be standing in it.
+  if (s.kind === 'gate') s.solid = false;
+  sim.base.refresh();
+  settlePiece(sim, s);
+  // Here and not in `stepDeeds`: a box is mended from its page, between two ticks.
+  sim.state.player.deeds.mended++;
+  sim.emit({ type: 'reclaimed', id: s.id, kind: s.kind, ...middleOf(s) });
+}
+
+/** Sets going whatever a piece does by itself. */
+function begin(sim: Sim, s: Structure): void {
+  const { tick } = sim.state;
   switch (s.kind) {
     case 'campfire':
       s.burns = tick + seconds(FIRE.burns * FIRE.first);
@@ -216,8 +246,6 @@ function finish(sim: Sim, s: Structure): void {
       break;
     default:
   }
-  sim.base.refresh();
-  settlePiece(sim, s);
 }
 
 /** Into the bag, and on the ground at a place whatever does not fit. Returns whether anything had to stay there. */

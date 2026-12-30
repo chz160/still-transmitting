@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
 import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
+import { TAKEN } from '../../src/data/captureScene.ts';
 import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
 import type { ItemId } from '../../src/data/items.ts';
@@ -45,7 +46,7 @@ type Game = TestWindow['__game'] & {
   placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
-  backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
+  backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, copy: object | string, over: string): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
   banner: { onEvents(e: object[]): void; introduce(p: object): void; clear(): void };
   wire: { show(f: string): void };
   glow: { root: HTMLElement };
@@ -53,6 +54,7 @@ type Game = TestWindow['__game'] & {
   setWeather(what: Weather, soon?: boolean): void;
   statsOn: boolean;
   wakeInCell(cause: string): void;
+  read(nth: number): void;
   stage(scenes: Scene[], leads: boolean, from: number, done: () => void): void;
   scenes: object;
   defeat(): void;
@@ -71,7 +73,7 @@ export interface Stage {
   hearth(): void;
   say(...words: string[]): void;
   /** So many seconds into a shot of a scene. */
-  scene(of: 'OPENING' | 'WAKING', shot: number, t: number): void;
+  scene(of: 'OPENING' | 'WAKING' | 'TAKEN', shot: number, t: number): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
   play(ticks: number, action?: boolean): void;
@@ -83,6 +85,8 @@ export interface Stage {
   cave(to?: string, of?: CaveId): void;
   /** A bag that lies in the Tidewell: the player's own, or that of somebody of this name who came before. */
   lost(x: number, y: number, of?: string): void;
+  /** Somebody of the longest name who has done all that a journal can tell of. What is not said here lies a step away from the player, with the journal in reach. */
+  fell(more?: object): void;
   bag(tab: string, press?: string): void;
   tap(selector: string): void;
   /** Takes away what has been said so far. */
@@ -94,7 +98,7 @@ export interface Stage {
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
-declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING', Scene> };
+declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING' | 'TAKEN', Scene> };
 
 export interface Screen {
   name: string;
@@ -105,7 +109,7 @@ export interface Screen {
 }
 
 const EATING = { kind: 'use', item: 'berries', t: 0.1, dur: 1 };
-const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0, tried: 0, failed: null };
+const LINK = { code: 'WWWWWWWWWWWWWWWWWWWWWWWH', sum: 'x', sent: [], seed: 1, at: 0, tried: 0, failed: null };
 /** Where the letters in the plan of each cave are in the game, and one place of each sort of its rooms, lights and hazard. */
 const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Zlr^*@\d]/.test(c)))) as Record<string, [number, number]>;
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
@@ -113,9 +117,16 @@ const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, let
 const LONGEST = { name: 'Anselm Marchetti' };
 /** The one with the most to read. */
 const LONG_NOTE = CLUE_IDS.reduce((a, b) => (CLUES[b].note.join('').length > CLUES[a].note.join('').length ? b : a));
-const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const DAY = 480 * TICK_RATE;
+/** Everything that somebody can have done. */
+const DEEDS = {
+  since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
+  first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
+};
+const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
+declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
 
 /** In play. */
 export const HUD_SCREENS: Screen[] = [
@@ -151,6 +162,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'taking down, let go too soon', open: (s) => (s.piece('wall'), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.hasty = true)) },
   { name: 'moving, a box to pick up', open: (s) => (s.piece('storage'), s.hearth(), s.g.placing.start(s.g.sim, 'move')), sees: '[data-placing=move] .btn.place:not(.off)' },
   { name: 'moving, what cannot be moved', open: (s) => (s.piece('stoneWall'), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
+  { name: 'moving, a box of a ruin', open: (s) => (s.piece('storage', { ruin: 1 }), s.hearth(), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
   { name: 'moving, one that has not left its place', open: (s) => (s.piece('collector'), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.lifted = 900), (s.g.placing.rot = 1), s.g.placing.aim(s.g.sim)), sees: '[data-placing=plan] .btn.place.done' },
   { name: 'moving, to a free place', open: (s) => (s.piece('collector', { y: Math.floor(s.g.sim.state.player.y) + 2 }), s.hearth(), s.g.placing.start(s.g.sim, 'move'), (s.g.placing.lifted = 900), s.g.placing.aim(s.g.sim)), sees: '[data-placing=plan] .btn.place:not(.off)' },
   { name: 'moving, while one of them is at work on the base', open: (s) => (s.piece('storage'), s.hearth(), s.foe('wreck', { x: s.g.sim.state.player.x + 7, prey: 900 }), s.g.placing.start(s.g.sim, 'move')), sees: '.tag.bad' },
@@ -168,6 +180,15 @@ export const HUD_SCREENS: Screen[] = [
   ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio: ${word}`, open: new Function('s', `s.g.wire.show('ticks'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
   // Each of them, because the longest words are not always those that take the most lines.
   ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio, with other messages: ${word}`, open: new Function('s', `s.needs(20), s.say('+12 Driftwood', 'Your bag is full'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
+  { name: 'a journal in reach', open: (s) => s.fell(), sees: '.btn.main[data-verb=read]' },
+  { name: 'the journal at a grave marker', open: (s) => s.fell({ left: 'grave' }), sees: '.btn.main[data-verb=read]' },
+  { name: 'coming to a ruin', open: (s) => (s.fell(), s.on({ type: 'ruin', nth: 1, name: c.LONGEST.name, x: 0, y: 0 })), sees: '.toast' },
+  { name: 'a wall of a ruin', open: (s) => (s.pack(['wood', 9]), s.piece('wall', { ruin: 1 })), sees: '.btn.main[data-verb=repair]:not(.off)' },
+  { name: 'a wall of a ruin, and nothing to mend it with', open: (s) => (s.pack(), s.piece('stoneWall', { ruin: 1 }), s.play(2, true), s.play(1)), sees: '.btn.main[data-verb=repair].off' },
+  { name: 'a box in a ruin', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1 })), sees: '.btn.main[data-verb=store]' },
+  { name: 'a piece of a ruin is whole again', open: (s) => (s.piece('dryingRack', { hp: 1e6, hung: [] }), s.on({ type: 'reclaimed', id: 900, kind: 'dryingRack', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'taking down a piece of a ruin', open: (s) => (s.piece('stoneWall', { ruin: 1 }), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag' },
+  { name: 'placing where somebody rests', open: (s) => (s.g.placing.start(s.g.sim, 'wall'), s.fell({ journal: { area: 'island', ...middle(s.g.placing.spot!), read: true } }), s.g.placing.aim(s.g.sim)), sees: '.tag.bad' },
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
 
@@ -219,6 +240,7 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
   { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
   { name: 'what was in the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name), s.hush(), s.play(8, true), s.play(1)), sees: '.toast' },
+  { name: 'the journal of somebody who fell in a cave', open: (s) => (s.cave('B'), s.fell()), sees: '.btn.main[data-verb=read]' },
   { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
   { name: 'the steel pick is found', open: (s) => (s.cave('', 'rootcellar'), s.hush(), s.cave('M', 'rootcellar'), s.play(3)), sees: '.toast' },
   { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
@@ -259,6 +281,8 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'blueprints, with pieces marked out', open: (s) => (s.pack(['wood', 1]), s.piece('wall', { done: false, solid: false, put: {} }), s.bag('build')) },
   { name: 'map', open: (s) => s.bag('map', '.pin.cave') },
   { name: 'map, a cave that is barred', open: (s) => s.bag('map', '.pin[data-place=sump]') },
+  { name: 'map, somebody who has died, and their bag', open: (s) => (s.fell({ bag: true, journal: { read: true } }), s.bag('map', '.pin.rest')), sees: '.pin.rest[aria-pressed=true]' },
+  { name: 'map, somebody who has died in a cave, straight from the journal', open: (s) => (s.fell({ area: 'rootcellar', x: 20, y: 20, region: null, journal: { read: true } }), s.g.read(1), s.tap('[data-act=map]')), sees: '.pin.rest[aria-pressed=true]' },
   { name: 'map, in a cave', open: (s) => (s.cave(), s.bag('map')) },
   { name: 'journal, before there is anything in it', open: (s) => s.bag('journal'), sees: '.notes .none' },
   { name: 'journal, and something new in it', open: (s) => ((s.g.sim.state.known.clues = ['marks', 'storeBook', 'pumpLog']), (s.g.sim.state.story.noted = 1), s.bag('journal')), sees: '.entry i' },
@@ -268,6 +292,8 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'box, damaged', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 })) },
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
+  { name: 'box in a ruin, and nothing to mend it with', open: (s) => (s.pack(), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 })) },
+  { name: 'box in a ruin that has just been made whole', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, hp: 99, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')), sees: '.hold.box p.said' },
   { name: 'box, a drink that does not fit', open: (s) => (s.pack(['cleanWater', 3]), s.piece('storage', { box: [{ item: 'herbTea', n: 10 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=box] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box, the waterskin put into it', open: (s) => (s.pack(['waterskin', 1], ['cleanWater', 10]), s.piece('storage', { box: [] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },
@@ -305,10 +331,14 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'in the cell, after the spores', open: (s) => s.g.wakeInCell('spores') },
   { name: 'in the cell, not saved', open: (s) => ((s.g.saves.trouble = 'blocked'), s.g.wakeInCell('warmth')), sees: '.note' },
   { name: 'defeat', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'boar', defeated: true, captured: true, pack: [] }), s.g.defeat()) },
+  { name: 'journal, with all that there is to tell', open: (s) => (s.fell({ bag: true }), s.g.read(1)), sees: '.end' },
+  { name: 'journal, the bag somewhere else than the remains, in a cave', open: (s) => (s.cave('B'), s.fell({ bag: { area: 'island', x: 72.5, y: 110.5 } }), s.g.read(1)), sees: '.end' },
+  { name: 'journal, with next to nothing to tell', open: (s) => (s.fell({ deeds: null, home: null, left: null }), s.g.read(1)), sees: '.end' },
   { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, forget', open: (s) => (s.g.pause(), s.g.backupPages.askForget()) },
-  { name: 'backup, replace', open: (s) => (s.g.pause(), s.g.backupPages.askReplace(s.g.sim.state, true)) },
+  // Of the same game, but a copy that this phone does not know, which has the most to say.
+  { name: 'backup, replace', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause(), s.g.backupPages.askReplace(s.g.sim.state, { ...s.g.sim.state, tick: s.g.sim.state.tick + 1 }, 'x')) },
   { name: 'backup, typing', open: (s) => (s.g.pause(), s.g.backupPages.typing('ABCD-EFGH')) },
   { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
   { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
@@ -325,6 +355,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the opening, after a tap beside the button', open: (s) => (s.scene('OPENING', 0, 3), document.querySelector('.scene')!.dispatchEvent(new Event('pointerdown'))), sees: '.skip.here' },
   { name: 'the opening, after a call', open: (s) => (s.scene('OPENING', 3, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'waking up on the shore', open: (s) => s.scene('WAKING', 0, 3), sees: '.skip' },
+  ...TAKEN.shots.map((shot, i) => ({ name: `being taken, ${shot.name}`, open: new Function('s', `s.scene('TAKEN', ${i}, 2.6)`) as Screen['open'], sees: '.skip' })),
+  { name: 'being taken, after a call', open: (s) => (s.scene('TAKEN', 1, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
@@ -343,7 +375,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
   await page.goto('/');
   if (font) await page.evaluate((font) => (document.body.style.fontFamily = `"${font}"`), font);
   await page.evaluate((consts) => {
-    Object.assign(window, { c: consts });
+    Object.assign(window, { c: consts, middle: (at: { x: number; y: number }) => ({ x: at.x + 0.5, y: at.y + 0.5 }) });
     const g = window.__game;
     // A save that ends well would take "Not saved" away again.
     g.saves.save = () => {};
@@ -416,7 +448,23 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
         const p = state.player;
         if (of === undefined) p.lost = bag;
-        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], home: null, deeds: p.deeds });
+        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], shore: 'coast', region: null, home: null, left: null, dwellers: [], journal: { area: 'tidewell', x, y, read: false }, deeds: p.deeds });
+      },
+      fell(more = {}) {
+        const { state } = g.sim;
+        const { player: p } = state;
+        const { bag, deeds, journal, ...rest } = more as { bag?: true | object; deeds?: null; journal?: object };
+        const at = { area: p.area, x: p.x + 1.2, y: p.y - 1.5 };
+        const cave = g.sim.area.cave !== null;
+        if (bag) state.packs.push({ id: 901, ...at, ...(bag !== true && bag), pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null });
+        const none = { since: 0, beaten: 0, hunted: 0, built: 0, nights: 0, regions: [], caves: [], read: [], opened: [], taken: null, out: false, first: { built: null, beaten: null }, raids: 0, raided: false, mended: 0, ruins: [] };
+        state.fallen.push({
+          nth: 1, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: Math.round(21.4 * consts.DAY), cause: 'kept', ...at, shore: 'coast', region: cave ? null : 'pinewood', left: 'ruin', dwellers: [],
+          home: { area: 'island', x: at.x, y: at.y, r: 8, region: 'pinewood', kinds: ['shelter', 'campfire', 'wall', 'stoneWall'] }, bags: bag ? [{ pack: 901, carried: [] }] : [], ...rest,
+          deeds: deeds === null ? none : consts.DEEDS, journal: { area: p.area, x: p.x + 1, y: p.y, read: false, ...journal },
+        } as never);
+        p.facing = 0;
+        p.nth = 2;
       },
       scene(of, shot, t) {
         const player = g.scenes as unknown as { fresh: boolean; t: number; step(s: number): void };

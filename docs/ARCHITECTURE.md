@@ -228,9 +228,9 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
 - **Clues** are solid things with a target of their own (`look`). `state.known.clues` has the ids that were found, in order, and the event `looked` says which and whether it was the first time.
   The words, the look (`CLUE_MODELS` in `render/models/caves.ts`), writer and date of each are in `data/clues.ts`; who the people are, when they came and when they were kept is in `data/story.ts`. `tests/unit/clues.test.ts` holds the two together: number, places, length, names, dates and words that must not occur.
   **Another clue** is an entry there and a letter in the plan of its cave.
-- **Reading** (`ui/note.ts`): `looked` halts the game and opens the page `clue`, which takes no taps for a moment, because it comes up under the thumb. The journal (`ui/journal.ts`) is a tab of the bag and opens the same page over itself. Its list is made of `sections()`; a section with no rows is left out, heading and all, so the journals of the dead (#30) are one more entry there.
+- **Reading** (`ui/note.ts`): `looked` halts the game and opens the page `clue`, which takes no taps for a moment, because it comes up under the thumb. The journal (`ui/journalTab.ts`) is a tab of the bag and opens the same page over itself. Its list is made of `sections()`; a section with no rows is left out, heading and all, so the journals of the dead (`journalLines` in `sim/journal.ts`, #30) are one more entry there.
   `state.story.noted` is how many clues there were when it was last opened; the command `noted` sets it.
-- **The signal** (`systems/signal.ts`, numbers in `data/signal.ts`): `leadOf` goes backwards from the last cave (`LAST_CAVE`) over what shuts each and which gear opens that, down to something the player can get to now; `sourceOf` says where that is on the map they are on, `goalOf` puts the same lead into a sentence for the journal.
+- **The signal** (`systems/signal.ts`, numbers in `data/signal.ts`): `leadOf` goes backwards from the last cave (`LAST_CAVE`) over what shuts each and which gear opens that, down to something the player can get to now; `heardFrom` says where that is on the map they are on, `goalOf` puts the same lead into a sentence for the journal.
   All of it follows from `ITEMS`, `CAVES` and `PLACES`, so another cave needs nothing here. `stepSignal` emits `signal` when `state.story.next` is due and nothing else matters more. `signalIn` brings it sooner; whatever changes where the player is calls it.
 - **Walls** are ground of the kind `G.wall`, three steps (1.5 m) higher than the floor. Nobody climbs that, and it blocks sight, blows and arrows. It is low enough that the cut-away
   that opens hills in front of the player opens rooms as well: nothing is special about a wall in front. `tests/helpers/cave-views.ts` (run from `cave-views.spec.ts`, `choir-views.spec.ts` and `rootcellar-views.spec.ts`, so that the machines of CI share the work) looks at the player from all four sides at places all over every cave, with and without the cut-away.
@@ -294,8 +294,16 @@ no state in between that could be saved, so whoever closes the game at any momen
   `rescue` does it for all heaps, and for required things that lie loose. Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
 - **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, the camp, `deeds`, and
   `bags`: each heap with things of theirs (an id in `state.packs`) and which things. That is what they had with them, which lies with the remains, and what they never fetched from the cell. So somebody can have two, or none, and `area`, `x` and `y` are the place of the
-  remains and not always that of a bag. `rescue` moves that place together with the heap. When one is forgotten, what is theirs in those heaps goes too, but for required things; things of others in the same heap stay. This is what the ruins, the remains and the journal (#30) are to be made from.
-- **`player.deeds`** (`systems/deeds.ts`) counts what this one did, from the events of each tick and after all other systems. `since` is later than the landing only in games from before version 12: say nothing about the time until then.
+  remains and not always that of a bag. `rescue` moves that place together with the heap. When one is forgotten, what is theirs in those heaps goes too, and their ruin if it still stands (`fade`), but for required things; things of others in the same heap stay. The ruins, the remains and the journal are made from this.
+- **`player.deeds`** (`systems/deeds.ts`) counts what this one did, from the events of each tick and after all other systems. What a page can do while the game stands still is not among those events (`applyNow`), so it is counted where it is done, as `reclaim` does. `since` is later than the landing only in games from before version 12: say nothing about the time until then.
+- **Ruins** (`systems/ruins.ts`, numbers in `data/ruins.ts`). `leaveRuin` runs in the tick of the landing and gives each piece that is left `ruin`, the number of its owner. A piece without it is of whoever is alive. `isRuin` is what every system asks that means "a piece that works": `sim.home`, `lamps`, `stations`, sleep,
+  traps, raids and repairs in a raid. A new system that looks through `state.structures` has to ask it too. `reclaim` (`systems/build.ts`) takes the mark off. In the record are `left` (`ruin`, `grave` or null), `home` with its kinds, `dwellers` and `journal`. `stepRuins` posts the Kept who live there
+  (`kept.ruin`) and says when somebody comes to one. The dice are of the ruin alone, so nothing that is added to a landing changes them.
+- **Required things** (`systems/required.ts`): `whereabouts(sim, item)` lists every place where one is: bag, box, heap, loose, or `source` for one that nobody has come upon yet. In a sound game there is exactly one, and the bot checks that all the time. `sourceOf` and `backToSource` know where it came from. This is meant for the proof of #31.
+- **Journals** (`sim/journal.ts`, words in `data/journal.ts`): `journalOf(record)` makes the sentences from the record alone, every time. `journalLines(record)` gives plain lines for any other list of them. For a new fact: a number or a name in `deeds`, counted in `stepDeeds` (or where it is done, if a page can do it), a line in `JOURNAL` and its place in `TELLS`, how to
+  fill it in `facts`, and in `tests/helpers/ledger.ts` how it can be checked: that file writes down what the bot really does and reads each sentence back out of its words. `restsOf` says where the remains and bags are, for the page and the map.
+- **What ruins look like** (`render/models/ruins.ts`): `overgrow` takes the finished piece and makes it lower, grey, mossy and hung with vines, in three ways; `leanOf` says how crooked it stands. It works for any new kind of piece by itself; `STANDS` has how much of it is left. `render/remains.ts` lists everything else of the dead as parts
+  of the one mesh `StructuresView.worn`.
 - **Looks** are names in `data/survivors.ts`; `outfitFor` (`render/models/people.ts`) turns them into a figure and `engine.become` puts it on the screen. How tall somebody is lies on the bones and not in the geometry; only broad people have a trunk of other blocks. Gear is cut to it, see "What is worn".
   For a new part, `tests/unit/survivors.test.ts` draws all combinations without a browser and measures the orange and how unlike two in a row are. `MANY_LOOKS` (`tests/helpers/looks.ts`) are those that the pictures of the island and the caves are tried with.
 - **The bot** goes on by itself. It keeps what it knows of the island, as whoever plays would, and forgets only what the last one was about to do (`Mind.forget`).
@@ -365,26 +373,27 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 
 ## Scenes
 
-Short scenes that are told by pictures (#134): the opening, and waking up on the shore. All that is in one is data in `src/data/scenes.ts`: `Scene` is a list of `Shot`s. The player for them knows no scene by name.
+Short scenes that are told by pictures (#134, #135): the opening, waking up on the shore, and being taken alive. All that is in one is data, in `src/data/scenes.ts` or in a file of its own beside it (`captureScene.ts`): `Scene` is a list of `Shot`s. The player for them knows no scene by name.
 
 - **`Stage`** (`render/scenes/stage.ts`) shows a shot. `set` is either a stage of its own out of `SETS`, a small made-up piece of land and water (`set.ts`) in a `Scene` of three.js of its own, or `world`, the map of the game around the player (`Engine.act`).
   Places are in metres. On the map of the game they count from the player and "south" is toward the nearest sea, so the same data fits every landing.
 - **`Cast`** (`cast.ts`) puts people, things, lamps and waves where they are at a moment. **Everything follows from the time in the shot alone**, so a shot can begin anywhere, looks the same every time and can wait at any moment. Only what flies up (`bursts`) and what is heard depend on having come by.
-- **`ScenePlayer`** (`ui/scene.ts`) has the clock, the dark, the words, the sounds and the buttons. `Game.tell(scenes)` plays some of them before play goes on, in the mode `scene`, in which no tick is run. **Nothing of a scene may write to `sim.state`**; `tests/e2e/scenes.spec.ts` compares the hash before and after.
+- **`ScenePlayer`** (`ui/scene.ts`) has the clock, the dark, the words, the sounds and the buttons. `Game.tell(scenes)` plays some of them before play goes on, in the mode `scene`, in which no tick is run. `Game.carryOff` plays the one of the capture, which leads to a page and not into play. **Nothing of a scene may write to `sim.state`**; `tests/e2e/scenes.spec.ts` and `taken.spec.ts` compare the hash before and after.
 - **How far this phone has got** is in `platform/scenes.ts`, by the seed and the number of the survivor. It is no part of the save.
 - **No graphics program is built for a scene.** It uses the materials of the engine, and `Engine.lend` moves the sun, the sky, the rain and the bits that fly into the scene that is drawn, so the lights are the same. Whatever needs a new material needs an example in `Engine.looks` like everything else.
-- **Models** come from `Stage.pieces`. `Engine.rehearse` puts them at the front of the queue behind the title for whoever is new here. What is missing is made in the dark before the first picture (`Engine.rehearsal`), with "Skip" on the screen, so nobody waits for a scene that they do not want. While a shot is on
+- **Models** come from `Stage.pieces`. `Engine.rehearse` puts them at the front of the queue behind the title for whoever is new here. With `'later'` they go behind everything else: that is for a scene that may come at any moment of play, or never. Once a scene is over or skipped, what is left of it goes there as well (`ModelQueue.later`), so the Kept come first.
+  They are made for the look that the survivor has if the survivor is in one of the pictures (`Stage.keyOf`), so ask again when somebody else comes ashore. What is missing is made in the dark before the first picture (`Engine.rehearsal`), with "Skip" on the screen, so nobody waits for a scene that they do not want. While a shot is on
   the screen nothing is made at all. What a stage took of the graphics memory is given back at the end (`Stage.end`).
 
-**To add one** (the capture #135, the end of somebody and their camp #136, the first raid #137, Vale and the Warden #33):
+**To add one** (the end of somebody and their camp #136, the first raid #137, Vale and the Warden #33):
 
 1. Write its shots as a table like that in section 1 of `GAME_DESIGN.md`: what is seen, what moves, what is heard and who does it, the words, the seconds.
 2. Add a `Scene` to `data/scenes.ts` and to `SCENES`. A value is either fixed or a list of moments, `[at, value]`, or `[at, value, 'soft']` to come to it gently.
    - *Camera:* `at`, `near` (1 is as in play) and `turn`.
-   - *People:* `who` is `player`, one of the crew, a `Look` or `{ kept: 'watcher' }`. A `path` makes them walk, `face` turns them when they stand, `pose` is a list of names in `STANCES`, and `free` is as in play. `on` puts them on a thing. `carries` gives them something.
-   - *Things:* any model of `SceneModel`, a landmark (`place:mast`) or a plant (`node:pine`). What is not there from the beginning to the end has `from` and `to`; that is also how a tent turns into a fallen one.
+   - *People:* `who` is `player`, one of the crew, a `Look` or `{ kept: 'watcher' }`. A `path` makes them walk, `face` turns them when they stand, `pose` is a list of names in `STANCES`, and `free` is as in play. `on` puts them on a thing. `carries` gives them something. With `faces` they look where `face` says also while they walk, backwards for example, and `asleep` keeps their eyes shut.
+   - *Things:* any model of `SceneModel`, a landmark (`place:mast`) a plant or a door (`node:pine`, `node:cellDoor`) or a light that somebody has put up (`light:cageLamp`). What is not there from the beginning to the end has `from` and `to`; that is also how a tent turns into a fallen one.
    - *Light and weather:* `time`, `bright`, `rain`, `clouds`, `lamps`, and `dark` for fading. *Sound:* `beds`, and `heard`, where `by` names who is seen doing it. *Words:* `words`.
-3. For a new stage add one to `SETS`; for a new thing a model in `render/scenes/models.ts`; for a new way to stand a line in `STANCES`.
+3. For a new stage add one to `SETS`, or cut it out of a real cave with `cave`: `from` is the tile of its map in the corner of the stage, `without` lowers the rock that would stand before the camera, and the light is that of the cave at every hour; for a new thing a model in `render/scenes/models.ts`; for a new way to stand a line in `STANCES`.
 4. Play it with `Game.tell([IT])` where it belongs, and ask `Engine.rehearse(IT)` for its models some time before. A cave or a camp of the player is `world`: it is there already. The camera then looks from the player, so for something farther away put the player there first or give the shot a place on its own stage.
 5. `tests/unit/scenes.test.ts` goes through `SCENES` by itself: reading time, order, whether what is heard is in the picture. Add its lines to `tests/helpers/screens.ts`, and give it a test that it changes nothing.
 
@@ -415,7 +424,7 @@ Three things take long on a phone: building the game, building graphics programs
 - **Models** (`render/models/queue.ts`): `ModelQueue` makes one after the other, those of the Kept first. Several in a frame behind a page, one a frame in play. A view that needs one sooner makes it by itself.
   What a game shows when it is opened goes before all that: `Engine.setSim` asks each part of the scene for it (`models`, and `pieces` for the ground), and no page draws that picture before it is
   all there (`Engine.stocked`). If something in it has a program that the title does not need, such as rain or one of the Kept, it waits for all programs (`Engine.crowded`).
-  The figure of another survivor is made right there (`Engine.become`), and what they wear in the queue. The heap that a lost bag is drawn as is one batch that is there from the start.
+  The figure of another survivor is made right there (`Engine.become`), and what they wear in the queue. Ruins are in `LOOKS`, and what lies there of the dead, lost bags among it, in `allRemainModels`.
 - **Another map in play:** what a cave shows is made when somebody goes in, a share in every frame. The world stands still in the dark until it is all there, and goes on from the same tick. The maps themselves, and the models that all
   caves share, are in the queue.
 - **What to add for something new:**
@@ -494,6 +503,18 @@ on the pause page or on the page after sleep. In play the message goes by, and a
 **Opening** migrates, checks that everything named in the state exists, fits it to the map if the map has changed since (`fitToMap`; the animals then come again elsewhere, one by one), and tries one step on a
 copy. A save from a newer version is left alone. A game goes on exactly like one that was never closed: `tests/sim/saves.test.ts` compares the two.
 
+**What is only in localStorage**, and what happens if a phone that goes off has lost the last seconds of it (Chromium lost up to twelve; the saves in IndexedDB are not touched by that):
+
+| | |
+|---|---|
+| `/last`, the number of the last save | Harm only if the database also fails at the next start: a later game in it may then not be announced as `silent`, and what is played meanwhile may count as the earlier one |
+| `/save/0` and `/save/1`, the quick copies | None as a rule: the same save goes to IndexedDB too. In a browser whose database does not work, the last seconds of play |
+| `/aside`, the game put aside before another is loaded | The way back to that game, if the phone goes off within seconds of loading a copy. The game loaded is safe |
+| `/settings`, volumes, the smoother picture | The last change has to be made again |
+| `/told`, the guide to the home screen seen | Something is explained once more |
+| `/open`, which tab has the game | None: no tab is open after that |
+| `/backup` | None any more, see "Cloud backup" |
+
 ### If you change the shape of the state
 
 Any field that comes, goes or changes in `GameState` or in a type it uses needs all of these. `tests/sim/saves.test.ts` fails until they are done.
@@ -537,13 +558,28 @@ UI puts parts of the state into HTML. Text that a player can type, such as a nam
 **In D1**: hash of the code, packed save, its checksum, and the day. Nothing else. Each `PUT` clears up to 20 copies that were not renewed for 183 days.
 
 **By itself** a copy is renewed after sleep and on a pause (`Game.copyAway`), five minutes apart at least, or one after a try that got no answer, and only while the copy is of
-the same game (`seed`) and by this phone (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing
+the same game (`seed`) and one that this phone knows (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing
 waits for a copy, and a request that fails is only told on the page for the backup. The service worker lets `/api/` through untouched.
 
 Nothing is ever asked of the API before the player has turned the backup on or loads a game by its code. `tests/e2e/offline.spec.ts` holds this, with the real worker in place.
 
 **One code only:** `start()` never makes a second code while there is one, because the first may be written down already. A request cannot be called off: whoever leaves the
 page meanwhile finds "One moment…" on the first page of the backup and is told there how it went (`BackupPages.change`).
+
+**What this phone knows of its copies** (`Link`: the code, the checksums of the copies that it has sent, when) lies in two places: localStorage, which every tab reads anew each time, and the
+database `still-transmitting/backup`, written with strict durability. Browsers write localStorage to the disk late, and a phone that went off in between took its own last copy for somebody else's (#145). So:
+
+- `Backup.secure` makes both the same by the later one (`n`). It runs when the page opens and after every change, and the checksum of a copy is in both before the copy is sent. If both have the same code, what either knows is kept.
+- A database that does not answer is waited for once, three seconds, and only by the backup itself. Until it has been read, a copy that goes out by itself does not make localStorage the later one.
+- "Forget code" leaves `{ n }` in the database, without the code, so that an older localStorage does not bring it back. If the database fails just then, `{ n }` stays in localStorage instead.
+- It is a database of its own because one that is being written keeps others waiting, and the game's saves must not wait for this.
+
+`tests/e2e/backup-kill.spec.ts` kills a real browser before, while and after a copy is sent. That does not touch what the system holds in memory, so it would pass without strict durability too, and a phone
+whose power goes would lose it. `tests/e2e/backup.spec.ts` therefore checks that each write is strict and complete before a copy leaves. `tests/unit/backup.test.ts` has the rare cases.
+
+**A copy that this phone does not know** stops it (`failed: 'other'`), also if it is its own from before a restart: nothing on the phone can prove that. "Back up now" then fetches the copy and says
+of both games who and which day. "Replace it" goes for that copy only: if yet another one has come by then, the question comes again.
+That holds for a copy that cannot be opened and for one that was just deleted, too: `Backup.now` takes the checksum that may go, or an empty one if nothing may.
 
 **Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. A copy from a newer
 version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.

@@ -1,6 +1,7 @@
 import type { MarkLook } from '../data/cues.ts';
 import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
+import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
 import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
@@ -39,7 +40,7 @@ const TAG_GAP = 4;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
 /** The first name, by which one speaks of somebody. */
@@ -354,6 +355,12 @@ export class Hud {
     this.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
   }
 
+  /** Whether the words next to a piece reach into this part of the screen. */
+  tagCovers(box: DOMRect): boolean {
+    const o = this.tag.getBoundingClientRect();
+    return o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top;
+  }
+
   /**
    * Where a few words fit that should stand at `at`: beside the pad and its thumb, and not on the bars or the corner buttons. The largest buttons leave no room
    * between the pad and the bars. Then the words go above the pad, or on the lowest phones under the bars. Below them there has to be room for the trace of the radio.
@@ -399,6 +406,8 @@ export class Hud {
       if (e.type === 'packBack') this.toast(e.left ? `${refusal(e.why ?? 'bagFull')}. The rest stays here` : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
       if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
+      if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
+      if (e.type === 'reclaimed') this.toast(`This ${STRUCTURES[e.kind].name.toLowerCase()} is yours now`);
       if (e.type === 'masked') this.toast('Filter mask on');
       if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);

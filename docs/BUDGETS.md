@@ -19,26 +19,29 @@
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
-most triangles, and adds a base of sixty pieces, a raid of seven, all animals of the region (or 14, where it has none), a fight, three falling trees, loot, arrows, decoys, the bags of twelve dead and a full set of particles. New content that can be on
+most triangles, and adds a base of sixty pieces, a raid of seven, all animals of the region (or 14, where it has none), a fight, three falling trees, loot, arrows, decoys, a ruin of 25 pieces, what is left of twelve dead (remains, bags, journals, grave markers) and a full set of particles. New content that can be on
 screen in numbers (structures, creatures) must be added to that scene.
 
-**The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces,
+**The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces, a ruin of 25,
 more footprints, flags and lids than there usually are, a raid, the animals and heavy rain in the heaviest view:
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 165,000 | 174 |
-| Pinewood | 197,000 | 159 |
-| Drowned Fen | 150,000 | 164 |
-| Pale Orchard | 172,000 | 167 |
-| Cinder Ridge | 157,000 | 163 |
+| Wreck Coast | 196,000 | 173 |
+| Pinewood | 228,000 | 158 |
+| Drowned Fen | 181,000 | 163 |
+| Pale Orchard | 204,000 | 166 |
+| Cinder Ridge | 188,000 | 162 |
 
-The heaviest scene on the test map has 198,000 triangles and 178 draw calls, which leaves 2. **Whatever comes next that can stand at a camp in numbers (the ruins and remains of #30) has to share a draw call with something, and to save its triangles elsewhere.**
-That scene has the survivor who costs the most with all gear on, five decoys that rattle and the bags of the twelve who are remembered, all at one camp. Bags are one draw call and one shadow, however many lie there: as single things they would take 24.
+The heaviest scene on the test map has 229,000 triangles and 177 draw calls, which leaves 3 calls. **Triangles are not short, draw calls are: whatever comes next that can stand at a camp in numbers has to share a call with something.**
+That scene has the survivor who costs the most with all gear on, five decoys that rattle, a ruin, and what is left of the twelve who are remembered, all at one camp. Everything of ruins and of the dead is put together into the one mesh that damaged pieces
+had already (`StructuresView.worn`): one draw call and one shadow, however many ruins are in the picture. It is only made anew when one of them changes: 3 ms for 25 pieces and 12 ms for 125 on the test machine, busy with other work.
+Ruined pieces and what lies among them are in the queue of models like everything else (`models/queue.ts`).
 Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 **The scenes** (#134) have stages of their own, and nothing of the island is drawn with them. The most that any moment of the opening takes is 105 draw calls and 119,000 triangles, shadows included, and 8.1 MB of textures at the lowest pixel density (`tests/e2e/scenes.spec.ts`).
 Waking up is the game's own picture at the landing with a dozen draw calls more, on an empty beach.
+Being taken alive (#135) takes at most 29 draw calls and 23,000 triangles (`tests/e2e/taken.spec.ts`).
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles

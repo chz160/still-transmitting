@@ -111,7 +111,7 @@ export function somewhere(m: Mind): Point | null {
 /** Whether a piece would leave a step of free ground around itself, so that one can walk through the camp. */
 export function roomy(m: Mind, kind: Structure['kind'], x: number, y: number): boolean {
   const r = footprint(kind, x, y, 0);
-  return m.memory.pieces().every((s) => {
+  return m.memory.everything().every((s) => {
     const o = footprint(s.kind, s.x, s.y, s.rot);
     return STRUCTURES[s.kind].blocks === 'none' || r.x0 > o.x1 || r.x1 < o.x0 || r.y0 > o.y1 || r.y1 < o.y0;
   });
@@ -123,7 +123,7 @@ export function standBeside(m: Mind, s: Readonly<Structure>, tried: readonly Poi
   const { w } = memory.area;
   const { x0, y0, x1, y1 } = footprint(s.kind, s.x, s.y, s.rot);
   const flood = memory.flood(me, 60);
-  const others = memory.pieces().filter((o) => o.id !== s.id);
+  const others = memory.everything().filter((o) => o.id !== s.id);
   let best: Point | null = null;
   let most = -Infinity;
   for (let y = y0 - 1; y <= y1; y++) {

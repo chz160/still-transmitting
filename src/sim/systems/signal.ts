@@ -1,4 +1,3 @@
-import { CAVES } from '../../data/caves.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { PLACES, type Barrier, type CaveId } from '../../data/places.ts';
 import { SIGNAL } from '../../data/signal.ts';
@@ -10,20 +9,14 @@ import type { AreaId, KeptMode } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { hushed } from './attention.ts';
 import { inFight } from './foes.ts';
+import { sourceOf, whereabouts, type Whereabouts } from './required.ts';
 import { darkness } from './time.ts';
 import { leftInside, shutBy } from './ways.ts';
 
 /** The beacon as the survivor hears it, and what it leads to. Everything here follows from which gear opens which cave and where it lies, so another cave needs nothing here. */
 
-/** What opens each barrier, and the cave in which each thing lies from the beginning. */
+/** What opens each barrier. */
 const KEYS = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).flatMap((id) => (ITEMS[id].tool?.clears ? [[ITEMS[id].tool!.clears!, id]] : []))) as Record<Barrier, ItemId>;
-const SOURCES = Object.fromEntries((Object.keys(CAVES) as CaveId[]).flatMap((id) => Object.values(CAVES[id].gear).map((item) => [item, id]))) as Partial<Record<ItemId, CaveId>>;
-
-interface Spot {
-  area: AreaId;
-  x: number;
-  y: number;
-}
 
 /** What the player has to get to next. */
 export interface Lead {
@@ -36,17 +29,12 @@ export interface Lead {
   at: { x: number; y: number } | null;
 }
 
-/** Where the nearest of an item lies that is not carried, and whether it has been moved from where it lay at first. */
-function lying(sim: Sim, item: ItemId): (Spot & { held: boolean }) | null {
-  const { drops, packs, structures, player: p } = sim.state;
-  const all: (Spot & { held: boolean })[] = [
-    ...drops.filter((d) => d.item === item).map(({ area, x, y }) => ({ area, x, y, held: !getArea(area).cave?.gear.some((g) => g.item === item && g.x === x && g.y === y) })),
-    ...packs.filter((k) => has(k.pack, item)).map(({ area, x, y }) => ({ area, x, y, held: true })),
-    ...structures.filter((o) => o.box && has(o.box, item)).map(({ area, x, y }) => ({ area, x: x + 0.5, y: y + 0.5, held: true })),
-  ];
+/** Where the nearest of an item lies that is not carried. Null as long as its cave has not been laid out, for then only the cave is known. */
+function lying(sim: Sim, item: ItemId): Whereabouts | null {
+  const { player: p } = sim.state;
   // What lies in the same place as the player is always nearer than what does not.
-  const far = (o: Spot) => (o.area === p.area ? 0 : 1e6) + Math.hypot(o.x - p.x, o.y - p.y);
-  return all.reduce<(typeof all)[number] | null>((best, o) => (best && far(best) <= far(o) ? best : o), null);
+  const far = (o: Whereabouts) => (o.area === p.area ? 0 : 1e6) + Math.hypot(o.x - p.x, o.y - p.y);
+  return whereabouts(sim, item).filter((o) => o.id !== undefined).reduce<Whereabouts | null>((best, o) => (best && far(best) <= far(o) ? best : o), null);
 }
 
 /** What comes next: from the last cave back, over whatever still keeps the player out, to something that they can get to now. */
@@ -64,18 +52,18 @@ export function leadOf(sim: Sim): Lead {
     const there = lying(sim, key);
     if (there) {
       const inside = getArea(there.area).cave?.id;
-      if (!inside || !shutBy(sim, inside) || leftInside(sim, inside) || inside === sim.state.player.area || seen.has(inside)) return { area: there.area, item: key, held: there.held, at: { x: there.x, y: there.y } };
+      if (!inside || !shutBy(sim, inside) || leftInside(sim, inside) || inside === sim.state.player.area || seen.has(inside)) return { area: there.area, item: key, held: there.in !== 'source', at: { x: there.x, y: there.y } };
       cave = inside;
       continue;
     }
     item = key;
-    cave = SOURCES[key]!;
+    cave = sourceOf(key)!.area;
   }
   return { area: cave, item, held: false, at: null };
 }
 
 /** Where the signal comes from for somebody who stands where the player does, or null if nothing leads there from this map. */
-export function sourceOf(sim: Sim, lead = leadOf(sim)): { x: number; y: number } | null {
+export function heardFrom(sim: Sim, lead = leadOf(sim)): { x: number; y: number } | null {
   const { area } = sim;
   if (lead.area === area.id) return lead.at ?? area.cave?.later.vale ?? null;
   if (area.cave) return area.spawn;
@@ -111,7 +99,7 @@ export function stepSignal(sim: Sim): void {
   // The night has passed at once, or half a day in the cell.
   if (tick - story.next > SIGNAL.waits * TICK_RATE) return signalIn(sim, SIGNAL.moved);
   if (drowned(sim)) return signalIn(sim, SIGNAL.waits);
-  const at = sourceOf(sim);
+  const at = heardFrom(sim);
   const p = sim.state.player;
   if (!at) return signalIn(sim, SIGNAL.every.day);
   // It goes on as soon as they have what they came for, or have walked past.

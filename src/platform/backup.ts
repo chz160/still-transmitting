@@ -2,7 +2,7 @@ import { openSave, seal, type Saved } from '../sim/save.ts';
 import type { GameState } from '../sim/types.ts';
 import { isPlain, MOST_PACKED, pack, PACKED_TYPE, readUpTo, unpack } from './backupBody.ts';
 import { isCode, makeCode } from './backupCode.ts';
-import { NAME } from './saves.ts';
+import { DatabaseShelf, NAME } from './saves.ts';
 
 /**
  * A second copy of the game on the internet, under a code that is made here. Optional: nothing in the game waits for it, and whatever goes wrong
@@ -13,7 +13,8 @@ export type Failure =
   | 'away' // no connection, no answer, or one that makes no sense
   | 'busy' // too many requests from here
   | 'unknown' // no copy under this code
-  | 'other' // the copy is of another game, or a later one from another phone
+  | 'gone' // this phone has no code any more, or another one than it had a moment ago
+  | 'other' // the copy is of another game, or one that this phone does not know
   | 'full' // no room for new copies
   | 'refused' // too large, or not taken for a save
   | 'newer' // from a newer version of the game
@@ -27,7 +28,7 @@ export interface Link {
   code: string;
   /** Checksum of the copy that is there, as far as this phone knows. */
   sum: string;
-  /** Checksums of copies that were sent and not confirmed. One of them may have arrived all the same. */
+  /** Checksums of the copies that were sent before that, the latest at the end. Any of them may be the one that is there, if an answer got lost. */
   sent: string[];
   /** Which game the copy is of: each has a seed of its own. */
   seed: number;
@@ -38,8 +39,24 @@ export interface Link {
   failed: Failure | null;
 }
 
+/**
+ * What is written down, in two places: a link, or without one only `n`, which says that the code was forgotten. It then keeps an older link in the other place from
+ * coming back. `fresh` is a code that was made and has no copy yet. It is kept for the next try, because the first one may have arrived.
+ */
+type Note = { n: number; fresh?: string } & Partial<Link>;
+
+/** The place that is there after the phone went off without warning. The browser writes localStorage down when it likes, IndexedDB at once if asked to. */
+export interface Vault {
+  /** Puts there what `work` makes of what is there, or leaves it if that gives nothing. Nobody else gets to write in between. */
+  change(work: (there: unknown) => unknown): Promise<void>;
+}
+
 /** How long to wait for an answer, in ms. */
 const PATIENCE = 20_000;
+/** The same for the browser's database, before a copy goes out without it. */
+const VAULT_PATIENCE = 3000;
+/** How many of its copies a phone knows again. Whoever plays without a connection sends one a minute at most, and the last that arrived must still be among them. */
+const KNOWN = 200;
 /** The least time between two copies that are made without being asked for. */
 export const EVERY = 5 * 60_000;
 /** The same after one that got no answer. Whoever has played without a connection should not wait long for a copy once there is one. */
@@ -47,40 +64,97 @@ export const EVERY_AWAY = 60_000;
 
 type Answer = { bytes: Uint8Array<ArrayBuffer> } | { failed: Failure; sum?: string };
 
+const isLink = (o: Partial<Link>): o is Link => isCode(o.code ?? '') && Array.isArray(o.sent);
+/** Whatever lies there may be damaged, or from a version that did not count yet. */
+function noteIn(o: unknown): Note {
+  const { n, fresh, ...link } = (o ?? {}) as Partial<Note>;
+  return { n: Number.isFinite(n) ? n! : 0, ...(isLink(link) ? link : isCode(fresh ?? '') && { fresh }) };
+}
+const isEmpty = (o: Note) => !isLink(o) && !o.fresh;
+/** Every copy that either of the two knows. All of them were made or loaded here, so knowing too many does no harm. */
+const known = (...links: Link[]) => [...new Set(links.flatMap((l) => [...l.sent, l.sum]))].filter(Boolean).slice(-KNOWN);
+
 export class Backup {
   /** What could not be written down, in a browser that keeps nothing or is full. */
-  private memory: Link | null = null;
-  /** A code that was made and has not got a copy yet. Kept for the next try, because the first one may have arrived. */
-  private fresh: Link | null = null;
-  private last: Promise<unknown> = Promise.resolve();
+  private memory: Note | null = null;
+  /** One request after the other. At the head, what this phone knows is put together from both places. */
+  private last: Promise<unknown>;
+  /** The other place has been read since the page was opened. From then on localStorage has the latest, because only a browser that ends forgets. */
+  private met = false;
+  /** The other place did not answer in time, so nothing waits for it any more until it does. */
+  private slow = false;
+  /** Checksum of the copy that was in the way of the last one sent, in the server's words. */
+  private inTheWay = '';
   private readonly key: string;
   private readonly asideKey: string;
 
-  constructor(private build: string, name = NAME, private ask: typeof fetch = (...a) => fetch(...a), private patience = PATIENCE) {
+  constructor(
+    private build: string, name = NAME, private ask: typeof fetch = (...a) => fetch(...a), private patience = PATIENCE,
+    // Not where the game is, or saving would wait for it.
+    private vault: Vault = new DatabaseShelf(`${name}/backup`, VAULT_PATIENCE, 'strict'),
+  ) {
     this.key = `${name}/backup`;
     this.asideKey = `${name}/aside`;
+    this.last = this.secure(false);
   }
 
-  /** Read anew each time, because another tab may have changed it. Null if there is no backup. */
-  get link(): Link | null {
+  /** Read anew each time, because another tab may have changed it. */
+  private get here(): Note {
     if (this.memory) return this.memory;
     try {
-      const o = JSON.parse(localStorage.getItem(this.key) ?? 'null') as Link | null;
-      return o && isCode(o.code) && Array.isArray(o.sent) ? o : null;
+      return noteIn(JSON.parse(localStorage.getItem(this.key) ?? 'null'));
     } catch {
-      return null;
+      return { n: 0 };
     }
   }
 
-  private set link(link: Link | null) {
+  private set here(note: Note) {
     this.memory = null;
     try {
-      if (link) localStorage.setItem(this.key, JSON.stringify(link));
-      else localStorage.removeItem(this.key);
+      localStorage.setItem(this.key, JSON.stringify(note));
     } catch {
-      // Lasts as long as the page. The player has been told to write the code down.
-      this.memory = link;
+      // Lasts as long as the page, unless the other place takes it. The player has been told to write the code down.
+      this.memory = note;
     }
+  }
+
+  /** Null if there is no backup. */
+  get link(): Link | null {
+    const { here } = this;
+    return isLink(here) ? here : null;
+  }
+
+  /**
+   * Writes it down in both places. `chosen` if the player wants it so. Anything else does not count as later than what the other place may hold, as long as that
+   * has not been read: this page may know an older code only.
+   */
+  private write(note: Omit<Note, 'n'>, chosen: boolean): Promise<void> {
+    const later = chosen || this.met;
+    const { n } = this.here;
+    // By the clock, so that it is later than what a phone that went off no longer knows of, and counted on if somebody has set that back.
+    this.here = { ...note, n: later ? Math.max(Date.now(), n + 1) : n };
+    return this.secure(later);
+  }
+
+  /** Makes both places the same, by the later one. `mine`: that is what this page has just written. Never fails, and waits once for a browser that does not answer. */
+  private async secure(mine: boolean): Promise<void> {
+    const done = this.vault.change((there) => {
+      this.met = true;
+      const [a, b] = [this.here, noteIn(there)];
+      const wins = mine || a.n >= b.n;
+      // Most phones have no backup, and nothing to write down.
+      if (!a.n && !b.n && isEmpty(a) && isEmpty(b)) return undefined;
+      const note = wins ? { ...a, n: mine ? Math.max(a.n, b.n + 1) : a.n } : b;
+      if (isLink(a) && isLink(b) && a.code === b.code) note.sent = wins ? known(b, a) : known(a, b);
+      return (this.here = note);
+    }).then(() => {
+      this.slow = false;
+      // Forgotten for good, and not even that is left here.
+      if (isEmpty(this.here) && !this.memory) localStorage.removeItem(this.key);
+    }).catch((e: unknown) => {
+      this.slow = (e as { name?: string } | null)?.name === 'TimeoutError';
+    });
+    if (!this.slow) await done;
   }
 
   /** Whether the copy is of this game, so that it may be replaced without asking. */
@@ -96,11 +170,11 @@ export class Backup {
   /** As it leaves the phone. The counter and the name of the page belong to the copies that are kept here, and nobody else needs them. */
   private wrap = (state: GameState) => seal(state, 0, '', this.build);
 
-  /** What keeps the copy from being renewed until the player decides: it is of another game, or another phone goes on with it. */
-  stalled(state: GameState): 'game' | 'phone' | null {
+  /** What keeps the copy from being renewed until the player decides: it is of another game, or this phone does not know it. */
+  stalled(state: GameState): 'game' | 'strange' | null {
     const { link } = this;
     if (!link) return null;
-    return link.seed !== state.seed ? 'game' : link.failed === 'other' ? 'phone' : null;
+    return link.seed !== state.seed ? 'game' : link.failed === 'other' ? 'strange' : null;
   }
 
   /** Makes a code and the first copy. There is no backup before that has worked. If there is one by then, its code stays. */
@@ -108,31 +182,35 @@ export class Backup {
     const saved = this.wrap(state);
     return this.queue(async () => {
       // The player may have been shown that code already, so nothing may take its place. It came from another tap or another tab.
-      const { link } = this;
-      if (link) return link.seed === state.seed ? null : 'other';
-      this.fresh ??= { code: makeCode(), sum: '', sent: [], seed: 0, at: null, tried: 0, failed: null };
-      const failed = await this.put(this.fresh, saved, state.seed, true);
+      const there = (link: Link) => (link.seed === state.seed ? null : 'other');
+      if (this.link) return there(this.link);
+      const code = this.here.fresh ?? makeCode();
+      await this.write({ fresh: code }, false);
+      if (this.link) return there(this.link);
+      const link: Link = { code, sum: '', sent: [saved.sum], seed: 0, at: null, tried: 0, failed: null };
+      const failed = await this.put(link, saved, state.seed, true);
       if (failed) return failed;
-      this.link = this.fresh;
-      this.fresh = null;
+      await this.write(link, true);
       return null;
     });
   }
 
-  /** Makes a copy now. `replace`: also over one of another game or from another phone, which the player has agreed to. */
-  now(state: GameState, replace = false): Promise<Failure | null> {
+  /** Makes a copy now. `over`: in the place of the one with this checksum and of no other, which the player has agreed to. Empty if there was none any more. */
+  now(state: GameState, over?: string): Promise<Failure | null> {
     const saved = this.wrap(state);
     return this.queue(async () => {
-      const link = this.link;
-      if (!link) return 'unknown';
-      if (!replace && link.seed !== state.seed) return 'other';
-      link.tried = Date.now();
+      const before = this.link;
+      if (!before) return 'gone';
+      if (over === undefined && before.seed !== state.seed) return 'other';
       // Before it is sent: if the answer never comes, this phone still knows the copy for its own.
-      link.sent = [...link.sent, saved.sum].slice(-8);
-      this.link = link;
-      link.failed = await this.put(link, saved, state.seed, replace);
-      // Another code may have come in the meantime, by hand or from another tab.
-      if (this.link?.code === link.code) this.link = link;
+      await this.write({ ...before, tried: Date.now(), sent: [...before.sent, saved.sum].slice(-KNOWN) }, false);
+      // Another code may have come in the meantime, by hand or from another tab, or the one that is there has been forgotten. The same goes for after.
+      const link = this.link;
+      if (link?.code !== before.code) return 'gone';
+      link.failed = await this.put(link, saved, state.seed, over);
+      const there = this.link;
+      // Another tab may have sent one meanwhile, and without the other place nothing else would bring the two together.
+      if (there?.code === link.code) await this.write({ ...link, sent: known(link, there) }, false);
       return link.failed;
     });
   }
@@ -144,37 +222,44 @@ export class Backup {
     void this.now(state).catch(() => {});
   }
 
-  private async put(link: Link, saved: Saved, seed: number, replace: boolean): Promise<Failure | null> {
+  /** `over` as in `now`, or true for whatever is there: under a code that nobody has been shown yet. */
+  private async put(link: Link, saved: Saved, seed: number, over?: string | true): Promise<Failure | null> {
     const body = await pack(JSON.stringify(saved));
     if (body.length > MOST_PACKED) return 'refused';
     const send = (over: string) => this.call('PUT', link.code, { 'content-type': PACKED_TYPE, ...(over && { 'x-replaces': over }) }, body);
-    let r = await send(link.sum);
-    if ('failed' in r && r.failed === 'other' && r.sum && (replace || link.sent.includes(r.sum))) r = await send(r.sum);
+    let r = await send(typeof over === 'string' ? over : link.sum);
+    if ('failed' in r && r.failed === 'other' && r.sum && (over === true || (over === undefined && link.sent.includes(r.sum)))) r = await send(r.sum);
+    this.inTheWay = ('failed' in r && r.sum) || '';
     if ('failed' in r) return r.failed;
-    Object.assign(link, { sum: saved.sum, sent: [], seed, at: Date.now() });
+    Object.assign(link, { sum: saved.sum, seed, at: Date.now() });
     return null;
   }
 
-  /** Fetches a game and opens it as if it had been stored here: with the same checks and migrations. Changes nothing yet. */
-  fetch(code: string): Promise<{ state: GameState; sum: string } | { failed: Failure }> {
+  /**
+   * Fetches a game and opens it as if it had been stored here: with the same checks and migrations. Changes nothing yet. `sum` is for `now`. Of a copy that cannot
+   * be opened it is only the best guess: if it is wrong, nothing is replaced, and the server says which one is there.
+   */
+  fetch(code: string): Promise<{ state: GameState; sum: string } | { failed: Failure; sum?: string }> {
     return this.queue(async () => {
       const r = await this.call('GET', code);
       if ('failed' in r) return { failed: r.failed };
+      let saved: Saved | null = null;
+      const not = (failed: Failure) => ({ failed, sum: this.inTheWay || String(saved?.sum ?? '') });
       try {
-        const saved = JSON.parse((await unpack(r.bytes))!) as Saved;
+        saved = JSON.parse((await unpack(r.bytes))!) as Saved;
         const o = openSave(saved, this.build);
-        if ('problem' in o) return { failed: o.problem };
+        if ('problem' in o) return not(o.problem);
         // Also one in which somebody has just died: the next survivor goes on from there.
-        return !isPlain(o.state) ? { failed: 'damaged' } : { state: o.state, sum: saved.sum };
+        return !isPlain(o.state) ? not('damaged') : { state: o.state, sum: saved.sum };
       } catch {
-        return { failed: 'damaged' };
+        return not('damaged');
       }
     });
   }
 
   /** From here on this phone renews the copy that it has just loaded. */
   adopt(code: string, sum: string, state: GameState): void {
-    this.link = { code, sum, sent: [], seed: state.seed, at: null, tried: 0, failed: null };
+    void this.write({ code, sum, sent: [], seed: state.seed, at: null, tried: 0, failed: null }, true);
   }
 
   /** Forgets the code. With `copy` the copy goes first, and if that fails, nothing has happened. */
@@ -185,7 +270,7 @@ export class Backup {
         const r = await this.call('DELETE', link.code);
         if ('failed' in r && r.failed !== 'unknown') return r.failed;
       }
-      this.link = this.fresh = null;
+      await this.write({}, true);
       return null;
     });
   }

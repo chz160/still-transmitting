@@ -96,19 +96,19 @@ test('at the fall and on the page after it, in the cell and on coming out, what 
 
 /** The parts of the picture that a piece moves which is struck or falls. */
 interface Moving {
-  structures: { motions: Map<number, { falls?: object }>; worn: { visible: boolean } };
+  structures: { motions: Map<number, { falls?: object }>; worn: { visible: boolean }; spans: Map<number, unknown> };
   particles: { bits: unknown[] };
   bump: { x: number; y: number };
   shake: number;
 }
-/** Plays on frame by frame, and says after each of them what moves in the picture and what became of the pieces. */
+/** Plays on frame by frame, and says after each of them what moves in the picture and what became of the pieces. `worn` is whether broken ones are drawn: their mesh also holds the bags of the dead, and that of the player lies in the cave. */
 const watch = (page: Page, n: number) => page.evaluate((n) => Array.from({ length: n }, () => {
   window.__frames(1);
   const { sim, engine } = window.__game;
   const { structures, particles, bump, shake } = engine as unknown as Moving;
   const all = [...structures.motions.values()];
   return {
-    area: sim.state.player.area, shakes: all.length, falls: all.filter((m) => m.falls).length, worn: structures.worn.visible, lumps: particles.bits.length, jump: Math.hypot(bump.x, bump.y) + shake,
+    area: sim.state.player.area, shakes: all.length, falls: all.filter((m) => m.falls).length, worn: structures.worn.visible && structures.spans.size > 0, lumps: particles.bits.length, jump: Math.hypot(bump.x, bump.y) + shake,
     pieces: sim.state.structures.length, hp: sim.state.structures.reduce((sum, s) => sum + s.hp, 0),
   };
 }), n);

@@ -101,7 +101,7 @@ describe('older versions', () => {
     expect(misfits(json<Shape>(`v${SAVE_VERSION}.shape.json`), cloneState(sim.state))).toEqual([]);
   });
 
-  it.each(GAMES.filter((g) => Number(/\d+/.exec(g)![0]) < 13))('%s, from before the signal, hears it half a minute later with its explanation, and finds what it has read as new in the journal', (game) => {
+  it.each(GAMES.filter((g) => Number(/\d+/.exec(g)![0]) < 14))('%s, from before the signal, hears it half a minute later with its explanation, and finds what it has read as new in the journal', (game) => {
     const old = json<GameState>(`${game}.json`);
     const { tick, story, known } = opened(seal(old, 1, 'a', BUILD));
     // The notes have words of their own now, which nobody has read.
@@ -309,13 +309,16 @@ describe('older versions', () => {
       const over = structuredClone(before);
       Object.assign(over.player, { defeated: true, captured: true, held: false, hp: 0, cause: 'thirst' });
       const sim = new Sim(opened(seal(over, 1, 'a', BUILD)));
-      const { structures } = structuredClone(sim.state);
+      const own = sim.state.structures.filter((o) => o.ruin === undefined).map((o) => o.id);
       expect(isFinal(sim)).toBe(true);
       expect(endingOf(sim)).toMatchObject({ name: p.name, cause: 'thirst' });
       applyNow(sim, [{ type: 'next' }]);
       expect(sim.state.player).toMatchObject({ nth: 2, defeated: false, hp: 100 });
       expect(sim.state.fallen).toMatchObject([{ name: p.name, cause: 'thirst', bags: [{ carried: before.player.pack }, { pack: before.packs[0]!.id, carried: before.packs[0]!.pack }] }]);
-      expect(sim.state.structures).toEqual(structures);
+      // Their camp is a ruin now, with their number.
+      expect(own.length).toBeGreaterThan(20);
+      expect(sim.state.structures.length).toBeLessThan(own.length);
+      expect(sim.state.structures.every((o) => own.includes(o.id) && o.ruin === 1)).toBe(true);
     }
   });
 

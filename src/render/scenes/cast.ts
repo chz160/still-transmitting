@@ -85,12 +85,12 @@ export class Cast {
     for (const def of shot.people ?? []) {
       const who = lookOf(def.who);
       const outfit = outfitOfWho(who);
-      const figure = new Figure(whoGeometry(who), paints.blocks, outfit);
+      const figure = new Figure(whoGeometry(who, def.asleep), paints.blocks, outfit);
       const group = new Group();
       group.add(figure.mesh);
       const load = def.carries ? mesh(def.carries) : null;
       if (load) group.add(load);
-      this.people.set(def.id, { group, def, figure, load, pose: restPose(), there: (t) => isThere(def, t) });
+      this.people.set(def.id, { group, def, figure, load, pose: { ...restPose(), kept: typeof who === 'object' && 'kept' in who }, there: (t) => isThere(def, t) });
       (def.on ? this.things.get(def.on)!.group : this.root).add(group);
     }
     for (const def of shot.lamps ?? []) {
@@ -191,7 +191,7 @@ export class Cast {
     const goes = heading(def.path, t);
     const speed = (walked(def.path, t + 0.05) - walked(def.path, t - 0.05)) / 0.1;
     // Whoever looks somewhere turns the way that they walk as soon as they do.
-    group.rotation.y = def.face !== undefined && (speed < 0.2 || goes === null) ? numberAt(def.face, t) : (goes ?? 0);
+    group.rotation.y = def.face !== undefined && (def.faces || speed < 0.2 || goes === null) ? numberAt(def.face, t) : (goes ?? 0);
     pose.speed = def.on ? 0 : speed;
     pose.stride = walked(def.path, t) * 2.9;
     pose.time = clock + hash2(def.id.length, 3, 9) * 5;
