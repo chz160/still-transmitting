@@ -210,6 +210,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 
 ## To ask at the next playtest
 - The first minutes and the cards (#36): start a new game and do only what the yellow prompts say. Was there one that you did not understand, or that asked for something you had done or could not find? And later, when a card stopped the game: did it come at a bad moment, and did you know afterwards what the clicking of the radio is and what to do?
+- The evening of the first raid, if the Kept were already around your base (#162): no scene and no card comes then, because neither may come while one of them is near. Did you know that a raid was coming, and what to do? Or were you missing a word about it?
 - The evening of the first raid (#137): a short scene shows them in the trees. Did it come at a good moment, or did it take the picture away when you needed it? If it was gone at once: did your thumb hit "Skip" where the big button had just been? Afterwards, could you point to the side from which they would come?
 - The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
 - Being taken alive (#135): after your first fall, what did you see happen, and to whom? Did you want it to be over sooner, or did you still read the page that comes after it?

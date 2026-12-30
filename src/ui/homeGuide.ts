@@ -28,14 +28,23 @@ export const homeGuide = (): string =>
     </aside>`
     : '';
 
+/** What the code of this phone leads to, if somebody has a game: this one (or there is no code yet), one from before that (`Backup.stalled`), or a copy that this phone does not know. */
+export type Takes = 'own' | 'game' | 'strange';
+const TAKE: Record<Takes, string> = {
+  own: 'Your game may not come along, so take its code first. Open Backup, tap “Turn on” if it is there, then “Copy”.',
+  game: 'Your backup is of another game, not of this one. Open Backup, tap “Back up now”, and after that “Copy”.',
+  strange: 'Your backup has stopped, so it may not be this game. Open Backup, tap “Back up now”, and after that “Copy”.',
+};
+
 /**
  * The same in the settings, where it can always be found again. Whoever has a `game` already is told how to take it along, because the icon may open with a storage of its own. That comes first: the way to the
- * home screen leads out of the game, and whoever follows it line by line would not read what stands below. The words name the buttons of the backup page, whether or not the backup is on.
+ * home screen leads out of the game, and whoever follows it line by line would not read what stands below. The words name the buttons of the backup page, whether or not the backup is on. A code can also be there
+ * that leads to something else than this game: then they say so, and lead to a copy of this one.
  */
-export const homeSteps = (game: boolean): string => `
+export const homeSteps = (game: Takes | null): string => `
   <div class="steps">
     <h3>Play in full screen</h3>
-    ${game ? '<p>Your game may not come along, so take its code first. Open Backup, tap “Turn on” if it is there, then “Copy”.</p><button class="go quiet" data-act="backup">Open Backup</button>' : ''}
+    ${game ? `<p>${TAKE[game]}</p><button class="go quiet" data-act="backup">Open Backup</button>` : ''}
     ${HOW}
     <p>${game ? 'Open the icon. Tap “Load a backup”.' : FIRST}</p>
   </div>`;

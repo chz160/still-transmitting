@@ -101,13 +101,17 @@ test('tells whoever has a game how to take it along, and leaves it as it was', a
   await expect.poll(() => page.evaluate(() => window.__game.mode)).toBe('playing');
 });
 
-test('its words lead to the code, whether the backup is still off or already on', async ({ page }) => {
-  const server = backupServer();
+/** A server for the backup, for as many pages as ask it. */
+async function serve(page: Page, server: ReturnType<typeof backupServer>): Promise<void> {
   await page.route('**/api/backup', async (route) => {
     const q = route.request();
     const r = await server.call({ method: q.method(), headers: await q.allHeaders(), body: q.postDataBuffer() as Uint8Array<ArrayBuffer> | null });
     await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
   });
+}
+
+test('its words lead to the code, whether the backup is still off or already on', async ({ page }) => {
+  await serve(page, backupServer());
   await open(page, NO_FULLSCREEN);
   // What is tapped last, in an icon that has no game yet.
   await expect(button(page, 'Load a backup')).toBeVisible();
@@ -124,6 +128,52 @@ test('its words lead to the code, whether the backup is still off or already on'
   await expect(button(page, 'Turn on')).toHaveCount(0);
   await expect(button(page, 'Copy')).toBeVisible();
   await expect(page.locator('.code')).toHaveText(code!);
+});
+
+test('whoever began a new game while the backup is still of the last one is told so before they leave, and the code then leads to the new one', async ({ page, browser }) => {
+  const server = backupServer();
+  await serve(page, server);
+  await open(page, NO_FULLSCREEN);
+  await playAndPause(page);
+  await button(page, 'Backup').tap();
+  await button(page, 'Turn on').tap();
+  await expect(button(page, 'Copy')).toBeVisible();
+  const code = (await page.locator('.code').textContent())!;
+  await button(page, 'Back').tap();
+  const seed = (p: Page) => p.evaluate(() => window.__game.sim.state.seed);
+  const old = await seed(page);
+
+  await page.evaluate(() => (window.__game as unknown as { restart(): void; pause(): void }).restart());
+  await expect.poll(() => page.evaluate(() => (window.__frames(5), window.__game.mode))).toBe('playing');
+  const now = await seed(page);
+  expect(now).not.toBe(old);
+  await page.evaluate(() => (window as unknown as { __game: { pause(): void } }).__game.pause());
+  await toPicture(page);
+  await entry(page).tap();
+  const first = steps(page).locator('p').first();
+  await expect(first).toHaveText('Your backup is of another game, not of this one. Open Backup, tap “Back up now”, and after that “Copy”.');
+  // Taken at its word. Both games are shown before one of them goes.
+  await button(page, 'Open Backup').tap();
+  await button(page, 'Back up now').tap();
+  await expect(page.getByRole('heading', { name: 'Replace the copy?' })).toBeVisible();
+  await button(page, 'Replace it').tap();
+  await expect(page.locator('.say')).toHaveText('Your game has been copied.');
+  await expect(button(page, 'Copy')).toBeVisible();
+  await expect(page.locator('.code')).toHaveText(code);
+  await button(page, 'Back').tap();
+  await expect(first).toContainText('tap “Turn on” if it is there, then “Copy”');
+
+  // In the new icon.
+  const icon = await browser.newContext();
+  const other = await icon.newPage();
+  await serve(other, server);
+  await open(other, NO_FULLSCREEN);
+  await button(other, 'Load a backup').tap();
+  await other.locator('#code').fill(code);
+  await button(other, 'Load').tap();
+  await button(other, 'Load it').tap();
+  await expect.poll(() => seed(other)).toBe(now);
+  await icon.close();
 });
 
 test('an upright phone is asked to turn, and then shows it as before', async ({ page }) => {

@@ -85,6 +85,8 @@ export const CARD_RULE = {
   patience: 12,
   /** So long a need that gets low goes without words because its card is on the way. Then it is said in a message instead, whatever has held the card up. More than `settled` and `patience`, so whoever walks all the time gets the card. */
   owed: 20,
+  /** But it is told at least so long before it begins to hurt, at the speed at which it falls at most. Thirst and hunger leave minutes. Cold leaves 21 s in all, so its card has 6 of them: the rest is for a torch or the way to a fire. */
+  ahead: 15,
   /** Since anything took health. */
   hurt: 8,
   /** None of the Kept is this near, and no boar. Those who are on their way in a raid come on fast. */
@@ -94,7 +96,7 @@ export const CARD_RULE = {
   flag: 6,
 } as const;
 
-/** What is said once in passing, and never within so many seconds of one another or of a card. */
+/** What is said once in passing, and never within so many seconds of one another or of a card. That about pieces has nothing to do with what a card is about, so it keeps as far from one as another card (`CARD_RULE.apart`). */
 export const LINES = { apart: 12, stays: 5000 } as const;
 /** Said to whoever has built this many pieces and never taken one down or moved one. */
 export const TAKE_DOWN = { pieces: 3, text: 'Pieces can come down again: bag, Build' };

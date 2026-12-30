@@ -348,6 +348,8 @@ export const PAGE_SCREENS: Screen[] = [
   // In a browser that cannot put a page in full screen.
   { name: 'settings, picture, without full screen', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')), sees: '[data-act=home]' },
   { name: 'settings, the way to full screen with a game', open: (s) => (s.noFullscreen(), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]'), s.tap('[data-act=home]')), sees: '.steps .go' },
+  { name: 'settings, the way to full screen with the backup of another game', open: (s) => (s.noFullscreen(), (s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed + 1 }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]'), s.tap('[data-act=home]')), sees: '.steps .go' },
+  { name: 'settings, the way to full screen with a backup that has stopped', open: (s) => (s.noFullscreen(), (s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed, failed: 'other' }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]'), s.tap('[data-act=home]')), sees: '.steps .go' },
   { name: 'settings, the way to full screen before the first game', open: (s) => (s.noFullscreen(), s.g.showTitle(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]'), s.tap('[data-act=home]')), sees: '.steps p' },
   { name: 'pause', open: (s) => s.g.pause() },
   { name: 'pause, not saved', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), (s.g.saves.trouble = 'full'), s.g.pause()), sees: '.note' },
