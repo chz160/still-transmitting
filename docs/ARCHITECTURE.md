@@ -596,8 +596,9 @@ That holds for a copy that cannot be opened and for one that was just deleted, t
 2. Only then does `Backup.adopt` write down that this phone knows the copy. The other way round, a phone that goes off in between comes back with the older game and renews it over the later copy.
 3. The page waits three seconds for 1 at most. After that the game goes on, and the phone has the code without the checksum, so it would ask. The checksum follows when the game is written, and copies wait for that.
 
-Where the database does not work, localStorage counts as written, because there is nothing better. If the phone is full, the checksum never follows, and the player is asked before the copy is replaced.
-`tests/e2e/backup-kill.spec.ts` sees this order in a real browser, and kills it before and after.
+Only the database counts. If it does not work, the game goes to localStorage, but the browser writes that down seconds later, and one that is closed by force before that comes back with the older game.
+So the checksum never follows then, nor if the phone is full, and the player is asked once before the copy is replaced. The one exception is a browser that keeps nothing at all: there is no older game to come back.
+`tests/e2e/backup-kill.spec.ts` sees this order in a real browser, and kills it before, after, and while its database does not answer.
 
 A copy from a newer version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
 

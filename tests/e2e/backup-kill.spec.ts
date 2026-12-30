@@ -250,10 +250,15 @@ test.describe('loading a later copy of the same game', () => {
   /** The copy that is there, and when its game was. */
   let copy: { sum: string; tick: number };
 
-  /** A phone with an older game, whose copy another phone has renewed three days further on. It stands before the last question. */
-  async function before(): Promise<Page> {
+  /** A phone with an older game, whose copy another phone has renewed three days further on. It stands before the last question. With `played` the older game has gone on since the start, so this page keeps it. */
+  async function before(played = false): Promise<Page> {
     await withBackup();
     const page = await phone.on();
+    if (played) {
+      await play(page, 'Continue');
+      // The pause has sent a copy by itself, and the game has the answer.
+      await expect.poll(async () => phone.sent === 2 && (await link(page)).sum === phone.server.rows()[0]!.sum).toBe(true);
+    }
     const { code, sum } = await link(page);
     const later = cloneState(JSON.parse(await page.evaluate(() => JSON.stringify(window.__game.sim.state))) as GameState);
     later.tick += 480 * 30 * 3;
@@ -320,22 +325,71 @@ test.describe('loading a later copy of the same game', () => {
     expect(phone.server.rows()[0]!.sum).not.toBe(copy.sum);
   });
 
-  test('works with a database that never answers, and waits for it only a moment', async () => {
-    const page = await before();
+  test('leaving the page before the game is written down does not put the older one over it, and Escape does not lead back to that', async () => {
+    let page = await before(true);
+    await page.evaluate(() => void (window.__database = 'slow'));
+    await button(page, 'Load it').tap();
+    await expect.poll(() => log(page)).toContain('game: strict');
+    await page.evaluate(() => ['blur', 'pagehide'].forEach((name) => window.dispatchEvent(new Event(name))));
+    await page.keyboard.press('Escape');
+    await expect(said(page)).toHaveText('One moment…');
+    await page.evaluate(() => void (window.__database = null));
+    await expect.poll(() => log(page)).toContain('copy: written');
+    expect(await log(page)).toEqual(['game: strict', 'game: written', `knows ${copy.sum}`, 'copy: strict', 'paused', `knows ${copy.sum}`, 'copy: written']);
+    expect(await tick(page)).toBe(copy.tick);
+    await phone.kill();
+
+    page = await phone.on();
+    expect(await tick(page)).toBe(copy.tick);
+  });
+
+  /** Loads the copy while the game's database does not answer, and waits until the game is in the other place and the phone has noted what it knows. */
+  async function loadWithout(page: Page): Promise<void> {
     await page.evaluate(() => void (window.__database = 'never'));
     await button(page, 'Load it').tap();
     await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible({ timeout: 20_000 });
     expect(await tick(page)).toBe(copy.tick);
-    // The other place gets the game only once the database has been given up, and the copy is known after that.
-    await expect.poll(async () => (await link(page)).sum, { timeout: 30_000 }).toBe(copy.sum);
-    const all = (await log(page)).filter((l) => !l.startsWith('copy'));
-    const [paused, quick, known] = ['paused', 'game: quick', `knows ${copy.sum}`].map((l) => all.indexOf(l)) as [number, number, number];
-    expect(paused).toBeGreaterThanOrEqual(0);
-    expect(quick).toBeGreaterThan(paused);
-    expect(known).toBeGreaterThan(quick);
+    // That place gets the game only once the database has been given up, and the player has not waited for that.
+    await expect.poll(() => log(page), { timeout: 30_000 }).toContain('game: quick');
+    const all = await log(page);
+    expect(all.indexOf('paused')).toBeGreaterThanOrEqual(0);
+    expect(all.indexOf('paused')).toBeLessThan(all.indexOf('game: quick'));
+    // Comes after everything that has to do with the copy that was loaded, and changes nothing.
+    await page.evaluate(() => window.__game.backup.fetch(window.__game.backup.link!.code));
+  }
+
+  test('works with a database that never answers, waits for it only a moment, and asks once before it replaces the copy', async () => {
+    const page = await before();
+    await loadWithout(page);
+    expect(await log(page)).not.toContain(`knows ${copy.sum}`);
     await play(page, 'Continue');
     await button(page, 'Backup').tap();
     await button(page, 'Back up now').tap();
+    await button(page, 'Replace it').tap();
     await expect(said(page)).toHaveText('Your game has been copied.', { timeout: 20_000 });
+    const { sum } = phone.server.rows()[0]!;
+    expect(sum).not.toBe(copy.sum);
+    await button(page, 'Back').tap();
+    await button(page, 'Resume').tap();
+    await page.evaluate(() => window.__frames(5));
+    await page.evaluate(() => window.__game.pause());
+    await button(page, 'Backup').tap();
+    await button(page, 'Back up now').tap();
+    await expect(said(page)).toHaveText('Your game has been copied.', { timeout: 20_000 });
+    expect(phone.server.rows()[0]!.sum).not.toBe(sum);
+  });
+
+  test('a phone that is killed while its database does not answer asks before it replaces the later copy, whichever game is back', async () => {
+    let page = await before();
+    await loadWithout(page);
+    await phone.kill();
+
+    // The browser writes localStorage down when it likes, so as a rule the older game is back. On a slow machine it may be the loaded one.
+    page = await phone.on();
+    await play(page, 'Continue');
+    await button(page, 'Backup').tap();
+    await button(page, 'Back up now').tap();
+    await expect(page.getByRole('heading', { name: 'Replace the copy?' })).toBeVisible();
+    expect(phone.server.rows()[0]!.sum).toBe(copy.sum);
   });
 });

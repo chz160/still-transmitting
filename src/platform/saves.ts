@@ -186,7 +186,9 @@ export class Saves {
   private ready = false;
   /** What `load` finds, for whoever comes before it is done. */
   private opening: Promise<Found> = Promise.resolve({});
-  /** For a game that has taken the place of another one, until the first save of it has arrived. That one is written strictly. */
+  /** Neither place could be read when the game was opened, and nothing hints at a game in them. */
+  private barren = false;
+  /** For a game that has taken the place of another one, until the first save of it has arrived. That one is written strictly. `kept` once that has worked, which it cannot in localStorage. */
   private firm: { kept: boolean } | null = null;
   /** The last state that was sent off, and the last that has arrived. */
   private sent = '';
@@ -211,7 +213,7 @@ export class Saves {
   }
 
   private async find(): Promise<Found> {
-    this.ready = this.wrote = false;
+    this.ready = this.wrote = this.barren = false;
     this.next = this.firm = null;
     this.sent = this.kept = '';
     this.unread.clear();
@@ -253,6 +255,7 @@ export class Saves {
     const garbage = copies.some((c) => c.n < 0);
     // Without the number of the last save, a place that fails may have a later one. If both fail at once, the browser just keeps nothing.
     const later = last === null ? errors.length === 1 || errors.some((e) => isNamed(e, 'TimeoutError')) : last > Math.max(0, at);
+    this.barren = errors.length === 2 && !later;
     if (this.unread.has(this.main) && later) return { ...found, problem: 'silent' };
     if (found.state) return damaged.some((c) => c.n > at) || garbage ? { ...found, older: true } : found;
     return copies.length ? { problem: 'damaged' } : {};
@@ -310,8 +313,8 @@ export class Saves {
   }
 
   /**
-   * Keeps a game that takes the place of the one before, and says once it is there to stay: on the disk of the phone, not only with the browser or the system, which may still lose it. Until then
-   * a phone that goes off may come back with the game before. Where the database does not work, in localStorage, which is all there is. May take long if the browser does not answer.
+   * Keeps a game that takes the place of the one before, and says whether it is there to stay, so that no start can come back with the game before. Only a strict write to the database is. Where that
+   * does not work the game goes to localStorage, which the browser writes down when it likes. A browser that never kept anything has no game before. May take long if the browser does not answer.
    */
   async replace(state: GameState): Promise<boolean> {
     if (!this.ready) {
@@ -324,7 +327,7 @@ export class Saves {
     this.sent = this.kept = '';
     this.save(state);
     await this.slowly;
-    return firm.kept;
+    return firm.kept || (this.barren && this.unread.size === 2 && this.trouble === 'blocked');
   }
 
   private async drain(): Promise<void> {
@@ -355,7 +358,7 @@ export class Saves {
         await this.put(shelf, saved, firm !== null);
         if (this.trouble === 'taken') return;
         this.trouble = null;
-        if (firm) firm.kept = true;
+        if (firm && shelf === this.main) firm.kept = true;
         if (this.firm === firm) this.firm = null;
         return;
       } catch (e) {

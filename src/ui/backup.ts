@@ -88,6 +88,8 @@ export class BackupPages {
   private leave = () => {};
   /** A request is on its way that changes what the first page has to show. */
   private changing = false;
+  /** A game that is loaded is on its way to the phone. Nothing may lead back to the one before. */
+  loading = false;
 
   constructor(private host: BackupHost) {}
 
@@ -408,7 +410,9 @@ export class BackupPages {
     const { backup, keep } = this.host;
     const safe = keep(state);
     const late = new Promise<null>((done) => setTimeout(() => done(null), MOMENT));
+    this.loading = true;
     const kept = await this.wait(Promise.race([safe, late]), true);
+    this.loading = false;
     // Something else has come up instead: an older game that was found only now, or another tab.
     if (kept === undefined) return;
     backup.adopt(code, sum, state, kept ?? safe);

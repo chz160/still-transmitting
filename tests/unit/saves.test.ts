@@ -498,15 +498,55 @@ describe('a game that takes the place of another one', () => {
     expect([...main.ticks].sort()).toEqual([10, 905]);
   });
 
-  it('goes to the other place if the database does not work, and says so if there is none', async () => {
+  it('goes to the other place if the database does not work, but is not said to be there to stay: the browser may lose that again', async () => {
     const [main, quick] = [new Fake(), new Fake(true)];
     const { saves } = await page(main, quick);
     main.fails = 'UnknownError';
-    expect(await saves.replace(at(900))).toBe(true);
+    expect(await saves.replace(at(900))).toBe(false);
     expect(quick.ticks).toContain(900);
+    expect(saves.trouble).toBeNull();
+    main.fails = null;
+    expect(await saves.replace(at(905))).toBe(true);
+    main.fails = 'UnknownError';
     quick.fails = 'QuotaExceededError';
     expect(await saves.replace(at(910))).toBe(false);
     expect(saves.trouble).toBe('full');
+  });
+
+  it('needs no place to stay in a browser that never kept anything, because no older game can come back there', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    main.fails = quick.fails = 'SecurityError';
+    const no = () => {
+      throw new DOMException('no', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: no, setItem: no });
+    const { saves } = await page(main, quick);
+    expect(await saves.replace(at(900))).toBe(true);
+    expect(saves.trouble).toBe('blocked');
+    // Once it has kept one, that may come back.
+    main.fails = null;
+    saves.save(at(910));
+    await settle();
+    main.fails = 'SecurityError';
+    expect(await saves.replace(at(920))).toBe(false);
+    expect(saves.trouble).toBe('blocked');
+  });
+
+  it.each([
+    ['could be read when the game was opened', null],
+    ['did not answer when the game was opened', 'TimeoutError'],
+  ])('is not said to be there if nothing can be written, and the database %s', async (_, atStart) => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const no = () => {
+      throw new DOMException('no', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: no, setItem: no });
+    main.fails = atStart;
+    quick.fails = 'SecurityError';
+    const { saves } = await page(main, quick);
+    main.fails = 'TimeoutError';
+    expect(await saves.replace(at(900))).toBe(false);
+    expect(saves.trouble).toBe('blocked');
   });
 
   it('is not said to be there if another tab has gone on', async () => {
@@ -545,7 +585,7 @@ describe('a game that takes the place of another one', () => {
     });
     const saves = new Saves(BUILD, undefined, new DatabaseShelf('x'), new Fake(true));
     await saves.load();
-    expect(await saves.replace(at(10))).toBe(true);
+    await saves.replace(at(10));
     saves.save(at(20));
     await settle();
     expect(asked).toEqual([['readonly', 'default'], ['readwrite', 'strict'], ['readwrite', 'default']]);
