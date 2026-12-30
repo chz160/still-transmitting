@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { playNew } from '../helpers/page.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<string, number>;
 
@@ -65,7 +66,7 @@ async function start(page: Page): Promise<void> {
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: /play/i }).click();
+  await playNew(page);
 }
 
 /** Starts a game, then holds it still so that every render call shows exactly the scene that was set up. */

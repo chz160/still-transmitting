@@ -454,9 +454,9 @@ export class Hud {
     el.addEventListener('animationend', () => el.remove());
   }
 
-  /** Whether there is something to read that is said only once in a game. */
+  /** Whether something other than the talk of the Kept is being explained. Their own lines come far enough apart. */
   get explains(): boolean {
-    return this.toasts.querySelector('.radio, .once') !== null;
+    return this.toasts.querySelector('.once') !== null;
   }
 
   /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, but the newest always stays. */

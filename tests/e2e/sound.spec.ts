@@ -290,7 +290,7 @@ test('without any sound the game goes on, with a mark for what cannot be seen an
 
 test('the trace is drawn in the time in which its figure sounds, stroke by stroke, and with less shaking all of it is there for as long', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   for (const f of Object.keys(FIGURES) as Figure[]) {
     const seen = await page.evaluate((f) => {
       (window.__game as unknown as { wire: { show(f: string): void } }).wire.show(f);
@@ -347,7 +347,7 @@ test('the radio says once what it is, with the figure and the sign of its trace,
     delete (wire as Partial<typeof wire>).show;
     return out;
   }, [stage, seconds] as const);
-  await button(page, 'Play').tap();
+  await playNew(page);
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   const first = await listen('scout', 40);
   expect(first.map(({ figure, words }) => figure ?? words)).toEqual(['ticks', RADIO_SAID.what, 'ticks', RADIO_SAID.scout]);
@@ -371,7 +371,7 @@ test('the radio says once what it is, with the figure and the sign of its trace,
 
 test('what is said about the radio waits behind the bag, and other messages do not push it out', async ({ page }) => {
   await open(page);
-  await button(page, 'Play').tap();
+  await playNew(page);
   const at = () => page.evaluate(() => document.querySelector('.toast.radio')?.getAnimations().map((a) => [a.playState, a.currentTime] as const)[0] ?? null);
   await page.evaluate((words) => {
     const { hud } = window.__game;

@@ -432,6 +432,12 @@ test.describe('a new version does not load by itself', () => {
     });
   }
 
+  /** Play leads to them in a new game. Nobody is thrown out while they read, however long that takes. */
+  const firstWords = async (page: Page) => {
+    await expect.poll(() => page.evaluate(() => window.__game.pages.name)).toBe('opening');
+    await page.waitForTimeout(LONG);
+    expect(await page.evaluate(() => window.__game.pages.name)).toBe('opening');
+  };
   /** The version is there, and at this moment the player presses Play. */
   const MOMENTS: Record<string, () => void> = {
     'the button has just said that it is about to happen': () => new MutationObserver((_, o) => {
@@ -454,6 +460,9 @@ test.describe('a new version does not load by itself', () => {
       await page.evaluate(at);
       await page.evaluate(() => (window.__same = true));
       await arrive(page, site, 'B').catch(() => {});
+      await firstWords(page);
+      expect([await version(page), loads()]).toEqual(['A', 1]);
+      await button(page, 'Get up').tap();
       await expect.poll(() => page.evaluate(() => window.__game.mode)).toBe('playing');
       await page.waitForTimeout(LONG);
       expect([await version(page), loads()]).toEqual(['A', 1]);
@@ -478,6 +487,9 @@ test.describe('a new version does not load by itself', () => {
     await page.waitForTimeout(LONG);
     expect(loads()).toBe(1);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await firstWords(page);
+    expect(loads()).toBe(1);
+    await button(page, 'Get up').tap();
     expect(await page.evaluate(() => window.__game.mode)).toBe('playing');
     await page.waitForTimeout(LONG);
     expect([await version(page), loads()]).toEqual(['A', 1]);
