@@ -56,6 +56,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   with needs at 80, a torch, two rations and a bandage, and with a first defeat of their own. Everything done to the world stays: barriers, clues, the map, the camp, boxes, weather and time. The bag lies where the last one fell, or as near to it as bare hands
   can get, so that nothing that is needed to finish is ever lost. Closing the game at any moment leads back to the page or to the next survivor. A backup holds it too.
   Whoever takes the bag of somebody else is told whose it was, and only their own is called theirs.
+- A pack that does not go into the bag all at once (#141), which was reported twice from a phone. The weapon and tools come first and materials last, the words count what was taken and what is still there, what is left lies there open and slack, and if none of it fits the button opens a page to swap things,
+  without a noise and without time going by. That is the same for every pack on the ground. No store is safer than one's own box: a ruined one takes nothing until it is mended, and a pack takes 14 things and is looted by half at a death once somebody has opened it. **Not seen on a phone yet.**
 - What the dead leave behind (#30). The camp is a ruin as soon as the next one is ashore: nearly half of it gone, the rest broken, crooked and overgrown, half of what was in the boxes taken, and now and then one to three of the Kept in it, who are heard before one runs into them. Nothing in it works until it is mended,
   and then it is the player's own. Boxes can be opened, pieces taken down. A journal lies in it and tells in a few sentences what that survivor did, each of them true; reading it stops the game and marks the remains on the map. The remains lie under a cloth beside the bag. There are five ruins at most; the oldest becomes a grave marker.
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
@@ -96,6 +98,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   wherever they land. "Skip" is there all the time. A call or a closed page loses nothing, and the title shows it again. Later scenes need only data: "Scenes" in `docs/ARCHITECTURE.md`. **No phone has shown it yet.**
 - Being taken alive (#135): after the first fall two shots without words, 10.4 s, show how one of the Kept drags the survivor to the Tidewell, throws them into the cell and shuts the door. Then comes the page that says how to get out, also after "Skip". **No phone has shown it yet.**
 - The end of a survivor (#136): after the last fall the camera draws back from them, and then days go over their camp until it is the very ruin that the next one can come to. 8.5 s without words, then the card. Whoever had no camp, or died under the ground, gets a scene that fits. **No phone has shown it yet.**
+- The scene before the first raid (#137): once in a game, at dusk and at home, under 6 s, they are seen as they come together in the trees on the side that they will come from. It comes only when nobody is about and the hands are free, and otherwise not at all. **Whether that moment feels right on a
+  phone is not known.**
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -176,9 +180,10 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** all of its issues are done.
 3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
-4. **Milestone 5:** final death and new survivors (#29) and ruins, remains and journals (#30) are there. Next is the proof that no game can become unwinnable (#31), which `whereabouts` in `systems/required.ts` is made for. The notes, the journal page and the signal are there too (#32, milestone 6). After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+4. **Milestone 5:** final death and new survivors (#29) and ruins, remains and journals (#30) are there. So is the check that no game becomes unwinnable (#31): `src/bot/keygear.ts` looks at every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play. The notes, the journal page and the signal are there too (#32, milestone 6). After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
+- The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave: nothing points to a lantern or a modulator in such a place. That matters for #34, which has to say where the modulator is.
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
@@ -198,6 +203,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The evening of the first raid (#137): a short scene shows them in the trees. Did it come at a good moment, or did it take the picture away when you needed it? If it was gone at once: did your thumb hit "Skip" where the big button had just been? Afterwards, could you point to the side from which they would come?
 - The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
 - Being taken alive (#135): after your first fall, what did you see happen, and to whom? Did you want it to be over sooner, or did you still read the page that comes after it?
 - The scene of the end (#136): when a survivor had died for good, what did you see happen to their camp, and was it yours? By the third time, did you still watch it or tap "Skip" at once? How long does it stay dark between the fall and the first picture?

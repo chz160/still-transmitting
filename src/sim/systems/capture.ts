@@ -1,8 +1,9 @@
 import { CAPTURE } from '../../data/caves.ts';
-import { ITEMS } from '../../data/items.ts';
+import { ITEMS, type ItemId } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
+import { BUILD } from '../../data/structures.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
-import { has, keepsOut, stowAll } from '../pack.ts';
+import { add, keepsOut, PACK_STACKS, packSize, pour, stow, stowAll } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Input, LostPack, Obstacle, Player, Stack } from '../types.ts';
 import { getArea } from '../world/world.ts';
@@ -84,7 +85,11 @@ function takeAway(sim: Sim): void {
 export function throwDown(sim: Sim, lost: LostPack): LostPack {
   const old = sim.state.packs.find((k) => k.area === lost.area && Math.hypot(k.x - lost.x, k.y - lost.y) < CAPTURE.heap);
   if (!old) sim.state.packs.push(lost);
-  else Object.assign(old, { pack: [...lost.pack, ...old.pack], weapon: lost.weapon, quick: lost.quick });
+  else {
+    Object.assign(old, { pack: [...lost.pack, ...old.pack], weapon: lost.weapon, quick: lost.quick });
+    // There is a pack on top now that nobody has touched.
+    delete old.opened;
+  }
   return old ?? lost;
 }
 
@@ -111,16 +116,70 @@ function fetched(sim: Sim, from: LostPack, what: Stack, n: number): void {
   if (!p.lost.carried.length) p.lost = null;
 }
 
-/** Takes back as much as fits, all at once, and what was in the hand is in the hand again. */
+/** The same the other way round, for what they put down on a heap that has things of theirs. On any other it is nobody's. */
+function putBack(sim: Sim, to: LostPack, { item, n, wear }: Stack): void {
+  const { lost } = sim.state.player;
+  if (lost?.pack === to.id) add(lost.carried, Infinity, item, n, wear);
+}
+
+/** What was in the hand and on the quick button is there again as soon as they have it, unless they have put something else there. */
+function toHand(p: Player, { weapon, quick }: LostPack, got: ReadonlySet<ItemId>, theirs: boolean): void {
+  if (!p.weapon && weapon && got.has(weapon)) p.weapon = weapon;
+  // What would leave the hand for good is only there again for the one who chose it. Anybody else would reach for food, and throw away a tin that they do not know of.
+  if (!p.quick && quick && got.has(quick) && (ITEMS[quick].kind !== 'gadget' || theirs)) p.quick = quick;
+}
+
+const clearAway = (sim: Sim, lost: LostPack): void => {
+  if (!lost.pack.length) sim.state.packs.splice(sim.state.packs.indexOf(lost), 1);
+};
+
+/** Takes back as much as fits, all at once and what matters most first, and what was in the hand is in the hand again. */
 export function takeBack(sim: Sim, lost: LostPack): void {
   const p = sim.state.player;
   // Now, because nothing of theirs is lost any more once they have it.
   const whose = notTheirs(sim, lost);
-  stowAll(p, lost.pack, (o, n) => fetched(sim, lost, o, n));
-  if (!p.weapon && lost.weapon && has(p.pack, lost.weapon)) p.weapon = lost.weapon;
-  // What would leave the hand for good is only there again for the one who chose it. Anybody else would reach for food, and throw away a tin that they do not know of.
-  if (!p.quick && lost.quick && has(p.pack, lost.quick) && (ITEMS[lost.quick].kind !== 'gadget' || !('of' in whose))) p.quick = lost.quick;
-  if (!lost.pack.length) sim.state.packs.splice(sim.state.packs.indexOf(lost), 1);
+  const got = new Set<ItemId>();
+  let took = 0;
+  stowAll(p, lost.pack, lost.weapon, (o, n) => {
+    if (!n) return;
+    took++;
+    got.add(o.item);
+    fetched(sim, lost, o, n);
+  });
+  if (took) lost.opened = true;
+  toHand(p, lost, got, !('of' in whose));
+  clearAway(sim, lost);
+  const left = lost.pack.length;
   const why = staysThere(p, lost);
-  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left: lost.pack.length, ...(why && { why }), ...whose });
+  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left, ...(left && { took }), ...(why && { why }), ...whose });
+}
+
+/**
+ * How many stacks a heap has room for: as many as a bag without a satchel, so it is no better store than a box. More may lie there already, because everybody is brought to the same cell. Whoever has a
+ * full bag can still put one thing down for another then, or there would be no way to get anything out.
+ */
+export const heapRoom = (p: Pick<Player, 'pack'>, lost: LostPack): number => Math.max(PACK_STACKS, lost.pack.length + (p.pack.length >= packSize(p) ? 1 : 0));
+
+/**
+ * Moves something between a heap and the bag, up to n from one place, from the page that shows both. What does not fit stays where it was. It is quiet and takes no time, like everything on a page.
+ * Whoever does that has opened it, also if they only put something in: what lies open is looted when they die (`lootPacks`).
+ */
+export function swap(sim: Sim, lost: LostPack, from: number, n: number | undefined, way: 'in' | 'out'): void {
+  const p = sim.state.player;
+  // As far as the hands get at a box, which is farther than the button: whoever presses while walking away has gone on for a step when the page opens.
+  if (lost.area !== p.area || Math.hypot(lost.x - p.x, lost.y - p.y) > BUILD.placeReach) return;
+  if (way === 'in') {
+    const down = pour(p.pack, from, n, (o, k) => add(lost.pack, heapRoom(p, lost), o.item, k, o.wear));
+    if (!down) return;
+    lost.opened = true;
+    putBack(sim, lost, down);
+    return;
+  }
+  const theirs = !('of' in notTheirs(sim, lost));
+  const back = pour(lost.pack, from, n, (o, k) => stow(p, o.item, k, o.wear));
+  if (!back) return;
+  lost.opened = true;
+  fetched(sim, lost, back, back.n);
+  toHand(p, lost, new Set([back.item]), theirs);
+  clearAway(sim, lost);
 }

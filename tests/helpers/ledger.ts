@@ -57,7 +57,11 @@ export class Ledger {
     }
     this.mended += structures.filter((s) => s.ruin === undefined && this.broken.has(s.id)).length;
     this.broken = new Set(structures.filter((s) => s.ruin !== undefined).map((s) => s.id));
-    if (p.captured && !this.last.captured) this.taken = null;
+    if (p.captured && !this.last.captured) {
+      this.taken = null;
+      // One that has got the player is none that they have lived through, although it is over then.
+      this.raid = false;
+    }
     if (p.held) this.taken ??= day(tick) - this.from + 1;
     if (this.taken !== null && !p.held && !sim.area.cave) this.out = true;
     if (this.raid && !p.defeated && (!attention.raid || attention.raid.over)) {

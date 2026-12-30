@@ -958,6 +958,11 @@ export class Engine {
     return tale;
   }
 
+  /** Whether a scene can be played at once, without any dark in which something is made. */
+  has(tale: Tale): boolean {
+    return this.ready && this.stage.has(tale, this.sim!.state.player.look);
+  }
+
   /** Whether a scene can be played without a stutter. If not, gets on with it for about so many ms, while the screen is still dark. */
   rehearsal(tale: Tale, ms: number): boolean {
     this.rehearse(tale);
@@ -977,7 +982,7 @@ export class Engine {
   private act({ shot, t, clock }: { shot: Shot; t: number; clock: number }, look: Vector3): void {
     const { area, state: { player: p } } = this.sim!;
     const { group, figure } = this.player;
-    this.anchor ??= { x: p.x, y: p.y, sea: seaward(area, p.x, p.y), floor: (x, y) => groundY(area, x, y) };
+    this.anchor ??= { x: p.x, y: p.y, sea: shot.way ?? seaward(area, p.x, p.y), floor: (x, y) => groundY(area, x, y) };
     const { sea } = this.anchor;
     this.stage.play(shot, t, clock, this.camera, p.look, { group: this.actors, anchor: this.anchor });
     if (shot.player) {

@@ -9,6 +9,7 @@ import { contents, isRuin, middleOf } from '../sim/systems/structures.ts';
 import type { Stack, Structure } from '../sim/types.ts';
 import { icon, itemIcon } from './icons.ts';
 import { haveNeed } from './materials.ts';
+import { nameOfPack, things } from './packs.ts';
 import { hardPressed, type Placing } from './placing.ts';
 
 /** Why nothing can be placed there, or a piece has to stay where it is. A few words: they stand over the world, next to the outline. */
@@ -80,6 +81,11 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
   // The button has only a picture. Whoever has never cooked learns here what it means.
   if (target?.verb === 'cook' && target.item && !hardPressed(sim)) return { ...by(target.piece), look: '', html: `<b>Cook</b> <span>${itemIcon(target.item)}</span>` };
   if (target?.verb === 'read' && !hardPressed(sim)) return { x: target.x, y: target.y, half: 0.45, id: null, look: '', html: `Journal of <b>${target.of.name}</b>` };
+  // Without it nobody would know by the button alone that something has been taken already, and that this is what did not fit.
+  if (target?.verb === 'recover' && (target.lost.opened || target.obstacle) && !hardPressed(sim)) {
+    const { lost } = target;
+    return { x: target.x, y: target.y, half: 0.45, id: null, look: '', html: `<b>${lost.opened ? 'What is left' : nameOfPack(sim, lost)}</b> ${things(lost.pack.length)}` };
+  }
   if (!target || (target.verb !== 'build' && target.verb !== 'repair') || hardPressed(sim)) return null;
   const { piece } = target;
   const needs = target.verb === 'build' ? missing(piece) : repairNeeds(piece);

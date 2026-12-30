@@ -27,7 +27,7 @@ export interface House extends Paints {
   bits: Particles;
 }
 
-/** Where on the map of the game a scene is played: the player's place, and which way the sea is from there, in radians as a model turns. */
+/** Where on the map of the game a scene is played: the player's place, and which way the sea is from there, or whatever the shot has instead (`way`), in radians as a model turns. */
 export interface Anchor {
   x: number;
   y: number;
