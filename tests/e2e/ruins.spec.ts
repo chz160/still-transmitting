@@ -13,12 +13,12 @@ test.use(ON_ISLAND);
 test.setTimeout(300_000);
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles', number>;
-const PINES = SITES.find((s) => s.region === 'pinewood')!;
+const SITE = SITES.find((s) => s.region === 'fen')!;
 const frames = (page: Page, n: number, ms?: number) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const tick = (page: Page) => page.evaluate(() => window.__game.sim.state.tick);
 
-/** A square camp around a place in the pines, with the player in it. Nobody comes, and the clock says when it is. */
+/** A square camp around a place in the fen, with the player in it. Nobody comes, and the clock says when it is. */
 async function camp(page: Page, draw: boolean): Promise<void> {
   await countGl(page, draw);
   await holdFrames(page);
@@ -47,7 +47,7 @@ async function camp(page: Page, draw: boolean): Promise<void> {
     Object.assign(state.player, { x: X + 0.5, y: Y + 1.5, prevX: X + 0.5, prevY: Y + 1.5, vx: 0, vy: 0 });
     engine.setSim(sim);
     do engine.render(1, 10, null); while ((engine as unknown as Ground).terrain.waiting);
-  }, PINES);
+  }, SITE);
 }
 
 /** Ends the life of whoever is there, and goes on with the button of the page. */
@@ -99,7 +99,7 @@ test('the camp stays as it is until somebody else comes ashore, and then it is a
   await read(page);
   const sheet = page.locator('.journal');
   await expect(sheet.getByRole('heading')).toHaveText(name);
-  await expect(sheet).toContainText('Died of thirst on the first day, in the Pinewood.');
+  await expect(sheet).toContainText('Died of thirst on the first day, in the Drowned Fen.');
   await expect(sheet).toContainText('on your map now');
   expect((await sheet.locator('.scroll').innerText()).split(/\s+/).length).toBeLessThan(90);
   // The game waits for whoever reads.
@@ -238,14 +238,14 @@ test('five ruins close together, with everything that lies in them, stay inside 
       const at = { area: 'island' as const, x: X + dx + 1.5, y: Y + dy + 1.5 };
       state.structures.push(...model.filter((_, i) => i % 9 < 5).map((o) => ({ ...o, id: sim.id(), x: o.x + dx, y: o.y + dy, hp: 20, ruin: n })));
       state.fallen.push({
-        nth: n, name: `N ${n}`, look: p.look, ashore: p.ashore, until: 9, cause: 'kept', ...at, bags: [], shore: 'coast', region: 'pinewood', home: { area: 'island', x: X + dx, y: Y + dy, r: 8, region: 'pinewood', kinds: ['wall'] }, left: 'ruin', dwellers: [],
+        nth: n, name: `N ${n}`, look: p.look, ashore: p.ashore, until: 9, cause: 'kept', ...at, bags: [], shore: 'coast', region: 'fen', home: { area: 'island', x: X + dx, y: Y + dy, r: 8, region: 'fen', kinds: ['wall'] }, left: 'ruin', dwellers: [],
         journal: { ...at, x: at.x - 1.5, read: false }, deeds: p.deeds,
       });
       state.packs.push({ id: sim.id(), ...at, y: at.y + 0.5, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null });
     }
     sim.base.refresh();
     return { without, with: count(), n: state.structures.length };
-  }, { most: RUIN.most, ...PINES });
+  }, { most: RUIN.most, ...SITE });
   console.log(`${s.n} pieces in five ruins: ${s.without.calls} draw calls and ${s.without.triangles} triangles without them, ${s.with.calls} and ${s.with.triangles} with them`);
   expect(s.n).toBeGreaterThan(90);
   expect(s.with.triangles).toBeGreaterThan(s.without.triangles + 20_000);
@@ -266,7 +266,7 @@ test('coming to a ruin is said, and those who live in it are heard and marked at
     state.fallen[0]!.dwellers = ['watcher', 'watcher'];
     Object.assign(state, { kept: [], animals: [], visits: { lull: -1e6 }, quiet: 0 });
     Object.assign(state.player, { x: X + 34, y: Y + 5.5, prevX: X + 34, prevY: Y + 5.5, vx: 0, vy: 0, hp: 100 });
-  }, PINES);
+  }, SITE);
   // On their way, a few steps in each frame: what the sim says goes to the picture and the ears as in play.
   let marked = false;
   let shown = false;
