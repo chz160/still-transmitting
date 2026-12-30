@@ -667,6 +667,7 @@ Small choices made without asking. Newest last.
   "I have seen things under the ground that I will not write down here" is all that it says of clues, because they are to be found in the caves.
 - **Nobody writes their own end,** so the last line is of the game, smaller and in its own words, with where the bag lies.
 - **There is room for about six sentences** (60 words, under 90 with all that is around them). `TELLS` in `src/data/journal.ts` says which go first: where they landed and lived, that they were taken and got out, raids, caves. The words of each are drawn by name and number, so the same survivor always tells it alike.
+- **Whoever is forgotten takes their ruin along.** That is only seen when most of the twelve after them have built nothing. To remember them for as long as it stands would keep records without an end in mind, and a ruin without a journal would be one that can never go. It happens at a landing, like everything else.
 - **"Whoever finds this: I was here."** is only for somebody who died with next to nothing to tell. Otherwise the page would hold a single line.
 - **What lies in a cave is marked at its mouth,** because the map does not show caves from within.
 - **All of the dead is one mesh.** Ruins, shrouds, bags, journals, markers and the plants between them are in the mesh in which the damaged pieces were already. Five ruins cost as many draw calls as one broken wall and its shadow. The heap of bags of #29 gave up its own two calls for that.

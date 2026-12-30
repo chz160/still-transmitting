@@ -73,19 +73,23 @@ export function leaveRuin(sim: Sim, f: Fallen, mine: (s: Structure) => boolean =
   fadeOldest(sim);
 }
 
-/** Nothing is left of the oldest ones but a marker, where the journal has been lying. What is needed to finish and was in there is back where it came from. */
+/** Nothing is left of the oldest ones but a marker, where the journal has been lying. */
 function fadeOldest(sim: Sim): void {
+  const ruins = sim.state.fallen.filter((o) => o.left === 'ruin');
+  for (const f of ruins.slice(0, Math.max(0, ruins.length - RUIN.most))) fade(sim, f);
+}
+
+/** Takes away all that stands of a ruin, and whoever lives there. What is needed to finish and was in there is back where it came from. */
+export function fade(sim: Sim, f: Fallen): void {
   const s = sim.state;
-  const ruins = s.fallen.filter((o) => o.left === 'ruin');
-  for (const f of ruins.slice(0, Math.max(0, ruins.length - RUIN.most))) {
-    const pieces = s.structures.filter((o) => o.ruin === f.nth);
-    s.structures = s.structures.filter((o) => o.ruin !== f.nth);
-    for (const o of pieces.flatMap((k) => k.box ?? [])) if (isNeeded(o)) backToSource(sim, o.item);
-    f.left = 'grave';
-    f.dwellers = [];
-    if (f.home) sendOff(sim, f.home.area, (k) => k.ruin === f.nth);
-    sim.base.refresh();
-  }
+  if (f.left !== 'ruin') return;
+  const pieces = s.structures.filter((o) => o.ruin === f.nth);
+  s.structures = s.structures.filter((o) => o.ruin !== f.nth);
+  for (const o of pieces.flatMap((k) => k.box ?? [])) if (isNeeded(o)) backToSource(sim, o.item);
+  f.left = 'grave';
+  f.dwellers = [];
+  if (f.home) sendOff(sim, f.home.area, (k) => k.ruin === f.nth);
+  sim.base.refresh();
 }
 
 /** The button has been pressed at a journal. From then on it is known where that survivor lies. */

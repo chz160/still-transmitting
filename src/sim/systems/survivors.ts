@@ -21,7 +21,7 @@ import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { remainsAt, rescue } from './remains.ts';
-import { leaveRuin } from './ruins.ts';
+import { fade, leaveRuin } from './ruins.ts';
 import { putDown } from './ways.ts';
 
 /**
@@ -96,12 +96,14 @@ function bury(sim: Sim, landing: Point): void {
 }
 
 /**
- * After so many others nothing is left of somebody but what is still needed to finish. Otherwise the heaps of a long game would fill its save. A heap may hold the things of others as
+ * After so many others nothing is left of somebody, nor of their base, but what is still needed to finish. Otherwise the heaps of a long game would fill its save. A heap may hold the things of others as
  * well, as the one in the cell does. What those who are remembered have left in it stays, and the last of them have theirs on top.
  */
-function forget(sim: Sim, { bags }: Fallen): void {
+function forget(sim: Sim, f: Fallen): void {
+  // If few of those who came later have built anything, it still stands. Without its owner it would be a ruin that nobody can read about, and that never goes.
+  fade(sim, f);
   const { packs, fallen } = sim.state;
-  for (const { pack: id } of bags) {
+  for (const { pack: id } of f.bags) {
     const heap = packs.find((k) => k.id === id);
     if (!heap) continue;
     const others = fallen.flatMap((o) => o.bags).filter((o) => o.pack === id).flatMap((o) => o.carried);

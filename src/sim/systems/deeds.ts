@@ -2,7 +2,10 @@ import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
 import type { Sim } from '../sim.ts';
 
-/** Writes down what the survivor does, as plain numbers and names, for the account that is all that will be left of it (`journal.ts`). Comes last in a tick, and only listens. */
+/**
+ * Writes down what the survivor does, as plain numbers and names, for the account that is all that will be left of it (`journal.ts`). Comes last in a tick, and only listens.
+ * What can also be done from a page, while the game stands still, never comes by here: that is counted where it is done, as `reclaim` does (`build.ts`).
+ */
 export function stepDeeds(sim: Sim): void {
   const { attention: { raid }, player: p, tick } = sim.state;
   const { deeds } = p;
@@ -36,9 +39,6 @@ export function stepDeeds(sim: Sim): void {
         break;
       case 'raid':
         deeds.raided = true;
-        break;
-      case 'reclaimed':
-        deeds.mended++;
         break;
       case 'looked':
         // Also what somebody else had seen before: this one has now seen it too.

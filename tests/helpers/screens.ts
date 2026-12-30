@@ -260,6 +260,7 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
   { name: 'box in a ruin, and nothing to mend it with', open: (s) => (s.pack(), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 })) },
+  { name: 'box in a ruin that has just been made whole', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, hp: 99, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')), sees: '.hold.box p.said' },
   { name: 'box, a drink that does not fit', open: (s) => (s.pack(['cleanWater', 3]), s.piece('storage', { box: [{ item: 'herbTea', n: 10 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=box] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box, the waterskin put into it', open: (s) => (s.pack(['waterskin', 1], ['cleanWater', 10]), s.piece('storage', { box: [] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },

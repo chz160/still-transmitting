@@ -216,6 +216,8 @@ function reclaim(sim: Sim, s: Structure): void {
   if (s.kind === 'gate') s.solid = false;
   sim.base.refresh();
   settlePiece(sim, s);
+  // Here and not in `stepDeeds`: a box is mended from its page, between two ticks.
+  sim.state.player.deeds.mended++;
   sim.emit({ type: 'reclaimed', id: s.id, kind: s.kind, ...middleOf(s) });
 }
 

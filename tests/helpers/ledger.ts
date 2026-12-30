@@ -33,6 +33,8 @@ export class Ledger {
   looked = 0;
   /** What stands that is theirs, and where they and it were a moment ago. */
   standing: { kind: StructureKind; region: Region }[] = [];
+  /** The pieces that were still of a ruin a moment ago. One that is not any more has been mended, whether in a step of the game or from a page between two. */
+  private broken = new Set<number>();
   last: { area: string; region: Region | null; cause: Cause | null; day: number; captured: boolean } = { area: '', region: null, cause: null, day: 0, captured: false };
 
   /** After every step of the game. Gives back the ledger of one who has just been followed by another, and begins a new one. */
@@ -49,11 +51,12 @@ export class Ledger {
       else if (e.type === 'woke' && e.by === 'dawn') this.nights++;
       else if (e.type === 'animalHit' && e.dead) this.hunted++;
       else if (e.type === 'keptHit' && e.dead) this.beaten++;
-      else if (e.type === 'reclaimed') this.mended++;
       else if (e.type === 'looked') this.looked++;
       else if (e.type === 'raid') this.raid = true;
       else if (e.type === 'nodeGone' && ['growth', 'rubble', 'mouthGrowth', 'mouthRubble'].includes(e.kind)) this.opened++;
     }
+    this.mended += structures.filter((s) => s.ruin === undefined && this.broken.has(s.id)).length;
+    this.broken = new Set(structures.filter((s) => s.ruin !== undefined).map((s) => s.id));
     if (p.captured && !this.last.captured) this.taken = null;
     if (p.held) this.taken ??= day(tick) - this.from + 1;
     if (this.taken !== null && !p.held && !sim.area.cave) this.out = true;

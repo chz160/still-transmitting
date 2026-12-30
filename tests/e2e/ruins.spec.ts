@@ -143,6 +143,38 @@ test('the journal closes with its button and with the back button of the phone, 
   }
 });
 
+test('a box of a ruin says what it is, and once it is mended on its own page it is the player’s and stands in their journal', async ({ page }) => {
+  await camp(page, false);
+  await page.evaluate(({ x, y }) => {
+    const { sim } = window.__game;
+    const { state } = sim;
+    // It stands alone in front of them, with what it takes in the bag.
+    state.structures = state.structures.filter((s) => s.kind === 'storage');
+    Object.assign(state.structures[0]!, { x, y, ruin: 1, hp: 60 });
+    sim.base.refresh();
+    Object.assign(state.player, { facing: -Math.PI / 2, pack: [{ item: 'wood', n: 20 }] });
+  }, SITE);
+  await frames(page, 4);
+  const main = page.locator('.btn.main');
+  await expect(main).toHaveAttribute('aria-label', /^Open/);
+  const at = (await main.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await frames(page, 6);
+  const box = page.locator('.hold.box');
+  await expect(box.getByRole('heading')).toHaveText('Ruined storage box');
+  const mend = page.locator('.menu [data-do=mend]');
+  for (let i = 0; i < 9 && (await mend.isVisible()); i++) await mend.tap();
+  await expect(box.getByRole('heading')).toHaveText('Storage box');
+  await expect(box).toContainText('yours now');
+  await button(page, 'Close').tap();
+  await frames(page, 2);
+  await end(page);
+  await button(page, 'Next survivor').tap();
+  await frames(page, 4);
+  await read(page);
+  await expect(page.locator('.journal .scroll')).toContainText(/one piece/);
+});
+
 test('whoever fell in a cave is marked at its mouth, and there is no map to turn to down there', async ({ page }) => {
   await camp(page, false);
   await page.evaluate(() => {

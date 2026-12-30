@@ -5,9 +5,12 @@ import { SITES } from '../../src/data/island.ts';
 import { RUIN } from '../../src/data/ruins.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
 import { REMEMBERED } from '../../src/data/survivors.ts';
+import { wrongWith } from '../../src/bot/check.ts';
+import { journalOf } from '../../src/sim/journal.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState, openSave, seal } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { REQUIRED, sourceOf, whereabouts } from '../../src/sim/systems/required.ts';
 import { canPlace, gapTo, isRuin, shelterNear } from '../../src/sim/systems/structures.ts';
@@ -15,6 +18,7 @@ import type { AreaId, Fallen, GameState, SimEvent, Stack, Structure } from '../.
 import { getArea } from '../../src/sim/world/world.ts';
 import { clear, standAt } from '../helpers/build.ts';
 import { run, scriptedInputs, until } from '../helpers/inputs.ts';
+import { readLine } from '../helpers/ledger.ts';
 import { CAVE_IDS, flood } from '../helpers/reach.ts';
 import { camp, die, next, plant, put, reload } from '../helpers/ruins.ts';
 
@@ -243,6 +247,30 @@ describe('what somebody has done for a ruin', () => {
     expect(ruinOf(sim, 1)).toEqual([]);
   });
 
+  it('is counted however it is made whole: from the page of a box, while the game stands still, as well as with the button', () => {
+    const { sim, piece } = before('storage', { box: [{ item: 'rope', n: 2 }] });
+    const { tick } = sim.state;
+    for (let i = 0; i < 9 && isRuin(piece); i++) applyNow(sim, [{ type: 'mend', id: piece.id }]);
+    expect(piece).toMatchObject({ hp: STRUCTURES.storage.hp, box: [{ item: 'rope', n: 2 }] });
+    expect(sim.state.tick).toBe(tick);
+    expect(sim.state.player.deeds.mended).toBe(1);
+    // Mending one's own box is no such deed.
+    piece.hp = 1;
+    applyNow(sim, [{ type: 'mend', id: piece.id }]);
+    run(sim, 1);
+    expect(sim.state.player.deeds.mended).toBe(1);
+    const wall = plant(sim, 'wall', PINES.x - 5, PINES.y, { ruin: 1, hp: 20 });
+    sim.base.refresh();
+    put(sim, 'island', { x: PINES.x - 4.5, y: PINES.y + 1.6 });
+    sim.state.player.facing = -Math.PI / 2;
+    until(sim, 60, () => !isRuin(wall), tapping);
+    expect(sim.state.player.deeds.mended).toBe(2);
+    die(sim);
+    next(sim);
+    const said = journalOf(sim.state.fallen[1]!).lines.find((o) => o.id === 'mended')!.text;
+    expect(readLine('mended', said)).toEqual({ pieces: 'two pieces' });
+  });
+
   it('does not mend anything while a thumb is only held down', () => {
     const { sim, piece } = before('wall');
     const { hp } = piece;
@@ -430,6 +458,69 @@ describe('eight survivors in a row', () => {
     }
     expect(sim.state.fallen.map((f) => f.nth)).toEqual(Array.from({ length: REMEMBERED }, (_, i) => i + 3));
     expect(sim.state.structures.every((o) => sim.state.fallen.some((f) => f.nth === o.ruin && f.left === 'ruin'))).toBe(true);
+  });
+});
+
+describe('somebody who is forgotten while their base is still a ruin', () => {
+  /** The first has a camp, and so many after them build nothing. */
+  function lonely(seed: number, after: number, dwellers: KeptType[] = []): Sim {
+    const { sim, f } = fallen(seed, PINES, [boxOf('machete', 'wood'), boxOf('modulator')]);
+    // It has been in the Tidewell, and the sump has never been entered.
+    sim.state.caves = { tidewell: { rooms: 1, laid: ['machete'] } };
+    f.dwellers = dwellers;
+    for (let n = 0; n < after; n++) {
+      die(sim);
+      next(sim);
+    }
+    return sim;
+  }
+
+  it('takes it along, so that no ruin stands without a journal, and none is a sixth', () => {
+    let sim = lonely(1, REMEMBERED - 1, ['watcher']);
+    // Until then nothing has changed: it is the only ruin.
+    expect(sim.state.fallen[0]).toMatchObject({ nth: 1, left: 'ruin' });
+    expect(ruinOf(sim, 1).length).toBeGreaterThan(10);
+    // What the one who is alive has built or mended is not of that ruin.
+    const own = plant(sim, 'campfire', FEN.x, FEN.y);
+    sim.state.kept = [{ ruin: 1 }, {}].map((o, i) => ({ id: 9000 + i, area: 'island', mode: 'guard', ...o })) as never;
+    sim.base.refresh();
+    die(sim);
+    next(sim);
+    expect(sim.state.fallen.map((f) => f.nth)).toEqual(Array.from({ length: REMEMBERED }, (_, i) => i + 2));
+    expect(ruinOf(sim, 1)).toEqual([]);
+    expect(sim.state.kept.some((k) => k.ruin === 1)).toBe(false);
+    expect(sim.state.structures.every((o) => o.id === own.id && o.ruin === REMEMBERED + 1)).toBe(true);
+    expect(sim.base.blocks(sim.area, (PINES.y - 4) * sim.area.w + PINES.x + 1, 'player')).toBe(false);
+    for (let n = 0; n < 7; n++) {
+      put(sim, 'island', { x: COAST.x + 0.5, y: COAST.y + 3.5 });
+      for (let i = 0; i < 6; i++) plant(sim, 'wall', COAST.x + i, COAST.y - n);
+      sim.base.refresh();
+      die(sim);
+      next(sim);
+      sim = reload(sim);
+      const standing = [...new Set(sim.state.structures.map((o) => o.ruin))];
+      expect(standing.length).toBeLessThanOrEqual(RUIN.most);
+      for (const nth of standing) expect(sim.state.fallen.find((f) => f.nth === nth)).toMatchObject({ left: 'ruin' });
+      expect(wrongWith(sim, true)).toBeNull();
+    }
+  });
+
+  it('leaves what it takes to finish: it is back where it came from, once each', () => {
+    let boxes = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = lonely(seed, REMEMBERED - 1);
+      const was = whereabouts(sim, 'machete');
+      expect(was).toHaveLength(1);
+      die(sim);
+      next(sim);
+      for (const item of ['machete', 'modulator'] as const) expect(whereabouts(sim, item).filter((o) => o.in === 'box'), item).toEqual([]);
+      const now = whereabouts(sim, 'machete');
+      expect(now).toHaveLength(1);
+      if (was[0]!.in !== 'box') continue;
+      boxes++;
+      expect(now[0]).toMatchObject({ in: 'source', ...sourceOf('machete') });
+    }
+    expect(boxes).toBeGreaterThan(2);
   });
 });
 

@@ -259,7 +259,7 @@ There is one for every captive who gets out. Others have one again only when the
 6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map. It is under 90 words and stops the game. Each sentence is true, and says only what that survivor did or saw. How it ended is said below it by the game, with where the bag lies.
    The mark shows where the remains are and, if it lies elsewhere, the bag. What lies in a cave is marked at its mouth.
 7. At most 5 ruins. The oldest becomes a grave marker; any required item it held returns to its original location. The journal lies at the marker and can still be read. This happens at a landing too.
-   After the twelfth who died after them somebody is forgotten, and the marker goes.
+   After the twelfth who died after them somebody is forgotten, and the marker goes. If few of those have built anything, it may still be a ruin: then all of that goes, and required items return as above.
 8. **Never unwinnable:** cleared barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
    Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
    source. A test checks this after every death. One that lies about glints now and then while the player can see it.
