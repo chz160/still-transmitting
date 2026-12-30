@@ -3,7 +3,7 @@ import { PLACES, type Barrier, type CaveId } from '../../data/places.ts';
 import { SIGNAL } from '../../data/signal.ts';
 import { GOALS, LAST_CAVE } from '../../data/story.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
-import { has } from '../pack.ts';
+import { fits, has } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, KeptMode } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
@@ -93,30 +93,44 @@ function drowned(sim: Sim): boolean {
   return (!sim.area.cave && hushed(sim)) || kept.some((k) => k.area === p.area && COMING.has(k.mode));
 }
 
+/**
+ * Whether they are still where they were brought as a captive, and the radio lies there with what they carried. It would come out of a pack that they do not have, and lead them to gear instead of out.
+ * What does not fit any more does not count: they have taken the rest, and nothing else says so.
+ */
+const withoutRadio = ({ state: { player: p } }: Sim): boolean => p.held && !!p.lost?.carried.some((o) => fits(p, o.item, o.wear));
+
+/** Whether they are so close to where it leads that it keeps quiet. */
+const closeTo = (sim: Sim, at: { x: number; y: number }): boolean => Math.hypot(at.x - sim.state.player.x, at.y - sim.state.player.y) < SIGNAL.near[sim.area.cave ? 'cave' : 'land'];
+
 export function stepSignal(sim: Sim): void {
   const { story, tick } = sim.state;
   if (tick < story.next) return;
   // The night has passed at once, or half a day in the cell.
   if (tick - story.next > SIGNAL.waits * TICK_RATE) return signalIn(sim, SIGNAL.moved);
-  if (drowned(sim)) return signalIn(sim, SIGNAL.waits);
+  if (withoutRadio(sim) || drowned(sim)) return signalIn(sim, SIGNAL.waits);
   const at = heardFrom(sim);
-  const p = sim.state.player;
   if (!at) return signalIn(sim, SIGNAL.every.day);
   // It goes on as soon as they have what they came for, or have walked past.
-  if (Math.hypot(at.x - p.x, at.y - p.y) < SIGNAL.near[sim.area.cave ? 'cave' : 'land']) return signalIn(sim, SIGNAL.waits);
+  if (closeTo(sim, at)) return signalIn(sim, SIGNAL.waits);
   sim.emit({ type: 'signal', x: at.x, y: at.y, first: !story.heard });
   story.heard = true;
   signalIn(sim, SIGNAL.every[signalHour(sim)]);
 }
 
-/** What the player is to do now, in one sentence. It goes by the same lead as the signal, so the two never say different things. */
+/** What the player is to do now, in one sentence. It goes by the same lead as the signal and knows when that is quiet, so the two never say different things. */
 export function goalOf(sim: Sim): string {
+  if (withoutRadio(sim)) return GOALS.captive;
   const lead = leadOf(sim);
   const { known, caves, player: p } = sim.state;
-  if (lead.item && lead.held) return GOALS.fetch.replace('{item}', ITEMS[lead.item].name.toLowerCase());
-  if (lead.area === p.area) return lead.item ? GOALS.here : GOALS.end;
-  if (sim.area.cave) return GOALS.out;
+  const at = heardFrom(sim, lead);
+  const near = at !== null && closeTo(sim, at);
+  const there = lead.area === p.area;
+  // At the mouth of the cave in which it lies they are close to the cave, and not yet to the thing.
+  if (lead.item && lead.held && (there || !near)) return GOALS[near ? 'fetchNear' : 'fetch'].replace('{item}', ITEMS[lead.item].name.toLowerCase());
+  if (there) return lead.item ? GOALS.here : GOALS.end;
+  if (sim.area.cave) return GOALS[near ? 'outNear' : 'out'];
   const id = getArea(lead.area).cave!.id;
-  if (!known.found.includes(id) && !caves[id]) return GOALS.unseen;
-  return (lead.item && caves[id] ? GOALS.gear : GOALS.cave).replace('{cave}', PLACES[id].name.replace(/^The /, 'the '));
+  if (!known.found.includes(id) && !caves[id]) return GOALS[near ? 'unseenNear' : 'unseen'];
+  const what = lead.item && caves[id] ? (near ? 'gearNear' : 'gear') : near ? 'caveNear' : 'cave';
+  return GOALS[what].replace('{cave}', PLACES[id].name.replace(/^The /, 'the '));
 }

@@ -7,6 +7,7 @@ import { OPENING } from '../../src/data/scenes.ts';
 import { SIGNAL_WORDS } from '../../src/data/signal.ts';
 import { ago, BOATS, GOALS, NOW, PEOPLE, type PersonId } from '../../src/data/story.ts';
 import { FIRST_NAMES, LAST_NAMES } from '../../src/data/survivors.ts';
+import { getArea } from '../../src/sim/world/world.ts';
 import { notePage } from '../../src/ui/note.ts';
 
 /** What the opening says, line after line. */
@@ -103,6 +104,17 @@ describe('the notes', () => {
     expect(said(/\bfire\b/)).toContain('cutCoat');
     // The torn chart says that there is nothing to look for, because somebody took it for a part of a map.
     expect(textOf('chart')).toMatch(/^Do not look for the other half\. I tore it off/);
+  });
+
+  it('fit the place in which they are found: whoever was locked up tells of it from outside the cell', () => {
+    const { w, cave } = getArea('tidewell');
+    const roomsAt = ({ x, y }: { x: number; y: number }) => cave!.rooms[Math.floor(y) * w + Math.floor(x)]!;
+    const wall = roomsAt(cave!.clues.find((c) => c.id === 'marks')!);
+    expect(wall).not.toBe(0);
+    expect(wall & roomsAt(cave!.wake!)).toBe(0);
+    expect(CLUES.marks.note[0]).toMatch(/^I got out of the cell\b/);
+    // No day after day from within, which would have to stand on the wall of the cell.
+    expect(textOf('marks')).not.toMatch(/Tide \d/);
   });
 
   it('and every other word of the story keep to people, and to what is ours', () => {

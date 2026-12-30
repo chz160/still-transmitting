@@ -240,6 +240,38 @@ test('the journal says how many there are, marks what is new until it has been l
   }
 });
 
+test('the journal opens in a browser that does not know :has()', async ({ page }) => {
+  const wrong: string[] = [];
+  page.on('pageerror', (e) => wrong.push(e.message));
+  await page.addInitScript(() => {
+    // As such a browser does: it refuses the whole selector.
+    for (const P of [Document.prototype, Element.prototype]) {
+      for (const name of ['querySelector', 'querySelectorAll', 'matches', 'closest'] as const) {
+        const own = (P as unknown as Record<string, ((s: string) => unknown) | undefined>)[name];
+        if (!own) continue;
+        Object.assign(P, {
+          [name](this: Node, s: string) {
+            if (s.includes(':has(')) throw new DOMException(`'${s}' is not a valid selector.`, 'SyntaxError');
+            return own.call(this, s);
+          },
+        });
+      }
+    }
+  });
+  await begin(page);
+  await page.evaluate((all) => void Object.assign(window.__game.sim.state.known, { clues: all }), CLUE_IDS.slice(0, 9));
+  await page.evaluate(() => void (window.__game.sim.state.story.noted = 8));
+  await journal(page);
+  const menu = page.locator('.menu');
+  await expect(menu.locator('.goal')).toContainText('Find Vale.');
+  await expect(menu.locator('.entry')).toHaveCount(9);
+  expect(wrong).toEqual([]);
+  // And at what is new, which is far down.
+  const [row, list] = [(await menu.locator('.entry', { hasText: 'New' }).boundingBox())!, (await menu.locator('.notes').boundingBox())!];
+  expect(row.y).toBeGreaterThanOrEqual(list.y - 1);
+  expect(row.y + row.height).toBeLessThanOrEqual(list.y + list.height + 1);
+});
+
 test('a dot in the bag leads to a new note, wherever the bag was left', async ({ page }) => {
   await begin(page);
   await page.locator('[data-b=bag]').tap();
