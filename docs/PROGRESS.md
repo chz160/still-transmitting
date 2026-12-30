@@ -95,6 +95,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The opening (#134): a new game begins with five short shots without speech, 39 s together, that tell why the player is here and nothing of what is to be found out. It goes on into the survivor waking up on the shore, and every later survivor wakes up like that,
   wherever they land. "Skip" is there all the time. A call or a closed page loses nothing, and the title shows it again. Later scenes need only data: "Scenes" in `docs/ARCHITECTURE.md`. **No phone has shown it yet.**
 - Being taken alive (#135): after the first fall two shots without words, 10.4 s, show how one of the Kept drags the survivor to the Tidewell, throws them into the cell and shuts the door. Then comes the page that says how to get out, also after "Skip". **No phone has shown it yet.**
+- The scene before the first raid (#137): once in a game, at dusk and at home, under 6 s, they are seen as they come together in the trees on the side that they will come from. It comes only when nobody is about and the hands are free, and otherwise not at all. **Whether that moment feels right on a
+  phone is not known.**
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -198,6 +200,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The evening of the first raid (#137): a short scene shows them in the trees. Did it come at a good moment, or did it take the picture away when you needed it? If it was gone at once: did your thumb hit "Skip" where the big button had just been? Afterwards, could you point to the side from which they would come?
 - The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
 - Being taken alive (#135): after your first fall, what did you see happen, and to whom? Did you want it to be over sooner, or did you still read the page that comes after it?
 - Waking up on the shore: did you know at once that this is you, and did it feel like the same person when you began to walk? After the third survivor, is it still welcome?

@@ -5,6 +5,7 @@ import type { KeptType } from './enemies.ts';
 import { TIME, type LightKind } from './light.ts';
 import type { NodeKind } from './nodes.ts';
 import type { CaveId, PlaceId } from './places.ts';
+import { GATHERING } from './raidScene.ts';
 import type { Bed } from './sounds.ts';
 import { FIRST_LOOK, type Look } from './survivors.ts';
 
@@ -32,8 +33,8 @@ export type ModelRef = SceneModel | `place:${PlaceId}` | `node:${NodeKind}` | `l
 
 /** Those who came to the island first. They look like nobody that the player meets later, or the opening would give something away. */
 export type CrewId = 'vale' | 'surveyor' | 'boatman';
-/** `player` is the survivor of this game. */
-export type Who = 'player' | CrewId | Look | { kept: KeptType };
+/** `player` is the survivor of this game. One of the Kept wears what those of its kind with that `id` do in the game. */
+export type Who = 'player' | CrewId | Look | { kept: KeptType; id?: number };
 
 type Turn = readonly [x: number, y: number, z: number];
 /** How somebody holds themselves, as turns of the bones in radians. A limb goes forward with a negative x. What is not in here moves as it does in the game: it walks, or it breathes. */
@@ -63,6 +64,8 @@ export const STANCES = {
   looksUp: { head: [-0.55, 0, 0], body: [-0.06, 0, 0] },
   shades: { head: [-0.3, 0, 0], armR: [-2.35, 0, -0.75] },
   points: { armR: [-1.65, 0, 0], head: [-0.2, 0, 0] },
+  /** Still, whatever they were doing. For somebody whom a scene has stopped in the middle of a step. */
+  stands: { body: [0.05, 0, 0], head: [0, 0, 0], armL: [0, 0, -0.08], armR: [0, 0, 0.08], legL: [0, 0, 0], legR: [0, 0, 0] },
   bends: { body: [0.95, 0, 0], head: [-0.2, 0, 0], armL: [-1.1, 0, 0], armR: [-1.2, 0, 0] },
   /** On the belly, the arms ahead: put down there by the sea, and not laid down to rest. */
   lies: { up: 0.17, lean: [1.47, 0, 0], body: [0, 0, 0.06], head: [-0.3, 0.75, 0], armL: [-2.75, 0, -0.5], armR: [-2.2, 0, 0.75], legL: [0.02, 0, -0.12], legR: [0.05, 0, 0.16] },
@@ -155,6 +158,8 @@ export interface Shot {
   seconds: number;
   /** A made-up stage, or `world`: the map of the game, around the player. */
   set: SetId | 'world';
+  /** On the map of the game: which way is "south", as a model turns, if not toward the sea. The same in all such shots of a scene. */
+  way?: number;
   camera: {
     /** What it looks at. */
     at: Track<Spot>;
@@ -283,6 +288,18 @@ export const SETS = {
       { at: [28.5, 33], reach: [2.4, 1.8], high: 4, edge: 0.8, shore: 'ash', top: 'ash', rough: 0.3 },
     ],
     woods: [{ kind: 'pine', n: 20, at: [32, 4], reach: [28, 4], size: [0.8, 1.2] }],
+  },
+  /** A glade in a wood, from where they look at the base. No tree stands where its crown would hide the glade from the camera. */
+  wood: {
+    size: [64, 64],
+    bottom: 4,
+    hills: [{ at: [32, 32], reach: [60, 60], high: 8, edge: 0.3, shore: 'grass', top: 'forest' }],
+    woods: [
+      { kind: 'pine', n: 90, at: [32, 32], reach: [24, 24], size: [0.9, 1.35], clear: [[32, 32, 6], [34.5, 37.5, 6], [37, 43, 7]] },
+      { kind: 'deadTree', n: 14, at: [33, 34], reach: [13, 11], size: [0.9, 1.2], clear: [[32, 32, 6]] },
+      { kind: 'fern', n: 60, at: [32, 33], reach: [13, 12], size: [0.8, 1.4], clear: [[32, 32, 2]] },
+      { kind: 'bush', n: 14, at: [32, 33], reach: [14, 12], size: [0.6, 1], clear: [[32, 32, 5.5]] },
+    ],
   },
   ...CAPTURE_SETS,
 } as const satisfies Record<string, SceneSet>;
@@ -481,7 +498,7 @@ export const WAKING: Scene = {
   }],
 };
 
-export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN];
+export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING];
 
 /** How the player for scenes behaves. */
 export const SCENE_RULES = {

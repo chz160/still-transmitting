@@ -212,6 +212,18 @@ above that and for every three days after the third, seven at most, and there is
 their nerve breaks or it gets light. While walls keep them out, Breakers go for a place that lets them in: near, and weak rather than strong. Those who are left walk away, and nobody else comes that night. Whoever sleeps on such a night is only in for the chance in section 2, for
 as long as they sleep. If a need wakes them before the raid is due, it still comes.
 
+**Before the first raid of a game** a scene of 5.9 s shows what the hum and the glow mean (`src/data/raidScene.ts`). As in the opening the game stands still in it, "Skip" is there from the first moment, and it can wait at any moment. The player then stands where they stood.
+
+| Shot | s | Seen | Moves | Heard, and what is seen doing it | Words |
+|---|---|---|---|---|---|
+| 1 Away | 1.1 | The base, as in play | The picture leaves the player toward the side that they will come from, and goes dark | Breeze | |
+| 2 Wood | 4 | A glade among pines at dusk. Hooded figures with a green glow about them. Far off, on the other side of the picture, a small fire, if one burns at the base | They step out of the trees on the side of the screen from which they will really come, stop, and all look the other way, toward the fire. One points there | The hum, by the first of them; steps, a bush | "They are gathering in the trees." |
+| 3 Back | 0.8 | The base | The picture comes back to the player from the same side | Breeze | |
+
+- **It comes only when nothing can happen:** at dusk, at least 20 s before the raid, to somebody at their base who has their hands free and no thumb on any button, was not hurt, and has none of the Kept about. The exact rule is in `DECISIONS.md`. If there is no such moment before the first raid, it never comes.
+- **It says no more than the signs do:** that they come, and from where. The picture is the same whoever and however many they are. The hum, the glow and the words about the radio come as they always do, before it, after it and without it.
+- **Once in a game,** and never after a raid that this phone has seen or that the game itself remembers, also on another phone. Whoever closes the game in the middle of it comes back into play.
+
 **Under the ground** the player is away from the island. Attention falls as it does far from the base, and what happens in a cave does not raise it: no blow, killing or broken door in there. Fires that burn at the
 base at night still do. The stage still turns at dusk and dawn. Glow, hum, birds, footprints and flags belong to the island: in a cave none of it is heard or seen, and all of it is as it should be at the first step outside.
 **A cave is a place to hide from a raid, but not a way to be rid of it:**
