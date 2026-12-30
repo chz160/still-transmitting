@@ -1,13 +1,16 @@
-import { Group, InstancedMesh, Matrix4, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three';
+import { Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAPTURE } from '../../src/data/caves.ts';
-import { END } from '../../src/data/endScene.ts';
+import { END, END_OF_FIRE, endAt } from '../../src/data/endScene.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { Shot, Track } from '../../src/data/scenes.ts';
 import { ELEVATION } from '../../src/render/direction.ts';
 import { acrossFrom } from '../../src/render/engine.ts';
-import { sproutGeometry, SPROUTS } from '../../src/render/models/ruins.ts';
-import { structureGeometry } from '../../src/render/models/structures.ts';
+import { lostPackGeometry } from '../../src/render/models/caves.ts';
+import { once } from '../../src/render/models/once.ts';
+import { journalGeometry, markerGeometry, shroudGeometry, sproutGeometry, SPROUTS } from '../../src/render/models/ruins.ts';
+import { flameGeometry, structureGeometry } from '../../src/render/models/structures.ts';
+import { Remains } from '../../src/render/remains.ts';
 import { Aftermath, endOf } from '../../src/render/scenes/ending.ts';
 import { fatesOf } from '../../src/render/scenes/plot.ts';
 import { keysOf, numberAt } from '../../src/render/scenes/track.ts';
@@ -15,7 +18,7 @@ import { dressOf } from '../../src/render/structures.ts';
 import { hashState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
-import { middleOf } from '../../src/sim/systems/structures.ts';
+import { burning, middleOf } from '../../src/sim/systems/structures.ts';
 import { ENDS, type End } from '../helpers/ends.ts';
 import { die } from '../helpers/ruins.ts';
 
@@ -55,6 +58,36 @@ function shown(group: Group): Map<string, Matrix4[]> {
   });
   return out;
 }
+/** Everything of the kinds that the dead leave: bags, cloths, books and markers, and what grows in a ruin. */
+const LEFT = [once('lost pack', lostPackGeometry), shroudGeometry(), journalGeometry(), markerGeometry()].map((g) => g.uuid);
+const GREEN = Array.from({ length: SPROUTS }, (_, i) => sproutGeometry(i).uuid);
+const FLAME = once('scene flame', flameGeometry).uuid;
+/** What the game draws of that near a place, and what the scene does, in the same words. */
+const lying = (sim: Sim, near: { x: number; y: number }, reach: number, kinds: string[]) =>
+  new Remains().parts(sim, (x, y) => Math.hypot(x - near.x, y - near.y) < reach).filter((p) => kinds.includes(p.geometry.uuid)).map((p) => `${p.geometry.uuid} ${p.x.toFixed(2)} ${p.y.toFixed(2)} ${p.z.toFixed(2)}`).sort();
+const laid = (all: Map<string, Matrix4[]>, near: { x: number; y: number }, reach: number, kinds: string[]) =>
+  kinds.flatMap((id) => (all.get(id) ?? []).map((m) => [id, m] as const)).filter(([, { elements: e }]) => Math.hypot(e[12]! - near.x, e[14]! - near.y) < reach && e[5]! > 0.99)
+    .map(([id, { elements: e }]) => `${id} ${e[12]!.toFixed(2)} ${e[13]!.toFixed(2)} ${e[14]!.toFixed(2)}`).sort();
+
+/** What grows there, and what else of the map can be in the way: the ground and the landmarks. */
+const plants = (group: Group) => group.children[0]!.children.filter((o) => o instanceof Group);
+const land = (group: Group) => group.children[0]!.children.filter((o) => o instanceof Mesh && !(o instanceof InstancedMesh));
+/** How much of one that stands or lies there the camera sees past those, from places all over it. */
+function open(group: Group, before: Object3D[], turn: number, geometry: string, matrix: Matrix4): number {
+  const root = group.children[0]!;
+  const model = root.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.geometry.uuid === geometry)!;
+  const { boundingBox: box } = (model.geometry.computeBoundingBox(), model.geometry);
+  const way = new Vector3(Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION));
+  let [seen, all] = [0, 0];
+  for (const x of [0.1, 0.5, 0.9]) for (const y of [0.5, 1]) for (const z of [0.1, 0.5, 0.9]) {
+    const at = new Vector3(x, y, z).multiply(box!.getSize(new Vector3())).add(box!.min).applyMatrix4(matrix).applyMatrix4(root.matrixWorld);
+    const ray = new Raycaster(at.clone().addScaledVector(way, 40), way.clone().negate(), 0, 39.9);
+    all++;
+    if (!ray.intersectObjects(before, true).length) seen++;
+  }
+  return seen / all;
+}
+
 /** What the game would show of its own pieces, found by model and place. */
 function missing(sim: Sim, all: Map<string, Matrix4[]>, near: { x: number; y: number }, reach: number): string[] {
   return sim.state.structures.filter((s) => s.area === 'island' && Math.hypot(middleOf(s).x - near.x, middleOf(s).y - near.y) < reach).filter((s) => {
@@ -107,9 +140,9 @@ describe.each(names)('the end of somebody who dies %s', (name) => {
   });
 
   if (!plot) return;
+  const middle = { x: -group.children[0]!.position.x, y: -group.children[0]!.position.z };
 
   it('begins with the camp as it stood, and ends with the ruin that is really there', () => {
-    const middle = { x: -group.children[0]!.position.x, y: -group.children[0]!.position.z };
     grows(0);
     expect(missing(sim, shown(group), middle, 12)).toEqual([]);
     const real = ended(name);
@@ -125,25 +158,72 @@ describe.each(names)('the end of somebody who dies %s', (name) => {
     expect(standing).toBe(structures.filter((s) => s.area === 'island' && Math.hypot(middleOf(s).x - middle.x, middleOf(s).y - middle.y) < 20).length);
   });
 
-  it('has something grow in a ruin, one after the other and never back again', () => {
-    const green = new Set(Array.from({ length: SPROUTS }, (_, i) => sproutGeometry(i).uuid));
+  it('ends with everything there that the dead have left, where the next one will find it, and with nothing else', () => {
+    const real = ended(name);
+    applyNow(real, [{ type: 'next' }]);
+    grows(1);
+    for (const kinds of [LEFT, GREEN]) expect(laid(shown(group), middle, 12, kinds)).toEqual(lying(real, middle, 12, kinds));
+    if (set === 'home') return;
+    // For somebody who has built nothing that is all that there is to see: the cloth, the book, and the bag if they had anything.
+    expect(laid(shown(group), middle, END.around + 1.5, LEFT).length).toBeGreaterThanOrEqual(sim.state.player.pack.length ? 3 : 2);
+    grows(0);
+    expect(laid(shown(group), middle, 12, LEFT)).toEqual(lying(real, middle, 12, LEFT));
+  });
+
+  it('has nothing grow that is not there afterwards, one after the other and never back again', () => {
     const many = (k: number) => {
       grows(k);
-      return [...shown(group)].filter(([id]) => green.has(id)).reduce((n, [, all]) => n + all.length, 0);
+      return GREEN.reduce((n, id) => n + (shown(group).get(id)?.length ?? 0), 0);
     };
     const n = [0, 0.25, 0.5, 0.75, 1].map(many);
     expect(n).toEqual([...n].sort((a, b) => a - b));
-    expect(n[0]).toBe(0);
-    if (set === 'home') expect(n[4]).toBeGreaterThan(0);
+    expect(n[0]).toBe(lying(sim, middle, 20, GREEN).length);
+  });
+
+  it('has the fire burn until it is out, and its light with it', () => {
+    const fires = sim.state.structures.filter((s) => s.area === 'island' && burning(sim, s));
+    const flames = (k: number) => (grows(k), shown(group).get(FLAME)?.length ?? 0);
+    expect(flames(0)).toBe(fires.length);
+    for (const k of [END_OF_FIRE, 0.5, 1]) expect(flames(k)).toBe(0);
+    const lamp = days!.lamps!.find((l) => l.id === 'fire');
+    expect(lamp !== undefined).toBe(fires.some((s) => s.kind === 'campfire'));
+    if (!lamp) return;
+    const power = lamp.power as Track<number>;
+    expect(numberAt(power, endAt(0))).toBe(1);
+    for (const k of [END_OF_FIRE, 0.5, 1]) expect(numberAt(power, endAt(k))).toBe(0);
+  });
+
+  it('is not hidden behind trees, slopes or landmarks, neither as it was nor as it will be', () => {
+    group.updateMatrixWorld(true);
+    const turn = days!.camera.turn as number;
+    const models = (o: Sim) => new Set(o.state.structures.map((s) => structureGeometry(dressOf(o, s).look).uuid));
+    const real = ended(name);
+    applyNow(real, [{ type: 'next' }]);
+    for (const [k, o] of [[0, sim], [1, real]] as const) {
+      grows(k);
+      const pieces = models(o);
+      const past: number[] = [];
+      for (const [id, all] of shown(group)) {
+        if (!pieces.has(id) && !LEFT.includes(id)) continue;
+        for (const m of all) {
+          if (Math.hypot(m.elements[12]! - middle.x, m.elements[14]! - middle.y) > (END.fits / numberAt(days!.camera.near, 9)) * 0.9) continue;
+          expect(open(group, plants(group), turn, id, m), `at ${k}, ${m.elements[12]} ${m.elements[14]}`).toBeGreaterThan(0.6);
+          past.push(open(group, land(group), turn, id, m));
+        }
+      }
+      // A hut that somebody has built a wall around hides a part of it, and that is how it is.
+      expect(past.filter((o) => o > 0.6).length / past.length).toBeGreaterThan(0.7);
+    }
   });
 
   it('is heard only where it is to be seen, and only a few times', () => {
     const camera = new OrthographicCamera(-11.6, 11.6, 5.25, -5.25, 1, 140);
     expect(days!.heard!.length).toBeLessThanOrEqual(END.heard * 2);
+    const turn = days!.camera.turn as number;
     for (const h of days!.heard!) {
       const [x, y, z] = days!.camera.at as [number, number, number];
       camera.zoom = numberAt(days!.camera.near, h.at);
-      camera.position.set(x + Math.sin(TURN) * Math.cos(ELEVATION) * 60, y + Math.sin(ELEVATION) * 60, z + Math.cos(TURN) * Math.cos(ELEVATION) * 60);
+      camera.position.set(x + Math.sin(turn) * Math.cos(ELEVATION) * 60, y + Math.sin(ELEVATION) * 60, z + Math.cos(turn) * Math.cos(ELEVATION) * 60);
       camera.lookAt(x, y, z);
       camera.updateMatrixWorld();
       camera.updateProjectionMatrix();

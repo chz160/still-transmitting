@@ -57,7 +57,8 @@ async function onThePage(page: Page): Promise<void> {
   expect(await page.evaluate(() => [(window.__game as unknown as Told).engine.camera.zoom, (window.__game as unknown as Told).engine.stage.plots.size])).toEqual([1, 0]);
 }
 
-for (const who of ['in a camp of a hundred pieces in the wood', 'in the middle of a raid', 'in a cave, with a camp above it', 'in the cell'] as const) {
+for (const who of ['in a camp of a hundred pieces in the wood', 'in the middle of a raid', 'in a cave, with a camp above it', 'in the cell', 'with nothing built, in the thick of the wood'] as const) {
+  const built = who !== 'in the cell' && who !== 'with nothing built, in the thick of the wood';
   test(`whoever dies ${who}: the scene leads to the page in time and within the budgets, and changes nothing`, async ({ page }) => {
     await live(page, who);
     await page.evaluate(() => {
@@ -97,7 +98,7 @@ for (const who of ['in a camp of a hundred pieces in the wood', 'in the middle o
     expect(fell + run.seconds).toBeLessThanOrEqual(12);
     expect([run.words, run.hud, run.made, run.others]).toEqual([0, false, 0, 0]);
     expect(run.beds.length).toBeGreaterThan(0);
-    if (run.shots.length > 1) expect(await page.evaluate(() => window.__game.sound.log)).toEqual(expect.arrayContaining(['creak']));
+    if (built) expect(await page.evaluate(() => window.__game.sound.log)).toEqual(expect.arrayContaining(['creak']));
     expect(run.calls).toBeLessThanOrEqual(budgets.drawCalls);
     expect(run.triangles).toBeLessThanOrEqual(budgets.triangles);
     expect(run.bytes).toBeLessThanOrEqual(budgets.textureBytes);

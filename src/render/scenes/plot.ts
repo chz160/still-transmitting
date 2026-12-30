@@ -6,8 +6,9 @@ import type { Point } from '../../sim/path.ts';
 import type { Structure } from '../../sim/types.ts';
 import { heightAt, type Area } from '../../sim/world/area.ts';
 import { toPlace } from '../../sim/world/island.ts';
+import { COVER_REACH, wayToCamera, type Bulk } from '../cover.ts';
 import { ELEVATION } from '../direction.ts';
-import { landmarkGeometry } from '../models/landmarks.ts';
+import { LANDMARK_BLOCK, landmarkGeometry, landmarkModel } from '../models/landmarks.ts';
 import { sproutGeometry, SPROUTS } from '../models/ruins.ts';
 import { flameGeometry, structureGeometry } from '../models/structures.ts';
 import { once } from '../models/once.ts';
@@ -44,6 +45,36 @@ export function fatesOf(before: Sim, after: Sim, area: Area): Fate[] {
   ];
 }
 
+/** Where a tile of a piece, a body or a book can be covered: this far from its middle, and this high above the ground, in metres. */
+const LOW = { side: 0.45, up: 0.15 };
+/** So far beside the place where somebody fell lies what is left of them. */
+const BODY = 0.85;
+/** And a piece that stands there, above its middle. */
+const HIGH = 0.9;
+const lowOn = (x: number, y: number, z: number, side: number = LOW.side): Vector3[] => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => new Vector3(x + dx! * side, y + LOW.up, z + dz! * side));
+
+/** Ruins and graves are looked at from where the camera stands in play, unless a slope or a landmark covers more of them than this from there. */
+const COVERED = 0.3;
+/**
+ * Where the camera has to stand so that what is within `round` metres can be seen: where it stands in play, or a quarter or a half turn from there. In play the ground opens in front of the
+ * player, but in this picture there is nobody. Trees do not count, because those in the way are left out (`plant`).
+ */
+export function viewOf(sim: Sim, area: Area, middle: Point, round: number, turn: number): number {
+  const pieces = sim.state.structures.filter((s) => s.area === area.id).map(middleOf).filter((o) => Math.hypot(o.x - middle.x, o.y - middle.y) < round);
+  // Without a camp it is about what lies there: the body and the book, each beside the middle.
+  const spots = pieces.length ? pieces.map(({ x, y }) => new Vector3(x, heightAt(area, Math.floor(x), Math.floor(y)) / 2 + LOW.up, y)) : lowOn(middle.x, heightAt(area, Math.floor(middle.x), Math.floor(middle.y)) / 2, middle.y, BODY);
+  const bulks = area.places.filter((p) => toPlace(p, middle.x, middle.y) < COVER_REACH + round)
+    .map((p): Bulk => ({ x: p.x - p.half.x, y: heightAt(area, Math.floor(p.x), Math.floor(p.y)) / 2, z: p.y - p.half.y, block: LANDMARK_BLOCK, vox: landmarkModel(p.id).vox }));
+  let [best, least] = [turn, Infinity];
+  for (const quarters of [0, 1, -1, 2]) {
+    const to = turn + (quarters * Math.PI) / 2;
+    const covered = spots.filter(({ x, y, z }) => wayToCamera(x, y, z, to).buried(area, bulks)).length / spots.length;
+    if (covered <= COVERED) return to;
+    if (covered < least) [best, least] = [to, covered];
+  }
+  return best;
+}
+
 /** One model in one place, and how much of it there is after a part of the days: null if none. */
 interface Item {
   matrix: Matrix4;
@@ -73,9 +104,11 @@ export class Plot {
   private readonly shown: { mesh: InstancedMesh; items: Item[] }[] = [];
   private readonly spots = new Map<string, Vector3>();
   private fires: Mesh | null = null;
+  /** What has to be seen: the places on the camp and on what the dead leave there where something could cover them. */
+  private readonly wanted: Vector3[] = [];
   private gone = false;
 
-  constructor(private readonly before: Sim, private readonly after: { pieces: readonly (() => void)[]; get(): Sim }, private readonly middle: Point, private readonly near: number, private readonly turn: number, private readonly blocks: Material, decor: number) {
+  constructor(private readonly before: Sim, private readonly after: { pieces: readonly (() => void)[]; get(): Sim }, private readonly middle: Point, /** How far around it lies all that the picture is about. */ private readonly round: number, private readonly near: number, private readonly turn: number, private readonly blocks: Material, decor: number) {
     this.root.position.set(-middle.x, 0, -middle.y);
     this.props = new PropsView(blocks);
     this.props.density = decor;
@@ -165,6 +198,7 @@ export class Plot {
     const all = new Map<BufferGeometry, Item[]>();
     const put = (g: BufferGeometry, item: Item) => void (all.get(g) ?? all.set(g, []).get(g)!).push(item);
     const near = (x: number, y: number) => Math.hypot(x - middle.x, y - middle.y) < reach;
+    const inside = (x: number, y: number) => Math.hypot(x - middle.x, y - middle.y) < this.round;
     const later = new Map(after.state.structures.map((s) => [s.id, s]));
     const freed = new Map<number, number>();
     const flames: Matrix4[] = [];
@@ -172,6 +206,11 @@ export class Plot {
     for (const { s, at, falls } of fatesOf(before, after, area)) {
       const { x, y } = middleOf(s);
       if (!near(x, y)) continue;
+      for (const t of inside(x, y) ? tilesOf(before, area, s) : []) {
+        const [tx, tz] = [(t % area.w) + 0.5, Math.floor(t / area.w) + 0.5];
+        const floor = heightAt(area, s.x, s.y) / 2;
+        this.wanted.push(...lowOn(tx, floor, tz), new Vector3(tx, floor + HIGH, tz));
+      }
       const now = dressOf(before, s);
       const matrix = standing(area, s, now.lean);
       if (now.burns) flames.push(new Matrix4().makeScale(1.05, 1.05, 1.05).setPosition(x, heightAt(area, s.x, s.y) / 2 + (s.kind === 'standingTorch' ? 1.6 : 0.2), y));
@@ -233,6 +272,7 @@ export class Plot {
     // On another map than the one that the next one comes to nothing can be said about it.
     for (const p of after.area === area ? new Remains().parts(after, near) : []) {
       const matrix = new Matrix4().makeRotationY((-p.quarters * Math.PI) / 2).setPosition(p.x, p.y, p.z);
+      if (!green.has(p.geometry) && inside(p.x, p.z)) this.wanted.push(...lowOn(p.x, p.y, p.z));
       if (was.has(nameOf(p))) {
         put(p.geometry, still(matrix));
         continue;
@@ -281,10 +321,15 @@ export class Plot {
     return mesh;
   }
 
-  /** What grows there, all of it at once: the camera hardly moves. */
+  /**
+   * What grows there, all of it at once: the camera hardly moves. Trees between the camera and the camp are left out. In play they open in front of the player, but a hole as large as a camp
+   * would cut its own walls open too, and in a wood nothing would be seen of a grave or a single fire.
+   */
   private plant(): void {
     const { area, before, half, middle, reach, turn } = this;
     this.props.refill(before, area, middle.x, middle.y, reach);
+    const ways = this.wanted.map(({ x, y, z }) => wayToCamera(x, y, z, turn));
+    this.props.leaveOut((tree) => ways.some((o) => o.crosses(tree)));
     this.props.cull({ x: middle.x, y: this.floor(0, 0), z: middle.y, yaw: turn, halfW: half.w + 3, halfH: half.h + 3, leanX: 0, leanZ: 0 });
   }
 

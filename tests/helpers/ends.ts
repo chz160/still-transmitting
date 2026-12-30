@@ -52,6 +52,15 @@ const hundred = (sim: Sim, x: number, y: number) => {
   for (let i = -7; i < 7; i++) for (const [dx, dy] of [[i, -7], [i + 1, 7], [-7, i + 1], [7, i]] as const) plant(sim, dx === 0 && dy === 7 ? 'gate' : 'wall', x + dx, y + dy);
 };
 
+/** Somebody who has fallen at a place where trees or a slope stand between them and the camera. */
+const hidden = (at: number, x: number, y: number, more: (sim: Sim) => void = () => {}): Sim => {
+  const sim = day(at);
+  more(sim);
+  standAt(sim, x, y, 0.8);
+  sim.base.refresh();
+  return sim;
+};
+
 export const ENDS = {
   'in a camp': () => camped(200, 'fen'),
   'in a camp of a hundred pieces in the wood': () => camped(130, 'pinewood', hundred),
@@ -63,6 +72,14 @@ export const ENDS = {
     sim.base.refresh();
     return sim;
   },
+  'beside one campfire in the thick of the wood': () => hidden(130, 95.5, 73.5, (sim) => plant(sim, 'campfire', 95, 71, { burns: sim.state.tick + 9000 })),
+  'in a shelter among trees': () => hidden(130, 100.5, 74.8, (sim) => {
+    clear(sim, 100, 73, 2.2);
+    plant(sim, 'shelter', 99, 72);
+    plant(sim, 'campfire', 101, 74, { burns: sim.state.tick + 9000 });
+  }),
+  'with nothing built, in the thick of the wood': () => hidden(130, 97.5, 71.5, (sim) => sim.state.player.pack.push({ item: 'wood', n: 3 })),
+  'with nothing built, behind a cliff': () => hidden(130, 97.5, 31.5),
   'with nothing built, at night in the rain': () => {
     const sim = day(TIME.nightStarts + 30);
     const { x, y } = SITE('coast');

@@ -295,11 +295,12 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    | 1 Fallen | 2.9 | The same place at the same hour and in the same weather. The survivor lies there, and nobody else is about any more | The camera draws back from them. Then it is dark | What is around them: the breeze, rain, the sea, or the cave and its drops |
    | 2 Days | 5.6 | Their camp from farther off, all of it, with the fire still burning at dusk | Two nights and a shower go over it. The fire goes out. One piece after the other leans and comes down in dust, or bends and is overgrown from the ground up, and small plants come up, until it is the ruin of rule 5 on a bright day. What they carried and their journal lie where the next one will find them | Breeze, the sea where there is one, the rain; wood that creaks and gives way, a few times |
 
+   - **Nothing stands in front of it.** Trees between the camera and the camp, or what the dead have left, are not in the second shot. If a slope or a landmark hides it, the camera looks from another side than in play.
    - **Without anything built** the days go over the place where they lie. A single campfire is a camp.
    - **Under the ground** no day comes. Whoever has a camp above is seen to lie there, and then the camp. Whoever has none has only the first shot, 4.6 s long, in which the light goes slowly.
    - Together 9.9 s with the fall, or 6 s. No words, no blood, nobody who comes to the ruin, and nothing that says where the next one lands.
    - "Skip" is there from the end of the fall on and leads to the card, which always comes. The game was saved when they fell, so closing it at any moment leads to the card as well. The rules of section 1 hold: the game stands still, a call stops it, it works without sound.
-     With less flashing the hour and the sky stay as they are and only the camp changes.
+     With less flashing the hour, the clouds and the brightness stay as they are. The camp still changes, and the shower still falls.
 
 3. **New survivor** with a generated name and look wakes up on the shore ("The opening" in section 1) at a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).

@@ -12,7 +12,7 @@ import { skyOver } from '../../sim/systems/weather.ts';
 import type { AreaId } from '../../sim/types.ts';
 import { heightAt, regionAt } from '../../sim/world/area.ts';
 import { toPlace } from '../../sim/world/island.ts';
-import { fatesOf, Plot } from './plot.ts';
+import { fatesOf, Plot, viewOf } from './plot.ts';
 
 /**
  * The world as it will be once somebody else has come ashore, worked out on a copy: the game itself makes the ruin, by the same rules and with the same dice as it will when the button is pressed.
@@ -54,7 +54,7 @@ export interface Ending {
 }
 
 /** The scene of the end of this survivor. Changes nothing in the game. */
-export function endOf(sim: Sim, { turn, blocks, decor }: { turn: number; blocks: Material; decor: number }): Ending {
+export function endOf(sim: Sim, { turn: own, blocks, decor }: { turn: number; blocks: Material; decor: number }): Ending {
   const { area, state } = sim;
   const { player: p } = state;
   const under = area.cave !== undefined;
@@ -69,7 +69,9 @@ export function endOf(sim: Sim, { turn, blocks, decor }: { turn: number; blocks:
   const before = lookout(sim, home?.area ?? p.area);
   const land = before.area;
   const after = new Aftermath(sim);
-  const near = Math.max(END.near.least, Math.min(END.near.most, END.fits / ((home?.r ?? 1.5) + END.around)));
+  const round = (home?.r ?? 1.5) + END.around;
+  const near = Math.max(END.near.least, Math.min(END.near.most, END.fits / round));
+  const turn = viewOf(before, land, middle, round, own);
   const from = (o: { x: number; y: number }) => [o.x - middle.x, o.y - middle.y] as const;
   const scene = (): Scene => {
     const fires = before.state.structures.filter((s) => s.area === land.id && s.kind === 'campfire' && burning(before, s)).map((s) => from(middleOf(s))).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
@@ -80,11 +82,11 @@ export function endOf(sim: Sim, { turn, blocks, decor }: { turn: number; blocks:
       plot: {
         set, near, turn, floor: heightAt(land, Math.floor(middle.x), Math.floor(middle.y)) / 2, fire: fires[0] ?? null, mast: mast ? from(mast) : null,
         // Another camp of theirs goes as well, but not in this picture.
-        falls: falls.filter(({ spot }) => Math.hypot(...spot) < (home?.r ?? 0) + END.around).sort((a, b) => a.at - b.at),
+        falls: falls.filter(({ spot }) => Math.hypot(...spot) < round).sort((a, b) => a.at - b.at),
       },
     });
   };
-  return { set, plot: new Plot(before, after, middle, near, turn, blocks, decor), scene };
+  return { set, plot: new Plot(before, after, middle, round, near, turn, blocks, decor), scene };
 }
 /** Farther off nothing of it is in the picture, in metres. */
 const MAST_SEEN = 30;
