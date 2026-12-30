@@ -39,6 +39,7 @@ function kindOf(e: SimEvent): keyof typeof NOISE | null {
     case 'nodeGone':
       return FALLS[NODES[e.kind].harvest] ?? null;
     case 'packBack':
+    case 'relocated':
       return 'rummage';
     case 'keptHit':
       return e.trap ? 'trap' : 'fight';
