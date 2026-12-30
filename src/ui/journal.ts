@@ -24,6 +24,9 @@ export class JournalTab implements Tab {
   /** Found since the journal was last looked at. They stay marked for as long as the menu is open. */
   private fresh = new Set<ClueId>();
 
+  /** How far down the list was when a note was opened from it. A list that leaves the page forgets that. */
+  private at = 0;
+
   constructor(private shell: Shell) {}
 
   caption(): string {
@@ -72,7 +75,6 @@ export class JournalTab implements Tab {
 
   update(): void {
     const html = this.sections().filter((s) => s.rows.length).map((s) => `<h3>${s.title}</h3>${s.rows.join('')}`).join('');
-    // Not while nothing changes: whoever comes back from a note is where they were.
     const { scroller } = this.roll;
     const at = scroller.scrollTop;
     scroller.innerHTML = html || `<p class="none">${icon('journal')}Notes that you find are kept here.</p>`;
@@ -82,6 +84,13 @@ export class JournalTab implements Tab {
   }
 
   press(b: HTMLElement): void {
-    if (b.dataset.clue) this.shell.read(b.dataset.clue as ClueId);
+    if (!b.dataset.clue) return;
+    this.at = this.roll.scroller.scrollTop;
+    this.shell.read(b.dataset.clue as ClueId);
+  }
+
+  back(): void {
+    this.roll.scroller.scrollTop = this.at;
+    this.roll.mark();
   }
 }

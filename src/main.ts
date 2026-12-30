@@ -25,7 +25,7 @@ import { TICK_RATE } from './data/tuning.ts';
 import type { Weather } from './data/weather.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
-import { canTurnScreen, enterFullscreen, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
+import { canTurnScreen, enterFullscreen, hearsBack, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { settings } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
@@ -266,7 +266,11 @@ class Game {
       this.engine.rotate(by);
       this.hud.marks.turn(by);
     };
-    this.controls.onPause = () => (this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'paused' ? this.resume() : this.pause());
+    this.controls.onPause = () => {
+      // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
+      if (this.pages.name === 'clue') return hearsBack() ? undefined : this.shutNote();
+      return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'paused' ? this.resume() : this.pause();
+    };
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
     this.hud.onBarred = () => this.sound.play('tap', { as: ['ui/no'] });
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
@@ -1190,7 +1194,7 @@ class Game {
         // Not through `playAt` either: it comes from far off, and is as loud wherever it leads.
         case 'signal': {
           const b = this.engine.bearing(e.x, e.y);
-          this.hud.cue(b.right, b.up, 'beacon', SIGNAL.shown);
+          this.hud.cue(b.right, b.up, 'beacon', e.first ? SIGNAL.explained : undefined);
           this.sound.play('signal', { gain: SIGNAL.gain[signalHour(this.sim)], pan: (b.right / (b.dist || 1)) * SIGNAL.aside });
           break;
         }

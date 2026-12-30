@@ -207,6 +207,7 @@ There is one for every captive who gets out. Others have one again only when the
 - All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
 - **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
 - **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
+- **The signal of the beacon** (section 12) is the only sound with a mark that is no warning, and it neither looks nor sounds like one.
 - **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
 - **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
 
@@ -495,6 +496,8 @@ What nobody on the island knows for certain, and no note says: whether the Choir
 
 What the notes are for, in the order in which the caves open: the Tidewell says that the beacon has lured others before, that the Kept are people from the boats, and that those in the caves hear and do not see. The Rootcellar says what the root is and
 what it does to whoever sleeps near it. The Sump says what the beacon is for, and what the modulator is and where. The Choir says what is lost with either end of the story, and that Vale is still somebody who answers. Each stands by itself, so any can be missed.
+**Reading.** The button in front of one says "Read". The note opens on a page of its own, on paper or on stone, and the world stands still. It is in the journal from that moment on, also if the game is closed on the page. The journal, a page of the bag, lists what was found by cave and says how many there are, but not where. What was found since it was last opened is marked as new, and a dot on its button says so from the other pages. It belongs to the world, so the next survivor has all of it.
+
 Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is.
 
 Not to be said by anything before the end: that Vale would die with the root (#34), and that the engineer is still a danger (#33). A note may let somebody guess it.
@@ -509,8 +512,9 @@ Not to be said by anything before the end: that Vale would die with the root (#3
   box, the floor or the bag of somebody who died. If that is in a cave, it leads to the mouth, and inside to the thing itself. In a cave that has nothing more to give, it leads to the way out; in the Choir, to the end of it.
 - **It is heard** first 30 s after the first survivor comes ashore, with a few words that explain it, and then every 100 s by day, every 180 s at night and in caves. At night it is softer.
 - **It keeps quiet** while one of the Kept is near, from dusk to dawn of a raid, and within 14 m of where it leads. It comes when that is over. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
-- **It is seen** as a mark of its own at the edge of the picture, three arcs in the pale green of an instrument, for 3 s.
-- **It sounds** like nothing that warns: one clean, even note that is a little lower after a gap, without any sweep, beating or static.
+- **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
+- **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of the Kept and the figures of the stages.
+- **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way.
 
 ## 13. Pacing target
 

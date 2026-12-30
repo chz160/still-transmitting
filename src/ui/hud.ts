@@ -3,7 +3,7 @@ import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
-import { SIGNAL_WORDS } from '../data/signal.ts';
+import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
@@ -401,7 +401,7 @@ export class Hud {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
       if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
-      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS);
+      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, SIGNAL.explained);
       if (e.type === 'masked') this.toast('Filter mask on');
       if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
@@ -438,9 +438,11 @@ export class Hud {
     if (cause in BARRIERS) this.onBarred();
   }
 
-  toast(text: string): void {
+  /** `ms` for one that takes longer to read than most. */
+  toast(text: string, ms = 0): void {
     const el = document.createElement('div');
     el.className = 'toast';
+    if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
     this.toasts.append(el);
     this.trim();

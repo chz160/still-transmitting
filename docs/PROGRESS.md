@@ -56,11 +56,14 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   The camp of the dead stands as it was. Ruins, the journal and the mark of the bag on the map are #30, for which each of the last twelve has a record.
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
-  without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
+  without needing a hand, and three notes. Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
   Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw another cave.
 - The other three caves (#25). The Rootcellar in the Pinewood, behind growth that the machete cuts, has the steel pick and roots that crack underfoot. The Sump in the Fen, behind rubble that the steel pick breaks, has the filter mask, the modulator and a basin of ice-cold water with a
-  dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four clues in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
-  capture can shut anybody out of the end. The modulator has no use yet (#33, #34), and the last room of the Choir holds the heart of the root and a clue: Vale, the Warden and the way out come with #33 and #34, and nothing in the game speaks of them.
+  dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four notes in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
+  capture can shut anybody out of the end. The modulator has no use yet (#33, #34), and the last room of the Choir holds the heart of the root and a note: Vale, the Warden and the way out come with #33 and #34.
+- The story (#32). A new game says in 47 words what happened and whom to find; one tap skips it. Fifteen notes by ten people lie in the caves, each on something that fits it, and open on a page that stops the world. The journal in the bag keeps them for every survivor, marks what is new, and says in one sentence what to do now.
+  The beacon can be heard now and then: a clean note, with a mark at the edge that no warning has, from the direction of the next cave that can be opened, or of the gear that is needed for it, wherever that lies. It is explained the first time and keeps quiet around the Kept and on the night of a raid.
+  The course of events behind the notes is in section 12 of `docs/GAME_DESIGN.md`. Vale's words (#33) and the end (#34) have to fit it.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -159,7 +162,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
 3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
-4. **Milestone 5:** final death and new survivors are there (#29). Ruins, remains and journals (#30) and the clues and the journal page (#32, milestone 6) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+4. **Milestone 5:** final death and new survivors are there (#29). The notes, the journal page and the signal are there too (#32, milestone 6). Ruins, remains and journals (#30) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -179,9 +182,14 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- After the first words: did you know what you are here for? Did you read them, or tap them away?
+- The signal: when did you first hear it, and what did you take it for? Did you ever follow it, and did it lead you where you expected? Was it ever in the way, too rare, or too loud, above all at night? Did you ever take it for a warning, or a warning for it?
+- Did you find the Tidewell by it, and did you know afterwards where to go next?
+- The notes: did you read all that you found? Was one too long, too dark, or hard to understand? What do you think happened to the expedition, and what are the Kept to you now? Did half a chart still look like a part of a map?
+- The journal: did you look into it, and what for? Was the sentence about what to do now ever wrong, or did it say too much?
 - The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?
 - The next one: did you see that this is somebody else, and did you read the name? Is the figure as easy to find as the first one, on every ground? Is there a look that you did not like or that seemed wrong to you?
-- Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30).
+- Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30), but the signal leads there if there is gear in it that you need.
 - The first minutes of the second survivor: is a torch, two rations and a bandage enough, above all if it is night? Did you go back to the old camp, and how did it feel to find it as it was?
 - Did anybody land on Cinder Ridge at dusk? At night the ridge takes all the warmth of somebody who stands still in about a minute, and they die about a minute later. That was the rule there before, but nobody had to begin there. Did you see it coming, and get away or get a fire going in time?
 - The Kept lose interest down to the stage of watchers when somebody dies. Too kind, or right?

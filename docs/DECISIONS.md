@@ -605,3 +605,16 @@ Small choices made without asking. Newest last.
 - **A tin that rattles when somebody dies goes on.** It lies on another shore than the next one, and those who were after the dead are gone, so it does nothing but run down and leave its scrap.
 - **"You have what Maren left", not "You have your pack again".** Whoever takes the bag of somebody who died never had it. The button says "Take the bag" then, and on the way out of a cave the game says whose bag is still in there. Only their own is "your pack".
 - **"Fall again, and you will not wake"** in the cell, in place of "and it is over": for the game it is not.
+
+### Clues, the first words and the signal (#32)
+- **The beacon sends a note and no words:** the part that put Vale's voice on it has burnt out. That one fault explains why ships keep coming, why it must not simply be switched off, and what the modulator is for (#34).
+- **The first words come after "Play" and not before the title,** on a page that one tap ends. The game begins only then, so closing it there brings them again. They come for the first survivor of a game and after "Start over".
+- **A note stops the world at once,** also in a fight. Nobody can read and dodge, and a page that waits for a quiet moment would come up when nobody asked for it.
+- **New means since the journal was last opened,** not since a note was read there: everybody has just read it when they found it. Notes that were found before this version count as new, because they had no words then.
+- **The signal leads to the gear and not only to the cave.** Who has opened a cave but not found what is in it is led back in, and the next survivor to the bag of the last one. That bag had no mark anywhere, and there is nothing else that says where the mask has gone.
+- **It never leads to a clue.** None is needed to finish, and a pointer to each would make a chore of them.
+- **Every 100 s by day, 180 s at night and in caves.** That is two or three times in a day of light: enough to turn round by, and too rare to follow step by step. Whoever wants it now reads the goal.
+- **It is silent for all of a raid night and while one of the Kept is within hearing on the island,** because the only player so far took the warning of a raid for a clue. In caves, where keepers are always near, only one that comes for the player silences it.
+- **The goal says "a place that you have not seen yet"** for a cave that was never seen. The name would be the first that a player hears of it.
+- **The machete is no secret of the Tidewell:** the goal speaks of "something that you will need" until somebody has had it in their hands.
+- **Notes are in the typeface of a book,** everything else in the game's own. It is the one of the phone, so nothing has to be loaded.

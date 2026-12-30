@@ -66,6 +66,8 @@ export interface Tab {
   release(): void;
   /** The page has been opened, whichever tab comes into view. Not called when the player turns from one tab to another. */
   begin(): void;
+  /** It comes into view again after a page that lay over it, for one that opens such pages. */
+  back?(): void;
   /** Whether there is something in it that the player has not seen. Its button has a dot then. */
   hasNews?(): boolean;
 }
@@ -150,6 +152,7 @@ export class Menu implements Shell {
   /** It comes into view again after something that lay over it. */
   back(): void {
     this.tab.update();
+    this.tab.back?.();
   }
 
   release(): void {

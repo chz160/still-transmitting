@@ -19,8 +19,8 @@ export const SIGNAL = {
   near: { land: 14, cave: 5 },
   /** How far to one side it is heard, from 0 to 1. With a phone on its side the other ear must not go without. */
   aside: 0.6,
-  /** Milliseconds that its mark stays: longer than the others, because nobody has to hurry. */
-  shown: 3000,
+  /** Milliseconds that the first one stays, mark and words: there are two lines to read, and then to look which way that is. After that it is as `MARKS` says. */
+  explained: 5000,
 } as const;
 
 /** What is said at the first of them in a game. */

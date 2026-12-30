@@ -69,6 +69,9 @@ export function onBack(back: () => boolean): () => void {
   };
 }
 
+/** Whether this browser tells `onBack` about the gesture. */
+export const hearsBack = (): boolean => 'CloseWatcher' in globalThis;
+
 export const isPortrait = (): boolean => window.innerHeight > window.innerWidth;
 
 /** Whether there is anything to switch off. An iPhone has no such call. */
