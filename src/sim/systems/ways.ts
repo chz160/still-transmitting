@@ -4,7 +4,7 @@ import { QUIET_AGAIN, QUIET_OUT } from '../../data/regions.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { AreaId } from '../types.ts';
+import type { AreaId, LostPack } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { prepareAnimals } from './animals.ts';
 import { layOut, openRooms, postGuards } from './caves.ts';
@@ -35,8 +35,17 @@ export function putDown(sim: Sim, area: AreaId, at: { x: number; y: number }, fa
   layOut(sim);
 }
 
-/** Whether something in there still belongs to the player, so that they may go back for it whatever else keeps the cave shut. */
-export const leftInside = (sim: Sim, id: PlaceId): boolean => sim.state.packs.some((k) => k.area === id);
+/** Nothing for the player's own bag. Else the last of those who are remembered to have left something in it, or null. The game must not call a thing theirs that they have never had. */
+export function notTheirs(sim: Sim, lost: LostPack): { of?: string | null } {
+  if (sim.state.player.lost?.pack === lost.id) return {};
+  return { of: sim.state.fallen.findLast((o) => o.bags.some((b) => b.pack === lost.id))?.name ?? null };
+}
+
+/** A bag that still lies in there, their own before any other. They may go in for it whatever else keeps the cave shut. */
+export function leftInside(sim: Sim, id: PlaceId): LostPack | undefined {
+  const { packs, player } = sim.state;
+  return packs.find((k) => k.area === id && k.id === player.lost?.pack) ?? packs.findLast((k) => k.area === id);
+}
 
 /** What keeps the player out of a cave now. Growth and rubble are gone for good once they are cleared, spores never. */
 export function shutBy(sim: Sim, id: PlaceId): Barrier | null {
@@ -57,7 +66,8 @@ export function goThrough(sim: Sim, id: PlaceId): void {
     // Nobody who had come as far as the way out is waiting there.
     postGuards(sim, id as AreaId);
   }
-  sim.emit({ type: 'entered', area: sim.state.player.area, ...(!sim.area.cave && leftInside(sim, id) && { left: true }) });
+  const bag = sim.area.cave ? undefined : leftInside(sim, id);
+  sim.emit({ type: 'entered', area: sim.state.player.area, ...(bag && { left: true, ...notTheirs(sim, bag) }) });
 }
 
 /**

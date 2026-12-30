@@ -14,12 +14,12 @@
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
-| Memory for sounds | 16 MB, now 11.4 | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
+| Memory for sounds | 16 MB, now 13.3 | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
 | Sounds at once | 14 effects, 12 notes, 3 or 4 nodes each | `tests/unit/sound.test.ts`, a minute with three sounds a frame, after which no node may be left |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
 
 **Heaviest scene.** The test looks from every second tile of the map in all four directions at the highest quality, keeps the view with the
-most triangles, and adds a base of sixty pieces, a raid of seven, all animals of the region (or 14, where it has none), a fight, three falling trees, loot, arrows and a full set of particles. New content that can be on
+most triangles, and adds a base of sixty pieces, a raid of seven, all animals of the region (or 14, where it has none), a fight, three falling trees, loot, arrows, decoys, the bags of twelve dead and a full set of particles. New content that can be on
 screen in numbers (structures, creatures) must be added to that scene.
 
 **The island** is looked over in the same way, region by region, from every fifth tile, also in `tests/e2e/budgets.spec.ts`. Measured with a base of sixty pieces,
@@ -27,13 +27,15 @@ more footprints, flags and lids than there usually are, a raid, the animals and 
 
 | Region | Triangles | Draw calls |
 |---|---|---|
-| Wreck Coast | 155,000 | 169 |
-| Pinewood | 187,000 | 154 |
-| Drowned Fen | 140,000 | 159 |
-| Pale Orchard | 163,000 | 162 |
-| Cinder Ridge | 147,000 | 158 |
+| Wreck Coast | 165,000 | 174 |
+| Pinewood | 197,000 | 159 |
+| Drowned Fen | 150,000 | 164 |
+| Pale Orchard | 172,000 | 167 |
+| Cinder Ridge | 157,000 | 163 |
 
-The heaviest scene on the test map has 188,000 triangles and 173 draw calls, which leaves 7. Crabs and hares cast no shadow, because each shadow is one more draw call.
+The heaviest scene on the test map has 198,000 triangles and 178 draw calls, which leaves 2. **Whatever comes next that can stand at a camp in numbers (the ruins and remains of #30) has to share a draw call with something, and to save its triangles elsewhere.**
+That scene has the survivor who costs the most with all gear on, five decoys that rattle and the bags of the twelve who are remembered, all at one camp. Bags are one draw call and one shadow, however many lie there: as single things they would take 24.
+Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
@@ -106,7 +108,7 @@ Real frame rates come from the playtest phone with the on-screen readout in prev
 
 Measured for #87 on 29 December, with the four caves in both versions, in Chromium on the test machine. **All of this is emulated**: processor slowed down four times, nothing really drawn, a new player on the island, 12 runs of each kind, the two
 versions in turns. Browser tests and builds of other work ran on the same four cores the whole time (load 17 to 31), so the times are long. They compare two versions and say nothing about a phone.
-They were taken at commit e8c0a69 of the caves and the state of #87 on top of that, and not again after the last joins with the caves, the gear (#28) and `main`, nor after the cure for scripts of others in the page.
+They were taken at commit e8c0a69 of the caves and the state of #87 on top of that, and not again after the last joins with the caves, the gear (#28), the new survivors (#29) and `main`, nor after the cure for scripts of others in the page.
 
 | From opening the page, shortest / middle / longest | Before | After |
 |---|---|---|
@@ -121,7 +123,7 @@ They were taken at commit e8c0a69 of the caves and the state of #87 on top of th
 - **For whoever taps Play at once the first picture comes later than before**, by more than two seconds in these runs. All programs are built first, behind "Starting…", and before they came in the middle of play. The world begins to move no later,
   because it used to stand still after the tap while the picture was drawn for the first time.
 - What does not depend on the machine: there are 39 programs (37 before the decoys), 18 for each setting of shadows and 3 for the shadow map. The first picture waits for 9 of them.
-- The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 256 models of `ModelQueue` take 6.1 MB, those of the Kept 0.5 MB of it. Before, those of the Kept, of damaged pieces,
+- The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 255 models of `ModelQueue` take 6.1 MB, those of the Kept 0.5 MB of it. Before, those of the Kept, of damaged pieces,
   of the open gate and of the caves were made when they were first seen.
 
 ## Automatic quality

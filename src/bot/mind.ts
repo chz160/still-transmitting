@@ -120,6 +120,16 @@ export class Mind {
     this.memory.lookForBoars(this.view);
   }
 
+  /** Somebody else has come ashore. Whoever holds the phone still knows the island, but nothing that they were about to do is of any use on this side of it, and their camp is far away. */
+  forget(): void {
+    this.errand = this.camp = this.outing = this.walk = this.seek = this.side = this.fetching = this.well = this.lacks = null;
+    this.pause = this.nowhere = this.siteAgain = this.tending = 0;
+    this.homeBound = -1;
+    this.warming = false;
+    this.filling.clear();
+    this.needed.clear();
+  }
+
   say(line: string): void {
     if (line === this.said || !this.options.log) return;
     this.said = line;

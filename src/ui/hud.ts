@@ -42,6 +42,9 @@ const LABELS: Record<Target['verb'], string> = {
   build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Look', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
+/** The first name, by which one speaks of somebody. */
+const firstOf = (name: string) => name.split(' ')[0]!;
+
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
@@ -169,18 +172,18 @@ export class Hud {
     const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
-    const label = !target ? 'Nothing nearby' : (verb === 'enter' && sim.area.cave ? 'Go out' : LABELS[target.verb]) + (dim && `: ${dim}`);
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
-    // The way in and the way out have the same picture, and one may follow right after the other.
-    if (verb + weapon + label + left !== this.face) {
-      this.face = verb + weapon + label + left;
+    // What somebody else has left there is not the player's.
+    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' && target.lost.id !== p.lost?.pack ? 'Take the bag' : LABELS[target.verb];
+    if (label + weapon + dim + left !== this.face) {
+      this.face = label + weapon + dim + left;
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
       this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((weapon || verb) as IconName);
       if (left) this.main.insertAdjacentHTML('beforeend', `<b>${left}</b>`);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}${left && `, ${left} ${left === '1' ? 'arrow' : 'arrows'} left`}`);
-      this.main.setAttribute('aria-label', label);
+      this.main.setAttribute('aria-label', label + (dim && `: ${dim}`));
     }
     [p.hp / PLAYER.maxHealth, p.stamina / PLAYER.maxStamina].forEach((v, i) => {
       if (Math.abs(v - this.shown[i]!) < 0.004 && v > 0) return;
@@ -196,7 +199,8 @@ export class Hud {
     this.showOpenings(sim, target);
     // A quick pulse on a hit, or a mark on the bar instead, and a steady edge when close to defeat.
     const draining = NEED_IDS.some((n) => needLevel(p, n) === 2);
-    const edge = p.hp < 30 ? 0.5 : draining ? 0.35 : 0;
+    // It goes while the picture gets dark at the end, and not from one moment to the next with the page that follows.
+    const edge = p.defeated ? 0 : p.hp < 30 ? 0.5 : draining ? 0.35 : 0;
     if (flashes.steady) this.hurtLevel += Math.max(-dt * SLOWLY, Math.min(dt * SLOWLY, edge - this.hurtLevel));
     else this.hurtLevel = Math.max(edge, this.hurtLevel - dt * 1.8);
     this.hurt.style.opacity = this.hurtLevel.toFixed(2);
@@ -390,8 +394,8 @@ export class Hud {
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
-      if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : 'You have your pack again');
-      if (e.type === 'entered' && e.left) this.toast('Your pack is still in there');
+      if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
+      if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
       if (e.type === 'looked') this.toast(CLUES[e.clue].about);
       if (e.type === 'masked') this.toast('Filter mask on');
       if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
@@ -429,10 +433,12 @@ export class Hud {
     if (cause in BARRIERS) this.onBarred();
   }
 
-  toast(text: string): void {
+  /** With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. */
+  toast(text: string, radio = false): void {
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = radio ? 'toast radio' : 'toast';
     el.textContent = text;
+    if (radio) el.insertAdjacentHTML('afterbegin', icon('radio'));
     this.toasts.append(el);
     this.trim();
     this.marks.stale = true;
@@ -440,14 +446,17 @@ export class Hud {
     el.addEventListener('animationend', () => el.remove());
   }
 
-  /** Lets the oldest messages go if there is no room for all. */
+  /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, but the newest always stays. */
   private trim(): void {
     const { children } = this.toasts;
     if (!children.length) return;
     // On the lowest phones the quick button is right below them.
     const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
     const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) children[0]!.remove();
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
+      const old = [...children].slice(0, -1);
+      (old.find((e) => !e.classList.contains('radio')) ?? old[0]!).remove();
+    }
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */

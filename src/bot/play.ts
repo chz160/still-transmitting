@@ -32,8 +32,10 @@ export interface PlayOptions {
 export interface Result {
   seed: number;
   style: StyleId;
-  /** Never went down. The first defeat is not the end of a game, but whoever keeps out of trouble has none. */
+  /** The first survivor never went down. That is not the end of a game, but whoever keeps out of trouble has nothing of the kind. */
   survived: boolean;
+  /** How many survivors it took. One if nobody died. Those that come after the first go on until the days are over. */
+  survivors: number;
   /** Times that it was taken alive, and that it got out with its pack. */
   captured: number;
   escaped: number;
@@ -42,7 +44,7 @@ export interface Result {
   clues: number;
   /** Key gear that it has in the end, with it or in a box. */
   gear: ItemId[];
-  /** Days lived, with a decimal. */
+  /** Days that the first one lived, with a decimal, and what brought them down in the end. */
   days: number;
   cause: Cause | null;
   /** Health lost to blows, and to everything else. */
@@ -119,7 +121,7 @@ class Stood extends Wrong {}
 
 /** Books with nothing in them yet. */
 export const blank = (seed: number, style: StyleId): Result => ({
-  seed, style, survived: false, captured: 0, escaped: 0, visits: 0, clues: 0, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
 
@@ -136,6 +138,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   const first = dayNumber(sim);
   let twin: Twin | null = null;
   let loaded = false;
+  let ended: { days: number; cause: Cause | null } | null = null;
   let war = -Infinity;
   let still = { x: 0, y: 0, since: 0 };
   const rut = new Rut();
@@ -167,6 +170,9 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
           out.captured++;
           out.cause = e.cause;
           log?.(`taken alive (${e.cause})`);
+        } else if (e.type === 'landed') {
+          still = { x: p.x, y: p.y, since: tick };
+          log?.(`${p.name} comes ashore at ${e.x.toFixed(0)}, ${e.y.toFixed(0)}`);
         } else if (e.type === 'entered') {
           if (!sim.area.cave) {
             if (!was.held) out.visits++;
@@ -210,7 +216,10 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         const lost = rut.step(sim, bot.mind.memory.seen, bot.doing.rest);
         if (lost > RUT.limit) throw new Stood(`stuck, with nothing new for ${RUT.limit} s, ${where(bot, sim)}`);
       }
-      if (isFinal(sim)) break;
+      if (isFinal(sim)) {
+        ended ??= { days: sim.seconds / TIME.day, cause: p.cause };
+        log?.(`${p.name} has died (${p.cause}), number ${p.nth}`);
+      }
     }
   } catch (e) {
     out.broken = `${e instanceof Error ? e.message : String(e)} (tick ${sim.state.tick})`;
@@ -220,9 +229,10 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   const { player: p } = sim.state;
   out.clues = sim.state.known.clues.length;
   out.gear = gearOf(sim.state);
-  out.days = sim.seconds / TIME.day;
-  out.cause = p.cause ?? out.cause;
-  out.survived = !p.defeated && !p.captured && !out.broken;
+  out.survivors = p.nth;
+  out.days = ended?.days ?? sim.seconds / TIME.day;
+  out.cause = ended?.cause ?? p.cause ?? out.cause;
+  out.survived = p.nth === 1 && !p.defeated && !p.captured && !out.broken;
   out.stuck = bot.mind.legs.stuck;
   out.snags = bot.mind.legs.snags;
   return out;

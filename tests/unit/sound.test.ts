@@ -6,7 +6,7 @@ import { lengthOf } from '../../src/audio/voice.ts';
 import { STAGES, type Stage } from '../../src/data/attention.ts';
 import { SOUND_CUES, type SoundName } from '../../src/data/cues.ts';
 import { FIGURE_SECONDS, type Figure } from '../../src/data/music.ts';
-import { BEDS, BED_NAMES, DUCK, ECHO, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
+import { BEDS, BED_NAMES, DUCK, ECHO, FEET_UNDER, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
 import { keepVolumes, readVolumes } from '../../src/platform/volumes.ts';
 import { FakeContext, fullBank } from '../helpers/fakeAudio.ts';
 
@@ -125,6 +125,42 @@ it('plays what is struck with what in the place of the plain sound', () => {
   mix.play('chop');
   mix.play('chop', { as: ['with/steel', 'on/rock'] });
   expect(asked).toEqual(['chop', 'with/steel', 'on/rock']);
+});
+
+it('lets the steps of the player go by the volume of the effects, and only under ground makes them quieter', () => {
+  const { ctx, mix } = mixer();
+  /** How loud it is played, and the volume that it goes through. */
+  const last = (play: () => void) => {
+    // What came before is over, so nothing has to give way.
+    ctx.pass(5);
+    play();
+    const out = [...ctx.sources].at(-1)!.to[0]!;
+    return { gain: out.gain.value, volume: out.to[0]!.to[0]! };
+  };
+  const step = () => last(() => mix.play('step', { as: ['step/cave'], own: true }));
+  const other = () => last(() => mix.play('mine', { as: ['with/stone'], own: true }));
+  expect(step().volume.gain.value).toBe(loudness(VOLUME.first.effects));
+  mix.setVolumes({ ...all, effects: 5 });
+  expect(step().volume).not.toBe(other().volume);
+  expect(step().volume.gain.value).toBe(loudness(5));
+  expect(other().volume.gain.value).toBe(loudness(5));
+  expect([step().gain, other().gain]).toEqual([1, 1]);
+  mix.setUnder(true);
+  expect([step().gain, other().gain]).toEqual([FEET_UNDER['step/cave'], 1]);
+  mix.setUnder(false);
+  expect(step().gain).toBe(1);
+});
+
+it('lets no walk push out a run that sounds in the same water under ground, though both are played quieter there', () => {
+  const { ctx, mix } = mixer();
+  const splash = (gain: number) => mix.play('splash', { as: ['step/water'], own: true, gain });
+  mix.setUnder(true);
+  for (let i = 0; i < VOICES.alike; i++) splash(1);
+  const before = ctx.begun;
+  splash(0.65);
+  expect(ctx.begun).toBe(before);
+  splash(1);
+  expect(ctx.begun).toBe(before + 1);
 });
 
 describe('sound on a phone', () => {
@@ -300,7 +336,7 @@ describe('volumes', () => {
 
 it('every sound is short enough to be a clip, and the trace on the screen stays as long as its figure', () => {
   for (const n of CLIP_NAMES) expect(secondsOf(n), n).toBeLessThan(6);
-  for (const f of Object.keys(FIGURE_SECONDS) as Figure[]) expect(FIGURE_SECONDS[f], f).toBeGreaterThanOrEqual(secondsOf(`figure/${f}`) - 0.05);
+  for (const f of Object.keys(FIGURE_SECONDS) as Figure[]) expect(Math.abs(FIGURE_SECONDS[f] - secondsOf(`figure/${f}`)), f).toBeLessThan(0.1);
   expect(lengthOf((v) => v.tone('sine', 1, 1, 0.5, 1, 0.2, 0.1, 0.2))).toBeCloseTo(1.03);
   for (const b of BED_NAMES) expect(BEDS[b].seen.length, b).toBeGreaterThan(5);
   expect(Object.keys(STAGES) satisfies string[] as Stage[]).toHaveLength(4);

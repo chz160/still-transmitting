@@ -786,6 +786,61 @@ test.describe('into a cave and out again', () => {
   });
 });
 
+test('with less flashing the way into a cave gets lighter from full dark, however long its picture took', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('still-transmitting/settings', JSON.stringify({ lessFlash: true })));
+  await openSlowly(page);
+  await button(page, 'Play').tap();
+  await untilPlay(page);
+  const dark = await page.evaluate(() => {
+    const g = window.__game as unknown as TestWindow['__game'] & { react(e: object[]): void };
+    const { spawn } = g.sim.areaOf('tidewell');
+    Object.assign(g.sim.state.player, { area: 'tidewell', x: spawn.x, y: spawn.y, prevX: spawn.x, prevY: spawn.y });
+    g.sim.base.refresh();
+    const events = [{ type: 'entered', area: 'tidewell' }];
+    g.engine.onEvents(events as never);
+    g.react(events);
+    const out: { stocked: boolean; dark: number }[] = [];
+    for (let i = 0; i < 400 && out.filter((f) => f.stocked).length < 30; i++) {
+      const { stocked } = g.engine;
+      window.__frames(1, 100);
+      out.push({ stocked, dark: Number(document.querySelector<HTMLElement>('.night')!.style.opacity) });
+    }
+    return out;
+  });
+  const [waits, seen] = [dark.filter((f) => !f.stocked), dark.filter((f) => f.stocked).map((f) => f.dark)];
+  expect(waits.length, 'frames in which the picture is made').toBeGreaterThan(5);
+  expect(new Set(waits.map((f) => f.dark))).toEqual(new Set([1]));
+  expect(seen[0]).toBeGreaterThan(0.9);
+  expect(most(seen.slice(1).map((d, i) => Math.abs(seen[i]! - d)))).toBeLessThan(0.1);
+  expect(seen.at(-1)).toBe(0);
+});
+
+test('somebody else goes ashore only once all is built, and nothing is made in the middle of their first picture', async ({ page }) => {
+  await openSlowly(page);
+  const name = await page.evaluate(() => {
+    const g = window.__game as unknown as { sim: Sim; offer(state: GameState): void };
+    const s = structuredClone(g.sim.state);
+    Object.assign(s.player, { hp: 0, defeated: true, captured: true, cause: 'thirst', pack: [{ item: 'wood', n: 3 }] });
+    g.offer(s);
+    return s.player.name;
+  });
+  const who = () => page.evaluate(() => {
+    const { nth, defeated } = window.__game.sim.state.player;
+    return { nth, defeated, mode: window.__game.mode };
+  });
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await button(page, 'Next survivor').tap();
+  await expect(button(page, 'Starting…')).toBeVisible();
+  expect(await who()).toEqual({ nth: 1, defeated: true, mode: 'defeat' });
+  await spread(page);
+  await page.evaluate(() => window.__frames(1));
+  expect(await who()).toEqual({ nth: 2, defeated: false, mode: 'playing' });
+  const [built, drawing] = await page.evaluate(() => [window.__links, window.__drawing] as const);
+  await page.evaluate(() => window.__frames(3));
+  expect(await page.evaluate(() => [window.__links, window.__drawing] as const)).toEqual([built, drawing]);
+  expect(drawing).toBe(0);
+});
+
 test('models that are missing when play begins are made one a frame', async ({ page }) => {
   await openSlowly(page);
   await page.evaluate(() => window.__game.play());

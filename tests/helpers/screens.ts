@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
+import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -25,7 +26,7 @@ type Game = TestWindow['__game'] & {
   showSilent(older?: object): void;
   showNewer(): void;
   onTrouble(t: string): void;
-  onNewVersion(next: string): void;
+  onNewVersion(next: string | null): void;
   openSettings(again: () => void): void;
   openPause(note?: string, day?: string): void;
   begun: boolean;
@@ -41,7 +42,7 @@ type Game = TestWindow['__game'] & {
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
   backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
-  banner: { onEvents(e: object[]): void; clear(): void };
+  banner: { onEvents(e: object[]): void; introduce(p: object): void; clear(): void };
   wire: { show(f: string): void };
   glow: { root: HTMLElement };
   gathering: { root: HTMLElement };
@@ -70,6 +71,8 @@ export interface Stage {
   mouth(of: PlaceId): void;
   /** Goes into the Tidewell or another cave by its mouth, and there to a letter in its plan (`data/caves.ts`). It is black but for the room that this is in. What closes the mouth is gone, and the mask is in the bag where it takes one. */
   cave(to?: string, of?: CaveId): void;
+  /** A bag that lies in the Tidewell: the player's own, or that of somebody of this name who came before. */
+  lost(x: number, y: number, of?: string): void;
   bag(tab: string, press?: string): void;
   tap(selector: string): void;
   /** Takes away what has been said so far. */
@@ -96,7 +99,9 @@ const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0,
 /** Where the letters in the plan of each cave are in the game, and one place of each sort of its rooms, lights and hazard. */
 const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Zlr^*@\d]/.test(c)))) as Record<string, [number, number]>;
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
-const consts = { EATING, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+/** As long as a name can be. */
+const LONGEST = { name: 'Anselm Marchetti' };
+const consts = { RADIO_SAID, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -134,7 +139,12 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
-  { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')) },
+  { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')), sees: '.wire .trace' },
+  { name: 'the radio of two sets, over the name of a place', open: (s) => (s.g.wire.show('answer'), Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.wire .trace' },
+  { name: 'the radio of a whole crowd, and words about a piece', open: (s) => (s.g.wire.show('crowd'), s.g.placing.start(s.g.sim, 'shelter')), sees: '.wire .trace' },
+  ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio: ${word}`, open: new Function('s', `s.g.wire.show('ticks'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
+  // Each of them, because the longest words are not always those that take the most lines.
+  ...(Object.keys(RADIO_SAID) as RadioWord[]).map((word) => ({ name: `what is said about the radio, with other messages: ${word}`, open: new Function('s', `s.needs(20), s.say('+12 Driftwood', 'Your bag is full'), s.g.hud.toast(c.RADIO_SAID.${word}, true)`) as Screen['open'], sees: '.toast.radio' })),
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
 
@@ -163,7 +173,8 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'in the Sump', open: (s) => s.cave('', 'sump'), sees: '.banner' },
   { name: 'in the Choir', open: (s) => s.cave('', 'choir'), sees: '.banner' },
   { name: 'the way out of a cave', open: (s) => (s.cave(), s.g.banner.clear()), sees: '.btn.main[data-verb=enter]' },
-  { name: 'out of a cave, where the pack still lies', open: (s) => (s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 1, y: 1, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), s.play(20, true), s.play(1)), sees: '.toast' },
+  { name: 'out of a cave, where the pack still lies', open: (s) => (s.cave(), s.lost(1, 1), s.play(20, true), s.play(1)), sees: '.toast' },
+  { name: 'out of a cave, where the bag of somebody else still lies', open: (s) => (s.cave(), s.lost(1, 1, c.LONGEST.name), s.play(20, true), s.play(1)), sees: '.toast' },
 
   { name: 'dry roots', open: (s) => (s.cave('r', 'rootcellar'), s.play(7)), sees: '.toast' },
   { name: 'dry roots crack, and one of the Hollow comes', open: (s) => (s.cave('r', 'rootcellar'), s.foe('strike', { type: 'hollow', area: 'rootcellar' }), s.on({ type: 'crack', x: s.g.sim.state.player.x, y: s.g.sim.state.player.y })), sees: '.btn.dodge.now' },
@@ -182,7 +193,9 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'something to look at in the Choir', open: (s) => s.cave('C', 'choir'), sees: '.btn.main[data-verb=look]' },
   { name: 'what is looked at in the Choir, in the longest words of all', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
-  { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: c.CAVE.P![0], y: c.CAVE.P![1], pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null })), sees: '.btn.main[data-verb=recover]' },
+  { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
+  { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
+  { name: 'what was in the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name), s.hush(), s.play(8, true), s.play(1)), sees: '.toast' },
   { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
   { name: 'the steel pick is found', open: (s) => (s.cave('', 'rootcellar'), s.hush(), s.cave('M', 'rootcellar'), s.play(3)), sees: '.toast' },
   { name: 'the filter mask is found, and the spores are not far', open: (s) => (s.cave('', 'sump'), s.hush(), s.cave('F', 'sump'), s.play(3), s.cave('S', 'sump'), s.play(2)), sees: '.toast' },
@@ -195,6 +208,7 @@ export const CAVE_SCREENS: Screen[] = [
 export const MENU_SCREENS: Screen[] = [
   { name: 'bag', open: (s) => s.bag('bag') },
   { name: 'bag, empty', open: (s) => (s.pack(), s.needs(12), s.bag('bag')) },
+  { name: 'bag, over a line about the radio that is still to be read', open: (s) => (s.g.hud.toast(c.RADIO_SAID.what, true), s.bag('bag')) },
   { name: 'bag, food', open: (s) => s.bag('bag', '[data-item=stew]') },
   { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
   { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },
@@ -232,15 +246,15 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
   { name: 'settings, on a phone that cannot vibrate', open: (s) => (Object.assign(navigator, { vibrate: undefined }), s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'pause', open: (s) => s.g.pause() },
-  { name: 'pause, not saved', open: (s) => ((s.g.saves.trouble = 'full'), s.g.pause()), sees: '.note' },
-  { name: 'pause, new version', open: (s) => (s.g.pause(), s.g.onNewVersion('new')), sees: '.news' },
-  { name: 'pause, new version, not saved', open: (s) => ((s.g.saves.trouble = 'full'), s.g.pause(), s.g.onNewVersion('new')), sees: '.update' },
+  { name: 'pause, not saved', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), (s.g.saves.trouble = 'full'), s.g.pause()), sees: '.note' },
+  { name: 'pause, new version', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause(), s.g.onNewVersion('new')), sees: '.news' },
+  { name: 'pause, new version, not saved', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), (s.g.saves.trouble = 'full'), s.g.pause(), s.g.onNewVersion('new')), sees: '.update' },
   { name: 'updating', open: (s) => (s.g.pause(), s.g.onNewVersion('new'), (s.g.saves.sure = () => new Promise(() => {})), s.tap('.update')) },
   { name: 'update without saving', open: (s) => (s.g.pause(), s.g.onNewVersion('new'), s.g.updates.ask(() => {})) },
-  { name: 'coming back', open: (s) => s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave') },
-  { name: 'coming back, new version', open: (s) => (s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
-  { name: 'coming back, damaged copy, new version', open: (s) => (s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
-  { name: 'coming back, about to open itself again', open: (s) => (s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.pages.restarting(true)), sees: '[data-was]' },
+  { name: 'coming back', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave')) },
+  { name: 'coming back, new version', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
+  { name: 'coming back, damaged copy, new version', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.openPause('The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.', 'Day 12, night. You are in a cave'), s.g.onNewVersion('new')), sees: '.update' },
+  { name: 'coming back, about to open itself again', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.openPause('', 'Day 12, night. You are in a cave'), s.g.pages.restarting(true)), sees: '[data-was]' },
   { name: 'start over', open: (s) => (s.g.pause(), s.tap('[data-act=new]')) },
   { name: 'silent', open: (s) => s.g.showSilent(s.g.sim.state) },
   { name: 'newer', open: (s) => s.g.showNewer() },
@@ -248,8 +262,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'a new day', open: (s) => s.on({ type: 'woke', by: 'need', need: 'warmth', x: 0, y: 0, night: { fires: 2, meat: 3, hares: 2, water: 1 } }) },
   { name: 'in the cell', open: (s) => s.g.wakeInCell('hunger') },
   { name: 'in the cell, after the spores', open: (s) => s.g.wakeInCell('spores') },
-  { name: 'defeat', open: (s) => ((s.g.sim.state.player.cause = 'boar'), s.g.defeat()) },
-  { name: 'defeat by the spores', open: (s) => ((s.g.sim.state.player.cause = 'spores'), s.g.defeat()) },
+  { name: 'defeat', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'boar', defeated: true, captured: true, pack: [] }), s.g.defeat()) },
   { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, forget', open: (s) => (s.g.pause(), s.g.backupPages.askForget()) },
@@ -258,6 +271,11 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
   { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
   { name: 'turn the phone', open: () => void (window.early.turn.hidden = false) },
+  // The most that the page about the end of somebody has to say, and the first words of the next one.
+  { name: 'defeat, with all there is to say', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'kept', defeated: true, captured: true, ashore: { tick: -52 * 480 * 30, x: 1, y: 1 }, lost: { pack: 901, carried: [{ item: 'wood', n: 1 }] } }), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 33.5, y: 20.5, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), (s.g.saves.trouble = 'full'), s.g.defeat()) },
+  { name: 'the next survivor, and who that is', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, nth: 2 }), s.g.banner.introduce(s.g.sim.state.player), s.play(1)), sees: '.banner' },
+  // The version of the screens above still waits, and its button takes the place of the name.
+  { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.onNewVersion(null), s.g.pause()), sees: 'h2 small' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
@@ -340,6 +358,15 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const box = kind === 'storage' ? { box: Array.from({ length: 16 }, () => ({ item: 'wood' as const, n: 30 })) } : {};
         g.sim.state.structures.push({ id: 900, kind, area: 'island', x: Math.floor(p.x) + 1, y: Math.floor(p.y), rot: 1, put: { wood: 8 }, done: true, solid: true, hp: 5, ...box, ...more } as Structure);
         g.sim.base.refresh();
+      },
+      lost: (x, y, of) => {
+        const { state } = g.sim;
+        const pack = [{ item: 'wood' as const, n: 1 }];
+        state.packs.push({ id: 901, area: 'tidewell', x, y, pack, weapon: null, quick: null });
+        const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
+        const p = state.player;
+        if (of === undefined) p.lost = bag;
+        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], home: null, deeds: p.deeds });
       },
       say: (...words) => words.forEach((w) => g.hud.toast(w)),
       on(...events) {

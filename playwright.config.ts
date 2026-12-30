@@ -3,6 +3,9 @@ import { defineConfig } from '@playwright/test';
 const external = process.env.BASE_URL;
 const local = `http://localhost:${process.env.PORT ?? 4173}`;
 
+// Some tests call the game's own code outside of a page, where nobody has written this into it as Vite does.
+Object.assign(globalThis, { __PREVIEW__: true });
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,

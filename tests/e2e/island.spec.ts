@@ -9,6 +9,8 @@ import { BEDS } from '../../src/data/sounds.ts';
 import type { PlaceId } from '../../src/data/places.ts';
 import type { Region } from '../../src/data/needs.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { SHOWN } from '../../src/render/models/worn.ts';
+import { MANY_LOOKS } from '../helpers/looks.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'buildChunkMs', number>;
 
@@ -156,8 +158,16 @@ test('five regions can be told apart by their colours alone, by day and by night
   }
 });
 
+/** Lets the first words of a game go by: who the player is, and where they have come ashore. */
+async function greeted(page: Page): Promise<void> {
+  await expect(page.locator('.banner')).toContainText('You are');
+  await page.evaluate(() => window.__frames(190));
+  await expect(page.locator('.banner')).toBeHidden();
+}
+
 test('the name of a region shows briefly on coming into it, clear of the controls', async ({ page }) => {
   await start(page);
+  await greeted(page);
   await visit(page, ...land('fen'));
   const banner = page.locator('.banner');
   await expect(banner).toBeVisible();
@@ -180,6 +190,7 @@ test('the name of a region shows briefly on coming into it, clear of the control
 
 test('a name that has to wait its turn does not come up once the player has left the place', async ({ page }) => {
   await start(page);
+  await greeted(page);
   await visit(page, ...land('fen'));
   const banner = page.locator('.banner');
   await expect(banner).toHaveText(REGIONS.fen.name);
@@ -270,8 +281,14 @@ test('landmarks open up in front of the player from every side', async ({ page }
       const [dx, dy] = [-Math.sin(angle), -Math.cos(angle)];
       const [x, y] = [place.x + Math.sign(dx) * (place.half.x + 0.6), place.y + Math.sign(dy) * (place.half.y - 0.6)];
       await visit(page, x, y, { turn, frames: 1 });
-      const orange = await page.evaluate(() => {
-        const { engine } = window.__game;
+      // The first survivor, those of whom the least orange shows, and one more who is another one everywhere.
+      // That one comes once more, with everything on that can be worn.
+      const other = MANY_LOOKS[4 + ((places.indexOf(id) * 4 + turn) % (MANY_LOOKS.length - 4))]!;
+      const looks = [...MANY_LOOKS.slice(0, 4), other, other];
+      const orange = await page.evaluate(([looks, worn]) => looks.map((look, i) => {
+        const { engine, sim } = window.__game;
+        sim.state.player.pack = i === looks.length - 1 ? worn.map((item) => ({ item, n: 1 })) : [];
+        (engine as unknown as { become(look: object): void }).become(look);
         for (let i = 0; i < 2; i++) engine.render(1, 1, null);
         const c = new OffscreenCanvas(915, 412).getContext('2d')!;
         c.drawImage(engine.renderer.domElement, 0, 0, 915, 412);
@@ -280,8 +297,8 @@ test('landmarks open up in front of the player from every side', async ({ page }
         // The safety vest
         for (let i = 0; i < d.length; i += 4) if (d[i]! > 150 && d[i + 1]! > 60 && d[i + 1]! < 170 && d[i + 2]! < 90 && d[i]! - d[i + 1]! > 55) n++;
         return n;
-      });
-      expect(orange, `behind ${id}, turn ${turn}`).toBeGreaterThan(60);
+      }), [looks, SHOWN] as const);
+      for (const [i, n] of orange.entries()) expect(n, `behind ${id}, turn ${turn}: ${JSON.stringify(looks[i])}`).toBeGreaterThan(60);
     }
   }
 });

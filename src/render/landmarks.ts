@@ -43,6 +43,10 @@ function haloGeometry(): BufferGeometry {
   return g;
 }
 
+/** Half as high as a person, and how near to the middle of one a lamp may be in the picture, in metres. */
+const MIDDLE = 0.85;
+const LAMP_CLEAR = 1.5;
+
 /** The wrecks, huts, cave mouths and the mast. */
 export class LandmarksView {
   readonly group = new Group();
@@ -52,6 +56,7 @@ export class LandmarksView {
   private lampMat = new MeshBasicMaterial({ name: 'beacon lamp', color: BEACON.color });
   private haloMat = new MeshBasicMaterial({ name: 'beacon glow', vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false });
   private lamps = new Group();
+  private boxes: Mesh[] = [];
   private halos: Mesh[] = [];
 
   constructor(private material: Material) {
@@ -64,6 +69,7 @@ export class LandmarksView {
       glow.scale.setScalar(3.2);
       // After the water, which is see-through as well.
       glow.renderOrder = 2;
+      this.boxes.push(box);
       this.halos.push(glow);
       this.lamps.add(box, glow);
     }
@@ -94,7 +100,15 @@ export class LandmarksView {
       if (!near) continue;
       const floor = heightAt(area, Math.floor(p.x), Math.floor(p.y)) / 2;
       if (!mesh) this.shown.set(p.id, this.raise(p, floor));
-      if (p.id === 'mast') this.light(p, floor, camera, dark, beaconAt(seconds));
+      if (p.id !== 'mast') continue;
+      this.light(p, floor, camera, dark, beaconAt(seconds));
+      // The bars around it are cut away in front of the player (`uCut`), and a lamp left hanging there would cover them.
+      who.set(x, heightAt(area, Math.floor(x), Math.floor(y)) / 2 + MIDDLE, y);
+      for (const box of this.boxes) {
+        from.copy(this.lamps.position).add(box.position).sub(who);
+        const depth = from.dot(ahead);
+        box.visible = depth > 0 || from.addScaledVector(ahead, -depth).length() > LAMP_CLEAR;
+      }
     }
   }
 
@@ -135,4 +149,6 @@ export class LandmarksView {
 }
 
 const ahead = new Vector3();
+const from = new Vector3();
+const who = new Vector3();
 const red = new Color(BEACON.color);

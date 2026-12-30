@@ -76,6 +76,7 @@ const MOMENTS: (Screen & { seconds: number; next?: Screen['open']; then?: string
   // Whoever has just come to another map or got up has the last of the dark before their eyes. It must not go away for a moment when the next one comes.
   { name: 'falling while the dark goes', seconds: 2.6, flashes: [], open: (s) => void (s.g.shade = 0.75), next: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, defeated: true, cause: 'kept', sinceHurt: 0 }) },
   { name: 'lying down again while the dark goes', seconds: 2.6, flashes: [], open: (s) => (s.piece('shelter'), (s.g.sim.state.tick = 30 * DUSK_AT), void (s.g.shade = 0.75)), next: (s) => void Object.assign(s.g.sim.state.player, { act: { kind: 'work', t: 0, dur: LIE_DOWN, done: false, verb: 'sleep', piece: 900 } }) },
+  { name: 'the end of a survivor, and the landing of the next', seconds: 8, then: '[data-act=next]', flashes: ['layer night, gone at once'], open: (s) => (Object.assign(s.g.sim.state.player, { defeated: true, captured: true, hp: 0, cause: 'kept' }), s.on({ type: 'defeat' })) },
 ];
 declare const NIGHT_AT: number;
 declare const DUSK_AT: number;

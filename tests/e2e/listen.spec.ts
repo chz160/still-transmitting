@@ -3,11 +3,11 @@ import type { Lab, Take } from '../../src/audio/lab.ts';
 import { OMENS, STAGES, type Stage } from '../../src/data/attention.ts';
 import { HEARING, MARKS, SIGNS, SOUND_CUES, type MarkLook, type SignName, type SoundName } from '../../src/data/cues.ts';
 import { LEVELS, LOUD, type Levelled } from '../../src/data/levels.ts';
-import { MOODS, type Figure, type Mood } from '../../src/data/music.ts';
+import { FIGURE_SECONDS, FIGURES as FIGURES_OF, FIRST, MOODS, STAGE_SOUNDS, type Figure, type Mood } from '../../src/data/music.ts';
 import { BED_NAMES, GROUND_STEPS, VOLUME, type Bed, type Part } from '../../src/data/sounds.ts';
 import type { ClipName } from '../../src/audio/clips.ts';
 import { holdFrames } from '../helpers/page.ts';
-import { above, apart, BANDS, bands, db, differ, loudest, manner, overall, peak, unpack } from '../helpers/audio.ts';
+import { above, apart, BANDS, bands, db, differ, evenBeat, heldNote, loudest, manner, overall, peak, unpack } from '../helpers/audio.ts';
 
 /**
  * Nobody can listen in a test, so these measure what the browser renders: the same clips, score and mixer as in play. They say that every sound is there, how loud
@@ -54,7 +54,7 @@ const lookOf = (n: SoundName): MarkLook | null => ((c) => ('mark' in c ? c.mark 
 const COMMON: readonly SoundName[] = ['step', 'splash', 'swing', 'chop', 'mine', 'rustle', 'open', 'pickup', 'dodge', 'shoot'];
 /** What tells that somebody is there or that something comes, also if it has no mark. */
 const CUES = (Object.keys(SOUND_CUES) as SoundName[]).filter((n) => LOOKS.includes(lookOf(n)!) && !COMMON.includes(n));
-const FIGURES: Figure[] = ['ticks', 'answer', 'carrier'];
+const FIGURES: Figure[] = ['ticks', 'answer', 'crowd'];
 
 test('every sound can be heard, is as loud as it is meant to be, and starts and ends without a click', () => {
   const wrong: string[] = [];
@@ -116,6 +116,56 @@ test('every off-screen cue and every figure of a stage can be told from all othe
   for (const n of names) {
     const other = close.find((c) => c.of.includes(n))!;
     for (const k of [0.95, 1.05]) expect(apart(all[n]!, bent(all[n]!, k), RATE), `${n} at ${k}, next to ${other.pair}`).toBeLessThan(other.by - 0.07);
+  }
+});
+
+test('no figure of the radio is made like a siren or an alarm: it holds no note and has no even beat', () => {
+  const like = (d: Float32Array) => [heldNote(d, RATE), evenBeat(d, RATE)] as const;
+  for (const f of FIGURES) {
+    const [held, beat] = like(clips[`figure/${f}`]);
+    console.log(`${f}: holds a note for ${held.toFixed(2)} s, beat ${beat.toFixed(2)}`);
+    expect(held, f).toBeLessThan(0.1);
+    expect(beat, f).toBeLessThan(0.45);
+    // And a phone gives it.
+    expect(above(clips[`figure/${f}`], RATE), f).toBeGreaterThan(0.8);
+  }
+  // The measures themselves: two notes in turn, as a siren has them, and five beeps.
+  const sine = (seconds: number, at: (t: number) => number) => Float32Array.from({ length: seconds * RATE }, (_, i) => at(i / RATE));
+  expect(like(sine(2, (t) => 0.3 * Math.sin(2 * Math.PI * (t % 1 < 0.5 ? 900 : 650) * t)))[0]).toBeGreaterThan(0.4);
+  expect(like(sine(2, (t) => (t % 0.4 < 0.15 ? 0.3 * Math.sin(2 * Math.PI * 1000 * t) : 0)))[1]).toBeGreaterThan(0.8);
+  // Our own warning before a raid is even, and is to stay so.
+  expect(like(clips.hum)[1]).toBeGreaterThan(0.8);
+});
+
+test('the figure of each stage is heard over the music of its hour, beside the sea and a fire', async () => {
+  for (const mood of ['day', 'night'] as const) {
+    for (const stage of ['scout', 'probe', 'raid'] as const) {
+      const figure = STAGE_SOUNDS[stage].figure!;
+      const beds = { sea: { gain: 0.6, pan: -0.5 }, fire: { gain: 0.6, pan: 0 }, [mood === 'night' ? 'dark' : 'breeze']: { gain: 1, pan: 0 } };
+      const seconds = FIRST.figure + FIGURE_SECONDS[figure] + 0.2;
+      const by: number[] = [];
+      for (const seed of [3, 11]) {
+        const [all] = await take({ seconds, music: { mood, stage, seed }, beds });
+        // The same, with the figure held back.
+        const [rest] = await take({ seconds, music: { mood, stage, seed, hums: true }, beds });
+        // By 200 ms at a time, which is what the ear adds up. Half of the figure, by the number of its strokes, has to stand out at the least.
+        const power = (d: Float32Array, from: number) => {
+          const b = bands(d.subarray(Math.round(from * RATE), Math.round((from + 0.2) * RATE)), RATE);
+          return BANDS.map((_, k) => b.reduce((n, f) => n + f[k]!, 0) / b.length);
+        };
+        const alone = all.map((v, i) => v - rest[i]!);
+        const at = alone.findIndex((v) => Math.abs(v) > 1e-4) / RATE;
+        expect(Math.abs(at - FIRST.figure)).toBeLessThan(0.15);
+        const out = FIGURES_OF[figure].map((s) => {
+          const [a, r] = [power(alone, at + s.at - 0.02), power(rest, at + s.at - 0.02)];
+          return Math.max(...a.map((v, k) => db(v) - db(r[k]!)));
+        }).sort((x, y) => x - y);
+        by.push(out[Math.floor(out.length / 2)]!);
+      }
+      const label = `${stage} by ${mood}: ${by.map((v) => v.toFixed(1)).join(' and ')} dB`;
+      console.log(label);
+      expect.soft(Math.min(...by), label).toBeGreaterThan(6);
+    }
   }
 });
 

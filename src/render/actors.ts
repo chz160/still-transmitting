@@ -170,10 +170,17 @@ export class PlayerView extends ActorView {
   private readonly on = new Set<ItemId>();
   private masked = false;
 
-  constructor(material: Material) {
-    const body = personGeometry(PLAYER_OUTFIT);
-    super(new Figure(body, material, PLAYER_OUTFIT), material);
+  constructor(material: Material, private readonly outfit = PLAYER_OUTFIT) {
+    const body = personGeometry(outfit);
+    super(new Figure(body, material, outfit), material);
     this.body = body;
+  }
+
+  /** Also the body itself, which is made for this one alone, with and without what it wears. */
+  override dispose(): void {
+    super.dispose();
+    this.figure.mesh.geometry.dispose();
+    this.body.dispose();
   }
 
   /** Puts on what is in the bag. That changes seldom, so the figure is made anew each time and stays one draw call. For the first picture of a game this is done ahead of it. */
@@ -191,7 +198,7 @@ export class PlayerView extends ActorView {
     this.masked = masked;
     const { mesh } = this.figure;
     if (mesh.geometry !== this.body) mesh.geometry.dispose();
-    const worn = wornGeometry(this.on, masked);
+    const worn = wornGeometry(this.on, this.outfit, masked);
     mesh.geometry = worn ? dress(this.body, worn) : this.body;
   }
 

@@ -316,7 +316,7 @@ test.describe('interruptions', () => {
     for (const i of await nextInputs(page)) expect(i).toMatchObject({ move: 0, action: false });
   });
 
-  test('the joystick returns to the middle after a pause, a lost picture and Try again', async ({ page }) => {
+  test('the joystick returns to the middle after a pause, a lost picture and the end of a survivor', async ({ page }) => {
     // All of the graphics programs are built twice in this one, which leaves a slow machine no time for real frames.
     await holdFrames(page);
     await play(page);
@@ -359,8 +359,8 @@ test.describe('interruptions', () => {
     });
     // The fall is shown first.
     await page.evaluate(() => (window as any).__frames(60));
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await middle('Try again');
+    await page.getByRole('button', { name: 'Next survivor' }).click();
+    await middle('the end of a survivor');
   });
 });
 
@@ -697,7 +697,7 @@ test.describe('layout', () => {
           Object.assign(sim.state.player, { hp: 0, grace: 0, defeated: true, captured: true });
           (window as any).__game.react([{ type: 'defeat' }]);
         });
-        await expect(page.getByRole('heading', { name: 'They got you' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Next survivor' })).toBeVisible();
         expect(await audit(page, { inset, needs: ['.page h2', '.page p', '.page button'] })).toEqual([]);
 
         const tall = { left: 0, right: 0, top: inset.left, bottom: inset.bottom };

@@ -19,6 +19,7 @@ export class Bot {
   readonly mind: Mind;
   private fight = new Fight();
   readonly layers: readonly Layer[] = [new Escape(this.fight), this.fight, needs, tidy, sleeping, loot, goals, exploring];
+  private nth = 1;
   /** The layer that had the thumbs in the last tick, and what for. */
   doing = { layer: '', why: '', rest: false };
 
@@ -29,7 +30,14 @@ export class Bot {
   think(sim: Sim): Input {
     const m = this.mind;
     m.perceive(sim);
-    if (m.view.me.defeated) return m.toInput(null);
+    if (m.view.me.nth !== this.nth) {
+      this.nth = m.view.me.nth;
+      m.forget();
+    }
+    const { defeated, captured } = m.view.me;
+    // The page that tells of the end of this one has a single way on.
+    if (defeated && captured) return { ...m.toInput(null), commands: [{ type: 'next' }] };
+    if (defeated) return m.toInput(null);
     for (const layer of this.layers) {
       const act = layer.think(m);
       if (!act) continue;

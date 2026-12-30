@@ -10,6 +10,7 @@ import { PLACES } from '../data/places.ts';
 import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
+import { FIRST_LOOK, type Look } from '../data/survivors.ts';
 import type { Target } from '../sim/systems/context.ts';
 import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
@@ -24,12 +25,13 @@ import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
 import { ActorView, groundY, keptGeometry, KeptView, PlayerView } from './actors.ts';
 import { DecoysView } from './decoys.ts';
+import { outfitFor } from './models/people.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
 import { cavernModels, CavernsView, swollen } from './caverns.ts';
-import { fittingModels, FittingsView, lostPack } from './fittings.ts';
+import { fittingModels, FittingsView } from './fittings.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
@@ -149,6 +151,8 @@ export class Engine {
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
   private player = new PlayerView(this.plain);
+  /** Whose body that is. */
+  private look = JSON.stringify(FIRST_LOOK);
   private kept = new Map<number, KeptView>();
   private animals = new Map<number, AnimalView>();
   private drops = new Map<number, Mesh>();
@@ -385,6 +389,7 @@ export class Engine {
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
+    this.become(p.look);
     this.models.first(this.wanted(sim));
     // To build one in the middle of that picture would hold up the page.
     this.busy = known && !this.programs.ready && this.crowded(sim);
@@ -403,7 +408,7 @@ export class Engine {
    * by whoever needs it, in the middle of that picture.
    */
   private wanted(sim: Sim): (() => void)[] {
-    const { area, state: { player: p, kept, animals, drops, packs } } = sim;
+    const { area, state: { player: p, kept, animals, drops } } = sim;
     const { view } = this.level;
     return [
       ...this.terrain.pieces(area, p.x, p.y, view),
@@ -417,9 +422,18 @@ export class Engine {
       ...animals.filter((an) => onStage(an, p)).map((an) => () => void animalGeometry(an.kind, an.id)),
       ...drops.filter((d) => d.area === area.id).map((d) => () => void dropGeometry(d.item)),
       () => p.weapon && void toolGeometry(p.weapon),
-      ...(packs.some((k) => k.area === area.id) ? [() => void lostPack()] : []),
       () => this.player.wear(p, sim.masked),
     ];
+  }
+
+  /** Another survivor has another body. */
+  private become(look: Look): void {
+    const now = JSON.stringify(look);
+    if (now === this.look) return;
+    this.look = now;
+    this.player.dispose();
+    this.player = new PlayerView(this.plain, outfitFor(look));
+    this.actors.add(this.player.group);
   }
 
   /** The level in force, whether chosen or automatic. */
@@ -588,6 +602,7 @@ export class Engine {
           break;
         // Another map, or another place on it. Nothing of the old one may be left in the picture, and the camera must not fly there.
         case 'captured':
+        case 'landed':
         case 'entered':
           this.setSim(this.sim!);
           break;

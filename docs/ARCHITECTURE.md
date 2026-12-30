@@ -69,12 +69,13 @@ bot ───────────────┘                            
     again and again must count from when it was due, not from the picture that noticed (`Score`), or it falls behind when there are fewer pictures. A new part of the sound with parts of its own has to be named in the test of `pace.spec.ts` that watches every method.
   - `own: true` is for what the player does: nothing steps back for it. `playAt` gets it from `OWN_EVENTS`, everything that the bag or a box plays has it, and a plain `sound.play` for a deed of the player must say it itself.
   - `Scape` reads the game with every picture and says what is around the player: the beds (`BEDS`: sea, wind, fire, beacon, rain, fog, cave), the mood and the stage. `Score` turns mood and stage into notes and figures. Neither knows about WebAudio, so both run in unit tests. While `Scape.hums` the figure waits, unless the effects are off.
+    When it plays is `RADIO`, what it consists of is `FIGURES` (`data/music.ts`): the recipe `received` and the trace in `ui/wire.ts` are both made from the same strokes, so they cannot differ. `ui/radio.ts` decides which words of `RADIO_SAID` go with a figure, and `platform/told.ts` keeps on the phone what has been said.
     `tests/e2e/heard.spec.ts` plays the game and looks at what reaches the browser's audio, so a part that is no longer joined to the rest fails there.
     A bed must come from something that is seen, and nothing in one may be alive.
   - `LOUD` in `data/levels.ts` is how loud a sound is meant to be on a phone's speaker, `LEVELS` the factor that gets it there. After a change to a recipe `tests/e2e/listen.spec.ts` says which factor is right.
   - **To hear it without playing** (preview builds): `__game.setWeather('rain')` or `'fog'` (seen as well), `__game.scape.pretend.under = true`, `__game.scape.pretend.stage = 'raid'`, `__game.sound.play('tread', { pan: -1 })`. `__audio` renders single sounds and minutes of music for the tests.
   - `Game.listen` hands the weather and its strength from the state to `Scape`, so it is heard for as long as it is seen. Rain and fog take their share of the rest (`WEATHER`). **Caves:** nothing to do. Every area with a `cave` is under ground, with its own music, bed and echo; put
-    `cave` and `growth` on its floor for the steps. **For raids:** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
+    `cave` and `growth` on its floor for the steps. The player's own steps go through a way of their own in the mixer (`feet`), with less echo (`ECHO.feet`), and are quieter there (`FEET_UNDER`). The two multiply for the echo, which has to stay above the bed; a new ground in a cave needs a number that `tests/e2e/feet.spec.ts` agrees with. **For raids:** a new event needs a sound with an entry in `SOUND_CUES`, a recipe and its loudness; the stage is read from `state.attention`.
 - **Settings** (`platform/settings.ts`, page in `ui/settings.ts`) belong to the phone, not to the game: they are not in the save. `settings.now` has what counts, `settings.set` keeps it, and `Game.obey` does what it says, at once.
   Only what the player chose is kept, each part is checked by itself, and the rest goes by the phone (`prefers-reduced-motion`). Volumes and the smoother picture keep their own, older places (`volumes.ts`, `smooth.ts`).
   A new one needs a line in `Chosen`, `VALID` and `count`, one in `TABS`, and what it does in `obey`.
@@ -138,9 +139,14 @@ bot ───────────────┘                            
 - **Noise** (`systems/noise.ts`, loudness in `data/noise.ts`): `state.noises` holds the last tick's sounds with the radius that each carries. It is
   worked out from the events at the very end of a step, so whatever happens in it counts, and saved, because the Kept hear it in the next step.
   Hollows ask `hearFrom`; attention takes the place of the last loud one from the same list.
-- **What is worn** (`render/models/worn.ts`) knows nothing of the person: `wornGeometry(items, masked)` makes blocks around a trunk of 8 by 5 and hangs each on one of the seven bones that every two-legged figure has (`B` in `people.ts`). `dress(body, worn)`
-  puts them and any body with these bones into one new geometry, so the figure stays one mesh, one shadow and one draw call. `PlayerView.wear` (`render/actors.ts`) does that only when the bag changes what shows, and gives the old geometry back. Another look is another `body`, and nothing else.
-  A new piece needs an entry in `SHOWN` and a function there. The orange must stay in sight: the coat ends below the life vest, and what covers it from the side has orange cloth of its own. The lantern hangs from a stick, because at the hand the body hid it from the other side. `tests/e2e/gear.spec.ts` counts the pixels of each, alone and under all others, from four sides, by day, at night and in a cave.
+- **What is worn** (`render/models/worn.ts`) is cut to whoever wears it. `wornGeometry(items, outfit, masked)` asks the blocks of that body itself (`trunkVox` and `headVox` in `people.ts`) where there is room: `put` fills only what is free, `off` finds the place right in front of or behind
+  whatever lies there already, and straps go under the small things of their own (a coil of rope, binoculars). So a new build, haircut or hat needs nothing here. A new piece in orange needs its height in `RIM`, below which a coat or padding shows.
+  Everything hangs on one of the seven bones that every two-legged figure has (`B`). `dress(body, worn)` puts it and the body into one new geometry, so the figure stays one mesh, one shadow and one draw call. `PlayerView.wear` (`render/actors.ts`) does that only when the bag changes what shows, and gives the old geometry back.
+  A new piece needs an entry in `SHOWN` and a function there. The orange must stay in sight: a coat goes under it, and what covers it from the side has orange cloth of its own. The lantern hangs from a stick, because at the hand the body hid it from the other side.
+  `tests/unit/worn-looks.test.ts` looks at the blocks of **every** combination of build, hair, orange, own thing and gear: none inside the body, none that hangs in the air. It then draws eighteen people without a browser, in which every part of a look meets every piece at least twice (`SOME_LOOKS` in `tests/helpers/looks.ts`), and measures
+  each piece, the orange and their own things from four sides. `tests/e2e/gear.spec.ts` does the same with fewer of them in the game itself, by day, at night and in a cave. Look at a sheet of them as well: a strap that looks like the brim of a hat passes every test.
+  **No two faces in one plane.** Blocks on one bone share a grid and cannot lie in each other's faces, but those on two bones can, and then they flicker all the time (long hair with a scarf or a fur collar did). So head and arms stand a little off the grid of the trunk (`OFF_GRID` in `people.ts`), and nothing that is
+  worn has to mind it. `tests/unit/ties.test.ts` holds every head against every trunk, with everything that can be worn, and the parts of the Kept against each other. A new bone, or a model in blocks of another size, may need a place off the grid too.
   Decoys on the ground are drawn by `render/decoys.ts`: tins, their shadows and their rings, one draw call each however many there are.
 - **Weather** (`systems/weather.ts`, numbers in `data/weather.ts`): `state.weather` has what there is now, the ticks at which it began and ends, what comes next once that is decided, and the number of the spell.
   Each spell has dice of its own, by the seed and that number, so weather never shifts anything that `sim.rng` decides. `stepWeather` comes first in a step and goes by the clock, over as many spells as have passed: it is right after sleep, after
@@ -259,7 +265,30 @@ The order in `takeAway` matters. First the turn of the stage that may be due in 
 What runs per tick on the island and has to go on without the player belongs in that loop, and in the one of `sleep.ts`.
 
 `state.packs` holds what a survivor lost: one `LostPack` is everything that they carried, with what was in the hand. `takeBack` gives it back with one press (`recover`), as much as fits. It can lie
-on any map, so the remains of the dead (#29) can be the same thing. The door is whole again each time that somebody is brought in.
+on any map, so the remains of the dead are the same thing. The door is whole again each time that somebody is brought in.
+
+Everybody is brought to the same cell, so a heap there may hold the things of several people (`throwDown` puts the new ones on top). Whose is whose is kept by the people: `player.lost` is a `Bag`, the id of the heap and what of it is theirs,
+and `takeBack` strikes out what they fetch. It is null once they have everything back.
+Nobody may be told that a bag is theirs which they have never seen: `notTheirs` (`systems/ways.ts`) gives the events `packBack` and `entered` the name of whoever left it (`of`), and the button goes by `player.lost`.
+
+### One survivor after another
+
+`isFinal` (`systems/capture.ts`) is true for somebody who was taken before and has fallen again. From then on no tick changes anything but the clock, until the command `next`, which `main.ts` sends from the button on the page and the
+bot by itself. `nextSurvivor` (`systems/survivors.ts`) then does all of it in one tick: ends the hunt, lays down the bag, writes the record, makes the new `Player`, sees to what must stay within reach, and clears the shore. There is
+no state in between that could be saved, so whoever closes the game at any moment finds either the page or the next survivor. `endingOf` says what the page tells; it only looks.
+
+- **World or person.** All that belongs to the person is in `state.player`, and `freshPlayer` (`sim/person.ts`) writes out the whole of it, so a new field there begins anew by itself. Everything else in the state stays, except for the few
+  fields that `nextSurvivor` names. A decoy that rattles belongs to the world, too: no time passes at a landing, so it just goes on. `tests/sim/survivors.test.ts` has the list of every field with "world" or "person" (`WHOSE`, `KNOWN`, `PERSON`) and fails for one that is not on it.
+- **Where they land:** `Area.landings`, which `sim/world/island.ts` makes from the landing points on the drawing, each with its region. Give one to every region of a new map that has a shore. `nextLanding` picks by the seed and the number of the survivor.
+- **What stays within reach** (`systems/remains.ts`): `bareReach` floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. `restingPlace` finds the nearest tile of that for a heap.
+  `rescue` does it for all heaps, and for required things that lie loose. Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
+- **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, the camp, `deeds`, and
+  `bags`: each heap with things of theirs (an id in `state.packs`) and which things. That is what they had with them, which lies with the remains, and what they never fetched from the cell. So somebody can have two, or none, and `area`, `x` and `y` are the place of the
+  remains and not always that of a bag. `rescue` moves that place together with the heap. When one is forgotten, what is theirs in those heaps goes too, but for required things; things of others in the same heap stay. This is what the ruins, the remains and the journal (#30) are to be made from.
+- **`player.deeds`** (`systems/deeds.ts`) counts what this one did, from the events of each tick and after all other systems. `since` is later than the landing only in games from before version 12: say nothing about the time until then.
+- **Looks** are names in `data/survivors.ts`; `outfitFor` (`render/models/people.ts`) turns them into a figure and `engine.become` puts it on the screen. How tall somebody is lies on the bones and not in the geometry; only broad people have a trunk of other blocks. Gear is cut to it, see "What is worn".
+  For a new part, `tests/unit/survivors.test.ts` draws all combinations without a browser and measures the orange and how unlike two in a row are. `MANY_LOOKS` (`tests/helpers/looks.ts`) are those that the pictures of the island and the caves are tried with.
+- **The bot** goes on by itself. It keeps what it knows of the island, as whoever plays would, and forgets only what the last one was about to do (`Mind.forget`).
 
 Tile coordinates: `x` right/east, `y` down/south, floats for entities, tile `i` spans `i … i+1`. Height is an integer in half metres.
 In Three.js: `x → x`, `y → z`, `height/2 → y`.
@@ -349,6 +378,7 @@ Three things take long on a phone: building the game, building graphics programs
 - **Models** (`render/models/queue.ts`): `ModelQueue` makes one after the other, those of the Kept first. Several in a frame behind a page, one a frame in play. A view that needs one sooner makes it by itself.
   What a game shows when it is opened goes before all that: `Engine.setSim` asks each part of the scene for it (`models`, and `pieces` for the ground), and no page draws that picture before it is
   all there (`Engine.stocked`). If something in it has a program that the title does not need, such as rain or one of the Kept, it waits for all programs (`Engine.crowded`).
+  The figure of another survivor is made right there (`Engine.become`), and what they wear in the queue. The heap that a lost bag is drawn as is one batch that is there from the start.
 - **Another map in play:** what a cave shows is made when somebody goes in, a share in every frame. The world stands still in the dark until it is all there, and goes on from the same tick. The maps themselves, and the models that all
   caves share, are in the queue.
 - **What to add for something new:**

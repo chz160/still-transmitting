@@ -572,9 +572,14 @@ test('the last defeat cannot be undone by closing the game', async ({ page }) =>
   });
   await frames(page, 3);
   expect(await page.evaluate(() => window.__game.sim.state.player.defeated)).toBe(true);
-  await page.reload();
-  await expect(button(page, 'Play')).toBeVisible();
-  await expect(paused(page)).toBeHidden();
+  // Neither does it leave out the page that tells of it, however often.
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await expect(button(page, 'Next survivor')).toBeVisible();
+    await expect(page.getByText('Died of thirst.')).toBeVisible();
+    await expect(paused(page)).toBeHidden();
+    await expect(button(page, 'Play')).toBeHidden();
+  }
 });
 
 test('a damaged game is not passed over in silence because the one before it had ended', async ({ page }) => {
@@ -588,8 +593,8 @@ test('a damaged game is not passed over in silence because the one before it had
   const over = { ...old, text: JSON.stringify(ended) };
   await plant(page, { 0: { ...over, sum: sumOf(over) }, 1: { ...last, sum: '0' } });
   await page.reload();
-  await expect(page.getByText('Your last game was damaged')).toBeVisible();
-  await expect(button(page, 'Play')).toBeVisible();
+  await expect(page.getByText('This is the one before it, so the last minutes may be missing.')).toBeVisible();
+  await expect(button(page, 'Next survivor')).toBeVisible();
 });
 
 test('sleeping: the picture fades, a page tells about the night, and the game is saved in the morning', async ({ page }) => {
@@ -933,6 +938,8 @@ test.describe('the game on the island', () => {
       const s = sim.state;
       s.visits = null;
       s.kept = [];
+      // The first words of a game, about who this is and where they have come ashore, go by.
+      window.__frames(190);
       // Two seconds before a flash of the mast, at night
       s.tick = 360 * 30;
       const cabin = sim.area.places.find((p) => p.id === 'cabin')!;
@@ -1036,6 +1043,8 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 336, 47, 
     const inside = <T,>(f: (game: Inside, more: T) => void, more?: T) => page.evaluate(`((f, more) => f(window.__game, more))(${f.toString()}, ${JSON.stringify(more ?? null)})`);
     const night = { fires: 2, water: 3, meat: 3, hares: 2 };
     const woke = (e: Partial<SimEvent>) => page.evaluate((e) => window.__game.react([e]), { type: 'woke', x: 0, y: 0, night, ...e } as Partial<SimEvent>);
+    // Names differ from game to game, and the longest has to fit too.
+    await page.evaluate(() => Object.assign(window.__game.sim.state.player, { name: 'Anselm Marchetti' }));
     // Each is opened the way that the game does it.
     const pages: Record<string, () => Promise<unknown>> = {
       pause: () => page.evaluate(() => window.__game.pause()),

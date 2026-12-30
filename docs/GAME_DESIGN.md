@@ -150,8 +150,12 @@ A hit is noise whoever is hit, a Kept, the player or an animal. Killing an anima
 
 A change of stage takes effect at the next dusk or dawn, so there is always warning.
 
-**The radio in the pack** picks something up in every stage but the first, over whatever music the hour has, and it is drawn as a small trace at the lower edge of the screen while it plays: three ticks and a late one (scout), a high note
-and a low one that answers (probe), a throb that swells (raid). It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
+**The radio in the pack** picks something up in every stage but the first: a few clicks of a key (scout), two sets that answer each other (probe), a whole crowd at once (raid). It is broken static without a note or a beat, so that it is no siren and nothing to
+follow, and it has no direction. It is heard when the stage turns, once more 25 seconds later, and then every 80 to 120 seconds, which is less than a twentieth of any five minutes. While it plays, it is drawn as a small trace beside a small radio at the lower edge of the
+screen, stroke for stroke. A look into the bag or a short way through a cave does not start it anew. It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
+**What it is, is said once in a game**, one short line with each figure. The very first says that the radio works by itself and that one should keep quiet, because there is no radio in the bag and nothing to switch. Then come what they do in this stage, that noise and fires at night
+draw them, that quiet and distance lose them, and once that it is silent because they have lost interest. No line sends the player to the bag or tells how many are heard. A line waits while the bag is open, and other messages give way to it. Nothing is
+said while one of them is near, on the night of a raid or in a cave. After that the radio is on its own, also after a reload.
 
 **The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
 that stand close together. The Kept go for it while the player is within 40 m of it. Before there is a base, or far from it, scouts go round the
@@ -206,6 +210,7 @@ There is one for every captive who gets out. Others have one again only when the
 
 - All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
 - **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
+- **In caves** everything echoes, the player's own steps less than the rest, and they are quieter than outside, so that they stand out no more than on grass or sand. That is only what the player hears: the Kept hear a step as far as anywhere else.
 - **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
 - **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
 - **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
@@ -229,10 +234,18 @@ There is one for every captive who gets out. Others have one again only when the
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
    - Closing the game on the page that tells of all this brings the page back.
-2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause.
+2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. If the pack was never fetched from the cell, that place is named as well. Nothing moves until the player goes on, and closing the game brings the card back.
+   One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
 3. **New survivor** with a generated name and look lands in a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).
-4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed).
+   - **The region** is neither the one that the last one died in nor the one where they landed. A cave counts as the region of its mouth. The landing points are part of the map: water and a way out near, and no cave mouth.
+   - **Nothing waits there:** the Kept that were about are gone, the quiet minute of section 5 holds, animals are calm, and none that attack people is within 30 m. No raid comes in that night.
+   - **Attention** goes on from where it was, but from 24 at most, which is the stage of watchers. They hunted one person and have them; the island stays awake.
+   - **Looks** are drawn from skin, hair, how it is worn, build, clothes, the piece in orange and something of their own. All wear the orange of the flotilla, as a vest, a jacket or bib trousers, because that is what the eye finds.
+     Two who follow each other never have the same hair, clothes, orange piece or own thing. Names never come twice within the last 12.
+   - **What stays** is everything that was done to the world or found out about it: barriers, rooms, clues, landmarks, the map, structures, boxes, what lies about, decoys that still rattle, plants, animals, weather, time. **What begins anew** is the body, the bag and the hands, and whether they were taken before.
+4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed). Reachable means: on foot and with bare hands from where the next one lands, or from the mouth of a cave;
+   not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. Whatever required thing lies loose out of reach is moved in the same way.
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
    overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
 6. Reading the journal gives a short account of what that survivor did, and marks their remains on the map.

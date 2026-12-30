@@ -217,6 +217,9 @@ test('a gate swings open for the player and shut behind them', async ({ page }) 
 
 test('what is heard from pieces far away is marked at the edge of the screen', async ({ page }) => {
   await start(page);
+  // Marks make room for the name of the player, which is up at first.
+  await frames(page, 40);
+  await expect(page.locator('.banner')).toBeHidden();
   /**
    * Lets the game react to something that far off, and tells what was heard, how many degrees each mark is away from where the piece is on the
    * screen, how far the picture jumped and whether the phone shook.

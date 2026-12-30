@@ -25,7 +25,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Traps and snares wear and can be repaired.
 - Sound (#20): every step, tool, material, blow, call, fire, page and alarm has a sound of its own, from its side of the screen and louder from near. Music goes by the time of day, and the radio in the pack
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. There are three volumes.
-  **No person has listened to any of it.** It was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
+  The first radio was heard in a playtest and taken for a siren, so it is rarer now, is made of static, and says once in a game what it is (#125). **Nobody has listened to the new one.** All of it was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
   Under the ground there is only the rock, with drops, an echo and music of its own.
 - Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
   Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
@@ -44,11 +44,16 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   island stays known. Damaged, full or missing storage is handled and said in plain words, and a small sign stays up while nothing can be saved.
   A preview page with `?map=test` has a game of its own and does not touch the one on the island.
 - Backup, if the player wants it: "Backup" on the pause page makes a recovery code and keeps a second copy on the internet, which renews itself after sleep and on a pause.
-  After a defeat and a new game the pause page says that the copy is still of the old one.
+  It goes on with the next survivor. After starting over, the pause page says that the copy is still of the old game.
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
   game is as before, and the copy is renewed on a pause once there is one again.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
-  to the light. The second defeat is final and shows the page as before, until the legacy (#29).
+  to the light. The second defeat is final for this survivor.
+- After the second defeat somebody else goes on in the same world (#29). A page says who died, how long they lived, of what, and where their bag lies. Then another survivor with a name and a look of their own comes ashore in another region,
+  with needs at 80, a torch, two rations and a bandage, and with a first defeat of their own. Everything done to the world stays: barriers, clues, the map, the camp, boxes, weather and time. The bag lies where the last one fell, or as near to it as bare hands
+  can get, so that nothing that is needed to finish is ever lost. Closing the game at any moment leads back to the page or to the next survivor. A backup holds it too.
+  Whoever takes the bag of somebody else is told whose it was, and only their own is called theirs.
+  The camp of the dead stands as it was. Ruins, the journal and the mark of the bag on the map are #30, for which each of the last twelve has a record.
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
 - The Tidewell (#24), the first cave, at the west end of the Wreck Coast. One can walk in and out at any time, and the game saves itself both ways. Eight rooms, black until somebody stands in them; four Hollows; the machete, the lantern, which lights 8.5 m
   without needing a hand, and three things to find out, which say one sentence each until the notes come (#32). Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
@@ -78,14 +83,16 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
   blows; the waterskin, with which a drink gives 1.4 times as much; and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
+  They are cut to every survivor (#29): four builds, nine cuts of hair and hats, each piece in orange, and what they have of their own stays in front.
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
 ## The automated player
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
+If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25) and the gear (#28). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28) and the survivors (#29). The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
@@ -100,7 +107,7 @@ And ten days on seeds 31 to 40:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 110 | 9 | 0.1 | 11.4 | 9.8 |
+| careful | 10 | 110 | 9 | 0.1 | 11.5 | 9.8 |
 | wakeful | 10 | 99 | 1 | 0 | 15.8 | 0 |
 | careless | 9: one was taken alive after a boar | 146 | 55 | 4.0 | 9.2 | 7.9 |
 
@@ -147,11 +154,14 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
   it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
 
+- **With the survivors (#29) both tables are the same as with the gear alone,** measured again after the two had been joined, all three ways to play over three and over ten days. Nobody dies for good in these games: the one who is taken gets out and lives.
+  To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
+
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with `main`, and waits for its review.
-3. **Milestone 4 (Island):** its playtest (#47).
-4. **Milestone 5:** final death and new survivors (#29) are being built, beside #28. After that the clues and the journal (#32, milestone 6), Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
+4. **Milestone 5:** final death and new survivors are there (#29). Ruins, remains and journals (#30) and the clues and the journal page (#32, milestone 6) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
@@ -175,6 +185,12 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## To ask at the next playtest
 - Close the game completely and open it again: how soon is the title there, and if you tap Play at once, how long does it say "Starting…"? Does the title jump or change when the picture behind it appears?
 - The first time that a Kept comes, a wall is damaged or a gate opens: does the picture still halt for a moment?
+- The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?
+- The next one: did you see that this is somebody else, and did you read the name? Is the figure as easy to find as the first one, on every ground? Is there a look that you did not like or that seemed wrong to you?
+- Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30).
+- The first minutes of the second survivor: is a torch, two rations and a bandage enough, above all if it is night? Did you go back to the old camp, and how did it feel to find it as it was?
+- Did anybody land on Cinder Ridge at dusk? At night the ridge takes all the warmth of somebody who stands still in about a minute, and they die about a minute later. That was the rule there before, but nobody had to begin there. Did you see it coming, and get away or get a fire going in time?
+- The Kept lose interest down to the stage of watchers when somebody dies. Too kind, or right?
 - The decoy: did you find out how to put it on the quick button, and that it matters whether you stand or walk when you throw it? Did it ever help you, and did you see why? Did you try it in a cave?
 - "They go and look" and "They are not fooled": did these words come at the right moment, or were they in the way? Is it clear that each of them falls for it only once?
 - Is a decoy worth two scrap and a rope to you, or do they lie in the bag? Is twenty seconds long enough to do something with it?
@@ -219,7 +235,10 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Sound, which nobody has listened to yet.** Play ten minutes with the phone's own speaker, and then with headphones:
   1. Is anything unpleasant, too loud or too quiet, or tiring after a while? Say which: steps, tools, blows, music, sea and wind.
   2. With your eyes off the screen, could you tell what a sound was and from which side it came: one of the Kept behind you, an animal, a blow that is coming? What did you mix up?
-  3. Did you notice that the music changed as the Kept got more interested, and that a small trace is drawn at the lower edge with it? Does the trace help, or does it give away too much?
+  3. Your radio (#125): does it still get on your nerves, or is it now too rare? Did the few words make clear what it is, that it is about how interested the Kept are in you, and what you can do about it? Did you ever still take it for something to follow, or for a
+     place nearby? Does the small trace at the lower edge help, or does it give away too much?
+     Did you still want to open the bag for it? And one of the Kept who tests you near by still calls with a high and a low note: what did you take that for?
+- Your steps in caves are quieter now and echo less, most of all in water, which is now one of the quietest grounds there (outside it is the loudest). Are they still too loud, or now too faint to tell whether you are creeping, and does it still sound like a cave?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
   back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?

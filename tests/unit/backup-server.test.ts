@@ -12,6 +12,7 @@ import { cloneState, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
+import { applyNow } from '../../src/sim/systems/commands.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { idleInput } from '../../src/sim/types.ts';
@@ -61,7 +62,13 @@ describe('a copy', () => {
     states.push(cloneState(sim.state));
     goThrough(sim, 'tidewell');
     states.push(cloneState(sim.state));
-    expect(states.map((o) => [o.v, o.player.area, o.player.defeated, o.player.waking, o.packs.length])).toEqual([[SAVE_VERSION, 'island', true, null, 0], [SAVE_VERSION, 'tidewell', false, 'kept', 1], [SAVE_VERSION, 'tidewell', false, null, 1], [SAVE_VERSION, 'island', false, null, 1]]);
+    // The end of this one, and the beginning of the next.
+    defeat(sim, 'boar');
+    states.push(cloneState(sim.state));
+    applyNow(sim, [{ type: 'next' }]);
+    states.push(cloneState(sim.state));
+    expect(states[5]!.fallen).toHaveLength(1);
+    expect(states.map((o) => [o.v, o.player.area, o.player.defeated, o.player.waking, o.packs.length])).toEqual([[SAVE_VERSION, 'island', true, null, 0], [SAVE_VERSION, 'tidewell', false, 'kept', 1], [SAVE_VERSION, 'tidewell', false, null, 1], [SAVE_VERSION, 'island', false, null, 1], [SAVE_VERSION, 'island', true, null, 1], [SAVE_VERSION, 'island', false, null, 1]]);
     for (const o of states) {
       const code = makeCode();
       const saved = seal(o, 4, 'a', '2026-12-01 10:00');

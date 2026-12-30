@@ -91,8 +91,8 @@ export async function gameReady(page: Page): Promise<void> {
 }
 
 export async function gameThere(page: Page): Promise<void> {
-  // Not once a frame, because the test may hold those. A game that cannot be loaded will not come.
-  await page.waitForFunction(() => '__game' in window || window.early.failed, null, { polling: 50 });
+  // Not once a frame, because the test may hold those. A game that cannot be loaded will not come. A page that has only just begun to open does not even have the title.
+  await page.waitForFunction(() => '__game' in window || ('early' in window && window.early.failed), null, { polling: 50 });
   await page.evaluate(() => {
     const w = window as unknown as Partial<TestWindow>;
     w.__game?.engine.finish();

@@ -39,9 +39,9 @@ async function prepare(page: Page): Promise<void> {
   });
 }
 
-/** Until the game has taken over the title, or that says why not. */
+/** Until the game has taken over the title, or that says why not. The page may have come only in part, without the title. */
 async function there(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.querySelector('.hud') !== null || window.early.failed, null, { polling: 50 });
+  await page.waitForFunction(() => document.querySelector('.hud') !== null || ('early' in window && window.early.failed), null, { polling: 50 });
   // What is left to build would come by itself, in more frames than a slow machine has.
   await page.evaluate(() => window.__game?.engine.finish());
 }
