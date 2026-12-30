@@ -10,6 +10,15 @@ import { Sim } from '../sim/sim.ts';
 import { REQUIRED, whereabouts } from '../sim/systems/required.ts';
 import type { Body, Input } from '../sim/types.ts';
 
+/** A thing that it takes to finish of which there is not exactly one. Of a game that was played from its start, to which nobody has given anything. */
+export function notOne(sim: Sim): string | null {
+  for (const item of REQUIRED) {
+    const { length } = whereabouts(sim, item);
+    if (length !== 1) return `the ${item} is in ${length} places`;
+  }
+  return null;
+}
+
 /** What must be true of the game at every moment, whoever plays it and however badly. */
 
 /** Everything in a value that is not a proper number, by its path. */
@@ -41,8 +50,6 @@ export function wrongWith(sim: Sim, thorough = false): string | null {
   const everywhere = [...p.pack, ...drops, ...structures.flatMap((s) => s.box ?? []), ...packs.flatMap((k) => k.pack)];
   const lost = Object.values(caves).flatMap((c) => c.laid).find((item) => ITEMS[item].required && !everywhere.some((s) => s.item === item));
   if (lost) return `the ${lost} is nowhere any more`;
-  const twice = REQUIRED.find((item) => whereabouts(sim, item).length !== 1);
-  if (twice) return `the ${twice} is in ${whereabouts(sim, twice).length} places`;
   const ruins = sim.state.fallen.filter((f) => f.left === 'ruin').map((f) => f.nth);
   if (ruins.length > RUIN.most) return `${ruins.length} ruins`;
   const stray = structures.find((s) => s.ruin !== undefined && !ruins.includes(s.ruin));

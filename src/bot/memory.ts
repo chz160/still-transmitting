@@ -115,8 +115,8 @@ export class Memory {
     for (const [id, s] of now) {
       const { x, y } = middleOf(s as Structure);
       if (visible(sim, x, y)) built.set(id, { piece: s, inView: true });
-      if (s.box && isRuin(s) && gapTo(s as Structure, sim.state.player) < BUILD.reach) this.opened.add(id);
       else if (built.get(id)?.inView) built.set(id, { piece: structuredClone(s), inView: false });
+      if (s.box && isRuin(s) && gapTo(s as Structure, sim.state.player) < BUILD.reach) this.opened.add(id);
     }
     for (const [id, was] of built) {
       if (now.has(id)) continue;
