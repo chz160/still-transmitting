@@ -391,7 +391,7 @@ describe('water', () => {
     throw new Error('no bank');
   };
 
-  it('is drawn from the pond one at a time while the button is held, up to a stack', () => {
+  it('is drawn from the pond one at a time while the button is held, up to three, or ten with a waterskin', () => {
     const sim = peaceful();
     const p = sim.state.player;
     bank(sim, true);
@@ -399,9 +399,13 @@ describe('water', () => {
     run(sim, WATER.time + 0.1, { action: true });
     expect(p.pack).toEqual([{ item: 'dirtyWater', n: 1 }]);
     run(sim, 20, { action: true });
-    expect(p.pack).toEqual([{ item: 'dirtyWater', n: 10 }]);
+    expect(p.pack).toEqual([{ item: 'dirtyWater', n: 3 }]);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'fill', obstacle: 'noWaterskin' });
+    p.pack.push(one('waterskin'));
+    run(sim, 20, { action: true });
+    expect(p.pack).toEqual([{ item: 'dirtyWater', n: 10 }, one('waterskin')]);
     expect(pickTarget(sim)).toMatchObject({ verb: 'fill', obstacle: 'enoughWater' });
-    p.pack.splice(0, 1, ...Array.from({ length: 14 }, () => ({ item: 'stone' as const, n: 30 })));
+    p.pack.splice(0, 2, ...Array.from({ length: 14 }, () => ({ item: 'stone' as const, n: 30 })));
     expect(pickTarget(sim)).toMatchObject({ verb: 'fill', obstacle: 'bagFull' });
   });
 

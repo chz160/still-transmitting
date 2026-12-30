@@ -2,9 +2,9 @@ import { CAPTURE } from '../../data/caves.ts';
 import { ITEMS } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
-import { has, packSize, stow } from '../pack.ts';
+import { has, keepsOut, stowAll } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { Input, LostPack, Stack } from '../types.ts';
+import type { Input, LostPack, Obstacle, Player, Stack } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { passNight } from './animals.ts';
 import { passTime, turnStage } from './attention.ts';
@@ -87,11 +87,11 @@ export function throwDown(sim: Sim, lost: LostPack): LostPack {
   return old ?? lost;
 }
 
-/** Whether any of it would fit into the bag. */
-export const roomFor = (sim: Sim, lost: LostPack): boolean => {
-  const bag = { pack: sim.state.player.pack.map((o) => ({ ...o })) };
-  return lost.pack.some((o) => stow(bag, o.item, o.n, o.wear) < o.n);
-};
+/** Why none of it would fit into the bag, or null if some would. */
+export function staysThere(p: Pick<Player, 'pack'>, lost: LostPack): Obstacle | null {
+  const all = lost.pack.map((o) => keepsOut(p, o.item, o.wear));
+  return all.includes(null) ? null : all.includes('bagFull') ? 'bagFull' : all[0] ?? null;
+}
 
 /** One of these is the same as the other, however many of them there are. */
 export const alike = (a: Stack, b: Stack): boolean => a.item === b.item && a.wear === b.wear;
@@ -115,24 +115,11 @@ export function takeBack(sim: Sim, lost: LostPack): void {
   const p = sim.state.player;
   // Now, because nothing of theirs is lost any more once they have it.
   const whose = notTheirs(sim, lost);
-  // As it was, unless two heaps have become one that is more than a bag holds.
-  if (!p.pack.length && lost.pack.length <= packSize(lost)) {
-    p.pack = lost.pack.splice(0);
-    for (const o of p.pack) fetched(sim, lost, o, o.n);
-  } else {
-    // A satchel first, because it brings its own room, and then what must not be lost.
-    const worth = (o: LostPack['pack'][number]) => (o.item === 'satchel' ? 0 : ITEMS[o.item].required ? 1 : 2);
-    lost.pack.sort((a, b) => worth(a) - worth(b));
-    for (const o of lost.pack) {
-      const rest = stow(p, o.item, o.n, o.wear);
-      fetched(sim, lost, o, o.n - rest);
-      o.n = rest;
-    }
-    lost.pack = lost.pack.filter((o) => o.n > 0);
-  }
+  stowAll(p, lost.pack, (o, n) => fetched(sim, lost, o, n));
   if (!p.weapon && lost.weapon && has(p.pack, lost.weapon)) p.weapon = lost.weapon;
   // What would leave the hand for good is only there again for the one who chose it. Anybody else would reach for food, and throw away a tin that they do not know of.
   if (!p.quick && lost.quick && has(p.pack, lost.quick) && (ITEMS[lost.quick].kind !== 'gadget' || !('of' in whose))) p.quick = lost.quick;
   if (!lost.pack.length) sim.state.packs.splice(sim.state.packs.indexOf(lost), 1);
-  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left: lost.pack.length, ...whose });
+  const why = staysThere(p, lost);
+  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left: lost.pack.length, ...(why && { why }), ...whose });
 }

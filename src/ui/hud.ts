@@ -50,7 +50,7 @@ export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dus
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
 /** What a press says when the thing cannot be done. */
 const REFUSALS: Record<Obstacle, string> = {
-  bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'You carry enough water', noMaterial: 'You need more material', rackFull: 'The rack is full',
+  bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'Your waterskin is full', noWaterskin: 'No more without a waterskin', noMaterial: 'You need more material', rackFull: 'The rack is full',
   tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
   growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks, spores: BARRIERS.spores.asks,
 };
@@ -394,7 +394,7 @@ export class Hud {
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
-      if (e.type === 'packBack') this.toast(e.left ? 'Your bag is full. The rest stays here' : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
+      if (e.type === 'packBack') this.toast(e.left ? `${refusal(e.why ?? 'bagFull')}. The rest stays here` : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
       if (e.type === 'looked') this.toast(CLUES[e.clue].about);
       if (e.type === 'masked') this.toast('Filter mask on');

@@ -1183,6 +1183,16 @@ button.tile {
   line-height: 20px;
   text-shadow: 0 0 3px #0c1518, 0 0 3px #0c1518, 0 0 3px #0c1518;
 }
+/* So many of so many: as wide as the smallest place allows. */
+.tile b.of {
+  right: 0;
+  left: 0;
+  font-size: 16px;
+  text-align: center;
+}
+.tile:has(b.of) > svg {
+  translate: 0 -22%;
+}
 /* In the hand, or on the quick button */
 .tile span,
 .row .pic span {

@@ -5,9 +5,10 @@ import type { ItemId } from './items.ts';
 export const GEAR = {
   /** What is left of a blow of the Kept or of a boar for whoever carries a padded vest. */
   vest: 0.75,
-  /** How much more a drink gives to whoever carries a waterskin. */
-  waterskin: 1.4,
+  /** What counts as a drink. Stew is a meal. */
   drinks: new Set<ItemId>(['dirtyWater', 'cleanWater', 'herbTea']) as ReadonlySet<ItemId>,
+  /** How many drinks of all kinds together a player carries, without a waterskin and with one. */
+  carries: { bare: 3, waterskin: 10 },
 };
 
 /** A tin full of scrap on a twisted cord. It rattles until the cord has run down. */

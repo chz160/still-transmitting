@@ -1,7 +1,7 @@
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { RACK } from '../../data/structures.ts';
 import { RECIPE_IDS, RECIPES, STATION_REACH, type RecipeDef, type RecipeId, type Station } from '../../data/recipes.ts';
-import { count, fitsAfter, stow, take } from '../pack.ts';
+import { count, fitsAfter, take, turnInto } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Structure } from '../types.ts';
 import { hang } from './build.ts';
@@ -95,14 +95,14 @@ export function craft(sim: Sim, id: RecipeId): boolean {
     return false;
   }
   const p = sim.state.player;
-  for (const { item, need } of s.needs) take(p.pack, item, need);
   const rack = racks.find(hasRoom);
   if (rack) {
+    for (const { item, need } of s.needs) take(p.pack, item, need);
     hang(sim, rack);
     sim.emit({ type: 'worked', verb: 'hang', id: rack.id, kind: rack.kind, ...middleOf(rack), done: false });
     return true;
   }
-  stow(p, s.recipe.makes, s.recipe.n);
+  turnInto(p, s.recipe.needs, s.recipe.makes, s.recipe.n);
   sim.emit({ type: 'crafted', item: s.recipe.makes, n: s.recipe.n });
   return true;
 }

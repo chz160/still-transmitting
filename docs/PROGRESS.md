@@ -82,7 +82,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
-  blows; the waterskin, with which a drink gives 1.4 times as much; and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
+  blows; the waterskin, with which one carries ten drinks instead of three (#128); and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
   They are cut to every survivor (#29): four builds, nine cuts of hair and hats, each piece in orange, and what they have of their own stays in front.
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
@@ -114,6 +114,9 @@ And ten days on seeds 31 to 40:
 **The gear of #28 changed little for the bot**, measured on the same seeds just before it, after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111): over three days 6, 6 and 25 health lost to blows (careful, wakeful, careless), over ten days 107, 118 and 136, and 10, 10 and 8 lived.
 The reason is that it hardly gets to wear anything. It does not hunt, so in ten days no careful or wakeful one had the hides for even a waterskin; 4 of the 10 careless ones, who fight more animals, sewed one.
 Given 14 hides at the start, six careful ones (seeds 31 to 36) sewed the waterskin and the vest, five also the satchel and the coat. All lived, and they lost 51 health to blows in ten days, where the same six lost 111 without the hides. **Vest and coat together are strong for whoever hunts**; whether too strong is for the balance (#40).
+
+**Three drinks (#128) did no harm to the bot**, measured on the same seeds just before: over three days all 20 of each style did everything, before and after. Over ten days 9, 10 and 9 of 10 lived, before 10, 10 and 8; the careful one that did not was beaten by the Hollow in a cave and not thirsty. The careless one lost 177 health to blows
+instead of 141, most of that to boars, which ten games are too few to judge. The careful and the wakeful one never had a waterskin, so they lived on three drinks.
 
 The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
 The careless one stays out of caves. All that the careful one loses to blows in the first table it loses in there: one blow each in 3 of the 20 games. In one game (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
@@ -196,6 +199,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - Is a decoy worth two scrap and a rope to you, or do they lie in the bag? Is twenty seconds long enough to do something with it?
 - A decoy stops at the first wall, your own too. Did you ever want to throw one out over your walls at night?
 - What you wear shows on the figure. Can you tell the pieces apart on your phone, and do you still find yourself at once? Is it too much with everything on?
+- Three drinks without a waterskin and ten with one: did you notice where the room comes from, and was three too few before you had one?
 - Coat, vest, satchel and waterskin: which did you make first, and did you notice what it did? Is hide hard to come by?
 - The bow: was the number of arrows on the button enough, or did you run out by surprise? Did you go and pick them up again?
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
