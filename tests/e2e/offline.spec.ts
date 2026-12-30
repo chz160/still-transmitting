@@ -1,6 +1,6 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
-import { countGl, gameThere, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, gameReady, gameThere, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import type { Saved } from '../../src/sim/save.ts';
@@ -301,9 +301,11 @@ test.describe('while the game is still being built', () => {
     const go = await building(page);
     await page.addInitScript(() => {
       window.__told = 0;
+      const old = navigator.serviceWorker.controller;
       const post = ServiceWorker.prototype.postMessage as (what: unknown) => void;
       ServiceWorker.prototype.postMessage = function (this: ServiceWorker, what: unknown) {
-        window.__told++;
+        // The answer below may come so late that the new one is in charge already. It takes no notice of a page of another version, and waking it does no harm.
+        if (this === old) window.__told++;
         post.call(this, what);
       };
       const register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
@@ -316,11 +318,12 @@ test.describe('while the game is still being built', () => {
     });
     await page.goto(site.url);
     await expect(button(page, 'Play')).toBeVisible();
-    site.publish('B');
-    // Or it would load that version by itself.
+    // Or it would load the new version by itself.
     await button(page, 'Play').tap();
     let release = () => {};
+    // Before that is there: the browser also looks for one by itself, soon after the page has opened.
     site.holds.set('/icon-512.png', new Promise((done) => (release = done)));
+    site.publish('B');
     await update(page);
     await go();
     expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.installing?.state)).toBe('installing');
@@ -358,8 +361,11 @@ test('a note takes the place of the line about a new version, which comes back a
 /** Loads by itself or stays: long enough for either, with the wait before it (`ui/updates.ts`). */
 const LONG = 2500;
 const updateNow = (page: Page) => button(page, 'Update now');
-/** Waits until the page has another version, however it came to that. */
-const becomes = (page: Page, name: string) => expect.poll(() => version(page).catch(() => '')).toBe(name);
+/** Waits until the page has another version, however it came to that, and until that is ready to be played. */
+async function becomes(page: Page, name: string): Promise<void> {
+  await expect.poll(() => version(page).catch(() => '')).toBe(name);
+  await gameReady(page);
+}
 /** How often the page has been loaded. */
 function counted(page: Page): () => number {
   let n = 0;
