@@ -84,7 +84,9 @@ export interface Stage {
   /** Goes into the Tidewell or another cave by its mouth, and there to a letter in its plan (`data/caves.ts`). It is black but for the room that this is in. What closes the mouth is gone, and the mask is in the bag where it takes one. */
   cave(to?: string, of?: CaveId): void;
   /** A bag that lies in the Tidewell: the player's own, or that of somebody of this name who came before. */
-  lost(x: number, y: number, of?: string): void;
+  lost(x: number, y: number, of?: string, more?: object): void;
+  /** As many different things in the bag as go into it. */
+  full(): void;
   /** Somebody of the longest name who has done all that a journal can tell of. What is not said here lies a step away from the player, with the journal in reach. */
   fell(more?: object): void;
   bag(tab: string, press?: string): void;
@@ -140,7 +142,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
   { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm'), sees: '.toast' },
   { name: 'three messages beside the quick button', open: (s) => (s.needs(20), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
-  { name: 'no more drinks without a waterskin, and what is left of a pack because of that', open: (s) => (s.pack(['cleanWater', 3]), s.on({ type: 'refused', why: 'noWaterskin' }, { type: 'packBack', x: 0, y: 0, left: 1, why: 'noWaterskin' })), sees: '.toast' },
+  { name: 'no more drinks without a waterskin, and what is left of a pack because of that', open: (s) => (s.pack(['cleanWater', 3]), s.on({ type: 'refused', why: 'noWaterskin' }, { type: 'packBack', x: 0, y: 0, left: 1, took: 1, why: 'noWaterskin' })), sees: '.toast' },
   { name: 'a waterskin that is full', open: (s) => (s.pack(['dirtyWater', 10], ['waterskin', 1]), s.on({ type: 'refused', why: 'enoughWater' })), sees: '.toast' },
   { name: 'eating', open: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, act: c.EATING }) },
   { name: 'just hit, without a flash', open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }), sees: '.health.struck' },
@@ -239,6 +241,10 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
   { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
   { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
+  { name: 'what is left of a pack', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), undefined, { opened: true })), sees: '.btn.main[data-verb=recover][aria-label="Take what is left"]' },
+  { name: 'what is left of a pack, with a full bag', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), undefined, { opened: true, pack: [{ item: 'stone', n: 2 }] })), sees: '.btn.main[data-verb=recover][aria-label="Open what is left"]' },
+  { name: 'the bag of somebody else, with a full bag', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 12 }, () => ({ item: 'stone', n: 30 })) })), sees: '.tag' },
+  { name: 'most of a pack taken, but not all of the drinks', open: (s) => s.on({ type: 'packBack', x: 0, y: 0, took: 14, left: 12, why: 'enoughWater' }), sees: '.toast' },
   { name: 'what was in the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name), s.hush(), s.play(8, true), s.play(1)), sees: '.toast' },
   { name: 'the journal of somebody who fell in a cave', open: (s) => (s.cave('B'), s.fell()), sees: '.btn.main[data-verb=read]' },
   { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
@@ -293,9 +299,14 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
   { name: 'box in a ruin, and nothing to mend it with', open: (s) => (s.pack(), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 })) },
+  { name: 'box in a ruin, which takes nothing', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.box p.why' },
   { name: 'box in a ruin that has just been made whole', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, hp: 99, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')), sees: '.hold.box p.said' },
   { name: 'box, a drink that does not fit', open: (s) => (s.pack(['cleanWater', 3]), s.piece('storage', { box: [{ item: 'herbTea', n: 10 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=box] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box, the waterskin put into it', open: (s) => (s.pack(['waterskin', 1], ['cleanWater', 10]), s.piece('storage', { box: [] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.bag p.why' },
+  { name: 'what is left of a pack, on its page', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), undefined, { opened: true, pack: [{ item: 'stone', n: 2 }] }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=box] button.tile')), sees: '.menu.chest.pack .hold.bag p.why' },
+  { name: 'the bag of somebody else, on its page, after something was put down', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 23 }, () => ({ item: 'stone', n: 30 })) }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=bag] button.tile')), sees: '.menu.chest.pack .hold.box p.said' },
+  { name: 'a pack that takes no more, on its page', open: (s) => (s.pack(['wood', 9]), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 23 }, () => ({ item: 'stone', n: 30 })) }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=bag] button.tile')), sees: '.menu.chest.pack .hold.box p.why' },
+  { name: 'the last thing out of a pack', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number])), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=box] button.tile')), sees: '.menu.chest.pack .hold.box p.said' },
   { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },
 ];
 
@@ -442,10 +453,11 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.sim.base.refresh();
       },
       hearth: () => s.piece('campfire', { id: 901, x: Math.floor(g.sim.state.player.x) - 2, hp: 40 }),
-      lost: (x, y, of) => {
+      full: () => s.pack(['spear', 1], ['stoneAxe', 1], ['stonePick', 1], ['hideCoat', 1], ['bandage', 2], ['berries', 7], ['cookedMeat', 3], ['cleanWater', 3], ['wood', 30], ['fibre', 20], ['leaves', 14], ['rope', 2], ['resin', 5], ['hide', 4]),
+      lost: (x, y, of, more = {}) => {
         const { state } = g.sim;
         const pack = [{ item: 'wood' as const, n: 1 }];
-        state.packs.push({ id: 901, area: 'tidewell', x, y, pack, weapon: null, quick: null });
+        state.packs.push({ id: 901, area: 'tidewell', x, y, pack, weapon: null, quick: null, ...more });
         const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
         const p = state.player;
         if (of === undefined) p.lost = bag;

@@ -15,7 +15,7 @@ import { G, groundAt, isWater } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
-import { aimAt, atHand, bestTool, jobOf, lands, leftLying, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
+import { aimAt, atHand, bestTool, jobOf, lands, leftLying, opensPack, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
 import { takeBack } from './capture.ts';
 import { lookAt } from './caves.ts';
 import { cookFirst } from './crafting.ts';
@@ -205,6 +205,12 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
   if (p.pressed?.verb === 'moved') return null;
   heed(p, t);
   if (!t) return null;
+  if (t.verb === 'recover' && opensPack(t)) {
+    // Holding on must not open the page again once it is closed.
+    p.pressed = { verb: 'opened', id: t.lost.id };
+    sim.emit({ type: 'openPack', id: t.lost.id });
+    return null;
+  }
   if (t.obstacle) {
     if (t.verb === 'pickup') t.drop.left = true;
     sim.emit({ type: 'refused', why: t.obstacle, ...('item' in t && t.item && { item: t.item }) });
@@ -231,6 +237,8 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       break;
     case 'recover':
       takeBack(sim, t.lost);
+      // What is left needs a press of its own, or a thumb that is still down would open the page at once.
+      p.pressed = { verb: 'opened', id: t.lost.id };
       break;
     case 'chop':
     case 'mine':

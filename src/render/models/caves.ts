@@ -59,6 +59,24 @@ export function lostPackGeometry(): BufferGeometry {
   return make(v, 0.085);
 }
 
+/**
+ * The same after somebody has been at it: slack and half as high, tipped open with the dark of its inside to be seen, and the bedroll undone beside it. Told from the other by its outline alone, so
+ * also in the light of a lamp. Nothing of it is higher than a hand, and it lies where the other lay.
+ */
+export function openedPackGeometry(): BufferGeometry {
+  const v = new Vox(16, 5, 14);
+  const inside = 0x2a2218;
+  // The cloth has sunk down, and the mouth of it lies towards the front.
+  v.box(4, 0, 2, 7, 2, 6, CANVAS).box(5, 2, 2, 5, 1, 3, shade(CANVAS, 0.12)).box(3, 0, 5, 9, 1, 3, shade(CANVAS, -0.1));
+  v.box(5, 2, 5, 5, 1, 2, inside).box(5, 1, 7, 5, 1, 1, inside).box(4, 2, 5, 1, 1, 3, shade(CANVAS, 0.2)).box(10, 2, 5, 1, 1, 3, shade(CANVAS, 0.2));
+  // The flap is thrown back over the ground, with its straps.
+  v.box(5, 0, 8, 5, 1, 3, shade(CANVAS, 0.12)).box(5, 0, 11, 1, 1, 2, 0xd8693f).box(9, 0, 11, 1, 1, 2, 0xd8693f);
+  // A bedroll that has come undone.
+  v.box(12, 0, 1, 3, 1, 9, 0xd8693f).box(12, 0, 3, 3, 1, 1, 0xe9dcc0).box(12, 0, 8, 3, 1, 1, 0xe9dcc0).box(12, 1, 1, 3, 1, 2, shade(0xd8693f, -0.1));
+  v.box(0, 0, 9, 2, 1, 2, 0x9a7446).box(1, 0, 3, 1, 1, 3, 0x5c7f8c);
+  return make(v, 0.085);
+}
+
 /** Paper, and what is written on it. The paper shines a little, so that a clue is found by eyes that look for it and not by luck. */
 const PAPER = 0xf0e6c8;
 const INK = 0x5a5648;

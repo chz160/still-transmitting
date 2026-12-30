@@ -331,6 +331,7 @@ describe('the way out', () => {
       const heap = s.packs[0]!;
       const all = (stacks: typeof heap.pack) => stacks.reduce<Record<string, number>>((n, o) => ({ ...n, [o.item]: (n[o.item] ?? 0) + o.n }), {});
       const before = all(heap.pack);
+      const were = heap.pack.map((o) => ({ o, n: o.n }));
       expect(heap.pack.length).toBeGreaterThan(packSize({ pack: [] }));
       put(sim, { x: cells.heap!.x - 0.8, y: cells.heap!.y });
       run(sim, 0.1);
@@ -341,7 +342,7 @@ describe('the way out', () => {
       expect(p.pack.map((o) => o.item)).toContain('machete');
       expect(all([...p.pack, ...(s.packs[0]?.pack ?? [])])).toEqual(before);
       expect(s.packs[0]!.pack.length).toBeGreaterThan(0);
-      expect(sim.events).toContainEqual({ type: 'packBack', ...cells.heap, left: s.packs[0]!.pack.length, why: 'bagFull' });
+      expect(sim.events).toContainEqual({ type: 'packBack', ...cells.heap, left: s.packs[0]!.pack.length, took: were.filter(({ o, n }) => o.n < n).length, why: 'bagFull' });
       expect(wrongWith(sim, true)).toBeNull();
     }
   });

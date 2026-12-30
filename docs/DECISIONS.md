@@ -762,6 +762,26 @@ Small choices made without asking. Newest last.
 - **No name in the waking.** Name and place come up in play as before (#29), once.
 - **Words stay for a second and 0.3 s for each word at the least.** That is slower than most people read, and a test holds it.
 
+## A pack that does not go into the bag all at once (#141)
+
+- **What was in the hand comes right after key gear,** before anything else, also if it is an axe. Whoever has just been robbed of everything wants to hold something again.
+- **A satchel comes first only if there is none in the bag.** A second one brings no room, and goes with the other worn gear.
+- **Arrows count as weapons,** and gadgets as worn gear: the list in the issue names neither.
+- **In the bag the things lie in the order that they had in the pack,** whatever went over first. So nobody has to look for their things in a new place, and what does not matter is not to be seen.
+- **The page opens only if nothing fits, and needs a press of its own.** Whoever has room for some of it gets that with one press, as before. If the page came by itself in the cell cave, it would come between a thumb and the way out.
+- **The button at a pack that nothing fits out of is not dim any more,** because it does something now. It stands behind trees and doors that are just as near: whoever has a full bag did not come for the rest.
+- **The page stays when the last thing is taken,** and says so. If it closed by itself, a second tap would land on the controls under it.
+- **"Things" are places in the bag,** as in the count of the page: 30 wood is one thing. Somebody who has no room counts places.
+- **Whether a pack has been opened is kept in the save** (`LostPack.opened`, version 15). Nothing that was there tells it for every pack: `player.lost` is struck out as things are fetched, a pack at a ruin belongs to nobody, and not everybody had something in their hand. In an older game it is taken from what
+  tells it at least sometimes: the thing from the hand is missing, or less is there than a survivor before had left. The very pack that was reported does not show it: there the spear is what stayed behind, and what was fetched is struck out. It looks untouched once more, until the next press.
+- **No store is safer than one's own box.** Two would have been. A ruined box is passed by thieves and is not looted again at the next death, and a pack on the ground is not either. So: **a ruined box gives what is in it, but takes nothing** until it is mended, and its page says so. That is the rule of all other pieces of a ruin, which do nothing until they
+  are whole. **A pack takes 14 things,** as many as a bag without a satchel and fewer than a box. If more lie there already, because everybody is brought to the same cell, whoever has a full bag can still put down one thing for each that they take. **At a death, a pack that has been opened is looted like a box:** half of its stacks go. One that nobody
+  has touched is still tied up and stays whole, and so does what the dead one had with them, so whoever comes next finds the last bag as it was. Putting something in counts as opening.
+- **What is needed to finish is never looted, from a pack as little as from a box,** and at least one thing is always left in a pack: the page about the end has just said where a bag lies.
+- **Thieves still go for boxes only.** What lies on the ground is mostly there because somebody had no room for it, and to lose it before they are back would be hard. That is as it has always been for loose things, and a pack holds less than a box.
+- **How much was taken and why the rest stays is said for four seconds,** and not for 1.9 like other messages: it is three things in one.
+- **A pack that comes onto an opened one makes it whole again,** because the upper one is what one sees.
+
 ## The scene before the first raid (#137)
 
 **When it comes.** It takes the picture away from somebody at dusk, so the rule is about them and not about the story. All of this has to be so in the same moment (`ui/raidScene.ts`, numbers in `data/raidScene.ts`):

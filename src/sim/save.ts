@@ -20,7 +20,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -130,6 +130,14 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   // #32. The signal, and the journal. The clues that were found so far had no notes, so all of them are new in it.
   13: (s) => {
     s.story = { next: s.tick + 900, heard: false, noted: 0 };
+  },
+  // #141. Whether something has been taken out of a heap. Until then only two things tell: what was in the hand is not in it any more, or less is there than the last who left it had.
+  14: (s) => {
+    const n = (stacks: OldState[], { item, wear }: OldState) => stacks.reduce((sum, o) => sum + (o.item === item && o.wear === wear ? o.n : 0), 0);
+    for (const k of s.packs) {
+      const had = s.player.lost?.pack === k.id ? null : s.fallen.findLast((f: OldState) => f.bags.some((b: OldState) => b.pack === k.id))?.bags.find((b: OldState) => b.pack === k.id).carried;
+      if ((k.weapon && !k.pack.some((o: OldState) => o.item === k.weapon)) || had?.some((o: OldState) => n(k.pack, o) < n(had, o))) k.opened = true;
+    }
   },
 };
 

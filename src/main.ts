@@ -1318,6 +1318,9 @@ class Game {
         case 'openBox':
           this.openBox(e.id, e.taken);
           break;
+        case 'openPack':
+          this.openBox(e.id);
+          break;
         case 'openCook':
           this.openCook(e.recipe, e.id);
           break;

@@ -316,8 +316,9 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    - **Whose it is:** everything that stands and is not already a ruin is of whoever is alive. When they die all of it, wherever it stands, is one ruin: several camps, or a single torch post. The journal and whoever lives there are in the camp that counted as home.
      A piece of an older ruin that they had made whole again goes with theirs; what they left alone stays the ruin that it was. What was only marked out is gone. Somebody who built nothing leaves no ruin, and their journal lies beside their remains.
    - **When:** in the moment in which the next one comes ashore, under the page about the end, and never later. Things grow fast on this island, so it is old at once, also for somebody who lands close by.
+   - **Packs on the ground** that somebody has opened are looted by the same half, but for one thing at least and all required items. One that nobody has touched stays whole, and so does the bag of the one who has just died.
    - **A box that falls** loses what was in it, but for required items, which lie on the ground there.
-   - **Use:** nothing in a ruin works: no sleep, no fire, no bench, no light, and the Kept do not take it for a camp. The gate hangs open for everybody. **Repair** on the large button, with a press of its own, makes a piece whole for the usual price, and then it is the player's. A box opens as it is.
+   - **Use:** nothing in a ruin works: no sleep, no fire, no bench, no light, and the Kept do not take it for a camp. The gate hangs open for everybody. **Repair** on the large button, with a press of its own, makes a piece whole for the usual price, and then it is the player's. A box opens as it is and gives what is in it, but takes nothing before it is whole.
      Pieces can be taken down for the usual 50%, but not moved before they are whole, and a ruin is no base within which to move anything.
    - **Who lives there:** one Watcher, two, or a Caller with two. They stand guard like those of the cell in section 5, they are at their posts before the place comes into the picture, one of them is heard on the radio before anybody stumbles into them, and nobody comes back who was killed or driven away.
      Nobody lives in a ruin in which the player has a camp.
@@ -370,6 +371,14 @@ Pack: 14 stacks (20 with the satchel). Resources stack to 30, food to 10.
 
 **Drinks:** a player carries 3, and 10 with a waterskin. Dirty water, clean water and herb tea count together, and each kind takes one place. Stew is a meal and does not count. That goes for every way into the pack, and what does not fit stays where it is. Boiling and brewing always work, because their number
 stays the same. Who has more than that, because the waterskin is gone or from an older game, keeps them and can drink them, but takes no more until there is room. Boxes and collectors have their own sizes.
+
+**A pack that does not go into the bag all at once** (#141). This is the same for a pack of one's own, for that of a survivor before, and for what lies at a ruin.
+
+- One press takes everything that there is room for. First a satchel, if there is none in the bag, then key gear, what was in the hand, other weapons and arrows, tools, worn gear and the waterskin, bandages, food and drink, and materials last (`WORTH` in `src/data/items.ts`). What was in the hand is in the
+  hand again. The words say how much was taken, how much is still there, and why.
+- The rest looks like one: the pack lies there slack and open, with the bedroll undone. The button says "Take what is left", or "Open what is left" if none of it fits, and beside it stands how many things there are.
+- If nothing fits, a press of its own opens a page with the bag on one side and the pack on the other, as at a box. One tap puts a thing down or takes one. The pack takes 14 things; if more lie there already, somebody with a full bag can still put down one for each that they take. Nothing makes a noise there and no time passes. A pack out of which the last thing is taken is gone.
+- A box that is taken down gives a satchel, key gear and a waterskin first, so nothing is left lying that there is room for with them.
 
 **Resources:** wood, stone, fibre, leaves, resin, hide, feather, scrap, rope.
 **Food and drink:** berries, raw meat, cooked meat, dried meat, dirty water, clean water, herb tea, stew, herbs, ration.
