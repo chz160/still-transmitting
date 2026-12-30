@@ -4,16 +4,18 @@ import { STRUCTURES } from '../data/structures.ts';
 import type { Sim } from '../sim/sim.ts';
 import { missing, repairNeeds, salvage } from '../sim/systems/build.ts';
 import type { Target } from '../sim/systems/context.ts';
-import { contents, middleOf, type PlaceProblem } from '../sim/systems/structures.ts';
+import type { MoveProblem, StayProblem } from '../sim/systems/relocate.ts';
+import { contents, middleOf } from '../sim/systems/structures.ts';
 import type { Stack, Structure } from '../sim/types.ts';
 import { icon, itemIcon } from './icons.ts';
 import { haveNeed } from './materials.ts';
 import { hardPressed, type Placing } from './placing.ts';
 
-/** Why nothing can be placed there. A few words: they stand over the world, next to the outline. */
-const PROBLEMS: Record<PlaceProblem, string> = {
+/** Why nothing can be placed there, or a piece has to stay where it is. A few words: they stand over the world, next to the outline. */
+const PROBLEMS: Record<Exclude<MoveProblem, 'same' | 'fixed'>, string> = {
   offMap: 'Edge of the world', far: 'Too far away', water: 'Not on water', rock: 'Solid rock', uneven: 'Not level', overgrown: 'Something grows here', taken: 'Something is here', player: 'You stand here',
   landmark: 'Not on a landmark', keepFree: 'Keep this way free', underground: 'Not under ground',
+  noBase: 'Only within the base', raid: 'Not during a raid', danger: 'Not while they are near',
 };
 
 /** A few words that stand in the world next to what they are about. */
@@ -51,12 +53,19 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
       const [w] = STRUCTURES[spot.kind].size;
       const at = { x: spot.x + w / 2, y: spot.y + w / 2, half: w / 2, id: null };
       if (spot.fresh) return { ...at, look: '', html: `${icon('check')}Walk on for the next` };
-      if (spot.problem) return { ...at, look: 'bad', html: `${icon('close')}${PROBLEMS[spot.problem]}` };
+      if (spot.problem === 'same') return { ...at, look: '', html: 'Walk to its new place' };
+      if (spot.problem && spot.problem !== 'fixed') return { ...at, look: 'bad', html: `${icon('close')}${PROBLEMS[spot.problem]}` };
       const { name, cost } = STRUCTURES[spot.kind];
+      if (tool === 'move') return { ...at, look: '', html: `<b>${name}</b> goes here` };
       return { ...at, look: '', html: `<b>${name}</b> ${haveNeed(p.pack, (Object.entries(cost) as [ItemId, number][]).map(([item, n]) => ({ item, n })))}` };
     }
-    if (tool !== 'clear') return null;
+    if (tool !== 'clear' && tool !== 'move') return null;
     if (!piece) return { x: p.x, y: p.y, half: 0.3, id: null, look: '', html: 'Walk up to a piece' };
+    if (tool === 'move') {
+      const { name } = STRUCTURES[piece.kind];
+      if (placing.fixed) return { ...by(piece), look: 'bad', html: `${icon('close')}${placing.fixed === 'fixed' ? `<b>${name}</b> cannot be moved` : PROBLEMS[placing.fixed]}` };
+      return { ...by(piece), look: '', html: placing.moved === piece.id ? `${icon('check')}It stands here now` : `<b>${name}</b> Tap to move` };
+    }
     if (placing.hasty) return { ...by(piece), look: 'away', html: 'Hold the button' };
     const { list, stacks } = comesBack(sim, piece);
     const back = list.map(({ item, n }) => `<span>${itemIcon(item)}${n}</span>`).join('') + (stacks && ` and ${stacks}`);
@@ -78,4 +87,11 @@ export function clearLabel(sim: Sim, piece: Structure | null): string {
   const { list, stacks } = comesBack(sim, piece);
   const back = list.map(({ item, n }) => `${n} ${ITEMS[item].name.toLowerCase()}`).join(', ');
   return `Hold to take down the ${STRUCTURES[piece.kind].name.toLowerCase()}. ${[back, stacks].filter(Boolean).join(' and ') || 'Nothing'} back`;
+}
+
+/** The same for the button that picks a piece up. */
+export function moveLabel(piece: Structure | null, why: StayProblem | null): string {
+  if (!piece) return 'Move: nothing near';
+  const name = STRUCTURES[piece.kind].name.toLowerCase();
+  return !why ? `Pick up the ${name} to move it` : why === 'fixed' ? `The ${name} cannot be moved` : `The ${name} cannot be moved now. ${PROBLEMS[why]}`;
 }

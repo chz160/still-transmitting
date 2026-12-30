@@ -30,6 +30,8 @@ export type Command =
   | { type: 'place'; kind: StructureKind; x: number; y: number; rot: Turn }
   /** Takes a piece down, or a ghost away. */
   | { type: 'dismantle'; id: number }
+  /** Puts a piece somewhere else, with all that is in it. `canMove` says beforehand whether that works. Until this comes, nothing about the piece has changed. */
+  | { type: 'relocate'; id: number; x: number; y: number; rot: Turn }
   /** Puts one material into a damaged piece. The screen of a box needs this, because the button opens the box. */
   | { type: 'mend'; id: number }
   /** Puts one piece of wood on a fire. The page for cooking needs this, because the button opens that page. */
@@ -586,6 +588,8 @@ export type SimEvent =
   /** The bag had no room for some of what came out of a piece. It lies on the ground there. */
   | { type: 'spilled' }
   | { type: 'placed'; id: number; kind: StructureKind; x: number; y: number }
+  /** The player has put a piece somewhere else. `x`, `y` is where it stands now. */
+  | { type: 'relocated'; id: number; kind: StructureKind; x: number; y: number }
   /** The button did its work at a structure. `done` means that this finished it. */
   | { type: 'worked'; verb: WorkVerb; id: number; kind: StructureKind; x: number; y: number; done: boolean }
   /** The screen of a storage box should open. `taken` is what somebody has carried off since the last time. */

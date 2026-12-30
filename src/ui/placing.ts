@@ -1,13 +1,15 @@
 import { BUILD, PLACING, STRUCTURES, type StructureKind } from '../data/structures.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
-import { isAngryMode } from '../sim/systems/animals.ts';
-import { sees } from '../sim/systems/light.ts';
-import { canPlace, contents, footprint, gapTo, type PlaceProblem } from '../sim/systems/structures.ts';
-import type { Command, KeptMode, SimEvent, Structure, Turn } from '../sim/types.ts';
+import { hardPressed } from '../sim/systems/danger.ts';
+import { canLift, canMove, type MoveProblem, type StayProblem } from '../sim/systems/relocate.ts';
+import { canPlace, contents, footprint, gapTo, pieceById } from '../sim/systems/structures.ts';
+import type { Command, SimEvent, Structure, Turn } from '../sim/types.ts';
 
-/** What the player has in hand to place with: a blueprint, or the crowbar for taking down. */
-export type Tool = StructureKind | 'clear';
+export { hardPressed };
+
+/** What the player has in hand to place with: a blueprint, the crowbar for taking down, or bare hands for moving. */
+export type Tool = StructureKind | 'clear' | 'move';
 
 /** Where the outline is. */
 export interface Spot {
@@ -17,7 +19,7 @@ export interface Spot {
   y: number;
   rot: Turn;
   /** Why nothing can be placed there. */
-  problem: PlaceProblem | null;
+  problem: MoveProblem | null;
   /** What was marked out here a moment ago, so that this is no mistake yet. */
   fresh: boolean;
 }
@@ -28,26 +30,11 @@ export interface Thumb {
   held: boolean;
 }
 
-/** Modes in which one that is near does not want to fight. A Hollow that listens has heard nothing yet. */
-const CALM: ReadonlySet<KeptMode> = new Set(['watch', 'retreat', 'flee', 'down', 'listen', 'lured']);
-
-/** Whether the player needs both thumbs for a fight. What is hidden must not give itself away by this, unless it is already coming. */
-export function hardPressed(sim: Sim): boolean {
-  const p = sim.state.player;
-  // A boar only once it is after the player: one that lives nearby must not keep them from building.
-  if (sim.state.animals.some((an) => an.area === p.area && isAngryMode(an) && Math.hypot(an.x - p.x, an.y - p.y) < PLACING.fight)) return true;
-  return sim.state.kept.some((k) => {
-    if (k.area !== p.area || k.mode === 'down') return false;
-    const d = Math.hypot(k.x - p.x, k.y - p.y);
-    return (!CALM.has(k.mode) && !k.prey && d < PLACING.fight) || (d < PLACING.near && sees(sim, k));
-  });
-}
-
 /** From 0 to 3: how a piece has to be turned so that its front looks at a player who looks this way. */
 const facingBack = (facing: number): Turn => ((Math.round((facing * 2) / Math.PI) + 5) % 4) as Turn;
 
 /**
- * Marking out and taking down: the outline that goes ahead of the player, and what the three buttons do with it. Knows nothing of the screen. It
+ * Marking out, moving and taking down: the outline that goes ahead of the player, and what the three buttons do with it. Knows nothing of the screen. It
  * reads the sim and answers with commands, one tick at a time, so that what a press does is what the outline showed.
  */
 export class Placing {
@@ -57,8 +44,14 @@ export class Placing {
   waiting = false;
   /** Where the next piece would go. Null while waiting, or with another tool. */
   spot: Spot | null = null;
-  /** What would be taken down. */
+  /** What would be taken down or picked up. */
   piece: Structure | null = null;
+  /** Why that one cannot be picked up. */
+  fixed: StayProblem | null = null;
+  /** The piece that has been picked up, or null. Only the player's mind is on it: in the sim it stands where it stood until it is put down. */
+  lifted: number | null = null;
+  /** The one that was put down last, until the player goes on to another. */
+  moved: number | null = null;
   /** From 0 to 1: how far the button has been held for taking down. */
   progress = 0;
   /** The last press did nothing. Read and cleared by the screen. */
@@ -83,9 +76,15 @@ export class Placing {
     return this.settle <= 0;
   }
 
+  /** There is something in hand that can be turned. */
+  get turns(): boolean {
+    return this.tool !== 'clear' && (this.tool !== 'move' || this.lifted !== null);
+  }
+
   start(sim: Sim, tool: Tool): void {
     this.tool = tool;
     this.hasty = false;
+    this.lifted = this.moved = null;
     this.spot = this.piece = null;
     this.rot = facingBack(sim.state.player.facing);
     this.waiting = hardPressed(sim);
@@ -96,13 +95,21 @@ export class Placing {
 
   stop(): void {
     if (this.tool === null) return;
-    this.tool = this.spot = this.piece = null;
+    this.tool = this.spot = this.piece = this.lifted = null;
     this.waiting = false;
     this.swap();
   }
 
+  /** What cancel does: leaves a piece that was picked up where it is, to choose another, or else puts the tool away. */
+  back(sim: Sim): void {
+    if (this.lifted === null) return this.stop();
+    this.lifted = null;
+    this.swap();
+    this.aim(sim);
+  }
+
   turn(sim: Sim): void {
-    if (!this.on || this.tool === 'clear') return;
+    if (!this.on || !this.turns) return;
     this.rot = ((this.rot + 1) % 4) as Turn;
     this.aim(sim);
   }
@@ -129,7 +136,9 @@ export class Placing {
     if (!thumb.held) this.release();
     // Acts on what the player saw when the thumb came down, and only then moves the outline on.
     const pressed = thumb.pressed && this.settled;
-    return this.tool === 'clear' ? this.clear(sim, pressed, thumb.held) : this.mark(sim, pressed, thumb.held);
+    if (this.tool === 'clear') return this.clear(sim, pressed, thumb.held);
+    if (this.tool === 'move') return pressed ? this.move(sim) : null;
+    return this.mark(sim, pressed, thumb.held);
   }
 
   /** Call after each tick, and whenever the player may have moved: brings the outline to where the player looks now. */
@@ -145,9 +154,27 @@ export class Placing {
       if (this.piece?.id !== was?.id) this.hasty = false;
       return;
     }
+    if (tool === 'move') return this.aimMove(sim);
     const { x, y } = this.ahead(sim, tool);
     if (this.laid && (this.laid.x !== x || this.laid.y !== y)) this.laid = null;
     this.spot = { kind: tool, x, y, rot: this.rot, problem: canPlace(sim, tool, x, y, this.rot), fresh: this.laid !== null };
+  }
+
+  private aimMove(sim: Sim): void {
+    const s = this.lifted === null ? null : pieceById(sim, this.lifted);
+    if (s && s.area === sim.state.player.area) {
+      const { x, y } = this.ahead(sim, s.kind);
+      this.piece = null;
+      this.spot = { kind: s.kind, x, y, rot: this.rot, problem: canMove(sim, s, x, y, this.rot), fresh: false };
+      return;
+    }
+    // Broken meanwhile, or left behind on another map.
+    if (this.lifted !== null) this.swap();
+    this.lifted = this.spot = null;
+    // What stands beside something that can be moved is hardly what they came for.
+    this.piece = this.nearest(sim, (o) => !!STRUCTURES[o.kind].movable) ?? this.nearest(sim);
+    this.fixed = this.piece && canLift(sim, this.piece);
+    if (this.piece?.id !== this.moved) this.moved = null;
   }
 
   /** Makes room as soon as somebody comes for the player, and takes its place again once they have been left alone for a while. */
@@ -163,6 +190,13 @@ export class Placing {
   }
 
   onEvents(events: readonly SimEvent[]): void {
+    // Only now is it down. Then the hands are free for the next.
+    const put = this.tool === 'move' && events.find((e) => e.type === 'relocated');
+    if (put) {
+      this.lifted = this.spot = null;
+      this.moved = put.id;
+      this.swap();
+    }
     // Whoever is hit out of the dark needs the dodge button too.
     if (this.tool !== null && events.some((e) => e.type === 'playerHurt')) {
       this.calm = 0;
@@ -204,13 +238,33 @@ export class Placing {
     return { type: 'place', kind, x, y, rot };
   }
 
-  private nearest(sim: Sim): Structure | null {
+  /** The first press picks a piece up, the second puts it down. */
+  private move(sim: Sim): Command | null {
+    const { spot, piece, lifted } = this;
+    if (lifted === null) {
+      if (!piece || canLift(sim, piece)) this.refused = true;
+      else {
+        this.lifted = piece.id;
+        this.rot = piece.rot;
+        this.moved = null;
+        // The same button puts it down, and the second half of a double tap must not.
+        this.swap();
+      }
+      return null;
+    }
+    const s = pieceById(sim, lifted);
+    if (s && spot && !canMove(sim, s, spot.x, spot.y, spot.rot)) return { type: 'relocate', id: lifted, x: spot.x, y: spot.y, rot: spot.rot };
+    this.refused = true;
+    return null;
+  }
+
+  private nearest(sim: Sim, may: (s: Structure) => boolean = () => true): Structure | null {
     const p = sim.state.player;
     const at = { x: p.x + Math.cos(p.facing) * BUILD.reach, y: p.y + Math.sin(p.facing) * BUILD.reach };
     let best: Structure | null = null;
     let least = PLACING.clearWithin;
     for (const s of sim.state.structures) {
-      if (s.area !== p.area || gapTo(s, p) > BUILD.reach) continue;
+      if (s.area !== p.area || !may(s) || gapTo(s, p) > BUILD.reach) continue;
       // The same one as before, if it is a close call.
       const d = gapTo(s, at) - (s.id === this.piece?.id ? PLACING.steady * 2 : 0);
       if (d >= least) continue;

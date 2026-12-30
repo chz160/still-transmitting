@@ -293,8 +293,8 @@ svg {
 }
 /* Placing: three buttons in the places of dodge, the quick item and the bag */
 .pad[data-placing=''] :is(.place, .turn-piece, .cancel),
-.pad:is([data-placing='plan'], [data-placing='clear']) :is(.dodge, .quick, .bag),
-.pad[data-placing='clear'] .turn-piece {
+.pad:is([data-placing='plan'], [data-placing='clear'], [data-placing='move']) :is(.dodge, .quick, .bag),
+.pad:is([data-placing='clear'], [data-placing='move']) .turn-piece {
   display: none;
 }
 /* They are not mistaken for the ones that they replace. */
@@ -1970,6 +1970,14 @@ button.tile {
   .menu .go.quiet {
     min-height: 48px;
     font-size: 17px;
+  }
+  /* Side by side, or what is still needed for the pieces that are marked out would have no room. The words are enough then. */
+  .tools {
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+  }
+  .tools .go:not(:only-child) svg {
+    display: none;
   }
   .roll .scroll {
     scroll-padding-bottom: 28px;

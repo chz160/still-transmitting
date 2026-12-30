@@ -51,6 +51,8 @@ export function partsOf(sim: Sim, e: SimEvent): readonly Part[] | undefined {
       if (e.verb !== 'build' && e.verb !== 'repair') return undefined;
       if (e.done && e.verb === 'build' && (e.kind === 'campfire' || e.kind === 'standingTorch')) return ['fire/light'];
       return ['with/hammer', PIECE_PARTS[e.kind]];
+    case 'relocated':
+      return [PIECE_PARTS[e.kind]];
     case 'pickup':
       return [ITEM_PARTS[e.item] ?? 'get/soft'];
     case 'decoyHit':

@@ -40,7 +40,7 @@ import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { besiegers } from './sim/systems/sleep.ts';
-import { seesPlace } from './sim/systems/structures.ts';
+import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
@@ -274,13 +274,13 @@ class Game {
     this.controls.bind(this.hud.button('quick'), 'quick', () => this.placing.settled);
     this.controls.bind(this.hud.button('place'), 'place');
     this.controls.onTurn = () => {
-      if (!this.placing.on || this.placing.tool === 'clear') return;
+      if (!this.placing.on || !this.placing.turns) return;
       this.placing.turn(this.sim);
       this.sound.play('tap');
     };
     this.controls.onCancel = () => {
       if (!this.placing.on) return;
-      this.placing.stop();
+      this.placing.back(this.sim);
       this.sound.play('tap', { as: ['ui/close'] });
     };
     this.controls.onRotate = (by) => {
@@ -887,7 +887,7 @@ class Game {
     if (this.mode === 'scene') this.scenes.step(ms / 1000);
     // A scene may just have come to its end.
     const due = this.mode !== 'scene' && ((this.mode !== 'paused' && this.engine.ready) || this.engine.stale);
-    if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.placing.on && this.placing.tool === 'clear' && target?.verb !== 'attack' ? null : target);
+    if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.marked(target));
     this.sayTrouble();
     // Before the marks, which make room for it in the same frame. The name of another map already stands in the dark before it.
     if (this.mode === 'playing' && this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
@@ -958,11 +958,20 @@ class Game {
     this.tell([WAKING]);
   }
 
-  /** Hands the engine what is about to be placed or taken down. */
+  /** What gets a line around it: what the button acts on, but nothing beside a piece that is about to go. One that is being moved keeps the line until it has left. */
+  private marked(target: Target | null): Target | null {
+    const { on, tool, lifted } = this.placing;
+    if (!on || target?.verb === 'attack' || (tool !== 'clear' && tool !== 'move')) return target;
+    const piece = lifted === null ? null : pieceById(this.sim, lifted);
+    return piece && this.placing.spot?.problem !== 'same' ? { verb: 'store', ...middleOf(piece), piece } : null;
+  }
+
+  /** Hands the engine what is about to be placed, moved or taken down. */
   private outline(): void {
-    const { spot, piece } = this.placing;
-    if (spot) this.engine.outline = spot.fresh ? null : { look: { ...spot, ok: !spot.problem } };
-    else this.engine.outline = piece && { look: { ...piece, ok: false }, id: piece.id };
+    const { spot, piece, lifted } = this.placing;
+    // One that has not left its place yet is as good as marked there.
+    if (spot) this.engine.outline = spot.fresh ? null : { look: { ...spot, ok: !spot.problem || spot.problem === 'same' }, ...(lifted !== null && (spot.problem === 'same' ? { id: lifted } : { like: lifted })) };
+    else this.engine.outline = piece && { look: { ...piece, ok: this.placing.tool === 'move' && !this.placing.fixed }, id: piece.id };
   }
 
   /** The buttons for placing, and a few words next to the outline or to what is being built. */
@@ -1155,6 +1164,10 @@ class Game {
           break;
         case 'placed':
           at('rustle', e.x, e.y, 0.6);
+          vibrate('placed');
+          break;
+        case 'relocated':
+          at('thud', e.x, e.y, 0.5);
           vibrate('placed');
           break;
         case 'openBox':

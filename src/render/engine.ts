@@ -169,7 +169,7 @@ export class Engine {
   private marker = new TargetMarker();
   private ghost = new GhostView();
   /** What is about to be placed, or the piece with this id that is about to be taken down. */
-  outline: { look: GhostLook; id?: number } | null = null;
+  outline: { look: GhostLook; id?: number; like?: number } | null = null;
   private sun = new DirectionalLight(0xffffff, 2);
   private hemi = new HemisphereLight(0xffffff, 0x888888, 1.5);
   private dirty = true;
@@ -535,6 +535,10 @@ export class Engine {
         case 'placed':
           this.dirty = true;
           break;
+        case 'relocated':
+          this.dirty = true;
+          this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: 7, speed: 1.2, up: 0.8, size: 0.12, life: 0.5, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] });
+          break;
         case 'pieceGone':
           this.dirty = true;
           if (!seesPlace(this.sim!, e)) break;
@@ -782,7 +786,9 @@ export class Engine {
     this.particles.update(dt);
     this.placeMarker(target, dt);
     const o = this.outline;
-    this.ghost.show(o?.look ?? null, a, o?.id === undefined ? null : this.structures.modelOf(o.id), this.time);
+    const model = o?.id ?? o?.like;
+    const there = model === undefined ? null : this.structures.modelOf(model);
+    this.ghost.show(o?.look ?? null, a, o?.id === undefined ? there && { geometry: there.geometry } : there, this.time);
     this.light(at, dt);
 
     this.laid = !able;
