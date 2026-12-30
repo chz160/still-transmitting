@@ -2,7 +2,7 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive) and 3 (Fear) are built. Of 4 (Island), weather (#27) and all four caves (#24, #25) are there, and of 7 (Release) the settings (#37).
+**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive), 3 (Fear), 4 (Island) and 5 (Legacy) are built. Of 6 (Story) the notes, the journal and the signal (#32) are there, and of 7 (Release) the settings (#37).
 What is due is under "What comes next", and only there.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
@@ -31,6 +31,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
+- The first steps and the cards (#36). A new game asks with short prompts for six things, from walking to a fire, and one tap on the cross ends that. Five cards stop the game once each and say what the radio, a probe, a raid, a survey flag or a low need is and what to do. They never come in a fight, in a cave or two in a row, and
+  "Tips for new players" in the settings turns all of it off. What is said only once now waits behind a pause, a call and a turned phone too. A scripted player gets through the first steps in under a minute of play; **whether they help a person is a question below.**
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
@@ -121,24 +123,26 @@ If a survivor dies, it goes on with the next one and the table says how many it 
 From the mouth of the cave, with a machete and no vest, the careful one heard Vale, beat him and came out again in 19 of 20 games; the other time it came out without having tried. Whoever stands still and holds the button, or walks after him and holds it, never got past the first phase, with any of the four, in 20 games each.
 
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29) and their ruins (#30). The ruins changed nothing here, since nobody dies in these games. The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29), their ruins (#30), the notes (#32), and lost packs and key gear (#141, #31), measured on 89d28a2. The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 2 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 4 | 1 | 0 | 0.8 | 0 |
-| careless | 20 | 27 | 15 | 0.7 | 2.0 | 2.8 |
+| careful | 20 | 3 | 0 | 0 | 0.4 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0 | 0.5 | 0 |
+| careless | 20 | 24 | 16 | 0.6 | 1.6 | 2.6 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
 
-And ten days on seeds 31 to 40:
+And ten days on seeds 1 to 10, on the same version (before it, this table was about seeds 31 to 40, so the two cannot be compared line by line):
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 110 | 9 | 0.1 | 11.5 | 9.8 |
-| wakeful | 10 | 99 | 1 | 0 | 15.8 | 0 |
-| careless | 9: one was taken alive after a boar | 146 | 55 | 4.0 | 9.2 | 7.9 |
+| careful | 9: one died of spores in a cave | 89 | 6 | 0 | 11.6 | 9.8 |
+| wakeful | 10 | 139 | 3 | 0 | 15.9 | 0 |
+| careless | 9: one was beaten by a boar | 177 | 65 | 5.2 | 10.0 | 7.8 |
+
+All careful and wakeful ones had every key item after ten days and had read 12.6 of the 15 notes on average, 13 at most: two or more lie where the bot does not go.
 
 **The gear of #28 changed little for the bot**, measured on the same seeds just before it, after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111): over three days 6, 6 and 25 health lost to blows (careful, wakeful, careless), over ten days 107, 118 and 136, and 10, 10 and 8 lived.
 The reason is that it hardly gets to wear anything. It does not hunt, so in ten days no careful or wakeful one had the hides for even a waterskin; 4 of the 10 careless ones, who fight more animals, sewed one.
@@ -190,10 +194,12 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
 
 ## What comes next
-1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
-2. **Milestone 3:** all of its issues are done.
-3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
-4. **Milestone 5:** final death and new survivors (#29) and ruins, remains and journals (#30) are there. So is the check that no game becomes unwinnable (#31): `src/bot/keygear.ts` looks at every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play. The notes, the journal page and the signal are there too (#32, milestone 6). After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+1. **Playtests that are due:** #47 (milestone 4) and #48 (milestone 5). Noah is on it and answers in the session or on the issue. More questions are at the end of this page.
+2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. Next are the two endings (#34), then the bot that finishes the story (#35), then its playtest (#49). All of them have what they need from the caves.
+3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
+4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160).
+
+That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
 
 ## Known limits
 - The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave: nothing points to a lantern or a modulator in such a place. That matters for #34, which has to say where the modulator is.
@@ -218,6 +224,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 ## To ask at the next playtest
 - The Warden (#33): did you see what each of his blows would hit, and get out of it in time, also in the dark and with the sound off? When did you find out when he can be hurt, and was it too hard, too long or too easy? With which weapon?
 - Vale (#33): did you talk to her before you went to the root, and did you read all that she said? Who is she, as you would tell it to somebody, and what do you think is to be decided there?
+- The first minutes and the cards (#36): start a new game and do only what the yellow prompts say. Was there one that you did not understand, or that asked for something you had done or could not find? And later, when a card stopped the game: did it come at a bad moment, and did you know afterwards what the clicking of the radio is and what to do?
 - The evening of the first raid (#137): a short scene shows them in the trees. Did it come at a good moment, or did it take the picture away when you needed it? If it was gone at once: did your thumb hit "Skip" where the big button had just been? Afterwards, could you point to the side from which they would come?
 - The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
 - Being taken alive (#135): after your first fall, what did you see happen, and to whom? Did you want it to be over sooner, or did you still read the page that comes after it?

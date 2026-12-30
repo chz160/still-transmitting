@@ -26,6 +26,7 @@ import { Backup } from './platform/backup.ts';
 import { SIGNAL } from './data/signal.ts';
 import { QUIET, type Part } from './data/sounds.ts';
 import { ASHORE } from './data/survivors.ts';
+import { AFTER_SCENE, LINES, SKIPPED, type CardId } from './data/teaching.ts';
 import { TICK_RATE } from './data/tuning.ts';
 import type { Weather } from './data/weather.ts';
 import { hearBrowser, keepOffline, reloadNewest } from './platform/offline.ts';
@@ -33,7 +34,7 @@ import { startPlace } from './platform/place.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
 import { keepReached, keepSeen, openingSeen, readReached, scenesOff } from './platform/scenes.ts';
 import { enterFullscreen, hearsBack, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
-import { settings, type Quality } from './platform/settings.ts';
+import { settings, tipsOff, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { WARDEN_HEAD } from './render/warden.ts';
@@ -48,13 +49,15 @@ import { isFinal } from './sim/systems/capture.ts';
 import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
+import { hardPressed } from './sim/systems/danger.ts';
+import { incoming } from './sim/systems/foes.ts';
 import { signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
-import type { Cause, GameState, SimEvent, Loot, WorkVerb } from './sim/types.ts';
+import type { Cause, GameState, Input, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { isWater } from './sim/world/area.ts';
 import { areaInSteps } from './sim/world/world.ts';
 import type { Early } from './start.ts';
@@ -70,7 +73,7 @@ import { Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
 import { journalPage } from './ui/journal.ts';
-import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
+import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
 import { notePage } from './ui/note.ts';
 import { talkPage } from './ui/talk.ts';
@@ -78,6 +81,8 @@ import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
+import { Cards } from './ui/cards.ts';
+import { FirstSteps } from './ui/firstSteps.ts';
 import { RaidScene } from './ui/raidScene.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
@@ -120,13 +125,14 @@ const NIGHT_CUE = 4000;
 
 /** Asked once, because the scene before a raid would ask in every tick. */
 const NO_SCENES = scenesOff();
+const NO_TIPS = tipsOff();
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat' | 'scene';
 
 class Game {
   sim = firstGame();
-  mode: Mode = 'title';
   readonly hud = new Hud();
+  private at: Mode = 'title';
   private banner = new Banner();
   private glow = new BeaconGlow();
   private gathering = new GatheringGlow();
@@ -161,6 +167,11 @@ class Game {
   private score = new Score();
   private wire = new Wire();
   private radio = new RadioWords();
+  /** What a new player can do next, and the cards that explain a warning. */
+  readonly steps = new FirstSteps();
+  readonly cards = new Cards(this.radio);
+  /** The one that is open. */
+  private card: CardId | null = null;
   /** How far the blind hear the player. */
   readonly loudness = new Loudness();
   private players = {
@@ -169,8 +180,9 @@ class Game {
     figure: (...n: Parameters<Sound['figure']>) => {
       this.sound.figure(...n);
       this.wire.show(n[0]);
-      // One thing to read about the radio at a time: the beacon comes over it too. These words come with the next figure.
-      if (!this.hud.explains) this.sayRadio(this.radio.heard(this.sim, this.scape.stage));
+      this.cards.figure(this.sim);
+      // One thing to read at a time: the beacon comes over the radio too, and a card may be on its way. These words come with a later figure.
+      if (!this.hud.explains && this.cards.mayTalk(this.sim, this.waits)) this.sayRadio(this.radio.heard(this.sim, this.scape.stage));
     },
   };
   private settingsPage = new SettingsPage(
@@ -232,7 +244,17 @@ class Game {
   /** The tap has asked for full screen already, and nothing but a tap may. */
   private entered = false;
 
+  get mode(): Mode {
+    return this.at;
+  }
+  /** Whatever stops the game sets this, so what is said only once cannot go by unseen, behind whichever page or call. */
+  set mode(to: Mode) {
+    this.at = to;
+    this.hud.still(to !== 'playing');
+  }
+
   constructor(early: Early, canvas: HTMLCanvasElement, readonly engine: Engine) {
+    this.mode = 'title';
     this.pages = new Pages(early.layer);
     this.updates = new Updates({
       pages: this.pages,
@@ -313,6 +335,7 @@ class Game {
     this.controls.onRotate = (by) => {
       this.engine.rotate(by);
       this.hud.marks.turn(by);
+      this.steps.turned();
     };
     this.controls.onPause = () => {
       // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
@@ -323,6 +346,12 @@ class Game {
     this.hud.onBarred = () => this.sound.play('tap', { as: ['ui/no'] });
     onTap(this.hud.button('rotate'), () => this.controls.onRotate(1));
     onTap(this.hud.button('pause'), () => this.pause());
+    onTap(this.hud.button('skip'), () => {
+      this.steps.skip();
+      this.hud.showPrompt(null);
+      this.hud.toast(SKIPPED);
+      this.sound.play('tap', { as: ['ui/close'] });
+    });
     onTap(this.hud.button('bag'), () => this.placing.settled && this.controls.onBag());
     onTap(this.hud.button('turn'), () => this.placing.settled && this.controls.onTurn());
     onTap(this.hud.button('cancel'), () => this.placing.settled && this.controls.onCancel());
@@ -435,7 +464,7 @@ class Game {
 
   /** Does what the settings of this phone say, at once. Whatever is new in them belongs in here. */
   private obey(): void {
-    const { left, buttons, lessShake, lessFlash, quality, smooth, volumes } = settings.now;
+    const { left, buttons, lessShake, lessFlash, tips, quality, smooth, volumes } = settings.now;
     dress(settings.now);
     this.hud.root.classList.toggle('lefty', left);
     this.scenes.root.classList.toggle('lefty', left);
@@ -443,6 +472,7 @@ class Game {
     // The Kept learn where the controls are.
     this.controls.layout = { left, buttons };
     flashes.steady = lessFlash;
+    this.cards.off = this.steps.off = !tips || NO_TIPS;
     this.engine.settings.shake = lessShake ? 0 : 1;
     const level = levelOf(quality);
     if (level !== this.engine.settings.quality) {
@@ -610,7 +640,10 @@ class Game {
   private tellRaid(): void {
     const { from } = this.sim.state.attention.raid!;
     const way = Math.atan2(Math.cos(from), Math.sin(from));
-    this.interlude(gatheringScene(way - this.engine.cameraYaw, way, { rain: skyOver(this.sim) === 'rain', fire: this.sim.lamps.some((l) => !l.carried && l.area === this.sim.area.id) }));
+    this.interlude(gatheringScene(way - this.engine.cameraYaw, way, { rain: skyOver(this.sim) === 'rain', fire: this.sim.lamps.some((l) => !l.carried && l.area === this.sim.area.id) }), () => {
+      // The scene shows what is coming, and not what to do.
+      if (!this.cards.off && this.mode === 'playing') this.instruct(AFTER_SCENE);
+    });
   }
 
   /** The first time that anybody in this game sees Vale or wakes the Warden. The sim has already put down that it has happened. */
@@ -621,7 +654,7 @@ class Game {
   }
 
   /** A scene in the middle of play, and back to where they were. */
-  private interlude(scene: Scene): void {
+  private interlude(scene: Scene, then = () => {}): void {
     const untapped = (go: () => void) => {
       this.entered = true;
       go();
@@ -630,6 +663,7 @@ class Game {
     untapped(() => this.stage([scene], false, 0, () => {
       this.wakeFrom(this.scenes.dark);
       untapped(() => this.play());
+      then();
     }));
   }
 
@@ -705,6 +739,11 @@ class Game {
     // Also after the game was closed on that page: nothing else says how to get out, and that the next defeat is the last.
     const { waking } = this.sim.state.player;
     if (waking && this.pages.name !== 'captured') return this.wakeInCell(waking);
+    // However it was closed: by its button, a key or the phone's back gesture.
+    if (this.card && this.pages.name === 'card') this.cards.read(this.sim, this.card);
+    this.cards.begin(this.card !== null || this.mode === 'scene');
+    this.card = null;
+    this.steps.begin();
     this.pages.close();
     this.mode = 'playing';
     this.raidScene.begin();
@@ -810,6 +849,34 @@ class Game {
     });
     // Also if the game is closed on this page: then it waits in the journal, as something new.
     this.autosave();
+  }
+
+  /** Something happens for the first time. The world stands still until the player has read what it is and what to do. */
+  private explain(card: CardId): void {
+    this.halt();
+    this.wire.clear();
+    this.card = card;
+    this.pages.open('card', cardPage(this.cards.wordsOf(this.sim, card)), { on: () => this.resume() }, true);
+    // The same as with the message that it stands for.
+    if (card === 'need') this.sound.play('warn');
+    else this.sound.play('tap', { as: ['ui/open'] });
+    this.forgetBack = onBack(() => {
+      this.resume();
+      return this.pages.name !== 'card';
+    });
+    this.autosave();
+  }
+
+  /** Says something that is said only once, so it stays longer and waits while the game stands still. */
+  private instruct(text: string): void {
+    this.hud.toast(text, false, LINES.stays);
+    this.cards.spoke();
+  }
+
+  /** How it stands with the scene before the first raid. Without scenes a card has to say it. */
+  private get waits() {
+    const stands = this.raidScene.stands(this.sim);
+    return NO_SCENES && stands === 'open' ? 'missed' : stands;
   }
 
   /** The same from the journal, which is still there behind it. */
@@ -1033,17 +1100,29 @@ class Game {
           this.tellRaid();
           break;
         }
+        const card = this.cards.step(this.sim, input, busy, this.hud.speaks, this.waits);
+        if (card) {
+          this.explain(card);
+          break;
+        }
         this.stepping = true;
         this.sim.step(input);
         this.stepping = false;
         const heard = this.loudness.step(this.sim);
-        if (heard) this.hud.heard(heard);
+        if (heard) {
+          this.hud.heard(heard);
+          this.cards.spoke();
+        }
         this.placing.onEvents(this.sim.events);
         this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
-        this.hud.onEvents(this.sim.events);
+        // A low need may wait for its card, and its sound with it.
+        const told = this.cards.tell(this.sim, this.waits);
+        this.hud.onEvents(told);
+        if (this.hud.explains) this.cards.spoke();
         this.banner.onEvents(this.sim.events);
-        this.react(this.sim.events);
+        this.react(told);
+        this.guide(input);
         const sign = this.signs.step(this.sim, this.brush);
         if (sign) this.playAt(sign.sound, sign.x, sign.y);
         this.hearOmens();
@@ -1069,6 +1148,7 @@ class Game {
     const due = this.mode !== 'scene' && ((this.mode !== 'paused' && this.engine.ready) || this.engine.stale);
     if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.marked(target));
     this.sayTrouble();
+    this.teach();
     // Before the marks, which make room for it in the same frame. The name of another map already stands in the dark before it.
     if (this.mode === 'playing' && this.banner.update(this.sim, dt, this.placing.on)) this.hud.marks.stale = true;
     if (this.mode === 'playing' && !between) {
@@ -1087,6 +1167,23 @@ class Game {
     if (drawn || !this.engine.drawn) this.getReady(performance.now() - start);
     if (!between) this.measure(ms, performance.now() - start);
   };
+
+  /** What a new player can do next, after each tick. Not while there is anything else to look at. */
+  private guide(input: Input): void {
+    const { sim } = this;
+    if (!this.steps.going(sim)) return this.steps.stop();
+    const clear = !this.hud.instructs && !sim.state.player.held && !hardPressed(sim) && incoming(sim, true) === null && !this.cards.due(sim, this.waits);
+    this.steps.step(sim, input, pickTarget(sim), this.placing, clear);
+  }
+
+  /** The prompts of the first steps, and what is said in passing. */
+  private teach(): void {
+    if (this.inMenu) this.menu.root.dataset.lesson = this.steps.inBag(this.sim);
+    if (this.mode !== 'playing') return;
+    this.hud.showPrompt(this.steps.prompt);
+    const line = this.placing.tool === null && this.cards.line(this.sim, this.hud.speaks, this.waits);
+    if (line) this.instruct(line);
+  }
 
   /** A blow is coming: felt when the Dodge button lights up, which is what says so on the screen. */
   private warn(dt: number): void {
@@ -1213,13 +1310,15 @@ class Game {
     // Without effects there is no hum to wait for.
     const hums = this.scape.hums && settings.now.volumes.effects > 0;
     if (playing || setting || this.inMenu) this.score.step(this.scape.mood, this.scape.stage, dt, this.players, hums, !playing);
-    if (playing) this.sayRadio(this.radio.look(this.sim));
+    if (playing && this.cards.mayTalk(this.sim, this.waits)) this.sayRadio(this.radio.look(this.sim));
     if (this.mode === 'scene') return this.sound.step(this.scenes.levels, this.scenes.running ? 1 : 0, dt);
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
   }
 
   private sayRadio(words: string | null): void {
-    if (words) this.hud.toast(words, true);
+    if (!words) return;
+    this.hud.toast(words, true);
+    this.cards.spoke();
   }
 
   /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. By day they do so where it can be heard. */
@@ -1313,6 +1412,8 @@ class Game {
 
   /** Sound and vibration for what just happened. */
   private react(events: readonly SimEvent[]): void {
+    this.steps.onEvents(events);
+    this.cards.onEvents(this.sim, events);
     for (const e of events) {
       const own = OWN_EVENTS.has(e.type) || (e.type === 'pieceGone' && !e.broken);
       const as = partsOf(this.sim, e);

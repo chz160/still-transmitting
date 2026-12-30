@@ -80,6 +80,8 @@ for (const [who, scene, game] of MEETINGS) {
     expect(run.calls).toBeLessThanOrEqual(budgets.drawCalls);
     expect(run.triangles).toBeLessThanOrEqual(budgets.triangles);
     expect(await mode(page)).toBe('playing');
+    // What is said after the scene before a raid belongs to that alone.
+    await expect(page.getByText('Get behind your walls')).toHaveCount(0);
     const after = JSON.parse(await state(page)) as GameState;
     expect(hashState(after)).toBe(hashState(JSON.parse(before) as GameState));
 
