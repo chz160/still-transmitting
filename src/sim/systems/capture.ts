@@ -3,7 +3,7 @@ import { ITEMS, type ItemId } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
 import { BUILD } from '../../data/structures.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
-import { add, keepsOut, PACK_STACKS, packSize, pour, stow, stowAll } from '../pack.ts';
+import { add, has, keepsOut, PACK_STACKS, packSize, pour, stow, stowAll } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Input, LostPack, Obstacle, Player, Stack } from '../types.ts';
 import { getArea } from '../world/world.ts';
@@ -122,9 +122,12 @@ function putBack(sim: Sim, to: LostPack, { item, n, wear }: Stack): void {
   if (lost?.pack === to.id) add(lost.carried, Infinity, item, n, wear);
 }
 
-/** What was in the hand and on the quick button is there again as soon as they have it, unless they have put something else there. */
+/**
+ * What was in the hand and on the quick button is there again as soon as they have it, unless they have put something else there. An empty hand also takes a weapon of the same
+ * kind that they had in the bag already, whatever of the pack they have taken.
+ */
 function toHand(p: Player, { weapon, quick }: LostPack, got: ReadonlySet<ItemId>, theirs: boolean): void {
-  if (!p.weapon && weapon && got.has(weapon)) p.weapon = weapon;
+  if (!p.weapon && weapon && got.size && has(p.pack, weapon)) p.weapon = weapon;
   // What would leave the hand for good is only there again for the one who chose it. Anybody else would reach for food, and throw away a tin that they do not know of.
   if (!p.quick && quick && got.has(quick) && (ITEMS[quick].kind !== 'gadget' || theirs)) p.quick = quick;
 }

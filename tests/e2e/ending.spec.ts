@@ -57,7 +57,7 @@ async function onThePage(page: Page): Promise<void> {
   expect(await page.evaluate(() => [(window.__game as unknown as Told).engine.camera.zoom, (window.__game as unknown as Told).engine.stage.plots.size])).toEqual([1, 0]);
 }
 
-for (const who of ['in a camp of a hundred pieces in the wood', 'in the middle of a raid', 'in a cave, with a camp above it', 'in the cell', 'with nothing built, in the thick of the wood'] as const) {
+for (const who of ['in a camp of a hundred pieces in the wood', 'in a camp with key gear in its boxes and things lying about', 'in the middle of a raid', 'in a cave, with a camp above it', 'in the cell', 'with nothing built, in the thick of the wood'] as const) {
   const built = who !== 'in the cell' && who !== 'with nothing built, in the thick of the wood';
   test(`whoever dies ${who}: the scene leads to the page in time and within the budgets, and changes nothing`, async ({ page }) => {
     await live(page, who);
@@ -252,9 +252,10 @@ test('the button is under the other thumb for the left-handed', async ({ page })
 });
 
 test('the memory that it takes on the graphics chip is given back', async ({ page }) => {
-  await live(page, 'in a camp');
+  const who = 'in a camp with key gear in its boxes and things lying about';
+  await live(page, who);
   const through = async () => {
-    await again(page, 'in a camp');
+    await again(page, who);
     await fall(page);
     await until(page, 'days', 5);
     await frames(page, 30);
