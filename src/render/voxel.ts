@@ -351,6 +351,8 @@ export interface Part {
   y: number;
   z: number;
   quarters: number;
+  /** Turned by this much besides, in radians, as an object is by its `rotation.y`. */
+  turn?: number;
   /** How far it leans, along x and z for each metre of height. */
   lean?: readonly [number, number];
   /** Its shadow comes from here. Otherwise it has none, or something else casts it. */
@@ -370,11 +372,13 @@ export function mergeUpright(parts: Part[]): BufferGeometry {
   let v = 0;
   let i = 0;
   let dark = main;
-  for (const { geometry: g, x, y, z, quarters, lean = [0, 0], casts } of parts) {
+  for (const { geometry: g, x, y, z, quarters, turn, lean = [0, 0], casts } of parts) {
     const from = g.getAttribute('position').array;
     const facing = g.getAttribute('normal').array;
-    const c = [1, 0, -1, 0][quarters & 3]!;
-    const s = [0, 1, 0, -1][quarters & 3]!;
+    // Exactly, for whatever stands on the grid.
+    const around = turn === undefined ? null : (quarters * Math.PI) / 2 - turn;
+    const c = around === null ? [1, 0, -1, 0][quarters & 3]! : Math.cos(around);
+    const s = around === null ? [0, 1, 0, -1][quarters & 3]! : Math.sin(around);
     for (let k = 0; k < from.length; k += 3) {
       const to = v * 3 + k;
       const h = from[k + 1]!;

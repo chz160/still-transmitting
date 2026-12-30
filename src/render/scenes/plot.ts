@@ -1,9 +1,10 @@
 import { Group, InstancedMesh, Matrix4, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import { END, END_OF_FIRE } from '../../data/endScene.ts';
+import { ITEMS } from '../../data/items.ts';
 import type { Sim } from '../../sim/sim.ts';
 import { middleOf } from '../../sim/systems/structures.ts';
 import type { Point } from '../../sim/path.ts';
-import type { Structure } from '../../sim/types.ts';
+import type { Drop, Structure } from '../../sim/types.ts';
 import { heightAt, type Area } from '../../sim/world/area.ts';
 import { toPlace } from '../../sim/world/island.ts';
 import { COVER_REACH, wayToCamera, type Bulk } from '../cover.ts';
@@ -12,11 +13,12 @@ import { LANDMARK_BLOCK, landmarkGeometry, landmarkModel } from '../models/landm
 import { sproutGeometry, SPROUTS } from '../models/ruins.ts';
 import { flameGeometry, structureGeometry } from '../models/structures.ts';
 import { once } from '../models/once.ts';
+import { dropGeometry, dropTurn } from '../models/tools.ts';
 import { allRemainModels, Remains } from '../remains.ts';
 import { PropsView } from '../props.ts';
 import { dressOf } from '../structures.ts';
 import { CHUNK, meshChunk } from '../terrain.ts';
-import { castPart, type Part } from '../voxel.ts';
+import { castPart, mergeUpright, type Part } from '../voxel.ts';
 
 const { decay } = END;
 
@@ -85,6 +87,17 @@ interface Item {
 const softly = (k: number) => k * k * (3 - 2 * k);
 const part = (k: number, from: number, long: number) => Math.max(0, Math.min(1, (k - from) / long));
 const still = (matrix: Matrix4): Item => ({ matrix, at: (_, m) => (m.copy(matrix), true) });
+/** As large as `grown` says, from nothing at 0 to itself at 1. */
+const sized = (matrix: Matrix4, grown: (k: number) => number): Item => ({
+  matrix,
+  at: (k, m) => {
+    const t = softly(grown(k));
+    m.copy(matrix).scale(size.setScalar(t));
+    return t > 0;
+  },
+});
+/** What was in a box is seen in this last part of its fall, when it is no higher than what lies in it. */
+const COMES_OUT = 0.4;
 
 /** The most of the picture that a phone shows of a plot, in metres at the zoom of play, to each side and up and down. The widest phones are 2.4 times as wide as high. */
 const HALF = { w: 12.8, h: 5.8 };
@@ -92,7 +105,7 @@ const HALF = { w: 12.8, h: 5.8 };
 const HIGHER = 5;
 
 /**
- * A piece of the map of the game, wherever the player is, with what stands on it: the ground, what grows there, the landmarks, everything built and what the dead have left. All of it is taken
+ * A piece of the map of the game, wherever the player is, with what stands on it: the ground, what grows there, the landmarks, everything built, what lies loose and what the dead have left. All of it is taken
  * from the game itself, once as it is (`before`) and once as it will be when somebody else has come ashore (`after`, `ending.ts`). `grows` leads from the one to the other.
  *
  * Its places count from its middle. It is made in pieces like a made-up stage (`SetView`), and nothing of it is left after the scene.
@@ -104,6 +117,8 @@ export class Plot {
   private readonly shown: { mesh: InstancedMesh; items: Item[] }[] = [];
   private readonly spots = new Map<string, Vector3>();
   private fires: Mesh | null = null;
+  /** The loose things that lie there all the time, in one mesh: somebody may have thrown down a whole bag. */
+  private lying: Mesh | null = null;
   /** What has to be seen: the places on the camp and on what the dead leave there where something could cover them. */
   private readonly wanted: Vector3[] = [];
   private gone = false;
@@ -178,6 +193,8 @@ export class Plot {
       ...this.places.map((p) => () => void landmarkGeometry(p.id)),
       ...looks.values(),
       ...allRemainModels,
+      // What it takes to finish may fall out of a box.
+      ...[...new Set([...before.state.drops.filter((d) => d.area === area.id), ...near.flatMap((s) => s.box ?? []).filter((o) => ITEMS[o.item].required)].map((o) => o.item))].map((item) => () => void dropGeometry(item)),
     ];
   }
 
@@ -284,14 +301,31 @@ export class Plot {
         continue;
       }
       const from = Math.max(free, decay.from + ((Math.abs(p.x * 7.3 + p.z * 3.1) % 1) * (decay.to - decay.from)));
-      put(p.geometry, {
-        matrix,
-        at: (k, m) => {
-          const t = softly(part(k, from, Math.min(decay.sprouts, 1 - from)));
-          m.copy(matrix).scale(size.setScalar(t));
-          return t > 0;
-        },
-      });
+      put(p.geometry, sized(matrix, (k) => part(k, from, Math.min(decay.sprouts, 1 - from))));
+    }
+
+    const loose = (o: Sim) => o.state.drops.filter((d) => d.area === area.id && near(d.x, d.y));
+    const wereThere = new Map(loose(before).map((d) => [d.id, d]));
+    const lie: Part[] = [];
+    for (const d of loose(after)) {
+      const at = { x: d.x, y: heightAt(area, Math.floor(d.x), Math.floor(d.y)) / 2, z: d.y };
+      if (inside(d.x, d.y)) this.wanted.push(...lowOn(at.x, at.y, at.z));
+      if (wereThere.delete(d.id)) {
+        lie.push({ geometry: dropGeometry(d.item), ...at, quarters: 0, turn: dropTurn(d.id), casts: true });
+        continue;
+      }
+      // It comes out from under the box that it was in, while that gives way.
+      const end = Math.max(freed.get(Math.floor(d.y) * area.w + Math.floor(d.x)) ?? 0, decay.from + decay.falls);
+      put(dropGeometry(d.item), sized(layAt(area, d), (k) => part(k, end - decay.falls * COMES_OUT, decay.falls * COMES_OUT)));
+    }
+    // And whatever nobody could get at any more is back in its cave.
+    for (const d of wereThere.values()) put(dropGeometry(d.item), sized(layAt(area, d), (k) => 1 - part(k, decay.to - decay.falls, decay.falls)));
+    if (lie.length) {
+      this.lying = new Mesh(mergeUpright(lie), this.blocks);
+      this.lying.name = 'loose';
+      this.lying.castShadow = this.lying.receiveShadow = true;
+      castPart(this.lying);
+      this.root.add(this.lying);
     }
 
     for (const [g, items] of all) {
@@ -377,6 +411,7 @@ export class Plot {
   rest(): void {
     this.gone = true;
     this.root.traverse((o) => o instanceof InstancedMesh && o.dispose());
+    this.lying?.geometry.dispose();
     for (const c of this.ground) for (const g of [c.ground, c.water]) g?.dispose();
     this.root.removeFromParent();
     this.root.clear();
@@ -384,6 +419,8 @@ export class Plot {
 }
 
 const nameOf = (p: Part) => `${p.geometry.id} ${p.x} ${p.z}`;
+
+const layAt = (area: Area, { id, x, y }: Drop): Matrix4 => new Matrix4().makeRotationY(dropTurn(id)).setPosition(x, heightAt(area, Math.floor(x), Math.floor(y)) / 2, y);
 
 function standing(area: Area, s: Structure, lean: readonly [number, number]): Matrix4 {
   const { x, y } = middleOf(s);

@@ -5,6 +5,7 @@ import { CAVES } from '../../src/data/caves.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../../src/data/items.ts';
 import { SITES } from '../../src/data/island.ts';
 import type { CaveId } from '../../src/data/places.ts';
+import { STRUCTURES } from '../../src/data/structures.ts';
 import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -66,27 +67,28 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
   };
   const send = (...commands: Command[]) => void applyNow(sim, commands);
 
-  /** The middle of a tile that can be got to with what is in the bag and from which a hand gets to a place. */
-  const beside = (a: AreaId, at: { x: number; y: number }, reach: Uint8Array): { x: number; y: number } | null => {
+  /** The middles of the tiles that can be got to with what is in the bag and from which a hand gets to a place. */
+  const beside = (a: AreaId, at: { x: number; y: number }, reach: Uint8Array): { x: number; y: number }[] => {
     const { w } = getArea(a);
     const [x, y] = [Math.floor(at.x), Math.floor(at.y)];
-    if (!atHandFrom(getArea(a), reach, at)) return null;
+    if (!atHandFrom(getArea(a), reach, at)) return [];
     const h = getArea(a).height;
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    return ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([dx, dy]) => {
       const t = (y + dy) * w + x + dx;
-      if (reach[t] && !sim.base.blocks(getArea(a), t, 'player') && Math.abs(h[t]! - h[y * w + x]!) <= 1) return { x: x + dx + 0.5, y: y + dy + 0.5 };
-    }
-    return null;
+      return reach[t] && !sim.base.blocks(getArea(a), t, 'player') && Math.abs(h[t]! - h[y * w + x]!) <= 1;
+    }).map(([dx, dy]) => ({ x: x + dx + 0.5, y: y + dy + 0.5 }));
   };
   /** Everywhere that they can walk to from where they are, without taking anything down. */
-  const around = () => reachOf(sim, sim.area, sim.area.cave ? sim.area.spawn : p(), bag(), true);
+  const around = () => reachOf(sim, sim.area, p(), bag(), true);
+  /** Presses again and again, but looks at what the button says. Close to the mouth of a cave it may lead out, and the next press in again. */
+  const tapping = () => ({ action: sim.state.tick % 10 < 5 && pickTarget(sim)?.verb !== 'enter' });
 
   const goOut = () => {
     if (!sim.area.cave) return true;
     const { spawn } = sim.area;
     const id = p().area;
-    // The door of the cell, if they are still behind it.
-    if (p().held && !atHandFrom(sim.area, reachOf(sim, sim.area, p(), bag()), spawn)) return false;
+    // Behind the door of the cell, or behind spores without the mask.
+    if (!atHandFrom(sim.area, reachOf(sim, sim.area, p(), bag()), spawn)) return false;
     standAt(sim, spawn.x, spawn.y, Math.PI / 2);
     until(sim, 4, () => p().area !== id, () => ({ action: sim.state.tick % 10 < 5 }));
     if (p().area === id) fail(`nobody gets out of the ${id}`);
@@ -136,19 +138,27 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
     if (getArea(w.area).cave ? !goIn(w.area as CaveId) : !goOut()) return;
     if (!getArea(w.area).cave && !p().area.includes(w.area)) return;
     const [now] = whereabouts(sim, item);
-    const at = now && beside(now.area, now, around());
-    if (!at) return;
+    const places = now ? beside(now.area, now, around()) : [];
+    if (!now || !places.length) return;
+    let at = places[0]!;
     if (now.in === 'box') {
       const box = sim.state.structures.find((s) => s.id === now.id)!;
       standAt(sim, at.x, at.y);
       send({ type: 'fetch', id: box.id, from: box.box!.findIndex((o) => o.item === item) });
     } else {
-      // Whatever there is to do there comes first: a journal to read, a tree to fell, water to draw.
+      // A wall can stand on the bag of somebody whom nobody remembers. Whoever has built that takes it down again.
+      const over = sim.base.at(sim.area, Math.floor(now.y) * sim.area.w + Math.floor(now.x));
+      if (over && STRUCTURES[over.kind].blocks === 'all') {
+        standAt(sim, at.x, at.y);
+        send({ type: 'dismantle', id: over.id });
+      }
+      // From another side if the button is for something else here. Whatever there is to do there comes first: a journal to read, a tree to fell, water to draw.
       for (let i = 0; i < 12 && !bag().has(item); i++) {
+        at = places[i % places.length]!;
         // The thumb comes up first.
         run(sim, 0.4);
         turnTo(item, at, now);
-        until(sim, 1, () => bag().has(item), () => ({ action: sim.state.tick % 10 < 5 }));
+        until(sim, 3, () => bag().has(item), tapping);
       }
     }
     if (bag().has(item)) return note('gather', `${item} (${now.in}, ${now.area})`);
@@ -165,14 +175,19 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
     const [x, y] = [site.x + rng.int(-3, 3), site.y + rng.int(-3, 3)];
     clear(sim, x, y, 6);
     const r = rng.int(1, 3);
-    // Nobody can stand in a wall that is there from the last time.
-    if (sim.base.at(sim.area, (y + r + 2) * sim.area.w + x)) return;
-    standAt(sim, x + 0.5, y + r + 2.5);
     let boxes = 0;
     for (let i = 0; i < rng.int(1, 3); i++) if (tryRaise(sim, 'storage', x + rng.int(1 - r, r - 1), y + rng.int(1 - r, r - 1))) boxes++;
     const [gate, thin] = [rng.chance(0.5), rng.chance(0.3)];
     if (rng.chance(0.7)) for (let i = -r; i <= r; i++) for (const [dx, dy] of [[i, -r], [i, r], [-r, i], [r, i]] as const) if (!thin || rng.chance(0.8)) tryRaise(sim, gate && dx === 0 && dy === r ? 'gate' : rng.pick(['wall', 'stoneWall']), x + dx, y + dy);
     for (let i = 0; i < rng.int(0, 3); i++) tryRaise(sim, rng.pick(['workbench', 'collector', 'dryingRack', 'campfire', 'shelter']), x + rng.int(-r, r), y + rng.int(-r, r));
+    // Below it, or as near to that as there is room: where they stood before there may be a wall now.
+    const { w } = sim.area;
+    let [best, least] = [-1, Infinity];
+    reachOf(sim, sim.area, p(), bag()).forEach((on, t) => {
+      const far = Math.hypot((t % w) - x, Math.floor(t / w) - y - r - 2);
+      if (on && far < least && sim.paths.open(sim.area, t % w, Math.floor(t / w), 'player')) [best, least] = [t, far];
+    });
+    standAt(sim, (best % w) + 0.5, Math.floor(best / w) + 0.5);
     note('build', `${boxes} boxes at ${x}, ${y}${gate ? '' : ', no gate'}`);
   };
 

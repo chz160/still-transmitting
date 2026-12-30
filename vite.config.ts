@@ -1,6 +1,7 @@
 import { build, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { versionOf } from './scripts/version.ts';
+import { WAITS } from './tests/helpers/busy.ts';
 
 const version = versionOf(import.meta.dirname);
 
@@ -39,7 +40,7 @@ export default defineConfig(({ mode }) => {
     test: {
       projects: [
         { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], testTimeout: 30_000 } },
-        { extends: true, test: { name: 'sim', include: ['tests/sim/**/*.test.ts'], testTimeout: 120_000 } },
+        { extends: true, test: { name: 'sim', include: ['tests/sim/**/*.test.ts'], setupFiles: ['tests/helpers/limit.ts'], testTimeout: WAITS } },
       ],
     },
   };

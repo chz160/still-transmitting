@@ -112,6 +112,9 @@ export function dropGeometry(item: ItemId): BufferGeometry {
   return g;
 }
 
+/** Which way a loose thing with this id lies, in radians. */
+export const dropTurn = (id: number): number => id * 1.3;
+
 /** Makes each of them, one at a time. What is a tool and also a find has a model for each. */
 export const allItemModels: readonly (() => void)[] = [
   ...ITEM_IDS.map((item) => () => void (toolGeometry(item) ?? dropGeometry(item))),

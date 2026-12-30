@@ -14,7 +14,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { endRaid, planRaid } from '../../src/sim/systems/raid.ts';
 import { dayOf } from '../../src/sim/systems/time.ts';
-import { idleInput, type Cause, type Fallen } from '../../src/sim/types.ts';
+import { idleInput, type AreaId, type Cause, type Fallen } from '../../src/sim/types.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { atStage } from '../helpers/attention.ts';
 import { Ledger, lies, readLine } from '../helpers/ledger.ts';
@@ -280,6 +280,38 @@ describe('the place on the map', () => {
     expect(restsOf(sim, f!)).toEqual([{ at: 'pinewood', remains: true, bag: true, area: 'island', x: f!.x, y: f!.y }]);
     sim.state.packs = [];
     expect(restsOf(reload(sim), f!)).toMatchObject([{ remains: true, bag: false }]);
+  });
+
+  it('says so if what lies beside the remains was never theirs, and whether it is the bag of the player', () => {
+    const dead = (id: AreaId, at: { x: number; y: number }) => {
+      const sim = newGame({ seed: 4, area: 'island', peaceful: true });
+      put(sim, id, at);
+      die(sim);
+      next(sim);
+      return { sim, f: sim.state.fallen[0]! };
+    };
+    const heap = (sim: Sim, area: AreaId, x: number, y: number) => {
+      const k = { id: sim.id(), area, x, y, pack: [{ item: 'wood' as const, n: 3 }], weapon: null, quick: null };
+      sim.state.packs.push(k);
+      return k;
+    };
+    const { sim, f } = dead('island', { x: 118.5, y: 104.5 });
+    expect(restsOf(sim, f)).toEqual([expect.not.objectContaining({ other: expect.anything() })]);
+    heap(sim, 'island', f.x + 6, f.y);
+    heap(sim, 'tidewell', f.x, f.y);
+    expect(restsOf(sim, f)[0]!.other).toBeUndefined();
+    const k = heap(sim, 'island', f.x + 1.5, f.y);
+    expect(restsOf(sim, f)).toMatchObject([{ remains: true, bag: false, other: 'stranger' }]);
+    sim.state.player.lost = { pack: k.id, carried: k.pack };
+    expect(restsOf(sim, f)).toMatchObject([{ remains: true, bag: false, other: 'player' }]);
+    // Their own is what counts, whoever else has left something there.
+    f.bags = [{ pack: heap(sim, 'island', f.x - 1.5, f.y).id, carried: [] }];
+    expect(restsOf(sim, f)).toMatchObject([{ remains: true, bag: true }]);
+    expect(restsOf(sim, f)[0]!.other).toBeUndefined();
+    // A cave is one place on the map.
+    const under = dead('tidewell', getArea('tidewell').spawn);
+    heap(under.sim, 'tidewell', 51.5, 19.5);
+    expect(restsOf(under.sim, under.f)).toMatchObject([{ at: 'tidewell', bag: false, other: 'stranger' }]);
   });
 
   it('is the way into a cave for whoever lies in one, and that of the bag as well if it is somewhere else', () => {

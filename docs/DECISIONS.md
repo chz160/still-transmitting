@@ -313,7 +313,7 @@ Small choices made without asking. Newest last.
 - **The new version is announced on the pause page only**, in one line at the bottom that moves no button. Never in play, and it is never forced on anyone. (Before play has started it now opens by itself, see #117 below.)
 - **The game does not offer to be installed.** Where the browser would lay such an offer over the page (Android), it is held back, because that can happen in the middle of play. Whoever
   wants the game on the home screen finds it in the browser's menu. These browsers have full screen anyway.
-- **The guide to the home screen stands on the title page, beside Play, and nowhere else.** That is before the first game, which matters: on an iPhone the game on the home screen
+- **The guide to the home screen stands on the title page, beside Play.** That is before the first game, which matters: on an iPhone the game on the home screen
   has a storage of its own, so a game begun in Safari does not come along. The card says so. Someone who comes back to a game does not see the title page, and is not told to leave it behind.
   A note about lost or unsaved games takes the place of the card, because there is no room for both.
 - **The card names the Share button**, which is how an iPhone does it, but is chosen only by what the browser can do. A browser without full screen that calls it something else gets the same words.
@@ -551,6 +551,8 @@ Small choices made without asking. Newest last.
 - **The left-handed layout is a true mirror image (#37).** Before, only the pad and the stick changed sides, and the bars stayed above the pad, where the largest buttons leave no room. Now the bars are always above the stick, and the two corner buttons above the pad.
 - **Three sizes of buttons: 85 %, 100 % and 125 %.** A free scale would mean layouts that nobody has looked at. The size stops growing where the pad would no longer fit under the corner buttons, and no button is ever under 48 px. On narrow phones it also stops where the name of a place would no longer fit between Dodge and the joystick.
   Where the largest are not at least 5 % larger than the normal ones, the page says "This screen is too small for larger buttons": a choice that does nothing looks like a fault. The stick keeps its size, because it comes to where the thumb is.
+- **The way to full screen can be found again in the settings, under Picture (#165).** The first person who played on an iPhone had closed the card and could not find it again. The entry is there by the same rule as the card, whether or not that was closed. It opens in the place of the list, because a fourth tab does not fit under the others on the lowest phone.
+  Whoever has a game is told that it may not come along, and gets the backup page with one tap. This stands first, then the way to the home screen, then what to tap in the new icon: adding the icon leads away from here, so whoever follows the page line by line would not read what stands below. It names the buttons ("Turn on" if it is there, then "Copy"), which leads to the code whether or not there is a backup already. It says neither that the game is there nor that it is lost: it depends on the phone. An upright phone shows only "Turn your phone", as everywhere, so the entry is read sideways.
 - **All settings are on one page with three tabs,** which looks the same from the title page and from the pause page, and opens on the tab where it was left. One long list would have to scroll, and on a small phone nobody would find the end of it.
 - **Settings are for the phone and not for the game,** each by itself: a damaged value costs only that one setting. Only what the player chose is kept, so that less shaking and less flashing go on following the phone's setting for reduced motion until then.
   Volumes and the smoother picture stay where they were kept before, so that nobody has to set them again.
@@ -695,6 +697,7 @@ Small choices made without asking. Newest last.
 - **Whoever is forgotten takes their ruin along.** That is only seen when most of the twelve after them have built nothing. To remember them for as long as it stands would keep records without an end in mind, and a ruin without a journal would be one that can never go. It happens at a landing, like everything else.
 - **"Whoever finds this: I was here."** is only for somebody who died with next to nothing to tell. Otherwise the page would hold a single line.
 - **What lies in a cave is marked at its mouth,** because the map does not show caves from within.
+- **The map says whose bag it is that lies at the remains (#160)** if theirs does not: "The bag here is somebody else’s", or "yours". "There is no bag here" is only said if none lies there. Under the ground "here" is the whole cave, because that is one mark.
 - **All of the dead is one mesh.** Ruins, shrouds, bags, journals, markers and the plants between them are in the mesh in which the damaged pieces were already. Five ruins cost as many draw calls as one broken wall and its shadow. The heap of bags of #29 gave up its own two calls for that.
 - **Remains are a shroud with stones on its edges and an orange band.** Somebody has covered them. Nobody says who.
 - **Games of version 12** get their ruins when they are opened. Which pieces were whose is not in them, so whatever stood before the last bag of somebody was thrown down is theirs, unless the living one has built or slept in that camp and has no other: nobody shall come back to a ruin in place of the camp in which they saved.
@@ -754,6 +757,7 @@ Small choices made without asking. Newest last.
 - **The ruin in the scene is made by the game, on a copy.** The game makes it only when the next one comes ashore, after the card, and that stays so: a game that is closed on the card is still that of the dead. For the picture the state is copied, "Next survivor" is pressed on the copy, and the scene shows what is there then.
   The dice of a ruin depend on the seed and the number of the survivor alone, so it is the same ruin whenever the button is really pressed. A test compares the whole state of the copy with the real one, for camps of every size, without one, and under the ground.
 - **Of that copy only the camp and what lies there is shown.** It also knows where the next one lands and who has moved into the ruin. Neither is in the picture.
+- **What lies loose is in the picture too (#160).** Key gear comes out from under its box while that gives way, and whatever goes back to its cave because nobody could get at it any more is gone at the end. The scene would otherwise show an empty place where the next one finds the lantern.
 - **Trees that would hide the camp are left out of the second shot,** as if somebody had cut a window into the wood. In play they open around the player, but a hole as large as a camp would cut its own walls open as well. In about three of ten places in the pinewood nothing or little of a grave was to be seen before.
   Ground and landmarks cannot be left out, so the camera takes a quarter or a half turn where they hide the most of it. That is rare: about one place in thirty. Its own walls may hide something, as they do in play.
 - **The bag, the cloth and the journal lie there from the beginning of the days on,** or as soon as whatever stands on their place has gone. They are where the game will have put them, which for somebody who died in a place that cannot be reached is not where they fell.
@@ -804,6 +808,7 @@ Small choices made without asking. Newest last.
 - **Thieves still go for boxes only.** What lies on the ground is mostly there because somebody had no room for it, and to lose it before they are back would be hard. That is as it has always been for loose things, and a pack holds less than a box.
 - **How much was taken and why the rest stays is said for four seconds,** and not for 1.9 like other messages: it is three things in one.
 - **A pack that comes onto an opened one makes it whole again,** because the upper one is what one sees.
+- **An empty hand takes any weapon of the kind that the pack was carried with (#160),** also one that was in the bag already, and whatever has been taken. What is in the hand by choice stays there. The quick button is still only filled with what came out of the pack.
 
 ## The scene before the first raid (#137)
 
@@ -891,3 +896,11 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 - **Whoever stands on it with their back to a way in, a box, a bag that nothing more fits out of or something that they have read gets it.** The issue says that it comes only when nothing else has work for the button. Taken to the letter, a thing right in a mouth could never be had again, because a mouth is offered from 2.4 m and a hand
   reaches 1.9 m; and neither could one in the corner behind the chart in the Tidewell. A test goes over every spot at all mouths and clues, and `npm run ordeal` found the bag. Whoever looks at the mouth or the box still gets that.
 - **The words are over the thing and not on the button,** as with cooking: there is no room for them on it. A screen reader hears "Pick up 9 stone" at the button. With a full bag there are none: the button is dim, and a tap says why.
+
+## Tests on a busy machine (#142)
+
+- **A test of the simulation may work for 120 seconds of processor time** (`tests/helpers/limit.ts`), not 120 seconds on the clock. Vitest's own limit cannot end a test that is at work, only call it too slow afterwards, so on a busy machine it failed tests that were fine.
+  `{ meta: { seconds } }` sets another one. A `timeout` in Vitest's way still counts, by both clocks. Vitest's limit of ten minutes is only for a test that waits for something that never comes.
+- **Whoever tests a wait ends it from the test.** The 15 seconds for a server that never answers, and the patience of the bot with a game that hangs, run out when the test has seen what comes before that.
+- **Pictures that are compared pixel by pixel are drawn at a fixed quality.** The automatic one steps down in between, and two pictures on both sides of a step differ by a shadow.
+- **The browser tests have eleven machines in CI**, seven for the even split and four for heavy files. No part should need much more than half of its 20 minutes, because the same tests can take twice as long in the next run.
