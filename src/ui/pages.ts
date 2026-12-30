@@ -133,6 +133,10 @@ export const NOT_SAVED: Record<Exclude<Trouble, 'taken'>, [string, string]> = {
 
 export const OLDER = 'The latest copy of your game was damaged. This is the one before it, so the last minutes may be missing.';
 
+/** Said when a game is found on the phone only after the player has loaded one from a backup. */
+export const PUT_ASIDE = 'Another game was found on this phone and put aside. To go back to it, open Backup and Load a game.';
+export const NOT_KEPT = 'There was a game on this phone already, so the one that you loaded was not kept. You can load it again.';
+
 /** Said on the pause page. */
 export const NEW_VERSION = 'A new version is ready. It keeps your game.';
 export const GONE = 'The new version could not be started. Your game goes on in this one.';
