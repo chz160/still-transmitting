@@ -18,6 +18,8 @@ import { isStroke, NODES } from './data/nodes.ts';
 import type { RecipeId } from './data/recipes.ts';
 import { Backup } from './platform/backup.ts';
 import { QUIET, type Part } from './data/sounds.ts';
+import { ASHORE } from './data/survivors.ts';
+import { TICK_RATE } from './data/tuning.ts';
 import type { Weather } from './data/weather.ts';
 import { keepOffline, reloadNewest } from './platform/offline.ts';
 import { askToStay, NAME, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
@@ -33,6 +35,7 @@ import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { gathering } from './sim/systems/attention.ts';
 import { isFinal } from './sim/systems/capture.ts';
+import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { besiegers } from './sim/systems/sleep.ts';
@@ -163,7 +166,7 @@ class Game {
   private backupPages = new BackupPages({
     pages: this.pages,
     backup: this.backup,
-    here: () => (this.mode === 'title' || this.sim.state.player.defeated ? null : this.sim.state),
+    here: () => (this.mode === 'title' && !isFinal(this.sim) ? null : this.sim.state),
     dayOf: (state) => dayOf(new Sim(state)),
     load: (state) => {
       this.offer(state);
@@ -344,9 +347,7 @@ class Game {
   private async look(): Promise<void> {
     const found = await this.saves.load();
     if (found.problem === 'newer') return this.showNewer();
-    // A game that has ended is nothing to go on with. One in which they have only fallen for the first time is.
-    const { player } = found.state ?? {};
-    const state = player?.defeated && player.captured ? undefined : found.state;
+    const { state } = found;
     if (found.problem === 'silent') return this.showSilent(state);
     if (state) {
       this.offer(state, found.older);
@@ -364,6 +365,8 @@ class Game {
   private offer(state: GameState, older?: Found['older']): void {
     this.show(new Sim(state));
     this.begun = false;
+    // Closing the game on that page neither brings anybody back nor leaves the page out.
+    if (isFinal(this.sim)) return this.defeat(older ? OLDER : '');
     this.hud.root.hidden = false;
     this.hud.update(this.sim, null, 0);
     this.openPause(older ? OLDER : '', dayOf(this.sim) + (this.sim.area.cave ? '. You are in a cave' : ''));
@@ -436,7 +439,7 @@ class Game {
     } else if (this.pages.name === 'pause') this.pages.note(this.pauseNote());
     // The news of the night leaves no room for all of it.
     else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
-    else if (this.pages.name === 'captured') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}.` : '');
+    else if (this.pages.name === 'captured' || this.pages.name === 'defeat') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}.` : '');
     else return;
     this.said = trouble;
   }
@@ -452,6 +455,8 @@ class Game {
 
   play(): void {
     if (this.engine.lost) return;
+    // Somebody has gone to the title page from the one that tells of a death.
+    if (isFinal(this.sim)) return this.defeat();
     this.hud.root.hidden = false;
     this.controls.hint();
     this.start();
@@ -470,6 +475,8 @@ class Game {
     this.clock.reset();
     this.engine.quality.settle();
     if (!this.begun) this.begin();
+    const { player, tick } = this.sim.state;
+    if (tick - player.ashore.tick < ASHORE.tells * TICK_RATE) this.banner.introduce(player);
     // Whoever has just been woken by them must know where to look, also after closing the game at that moment. Not through `playAt`: they may still be
     // farther off than anything is heard.
     const foes = besiegers(this.sim).map((k) => this.engine.bearing(k.x, k.y));
@@ -497,7 +504,7 @@ class Game {
 
   /** Renews the backup, if there is one. Only while the world stands still, so that not even a frame waits for it. */
   private copyAway(): void {
-    if (!this.stepping && !this.sim.state.player.defeated) this.backup.auto(this.sim.state);
+    if (!this.stepping) this.backup.auto(this.sim.state);
   }
 
   private halt(): void {
@@ -579,7 +586,7 @@ class Game {
     // It is there only while it sounds.
     this.wire.clear();
     this.shutBag();
-    this.pages.open('pause', pausePage(day), {
+    this.pages.open('pause', pausePage(day, this.sim.state.player.name), {
       resume: () => this.resume(),
       settings: () => this.openSettings(again),
       backup: () => this.backupPages.open(again),
@@ -765,20 +772,36 @@ class Game {
   private closeEyes(dt: number): void {
     const { act, defeated, captured, sinceHurt } = this.sim.state.player;
     if (this.mode === 'playing') {
-      const closing = defeated && !captured ? Math.min(1, sinceHurt / FALL_TIME) : act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : null;
+      // The world stands still for the last fall, so there is no other clock than that of the page.
+      const closing = this.falling !== null ? 1 - this.falling / FALL_TIME : defeated && !captured ? Math.min(1, sinceHurt / FALL_TIME) : act?.kind === 'work' && act.verb === 'sleep' ? act.t / act.dur : null;
       // Eyes that are still half shut go on from there. To begin at the light again would be a flash.
-      this.shade = closing === null ? Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME)) : Math.max(this.shade, closing);
-    }
+      if (closing !== null) this.shade = Math.max(this.shade, closing);
+      else this.openEyes(dt);
+    } else if (this.mode === 'title') this.openEyes(dt);
     const now = this.shade.toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
   }
 
+  private openEyes(dt: number): void {
+    this.shade = Math.max(0, this.shade - dt / (flashes.steady ? WAKE_SLOWLY : WAKE_TIME));
+  }
+
   /** Counted in play time, so that pausing or turning the phone during the fall cannot lose or double the page. */
-  private defeat(): void {
+  private defeat(note = ''): void {
     this.falling = null;
     this.mode = 'defeat';
     this.hud.root.hidden = true;
-    this.pages.open('defeat', defeatPage(this.sim.state.player.cause ?? 'kept'), { again: () => this.restart() });
+    this.controls.enabled = false;
+    this.shade = 1;
+    this.pages.open('defeat', defeatPage(endingOf(this.sim)), { next: () => this.goOn(), title: () => this.showTitle() });
+    this.pages.note(note || (this.saves.trouble && this.saves.trouble !== 'taken' ? `${NOT_SAVED[this.saves.trouble][0]}.` : ''));
+  }
+
+  /** Somebody else comes ashore. Until then the game that is kept is that of the one who died. */
+  private goOn(): void {
+    if (this.engine.lost) return;
+    this.react(applyNow(this.sim, [{ type: 'next' }]));
+    this.play();
   }
 
   /** Hands the engine what is about to be placed or taken down. */
@@ -1120,6 +1143,13 @@ class Game {
           break;
         case 'captured':
           this.wakeInCell(e.cause);
+          this.autosave();
+          this.copyAway();
+          break;
+        case 'landed':
+          // Another shore, seen with other eyes: nothing on the screen is of any use to them.
+          this.show(this.sim);
+          this.shade = 1;
           this.autosave();
           this.copyAway();
           break;

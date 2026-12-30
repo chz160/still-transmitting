@@ -552,7 +552,7 @@ Small choices made without asking. Newest last.
 ## Gear (#28)
 
 - **One press, two throws.** Whoever stands throws the decoy where they face, whoever walks drops it at their feet. A second button or a drag to aim would take a thumb that is busy, and each of the two is right for its moment: to draw somebody away, or to leave something behind.
-- **The decoy is never on the quick button by itself.** It would take the place of the bandage in just the moment when that is needed. The player puts it there in the bag, or throws it from the page.
+- **The decoy is never on the quick button by itself.** It would take the place of the bandage in just the moment when that is needed. The player puts it there in the bag, or throws it from the page. The same goes for the bag of somebody who died: its tins are not on the quick button of the next one, whatever was chosen before (#29).
 - **Each of the Kept falls for a decoy once, and nobody on a raid does.** They were surveyors and engineers. Otherwise five tins, which cost ten scrap, would hold off every night. The Hollow fall for it every time, because sound is all that they have; three blows break it, so that it buys about ten seconds.
 - **"They go and look" and "They are not fooled"** are said when it matters, because the first throw has to teach what the thing does. Both are only about those in plain view, or they would tell who stands in the dark. The first counts the Hollow, for whom the tin is best. The second never does: one that waits its turn has not seen through anything. Nor is it said while somebody else is on their way out of sight.
 - **"They are not fooled" goes by what they are, not by what they do (#122).** It used to come a second after the tin was down whenever nobody went, and was untrue for anybody who stood too near to the player at that moment and went a second later. Now it is only said when whoever hears it is wise to tins or on a raid, and nobody else is left in sight or in hearing. Otherwise the word waits, up to the last beat. So it comes later or not at all in a mixed group: no word is better than a wrong one, because these words teach what the thing does. A tin that has had one word never gets the other, even if a stranger comes out of the dark and goes for it.
@@ -564,7 +564,7 @@ Small choices made without asking. Newest last.
 - **"Settles the nerves" is gone.** There are no nerves in this game. Tea now gives all stamina back at once, which one feels at the first run, and its text says that. Stew, bandage and poultice say what they do, and the dried meat that it makes thirsty.
 - **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
 - **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
-- **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own. With all of it on there is more orange to see than without.
+- **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own.
 
 ## New versions (#117)
 
@@ -591,3 +591,33 @@ Small choices made without asking. Newest last.
 - **A Worker of its own does it**, `still-transmitting-www` (`worker/www.ts`, `wrangler.www.jsonc`, deployed with `npm run deploy:www`). Redirect rules of Cloudflare would do the same, but the project's token may not make them.
   It is apart from the game so that the game can be deployed without touching it.
 - **It also answers `/sw.js`**, with a service worker that clears itself away. Without it, whoever had opened the game at the address with the hyphen would see that old copy for good.
+
+## One survivor after another (#29)
+
+- **Attention goes on from 24 at most.** The Kept were after one person, and that one is dead, so nobody hunts the next from the first hour on. But a death is no way to get rid of a raid for good either: whoever left the island loud leaves it awake.
+  A raid that was on or due that night is over, as with a capture.
+- **Everybody wears the orange of the flotilla,** as a vest, a jacket or bib trousers. It is the one thing that the eye finds on every ground, and it is true: they all came with the same search. No look says where somebody is from or what they are like.
+- **The vest has orange over the shoulders now, also that of the first survivor.** From above that is what is left of it behind long hair. And a lamp of the mast that hangs in front of the player is no longer drawn: the bars around it were cut away already,
+  and it covered the middle of the figure, so that some looks had only 30 pixels of orange there. The first one has 310 now instead of 88.
+- **Only the first look is fixed.** The first survivor looks as the player always did; the name comes from the same list as all others, also in games from before.
+- **Two in a row differ in four parts and not just in one,** because at sixty pixels skin and hair colour alone are hardly seen. No two in a row can be alike.
+- **The page about the end gives no advice any more.** Until now it said how the next try could go better ("When an arm goes up, dodge"). Under the name of somebody who has just died that reads like blame. The needs say the same in play.
+- **It says where the bag is, by the name of the region or the cave,** and the map does not show it. The mark comes with the journal (#30).
+- **"To the title" is there and small.** Whoever has just lost somebody may want to stop. The title then leads back to the same page and not past it. So a wholly new game after a death is started
+  as always, from the pause page of the next survivor: a new game throws the island away, and that should not lie next to the way on.
+- **Whoever never got their pack back from the cell has left it in two places,** if they have gathered something since: where they fell, and in the Tidewell. The page names both, and the record has both (`bags`).
+- **The next one comes ashore at the tap, and not when the last one dies.** So there is never a survivor whom nobody has seen, and time does not go on while the page is open.
+- **They come to in the time of day in which the last one died,** also at night. To let half a day pass would take away dusk and dawn from the camp once more. The shore is empty for a minute, and they have a torch.
+- **Whoever falls again in the cell** has their things in the heap there or with them. Both stay in the cave, which is open to bare hands. In the Choir, behind the spores, the cave lets everybody in for as long as a heap lies in it.
+- **A camp of the dead still counts as the camp** of the next one, until it becomes a ruin (#30): they can sleep there, and the Kept know where it is.
+- **Twelve are remembered.** That is 18 kB at the very most, and more than anybody is likely to lose. A heap of somebody who is forgotten goes, except for required things.
+- **The name of the player is said at the start and on the pause page.** Without that nobody would know who has died.
+  On narrow phones the name goes from the pause page while "Update now" is there (#117), and on the lowest ones while there is a note: the longest names would lie under the buttons in the corners.
+- **Gear goes under what is their own.** The coat lies under the vest, the jacket or the bib, whichever they have, and shows as collar, sleeves and skirt; over bib trousers it is a little shorter, because their legs are orange. Straps go behind a coil of rope and binoculars. So two people in the same coat are still
+  two people. With everything on, everybody shows at least about two thirds of the orange that the first survivor has without anything.
+- **The head is 2 % smaller than its blocks say, and the arms hang 0.1 blocks farther forward.** With all parts in one grid, faces of two of them met in one plane and flickered, and each place that was put right by hand made another one. This rules it out for all of them, and nobody can see it.
+  Smaller and not larger, so that a scarf and a collar lie over long hair, and the head stays above the ground in a roll.
+- **The mask sits on a hat, and its strap shows only at the sides** while it is pushed up. A strap all the way round looked like one more brim.
+- **A tin that rattles when somebody dies goes on.** It lies on another shore than the next one, and those who were after the dead are gone, so it does nothing but run down and leave its scrap.
+- **"You have what Maren left", not "You have your pack again".** Whoever takes the bag of somebody who died never had it. The button says "Take the bag" then, and on the way out of a cave the game says whose bag is still in there. Only their own is "your pack".
+- **"Fall again, and you will not wake"** in the cell, in place of "and it is over": for the game it is not.

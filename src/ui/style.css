@@ -1987,6 +1987,13 @@ button.tile {
   margin: 0;
   font-size: 28px;
 }
+/* Who it is that rests. */
+.paused h2 small {
+  margin-left: 0.6em;
+  color: var(--dim);
+  font-size: 18px;
+  font-weight: 600;
+}
 .page p {
   margin: 0;
   max-width: 44ch;
@@ -2205,6 +2212,17 @@ button.tile {
 .lefty + .layer .paused .update {
   left: auto;
   right: calc(var(--sr) + var(--edge));
+}
+/* The longest names reach as far as the buttons in the corners. Who it is can wait until those, or the note that pushes the heading up to them, are gone. */
+@media (max-width: 800px) {
+  .paused:has(.update:not([hidden])) h2 small {
+    display: none;
+  }
+}
+@media (max-height: 300px) {
+  .paused:has(.note) h2 small {
+    display: none;
+  }
 }
 /* The settings: the three sides of the page on the left, or on the right for the left hand, and a row for each setting beside them. Darker than other pages, because it reaches over the meters. */
 .page.settings {

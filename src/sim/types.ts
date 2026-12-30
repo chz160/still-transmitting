@@ -8,9 +8,10 @@ import type { KeptType } from '../data/enemies.ts';
 import type { HazardId } from '../data/hazards.ts';
 import type { NoiseKind } from '../data/noise.ts';
 import type { Need, Region } from '../data/needs.ts';
-import type { Barrier, PlaceId } from '../data/places.ts';
+import type { Barrier, CaveId, PlaceId } from '../data/places.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import type { StructureKind } from '../data/structures.ts';
+import type { Look } from '../data/survivors.ts';
 import type { Weather } from '../data/weather.ts';
 import type { RngState } from './rng.ts';
 
@@ -35,7 +36,9 @@ export type Command =
   | { type: 'feed'; id: number }
   /** Moves a stack, or part of it, from the bag into a storage box, and back. Places count from 0. */
   | { type: 'stash'; id: number; from: number; n?: number }
-  | { type: 'fetch'; id: number; from: number; n?: number };
+  | { type: 'fetch'; id: number; from: number; n?: number }
+  /** Goes on as the next survivor. It does something only once it is over for this one, and is the only thing that does then. */
+  | { type: 'next' };
 
 /** One frame of player intent. The only way anything outside the sim can affect it. */
 export interface Input {
@@ -147,8 +150,32 @@ export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'ra
 /** What brought the player down. */
 export type Cause = 'kept' | 'boar' | 'spores' | Need;
 
+/** What a survivor has done, for the account of it that the next ones read (#30). The world keeps no record of who did what, so it is counted here. */
+export interface Deeds {
+  /** The tick from which on these are counted. Later than the landing only for somebody from a game of before this was counted: nothing may be claimed about the time until then. */
+  since: number;
+  /** Kept that they put down for good, animals that they killed, pieces that they finished building, nights that they slept through. */
+  beaten: number;
+  hunted: number;
+  built: number;
+  nights: number;
+  /** In the order in which they first came there or did it. An opened barrier has the name of its map and its own. */
+  regions: Region[];
+  caves: CaveId[];
+  read: ClueId[];
+  opened: string[];
+  /** The tick in which they woke in the cell, or by which they had, if that was before these were counted. Null for never. */
+  taken: number | null;
+}
+
 export interface Player extends Body {
   name: string;
+  look: Look;
+  /** The how manieth survivor of this game this is, from 1. */
+  nth: number;
+  /** When and where the sea put them down. */
+  ashore: { tick: number; x: number; y: number };
+  deeds: Deeds;
   hp: number;
   stamina: number;
   /** Seconds since stamina was last spent. */
@@ -189,6 +216,8 @@ export interface Player extends Body {
   held: boolean;
   /** They lie in the cell and have not got up yet, and this is what brought them down. The page that explains it all goes by it, also after the game was closed. */
   waking: Cause | null;
+  /** What was thrown down for them when they were taken, less what they have fetched since. Null once they have all of it back. */
+  lost: Bag | null;
 }
 
 export type KeptMode =
@@ -381,7 +410,7 @@ export interface Drop {
   shed?: true;
 }
 
-/** Everything that a survivor carried, in one heap that is taken up at once. What was thrown down for a captive, and later what lies beside the dead (#29). */
+/** Everything that a survivor carried, in one heap that is taken up at once. What was thrown down for a captive, and what lies beside the dead. */
 export interface LostPack {
   id: number;
   area: AreaId;
@@ -391,6 +420,35 @@ export interface LostPack {
   /** What was in the hand and on the quick button. */
   weapon: ItemId | null;
   quick: ItemId | null;
+}
+
+/** What one survivor has in a heap (`LostPack`, by its id). Those who are brought to the same cell share one, so the heap alone does not say whose things they are. */
+export interface Bag {
+  pack: number;
+  carried: Stack[];
+}
+
+/** Somebody who came before. The ruins, the remains and the journal are made from this (#30). */
+export interface Fallen {
+  nth: number;
+  name: string;
+  look: Look;
+  ashore: Player['ashore'];
+  /** The tick in which it was over, and what brought that about. */
+  until: number;
+  cause: Cause;
+  /** Where the remains lie. Somebody with nothing but their hands can always get there, so it may be a few steps from where they fell. */
+  area: AreaId;
+  x: number;
+  y: number;
+  /**
+   * All that was theirs, by the heap that it was left in: first what they had with them, which lies with the remains, then what they never fetched from the cell. Empty if there was
+   * nothing. A heap is there for as long as nobody has taken all of it.
+   */
+  bags: Bag[];
+  /** The base that they built in or lived in, if they built anything. The pieces of it stay in `structures`. */
+  home: { area: AreaId; x: number; y: number; r: number } | null;
+  deeds: Deeds;
 }
 
 export interface Arrow {
@@ -503,6 +561,8 @@ export interface GameState {
   known: Known;
   drops: Drop[];
   packs: LostPack[];
+  /** Those who came before, the last of them at the end. Only so many are remembered (`REMEMBERED`). */
+  fallen: Fallen[];
   arrows: Arrow[];
   decoys: Decoy[];
   structures: Structure[];
@@ -608,10 +668,12 @@ export type SimEvent =
   | { type: 'defeat' }
   /** The player has woken in a cell, half a day after what brought them down. */
   | { type: 'captured'; cause: Cause }
-  /** They have their things back, but for so many stacks that did not fit. */
-  | { type: 'packBack'; x: number; y: number; left: number }
-  /** They have gone into a cave or come out of one. `left`: their pack is still in there. */
-  | { type: 'entered'; area: AreaId; left?: true }
+  /** Another survivor has come ashore, in the world as the last one left it. */
+  | { type: 'landed'; x: number; y: number }
+  /** They have taken what was in a lost bag, but for so many stacks that did not fit. `of` is only there for a bag that was not their own: whose it was, or null if nobody is remembered to whom it belonged. */
+  | { type: 'packBack'; x: number; y: number; left: number; of?: string | null }
+  /** They have gone into a cave or come out of one. `left`: a bag is still in there, `of` as above. */
+  | { type: 'entered'; area: AreaId; left?: true; of?: string | null }
   /** A dry root broke under the player's foot. */
   | { type: 'crack'; x: number; y: number }
   /** The root begins to swell, and blows. `x`, `y` is the nearest of its pores. */

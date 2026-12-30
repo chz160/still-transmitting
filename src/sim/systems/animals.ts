@@ -441,7 +441,8 @@ export function stepAnimals(sim: Sim): void {
   if (lie) state.animals = state.animals.filter((an) => an.mode !== 'down' || an.t <= AI.lies);
 }
 
-function calm(an: Animal): void {
+/** It has forgotten whatever it was afraid of or angry at. */
+export function calm(an: Animal): void {
   stand(an);
   an.from = null;
   an.angry = an.spares = an.nerve = 0;

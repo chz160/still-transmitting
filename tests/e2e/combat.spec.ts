@@ -201,11 +201,11 @@ test('a slow frame at the last blow does not skip the fall', async ({ page }) =>
   expect(modes).toEqual({ defeated: true, blow: 'playing', next: 'defeat' });
 });
 
-test('zero health shows the defeat page once, and trying again starts fresh', async ({ page }) => {
+test('zero health shows the page about the end once, and leads on to somebody else in the same game', async ({ page }) => {
   await duel(page);
   await page.evaluate(() => {
     const g = (window as any).__game;
-    g.first = g.sim;
+    g.first = { sim: g.sim, name: g.sim.state.player.name, x: g.sim.state.player.x };
     Object.assign(g.sim.state.player, { hp: 5, captured: true });
     g.pose('strike', 0.3, 1.4);
     // Pauses in the first frame after the last blow. Asked from out here, a slow machine may have shown the whole fall by then.
@@ -219,26 +219,28 @@ test('zero health shows the defeat page once, and trying again starts fresh', as
   await page.waitForTimeout(1800);
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'Resume' }).tap();
-  await expect(page.getByRole('heading', { name: 'They got you' })).toBeVisible();
+  const end = page.getByRole('heading', { name: await page.evaluate(() => (window as any).__game.first.name) });
+  await expect(end).toBeVisible();
+  await expect(page.locator('.ended p').first()).toHaveText('Lived less than a day on the island. Killed in an attack.');
   await expect(page.locator('.hud')).toBeHidden();
 
-  // No line of the hint is left with a single word.
-  const lines = await page.locator('.veil p').evaluate((p) => {
+  // No line of it is left with a single word.
+  const lines = await page.locator('.veil p').first().evaluate((p) => {
     const range = document.createRange();
     range.selectNodeContents(p);
     return [...range.getClientRects()].map((r) => r.width);
   });
   expect(Math.min(...lines)).toBeGreaterThan(Math.max(...lines) / 2);
 
-  const again = page.getByRole('button', { name: 'Try again' });
-  expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-  await again.tap();
-  await expect(page.getByRole('heading', { name: 'They got you' })).toBeHidden();
+  const next = page.getByRole('button', { name: 'Next survivor' });
+  expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await next.tap();
+  await expect(end).toBeHidden();
   await expect(page.locator('.hud')).toBeVisible();
   const now = await page.evaluate(() => {
     const g = (window as any).__game;
-    return { fresh: g.sim !== g.first, hp: g.sim.state.player.hp, mode: g.mode, controls: g.controls.enabled };
+    return { same: g.sim === g.first.sim, other: g.sim.state.player.name !== g.first.name && g.sim.state.player.x !== g.first.x, hp: g.sim.state.player.hp, mode: g.mode, controls: g.controls.enabled };
   });
-  expect(now).toEqual({ fresh: true, hp: 100, mode: 'playing', controls: true });
+  expect(now).toEqual({ same: true, other: true, hp: 100, mode: 'playing', controls: true });
   await expect.poll(() => scale(page, '.health i')).toBeCloseTo(1, 1);
 });

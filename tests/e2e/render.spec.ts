@@ -381,7 +381,7 @@ test('people move as the game says: they walk, wind up, and rock back when hit',
   expect(seen.struck).toBeLessThan(seen.bent - 0.3);
 });
 
-test('trying again starts on finished ground', async ({ page }) => {
+test('the next survivor stands on finished ground', async ({ page }) => {
   await start(page);
   const first = await page.evaluate(() => {
     const g = window.__game;
@@ -398,13 +398,20 @@ test('trying again starts on finished ground', async ({ page }) => {
   expect(first.ground).toBeGreaterThan(6);
   // The fall is shown first, in play time.
   await page.evaluate(() => window.advance(20, 100));
-  await page.getByRole('button', { name: /again/i }).tap();
+  await page.getByRole('button', { name: 'Next survivor' }).tap();
   const again = await page.evaluate(() => {
     const g = window.__game;
+    const { terrain } = g.engine as unknown as { terrain: { chunks: Map<unknown, unknown>; waiting: boolean } };
     window.advance(1, 16);
-    return { ground: g.engine.terrain.chunks.size, hp: g.sim.state.player.hp };
+    const { hp } = g.sim.state.player;
+    const now = { ground: terrain.chunks.size, waiting: terrain.waiting };
+    // Another shore has another number of pieces of ground around it. All of them are there from the first frame, so none is added while nobody moves.
+    window.advance(40, 100);
+    return { now, then: { ground: terrain.chunks.size, waiting: false }, hp };
   });
-  expect(again).toEqual({ ground: first.ground, hp: 100 });
+  expect(again.hp).toBe(100);
+  expect(again.now).toEqual(again.then);
+  expect(again.now.ground).toBeGreaterThan(3);
 });
 
 test('dense forest stays far inside the drawing budget at the highest quality', async ({ page }) => {

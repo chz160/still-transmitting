@@ -4,6 +4,8 @@ import { DECOY } from '../../src/data/gear.ts';
 import { TIME } from '../../src/data/light.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { idleInput } from '../../src/sim/types.ts';
+import { FIRST_LOOK, type Look } from '../../src/data/survivors.ts';
+import { SOME_LOOKS } from '../helpers/looks.ts';
 import { ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { stage, type Stage } from '../helpers/screens.ts';
 
@@ -13,7 +15,7 @@ declare const window: Window & TestWindow & {
   __settings: PhoneSettings;
   __stage: Stage;
   /** Draws the figure with these things, a quarter further round each time, and gives back the pixels around it for each. */
-  figure(items: ItemId[], weapon: ItemId | null, place: Place): Uint8ClampedArray[];
+  figure(items: ItemId[], weapon: ItemId | null, place: Place, look?: Look): Uint8ClampedArray[];
 };
 
 const expect = strict.configure({ timeout: 20_000 });
@@ -28,10 +30,10 @@ const BOX = { w: 90, h: 110 };
 
 async function dressing(page: Page): Promise<void> {
   await stage(page, 915, 412);
-  await page.evaluate(([box, night]) => {
+  await page.evaluate(([box, night, first]) => {
     const s = window.__stage;
     let last = '';
-    window.figure = (items, weapon, place) => {
+    window.figure = (items, weapon, place, look = first) => {
       if (place !== last) {
         s.fresh();
         if (place === 'cave') s.cave('B');
@@ -41,6 +43,7 @@ async function dressing(page: Page): Promise<void> {
       }
       const { sim, engine } = s.g;
       const p = sim.state.player;
+      (engine as unknown as { become(look: object): void }).become(look);
       p.pack = [...items, ...(weapon ? [weapon] : [])].map((item) => ({ item, n: 1 }));
       p.weapon = weapon;
       const { domElement: canvas } = (engine as unknown as { renderer: { domElement: HTMLCanvasElement } }).renderer;
@@ -59,7 +62,7 @@ async function dressing(page: Page): Promise<void> {
         return c.getImageData(0, 0, box.w, box.h).data;
       });
     };
-  }, [BOX, TIME.nightStarts + 40] as const);
+  }, [BOX, TIME.nightStarts + 40, FIRST_LOOK] as const);
 }
 
 /** For each side of the figure, how many pixels clearly differ between two ways to dress. */
@@ -102,6 +105,41 @@ for (const place of ['day', 'night', 'cave'] as const) {
 }
 /** Pixels of the figure that differ. Without anything it has about 1,700. */
 const SHOWS = 60;
+
+for (const [nth, place] of (['day', 'night', 'cave'] as const).entries()) {
+  test(`it goes with every look: each piece shows, and enough of the orange is left: ${place}`, async ({ page }) => {
+    await dressing(page);
+    // A third of them in each place. All pieces on all of them are looked at without a browser (tests/unit/worn-looks.test.ts); this is about the light and the shaders.
+    const looks = SOME_LOOKS.filter((_, i) => i % 3 === nth);
+    const seen = await page.evaluate(([place, looks, worn, first]) => {
+      const pile = worn.filter((id) => place === 'day' || id !== 'lantern');
+      // Whatever is plainly orange, in any light.
+      const orange = (d: Uint8ClampedArray) => {
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i]! > 45 && d[i]! > d[i + 1]! * 1.5 && d[i + 1]! > d[i + 2]! * 1.2) n++;
+        return n;
+      };
+      for (let i = 0; i < 2; i++) window.figure([], null, place);
+      const bare = window.figure([], null, place, first).map(orange);
+      return looks.map((look, i) => {
+        const id = pile[i % pile.length]!;
+        const [full, less] = [window.figure(pile, null, place, look), window.figure(pile.filter((o) => o !== id), null, place, look)];
+        const sides = full.map((one, side) => {
+          let n = 0;
+          for (let k = 0; k < one.length; k += 4) if ([0, 1, 2].reduce((sum, c) => sum + Math.abs(one[k + c]! - less[side]![k + c]!), 0) > 30) n++;
+          return n;
+        });
+        return { look: Object.values(look).join(' '), id, sides, orange: full.map((d, side) => orange(d) / bare[side]!) };
+      });
+    }, [place, looks, WORN, FIRST_LOOK] as const);
+    console.log(place, JSON.stringify(seen.map((o) => [o.look, o.id, ...o.sides, ...o.orange.map((n) => +n.toFixed(2))])));
+    expect(seen).toHaveLength(6);
+    for (const { look, id, sides, orange } of seen) for (const i of [0, 1, 2, 3]) {
+      expect(sides[i], `${id}, side ${i}, ${look}`).toBeGreaterThan(SHOWS);
+      expect(orange[i], `orange, side ${i}, ${look}`).toBeGreaterThan(0.4);
+    }
+  });
+}
 
 test('what is in the hand shows from every side', async ({ page }) => {
   await dressing(page);
