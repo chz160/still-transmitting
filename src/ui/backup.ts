@@ -1,4 +1,4 @@
-import type { Backup, Failure, Link } from '../platform/backup.ts';
+import type { Backup, Failure, Link, Stalled } from '../platform/backup.ts';
 import { canPack } from '../platform/backupBody.ts';
 import { CODE_LENGTH, readCode, showCode, type Mistyped } from '../platform/backupCode.ts';
 import type { GameState } from '../sim/types.ts';
@@ -68,16 +68,28 @@ const page = (title: string, text: string, buttons: string) => `
   </section>`;
 
 /** Said about a backup that is on. */
-function news(link: Link, follows: boolean): string {
-  if (!follows) return 'The copy is of another game, not of the one you are playing.';
-  if (link.failed === 'other') return 'This phone does not know the copy, so it no longer renews it. Back up now shows both games first.';
+function news(link: Link, why: Stalled | null): string {
+  if (why === 'game') return 'The copy is of another game, not of the one you are playing.';
+  if (why === 'loaded') return 'The copy is the game that you loaded, not the one you are playing. Load it again to go on with it.';
+  if (why === 'older') return 'The copy is further on than the game on this phone. Back up now shows both games first.';
+  if (why === 'strange') return 'This phone does not know the copy, so it no longer renews it. Back up now shows both games first.';
+  if (link.loaded) return 'This phone may not have kept the game that you loaded. Back up now shows both games first.';
   const last = link.at === null ? 'The copy is the game that you loaded.' : `Last copy: ${ago(Date.now() - link.at)}.`;
   return link.failed ? `${last} The last try failed. ${FAILED[link.failed]}` : `${last} It is renewed after sleep and when you pause.`;
 }
 
-const STALLED = {
+const STALLED: Record<Stalled, string> = {
   game: 'Your backup is of another game, not of this one. Open Backup to change that.',
   strange: 'Your backup has stopped: this phone does not know the copy that is there. Open Backup to choose.',
+  loaded: 'This is not the game that you loaded. That one is still in your backup. Open Backup to load it again.',
+  older: 'Your backup is further on than this game. Open Backup to choose.',
+  unsure: 'Your backup has stopped: this phone may not have kept the game that you loaded. Open Backup to choose.',
+};
+/** Why the player is asked before a copy of the same game is replaced. */
+const ASKED = {
+  loaded: 'You loaded the copy here, but this phone could not store that game for good.',
+  here: 'This phone had the game of the copy, but may have gone back to an earlier one since.',
+  strange: 'This phone does not know the copy: it may be from another phone or browser, the home screen, or here before a restart.',
 };
 
 /** The pages for the backup. Each action opens the next page or says on the open one what went wrong. */
@@ -226,7 +238,7 @@ export class BackupPages {
     );
     // The page is a place to select text in, unlike the rest of the game.
     keepToItself(root.querySelector<HTMLElement>('.code')!);
-    this.say(said || news(link, follows));
+    this.say(said || news(link, game && backup.stalled(game)));
   }
 
   private now(game: GameState, over?: string): void {
@@ -265,7 +277,7 @@ export class BackupPages {
       'replace',
       page(
         'Replace the copy?',
-        `<p>Your game is not backed up yet. ${same ? 'This phone does not know the copy: it may be from another phone or browser, the home screen, or here before a restart.' : 'The copy is of another game.'}</p>
+        `<p>Your game is not backed up yet. ${same ? ASKED[(typeof copy !== 'string' && backup.whence(copy)) || 'strange'] : 'The copy is of another game.'}</p>
          <p class="both">The copy: <b>${there}</b><br />This phone: <b>${who(game)}</b></p>`,
         // The later game is what most players want, but only they know.
         ahead !== null && ahead >= 0 ? replace(false) + keep(true) : keep(false) + replace(true),

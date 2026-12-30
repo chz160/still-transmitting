@@ -198,6 +198,8 @@ export class Saves {
   /** What is still being written, in the slower place and in the quick one. */
   private slowly: Promise<void> = Promise.resolve();
   private quickly: Promise<void> = Promise.resolve();
+  /** The save that stands for the game as it is: what this page opened, or handed over last. */
+  private latest: Saved | null = null;
   /** Whether this page has saved since it last looked. Before that, the latest copy is naturally by another one. */
   private wrote = false;
 
@@ -214,7 +216,7 @@ export class Saves {
 
   private async find(): Promise<Found> {
     this.ready = this.wrote = this.barren = false;
-    this.next = this.firm = null;
+    this.next = this.firm = this.latest = null;
     this.sent = this.kept = '';
     this.unread.clear();
     const errors: unknown[] = [];
@@ -241,6 +243,7 @@ export class Saves {
       const o = openSave(c.saved, this.build);
       if ('state' in o) {
         found = { state: o.state };
+        this.latest = c.saved as Saved;
         at = c.n;
         break;
       }
@@ -293,6 +296,7 @@ export class Saves {
     const saved = seal(state, this.n + 1, this.by, this.build);
     if (saved.text === this.kept || (saved.text === this.sent && !last)) return;
     this.sent = saved.text;
+    this.latest = saved;
     this.count();
     this.wrote = true;
     if (last) this.quickly = this.put(this.quick, saved).catch(() => {});
@@ -315,19 +319,67 @@ export class Saves {
   /**
    * Keeps a game that takes the place of the one before, and says whether it is there to stay, so that no start can come back with the game before. Only a strict write to the database is. Where that
    * does not work the game goes to localStorage, which the browser writes down when it likes. A browser that never kept anything has no game before. May take long if the browser does not answer.
+   * `spared` says whether a game that is found on the phone only now is in safety.
    */
-  async replace(state: GameState): Promise<boolean> {
+  async replace(state: GameState, spared: () => boolean = () => false): Promise<boolean> {
     if (!this.ready) {
       const { state: other, problem } = await this.opening;
       // The player is offered that one, or asked about it, and has not agreed to lose it.
-      if (other || problem === 'silent') return false;
+      if (problem === 'silent' || (other && !spared())) return false;
     }
     const firm = (this.firm = { kept: false });
     // Also if it is the same as the last one that was kept: that may not be on the disk yet.
     this.sent = this.kept = '';
     this.save(state);
     await this.slowly;
-    return firm.kept || (this.barren && this.unread.size === 2 && this.trouble === 'blocked');
+    return firm.kept || this.empty;
+  }
+
+  /** This browser has never kept anything, so no start can come back with an older game. */
+  private get empty(): boolean {
+    return this.barren && this.unread.size === 2 && this.trouble === 'blocked';
+  }
+
+  /**
+   * Whether the game as it is now is there to stay, so that no start can come back with an older one. Everything that is written by `save` goes by itself and as quickly as ever. This then
+   * writes the same save once more, strictly and in its own place, so it takes nothing from another tab either. For a state that has been saved or opened just now, or that whoever called `load` saves as
+   * soon as that is done. May take long, like `replace`.
+   */
+  async firmly(state: GameState): Promise<boolean> {
+    const { seed, tick } = state;
+    if (!this.ready) {
+      // Somebody new may be in play before a slow browser has said that there is no game yet. Nothing was saved until then.
+      await this.opening;
+      if (!this.wrote) return this.empty;
+    }
+    const { latest } = this;
+    if (!latest || this.trouble === 'newer') return this.empty;
+    if (this.wrote && seal(state, 0, '', this.build).text !== latest.text) return false;
+    await this.slowly;
+    // A page that the browser has put to sleep wakes up with its patience at an end, although the answer is there.
+    for (let i = 0; i < 2; i++) {
+      try {
+        return await this.settle(latest, seed, tick);
+      } catch {
+        // Once more, or not at all.
+      }
+    }
+    return this.empty;
+  }
+
+  private async settle(mine: Saved, seed: number, tick: number): Promise<boolean> {
+    const bad = this.bad.get(this.main);
+    const [top] = (await this.main.read()).filter(isSaved).filter((o) => !bad?.has(o.n)).sort((a, b) => b.n - a.n);
+    let best = mine;
+    if (top && top.n >= mine.n && !(top.n === mine.n && top.by === mine.by)) {
+      // The game has gone on meanwhile, here or in another tab. That is as good, if it is the same game.
+      const o = openSave(top, this.build);
+      if (!('state' in o) || o.state.seed !== seed || o.state.tick < tick) return false;
+      best = top;
+    }
+    if (!(await this.main.write(best, (there) => slotFor(there, best, bad), true))) return false;
+    this.unread.delete(this.main);
+    return true;
   }
 
   private async drain(): Promise<void> {
