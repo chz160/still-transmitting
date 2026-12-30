@@ -72,6 +72,8 @@ async function start(page: Page): Promise<void> {
     window.advance = (count, ms) => {
       while (count-- > 0) next((now += ms));
     };
+    // By this name the helpers know that frames are held.
+    Object.assign(window, { __frames: window.advance });
   });
   await page.goto('/');
   await playNew(page);

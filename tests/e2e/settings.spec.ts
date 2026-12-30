@@ -3,7 +3,7 @@ import { SIZES } from '../../src/data/controls.ts';
 import { FEEL } from '../../src/data/feel.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { audit, NOTCH } from '../helpers/audit.ts';
-import { ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
+import { getUp, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
 import { CAVE_SCREENS, HUD_SCREENS, show, stage, type Stage } from '../helpers/screens.ts';
 
 /** What the settings of the phone do, and that they stay. That each layout fits is in screens.spec.ts, and where the Kept stand then in stalking.spec.ts. */
@@ -86,7 +86,7 @@ test('everything is set by thumb from the title page, shows at once, and stays t
   await button(page, 'Back').tap();
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
-  await button(page, 'Get up').tap();
+  await getUp(page);
   await frames(page, 5);
   expect(await shows(page)).toEqual(chosen);
 

@@ -334,7 +334,7 @@ test.describe('while the game is still being built', () => {
     release();
     await expect.poll(() => page.evaluate(() => window.__registered)).toBe(true);
     expect(await page.evaluate(() => window.__told)).toBe(0);
-    await frames(page, 2);
+    await getUp(page);
     await page.evaluate(() => window.__game.pause());
     await expect(page.locator('.news')).toBeVisible();
   });

@@ -5,7 +5,7 @@ import { pack } from '../../src/platform/backupBody.ts';
 import { makeCode, showCode } from '../../src/platform/backupCode.ts';
 import { backupServer, newerCopy, type BackupServer } from '../helpers/backupServer.ts';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
+import { getUp, countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; backup: Backup; onNewVersion(): void }; __said: string[] };
 
@@ -120,7 +120,7 @@ test('a game goes to another phone by its code, and the one that was there can b
   await button(page, 'Back').tap();
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
-  await button(page, 'Get up').tap();
+  await getUp(page);
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await pause(page);
@@ -383,7 +383,7 @@ test('the next survivor goes on in the same backup, and after starting over the 
   await expect(note).toHaveCount(0);
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
-  await button(page, 'Get up').tap();
+  await getUp(page);
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await pause(page);

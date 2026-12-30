@@ -225,5 +225,13 @@ export async function playNew(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Play', exact: true }).tap();
   await getUp(page);
 }
-/** For a Play that has been tapped already, and may still be waiting for the game. */
-export const getUp = (page: Page): Promise<void> => page.getByRole('button', { name: 'Get up', exact: true }).tap();
+/** For a Play that has been tapped already, and may still be waiting for the game. Whoever reads has frames meanwhile, so a test that holds them lets go of those that are waited for. */
+export async function getUp(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const w = window as unknown as Partial<TestWindow>;
+    const there = document.querySelector('[data-act=go]') !== null && (w.__game as unknown as { startable: boolean }).startable;
+    if (!there) w.__frames?.(1, 0);
+    return there;
+  }, null, { polling: 50 });
+  await page.getByRole('button', { name: 'Get up', exact: true }).tap();
+}

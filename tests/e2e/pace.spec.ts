@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Input } from '../../src/sim/types.ts';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
+import { getUp, countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow;
 
@@ -144,7 +144,7 @@ test('ten seconds with a thumb on the stick and taps on the buttons come out the
   await flip(page);
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
-  await button(page, 'Get up').tap();
+  await getUp(page);
   const all = await play();
   expect(all.made).toBe(1202);
   expect(capped.made).toBeLessThan(620);
