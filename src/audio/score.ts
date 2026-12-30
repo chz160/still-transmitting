@@ -16,7 +16,7 @@ export class Score {
   /** Seconds until each voice of the mood plays again, then that of the stage. */
   private next: number[] = [];
   private figure = 0;
-  /** The stage whose figure was last on, how often it has been played since it began, and seconds since the last figure of any. */
+  /** The stage whose figure was last on and has not ended since, how often it has been played since it began, and seconds since the last figure of any. */
   private of: Stage | null = null;
   private played = 0;
   private quiet = Infinity;
@@ -44,7 +44,11 @@ export class Score {
     if (sound.part) this.play(parts.length, sound.part, 1, dt, to);
     if (still) return;
     this.quiet += dt;
-    if (!sound.figure) return;
+    if (!sound.figure) {
+      // They have lost interest, so the next figure is news again. Under the ground it is only not to be heard.
+      if (mood !== 'cave') this.of = null;
+      return;
+    }
     // Back out of a cave, or the hum is over: at once if it has not been heard for a while, and otherwise when it would have come.
     if (held || changed) this.figure = Math.max(FIRST.figure, RADIO.again[0] - this.quiet);
     if (held) return;

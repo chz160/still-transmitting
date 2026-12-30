@@ -349,6 +349,8 @@ Small choices made without asking. Newest last.
   refuses 0.1 s and 0.45. These are measures of the sound, not of what a listener makes of it.
 - **The radio is explained in words, once in a game, and the phone remembers that, not the save (#125).** `platform/told.ts` keeps the seed and what has been said, so the saved game keeps its version. On another phone, or without storage, it is said again. A new game says it again.
   The lines tell what the Kept may do and what one can do about it. They come only with a figure, so they are no meter.
+- **The first line about the radio says that it works by itself, and to keep quiet (#125).** "The radio in your pack" made chz160 ask whether to go to the bag and do something with it. So no line mentions the pack, and because of that they are also said while it is lost.
+  Nor do they say "two" or "many", which could be taken for how many attack.
 - **The surroundings have no living things in them.** A cricket that sang on beside one of the Kept would lie, and one that fell silent would be a sign that nobody can see. Birds and animals are cues with marks instead.
 - **The beacon's glow shows by day as well, but only as near as its hum is heard** (24 m), so that nobody hears what others do not see.
 - **Sounds are made ahead of time, right after the first tap**, about a second of work for the browser's own audio thread on a computer, and 12 MB. Playing one is then the same work whatever it is made of. The start of the game does not wait for them.

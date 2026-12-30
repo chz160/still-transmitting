@@ -445,14 +445,17 @@ export class Hud {
     el.addEventListener('animationend', () => el.remove());
   }
 
-  /** Lets the oldest messages go if there is no room for all. */
+  /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, but the newest always stays. */
   private trim(): void {
     const { children } = this.toasts;
     if (!children.length) return;
     // On the lowest phones the quick button is right below them.
     const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
     const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) children[0]!.remove();
+    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
+      const old = [...children].slice(0, -1);
+      (old.find((e) => !e.classList.contains('radio')) ?? old[0]!).remove();
+    }
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */

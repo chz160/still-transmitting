@@ -213,8 +213,9 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - **Sound, which nobody has listened to yet.** Play ten minutes with the phone's own speaker, and then with headphones:
   1. Is anything unpleasant, too loud or too quiet, or tiring after a while? Say which: steps, tools, blows, music, sea and wind.
   2. With your eyes off the screen, could you tell what a sound was and from which side it came: one of the Kept behind you, an animal, a blow that is coming? What did you mix up?
-  3. The radio in your pack (#125): does it still get on your nerves, or is it now too rare? Did the few words make clear what it is, that it is about how interested the Kept are in you, and what you can do about it? Did you ever still take it for something to follow, or for a
+  3. Your radio (#125): does it still get on your nerves, or is it now too rare? Did the few words make clear what it is, that it is about how interested the Kept are in you, and what you can do about it? Did you ever still take it for something to follow, or for a
      place nearby? Does the small trace at the lower edge help, or does it give away too much?
+     Did you still want to open the bag for it? And one of the Kept who tests you near by still calls with a high and a low note: what did you take that for?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
   back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?

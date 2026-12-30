@@ -153,7 +153,8 @@ A change of stage takes effect at the next dusk or dawn, so there is always warn
 **The radio in the pack** picks something up in every stage but the first: a few clicks of a key (scout), two sets that answer each other (probe), a whole crowd at once (raid). It is broken static without a note or a beat, so that it is no siren and nothing to
 follow, and it has no direction. It is heard when the stage turns, once more 25 seconds later, and then every 80 to 120 seconds, which is less than a twentieth of any five minutes. While it plays, it is drawn as a small trace beside a small radio at the lower edge of the
 screen, stroke for stroke. A look into the bag or a short way through a cave does not start it anew. It is a sound and its picture, not a value: it does not say how far the stage has gone. When a raid is over it stops.
-**What it is, is said once in a game**, one short line with each figure: that it is the radio in the pack, what they do in this stage, that noise and fires at night draw them, that quiet and distance lose them, and once that it is silent because they have lost interest. Nothing is
+**What it is, is said once in a game**, one short line with each figure. The very first says that the radio works by itself and that one should keep quiet, because there is no radio in the bag and nothing to switch. Then come what they do in this stage, that noise and fires at night
+draw them, that quiet and distance lose them, and once that it is silent because they have lost interest. No line sends the player to the bag or tells how many are heard. A line waits while the bag is open, and other messages give way to it. Nothing is
 said while one of them is near, on the night of a raid or in a cave. After that the radio is on its own, also after a reload.
 
 **The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three

@@ -104,13 +104,16 @@ export const CROSS = 1.5;
 /**
  * What is said about the radio, once in each game: what it is, what it means that they do, and what the player can do about it. One of them at a time, together with a figure,
  * from the first of this list that has not been said. A stage is only news while the interest has never been higher.
+ *
+ * No line may lead to the bag or to a radio that could be used, because there is none. The first one stands alone for a while, so it has to say at once that the radio needs nobody and
+ * what to do instead. None says how many are heard: that would be taken for how many attack.
  */
-export type RadioWord = 'pack' | 'scout' | 'probe' | 'raid' | 'noise' | 'quiet' | 'watch';
+export type RadioWord = 'what' | 'scout' | 'probe' | 'raid' | 'noise' | 'quiet' | 'watch';
 export const RADIO_SAID: Record<RadioWord, string> = {
-  pack: 'The radio in your pack picks something up',
+  what: 'Your radio picks up others by itself. Keep quiet',
   scout: 'Clicks on your radio: they have noticed you',
-  probe: 'Two on your radio: they may test you at night',
-  raid: 'Many on your radio: they may attack after dark',
+  probe: 'Your radio crackles: they may test you at night',
+  raid: 'Your radio is busy: they may attack after dark',
   noise: 'Noise draws them, and so do fires at night',
   quiet: 'Keep quiet or far away, and they lose interest',
   /** When it falls silent, and so without a figure. */

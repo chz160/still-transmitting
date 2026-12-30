@@ -233,6 +233,13 @@ describe('the music', () => {
     expect(first(starts[6]!)).toBeUndefined();
   });
 
+  it('is heard once more soon also when the same stage comes back after they had lost interest', () => {
+    const { figures, starts } = through([...day('scout'), ...night('watch'), ...day('scout')]);
+    const [a, b] = figures.filter((f) => f.t >= starts[4]!);
+    expect(a!.t - starts[4]!).toBeLessThan(FIRST.figure + 0.1);
+    expect(b!.t - a!.t).toBeCloseTo(RADIO.soon, 0);
+  });
+
   it('does not begin anew with every look into the bag or step into a cave, and has not forgotten it either', () => {
     // Whoever crafts opens the bag every ten seconds.
     const bag = through(Array.from({ length: 60 }, (_, i) => ({ mood: 'day' as const, stage: 'scout' as const, seconds: 5, still: i % 2 === 1 })));

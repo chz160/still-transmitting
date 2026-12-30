@@ -350,7 +350,7 @@ test('the radio says once what it is, with the figure and the sign of its trace,
   await button(page, 'Play').tap();
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   const first = await listen('scout', 40);
-  expect(first.map(({ figure, words }) => figure ?? words)).toEqual(['ticks', RADIO_SAID.pack, 'ticks', RADIO_SAID.scout]);
+  expect(first.map(({ figure, words }) => figure ?? words)).toEqual(['ticks', RADIO_SAID.what, 'ticks', RADIO_SAID.scout]);
   // In the same moment.
   expect(first[1]!.t).toBe(first[0]!.t);
   expect(first[3]!.t - first[1]!.t).toBeGreaterThan(20);
@@ -363,10 +363,43 @@ test('the radio says once what it is, with the figure and the sign of its trace,
   expect(again.map(({ figure, words }) => figure ?? words)).toEqual(['ticks', RADIO_SAID.noise, 'ticks', RADIO_SAID.quiet]);
   // It is over, and that has no figure.
   expect((await listen('watch', 90)).map(({ figure, words }) => figure ?? words)).toEqual([RADIO_SAID.watch]);
-  // From here on the radio is alone.
-  expect((await listen('scout', 30)).map(({ figure, words }) => figure ?? words)).toEqual(['ticks']);
+  // From here on the radio is alone. It is heard when the stage turns and once more soon, as at the first time.
+  expect((await listen('scout', 30)).map(({ figure, words }) => figure ?? words)).toEqual(['ticks', 'ticks']);
   // None of it is in the save.
   expect(await page.evaluate(() => JSON.stringify(window.__game.sim.state).includes('radio'))).toBe(false);
+});
+
+test('what is said about the radio waits behind the bag, and other messages do not push it out', async ({ page }) => {
+  await open(page);
+  await button(page, 'Play').tap();
+  const at = () => page.evaluate(() => document.querySelector('.toast.radio')?.getAnimations().map((a) => [a.playState, a.currentTime] as const)[0] ?? null);
+  await page.evaluate((words) => {
+    const { hud } = window.__game;
+    document.querySelector('.toasts')!.replaceChildren();
+    hud.toast(words, true);
+    // Half read, and the bag is opened in the same moment, or a slow machine would be too late.
+    const [a] = document.querySelector('.toast.radio')!.getAnimations() as [Animation];
+    a.currentTime = 1000;
+    (window.__game as unknown as { openBag(): void }).openBag();
+  }, RADIO_SAID.what);
+  await expect.poll(async () => (await at())?.[0]).toBe('paused');
+  const before = await at();
+  await page.waitForTimeout(300);
+  expect(await at()).toEqual(before);
+  await page.evaluate(() => window.__game.resume());
+  await expect.poll(async () => (await at())?.[0] ?? 'over').not.toBe('paused');
+
+  const left = await page.evaluate((words) => {
+    const { hud } = window.__game;
+    document.querySelector('.toasts')!.replaceChildren();
+    hud.toast(words, true);
+    for (const t of ['+1 Wood', '+1 Stone', '+1 Fibre', '+1 Berries']) hud.toast(t);
+    return [...document.querySelectorAll('.toast')].map((e) => e.textContent);
+  }, RADIO_SAID.what);
+  // The oldest of the others go, and the newest is always there.
+  expect(left[0]).toBe(RADIO_SAID.what);
+  expect(left.at(-1)).toBe('+1 Berries');
+  expect(left.length).toBeLessThanOrEqual(3);
 });
 
 test('weather is heard as it is seen, and rock above with the debug hook', async ({ page }) => {

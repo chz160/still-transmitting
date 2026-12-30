@@ -28,8 +28,7 @@ export class RadioWords {
     if (!free(sim)) return null;
     const higher = RISING.slice(RISING.indexOf(stage as (typeof RISING)[number]));
     const next: (RadioWord | false)[] = [
-      // Somebody whose pack was taken from them knows where it is not.
-      !sim.state.packs.length && 'pack',
+      'what',
       !higher.some((s) => this.said.includes(s)) && higher[0]!,
       'noise',
       'quiet',
