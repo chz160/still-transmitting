@@ -678,7 +678,7 @@ Small choices made without asking. Newest last.
 - **Repair at a ruin wants a press of its own.** Whoever fells trees beside one with the thumb down must not find their wood in a stranger's wall. It also stands behind nearly everything else that is in reach.
 - **A piece of a ruin stays where it is until it is whole.** "Repair it first" stands there for whoever wants to move it (#131). Otherwise the box of a ruin could be carried into the camp for nothing. Nor do its walls and its fire hold a base in its place, as they are nobody's.
 - **A gate of a ruin hangs open.** Closed, it would let the player through and nobody else, which is what only one's own gate does.
-- **The required things of a box that falls lie on the ground there,** where they glint. They only go back to where they came from when the whole ruin fades, as the design says.
+- **The required things of a box that falls lie on the ground there,** where they glint. They go back to where they came from when the whole ruin fades, as the design says, or when nobody can get at them (#31, below).
 - **Those who live there are heard first.** They stand at their posts from about 30 m on, which is outside of any picture. The first time that somebody comes within 18 m of one, it is on the radio, and then every 7 s while nobody has seen them. The list of who lives there is in the record of the survivor, so it is in the save.
 - **They go when they are beaten, and also when they are driven off.** Whoever has fled from there does not stand there again a minute later.
 - **The journal says only what is counted, and only that it happened.** No sentence says what somebody did not do: a game from before this version knows too little for that. No sentence uses a word of the story, says what a clue was, or speaks of a place that the writer never entered.
@@ -718,6 +718,17 @@ Small choices made without asking. Newest last.
 - **Moving is quiet**, like looking through a bush (3 m). Nothing is hammered.
 - **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
 - **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.
+
+## No game that cannot be won (#31)
+
+- **What is out of reach goes back to its cave, and no longer to the nearest free place.** That is what the issue asks for. The other way put a machete on the ground beside a closed camp, and the game has no word for why it lies there. At its source it is where whoever comes new looks anyway. A bag is still moved to the nearest place: the page about the death says where it lies.
+- **A corner does not count as reach.** A loose thing with walls on all four sides was taken for reachable if a tile across a corner was free, but no hand gets around that corner.
+- **The spores of the Choir let whoever has left key gear in there come back for it,** also without the mask, as they already do for a bag. The way out needs no mask, so whoever had put theirs down inside would have stood before a closed cave until they died. The bag has no button for that, but nothing in the game rules it out.
+- **"Cannot be reached" means by whoever has just landed.** For somebody who is alive nothing is moved: what they have walled in they can open again, and a thing that vanished from there would be a riddle.
+- **The check uses no code of the rules that it checks,** and calls a thing in an unknown place lost. It is meant to be a nuisance to whoever adds a new place for things. It does have to be told who may go through a mouth. That the spores really let somebody in for a loose thing is therefore only shown by a test that walks through with the button.
+- **What was kept at home is found by the signal (#32), and by nothing else.** The page about the death names bags only. The test for it plays somebody who gets the direction of the signal and nothing more, and stays where they are without it.
+  A first version of that test let them search on their own as well, and passed with a signal that pointed the wrong way: a whole island is searched in a few minutes.
+- **A raid that takes the player is none that they have lived through,** in the journal and in what checks it.
 
 ## Being taken alive (#135)
 

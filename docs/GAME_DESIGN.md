@@ -309,7 +309,8 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
      Two who follow each other never have the same hair, clothes, orange piece or own thing. Names never come twice within the last 12.
    - **What stays** is everything that was done to the world or found out about it: barriers, rooms, clues, landmarks, the map, structures, boxes, what lies about, decoys that still rattle, plants, animals, weather, time. **What begins anew** is the body, the bag and the hands, and whether they were taken before.
 4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed). Reachable means: on foot and with bare hands from where the next one lands, or from the mouth of a cave;
-   not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. Whatever required thing lies loose out of reach is moved in the same way.
+   not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. A required thing that is not part of anybody's bag and is out of reach by the same measure, loose or in a box, goes back to its source.
+   For whoever put it down themselves it stays where it is. The spores of the Choir let in anybody who has a bag or a required thing in there.
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
    overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
    - **Whose it is:** everything that stands and is not already a ruin is of whoever is alive. When they die all of it, wherever it stands, is one ruin: several camps, or a single torch post. The journal and whoever lives there are in the camp that counted as home.
@@ -326,7 +327,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    After the twelfth who died after them somebody is forgotten, and the marker goes. If few of those have built anything, it may still be a ruin: then all of that goes, and required items return as above.
 8. **Never unwinnable:** cleared barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
    Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
-   source. A test checks this after every death. One that lies about glints now and then while the player can see it.
+   source. From where the next one lands each of them is within reach of bare hands or at its source, and the bot checks this after every death. One that lies about glints now and then while the player can see it.
 
 ## 8. Building
 

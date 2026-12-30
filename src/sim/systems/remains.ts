@@ -6,11 +6,11 @@ import { PLAYER } from '../../data/tuning.ts';
 import { canStand, obstacleDepth } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { AreaId, Drop, LostPack } from '../types.ts';
+import type { AreaId, Drop } from '../types.ts';
 import { G, HAZARD_GROUND, heightAt, isWater, solidGround, type Area } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
-import { throwDown } from './capture.ts';
-import { middleOf, tilesAround } from './structures.ts';
+import { backToSource } from './required.ts';
+import { tilesAround } from './structures.ts';
 
 /**
  * What the dead leave behind has to be within reach of whoever comes next, who has nothing but their hands: no machete for the growth, no mask for the spores, and no way over
@@ -78,8 +78,8 @@ export function remainsAt(sim: Sim, landing: Point): Point {
 const atSource = (a: Area, d: Drop): boolean => a.cave?.gear.some((g) => g.item === d.item && Math.hypot(g.x - d.x, g.y - d.y) < 0.1) ?? false;
 
 /**
- * Brings every heap, the place of everybody who is remembered, their journals, and everything that is needed to finish to where the next one can get at it. What lies well already stays
- * where it is. A journal keeps clear of everything else that the button could be for.
+ * Brings every heap, the place of everybody who is remembered and their journals to where the next one can get at them, and whatever is needed to finish and lies elsewhere out of reach
+ * back to where it came from. What lies well already stays where it is. A journal keeps clear of everything else that the button could be for.
  */
 export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
   const s = sim.state;
@@ -88,9 +88,10 @@ export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
     // Another open map than the one that they come ashore on is not theirs to get to. Whoever comes to it does so where that one begins.
     const other = !a.cave && id !== landArea;
     const reach = bareReach(sim, a, a.cave || other ? a.spawn : landing);
-    const beside = (at: Point) => {
-      for (let y = Math.floor(at.y) - 1; y <= at.y + 1; y++) for (let x = Math.floor(at.x) - 1; x <= at.x + 1; x++) if (reach[y * a.w + x]) return true;
-      return false;
+    /** From its own tile or over one of its sides. Over a corner there may be two walls that a hand does not get past. */
+    const atHand = ({ x, y }: Point) => {
+      const t = Math.floor(y) * a.w + Math.floor(x);
+      return reach[t] === 1 || [t - 1, t + 1, t - a.w, t + a.w].some((o) => reach[o] === 1 && Math.abs(a.height[o]! - a.height[t]!) <= 1);
     };
     if (other) {
       layJournals(sim, a, reach);
@@ -98,20 +99,19 @@ export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
     }
     // Remains and the heap beside them begin at the same place, so they come to the same place.
     for (const k of [...s.packs, ...s.fallen].filter((o) => o.area === id)) if (!reach[Math.floor(k.y) * a.w + Math.floor(k.x)]) Object.assign(k, restingPlace(sim, a, reach, k));
+    // What it takes to finish is no part of anybody's remains when it lies about or in a box. Out of reach it goes back to its cave, where whoever knows nothing of it looks for it.
     for (const d of s.drops.filter((o) => o.area === id && ITEMS[o.item].required && !atSource(a, o))) {
-      // Spores close a mouth for ever, but not to one whose things are in there (`leftInside`). A loose thing has to be a heap for that.
+      // Behind spores as well. The mouth would let the next one in for it (`shutBy`), but it looks as closed as ever.
       const shut = a.cave && PLACES[id as PlaceId].cave === 'spores';
-      if (!shut && beside(d)) continue;
+      if (!shut && atHand(d)) continue;
       s.drops.splice(s.drops.indexOf(d), 1);
-      const lost: LostPack = { id: sim.id(), area: id, ...restingPlace(sim, a, reach, d), pack: [{ item: d.item, n: d.n }], weapon: null, quick: null };
-      throwDown(sim, lost);
+      backToSource(sim, d.item);
     }
-    // In a box that stands behind walls which nobody has opened it is no better off.
     for (const o of s.structures) {
       const needed = o.ruin !== undefined && o.area === id && o.box?.filter((b) => ITEMS[b.item].required);
       if (!needed || !needed.length || tilesAround(sim, o).some((t) => reach[t])) continue;
       o.box = o.box!.filter((b) => !needed.includes(b));
-      throwDown(sim, { id: sim.id(), area: id, ...restingPlace(sim, a, reach, middleOf(o)), pack: needed, weapon: null, quick: null });
+      for (const b of needed) backToSource(sim, b.item);
     }
     layJournals(sim, a, reach);
   }

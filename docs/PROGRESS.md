@@ -177,9 +177,10 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
 2. **Milestone 3:** all of its issues are done.
 3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
-4. **Milestone 5:** final death and new survivors (#29) and ruins, remains and journals (#30) are there. Next is the proof that no game can become unwinnable (#31), which `whereabouts` in `systems/required.ts` is made for. The notes, the journal page and the signal are there too (#32, milestone 6). After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+4. **Milestone 5:** final death and new survivors (#29) and ruins, remains and journals (#30) are there. So is the check that no game becomes unwinnable (#31): `src/bot/keygear.ts` looks at every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play. The notes, the journal page and the signal are there too (#32, milestone 6). After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
 ## Known limits
+- The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave: nothing points to a lantern or a modulator in such a place. That matters for #34, which has to say where the modulator is.
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
