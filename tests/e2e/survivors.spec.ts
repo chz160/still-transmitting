@@ -135,7 +135,8 @@ test('closing the game at any moment between the last blow and the landing neith
   // The dark belonged to the page. Behind the title is the island, as always.
   await frames(page, 40);
   expect(await page.locator('.night').evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
-  await playNew(page);
+  // Their story is over, so there are no first words.
+  await button(page, 'Play').tap();
   await expect(page.getByRole('heading', { name: first.name })).toBeVisible();
   await button(page, 'To the title').tap();
   await close(page);

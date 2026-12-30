@@ -1543,7 +1543,7 @@ button.tile {
   padding: var(--rim);
 }
 .places .more,
-.places:not(.long) .track {
+:is(.places, .notes):not(.long) .track {
   display: none;
 }
 .places .track {
@@ -1962,7 +1962,7 @@ button.tile {
 .notes h3:first-child {
   margin: 0;
 }
-.entry {
+.notes .entry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;

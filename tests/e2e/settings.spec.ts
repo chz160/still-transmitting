@@ -86,6 +86,7 @@ test('everything is set by thumb from the title page, shows at once, and stays t
   await button(page, 'Back').tap();
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
+  await button(page, 'Get up').tap();
   await frames(page, 5);
   expect(await shows(page)).toEqual(chosen);
 
@@ -408,6 +409,8 @@ test('what was said before another window took the game is not said again when i
     // The other window runs a newer version, and the player goes on with the game as it is here.
     g.showNewer();
     s.tap('[data-act=unsaved]');
+    // Not a tick of this game has passed, so it begins with the first words.
+    s.tap('[data-act=go]');
     window.__frames(1);
     return { before, after: look(), hud: g.hud.root.checkVisibility() };
   });

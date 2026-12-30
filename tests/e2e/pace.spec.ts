@@ -144,6 +144,7 @@ test('ten seconds with a thumb on the stick and taps on the buttons come out the
   await flip(page);
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
+  await button(page, 'Get up').tap();
   const all = await play();
   expect(all.made).toBe(1202);
   expect(capped.made).toBeLessThan(620);
