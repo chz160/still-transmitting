@@ -91,8 +91,8 @@ export class BoxPage {
       el.querySelector('header span')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
     }
     const s = pieceById(this.sim, this.id);
-    const { name } = STRUCTURES.storage;
-    this.sides.box.querySelector('h2')!.textContent = s && isRuin(s) ? `Ruined ${name.toLowerCase()}` : name;
+    // In one line also on the smallest phone, or everything below would move up as soon as it is mended.
+    this.sides.box.querySelector('h2')!.textContent = s && isRuin(s) ? 'Ruined box' : STRUCTURES.storage.name;
     const needs = s ? repairNeeds(s) : [];
     const { pack } = this.sim.state.player;
     this.mender.hidden = !needs.length;
@@ -170,7 +170,7 @@ export class BoxPage {
       return this.refuse(this.mender);
     }
     this.moved.clear();
-    this.tell('box', repairNeeds(s).length ? 'Repaired a little' : ruined ? 'Whole again, and yours now' : 'As good as new', 'said');
+    this.tell('box', repairNeeds(s).length ? 'Repaired a little' : ruined ? 'It is yours now' : 'As good as new', 'said');
     this.update();
   }
 

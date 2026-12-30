@@ -144,6 +144,8 @@ test('the journal closes with its button and with the back button of the phone, 
 });
 
 test('a box of a ruin says what it is, and once it is mended on its own page it is the player’s and stands in their journal', async ({ page }) => {
+  // The smallest phone, on which a longer title would push the places of the box down.
+  await page.setViewportSize({ width: 568, height: 260 });
   await camp(page, false);
   await page.evaluate(({ x, y }) => {
     const { sim } = window.__game;
@@ -159,13 +161,15 @@ test('a box of a ruin says what it is, and once it is mended on its own page it 
   await expect(main).toHaveAttribute('aria-label', /^Open/);
   const at = (await main.boundingBox())!;
   await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
-  await frames(page, 6);
   const box = page.locator('.hold.box');
-  await expect(box.getByRole('heading')).toHaveText('Ruined storage box');
+  for (let i = 0; i < 20 && !(await box.isVisible()); i++) await frames(page, 4);
+  await expect(box.getByRole('heading')).toHaveText('Ruined box');
+  const top = (await box.locator('.tiles').boundingBox())!.y;
   const mend = page.locator('.menu [data-do=mend]');
   for (let i = 0; i < 9 && (await mend.isVisible()); i++) await mend.tap();
   await expect(box.getByRole('heading')).toHaveText('Storage box');
   await expect(box).toContainText('yours now');
+  expect((await box.locator('.tiles').boundingBox())!.y).toBe(top);
   await button(page, 'Close').tap();
   await frames(page, 2);
   await end(page);

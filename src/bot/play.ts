@@ -198,12 +198,14 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         if (says) twin = null;
       } else if (tick % (SAVE_EVERY * TICK_RATE) === 0 && !p.defeated) twin = new Twin(sim, COMPARE * TICK_RATE);
       // Half way through, the bot itself goes on in a game that was loaded. Whoever sleeps skips many ticks at once, so this is the first one after it.
-      // And one in which nothing happens: what has happened is not saved, and `each` would never hear of it.
-      if (!loaded && !sim.events.length && tick >= (days * (TIME.day / 2) + (seed % (TIME.day / 4))) * TICK_RATE && !p.defeated) {
+      if (!loaded && tick >= (days * (TIME.day / 2) + (seed % (TIME.day / 4))) * TICK_RATE && !p.defeated) {
         loaded = true;
         const opened = openSave(seal(cloneState(sim.state), 1, 'bot', 'bot'), 'bot');
         if (!('state' in opened)) throw new Error(`the save of tick ${tick} is ${opened.problem}`);
+        // What has just happened is not saved, but whoever looks in through `each` still has to hear of it.
+        const { events } = sim;
         sim = new Sim(opened.state);
+        sim.events = events;
       }
       if (tick % 10 === 0) {
         const bad = wrongWith(sim, tick % 300 === 0) ?? (tick % 300 === 0 ? notOne(sim) : null);
