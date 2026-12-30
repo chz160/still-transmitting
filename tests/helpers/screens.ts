@@ -97,7 +97,7 @@ export interface Screen {
 }
 
 const EATING = { kind: 'use', item: 'berries', t: 0.1, dur: 1 };
-const LINK = { code: 'ABCDEFGHJKMNPQRSTUVW', sum: 'x', sent: [], seed: 1, at: 0, tried: 0, failed: null };
+const LINK = { code: 'WWWWWWWWWWWWWWWWWWWWWWWH', sum: 'x', sent: [], seed: 1, at: 0, tried: 0, failed: null };
 /** Where the letters in the plan of each cave are in the game, and one place of each sort of its rooms, lights and hazard. */
 const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, y) => [...row].map((c, x) => [c, [x + CAVE_GROUND.margin + 0.5, y + CAVE_GROUND.margin + 0.5]] as const).filter(([c]) => /[A-Zlr^*@\d]/.test(c)))) as Record<string, [number, number]>;
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
