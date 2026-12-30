@@ -9,7 +9,7 @@ import { onTap } from './input.ts';
 
 /** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
 export const PAGE_NAMES = [
-  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'opening', 'clue', 'woke', 'captured', 'defeat',
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'woke', 'captured', 'defeat',
   'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
 ] as const;
 export type PageName = (typeof PAGE_NAMES)[number];

@@ -15,6 +15,7 @@ import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
 import type { RecipeId } from './data/recipes.ts';
+import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
 import { SIGNAL } from './data/signal.ts';
 import { QUIET, type Part } from './data/sounds.ts';
@@ -24,6 +25,7 @@ import type { Weather } from './data/weather.ts';
 import { hearBrowser, keepOffline, reloadNewest } from './platform/offline.ts';
 import { startPlace } from './platform/place.ts';
 import { askToStay, randomWord, Saves, type Found, type Trouble } from './platform/saves.ts';
+import { keepReached, keepSeen, openingSeen, readReached, scenesOff } from './platform/scenes.ts';
 import { enterFullscreen, hearsBack, isPortrait, onBack, onLeaveFullscreen, vibrate } from './platform/screen.ts';
 import { settings, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
@@ -62,13 +64,14 @@ import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
 import { DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_SAVED, OLDER, Pages, pausePage, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
-import { notePage, openingPage } from './ui/note.ts';
+import { notePage } from './ui/note.ts';
 import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
+import { ScenePlayer } from './ui/scene.ts';
 import { starting, titlePage } from './ui/title.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
@@ -103,7 +106,7 @@ const WAKE_TIME = 0.8;
 const WAKE_SLOWLY = 2;
 const NIGHT_CUE = 4000;
 
-type Mode = 'title' | 'playing' | 'paused' | 'defeat';
+type Mode = 'title' | 'playing' | 'paused' | 'defeat' | 'scene';
 
 class Game {
   sim = firstGame();
@@ -184,6 +187,10 @@ class Game {
   /** A step has not come to its end, or failed: the state may be half done. */
   private stepping = false;
   readonly pace = new Pace();
+  /** Short scenes at the beginning of a game and of a survivor. The world stands still in them. */
+  readonly scenes: ScenePlayer;
+  /** The scenes of the opening go on into play, and not back to the title. */
+  private leads = false;
   /** When the last picture was made. */
   private last = 0;
   /** Seconds of play left until the defeat page, or null while standing. */
@@ -234,9 +241,23 @@ class Game {
     this.hud.root.append(this.banner.root);
     // Around what is there already, which must not move: a thumb may be on it.
     early.layer.before(canvas, this.night, this.hud.root);
-    early.layer.after(this.dark);
+    this.scenes = new ScenePlayer({
+      engine,
+      sound: this.sound,
+      reached: (scene, shot) => {
+        const { seed, player: { nth } } = this.sim.state;
+        if (this.leads) keepReached({ seed, nth, scene, shot });
+      },
+      awake: () => {
+        void enterFullscreen();
+        this.sound.unlock();
+        this.clock.reset();
+      },
+    });
+    early.layer.after(this.scenes.root, this.dark);
     this.pages.onPress = () => this.sound.play('tap');
     this.engine.setSim(this.sim);
+    this.engine.rehearse(WAKING);
     this.engine.loud = this.loudness;
     // The world stands still without a picture, and only a tap starts it again, so the player can look around first.
     this.engine.onLost = () => {
@@ -279,7 +300,7 @@ class Game {
     this.controls.onPause = () => {
       // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
       if (this.pages.name === 'clue') return hearsBack() ? undefined : this.shutNote();
-      return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'paused' ? this.resume() : this.pause();
+      return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();
     };
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
     this.hud.onBarred = () => this.sound.play('tap', { as: ['ui/no'] });
@@ -295,7 +316,7 @@ class Game {
       else this.pause();
     });
     // A phone call can stop the sound, and older Safari only starts it from a touchend.
-    document.addEventListener('touchend', () => (this.mode === 'playing' || this.inMenu || this.pages.name === 'settings') && this.sound.unlock());
+    document.addEventListener('touchend', () => (this.mode === 'playing' || this.scenes.running || this.inMenu || this.pages.name === 'settings') && this.sound.unlock());
     window.addEventListener('resize', () => this.layout());
     document.addEventListener('visibilitychange', () => {
       // Browsers may drop the picture of a page that nobody sees.
@@ -322,21 +343,11 @@ class Game {
     requestAnimationFrame(this.frame);
   }
 
-  /** What a new game begins with, on top of whatever has led here. Any other goes on at once. */
-  private tell(): void {
-    const { tick, player } = this.sim.state;
-    if (this.engine.lost || tick > 0 || player.nth > 1) return this.play();
-    // Only a tap may ask for these. A tap that had to wait has asked already.
-    if (!this.entered) void enterFullscreen();
-    this.sound.unlock();
-    this.pages.open('opening', openingPage(), { go: this.soon(() => this.play()) });
-  }
-
   private showTitle(wait = false, note = ''): void {
     this.mode = 'title';
     this.titleNote = note;
     this.hud.root.hidden = true;
-    this.pages.open('title', titlePage(wait, note), this.onTitle());
+    this.pages.open('title', titlePage(wait, note, true, openingSeen()), this.onTitle());
     this.updates.look();
   }
   private titleNote = '';
@@ -344,7 +355,8 @@ class Game {
   private onTitle() {
     const again = () => this.showTitle(false, this.titleNote);
     return {
-      play: this.soon(() => this.tell()),
+      play: this.soon(() => this.embark()),
+      opening: this.soon(() => this.showOpening(again)),
       load: () => this.backupPages.openLoad(again),
       closeGuide: () => closeHomeGuide(this.pages.root),
       settings: () => this.openSettings(again),
@@ -392,7 +404,8 @@ class Game {
   /** Gets a little further with all that has to be built, and then does what was tapped meanwhile. `spent` is what this frame has taken so far, in ms. */
   private getReady(spent: number): void {
     if (this.wanted && this.wanted.page !== this.pages.page) this.forget();
-    if (!this.engine.prepared) this.engine.prepare(!this.engine.ready || !this.engine.stocked ? READY.first - spent : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
+    // What a scene is made of is made in the dark before it (`ScenePlayer.step`), and nothing else may take time from its pictures.
+    if (this.mode !== 'scene' && !this.engine.prepared) this.engine.prepare(!this.engine.ready || !this.engine.stocked ? READY.first - spent : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
     if (!this.wanted || !this.startable) return;
     const { go } = this.wanted;
     this.forget();
@@ -406,6 +419,7 @@ class Game {
     const { left, buttons, lessShake, lessFlash, quality, smooth, volumes } = settings.now;
     dress(settings.now);
     this.hud.root.classList.toggle('lefty', left);
+    this.scenes.root.classList.toggle('lefty', left);
     this.hud.marks.stale = true;
     // The Kept learn where the controls are.
     this.controls.layout = { left, buttons };
@@ -428,18 +442,23 @@ class Game {
     const found = await this.saves.load();
     if (found.problem === 'newer') return this.showNewer();
     const { state } = found;
+    // Somebody watches the opening once more meanwhile. A game to go on with matters more, and anything else can wait for the title.
+    if (this.scenes.on && !this.begun && !state) return void (this.titleNote = found.problem || found.older ? DAMAGED : '');
+    if (!this.begun) this.scenes.drop();
     if (found.problem === 'silent') return this.showSilent(state);
     if (state) {
       this.offer(state, found.older);
       this.untouched = true;
       return this.updates.look();
     }
+    // Whoever is new here is about to see it.
+    if (!this.begun && !scenesOff()) this.engine.rehearse(OPENING);
     // They have not waited for this.
     if (this.begun) return this.autosave();
     if (this.backupPages.isOpen) return;
     const note = found.problem || found.older ? DAMAGED : this.saves.trouble === 'blocked' ? NOT_SAVED.blocked[1] : '';
     // Nor for this. The title says it when they come back.
-    if (this.pages.name === 'settings' || this.pages.name === 'opening') return void (this.titleNote = note);
+    if (this.pages.name === 'settings') return void (this.titleNote = note);
     if (note || this.pages.name !== 'title' || !this.pages.root.querySelector('button')) this.showTitle(false, note);
   }
 
@@ -474,7 +493,7 @@ class Game {
         this.pages.note('Getting the new version…');
         void reloadNewest();
       },
-      unsaved: this.soon(() => this.tell()),
+      unsaved: this.soon(() => this.embark()),
     });
   }
 
@@ -482,6 +501,7 @@ class Game {
   private leave(): void {
     this.begun = false;
     this.shutBag();
+    this.scenes.drop();
     this.mode = 'title';
     this.hud.root.hidden = true;
     // Hidden, a message would begin anew with whatever game goes on.
@@ -535,6 +555,59 @@ class Game {
     if (this.begun) void this.saves.check();
   }
 
+  /** The way into a game that has just begun. */
+  private embark(): void {
+    if (this.engine.lost) return;
+    if (isFinal(this.sim)) return this.defeat();
+    this.tell([OPENING, WAKING]);
+  }
+
+  /** Shows these before play goes on. `from` is the shot to begin with. */
+  private tell(scenes: readonly Scene[], from = 0): void {
+    if (scenesOff()) return this.play();
+    this.stage(scenes, true, from, () => {
+      keepReached(null);
+      // Eyes that are still shut open in play.
+      this.shade = this.scenes.dark;
+      this.play();
+    });
+    if (scenes.includes(OPENING)) keepSeen();
+    // From the first moment on this is the game that is kept, so closing it now loses neither the game nor the place in the scene.
+    if (!this.begun) this.begin();
+  }
+
+  /** The opening once more, for its own sake. */
+  private showOpening(back: () => void): void {
+    this.stage([OPENING], false, 0, () => {
+      this.sound.suspend();
+      back();
+    });
+  }
+
+  private stage(scenes: readonly Scene[], leads: boolean, from: number, done: () => void): void {
+    if (this.engine.lost) return;
+    if (!this.entered) void enterFullscreen();
+    this.sound.unlock();
+    this.engine.finish();
+    this.shutBag();
+    this.pages.close();
+    this.mode = 'scene';
+    this.leads = leads;
+    this.hud.root.hidden = true;
+    this.controls.enabled = false;
+    this.controls.release();
+    this.engine.quality.settle();
+    this.scenes.play(scenes, done, from);
+  }
+
+  /** What is left of the scene that this survivor was in when the game was closed. Only until they have moved. */
+  private get rest(): [Scene[], number] | null {
+    const { seed, tick, player } = this.sim.state;
+    const at = tick === player.ashore.tick && !isFinal(this.sim) ? readReached(seed, player.nth) : null;
+    if (at?.scene === OPENING.id) return [[OPENING, WAKING], at.shot];
+    return at?.scene === WAKING.id ? [[WAKING], at.shot] : null;
+  }
+
   play(): void {
     if (this.engine.lost) return;
     // Somebody has gone to the title page from the one that tells of a death.
@@ -548,6 +621,7 @@ class Game {
     if (!this.entered) void enterFullscreen();
     this.sound.unlock();
     this.engine.finish();
+    this.scenes.drop();
     this.shutBag();
     // Also after the game was closed on that page: nothing else says how to get out, and that the next defeat is the last.
     const { waking } = this.sim.state.player;
@@ -579,6 +653,7 @@ class Game {
   pause(last = false): void {
     // Whatever stops the game also ends a press in the bag that is held down.
     this.menu.release();
+    this.scenes.halt();
     const played = this.mode === 'playing';
     if (played) this.openPause();
     this.autosave(last);
@@ -731,7 +806,11 @@ class Game {
 
   resume(): void {
     // Not from the keyboard while a new version is about to open.
-    if (this.mode === 'paused' && this.pages.name !== 'update' && !this.engine.lost && !isPortrait()) this.start();
+    if (this.mode === 'paused' && this.pages.name !== 'update' && !this.engine.lost && !isPortrait()) {
+      const { rest } = this;
+      if (rest) this.tell(...rest);
+      else this.start();
+    }
   }
 
   private showDark(): void {
@@ -751,9 +830,9 @@ class Game {
 
   private restart(): void {
     if (this.engine.lost) return;
-    this.leave();
     this.show(firstGame());
-    this.tell();
+    this.begun = false;
+    this.embark();
   }
 
   private show(sim: Sim): void {
@@ -861,7 +940,9 @@ class Game {
     const drawn = this.engine.drawn;
     // Nothing moves behind the pause page, so the phone rests until something changes how the picture must look.
     // Nor behind the title until the game is ready, which it is sooner that way. And no page waits while everything for a picture is made in one go.
-    const due = (this.mode !== 'paused' && this.engine.ready) || this.engine.stale;
+    if (this.mode === 'scene') this.scenes.step(ms / 1000);
+    // A scene may just have come to its end.
+    const due = this.mode !== 'scene' && ((this.mode !== 'paused' && this.engine.ready) || this.engine.stale);
     if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.marked(target));
     this.sayTrouble();
     // Before the marks, which make room for it in the same frame. The name of another map already stands in the dark before it.
@@ -905,6 +986,8 @@ class Game {
       // Nobody has seen anything yet while the picture is still being made.
       else if (!between) this.openEyes(dt);
     } else if (this.mode === 'title') this.openEyes(dt);
+    // A scene has a dark of its own.
+    else if (this.mode === 'scene') this.shade = this.dawn = 0;
     if (this.engine.drawn) this.dawn = Math.max(0, this.dawn - dt / WAKE_SLOWLY);
     const now = (between ? 1 : Math.max(this.shade, this.dawn)).toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
@@ -929,7 +1012,7 @@ class Game {
   private goOn(): void {
     if (this.engine.lost) return;
     this.react(applyNow(this.sim, [{ type: 'next' }]));
-    this.play();
+    this.tell([WAKING]);
   }
 
   /** What gets a line around it: what the button acts on, but nothing beside a piece that is about to go. One that is being moved keeps the line until it has left. */
@@ -995,6 +1078,7 @@ class Game {
     const hums = this.scape.hums && settings.now.volumes.effects > 0;
     if (playing || setting || this.inMenu) this.score.step(this.scape.mood, this.scape.stage, dt, this.players, hums, !playing);
     if (playing) this.sayRadio(this.radio.look(this.sim));
+    if (this.mode === 'scene') return this.sound.step(this.scenes.levels, this.scenes.running ? 1 : 0, dt);
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
   }
 
@@ -1356,7 +1440,7 @@ async function begin(): Promise<void> {
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   void keepOffline((next) => game.onNewVersion(next));
-  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __audio: new Lab(), __settings: settings });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING }, __audio: new Lab(), __settings: settings });
 }
 
 /**

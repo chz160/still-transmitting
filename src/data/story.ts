@@ -37,13 +37,6 @@ const TIMES = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 /** How long ago something was written, as the survivor would put it. */
 export const ago = (year: number): string => (year >= NOW ? 'not long ago' : `${TIMES[NOW - year] ?? NOW - year} year${NOW - year === 1 ? '' : 's'} ago`);
 
-/** The first words of a new game. Under 60 of them, and whoever comes ashore after the first does not get them again. */
-export const OPENING = [
-  'Eleven years ago Dr. Imogen Vale’s expedition fell silent on this island. Only her beacon still sends.',
-  'Your boats followed it to help. Last night the rocks broke them, and you are alone on the beach.',
-  'Stay alive. Find Vale. Her beacon will show you the way.',
-] as const;
-
 /** Where Vale is. The signal leads there in the end. */
 export const LAST_CAVE: CaveId = 'choir';
 

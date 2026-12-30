@@ -1,6 +1,6 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
-import { countGl, gameReady, gameThere, getUp, holdFrames, ON_ISLAND, playNew, type TestWindow } from '../helpers/page.ts';
+import { countGl, gameReady, gameThere, holdFrames, ON_ISLAND, withoutScenes, type TestWindow } from '../helpers/page.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import type { Saved } from '../../src/sim/save.ts';
@@ -12,8 +12,9 @@ declare const window: Window & TestWindow & { __version: string; __same: boolean
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
 const test = base.extend<{ site: Site }>({
-  site: async ({}, use) => {
+  site: async ({ context }, use) => {
     const site = await Site.open('A');
+    await withoutScenes(context);
     await use(site);
     site.close();
   },
@@ -96,7 +97,7 @@ test('after one visit the game starts, plays, saves and goes on without a connec
   const before = site.asked.length;
 
   await page.reload();
-  await playNew(page);
+  await button(page, 'Play').tap();
   await expect(page.getByRole('meter', { name: 'Health' })).toBeVisible();
   await walk(page);
   await hide(page, true);
@@ -130,7 +131,7 @@ test('after one visit the game starts, plays, saves and goes on without a connec
 test('a new version leaves the running game alone, and the next start has it', async ({ page, context, site }) => {
   const errors = await prepare(page);
   await visit(page, site);
-  await playNew(page);
+  await button(page, 'Play').tap();
   await walk(page);
   await page.evaluate(() => (window.__same = true));
 
@@ -164,7 +165,7 @@ test('a new version leaves the running game alone, and the next start has it', a
 test('a game that comes back after days looks for a new version, says so, and does not change', async ({ page, site }) => {
   await prepare(page);
   await visit(page, site);
-  await playNew(page);
+  await button(page, 'Play').tap();
   await hide(page, true);
   site.publish('B');
   await hide(page, false);
@@ -181,7 +182,7 @@ test('a game that comes back after days looks for a new version, says so, and do
 test('a page that went past the worker, as after a hard reload, hears about a new version, but not about its own', async ({ page, site }) => {
   await prepare(page);
   await visit(page, site);
-  await playNew(page);
+  await button(page, 'Play').tap();
   await hide(page, true);
   const cdp = await page.context().newCDPSession(page);
   const pastWorker = () => Promise.all([page.waitForEvent('load'), cdp.send('Page.reload', { ignoreCache: true })]);
@@ -289,10 +290,6 @@ test.describe('while the game is still being built', () => {
     expect([await version(page), loads()]).toEqual(['A', 1]);
     await gameThere(page);
     await frames(page, 2);
-    // The first words are what Play leads to, and the new version leaves them alone too.
-    await firstWords(page);
-    expect(loads()).toBe(1);
-    await getUp(page);
     expect(await page.evaluate(() => window.__game.mode)).toBe('playing');
     await page.evaluate(() => window.__game.pause());
     await expect(page.locator('.news')).toBeVisible();
@@ -334,7 +331,7 @@ test.describe('while the game is still being built', () => {
     release();
     await expect.poll(() => page.evaluate(() => window.__registered)).toBe(true);
     expect(await page.evaluate(() => window.__told)).toBe(0);
-    await getUp(page);
+    await frames(page, 2);
     await page.evaluate(() => window.__game.pause());
     await expect(page.locator('.news')).toBeVisible();
   });
@@ -343,7 +340,7 @@ test.describe('while the game is still being built', () => {
 test('a note takes the place of the line about a new version, which comes back after it', async ({ page, site }) => {
   await prepare(page);
   await visit(page, site);
-  await playNew(page);
+  await button(page, 'Play').tap();
   site.publish('B');
   await page.evaluate(() => window.__game.pause());
   await hide(page, true);
@@ -385,16 +382,10 @@ async function arrive(page: Page, site: Site, name: string): Promise<void> {
 }
 /** A finger on the picture. For as long as it is down, no new version loads by itself. */
 const finger = (page: Page, type: 'pointerdown' | 'pointerup') => page.evaluate((type) => void document.getElementById('app')!.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true })), type);
-/** Play leads to them in a new game. Nobody is thrown out while they read, however long that takes. */
-const firstWords = async (page: Page) => {
-  await expect.poll(() => page.evaluate(() => window.__game.pages.name)).toBe('opening');
-  await page.waitForTimeout(LONG);
-  expect(await page.evaluate(() => window.__game.pages.name)).toBe('opening');
-};
 /** A quiet game that is paused. */
 async function pausedGame(page: Page, site: Site): Promise<void> {
   await visit(page, site);
-  await playNew(page);
+  await button(page, 'Play').tap();
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await page.evaluate(() => window.__game.pause());
@@ -424,7 +415,7 @@ test.describe('a new version loads by itself', () => {
     await update(page).catch(() => {});
     await becomes(page, 'C');
     expect(loads()).toBe(3);
-    await playNew(page);
+    await button(page, 'Play').tap();
     await walk(page);
     await page.waitForTimeout(LONG);
     expect(loads()).toBe(3);
@@ -531,7 +522,7 @@ test.describe('a page never opens itself again and again', () => {
       await page.waitForTimeout(2 * LONG);
       expect(loads()).toBe(most);
       // It can still be played.
-      await playNew(page);
+      await button(page, 'Play').tap();
       await walk(page);
       expect(loads()).toBe(most);
       expect(errors).toEqual([]);
@@ -547,9 +538,9 @@ test.describe('a new version does not load by itself', () => {
       await button(page, 'Load a backup').tap();
       await page.getByLabel('Type your recovery code').fill('ABCD');
     },
-    'once play has been chosen': (page) => playNew(page),
+    'once play has been chosen': (page) => button(page, 'Play').tap(),
     'in a game that is paused': async (page) => {
-      await playNew(page);
+      await button(page, 'Play').tap();
       await page.evaluate(() => window.__game.pause());
     },
     'once the player has had the screen turned': (page) => page.evaluate(() => void Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.documentElement })),
@@ -598,9 +589,6 @@ test.describe('a new version does not load by itself', () => {
       await page.evaluate(at);
       await page.evaluate(() => (window.__same = true));
       await arrive(page, site, 'B').catch(() => {});
-      await firstWords(page);
-      expect([await version(page), loads()]).toEqual(['A', 1]);
-      await button(page, 'Get up').tap();
       await expect.poll(() => page.evaluate(() => window.__game.mode)).toBe('playing');
       await page.waitForTimeout(LONG);
       expect([await version(page), loads()]).toEqual(['A', 1]);
@@ -625,9 +613,6 @@ test.describe('a new version does not load by itself', () => {
     await page.waitForTimeout(LONG);
     expect(loads()).toBe(1);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await firstWords(page);
-    expect(loads()).toBe(1);
-    await button(page, 'Get up').tap();
     expect(await page.evaluate(() => window.__game.mode)).toBe('playing');
     await page.waitForTimeout(LONG);
     expect([await version(page), loads()]).toEqual(['A', 1]);
@@ -688,7 +673,7 @@ test.describe('a new version does not load by itself', () => {
     await expect(button(page, 'Wait…')).toBeVisible();
     await expect(button(page, 'Play')).toBeVisible();
     await page.waitForTimeout(LONG);
-    await playNew(page);
+    await button(page, 'Play').tap();
     await walk(page);
     await page.evaluate(() => window.__game.pause());
     await expect(updateNow(page)).toBeHidden();
@@ -847,7 +832,7 @@ test.describe('"Update now"', () => {
 test('two tabs with different versions do not get in each other’s way', async ({ page: one, context, site }) => {
   const errors = await prepare(one);
   await visit(one, site);
-  await playNew(one);
+  await button(one, 'Play').tap();
   await one.evaluate(() => (window.__same = true));
 
   site.publish('B');
@@ -937,7 +922,7 @@ test.describe('a new version that does not come in whole leaves the old one as i
       await context.setOffline(true);
       await page.reload();
       expect(await version(page)).toBe('A');
-      await playNew(page);
+      await button(page, 'Play').tap();
       await walk(page);
       await page.evaluate(() => window.__game.pause());
       await expect(button(page, 'Resume')).toBeVisible();
@@ -967,7 +952,7 @@ test('a first visit that is cut off in the middle does no harm, and the next one
   await button(page, 'Play').tap();
   await expect(page.locator('.title .note')).toHaveCount(0);
   await gameThere(page);
-  await playNew(page);
+  await button(page, 'Play').tap();
   await expect.poll(() => site.asked).toContain('GET /icon-512.png');
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration()) === undefined)).toBe(true);
   await walk(page);
@@ -999,7 +984,7 @@ for (const [what, take] of Object.entries(WITHOUT)) {
     const errors = await prepare(page);
     await page.addInitScript(take);
     await page.goto(site.url);
-    await playNew(page);
+    await button(page, 'Play').tap();
     await walk(page);
     await expect(page.locator(':is(.note, .news, .page):visible')).toHaveCount(0);
     await hide(page, true);
@@ -1061,7 +1046,7 @@ test.describe('the backup', () => {
     const errors = await prepare(page);
     site.backup = backupServer();
     await visit(page, site);
-    await playNew(page);
+    await button(page, 'Play').tap();
     await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
     await frames(page, 5);
     await pause(page);

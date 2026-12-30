@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { compare, countGl, holdFrames, pictureBack, playNew, type TestWindow } from '../helpers/page.ts';
+import { compare, countGl, holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __loss: WEBGL_lose_context; __refuse: boolean; __covered(): boolean };
 
@@ -228,7 +228,7 @@ test('a context lost on the title page is explained there, and the title comes b
   expect(await page.evaluate(() => [window.__game.mode, window.__game.sim.state.tick])).toEqual(['title', 0]);
   await restore(page);
   await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
-  await playNew(page);
+  await page.getByRole('button', { name: 'Play' }).click();
   await page.evaluate(() => window.__frames(5));
   expect(await page.evaluate(() => window.__game.sim.state.tick)).toBeGreaterThan(0);
 
@@ -290,7 +290,7 @@ test('a browser that refuses a picture from the start gets a plain explanation, 
   await pictureBack(page);
   await expect(heading).toBeHidden();
   expect(await drawsIn(page, 1)).not.toContain(0);
-  await playNew(page);
+  await page.getByRole('button', { name: 'Play' }).tap();
   await page.evaluate(() => window.__frames(5));
   expect(await page.evaluate(() => [window.__game.mode, window.__game.sim.state.tick > 0])).toEqual(['playing', true]);
   expect(errors).toEqual([]);

@@ -651,7 +651,8 @@ Small choices made without asking. Newest last.
 ### Clues, the first words and the signal (#32)
 - **The signal comes over the same radio as the talk of the Kept (#125),** not over a second set that nobody has heard of. The two are kept apart by what they are like: the Kept are broken static without a direction, the beacon is one clean note with a mark that points. Only one of them is explained at a time.
 - **The beacon sends a note and no words:** the part that put Vale's voice on it has burnt out. That one fault explains why ships keep coming, why it must not simply be switched off, and what the modulator is for (#34).
-- **The first words come after "Play" and not before the title,** on a page that one tap ends. The game begins only then, so closing it there brings them again. They come for the first survivor of a game and after "Start over".
+- **There is one beginning, and it is the opening (#134).** This had a page of its own with the first words after "Play". When the opening came, it told the same in pictures, so that page went: nobody should have to tap twice before they play. What the opening does not say outright, "Find Vale", stands in front of
+  the words about the first signal, 30 s into the game, also for those who skipped. It is the sentence that the goal in the journal begins with, too.
 - **A note stops the world at once,** also in a fight. Nobody can read and dodge, and a page that waits for a quiet moment would come up when nobody asked for it.
 - **New means since the journal was last opened,** not since a note was read there: everybody has just read it when they found it. Notes that were found before this version count as new, because they had no words then.
 - **The signal leads to the gear and not only to the cave.** Who has opened a cave but not found what is in it is led back in, and the next survivor to the bag of the last one. That bag had no mark anywhere, and there is nothing else that says where the mask has gone.
@@ -687,3 +688,23 @@ Small choices made without asking. Newest last.
 - **Moving is quiet**, like looking through a bush (3 m). Nothing is hammered.
 - **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
 - **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.
+
+## The opening, and waking up on the shore (#134)
+
+- **"Skip" skips everything that is left before play, also the waking.** Whoever taps it wants to play, and two taps for one wish are one too many. In the waking it is there as well, although that takes only 5.4 s: the tenth survivor of somebody may land on a bad day.
+- **A tap beside the button does not skip.** Thumbs lie on the glass, and the first tap after "Play" often comes twice. It draws a ring around "Skip" for 1.4 s, so whoever taps to get on finds out where.
+- **After an interruption it waits, and does not go on by itself.** Somebody who comes back from a call has to see that it is still there. "Go on" is a tap, and only a tap can ask for full screen and sound again.
+- **Whoever closes the game in the middle goes on at the beginning of the shot in which they were,** by way of the pause page, as with every game. Not at the exact second: half a line read is no line. Never from the beginning of the opening, unless they had only seen the first shot. The game counts as begun from the
+  first picture on and is saved then, so the phone may close the page at any moment.
+- **That is kept on this phone and not in the save.** A save says what happened on the island, and this did not. So a backup that is loaded on another phone goes straight into play.
+- **The title offers "See the opening" only once it has begun here.** A new player should have one thing to tap. It leads back to the title and starts no game.
+- **What the scene is made of is made in the dark before it, with "Skip" already there,** and not while "Starting…" is on the button. So nobody waits for a scene that they do not want. Behind the title it is made first of all that can wait, for those who have no game yet, so usually there is nothing left to wait for.
+- **The number of people and years is not said.** "Year after year" and three people. The five and the eleven years are for the journals of the caves, and whoever counts may see only that some are not in the picture.
+- **Vale is seen to walk away into the trees at dusk with a lantern, and her people look on.** It says that she vanished and leaves open how. Nothing green glows, nobody stands in the trees, and nobody looks afraid.
+- **A day of the years goes by in about two seconds,** not faster: a light that goes on and off many times a second is what the setting for less flashing is there against, and nobody could follow it.
+- **The boats strike rocks in the rain, without lightning.** It would be the brightest flash of the game, and nothing in the game has lightning.
+- **Everybody who is thrown into the water is seen swimming for the shore.** They are the survivors of this game, the first of them the player.
+- **The survivor lies with their head inland and the sea behind them,** whichever way that is, and turns to where the game has them look while they get up. So the picture does not jump when play begins.
+- **Planks, a ring and a scrap of cover lie beside them and stay until they have left.** They cannot be picked up. To take them away before the player's eyes would be odd, and to give them a use would make a game with the scene another one than without.
+- **No name in the waking.** Name and place come up in play as before (#29), once.
+- **Words stay for a second and 0.3 s for each word at the least.** That is slower than most people read, and a test holds it.

@@ -5,7 +5,8 @@ import { pack } from '../../src/platform/backupBody.ts';
 import { makeCode, showCode } from '../../src/platform/backupCode.ts';
 import { backupServer, newerCopy, type BackupServer } from '../helpers/backupServer.ts';
 import { audit } from '../helpers/audit.ts';
-import { getUp, countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { NO_SCENES, stored } from '../helpers/address.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; backup: Backup; onNewVersion(): void }; __said: string[] };
 
@@ -52,7 +53,7 @@ async function open(page: Page, n: Net): Promise<string[]> {
 /** Starts a quiet game, and pauses it. */
 async function start(page: Page, n: Net): Promise<string[]> {
   const errors = await open(page, n);
-  await playNew(page);
+  await button(page, 'Play').tap();
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await pause(page);
@@ -74,7 +75,7 @@ async function turnOnHere(page: Page): Promise<string> {
 const another = async (context: BrowserContext, n: Net) => {
   const { origin } = new URL(context.pages()[0]!.url());
   const other = await context.browser()!.newContext({
-    baseURL: origin, viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: 'map', value: 'test' }] }] },
+    baseURL: origin, viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, storageState: stored({ ...NO_SCENES, map: 'test' }, origin),
   });
   const page = await other.newPage();
   await open(page, n);
@@ -120,7 +121,6 @@ test('a game goes to another phone by its code, and the one that was there can b
   await button(page, 'Back').tap();
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
-  await getUp(page);
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await pause(page);
@@ -383,7 +383,6 @@ test('the next survivor goes on in the same backup, and after starting over the 
   await expect(note).toHaveCount(0);
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
-  await getUp(page);
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await pause(page);
@@ -620,7 +619,7 @@ for (const [width, height] of [[740, 360], [640, 360], [600, 340], [568, 336], [
     await button(page, 'Load a backup').tap();
     await look('typing');
     await button(page, 'Back').tap();
-    await playNew(page);
+    await button(page, 'Play').tap();
     await frames(page, 3);
     await pause(page);
     await look('pause');

@@ -11,7 +11,7 @@ import type { Sim } from '../../src/sim/sim.ts';
 import type { Animal, GameState, Kept, Structure } from '../../src/sim/types.ts';
 import { audit } from '../helpers/audit.ts';
 import { CAVE_IDS } from '../helpers/underground.ts';
-import { compare, countGl, gameThere, getUp, holdFrames, ON_ISLAND, pictureBack, playNew, type TestWindow } from '../helpers/page.ts';
+import { compare, countGl, gameThere, holdFrames, ON_ISLAND, pictureBack, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __links: number; __used: Set<unknown>; __at: number; __pieces: { name: string; at: number; painted: boolean }[]; __made: number; __drawing: number; __asked: number; __answer(): void; __sounds: AudioContext[]; __loss: WEBGL_lose_context; __first?: number };
 
@@ -56,20 +56,12 @@ async function title(page: Page): Promise<Buffer> {
   return page.screenshot();
 }
 
-/**
- * Runs frames until the first words come, as they do in a new game, has them read, and tells what each frame has left on the screen, up to the first one that is played. The first
- * picture counts from the drawing itself, not from what the game says.
- */
-async function untilPlay(page: Page) {
-  const seen = await untilWords(page);
-  await getUp(page);
-  return [...seen, ...(await untilWords(page))];
-}
-const untilWords = (page: Page) =>
+/** Runs frames until the game is played, and tells what each has left on the screen. The first picture counts from the drawing itself, not from what the game says. */
+const untilPlay = (page: Page) =>
   page.evaluate(() => {
     const seen: { mode: string; pictures: boolean; title: string | undefined; hud: boolean }[] = [];
-    if (window.__game.mode === 'title') window.__gl.calls = 0;
-    do {
+    window.__gl.calls = 0;
+    while (window.__game.mode !== 'playing' && seen.length < 2000) {
       window.__frames(1);
       seen.push({
         mode: window.__game.mode,
@@ -77,7 +69,7 @@ const untilWords = (page: Page) =>
         title: document.querySelector('.title .go')?.textContent,
         hud: document.querySelector('.hud')!.checkVisibility(),
       });
-    } while (window.__game.mode !== 'playing' && !document.querySelector('[data-act=go]') && seen.length < 2000);
+    }
     return seen;
   });
 
@@ -414,7 +406,7 @@ test.describe('the title is there before the game', () => {
       await gameThere(page);
       await page.evaluate(() => window.__frames(5));
       expect(await mode(page)).toBe('title');
-      await playNew(page);
+      await button(page, 'Play').tap();
       expect(await mode(page)).toBe('playing');
     });
   }
@@ -675,7 +667,7 @@ test('a picture that is lost before the game is there is told and comes back lik
   await page.evaluate(() => window.__loss.restoreContext());
   await pictureBack(page);
   await expect(gone).toBeHidden();
-  await playNew(page);
+  await button(page, 'Play').tap();
   expect(await mode(page)).toBe('playing');
 });
 
@@ -905,7 +897,7 @@ for (const [what, { comes, goes }] of Object.entries(interruptions)) {
     await page.evaluate(() => window.__frames(5));
     expect(await mode(page)).toBe('title');
     await goes(page);
-    await playNew(page);
+    await button(page, 'Play').tap();
     expect(await mode(page)).toBe('playing');
   });
 }

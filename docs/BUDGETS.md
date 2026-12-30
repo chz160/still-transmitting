@@ -37,6 +37,9 @@ The heaviest scene on the test map has 198,000 triangles and 178 draw calls, whi
 That scene has the survivor who costs the most with all gear on, five decoys that rattle and the bags of the twelve who are remembered, all at one camp. Bags are one draw call and one shadow, however many lie there: as single things they would take 24.
 Crabs and hares cast no shadow, because each shadow is one more draw call.
 
+**The scenes** (#134) have stages of their own, and nothing of the island is drawn with them. The most that any moment of the opening takes is 105 draw calls and 119,000 triangles, shadows included, and 8.1 MB of textures at the lowest pixel density (`tests/e2e/scenes.spec.ts`).
+Waking up is the game's own picture at the landing with a dozen draw calls more, on an empty beach.
+
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles
 at most, however far the goal is. The save is 93 KB with all 1,700 things on the map changed,

@@ -1,5 +1,5 @@
 import { CLUES, type ClueId } from '../data/clues.ts';
-import { ago, OPENING, PEOPLE } from '../data/story.ts';
+import { ago, PEOPLE } from '../data/story.ts';
 
 /** What has been scratched or drawn on something that is not paper. */
 const STONE: ReadonlySet<string> = new Set(['wall', 'names', 'pencil']);
@@ -20,10 +20,3 @@ export const notePage = (id: ClueId, back: string) => {
     <aside><h2>${name}</h2><p>${about}</p><p class="dim">Written ${ago(year)}</p><button class="go" data-act="back">${back}</button></aside>
   </section>`;
 };
-
-/** Why the player is here and what they are to do. Only before the first step of a new game. */
-export const openingPage = () => `
-  <section class="page solid opening">
-    ${OPENING.map((p) => `<p>${p}</p>`).join('')}
-    <button class="go" data-act="go">Get up</button>
-  </section>`;

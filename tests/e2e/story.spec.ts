@@ -2,12 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../../src/data/clues.ts';
 import { RADIO_SAID } from '../../src/data/music.ts';
 import { SIGNAL_WORDS } from '../../src/data/signal.ts';
-import { OPENING } from '../../src/data/story.ts';
+import { stored } from '../helpers/address.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
-import { countGl, holdFrames, holdMessages, ON_ISLAND, playNew, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 import { settle, show, stage, WIDE, type Stage } from '../helpers/screens.ts';
 
-/** What tells the story: the first words, the notes and the pages that they are read on, the journal and the signal. That each clue is where it should be is in caves.spec.ts. */
+/** What tells the story after the opening: the notes and the pages that they are read on, the journal and the signal. That each clue is where it should be is in caves.spec.ts. */
 
 declare const window: Window & Omit<TestWindow, '__game'> & { __game: TestWindow['__game'] & { react(events: object[]): void; pages: { name: string } }; __stage: Stage };
 test.use(ON_ISLAND);
@@ -26,7 +26,8 @@ async function open(page: Page): Promise<void> {
 }
 async function begin(page: Page): Promise<void> {
   await open(page);
-  await playNew(page);
+  await button(page, 'Play').tap();
+  await expect.poll(async () => (await frames(page, 1), (await state(page)).mode)).toBe('playing');
   await frames(page, 3);
   await page.evaluate(() => void Object.assign(window.__game.sim.state, { kept: [], animals: [], visits: null }));
 }
@@ -56,40 +57,51 @@ async function journal(page: Page): Promise<void> {
   await page.locator('[data-tab=journal]').tap();
 }
 
-test('a new game says what happened and what to do, one tap skips it, and it does not come again', async ({ page }) => {
-  await open(page);
-  await button(page, 'Play').tap();
-  const words = page.locator('.opening');
-  for (const p of OPENING) await expect(words).toContainText(p);
-  await expect(page.locator('.hud')).toBeHidden();
-  await frames(page, 30);
-  expect(await state(page)).toMatchObject({ tick: 0 });
-  // Nothing has begun yet, so somebody who closes the game here hears it all the next time.
-  await close(page);
-  await button(page, 'Play').tap();
-  await expect(words).toBeVisible();
-  await button(page, 'Get up').tap();
-  await expect(words).toBeHidden();
-  await frames(page, 30);
-  expect((await state(page)).tick).toBeGreaterThan(20);
+test.describe('with the scenes', () => {
+  test.use({ storageState: stored({}) });
+  const scene = (page: Page) => page.evaluate(() => (window.__game as unknown as { scenes: { at: { scene: string } | null } }).scenes.at?.scene ?? null);
 
-  await close(page);
-  await button(page, 'Continue').tap();
-  await expect(words).toBeHidden();
-  await frames(page, 2);
-  expect((await state(page)).mode).toBe('playing');
-});
+  test('whoever skips the opening with one tap still hears whom to find and where to look, and the next survivor has neither again', async ({ page }) => {
+    await open(page);
+    await button(page, 'Play').tap();
+    await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('opening');
+    await button(page, 'Skip').tap();
+    await expect.poll(async () => (await frames(page, 1), (await state(page)).mode)).toBe('playing');
+    await holdMessages(page);
+    await page.evaluate(() => {
+      const { state } = window.__game.sim;
+      Object.assign(state, { kept: [], animals: [], visits: null });
+      state.story.next = state.tick + 30;
+    });
+    await expect.poll(async () => (await frames(page, 5), page.locator('.toast.once').allTextContents())).toEqual([SIGNAL_WORDS]);
+    expect(SIGNAL_WORDS).toMatch(/^Find Vale\./);
+    await page.locator('[data-b=bag]').tap();
+    await page.locator('[data-tab=journal]').tap();
+    await expect(page.locator('.menu .goal')).toContainText('Find Vale.');
+    await page.locator('.menu [data-do=close]').tap();
 
-test('the first words stay when it is only found out behind them that there is no saved game', async ({ page }) => {
-  await open(page);
-  await button(page, 'Play').tap();
-  await expect(button(page, 'Get up')).toBeVisible();
-  // On a slow phone the answer about saves comes this late, and it used to bring the title back.
-  await page.evaluate(() => (window.__game as unknown as { look(): Promise<void> }).look());
-  await expect(button(page, 'Get up')).toBeVisible();
-  await expect(button(page, 'Play')).toHaveCount(0);
-  await button(page, 'Get up').tap();
-  expect((await state(page)).mode).toBe('playing');
+    await page.evaluate(() => {
+      document.querySelector('.toasts')!.replaceChildren();
+      const { player } = window.__game.sim.state;
+      Object.assign(player, { hp: 0.001, captured: true });
+      player.needs.thirst = 0;
+    });
+    await frames(page, 90);
+    await button(page, 'Next survivor').tap();
+    // They only wake up on the shore.
+    await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('waking');
+    await button(page, 'Skip').tap();
+    await expect.poll(async () => (await frames(page, 1), state(page))).toMatchObject({ mode: 'playing', nth: 2 });
+    const heard = await page.evaluate(() => {
+      const g = window.__game;
+      const { state } = g.sim;
+      Object.assign(state, { kept: [], animals: [], visits: null });
+      state.story.next = state.tick + 1;
+      window.__frames(6);
+      return { marks: document.querySelectorAll('.cues [data-look=beacon]').length, said: [...document.querySelectorAll('.toast.once')].length };
+    });
+    expect(heard).toEqual({ marks: 1, said: 0 });
+  });
 });
 
 test('the next survivor has a first line of their own instead of the first words, and all the notes', async ({ page }) => {
@@ -103,7 +115,6 @@ test('the next survivor has a first line of their own instead of the first words
   await frames(page, 90);
   const first = await state(page);
   await button(page, 'Next survivor').tap();
-  await expect(page.locator('.opening')).toBeHidden();
   await frames(page, 4);
   const second = await state(page);
   expect(second).toMatchObject({ mode: 'playing', nth: 2, clues: ['marks', 'chart'] });
@@ -113,15 +124,13 @@ test('the next survivor has a first line of their own instead of the first words
   await expect(page.locator('.menu .entry')).toHaveCount(2);
 });
 
-test('starting over begins with the first words again', async ({ page }) => {
+test('starting over begins with an empty journal', async ({ page }) => {
   await begin(page);
+  await page.evaluate(() => void (window.__game.sim.state.known.clues = ['marks']));
   await page.evaluate(() => window.__game.pause());
   await button(page, 'New game').tap();
   await button(page, 'Start over').tap();
-  await expect(page.locator('.opening')).toBeVisible();
-  await button(page, 'Get up').tap();
-  await frames(page, 2);
-  expect(await state(page)).toMatchObject({ mode: 'playing', nth: 1, clues: [] });
+  await expect.poll(async () => (await frames(page, 1), state(page))).toMatchObject({ mode: 'playing', nth: 1, clues: [] });
 });
 
 test('nobody is hurt while they read, and closing the game on the page loses nothing', async ({ page }) => {

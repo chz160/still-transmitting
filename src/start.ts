@@ -1,4 +1,5 @@
 import { startPlace, wasPlayed } from './platform/place.ts';
+import { openingSeen } from './platform/scenes.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen } from './platform/screen.ts';
 import { settings } from './platform/settings.ts';
 import { dress } from './ui/dress.ts';
@@ -45,7 +46,7 @@ declare global {
 // Before anything is on the screen that could move or be small.
 dress(settings.now);
 
-const title = make(titlePage(wasPlayed(startPlace().name) !== false));
+const title = make(titlePage(wasPlayed(startPlace().name) !== false, '', true, openingSeen()));
 const layer = make('<div class="layer"></div>');
 layer.append(title);
 

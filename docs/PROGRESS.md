@@ -63,7 +63,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The other three caves (#25). The Rootcellar in the Pinewood, behind growth that the machete cuts, has the steel pick and roots that crack underfoot. The Sump in the Fen, behind rubble that the steel pick breaks, has the filter mask, the modulator and a basin of ice-cold water with a
   dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four notes in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
   capture can shut anybody out of the end. The modulator has no use yet (#33, #34), and the last room of the Choir holds the heart of the root and a note: Vale, the Warden and the way out come with #33 and #34.
-- The story (#32). A new game says in 47 words what happened and whom to find; one tap skips it. Fifteen notes by ten people lie in the caves, each on something that fits it, and open on a page that stops the world. The journal in the bag keeps them for every survivor, marks what is new, and says in one sentence what to do now.
+- The story (#32). The first signal says whom to find, also to whoever skipped the opening. Fifteen notes by ten people lie in the caves, each on something that fits it, and open on a page that stops the world. The journal in the bag keeps them for every survivor, marks what is new, and says in one sentence what to do now.
   The beacon can be heard now and then: a clean note, with a mark at the edge that no warning has, from the direction of the next cave that can be opened, or of the gear that is needed for it, wherever that lies. It is explained the first time and keeps quiet around the Kept and on the night of a raid.
   The course of events behind the notes is in section 12 of `docs/GAME_DESIGN.md`. Vale's words (#33) and the end (#34) have to fit it.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
@@ -89,6 +89,9 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
   blows; the waterskin, with which one carries ten drinks instead of three (#128); and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
   They are cut to every survivor (#29): four builds, nine cuts of hair and hats, each piece in orange, and what they have of their own stays in front.
+
+- The opening (#134): a new game begins with five short shots without speech, 39 s together, that tell why the player is here and nothing of what is to be found out. It goes on into the survivor waking up on the shore, and every later survivor wakes up like that,
+  wherever they land. "Skip" is there all the time. A call or a closed page loses nothing, and the title shows it again. Later scenes need only data: "Scenes" in `docs/ARCHITECTURE.md`. **No phone has shown it yet.**
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -167,7 +170,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
-2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with `main`, and waits for its review.
+2. **Milestone 3:** all of its issues are done.
 3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
 4. **Milestone 5:** final death and new survivors are there (#29). The notes, the journal page and the signal are there too (#32, milestone 6). Ruins, remains and journals (#30) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
@@ -191,7 +194,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
-- After the first words: did you know what you are here for? Did you read them, or tap them away?
+- The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
+- Waking up on the shore: did you know at once that this is you, and did it feel like the same person when you began to walk? After the third survivor, is it still welcome?
 - The signal: when did you first hear it, and what did you take it for? Did you ever follow it, and did it lead you where you expected? Was it ever in the way, too rare, or too loud, above all at night? Did you ever take it for a warning, or a warning for it?
 - Did you find the Tidewell by it, and did you know afterwards where to go next?
 - The notes: did you read all that you found? Was one too long, too dark, or hard to understand? What do you think happened to the expedition, and what are the Kept to you now? Did half a chart still look like a part of a map?

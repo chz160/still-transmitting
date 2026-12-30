@@ -1,5 +1,5 @@
 import { expect as base, test, type Page } from '@playwright/test';
-import { waitForGame, playNew } from '../helpers/page.ts';
+import { waitForGame } from '../helpers/page.ts';
 
 // The title is on the screen before the game is there, and these tests are about the game.
 test.beforeEach(({ page }) => waitForGame(page));
@@ -26,7 +26,7 @@ async function newFrame(page: Page, since: number, why: string): Promise<void> {
 /** Starts a game with the Watcher beside the player and the clock stopped, so that one moment can be looked at. */
 async function duel(page: Page): Promise<void> {
   await page.goto('/');
-  await playNew(page);
+  await page.getByRole('button', { name: 'Play' }).tap();
   await page.evaluate(() => {
     const g = (window as any).__game;
     g.advance = g.clock.advance;

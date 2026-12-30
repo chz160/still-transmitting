@@ -1,6 +1,6 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
-import { countGl, getUp, ON_ISLAND, playNew } from '../helpers/page.ts';
+import { countGl, ON_ISLAND, withoutScenes } from '../helpers/page.ts';
 import { Foreign, Site } from '../helpers/site.ts';
 
 /*
@@ -12,8 +12,9 @@ declare const window: Window & { __troubles: string[]; __game?: { engine: { fini
 
 const expect = strict.configure({ timeout: 30_000 });
 const test = base.extend<{ site: Site; foreign: Foreign }>({
-  site: async ({}, use) => {
+  site: async ({ context }, use) => {
     const site = await Site.open('A');
+    await withoutScenes(context);
     await use(site);
     site.close();
   },
@@ -86,7 +87,6 @@ for (const [what, { html, says }] of Object.entries(ADDED)) {
     await expect(button(page, 'Starting…')).toBeVisible();
     go();
     await there(page);
-    await getUp(page);
     await played(page);
     expect((await troubles(page)).sort()).toEqual(says);
   });
@@ -101,7 +101,7 @@ for (const fate of ['refused', 'never answers', 'comes'] as const) {
     await there(page);
     await expect(button(page, 'Play')).toBeVisible();
     await expect(page.locator('.title .note')).toHaveCount(0);
-    await playNew(page);
+    await button(page, 'Play').tap();
     await played(page);
     expect(await page.evaluate(() => document.readyState)).toBe(fate === 'never answers' ? 'interactive' : 'complete');
     expect(foreign.asked).toEqual([`script ${fate}`]);
@@ -124,7 +124,7 @@ test('what others bring into the page while the game is played disturbs nobody',
   await prepare(page);
   await page.goto(site.url);
   await there(page);
-  await playNew(page);
+  await button(page, 'Play').tap();
   await played(page);
   await page.evaluate((from) => {
     for (const src of from) document.body.append(Object.assign(document.createElement('script'), { src }));
@@ -186,7 +186,7 @@ test.describe('what belongs to the game and does not come is told, and Play trie
       await button(page, 'Play').tap();
       await expect(page.locator('.title .note')).toHaveCount(0);
       await there(page);
-      await playNew(page);
+      await button(page, 'Play').tap();
       await played(page);
     });
   }

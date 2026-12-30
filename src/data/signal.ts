@@ -23,5 +23,5 @@ export const SIGNAL = {
   explained: 5000,
 } as const;
 
-/** What is said at the first of them in a game. */
-export const SIGNAL_WORDS = 'Your radio picks up her beacon. It is clearest that way.';
+/** What is said at the first of them in a game. It also says what the player is here for, because whoever skipped the opening has only read of a beacon. */
+export const SIGNAL_WORDS = 'Find Vale. Your radio picks up her beacon, clearest that way.';

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 import type { Kept, SimEvent } from '../../src/sim/types.ts';
 
 declare const window: Window & TestWindow;
@@ -9,7 +9,7 @@ async function start(page: Page): Promise<void> {
   await countGl(page, false);
   await holdFrames(page);
   await page.goto('/');
-  await playNew(page);
+  await page.getByRole('button', { name: 'Play' }).tap();
   await page.evaluate(() => {
     const { sim } = window.__game;
     const p = sim.state.player;

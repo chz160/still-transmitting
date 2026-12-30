@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
 import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
+import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
@@ -52,6 +53,8 @@ type Game = TestWindow['__game'] & {
   setWeather(what: Weather, soon?: boolean): void;
   statsOn: boolean;
   wakeInCell(cause: string): void;
+  stage(scenes: Scene[], leads: boolean, from: number, done: () => void): void;
+  scenes: object;
   defeat(): void;
 };
 export interface Stage {
@@ -67,6 +70,8 @@ export interface Stage {
   /** A campfire behind the player, so that there is a base in which things can be moved. */
   hearth(): void;
   say(...words: string[]): void;
+  /** So many seconds into a shot of a scene. */
+  scene(of: 'OPENING' | 'WAKING', shot: number, t: number): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
   play(ticks: number, action?: boolean): void;
@@ -89,7 +94,7 @@ export interface Stage {
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
-declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings };
+declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING', Scene> };
 
 export interface Screen {
   name: string;
@@ -271,7 +276,6 @@ export const MENU_SCREENS: Screen[] = [
 /** Full-screen pages. */
 export const PAGE_SCREENS: Screen[] = [
   { name: 'title', open: (s) => s.g.showTitle() },
-  { name: 'the first words of a new game', open: (s) => (s.g.restart(), s.g.showTitle(), s.tap('[data-act=play]')), sees: '.go' },
   { name: 'a note that was found, the longest', open: (s) => s.on({ type: 'looked', clue: c.LONG_NOTE, first: true, x: 0, y: 0 }), sees: '.paper' },
   { name: 'a note from the journal, on stone', open: (s) => ((s.g.sim.state.known.clues = ['nameRows']), s.bag('journal', '[data-clue=nameRows]')), sees: '.paper.stone' },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
@@ -314,6 +318,13 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the next survivor, and who that is', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, nth: 2 }), s.g.banner.introduce(s.g.sim.state.player), s.play(1)), sees: '.banner' },
   // The version of the screens above still waits, and its button takes the place of the name.
   { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.onNewVersion(null), s.g.pause()), sees: 'h2 small' },
+  { name: 'title, once the opening has been seen', open: (s) => (localStorage.setItem('still-transmitting/opening', '1'), s.g.showTitle()), sees: '[data-act=opening]' },
+  { name: 'title, damaged game, once the opening has been seen', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.'), sees: '[data-act=opening]' },
+  // Every line that is said, because the longest is not the only one that can be cut off.
+  ...OPENING.shots.map((shot, i) => ({ name: `the opening, ${shot.name}`, open: new Function('s', `s.scene('OPENING', ${i}, ${shot.words!.at(-1)!.from + 1})`) as Screen['open'], sees: '.telling' })),
+  { name: 'the opening, after a tap beside the button', open: (s) => (s.scene('OPENING', 0, 3), document.querySelector('.scene')!.dispatchEvent(new Event('pointerdown'))), sees: '.skip.here' },
+  { name: 'the opening, after a call', open: (s) => (s.scene('OPENING', 3, 3), s.g.pause()), sees: '.scene .on' },
+  { name: 'waking up on the shore', open: (s) => s.scene('WAKING', 0, 3), sees: '.skip' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
@@ -363,8 +374,6 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         for (const e of [g.glow, g.gathering]) (e.root.firstElementChild as HTMLElement).style.opacity = '0';
         document.querySelectorAll('.toast, .cues i').forEach((e) => e.remove());
         g.restart();
-        // Past the first words.
-        g.play();
         g.clock.advance = () => 0;
         // It is only there until the first touch.
         g.hud.stick.classList.remove('hint');
@@ -408,6 +417,12 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const p = state.player;
         if (of === undefined) p.lost = bag;
         else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], home: null, deeds: p.deeds });
+      },
+      scene(of, shot, t) {
+        const player = g.scenes as unknown as { fresh: boolean; t: number; step(s: number): void };
+        g.stage([window.__scenes[of]], false, shot, () => {});
+        while (player.fresh) player.step(0);
+        player.t = t;
       },
       say: (...words) => words.forEach((w) => g.hud.toast(w)),
       on(...events) {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { waitForGame, playNew } from '../helpers/page.ts';
+import { waitForGame } from '../helpers/page.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<string, number>;
 
@@ -72,11 +72,9 @@ async function start(page: Page): Promise<void> {
     window.advance = (count, ms) => {
       while (count-- > 0) next((now += ms));
     };
-    // By this name the helpers know that frames are held.
-    Object.assign(window, { __frames: window.advance });
   });
   await page.goto('/');
-  await playNew(page);
+  await page.getByRole('button', { name: /play/i }).click();
 }
 
 /** Starts a game, then holds it still so that every render call shows exactly the scene that was set up. */

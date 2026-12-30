@@ -3,11 +3,14 @@ import { CAVES } from '../../src/data/caves.ts';
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../../src/data/clues.ts';
 import { ITEMS } from '../../src/data/items.ts';
 import { PLACES, type CaveId } from '../../src/data/places.ts';
+import { OPENING } from '../../src/data/scenes.ts';
 import { SIGNAL_WORDS } from '../../src/data/signal.ts';
-import { ago, BOATS, GOALS, NOW, OPENING, PEOPLE, type PersonId } from '../../src/data/story.ts';
+import { ago, BOATS, GOALS, NOW, PEOPLE, type PersonId } from '../../src/data/story.ts';
 import { FIRST_NAMES, LAST_NAMES } from '../../src/data/survivors.ts';
-import { openingPage, notePage } from '../../src/ui/note.ts';
+import { notePage } from '../../src/ui/note.ts';
 
+/** What the opening says, line after line. */
+const FIRST_WORDS = OPENING.shots.flatMap((o) => o.words ?? []).map((w) => w.text);
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const textOf = (id: ClueId) => CLUES[id].note.join(' ');
 /** Everything that is written on it, with the signature. */
@@ -103,7 +106,7 @@ describe('the notes', () => {
   });
 
   it('and every other word of the story keep to people, and to what is ours', () => {
-    const all = [...CLUE_IDS.flatMap((id) => [wholeOf(id), CLUES[id].name, CLUES[id].about]), ...OPENING, ...Object.values(GOALS), SIGNAL_WORDS, ...[openingPage(), ...CLUE_IDS.map((id) => notePage(id, 'Back'))].map((html) => html.replace(/<[^>]*>/g, ' '))].join('\n');
+    const all = [...CLUE_IDS.flatMap((id) => [wholeOf(id), CLUES[id].name, CLUES[id].about]), ...FIRST_WORDS, ...Object.values(GOALS), SIGNAL_WORDS, ...CLUE_IDS.map((id) => notePage(id, 'Back')).map((html) => html.replace(/<[^>]*>/g, ' '))].join('\n');
     // The Kept are colleagues who did not get to leave. Nobody may be taken for a people of the island, or for a monster.
     expect(all).not.toMatch(/\b(trib\w*|nativ\w*|savage\w*|primitiv\w*|ritual\w*|totem\w*|mask(s|ed)? of|shaman\w*|cannibal\w*|villag\w*|idol\w*|sacrific\w*|worship\w*|chant\w*|drum\w*|cult\w*|zombie\w*|monster\w*|undead|infected|demon\w*|curse\w*)\b/i);
     // Nor is this a story that somebody has told before.
@@ -115,19 +118,19 @@ describe('the notes', () => {
 
 describe('the first words of a game', () => {
   it('say the wreck, the beacon and whom to find in under sixty words', () => {
-    const all = OPENING.join(' ');
+    const all = FIRST_WORDS.join(' ');
     expect(words(all)).toBeLessThan(60);
-    expect(all).toMatch(/rocks broke them/);
-    expect(all).toMatch(/beacon/);
-    expect(all).toMatch(/Find Vale\./);
-    expect(openingPage().match(/<button/g)).toHaveLength(1);
+    for (const said of [/The sea took every boat/, /radio beacon/, /Imogen Vale/, /to look for her/]) expect(all).toMatch(said);
+  });
+
+  it('are made up for by the first signal and the goal, if they were skipped', () => {
+    for (const said of [SIGNAL_WORDS, ...Object.values(GOALS)]) expect(said).toMatch(/^Find Vale\. /);
   });
 });
 
 it('how long ago something was written is said in words, and fits what the title says', () => {
   expect([1, 8, 11, 12].map(ago)).toEqual(['eleven years ago', 'four years ago', 'one year ago', 'not long ago']);
   expect(PLACES.mast.about).toContain('eleven years');
-  expect(OPENING[0]).toContain(`${ago(1).slice(1)}`);
   // What the story calls by a name is called that in the bag.
   expect(ITEMS.modulator.name).toBe('Modulator');
 });

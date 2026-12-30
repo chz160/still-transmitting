@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the debug hook on window is untyped on purpose. */
 import { expect as strict, test, type CDPSession, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
-import { holdFrames, pictureBack, waitForGame, playNew } from '../helpers/page.ts';
+import { holdFrames, pictureBack, waitForGame } from '../helpers/page.ts';
 
 // The title is on the screen before the game is there, and these tests are about the game.
 test.beforeEach(({ page }) => waitForGame(page));
@@ -100,7 +100,7 @@ async function play(page: Page, kind: FullscreenKind = 'works') {
       log.push({ move: Math.hypot(input.move.x, input.move.y), action: input.action, dodge: input.dodge, quick: input.quick, acting: p.act !== null, speed: Math.hypot(p.vx, p.vy), hit: game.sim.events.some((e: any) => e.type === 'nodeHit') });
     };
   });
-  await playNew(page);
+  await page.getByRole('button', { name: 'Play' }).tap();
   await expect(page.locator('.hud')).toBeVisible();
 }
 
@@ -135,18 +135,16 @@ const toClearing = (page: Page) =>
   });
 
 test.describe('Play', () => {
-  /** Play asks, and Get up asks once more as long as it has not come: this stand-in never shows that it has. */
-  const ASKED = ['fullscreen', 'lock landscape', 'fullscreen', 'lock landscape'];
   test('goes full screen, then asks for landscape', async ({ page }) => {
     const errors = errorsOf(page);
     await play(page, 'works');
-    expect(await page.evaluate(() => (window as any).__calls)).toEqual(ASKED);
+    expect(await page.evaluate(() => (window as any).__calls)).toEqual(['fullscreen', 'lock landscape']);
     expect(errors).toEqual([]);
   });
 
   test('really enters full screen in this browser, and leaving it pauses', async ({ page }) => {
     await page.goto('/');
-    await playNew(page);
+    await page.getByRole('button', { name: 'Play' }).tap();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
     await page.evaluate(() => document.exitFullscreen());
     await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
@@ -156,7 +154,7 @@ test.describe('Play', () => {
     test(`starts the game when full screen ${kind}`, async ({ page }) => {
       const errors = errorsOf(page);
       await play(page, kind);
-      if (kind !== 'missing') expect(await page.evaluate(() => (window as any).__calls)).toEqual(ASKED);
+      if (kind !== 'missing') expect(await page.evaluate(() => (window as any).__calls)).toEqual(['fullscreen', 'lock landscape']);
       await toClearing(page);
       const f = await Fingers.on(page);
       await f.down(1, 160, 280);
@@ -635,7 +633,7 @@ test.describe('layout', () => {
         await skipDrawing(page);
         expect(await audit(page, { inset, needs: ['.title h1', '.title p', '.title button'] })).toEqual([]);
 
-        await playNew(page);
+        await page.getByRole('button', { name: 'Play' }).tap();
         await page.locator(button('quick')).evaluate((b) => b.toggleAttribute('hidden', false));
         // The day number at its widest.
         await page.evaluate(() => ((window as any).__game.sim.state.tick = 480 * 30 * 187));

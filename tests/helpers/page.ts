@@ -1,8 +1,9 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Weather } from '../../src/data/weather.ts';
 import type { Engine } from '../../src/render/engine.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { Hud } from '../../src/ui/hud.ts';
+import { NO_SCENES, stored } from './address.ts';
 
 /** What preview builds put on the window. */
 export interface TestWindow {
@@ -13,7 +14,17 @@ export interface TestWindow {
 }
 
 /** The browser tests run on the small test map unless a file asks for the game as players get it: `test.use(ON_ISLAND)`. */
-export const ON_ISLAND = { storageState: { cookies: [], origins: [] } };
+export const ON_ISLAND = { storageState: stored(NO_SCENES) };
+
+/** The same as the `NO_SCENES` in there, for a server that has an address of its own. */
+export const withoutScenes = (context: BrowserContext): Promise<unknown> =>
+  context.addInitScript((off) => {
+    try {
+      for (const [k, v] of Object.entries(off)) localStorage.setItem(k, v);
+    } catch {
+      // Not in an empty page, nor where nothing may be stored.
+    }
+  }, NO_SCENES);
 
 /** What the page asked WebGL for, counted at the WebGL calls themselves so that it does not depend on the game's own numbers. */
 export interface GlTally {
@@ -218,20 +229,4 @@ export async function compare(page: Page, a: Buffer, b: Buffer): Promise<{ mean:
     }
     return { mean: sum / ((x!.length / 4) * 3), changed: changed / (x!.length / 4) };
   }, [a.toString('base64'), b.toString('base64')]);
-}
-
-/** Starts a new game as a player does: Play, and then the first words. */
-export async function playNew(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Play', exact: true }).tap();
-  await getUp(page);
-}
-/** For a Play that has been tapped already, and may still be waiting for the game. Whoever reads has frames meanwhile, so a test that holds them lets go of those that are waited for. */
-export async function getUp(page: Page): Promise<void> {
-  await page.waitForFunction(() => {
-    const w = window as unknown as Partial<TestWindow>;
-    const there = document.querySelector('[data-act=go]') !== null && (w.__game as unknown as { startable: boolean }).startable;
-    if (!there) w.__frames?.(1, 0);
-    return there;
-  }, null, { polling: 50 });
-  await page.getByRole('button', { name: 'Get up', exact: true }).tap();
 }

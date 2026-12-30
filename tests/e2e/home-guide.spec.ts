@@ -1,6 +1,6 @@
 import { expect as strict, test, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
-import { countGl, holdFrames, type TestWindow, playNew } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow;
 
@@ -43,7 +43,7 @@ test('never lies over the game or in the way of it', async ({ page }) => {
   await open(page, NO_FULLSCREEN);
   await expect(guide(page)).toBeVisible();
   // Not closed first.
-  await playNew(page);
+  await button(page, 'Play').tap();
   await expect(page.locator('.hud')).toBeVisible();
   await expect(guide(page)).toHaveCount(0);
   await page.evaluate(() => window.__game.pause());
@@ -106,7 +106,7 @@ for (const [width, height, side, bottom] of [[844, 340, 47, 21], [740, 360, 47, 
       expect.soft(problems, wide ? 'wide font' : 'font of this machine').toEqual([]);
     }
 
-    await playNew(page);
+    await button(page, 'Play').tap();
     await page.evaluate(() => window.__frames(5));
     expect(await page.locator('.hud button:visible').count()).toBeGreaterThanOrEqual(5);
     expect.soft(await audit(page, { inset, root: '.hud' })).toEqual([]);
