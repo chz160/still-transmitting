@@ -15,6 +15,8 @@ class Fake implements Shelf {
   fails: string | null = null;
   hangs = false;
   writes = 0;
+  /** Of each write that was asked for, whether strictly. */
+  strict: boolean[] = [];
   constructor(private quick = false) {}
   private check() {
     if (this.fails) throw new DOMException('no', this.fails);
@@ -24,7 +26,8 @@ class Fake implements Shelf {
     this.check();
     return structuredClone(this.slots);
   }
-  async write(saved: Saved, choose: (there: unknown[]) => number | null) {
+  async write(saved: Saved, choose: (there: unknown[]) => number | null, strict = false) {
+    this.strict.push(strict);
     if (!this.quick) await Promise.resolve();
     while (this.hangs) await new Promise((done) => setTimeout(done, 1));
     const slot = choose(this.slots);
@@ -447,5 +450,104 @@ describe('a database that never answers', () => {
     const asked = page(new DatabaseShelf(), new Fake(true));
     await vi.advanceTimersByTimeAsync(10_000);
     expect((await asked).found).toEqual({ problem: 'silent' });
+  });
+});
+
+describe('a game that takes the place of another one', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is written strictly, says when it is there, and the saves after it are as quick as ever', async () => {
+    const main = new Fake();
+    const { saves } = await page(main, new Fake(true));
+    saves.save(at(10));
+    await settle();
+    main.hangs = true;
+    let kept: boolean | null = null;
+    const done = saves.replace(at(900)).then((k) => (kept = k));
+    await settle();
+    expect(kept).toBeNull();
+    main.hangs = false;
+    expect(await done).toBe(true);
+    expect(main.ticks).toContain(900);
+    saves.save(at(910));
+    await settle();
+    expect(main.strict).toEqual([false, true, false]);
+    expect((await page(main, new Fake(true))).found.state?.tick).toBe(910);
+  });
+
+  it('is written once more if it is the game that was kept last, because that may not be on the disk', async () => {
+    const main = new Fake();
+    const { saves } = await page(main, new Fake(true));
+    saves.save(at(10));
+    await settle();
+    expect(await saves.replace(at(10))).toBe(true);
+    expect(main.strict).toEqual([false, true]);
+  });
+
+  it('waits behind a save of the game before, and is still written strictly if play goes on meanwhile', async () => {
+    const main = new Fake();
+    const { saves } = await page(main, new Fake(true));
+    main.hangs = true;
+    saves.save(at(10));
+    const done = saves.replace(at(900));
+    saves.save(at(905));
+    await settle();
+    main.hangs = false;
+    expect(await done).toBe(true);
+    expect(main.strict).toEqual([false, true]);
+    expect([...main.ticks].sort()).toEqual([10, 905]);
+  });
+
+  it('goes to the other place if the database does not work, and says so if there is none', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const { saves } = await page(main, quick);
+    main.fails = 'UnknownError';
+    expect(await saves.replace(at(900))).toBe(true);
+    expect(quick.ticks).toContain(900);
+    quick.fails = 'QuotaExceededError';
+    expect(await saves.replace(at(910))).toBe(false);
+    expect(saves.trouble).toBe('full');
+  });
+
+  it('is not said to be there if another tab has gone on', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const { saves } = await page(main, quick);
+    const other = (await page(main, quick)).saves;
+    other.save(at(20));
+    await settle();
+    expect(await saves.replace(at(900))).toBe(false);
+    expect(main.ticks).not.toContain(900);
+  });
+
+  it('waits until it is known what is on the phone, and leaves alone what is found there', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const fresh = new Saves(BUILD, undefined, main, quick);
+    void fresh.load();
+    expect(await fresh.replace(at(10))).toBe(true);
+    const again = new Saves(BUILD, undefined, main, quick);
+    void again.load();
+    expect(await again.replace(at(900))).toBe(false);
+    expect(main.ticks).not.toContain(900);
+  });
+
+  it('asks the real database for that, and only for that one save', async () => {
+    const asked: unknown[] = [];
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        const transaction = (_: string, mode: string, { durability }: IDBTransactionOptions) => {
+          asked.push([mode, durability]);
+          throw new DOMException('that was all', 'QuotaExceededError');
+        };
+        const r = { result: { transaction }, onsuccess: () => {} };
+        queueMicrotask(() => r.onsuccess());
+        return r;
+      },
+    });
+    const saves = new Saves(BUILD, undefined, new DatabaseShelf('x'), new Fake(true));
+    await saves.load();
+    expect(await saves.replace(at(10))).toBe(true);
+    saves.save(at(20));
+    await settle();
+    expect(asked).toEqual([['readonly', 'default'], ['readwrite', 'strict'], ['readwrite', 'default']]);
   });
 });

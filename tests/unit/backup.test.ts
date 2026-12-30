@@ -371,6 +371,66 @@ describe('loading', () => {
     expect(await tickThere(b)).toBe(20);
   });
 
+  describe('while the loaded game is still on its way to the disk', () => {
+    /** A phone with an older game, and a later copy of the same one from elsewhere under its code. */
+    const later = async () => {
+      const b = phone();
+      await b.start(at(10));
+      const { code } = b.link!;
+      hold(own());
+      const other = phone();
+      other.adopt(code, '', at(900));
+      expect(await other.now(at(900), server.rows()[0]!.sum)).toBeNull();
+      hold(first);
+      return { b, code, sum: server.rows()[0]!.sum };
+    };
+    let tell: (safe: boolean) => void;
+    const safe = () => new Promise<boolean>((done) => (tell = done));
+    const settle = () => new Promise((done) => setTimeout(done, 20));
+
+    it('does not write down that it knows the copy, so that a phone that comes back with the older game asks first', async () => {
+      const { b, code, sum } = await later();
+      b.adopt(code, sum, at(900), safe());
+      await settle();
+      expect(b.link).toMatchObject({ code, seed: 1 });
+      expect(JSON.stringify([...first.map])).not.toContain(sum);
+      // Off and on again, and the older game is back.
+      expect(await phone().now(at(20))).toBe('other');
+      expect(server.rows()[0]!.sum).toBe(sum);
+    });
+
+    it('sends no copy before that is known, and then renews this one without asking', async () => {
+      const { b, code, sum } = await later();
+      b.adopt(code, sum, at(900), safe());
+      const n = requests.length;
+      const sent = b.now(at(950));
+      await settle();
+      expect(requests).toHaveLength(n);
+      tell(true);
+      expect(await sent).toBeNull();
+      expect(await tickThere(phone())).toBe(950);
+    });
+
+    it('asks as well if the game could not be kept', async () => {
+      const { b, code, sum } = await later();
+      b.adopt(code, sum, at(900), safe());
+      tell(false);
+      expect(await b.now(at(950))).toBe('other');
+      b.adopt(code, sum, at(900), false);
+      expect(await b.now(at(950))).toBe('other');
+      expect(await tickThere(b)).toBe(900);
+    });
+
+    it('does not bring back a code that was forgotten meanwhile in another tab', async () => {
+      const { b, code, sum } = await later();
+      b.adopt(code, sum, at(900), safe());
+      await phone().forget(false);
+      tell(true);
+      expect(await b.now(at(950))).toBe('gone');
+      expect(b.link).toBeNull();
+    });
+  });
+
   it('keeps room for one game that was put aside', () => {
     const b = phone();
     expect(b.aside()).toBeNull();
@@ -484,6 +544,10 @@ describe('a phone that goes off without warning', () => {
   it('has written the copy down in both places before it leaves', async () => {
     const b = here();
     const seen: string[] = [];
+    // The database takes longer than a copy needs to be packed, on any machine. Quicker than that, it would be done in time even if nobody waited for it.
+    db.kept.way = async () => {
+      for (let i = 0; i < 10; i++) await pack(JSON.stringify(seal(at(i), 0, '', BUILD)));
+    };
     way = async (go, init) => {
       const { sum } = JSON.parse(new TextDecoder().decode(await new Response(new Blob([init.body as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())) as Saved;
       const code = (init.headers as Record<string, string>).authorization!.slice(7);

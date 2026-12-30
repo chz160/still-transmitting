@@ -14,6 +14,8 @@ export interface BackupHost {
   here(): GameState | null;
   /** In words: "Day 3, dusk". */
   dayOf(state: GameState): string;
+  /** Puts this game in the place of the open one on the phone, which is not saved any more from here on. Tells whether it is there to stay, which may take long. */
+  keep(state: GameState): Promise<boolean>;
   /** Goes on with this game, and keeps it. */
   load(state: GameState): void;
   /** Whether the open game would be gone with the page. */
@@ -24,6 +26,8 @@ export interface BackupHost {
 
 /** How long, in ms, the buttons that cannot be undone sleep on a new page. The second half of a double tap would else hit the one that is now under the finger. */
 const SETTLE = 500;
+/** How long, in ms, a game that is loaded waits for the phone to have written it down. A slow or broken browser does that while the player goes on. */
+const MOMENT = 3000;
 
 const SAFE = 'Your game is safe on this phone.';
 const FAILED: Record<Failure, string> = {
@@ -134,10 +138,11 @@ export class BackupPages {
     };
   }
 
-  /** Waits for an answer on the open page. Gives nothing if the player has gone on in the meantime. */
-  private async wait<T>(work: Promise<T>): Promise<T | undefined> {
+  /** Waits for an answer on the open page. Gives nothing if the player has gone on in the meantime. With `stay` they cannot: it is short, and too late to turn back. */
+  private async wait<T>(work: Promise<T>, stay = false): Promise<T | undefined> {
     const { turn } = this;
     const release = this.hold();
+    if (stay) this.host.pages.root.querySelector<HTMLButtonElement>('.backup [data-act=back]')!.disabled = true;
     const done = await work;
     if (turn !== this.turn || !this.isOpen) return undefined;
     release();
@@ -390,12 +395,24 @@ export class BackupPages {
             anyway = true;
             return this.say('There is no room to put your present game aside. If you press Load again, it is gone for good.');
           }
-          if (from) backup.adopt(from.code, from.sum, state);
-          this.host.load(state);
+          if (from) void this.load(state, from);
+          else this.host.load(state);
         },
       },
       ['over'],
     );
+  }
+
+  /** The game first and then what the phone knows of the copy. The other way round, a phone that goes off in between would take the later copy for one of its own older game, and write over it. */
+  private async load(state: GameState, { code, sum }: { code: string; sum: string }): Promise<void> {
+    const { backup, keep } = this.host;
+    const safe = keep(state);
+    const late = new Promise<null>((done) => setTimeout(() => done(null), MOMENT));
+    const kept = await this.wait(Promise.race([safe, late]), true);
+    // Something else has come up instead: an older game that was found only now, or another tab.
+    if (kept === undefined) return;
+    backup.adopt(code, sum, state, kept ?? safe);
+    this.host.load(state);
   }
 
   /** Browsers may refuse this, for example without a safe connection. The code is then marked, ready for the phone's own way to copy. */

@@ -238,9 +238,18 @@ class Game {
       backup: this.backup,
       here: () => (this.mode === 'title' && !isFinal(this.sim) ? null : this.sim.state),
       dayOf: (state) => dayOf(new Sim(state)),
+      keep: async (state) => {
+        // Closing the page now must not put the open game over this one.
+        this.begun = false;
+        if (this.saves.trouble !== 'newer') this.saves.claim();
+        // A browser that keeps nothing cannot come back with an older game either.
+        return (await this.saves.replace(state)) || this.saves.trouble === 'blocked';
+      },
       load: (state) => {
         this.offer(state);
         this.begin();
+        // Found out before the game was open, when nobody was there to hear it.
+        if (this.saves.trouble === 'taken') this.onTrouble('taken');
       },
       unsaved: () => this.saves.trouble !== null,
       reload: () => void reloadNewest(),

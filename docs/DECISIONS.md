@@ -331,6 +331,8 @@ Small choices made without asking. Newest last.
 - **If one phone deletes the copy and another one still has the code**, that one makes the copy again at its next turn. Its player has turned the backup on and still wants it.
 - **On the pages that ask before something is gone for good, the button for it sleeps for half a second**, because a double tap on "Forget code" ended on "Delete copy too".
 - **Loading puts the present game aside** instead of only saving over it: the two copies on the phone are written in turn, so after two minutes it would have been gone. There is room for one.
+- **A game that is loaded waits three seconds at most for the phone to have written it to the disk (#150).** "Back" does nothing meanwhile: the new game may be there already.
+  If the phone cannot keep the game because it is full, it does not claim to know the copy, so the player is asked once before that is replaced: after a restart the older game would be back.
 - **"Load a backup" is on the title page as well.** On a new phone nobody would look for it in the pause menu of a game they have not started.
 - **A copy that was not renewed for half a year is deleted**, and the page says so. Each backup clears away a few old ones, so there is no schedule to run.
 - **What a stranger can do.** Guess: no, with 114 bits and ten tries a minute. Overwrite or read: only with the code. Fill the database: there is room for 20 copies per first two digits of
