@@ -41,7 +41,7 @@ type Game = TestWindow['__game'] & {
   placing: { start(sim: object, tool: StructureKind | 'clear'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null };
   settingsPage: { open(tab: SettingsTab): void };
   backup: { memory: object | null; aside(): object | null };
-  backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, same: boolean): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
+  backupPages: { main(said?: string): void; typing(typed?: string): void; askReplace(g: object, copy: object | string, over: string | true): void; askForget(): void; askReload(typed: string): void; askLoad(g: object, from: object | null): void; say(text: string): void };
   banner: { onEvents(e: object[]): void; introduce(p: object): void; clear(): void };
   wire: { show(f: string): void };
   glow: { root: HTMLElement };
@@ -274,7 +274,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'backup, off', open: (s) => (s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, on', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), s.g.pause(), s.tap('[data-act=backup]')) },
   { name: 'backup, forget', open: (s) => (s.g.pause(), s.g.backupPages.askForget()) },
-  { name: 'backup, replace', open: (s) => (s.g.pause(), s.g.backupPages.askReplace(s.g.sim.state, true)) },
+  // Of the same game, but a copy that this phone does not know, which has the most to say.
+  { name: 'backup, replace', open: (s) => ((s.g.backup.memory = { ...c.LINK, seed: s.g.sim.state.seed }), Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause(), s.g.backupPages.askReplace(s.g.sim.state, { ...s.g.sim.state, tick: s.g.sim.state.tick + 1 }, 'x')) },
   { name: 'backup, typing', open: (s) => (s.g.pause(), s.g.backupPages.typing('ABCD-EFGH')) },
   { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
   { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
