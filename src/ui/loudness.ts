@@ -3,9 +3,17 @@ import { KEPT } from '../data/enemies.ts';
 import { keepTold, readTold } from '../platform/told.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
+import type { Noise } from '../sim/types.ts';
 
 /** Said when one of the blind hears the player for the first time. Standing still is not enough, because it comes to where it heard the last step. */
 export const HEARD_YOU = 'It heard you. Creep aside, then stand still';
+
+/**
+ * Whether the player made this noise of the last tick. The noise of a blow that lands carries the id of whoever was hit, who is not to run after their own body. For everybody else it is the
+ * player who can be heard fighting, by hand or with a bow. A trap that goes off is not them, nor is a boar that runs into a rock.
+ */
+const isOwn = (sim: Sim, n: Noise): boolean =>
+  n.of === sim.state.player.id || (n.kind === 'fight' && sim.events.some((e) => (e.type === 'keptHit' || e.type === 'animalHit') && e.id === n.of));
 
 /**
  * How far the player is heard, for as long as somebody is near who goes by nothing else. It takes the noises that the sim has made out of the last tick, so it says what the blind hear, whatever
@@ -22,7 +30,7 @@ export class Loudness {
   private holds = 0;
   /** Seconds since any of them was near enough. */
   private away = Infinity;
-  /** For whom it has been said, by game and survivor. The phone may be unable to keep it. */
+  /** For whom it has been said, by game and survivor, and whether they had been taken. The phone may be unable to keep it. */
   private said = new Set<string>();
 
   /** After every tick, because a noise lasts for one. Returns what is to be said, if there is anything. */
@@ -31,13 +39,16 @@ export class Loudness {
     const nearest = p.defeated ? Infinity : Math.min(...kept.map((k) => (k.area === p.area && k.mode !== 'down' && KEPT[k.type].blind ? Math.hypot(k.x - p.x, k.y - p.y) : Infinity)));
     this.away = nearest < (this.on ? EARSHOT.leaves : EARSHOT.comes) ? 0 : this.away + DT;
     this.on = this.away <= (this.on && !p.defeated ? EARSHOT.lingers : 0);
-    const now = Math.max(0, ...noises.map((n) => (n.of === p.id ? n.radius : 0)));
+    const now = Math.max(0, ...noises.map((n) => (isOwn(sim, n) ? n.radius : 0)));
     this.holds -= DT;
     if (now >= this.heard || this.holds <= 0) Object.assign(this, { heard: now, holds: EARSHOT.holds });
     return this.words(sim);
   }
 
-  /** Once for every survivor, at the moment in which it starts: that is all the time there is to do something about it. */
+  /**
+   * At the moment in which it starts: that is all the time there is to do something about it. Once for every survivor, and once more for one who has been taken, because in the cell it decides
+   * over life and death.
+   */
   private words(sim: Sim): string | null {
     const { player: p, kept, seed } = sim.state;
     const caught = sim.events.some((e) => {
@@ -45,7 +56,7 @@ export class Loudness {
       // Not if it was a tin, or somebody else's fight.
       return k && KEPT[k.type].blind && k.heard && Math.hypot(k.heard.x - p.x, k.heard.y - p.y) < EARSHOT.own;
     });
-    const word = `heard ${p.nth}`;
+    const word = `heard ${p.nth}${p.captured ? ' taken' : ''}`;
     const whom = `${seed} ${word}`;
     if (!caught || p.defeated || this.said.has(whom) || readTold(seed).includes(word)) return null;
     this.said.add(whom);

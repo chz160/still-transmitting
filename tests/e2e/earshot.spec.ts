@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import type { Settings } from '../../src/platform/settings.ts';
+import { NOISE } from '../../src/data/noise.ts';
 import { PLAYER } from '../../src/data/tuning.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import type { EarshotView } from '../../src/render/earshot.ts';
@@ -191,6 +192,51 @@ test('the ring can be seen in the dark of a cave, all around the player', async 
     expect(seen.sides, `${radius} m`).toBeGreaterThanOrEqual(radius < 1 ? 5 : 8);
     expect(Math.abs(seen.far - radius), `${radius} m: ${seen.far}`).toBeLessThan(0.25);
   }
+});
+
+test('a blow that lands is heard from much farther away than the swing, and the ring shows it to a second one that comes for it', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await goInto(page, 'tidewell', true);
+  await beside(page, 'tidewell');
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const { player: p, kept } = sim.state;
+    // In the large room, one at arm's length and one 7 m away.
+    Object.assign(p, { x: 24.5, y: 22.5, prevX: 24.5, prevY: 22.5, weapon: 'spear', pack: [{ item: 'spear', n: 1 }] });
+    const there = (id: number, x: number) => ({ ...kept[0]!, id, x, y: 22.5, prevX: x, prevY: 22.5, mode: 'listen' as const, until: 1e9, heard: null });
+    sim.state.kept = [there(9001, 25.8), there(9002, 31.5)];
+    window.__frames(3);
+  });
+  const button = (await page.locator('[data-b="action"]').boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: button.x + button.width / 2, y: button.y + button.height / 2 }] });
+  const got = await page.evaluate(() => {
+    const { sim, loudness, engine } = window.__game;
+    const { uniforms } = (engine as unknown as { earshot: EarshotView }).earshot.mesh.material;
+    const other = () => sim.state.kept.find((k) => k.id === 9002)!;
+    const out = { before: 0, after: 0, wide: 0, comes: false, away: Math.hypot(other().x - sim.state.player.x, other().y - sim.state.player.y) };
+    let hit = false;
+    for (let i = 0; i < 60 && !hit; i++) {
+      out.before = Math.max(out.before, loudness.radius);
+      window.__frames(1);
+      hit = sim.events.some((e) => e.type === 'keptHit');
+    }
+    for (let i = 0; i < 10; i++) {
+      window.__frames(1);
+      out.after = Math.max(out.after, loudness.radius);
+      out.wide = Math.max(out.wide, uniforms.uWide!.value as number);
+      out.comes ||= other().mode === 'hunt';
+    }
+    return out;
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(got.comes).toBe(true);
+  expect(got.before).toBeLessThan(got.away);
+  expect(got.after).toBeGreaterThan(got.away);
+  expect(Math.abs(got.after / NOISE.fight - 1)).toBeLessThan(0.1);
+  // Wider than the picture, so it says so by getting thicker.
+  expect(got.wide).toBeGreaterThan(4);
 });
 
 test('the first time that one of them hears the player it says what to do, in time, once, and with less flashing just the same', async ({ page }) => {

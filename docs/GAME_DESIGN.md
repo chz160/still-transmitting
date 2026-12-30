@@ -210,11 +210,11 @@ There is one for every captive who gets out. Others have one again only when the
 
 Hollows go by noise alone, so while one is near the screen shows how far the player is heard. It says the same in every cave, and is taken from the noises of the simulation, not from the stick.
 
-- **The ring** on the ground has the true radius: close around the feet at rest, 1 m for a quiet step, 4 m for a walk, 8 m for a run, 13 m when roots crack. A fine broken line means quiet, a thick whole one loud, so nobody has to tell
+- **The ring** on the ground has the true radius: close around the feet at rest, 1 m for a quiet step, 4 m for a walk, 8 m for a run, 10 m for a blow of the player that lands (3 m if it hits nobody), an arrow too, 13 m when roots crack. A fine broken line means quiet, a thick whole one loud, so nobody has to tell
   colours apart. From 9 m on, where it would leave the picture, it gets thicker instead of wider. A sudden noise shows for at least 0.35 s.
 - **The stick** has a broken line in it. As long as the knob stays inside, the steps are quiet. It is there before a thumb is, too.
 - **When:** from the moment in which a living Hollow is within 14 m until all have been farther than 17 m for 1.5 s, so nothing flickers at the border. It fades in and out in 0.4 s and never flashes. Elsewhere there is nothing of it.
-- **The words** "It heard you. Creep aside, then stand still" come once for every survivor, in the moment in which a Hollow hears them for the first time. It then stands for 0.4 s before it comes. Other messages give way to them.
+- **The words** "It heard you. Creep aside, then stand still" come in the moment in which a Hollow hears a survivor for the first time, and once more for one who has been taken alive, because it matters most in the cell. It then stands for 0.4 s before it comes. Other messages give way to them.
 
 ### Sound
 

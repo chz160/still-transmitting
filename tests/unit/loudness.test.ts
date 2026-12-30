@@ -6,8 +6,9 @@ import { DT, PLAYER } from '../../src/data/tuning.ts';
 import { keepTold, readTold } from '../../src/platform/told.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
-import { idleInput, type Input, type KeptMode } from '../../src/sim/types.ts';
+import { idleInput, type Input, type KeptMode, type SimEvent } from '../../src/sim/types.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { stepNoise } from '../../src/sim/systems/noise.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import { capturedPage, TO_GET_OUT } from '../../src/ui/captured.ts';
 import { HEARD_YOU, Loudness } from '../../src/ui/loudness.ts';
@@ -64,7 +65,7 @@ describe('how far the player is heard', () => {
     for (let i = 1; i < 4; i++) expect(wide[i]! / wide[i - 1]!).toBeGreaterThan(1.9);
   });
 
-  it('follows whatever else makes the player louder: a blow, a dodge, roots that crack', () => {
+  it('follows whatever else makes the player louder: a swing, a dodge, roots that crack', () => {
     const swing = near(1.3);
     // The thumb comes off the button first.
     play(swing, 0.1);
@@ -86,6 +87,58 @@ describe('how far the player is heard', () => {
     expect(Math.max(...drawn)).toBeGreaterThan(NOISE.crack * 0.95);
     expect(drawn.filter((r) => r > 8).length * (DT / 3)).toBeGreaterThan(0.25);
     expect(drawn.at(-1)).toBeCloseTo(EARSHOT.least, 1);
+  });
+
+  it.each(['spear', 'bow'] as const)('reaches as far as a blow of the player is heard when it lands: with a %s it takes in whoever comes because of it, and nobody who does not', (weapon) => {
+    for (const [away, comes] of [[7, true], [12, false]] as const) {
+      const g = near(weapon === 'bow' ? 3 : 1.2);
+      const { sim, k } = g;
+      Object.assign(sim.state.player, { weapon, pack: [{ item: weapon, n: 1 }, { item: 'arrow', n: 5 }], grace: 99 });
+      // On the side of the player on which there is nobody, so that it can only be the blow that they hear.
+      const other = spawnKept(sim, 'hollow', 27, 23.5 + away);
+      Object.assign(other, { area: sim.state.player.area, mode: 'listen', until: 1e9 });
+      play(g, 0.1);
+      let hit = 0;
+      let before = 0;
+      for (let i = 0; i < 40 && !hit; i++) {
+        before = g.loud.radius;
+        play(g, DT, { action: true });
+        if (sim.events.some((e) => e.type === 'keptHit' && e.id === k.id)) hit = Math.max(...sim.state.noises.map((n) => n.radius));
+      }
+      expect(hit).toBe(NOISE.fight);
+      // The swing or the shot alone.
+      expect(before).toBeLessThan(NOISE.shoot * 1.01);
+      expect(other.mode).toBe('listen');
+      const drawn = play(g, 0.3);
+      expect(Math.max(...drawn)).toBeCloseTo(NOISE.fight, 1);
+      expect(other.mode).toBe(comes ? 'hunt' : 'listen');
+      expect(Math.max(...drawn) > away).toBe(comes);
+    }
+  });
+
+  it('counts a blow at an animal, but neither a trap nor a boar that runs into something', () => {
+    const p = near(6).sim.state.player;
+    const at = { id: 77, x: p.x + 1, y: p.y };
+    const blow = { ...at, dx: 1, dy: 0, damage: 5, dead: false };
+    const widest = (e: SimEvent) => {
+      const g = near(6);
+      const step = g.sim.step.bind(g.sim);
+      let once = true;
+      vi.spyOn(g.sim, 'step').mockImplementation((i) => {
+        step(i);
+        if (once) {
+          g.sim.emit(e);
+          stepNoise(g.sim);
+          expect(g.sim.state.noises.filter((n) => n.of !== p.id)).toMatchObject([{ of: 77, radius: 10 }]);
+        }
+        once = false;
+      });
+      return Math.max(...play(g, 0.5));
+    };
+    expect(widest({ type: 'animalHit', kind: 'boar', ...blow })).toBeCloseTo(NOISE.fight, 1);
+    expect(widest({ type: 'keptHit', ...blow })).toBeCloseTo(NOISE.fight, 1);
+    expect(widest({ type: 'keptHit', ...blow, trap: true })).toBeLessThan(EARSHOT.least * 1.01);
+    expect(widest({ type: 'animalStop', ...at, at: 'wall' })).toBeLessThan(EARSHOT.least * 1.01);
   });
 
   it.each([['rootcellar', NOISE.crack], ['sump', PLAYER.noise.walk]] as const)('in the %s goes by the ground that is walked on, as the sim does', (id, walked) => {
@@ -227,6 +280,18 @@ describe('the words when one of the blind hears the player', () => {
     sim.state.player.nth++;
     expect(lines(hearing(sim), new Loudness())).toHaveLength(1);
     expect(lines(hearing(captive({ seed: 5 })), new Loudness())).toHaveLength(1);
+  });
+
+  it('come once more for somebody who has been taken since, because there it matters most', () => {
+    const sim = hearing();
+    const loud = new Loudness();
+    sim.state.player.captured = false;
+    expect(lines(sim, loud)).toHaveLength(1);
+    expect(lines(hearing(sim), loud)).toEqual([]);
+    sim.state.player.captured = true;
+    expect(lines(hearing(sim), loud)).toHaveLength(1);
+    expect(lines(hearing(sim), loud)).toEqual([]);
+    expect(lines(hearing(sim), new Loudness())).toEqual([]);
   });
 
   it('come once also where the phone keeps nothing', () => {

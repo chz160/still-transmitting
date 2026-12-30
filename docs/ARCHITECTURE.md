@@ -180,7 +180,7 @@ bot ───────────────┘                            
   `render/marker.ts` rings it. A new kind of target is one more function in `SOURCES` there. `player.aim` remembers the last choice, so
   that two things about as near do not take turns. Water is all one there, so the marker keeps to its bank by itself: `main.ts` hands the last one back as `bank`. Sources only offer; whether the player means a harmless animal is decided at the end (`means`), because it depends on what else is in reach.
   So is what has to wait in a raid for a damaged piece that they are on their way to (`toRescue`), also while `raid.left` is on its way back, and what need not because it stands in their way (`inTheWay`).
-- **How far the player is heard** near the blind: `ui/loudness.ts` reads `state.noises` after every tick and says how wide the ring is, whether it is there, and when the words are due. `render/earshot.ts` draws the ring, one mesh in one draw call, and
+- **How far the player is heard** near the blind: `ui/loudness.ts` reads `state.noises` after every tick and says how wide the ring is, whether it is there, and when the words are due. A new thing that the player does and whose noise does not carry their id has to be added to `isOwn` there. `render/earshot.ts` draws the ring, one mesh in one draw call, and
   `Controls.hush` shows the quiet part of the stick, whose size comes from `PLAYER.quietTilt`. When it comes and goes is `EARSHOT` in `data/cues.ts`. `tests/helpers/prisoner.ts` has simulated people in the cell, who know no more than a player does.
 - **Randomness** comes from `sim.rng`, whose state is saved. The map uses its own fixed seed.
 
