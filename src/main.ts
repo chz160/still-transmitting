@@ -831,7 +831,10 @@ class Game {
   private showTag(target: Target | null): void {
     this.hud.showPlacing(this.sim, this.placing);
     const tag = tagFor(this.sim, this.placing, target);
-    if (!tag) return this.hud.showTag(null);
+    if (!tag) {
+      this.banner.waits = false;
+      return this.hud.showTag(null);
+    }
     const p = this.sim.state.player;
     // On the side that is away from the player, so that it covers neither them nor the piece.
     const { up } = this.engine.bearing(tag.x, tag.y);
@@ -842,8 +845,11 @@ class Game {
     // Nor the head of a player who stands next to something low.
     if (!below) at.y = Math.min(at.y, this.engine.onScreen(p.x, p.y, 2.35).y);
     // The name of a place stands under the player for a moment.
-    else if (!this.banner.root.hidden) at.y = Math.min(at.y, this.banner.root.getBoundingClientRect().top - 36);
+    else if (this.banner.box) at.y = Math.min(at.y, this.banner.box.top - 36);
     this.hud.showTag(tag, at, below);
+    // On a low phone there is not always room for both. The name can come later.
+    this.banner.waits = !!this.banner.box && this.hud.tagCovers(this.banner.box);
+    if (this.banner.waits) this.banner.root.hidden = true;
     if (!this.placing.refused || p.defeated) return;
     this.placing.refused = false;
     this.hud.shakeTag();

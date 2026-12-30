@@ -159,6 +159,7 @@ export class StructuresView {
     // Building a model takes a few milliseconds, so they are made ahead of time, one a frame.
     const next = this.toWarm.pop();
     if (next) outlineOf(structureGeometry(next), true);
+    else this.warmRuins(sim);
     this.time = time;
     for (const [id, m] of this.motions) {
       if (!m.falls || sunk(time - m.since) < HIGHEST) continue;
@@ -172,6 +173,19 @@ export class StructuresView {
       this.flames.setMatrixAt(i, m4.compose(pos.set(f.x, f.y, f.z), q.identity(), scl.set(f.size * (1 - wave * 0.4), f.size * (1 + wave), f.size * (1 - wave * 0.4))));
     });
     if (this.fires.length) this.flames.instanceMatrix.needsUpdate = true;
+  }
+
+  private warmed = new Set<number>();
+  /** The same for the ruins that there are, wherever they stand: they grow while somebody else comes ashore, and the way there is long enough. */
+  private warmRuins(sim: Sim): void {
+    for (const s of sim.state.structures) {
+      if (!isRuin(s)) continue;
+      const code = codeOf(sim, s);
+      if (this.warmed.has(code)) continue;
+      this.warmed.add(code);
+      structureGeometry(lookOf(code));
+      return;
+    }
   }
 
   /** Moves everything about a piece except its foot. */

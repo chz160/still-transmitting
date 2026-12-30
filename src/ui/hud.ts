@@ -358,6 +358,12 @@ export class Hud {
     this.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${below ? '0' : '-100%'})`;
   }
 
+  /** Whether the words next to a piece reach into this part of the screen. */
+  tagCovers(box: DOMRect): boolean {
+    const o = this.tag.getBoundingClientRect();
+    return o.left < box.right && o.right > box.left && o.top < box.bottom && o.bottom > box.top;
+  }
+
   /**
    * Where a few words fit that should stand at `at`: beside the pad and its thumb, and not on the bars or the corner buttons. The largest buttons leave no room
    * between the pad and the bars. Then the words go above the pad, or on the lowest phones under the bars. Below them there has to be room for the trace of the radio.

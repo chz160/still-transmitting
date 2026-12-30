@@ -91,13 +91,13 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28) and the survivors (#29). The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29) and their ruins (#30). Before the ruins the careless one lost 27 to blows, and the other two the same as now. The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
 | careful | 20 | 2 | 0 | 0 | 0.1 | 3.0 |
 | wakeful: careful, but never sleeps | 20 | 4 | 1 | 0 | 0.8 | 0 |
-| careless | 20 | 27 | 15 | 0.7 | 2.0 | 2.8 |
+| careless | 20 | 25 | 15 | 0.6 | 1.9 | 2.8 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.

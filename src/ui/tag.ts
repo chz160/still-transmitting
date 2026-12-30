@@ -64,7 +64,9 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
     const back = list.map(({ item, n }) => `<span>${itemIcon(item)}${n}</span>`).join('') + (stacks && ` and ${stacks}`);
     // With all that is in it there is no room for the name. The piece is crossed out, so it is clear which one is meant.
     if (contents(sim, piece).length) return { ...by(piece), look: 'away', html: `Gives back${back}` };
-    return { ...by(piece), look: 'away', html: `<b>${nameOf(piece)}</b> ${back ? `gives back${back}` : 'only marked out'}` };
+    // "Ruined stone wall" would not fit beside that on a small phone, and what counts is whose it was.
+    const name = isRuin(piece) ? 'Ruin' : nameOf(piece);
+    return { ...by(piece), look: 'away', html: `<b>${name}</b> ${back ? `gives back${back}` : 'only marked out'}` };
   }
   // The button has only a picture. Whoever has never cooked learns here what it means.
   if (target?.verb === 'cook' && target.item && !hardPressed(sim)) return { ...by(target.piece), look: '', html: `<b>Cook</b> <span>${itemIcon(target.item)}</span>` };
