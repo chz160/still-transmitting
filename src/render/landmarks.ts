@@ -77,6 +77,13 @@ export class LandmarksView {
     this.group.add(this.lamps);
   }
 
+  /** One more lamp with its glow, in colours of its own. The programs are those of the mast. */
+  lantern(): { lamp: Mesh; glow: Mesh } {
+    const [lamp, glow] = [new Mesh(this.boxes[0]!.geometry, this.lampMat.clone()), new Mesh(this.halos[0]!.geometry, this.haloMat.clone())];
+    glow.renderOrder = 2;
+    return { lamp, glow };
+  }
+
   /** Makes each model that `update` will ask for there, one at a time. */
   models(area: Area, x: number, y: number, radius: number): (() => void)[] {
     return area.places.filter((p) => toPlace(p, x, y) < radius).map((p) => () => void landmarkGeometry(p.id));

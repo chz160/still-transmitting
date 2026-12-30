@@ -259,6 +259,8 @@ test('where the browser keeps nothing, the player is told before and can play', 
   await open(page);
   await expect(page.locator('.note')).toContainText('does not let the game keep anything');
   await button(page, 'Play').tap();
+  // Nor does it keep that the tests go past the opening.
+  await button(page, 'Skip').tap();
   await frames(page, 5);
   expect(await mode(page)).toBe('playing');
   await page.evaluate(() => window.__game.pause());

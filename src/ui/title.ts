@@ -4,13 +4,14 @@ import { homeGuide } from './homeGuide.ts';
 
 /**
  * `wait` while it is not known yet whether there is a game to go on with. A note takes the place of the story, and of the guide: they do not fit together
- * on a small phone. Without `backup` there is only Play.
+ * on a small phone. Without `backup` there is only Play. `opening` once it has
+ * been seen here, so that a new player has nothing to choose from but Play.
  */
-export const titlePage = (wait = false, note = '', backup = true) => `
+export const titlePage = (wait = false, note = '', backup = true, opening = false) => `
   <section class="page title">
     <h1><span>Still</span><span>Transmitting</span></h1>
     ${note ? `<p class="note">${note}</p>` : '<p>Her beacon never stopped. You followed it, and the sea took your boat.</p>'}
-    ${wait ? '<p class="late">Looking for your game…</p>' : `<div class="row"><button class="go" data-act="play">Play</button>${backup ? '<button class="go quiet" data-act="load">Load a backup</button>' : ''}</div>`}
+    ${wait ? '<p class="late">Looking for your game…</p>' : `<div class="row"><button class="go" data-act="play">Play</button>${backup ? '<button class="go quiet" data-act="load">Load a backup</button>' : ''}${backup && opening ? '<button class="go quiet" data-act="opening">See the opening</button>' : ''}</div>`}
     ${wait || !backup ? '' : `<button class="gear" data-act="settings" aria-label="Settings">${GEAR}</button>`}
     ${wait || note ? '' : homeGuide()}
   </section>`;

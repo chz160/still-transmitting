@@ -47,6 +47,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   It goes on with the next survivor. After starting over, the pause page says that the copy is still of the old game.
   "Load a backup" on the title page brings the game to another phone. The game that was there is put aside and can be brought back. Without a connection the
   game is as before, and the copy is renewed on a pause once there is one again.
+  A phone that goes off at any moment still knows its own copies afterwards (#145). Where a copy is not known, "Back up now" names the survivor and the day of both games before anything is replaced.
 - The first defeat is not the end (#22). The survivor wakes in a cell in the Tidewell cave, half a day later, breaks the door, finds the pack in the next room and gets past two Hollows
   to the light. The second defeat is final for this survivor.
   Noah was caught there at once and had not understood that he should creep (#132). The page now says first what to do. Near a Hollow, in every cave, a ring on the ground shows how far the player is heard, the stick shows up to where it is quiet, and the first time that one hears the player a line says what to do.
@@ -87,6 +88,9 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
   blows; the waterskin, with which one carries ten drinks instead of three (#128); and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
   They are cut to every survivor (#29): four builds, nine cuts of hair and hats, each piece in orange, and what they have of their own stays in front.
+
+- The opening (#134): a new game begins with five short shots without speech, 39 s together, that tell why the player is here and nothing of what is to be found out. It goes on into the survivor waking up on the shore, and every later survivor wakes up like that,
+  wherever they land. "Skip" is there all the time. A call or a closed page loses nothing, and the title shows it again. Later scenes need only data: "Scenes" in `docs/ARCHITECTURE.md`. **No phone has shown it yet.**
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -189,6 +193,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
+- Waking up on the shore: did you know at once that this is you, and did it feel like the same person when you began to walk? After the third survivor, is it still welcome?
 - Close the game completely and open it again: how soon is the title there, and if you tap Play at once, how long does it say "Starting…"? Does the title jump or change when the picture behind it appears?
 - The first time that a Kept comes, a wall is damaged or a gate opens: does the picture still halt for a moment?
 - The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?

@@ -62,6 +62,11 @@ export class ModelQueue {
     this.next = todo;
   }
 
+  /** What will be wanted soon goes before the rest, but no picture waits for it. */
+  soon(todo: (() => void)[]): void {
+    this.todo.unshift(...todo);
+  }
+
   /** Landmarks take the longest, and are far off at first. */
   enter(area: Area): void {
     if (area === this.area) return;
