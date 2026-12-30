@@ -71,7 +71,7 @@ export const RELAY = {
   time: 0.9,
   reach: 1.35,
   runs: 20,
-  /** From one that fails to the next, when they all do. The root goes dark with the last of them. */
+  /** From one that fails to the next, when they all do. The root goes dark at once. */
   fails: 0.5,
 } as const;
 

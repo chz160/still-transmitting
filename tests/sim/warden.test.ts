@@ -16,6 +16,7 @@ import { canStart, depthIn, inChamber, isOpenWarden, isUp } from '../../src/sim/
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { standAt } from '../helpers/build.ts';
 import { untilCell } from '../helpers/captive.ts';
+import { before, outing } from '../helpers/caver.ts';
 import { him, inTheRoom, KITS, ROOM } from '../helpers/chamber.ts';
 import { run, scriptedInputs, until } from '../helpers/inputs.ts';
 import { die, next, put, reload } from '../helpers/ruins.ts';
@@ -433,6 +434,12 @@ describe('the automated player', () => {
     expect(middle).toBeLessThan(150);
   }, 120_000);
 });
+
+it.each([1, 2])('the bot goes in at the mouth of the Choir, hears Vale, beats him, hears her again and comes out, seed %i', (seed) => {
+  const sim = before('choir', seed);
+  expect(outing(sim, 'choir', { seed, limit: 600 })).toMatchObject({ back: true, taken: false, wrong: null });
+  expect(sim.state.finale).toMatchObject({ stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'after'] });
+}, 120_000);
 
 /** Towards the room before this one, by the shortest way. */
 function getOut(sim: Sim): { x: number; y: number } {

@@ -82,6 +82,8 @@ export class Mind {
   readonly through = new Set<CaveId>();
   /** The Warden has sat down, so there is nothing more to do in the last cave. */
   won = false;
+  /** Seconds that this visit to a cave has gone into the fight with him. They are not held against it when it looks at the clock. */
+  fought = 0;
   /** The day on which it last went home for the night. */
   homeBound = -1;
   /** It has gone to the fire because of the cold, and stays there until it is warm. */

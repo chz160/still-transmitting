@@ -830,3 +830,24 @@ If no such moment comes before the raid, the scene does not come, tonight or lat
 - **Always the same five Watchers,** whatever comes. Not the real number, not the Breaker or Caller who may be with them: the signs tell only that they come, about when, and from where. It is the same picture in every game, so it cannot be read as a count.
 - **The side is that of the picture.** If they come from the upper left of the screen, they step out at the upper left of the wood and look to the lower right, where a small fire burns if one burns at the base. The camera leaves the player to that side and comes back from there. So it can be understood without the line of text.
 - **The picture of play goes into the scene without a blink,** and back. A player who walks stands still in it. A thumb that lies on the stick has to be put down anew afterwards, like after every page.
+
+## Vale and the Warden (#33)
+- **Vale stands in the room from the beginning, and can be talked to before the fight.** Whoever meets her only afterwards would fight somebody without knowing who he is. She says that he gets up when somebody comes near the root, so nobody wakes him by chance who has listened.
+- **He does not attack first.** He hangs on the root until somebody comes within 3.6 m or strikes him. The player chooses the moment, can look around, eat, and go home again.
+- **The large button does not go for him while he hangs there** if anything else is near. A bow reaches across the room, and it would have been on him instead of on Vale.
+- **He is hurt while he is open, and hardly at any other time.** That is what makes standing there with the button held lose, whatever one holds. After three blows into bark the game says so, because a player who does not know that would think the weapon is bad.
+- **While he is open every blow does 9 and 40 % of its own damage,** not all of it. With the full damage the machete, which everybody has who gets here, was done in 40 s also when played carelessly, and the axe took two minutes. A better weapon is still better.
+- **A blow of his that misses opens him, one that hits does not.** So getting out of the way is the attack, and nobody has to learn a new control.
+- **The four relays are what one can use against him.** He put them up himself. He runs into them in the second phase, and in the third they give light. Nothing in the room has to be found or carried there.
+- **The phase stays, and his health in it does not.** A player who comes back after a day of walking should not begin at the beginning, and one who runs out and in again should not win by that. It is the same for the next survivor, because it is the same world.
+- **He goes back after 3 s without anybody in the room.** Shorter, and a roll through the door would have ended a phase.
+- **In the dark he always shines a little, and the marks are drawn as bright as before.** A phone in the sun shows hardly anything of a dark picture. The dark takes away the room and not the man, so what changes is that he goes by sound.
+- **A run is aimed only for the first third of its second.** For somebody who rolled at once it had been aimed again afterwards, and one dodge was not always enough.
+- **The marks go by the very function that hurts,** and fill from the inside out until the blow lands. So shape and time say it without colour, sound or a flash.
+- **The entrances are kept in the game and not on the phone,** other than all scenes before. They are things that have happened in this world: she has seen somebody, he has been woken. A lost fight or a moved game must not bring them back, and the fight itself depends on it: he takes longer to get up the first time, which gives the second of peace after the scene.
+- **They are three short shots each and not one,** because the camera has to change sides, and it does so in the dark.
+- **They say nothing.** She introduces herself, and for each phase there is one line that says what to do in it. So whoever skips a scene, or plays without them, misses nothing.
+- **Nobody else of the Kept comes in there.** Two kinds of blows at once could not be told apart, and he is enough.
+- **He is not killed.** He sits down, and she says that he is off duty. He was a colleague who was told to look after something.
+- **She does not say what there is to choose, nor what would become of her.** With ten notes she says that something is to be decided and that she would sooner not do it alone. Everything else is for #34.
+- **How hard it is** was set with the bot: a careful one, which notices a blow after about a third of a second and misses some, should win about nine in ten, with any gear, in one to two minutes and with half of its health or more. A careless one should mostly lose, and get a phase farther each time. Whether that is right for people is asked at the playtest.

@@ -600,7 +600,7 @@ He stands at the root and does nothing until somebody comes within 3.6 m of him 
 
 1. **Tethered** (100–65%). He hangs on the root and can go no farther than 3 m from where he stood. Near him he strikes, and to whoever keeps away the ground opens.
 2. **Walking** (65–30%). He tears himself loose, walks after them and runs at whoever is far off. If he runs into a relay, it holds him for 3 s.
-3. **Lights out** (30–0%). The root goes dark and the relays fail, one after another. He does not see any more, and goes by what he hears: the last sound, for 4.5 s. Whoever walks softly can come up to him. A dark relay can be **started again** with the button, in 0.9 s.
+3. **Lights out** (30–0%). The root goes dark, and the relays fail after it, one after another within 2 s. He does not see any more, and goes by what he hears: the last sound, for 4.5 s. Whoever walks softly can come up to him. A dark relay can be **started again** with the button, in 0.9 s.
    It gives light for 20 s, and the noise brings him: he runs at it, and into it.
 
 **His four blows.** Each has a wind-up of 0.85 s or more, a pose, a mark on the ground and a sound of its own, and any one of the three is enough to know which it is. The mark shows exactly what will be hit, and fills up until it lands. The dodge button lights up for whoever stands in it. All can be walked out of by somebody who starts at once, and dodged later than that.
@@ -612,10 +612,10 @@ He stands at the root and does nothing until somebody comes within 3.6 m of him 
 | **Root** | 1 | 1 s | a small ring under the player's feet | one hand in the ground |
 | **Run** | 2, 3 | 1 s | a long lane | low, head down |
 
-**When he can be hurt.** The root covers him, so a blow that comes at any time only grazes him. After an attack of his that **missed** he is open for 1 to 2 s, in a relay for 3 s, and in the dark to anybody whom he has not heard. If he hits, he is not open but strikes again. So standing before him with the button held loses, and one who gets out of the way
-wins with any weapon. Nothing interrupts his blows. While he gets up or goes from one phase to the next nothing hurts him, and he hurts nobody.
+**When he can be hurt.** The root covers him, so a blow that comes at any time does a fifth of its damage. After three in a row the game says so. After an attack of his that **missed** he is open for 1 to 2 s, in a relay for 3 s, and in the dark to anybody whom he has not heard. If he hits, he is not open but strikes again. So standing before him with the button held loses, and one who gets out of the way
+wins with any weapon. While he is open a blow does 9 and 40 % of its own damage: 21 with a machete, 18 with a spear, 15 with an axe, 19 with an arrow. So a good weapon makes the fight shorter, and none makes it hopeless. Nothing interrupts his blows. While he gets up or goes from one phase to the next nothing hurts him, and he hurts nobody.
 
-**In the dark** he is always to be seen: the lichen in his coat glows, every step throws a ring on the ground that is drawn through the dark, and the marks of his blows are as bright as before. Each step is heard, too. So neither light nor sound is needed, only easier.
+**In the dark** he is always to be seen: the lichen in his coat glows and he shimmers with it, every step throws a ring on the ground that is drawn through the dark, and the marks of his blows are as bright as before. Each step is heard, too. So neither light nor sound is needed, only easier.
 
 **Losing** follows the rules of section 7. He goes back to the root and has the health with which the phase that he had reached began, for this survivor and for all that come after. The same if the player leaves the room for more than 3 s, goes out of the cave or is carried off. A phase that has been reached is never lost, and
 nothing that the fight needs can be: any weapon and also bare hands do, and there are no other ways to get stuck. Nothing wounds him from outside the room.
@@ -630,13 +630,15 @@ Vale's (`src/data/valeScene.ts`) and his (`src/data/wardenScene.ts`), played lik
 
 | Shot | s | Seen | Heard |
 |---|---|---|---|
-| Vale 1 | 3.6 | The room from the side: the root glows, the relays shine, and by the wall stands a woman in a light coat with her back to us. She turns her head | The hum of the relays, a drop of water |
-| Vale 2 | 3.4 | Her face, near. Lichen glows in one sleeve and up her neck, the red hair is grey on that side. She raises a hand half way, as if she had to remember how | Her coat |
-| Warden 1 | 3 | The root. What looked like part of it is a man, sitting. His hand opens | Roots that creak |
-| Warden 2 | 3.6 | He gets up, and the roots in his back tighten. He is far bigger than the player, who stands before him | Roots that tear, a deep breath |
+| Both 1 | 1 | The picture of play goes over towards them and gets dark | The root |
+| Vale 2 | 5 | From the side, in the light of a relay: a woman in a pale coat, busy at the wall, with her back to us. She turns round and comes near. Lichen glows in one half of her face and in her sleeve. She raises a hand half way, as if she had to remember how | Her coat, a drop of water |
+| Warden 2 | 4.8 | What hangs before the root is a man. He lifts his head, and then he tears himself up, with splinters and dust. The camera draws back: he is far bigger than the player, who stands before him | Bark that bends, roots that tear |
+| Both 3 | 0.8 | Out of the dark into the picture of play, where nothing has moved | The root |
 
-- **Once in a game,** and the game itself remembers it: they belong to what has happened in this world, so they come neither after a lost fight nor on another phone to which the game was moved. They are marked as seen when they begin.
-- **Nothing can hit** while they run, because the game stands still, nor in the 2 s after, in which he is getting up.
+6.8 s and 6.6 s together.
+
+- **Once in a game,** and the game itself remembers it: they belong to what has happened in this world, so they come neither after a lost fight, nor for the next survivor, nor on another phone to which the game was moved. They are marked as seen when they begin. Whoever plays without scenes loses nothing.
+- **Nothing can hit** while they run, because the game stands still, nor in the first 2 s after: he is still getting up, and the other Kept keep out of this room.
 - They tell nothing that one has to know. The game says in words that he gets up.
 
 ## 12. Fifteen clues

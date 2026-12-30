@@ -1,6 +1,6 @@
 import { BOT } from '../../data/bot.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
-import { TICK_RATE } from '../../data/tuning.ts';
+import { DT, TICK_RATE } from '../../data/tuning.ts';
 import type { Point } from '../../sim/path.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
 import type { Chamber } from '../view.ts';
@@ -26,6 +26,7 @@ export class Ending implements Layer {
     m.won = warden.beaten;
     if (warden.up) {
       this.fought = { at: { x: warden.x, y: warden.y }, map: m.memory, tick: v.tick };
+      m.fought += DT;
       return this.fight(m, c);
     }
     if (c.unheard) return this.talk(m, c);
@@ -37,7 +38,7 @@ export class Ending implements Layer {
   /** Rolled out through the door. If it is still fit it goes in again. */
   private goBack(m: Mind): Act | null {
     const f = this.fought;
-    if (!f || f.map !== m.memory || m.view.tick - f.tick > BOT.returns * TICK_RATE || !this.isFit(m)) return null;
+    if (!f || m.won || f.map !== m.memory || m.view.tick - f.tick > BOT.returns * TICK_RATE || !this.isFit(m)) return null;
     const move = m.legs.toward('warden', f.at, 2);
     return move && { why: 'goes back to him', move };
   }

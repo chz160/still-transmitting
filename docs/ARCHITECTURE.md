@@ -259,10 +259,35 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
 - **Hazards** are ground: `CAVE_HAZARDS` has the letters, `HAZARD_GROUND` the kinds of ground, `data/hazards.ts` the numbers, `systems/hazards.ts` the rules, `render/caverns.ts` the looks. A cave has one kind at most. `tell` emits `hazard` before anybody gets there, and `ui/hud.ts` has the words. The breath of the
   root goes by the clock of the world (`breathAt`), so it needs no state, and the picture, the sound and the rule read the same number.
 - **Things that only stand there** (`CAVE_DECOR`: trunk, pump, heart of the root) are solid tiles with a model in `render/models/underground.ts`.
-- **For #33 and #34:** the last room of the Choir (room 5) keeps three places free: `V` for Vale, `K` for the Warden, `Z` for the way out to the sea cave. They are in `area.cave.later` under `vale`, `warden` and `wayOut`, and `hazards.test.ts` checks that nothing is there or happens there; whoever puts something there
-  changes that test. The heart (`Q`) is three metres across and stands between them. The room is black until somebody enters it, like any other, and there is nothing of the hazard in it.
+- **The last room of the Choir** (room 5) has three places in its plan: `V` for Vale, `K` for the Warden, `Z` for the way out to the sea cave. They are in `area.cave.later` under `vale`, `warden` and `wayOut`. See "The last room" below.
 - **Guards who see** (mode `guard`) stand at their post, turn, and believe what they see after `GUARD.believes`. `heard` sends them to a place and back.
-- **Not there yet:** notes to read (#32), and more than one way out of a cave.
+- **Not there yet:** more than one way out of a cave (#34).
+
+### The last room: Vale and the Warden
+
+What is in it and why is in GAME_DESIGN section 11. The numbers are in `data/warden.ts`, her words in `data/vale.ts`, the rules in `systems/warden.ts`.
+
+- **What the game remembers** is `state.finale`: `stage` (0 nobody has woken him, 1 to 3 the phase reached, 4 he sits), `met` (whose entrance has been), `talks` (what she has said, the last one at the end) and `relays` (until which tick each of the four runs; empty is all of them, for good).
+  It belongs to the world and not to a survivor. Only `stage` counts for how far the fight is. There is no way back from a stage.
+- **He is one of `state.kept`**, of the type `warden`, without a `post`. Whatever takes him from there (a defeat, coming in anew, a map that has changed) does no harm: `stepFinale` runs before the Kept and puts him to the root again, with the health that belongs to `stage`. So nothing about a lost fight has to be cleaned up anywhere.
+  He has modes of his own (`WardenMode`) and a table for them in `systems/warden.ts`; `recover`, `stagger` and `down` are those of the others.
+- **`depthIn` is the one answer to what a blow of his hits.** The rule, the mark on the ground (`render/blows.ts`), the lit dodge button (`incoming`) and the way of a dodge without a direction (`dodgeWay`) ask it. A new blow is an entry in `BLOWS`, a case there, a way to stand in `render/warden.ts` and a sound in `BLOW_SOUNDS`.
+- **He is always seen** where nothing is in between (`glows` in `systems/light.ts`), because he shines himself.
+- **Nobody else comes in** as long as the player is in the room (`keepOut` in `systems/kept.ts`).
+- **Events:** `wardenWindup`, `wardenStrike`, `wardenRush`, `wardenCrash`, `wardenStep`, `wardenTurn` (another phase, `to`), `wardenBack`, `relay`, `met` and `talk`. `keptHit` has `bark` if the blow only met bark.
+- **The picture** is `render/chamber.ts` (her, the relays that go out, the roots that hold him, the root itself), `render/warden.ts` (his figure) and `render/blows.ts` (the mark: one draw call). Its models are in `render/models/chamber.ts` and wait in the queue.
+- **The entrances** are `data/valeScene.ts` and `data/wardenScene.ts`. `Game.meet` plays them on the event `met`, which the sim emits whether anybody shows a scene or not. `Game.interlude` is for any scene that comes in the middle of play and goes back to it; that before the first raid uses it too. A shot `without` somebody of the room leaves out the real one, because the scene has them itself.
+- **Her pages** are `ui/talk.ts`. `Game.talk` opens them on the event `talk`, and they go on, close and go back like a note.
+- **The bot** (`layers/ending.ts`) hears her out, fights when it is fit, and goes home once he sits (`Mind.won`).
+
+**For #34, the choice:**
+
+1. The room is open when `state.finale.stage` is 4. He sits at the root, the lights are on, nobody else comes in, and Vale talks (`after`, or `afterKnown` with ten notes). Both end with that nothing is decided yet. A choice at the root, or in her words, starts from there.
+2. The heart (`Q` in the plan, the kind `heart` in `CAVE_DECOR`) is solid and has no target of its own yet. One more function in `SOURCES` of `systems/context.ts` gives it one, as `vale` and `relays` do there.
+3. A further talk is an entry in `TALKS` and a line in `talkNow`. `talkPage` has two buttons, "Go on" and "Leave"; a page with a choice should be one of its own, so that a tap that leads on can never choose.
+4. `area.cave.later.wayOut` is floor in the north of the room on which nothing stands, for the way to the sea cave.
+5. What has been chosen needs a field in `state.finale`, and so a version of the save. `GOALS_MET.root` in `data/story.ts` is what the journal says until then.
+6. No words of hers or of the game say yet what there is to choose, or that she would die with the root. `tests/unit/vale.test.ts` checks that, and has to change with it.
 
 ### Being taken, and lost packs
 
@@ -403,21 +428,21 @@ Short scenes that are told by pictures (#134, #135, #136): the opening, waking u
   They are made for the look that the survivor has if the survivor is in one of the pictures (`Stage.keyOf`), so ask again when somebody else comes ashore. What is missing is made in the dark before the first picture (`Engine.rehearsal`), with "Skip" on the screen, so nobody waits for a scene that they do not want. While a shot is on
   the screen nothing is made at all. What a stage took of the graphics memory is given back at the end (`Stage.end`).
 
-**The scene before the first raid** (#137) is the only one so far that comes in the middle of play and goes back into it. It depends on the game too: `gatheringScene(side, …)` in `data/raidScene.ts` makes it for the side that they come from. `GATHERING` is one of them, for making the models and for the tests.
+**The scene before the first raid** (#137) comes in the middle of play and goes back into it, like the entrances of Vale and the Warden ("The last room"). It depends on the game too: `gatheringScene(side, …)` in `data/raidScene.ts` makes it for the side that they come from. `GATHERING` is one of them, for making the models and for the tests.
 
 - **When it comes** is decided by `RaidScene` (`ui/raidScene.ts`), which is asked before every tick and only looks at the game. The rule is in `DECISIONS.md`. It runs without a browser, so the bot can play evenings with it.
 - **Whether it has been seen** is `raidScene.stands(sim)`: `open`, `seen` or `missed`. **Whatever else wants to stop the game for a raid, such as the card of #36, does so only when it is `missed`.** That it was shown is kept by `platform/told.ts` with the game's number, and not in the save. That a raid has been is also read from the deeds of the survivors, which are in the save.
 - **Whether the hands are free** in the sense of the screen is `Controls.busy` (`ui/input.ts`): any button of the HUD or its key is down, also one that acts only when the thumb comes up. `Input` does not say that.
 - **A scene that begins in play** starts from the picture of play: its first `dark` is 0, its camera starts at `[0, 0, 0]` with `near` 1, and the player goes from the pose `free` to `stands`. It must be made before (`Engine.has`), because there is no dark in front of it in which that could be done.
 
-**To add one** (Vale and the Warden #33):
+**To add one:**
 
 1. Write its shots as a table like that in section 1 of `GAME_DESIGN.md`: what is seen, what moves, what is heard and who does it, the words, the seconds.
 2. Add a `Scene` to `data/scenes.ts` and to `SCENES`. A value is either fixed or a list of moments, `[at, value]`, or `[at, value, 'soft']` to come to it gently.
    - *Camera:* `at`, `near` (1 is as in play) and `turn`.
    - *People:* `who` is `player`, one of the crew, a `Look` or `{ kept: 'watcher' }`, with an `id` for the clothes that the one with that number has. A `path` makes them walk, `face` turns them when they stand, `pose` is a list of names in `STANCES`, and `free` is as in play. `on` puts them on a thing. `carries` gives them something. With `faces` they look where `face` says also while they walk, backwards for example, and `asleep` keeps their eyes shut.
    - *Things:* any model of `SceneModel`, a landmark (`place:mast`) a plant or a door (`node:pine`, `node:cellDoor`) or a light that somebody has put up (`light:cageLamp`). What is not there from the beginning to the end has `from` and `to`; that is also how a tent turns into a fallen one.
-   - *On the map of the game:* `alone` leaves out everybody but the survivor.
+   - *On the map of the game:* `alone` leaves out everybody but the survivor, `without` one of the two in the last room. With `way: 0` places count along the axes of the map.
    - *Light and weather:* `time`, `bright`, `rain`, `clouds`, `lamps`, and `dark` for fading. *Sound:* `beds`, and `heard`, where `by` names who is seen doing it. *Words:* `words`.
 3. For a new stage add one to `SETS`, or cut it out of a real cave with `cave`: `from` is the tile of its map in the corner of the stage, `without` lowers the rock that would stand before the camera, and the light is that of the cave at every hour; for a new thing a model in `render/scenes/models.ts`; for a new way to stand a line in `STANCES`.
 4. Play it with `Game.tell([IT])` where it belongs, and ask `Engine.rehearse(IT)` for its models some time before. A cave or a camp of the player is `world`: it is there already. The camera then looks from the player, so for something farther away put the player there first or give the shot a place on its own stage.
