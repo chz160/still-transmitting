@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { play } from '../../src/bot/play.ts';
-import { JOURNAL, TELLS, type LineId } from '../../src/data/journal.ts';
+import { CALLED, JOURNAL, TELLS, type LineId } from '../../src/data/journal.ts';
 import { TIME } from '../../src/data/light.ts';
 import { PLACES } from '../../src/data/places.ts';
 import { REGIONS } from '../../src/data/regions.ts';
@@ -127,6 +127,17 @@ describe('the journal of a survivor', () => {
       const order = Object.keys(JOURNAL);
       expect(j.lines.map((o) => order.indexOf(o.id))).toEqual(j.lines.map((o) => order.indexOf(o.id)).sort((a, b) => a - b));
       expect(j.days).toBe(dayOf(f.until) - dayOf(f.ashore.tick) + 1);
+    }
+  });
+
+  it('always has room for the landing, the camp, the cell and the raids, whatever they had built and wherever', () => {
+    const kinds = Object.keys(CALLED) as (keyof typeof CALLED)[];
+    for (let nth = 1; nth <= 60; nth++) for (const region of ['coast', 'fen'] as const) {
+      const f = rich({ taken: 20 * TIME.day * TICK_RATE }, nth);
+      Object.assign(f, { shore: 'coast', until: 21.4 * TIME.day * TICK_RATE });
+      // Three in a row, from each place in the list.
+      Object.assign(f.home!, { region, kinds: kinds.slice(nth % (kinds.length - 2)).slice(0, 3) });
+      expect(journalOf(f).lines.map((o) => o.id), whole(f)).toEqual(expect.arrayContaining(['shore', 'camp', 'cell', 'out', 'raids']));
     }
   });
 
