@@ -44,8 +44,13 @@ async function open(page: Page, draw = false): Promise<void> {
   await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
   await page.goto('/');
 }
+/** A button that starts something says "Starting…" until everything is ready, which takes some pictures and some time. So it steps on until something is there. */
+const becomes = (page: Page, what: () => Promise<unknown>, wanted: unknown) =>
+  expect.poll(async () => (await frames(page, 1), what())).toEqual(wanted);
+const running = (page: Page) => expect.poll(async () => (await at(page)) !== null || (await frames(page, 1), false)).toBe(true);
 /** Plays the scene on until it is so far. What a stage is made of may take some frames of dark first. */
 async function until(page: Page, shot: string, t: number): Promise<void> {
+  await running(page);
   const there = await page.evaluate(([shot, t]) => {
     for (let i = 0; i < 2000; i++) {
       const { at } = window.__game.scenes;
@@ -61,6 +66,7 @@ async function until(page: Page, shot: string, t: number): Promise<void> {
 test('a new game begins with the opening, goes on into waking up, and from there into play, with nothing changed in the game', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();
+  await running(page);
   const before = await state(page);
   const run = await page.evaluate(() => {
     const g = window.__game;
@@ -237,17 +243,19 @@ test('whoever closes the game in the middle goes on from there, and never sees t
   await expect(button(page, 'Continue')).toBeVisible();
   expect(await state(page)).toBe(was);
   await button(page, 'Continue').tap();
+  await running(page);
   expect(await at(page)).toEqual({ scene: 'opening', shot: 'years', t: 0 });
   await until(page, 'shore', 2);
   await page.reload();
   await button(page, 'Continue').tap();
+  await running(page);
   expect(await at(page)).toEqual({ scene: 'waking', shot: 'shore', t: 0 });
   await button(page, 'Skip').tap();
   await page.evaluate(() => window.__game.pause());
   await page.reload();
   // It is over, also if they have not moved yet.
   await button(page, 'Continue').tap();
-  expect(await mode(page)).toBe('playing');
+  await becomes(page, () => mode(page), 'playing');
 });
 
 test('another game that is opened, on this phone or from a backup, does not go on with the scene of the last one', async ({ page }) => {
@@ -261,8 +269,7 @@ test('another game that is opened, on this phone or from a backup, does not go o
   await expect(page.getByRole('button', { name: 'Skip' })).toBeHidden();
   await page.evaluate((s) => window.__game.offer(s), other);
   await button(page, 'Continue').tap();
-  await frames(page, 1);
-  expect(await mode(page)).toBe('playing');
+  await becomes(page, () => mode(page), 'playing');
 });
 
 test('a new version waits until the scene is over', async ({ page }) => {
@@ -312,7 +319,6 @@ test('the next survivor wakes up as the person that they are, and is told who an
     g.offer(state);
   });
   await button(page, 'Next survivor').tap();
-  await frames(page, 1);
   await until(page, 'shore', 1.5);
   const now = await page.evaluate(() => {
     const { player } = window.__game.sim.state;

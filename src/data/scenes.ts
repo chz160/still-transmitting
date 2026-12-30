@@ -393,7 +393,7 @@ const FLEET = [
 
 const FLOTILLA_SAILS: Shot = {
   name: 'flotilla', seconds: 8, set: 'sea',
-  camera: { at: [[0, [39, 0.5, 35]], [8, [41.5, 1.5, 30], 'soft']], near: [[0, 0.52], [8, 0.48, 'soft']], turn: ASIDE },
+  camera: { at: [[0, [39.5, 0.5, 36]], [8, [41.5, 1.5, 32.5], 'soft']], near: [[0, 0.44], [8, 0.42, 'soft']], turn: ASIDE },
   dark: [[0, 1], [0.6, 0], [7.5, 0], [8, 1]],
   time: TIME.duskStarts + 31, bright: 1.9, clouds: [[0, 0], [8, 0.5]],
   things: [{ id: 'far mast', model: 'place:mast', at: [ISLE.x, 0, ISLE.z], turn: 0, size: ISLE.size }, ...FLEET.flatMap((o) => o.things)],
