@@ -257,9 +257,19 @@ export class Backup {
     });
   }
 
-  /** From here on this phone renews the copy that it has just loaded. */
-  adopt(code: string, sum: string, state: GameState): void {
-    void this.write({ code, sum, sent: [], seed: state.seed, at: null, tried: 0, failed: null }, true);
+  /**
+   * From here on this phone goes on with this code, and renews the copy that it has just loaded. `safe` says whether that game is there to stay on the phone. If that is not known yet, the
+   * checksum follows, and any copy waits for it. Without the checksum the player is asked before that copy is replaced: a phone that comes back with an older game must not do so by itself.
+   */
+  adopt(code: string, sum: string, state: GameState, safe: boolean | Promise<boolean> = true): void {
+    void this.write({ code, sum: safe === true ? sum : '', sent: [], seed: state.seed, at: null, tried: 0, failed: null }, true);
+    if (typeof safe === 'boolean') return;
+    void this.queue(async () => {
+      if (!(await safe)) return;
+      const { link } = this;
+      // Another one may have come meanwhile, or this one has been forgotten.
+      if (link?.code === code) await this.write({ ...link, sum }, true);
+    });
   }
 
   /** Forgets the code. With `copy` the copy goes first, and if that fails, nothing has happened. */

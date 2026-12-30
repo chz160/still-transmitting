@@ -260,9 +260,17 @@ class Game {
       backup: this.backup,
       here: () => (this.mode === 'title' && !isFinal(this.sim) ? null : this.sim.state),
       dayOf: (state) => dayOf(new Sim(state)),
+      keep: (state) => {
+        // Closing the page now must not put the open game over this one.
+        this.begun = false;
+        if (this.saves.trouble !== 'newer') this.saves.claim();
+        return this.saves.replace(state);
+      },
       load: (state) => {
         this.offer(state);
         this.begin();
+        // Found out before the game was open, when nobody was there to hear it.
+        if (this.saves.trouble === 'taken') this.onTrouble('taken');
       },
       unsaved: () => this.saves.trouble !== null,
       reload: () => void reloadNewest(),
@@ -330,6 +338,8 @@ class Game {
       this.steps.turned();
     };
     this.controls.onPause = () => {
+      // The game behind that page is not the one on the phone any more.
+      if (this.backupPages.loading) return;
       // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
       if (this.pages.name === 'clue') return hearsBack() ? undefined : this.shutNote();
       return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();

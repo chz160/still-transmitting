@@ -544,6 +544,8 @@ copy. A save from a newer version is left alone. A game goes on exactly like one
 | `/aside`, the game put aside before another is loaded | The way back to that game, if the phone goes off within seconds of loading a copy. The game loaded is safe |
 | `/settings`, volumes, the smoother picture | The last change has to be made again |
 | `/told`, the guide to the home screen seen | Something is explained once more |
+| `/scene`, how far the player has got with the opening | The opening begins a few pictures earlier, or from its beginning. Once the survivor has moved it does not come back |
+| `/opening`, the opening has been seen here | The title does not offer it again until it has begun once more |
 | `/open`, which tab has the game | None: no tab is open after that |
 | `/backup` | None any more, see "Cloud backup" |
 
@@ -613,8 +615,17 @@ whose power goes would lose it. `tests/e2e/backup.spec.ts` therefore checks that
 of both games who and which day. "Replace it" goes for that copy only: if yet another one has come by then, the question comes again.
 That holds for a copy that cannot be opened and for one that was just deleted, too: `Backup.now` takes the checksum that may go, or an empty one if nothing may.
 
-**Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. A copy from a newer
-version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
+**Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. The order matters (#150):
+
+1. `Saves.replace` writes the loaded game with strict durability. This is the only save of a game that is strict. The open game is not saved any more from here on.
+2. Only then does `Backup.adopt` write down that this phone knows the copy. The other way round, a phone that goes off in between comes back with the older game and renews it over the later copy.
+3. The page waits three seconds for 1 at most. After that the game goes on, and the phone has the code without the checksum, so it would ask. The checksum follows when the game is written, and copies wait for that.
+
+Only the database counts. If it does not work, the game goes to localStorage, but the browser writes that down seconds later, and one that is closed by force before that comes back with the older game.
+So the checksum never follows then, nor if the phone is full, and the player is asked once before the copy is replaced. The one exception is a browser that keeps nothing at all: there is no older game to come back.
+`tests/e2e/backup-kill.spec.ts` sees this order in a real browser, and kills it before, after, and while its database does not answer.
+
+A copy from a newer version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.
 
 **Checking a deployment:** `BASE_URL=https://… npm run check:backup` goes through all of it with a made-up game and deletes it again. The unit tests run the server's code on
 real SQLite (`tests/helpers/backupServer.ts`), and the browser tests answer the page with the same. To try the Worker itself without an account: `npm run build:preview && npm run embed`, then
