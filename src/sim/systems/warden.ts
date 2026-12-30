@@ -253,7 +253,6 @@ const MODES: Record<WardenMode, Mode> = {
     if (k.t < BLOWS.rush.aims) k.facing = turnToward(k.facing, Math.atan2(at.y - k.y, at.x - k.x), WARDEN.turns * DT);
     if (k.t < BLOWS.rush.windup) return;
     enter(k, 'rush');
-    sim.emit({ type: 'wardenRush', id: k.id, x: k.x, y: k.y });
   },
 
   /** In a straight line, until something stops him. */

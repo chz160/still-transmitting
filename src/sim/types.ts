@@ -766,7 +766,6 @@ export type SimEvent =
   | { type: 'wardenStep'; id: number; x: number; y: number }
   | { type: 'wardenWindup'; id: number; x: number; y: number; blow: Blow; seconds: number }
   /** Off he goes. */
-  | { type: 'wardenRush'; id: number; x: number; y: number }
   /** `at` is where the root has come up, if it was that. */
   | { type: 'wardenStrike'; id: number; x: number; y: number; blow: Blow; hit: boolean; at?: { x: number; y: number } }
   /** He has run into this relay. */

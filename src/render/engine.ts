@@ -624,20 +624,21 @@ export class Engine {
           break;
         case 'wardenStrike': {
           const { x, y: z } = e.at ?? e;
-          if (e.blow === 'swing') this.dust(x, y(x, z), z, 6);
-          else this.particles.burst(x, y(x, z) + 0.2, z, { n: e.blow === 'slam' ? 34 : 18, speed: e.blow === 'slam' ? 4.6 : 1.8, up: e.blow === 'burst' ? 5 : 2.6, gravity: 7, life: 0.7, size: 0.13, colors: ROOTS });
+          const seen = this.shows(e.id) || seesPlace(this.sim!, { x, y: z });
+          if (seen && e.blow === 'swing') this.dust(x, y(x, z), z, 6);
+          else if (seen) this.particles.burst(x, y(x, z) + 0.2, z, { n: e.blow === 'slam' ? 34 : 18, speed: e.blow === 'slam' ? 4.6 : 1.8, up: e.blow === 'burst' ? 5 : 2.6, gravity: 7, life: 0.7, size: 0.13, colors: ROOTS });
           this.nudge(0.6, 0.6, { swing: 0.12, slam: 0.36, burst: 0.16, rush: 0.16 }[e.blow] * this.felt(x, z));
           break;
         }
         case 'wardenCrash':
-          this.particles.burst(e.x, y(e.x, e.y) + 1.4, e.y, { n: 30, speed: 3.4, up: 3.2, gravity: 6, life: 0.9, size: 0.09, colors: SPARKS });
+          if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.4, e.y, { n: 30, speed: 3.4, up: 3.2, gravity: 6, life: 0.9, size: 0.09, colors: SPARKS });
           this.nudge(0.6, 0.6, 0.4 * this.felt(e.x, e.y));
           break;
         case 'relay':
           this.particles.burst(e.x, y(e.x, e.y) + 1.9, e.y, { n: e.on ? 12 : 6, speed: 1.4, up: 2, gravity: 6, life: 0.6, size: 0.07, colors: SPARKS });
           break;
         case 'wardenTurn':
-          if (e.to === 2) this.particles.burst(e.x, y(e.x, e.y) + 1.8, e.y, { n: 36, speed: 3, up: 3, gravity: 7, life: 1, size: 0.15, colors: ROOTS });
+          if (e.to === 2 && this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 1.8, e.y, { n: 36, speed: 3, up: 3, gravity: 7, life: 1, size: 0.15, colors: ROOTS });
           break;
         case 'keptCall':
           if (this.shows(e.id)) this.particles.burst(e.x, y(e.x, e.y) + 2.6, e.y, { n: 12, speed: 1.4, up: 1.2, gravity: 0.6, life: e.seconds, size: 0.08, drag: 0.8, colors: [0xffb04a, 0xffe0a0] });
