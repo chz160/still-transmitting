@@ -187,3 +187,49 @@ export function manner(d: Float32Array, rate: number): number[] {
 }
 /** The mean difference of two of them, in dB. */
 export const differ = (a: readonly number[], b: readonly number[]): number => a.reduce((n, v, i) => n + Math.abs(v - b[i]!), 0) / a.length;
+
+/** Seconds for which it holds one note at the longest: most of what a phone gives of it lies close around one pitch, and stays there. A siren is that, a click or static is not. */
+export function heldNote(d: Float32Array, rate: number): number {
+  const hop = 0.01;
+  const size = 1024;
+  const frames = Array.from({ length: Math.ceil(d.length / rate / hop) }, (_, i) => {
+    const p = spectrum(d, Math.round(i * hop * rate), size);
+    const from = Math.ceil((500 * size) / rate);
+    let [all, top] = [0, from];
+    for (let k = from; k < p.length; k++) {
+      all += p[k]!;
+      if (p[k]! > p[top]!) top = k;
+    }
+    let near = 0;
+    for (let k = top - 2; k <= top + 2; k++) near += p[k] ?? 0;
+    return { all, at: top, note: near / all > 0.4 };
+  });
+  const most = Math.max(...frames.map((f) => f.all));
+  let [run, best, was] = [0, 0, -1];
+  for (const { all, at, note } of frames) {
+    // 25 dB below the loudest there is nothing to follow.
+    if (!note || all < most / 300) run = 0;
+    else run = Math.abs(at - was) <= 1 ? run + 1 : 1;
+    was = at;
+    best = Math.max(best, run);
+  }
+  return best * hop;
+}
+
+/** How evenly it beats, from 0 to 1: how much its loudness is like itself some 0.15 to 1.2 seconds later. An alarm goes on in the same beat. */
+export function evenBeat(d: Float32Array, rate: number): number {
+  const loud = loudness([d], rate, { phone: true, window: 0.04, hop: 0.01 }).map((l) => 10 ** (l / 20));
+  const mean = loud.reduce((n, v) => n + v, 0) / loud.length;
+  const v = loud.map((l) => l - mean);
+  let best = 0;
+  for (let lag = 15; lag <= Math.min(120, v.length / 2); lag++) {
+    let [ab, aa, bb] = [0, 0, 0];
+    for (let i = lag; i < v.length; i++) {
+      ab += v[i]! * v[i - lag]!;
+      aa += v[i]! ** 2;
+      bb += v[i - lag]! ** 2;
+    }
+    best = Math.max(best, ab / Math.sqrt(aa * bb));
+  }
+  return best;
+}
