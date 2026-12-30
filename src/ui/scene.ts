@@ -83,12 +83,14 @@ export class ScenePlayer {
   play(queue: readonly Scene[], done: () => void, from = 0): void {
     // One that is still there takes everything with it that it has put up.
     if (this.on) this.host.engine.endScene();
-    Object.assign(this, { queue, done, i: 0, n: Math.min(from, queue[0]!.shots.length - 1), t: 0, clock: 0, fresh: true, told: -1, dark: 1, halted: false, pointed: 0 });
+    Object.assign(this, { queue, done, i: 0, n: Math.min(from, queue[0]!.shots.length - 1), t: 0, clock: 0, fresh: true, told: -1, halted: false, pointed: 0 });
+    // One that goes on from the picture of play does not blink before it.
+    this.dark = numberAt(this.shot.dark ?? 0, 0);
     this.again.hidden = true;
     this.root.hidden = false;
     this.skipper.classList.remove('here');
     this.say(null, 0);
-    this.shade.style.opacity = '1';
+    this.shade.style.opacity = this.dark.toFixed(2);
     this.host.reached(this.tale.id, this.n);
   }
 

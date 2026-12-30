@@ -11,7 +11,8 @@ import { isFinal } from '../sim/systems/capture.ts';
 import { dayNumber } from '../sim/systems/time.ts';
 import type { AreaId, Cause, GameState, Input } from '../sim/types.ts';
 import { Bot } from './bot.ts';
-import { notOne, Twin, wrongWith } from './check.ts';
+import { Twin, wrongWith } from './check.ts';
+import { gearWrong } from './keygear.ts';
 import type { Snag } from './legs.ts';
 import type { Ears } from './view.ts';
 
@@ -83,6 +84,8 @@ const BUSY: ReadonlySet<string> = new Set(['escape', 'bag', 'loot', 'goals', 'ex
 const RUT = { limit: 300, minds: 900 };
 /** Seconds between two saves that are tried, and for how long the copy is compared. */
 const [SAVE_EVERY, COMPARE] = [150, 10];
+/** Seconds between two looks for everything that it takes to finish. */
+const GEAR_EVERY = 10;
 /** With nobody after the player for so many seconds a fight is over. */
 const PEACE = 12;
 
@@ -137,6 +140,8 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   const out = blank(seed, style);
   const first = dayNumber(sim);
   let twin: Twin | null = null;
+  /** What it takes to finish is looked for as soon as somebody was taken, has died or has come ashore, and now and then in between. */
+  let look: 'now' | 'landed' | null = 'now';
   let loaded = false;
   let ended: { days: number; cause: Cause | null } | null = null;
   let war = -Infinity;
@@ -168,12 +173,15 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
           log?.(`woke by ${e.by}, hp ${p.hp.toFixed(0)}, thirst ${p.needs.thirst.toFixed(0)}, hunger ${p.needs.hunger.toFixed(0)}, warmth ${p.needs.warmth.toFixed(0)}`);
         } else if (e.type === 'captured') {
           out.captured++;
+          look = 'now';
           out.cause = e.cause;
           log?.(`taken alive (${e.cause})`);
         } else if (e.type === 'landed') {
           still = { x: p.x, y: p.y, since: tick };
+          look = 'landed';
           log?.(`${p.name} comes ashore at ${e.x.toFixed(0)}, ${e.y.toFixed(0)}`);
-        } else if (e.type === 'entered') {
+        } else if (e.type === 'defeat') look = 'now';
+        else if (e.type === 'entered') {
           if (!sim.area.cave) {
             if (!was.held) out.visits++;
             else if (!e.left) out.escaped++;
@@ -208,8 +216,13 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         sim.events = events;
       }
       if (tick % 10 === 0) {
-        const bad = wrongWith(sim, tick % 300 === 0) ?? (tick % 300 === 0 ? notOne(sim) : null);
+        const bad = wrongWith(sim, tick % 300 === 0);
         if (bad) throw new Wrong(bad);
+      }
+      if (look || tick % (GEAR_EVERY * TICK_RATE) === 0) {
+        const bad = gearWrong(sim, { landed: look === 'landed' });
+        if (bad) throw new Wrong(bad);
+        look = null;
       }
       // At work it does not stay in one place for long either, even if it does not walk.
       const walks = Math.hypot(input.move.x, input.move.y) > 0.2 || BUSY.has(layer);

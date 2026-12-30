@@ -316,8 +316,8 @@ function fitToMap(s: GameState, id: AreaId): void {
     const n = sim.nodeOn(a, Math.floor(d.y) * a.w + Math.floor(d.x));
     const buried = n !== null && Math.hypot(n.x - d.x, n.y - d.y) < NODES[n.kind].radius;
     if (d.area !== id || (!buried && canStand(sim, a, d.x, d.y, 0.15, heightAt(a, Math.floor(d.x), Math.floor(d.y))))) continue;
-    // In a cave also while the player is elsewhere: it may be what opens the next one.
+    // In a cave also while the player is elsewhere, and anywhere if it takes that to finish.
     if (p.area === id) Object.assign(d, { x: p.x, y: p.y });
-    else if (a.cave) Object.assign(d, a.spawn);
+    else if (a.cave || ITEMS[d.item].required) Object.assign(d, a.spawn);
   }
 }

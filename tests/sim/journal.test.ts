@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { play } from '../../src/bot/play.ts';
 import { CALLED, JOURNAL, TELLS, type LineId } from '../../src/data/journal.ts';
+import { CAPTURE } from '../../src/data/caves.ts';
 import { TIME } from '../../src/data/light.ts';
 import { PLACES } from '../../src/data/places.ts';
 import { REGIONS } from '../../src/data/regions.ts';
@@ -10,9 +11,12 @@ import { journalLines, journalOf, restsOf } from '../../src/sim/journal.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState } from '../../src/sim/save.ts';
 import type { Sim } from '../../src/sim/sim.ts';
+import { defeat } from '../../src/sim/systems/needs.ts';
+import { endRaid, planRaid } from '../../src/sim/systems/raid.ts';
 import { dayOf } from '../../src/sim/systems/time.ts';
-import type { Cause, Fallen } from '../../src/sim/types.ts';
+import { idleInput, type Cause, type Fallen } from '../../src/sim/types.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
+import { atStage } from '../helpers/attention.ts';
 import { Ledger, lies, readLine } from '../helpers/ledger.ts';
 import { LOUD, live } from '../helpers/lives.ts';
 import { CAVE_IDS } from '../helpers/reach.ts';
@@ -49,6 +53,51 @@ function lives(seed: number, style: 'careful' | 'careless' | 'wakeful', every: r
   expect(r.broken).toBeNull();
   return all;
 }
+
+it('counts a raid that they have lived through, and not one that has taken them', () => {
+  const sim = newGame({ seed: 3, area: 'island' });
+  const s = sim.state;
+  const ledger = new Ledger();
+  s.animals = [];
+  const wait = (seconds: number, done: () => boolean = () => false) => {
+    for (let i = 0; i < seconds * TICK_RATE && !done(); i++) {
+      if (!s.player.defeated) Object.assign(s.player, { hp: 100, needs: { hunger: 100, thirst: 100, warmth: 100 } });
+      sim.step(idleInput());
+      ledger.watch(sim, dayOf);
+    }
+  };
+  const raid = () => {
+    atStage(sim, 'raid', 90);
+    s.attention.raid = { ...planRaid(sim), at: s.tick + 10 };
+    wait(60, () => sim.events.some((e) => e.type === 'raid'));
+    expect(s.attention.raid.group).toBeGreaterThan(0);
+  };
+  s.tick = Math.round((3 * TIME.day + TIME.nightStarts + 5 - TIME.start) * TICK_RATE);
+  raid();
+  endRaid(sim);
+  wait(1);
+  expect([s.player.deeds.raids, ledger.raids]).toEqual([1, 1]);
+  s.kept = [];
+  s.groups = {};
+  raid();
+  defeat(sim, 'kept');
+  wait(CAPTURE.fall + 2, () => s.player.held);
+  wait(1);
+  expect(s.player.held).toBe(true);
+  expect([s.player.deeds.raids, ledger.raids]).toEqual([1, 1]);
+  // They come out, live on for a while, and die elsewhere.
+  put(sim, 'island', getArea('island').spawn);
+  wait(2);
+  expect([s.player.deeds.raids, ledger.raids]).toEqual([1, 1]);
+  const said = JOURNAL.raids.map((way) => way.replace('{times}', 'once').replace('{Times}', 'Once'));
+  die(sim);
+  next(sim);
+  const f = s.fallen.at(-1)!;
+  // Whether a journal says it is a matter of chance, but it is never said otherwise.
+  const lines = Array.from({ length: 12 }, (_, nth) => journalOf({ ...f, nth }).lines.find((o) => o.id === 'raids')?.text).filter((o) => o !== undefined);
+  expect(lines.length).toBeGreaterThan(0);
+  for (const line of lines) expect(said).toContain(line);
+});
 
 describe('the journal of a survivor', () => {
   // What the games together had in them, or all of this would mean little.

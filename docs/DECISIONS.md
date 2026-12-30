@@ -678,7 +678,7 @@ Small choices made without asking. Newest last.
 - **Repair at a ruin wants a press of its own.** Whoever fells trees beside one with the thumb down must not find their wood in a stranger's wall. It also stands behind nearly everything else that is in reach.
 - **A piece of a ruin stays where it is until it is whole.** "Repair it first" stands there for whoever wants to move it (#131). Otherwise the box of a ruin could be carried into the camp for nothing. Nor do its walls and its fire hold a base in its place, as they are nobody's.
 - **A gate of a ruin hangs open.** Closed, it would let the player through and nobody else, which is what only one's own gate does.
-- **The required things of a box that falls lie on the ground there,** where they glint. They only go back to where they came from when the whole ruin fades, as the design says.
+- **The required things of a box that falls lie on the ground there,** where they glint. They go back to where they came from when the whole ruin fades, as the design says, or when nobody can get at them (#31, below).
 - **Those who live there are heard first.** They stand at their posts from about 30 m on, which is outside of any picture. The first time that somebody comes within 18 m of one, it is on the radio, and then every 7 s while nobody has seen them. The list of who lives there is in the record of the survivor, so it is in the save.
 - **They go when they are beaten, and also when they are driven off.** Whoever has fled from there does not stand there again a minute later.
 - **The journal says only what is counted, and only that it happened.** No sentence says what somebody did not do: a game from before this version knows too little for that. No sentence uses a word of the story, says what a clue was, or speaks of a place that the writer never entered.
@@ -718,6 +718,17 @@ Small choices made without asking. Newest last.
 - **Moving is quiet**, like looking through a bush (3 m). Nothing is hammered.
 - **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
 - **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.
+
+## No game that cannot be won (#31)
+
+- **What is out of reach goes back to its cave, and no longer to the nearest free place.** That is what the issue asks for. The other way put a machete on the ground beside a closed camp, and the game has no word for why it lies there. At its source it is where whoever comes new looks anyway. A bag is still moved to the nearest place: the page about the death says where it lies.
+- **A corner does not count as reach.** A loose thing with walls on all four sides was taken for reachable if a tile across a corner was free, but no hand gets around that corner.
+- **The spores of the Choir let whoever has left key gear in there come back for it,** also without the mask, as they already do for a bag. The way out needs no mask, so whoever had put theirs down inside would have stood before a closed cave until they died. The bag has no button for that, but nothing in the game rules it out.
+- **"Cannot be reached" means by whoever has just landed.** For somebody who is alive nothing is moved: what they have walled in they can open again, and a thing that vanished from there would be a riddle.
+- **The check uses no code of the rules that it checks,** and calls a thing in an unknown place lost. It is meant to be a nuisance to whoever adds a new place for things. It does have to be told who may go through a mouth. That the spores really let somebody in for a loose thing is therefore only shown by a test that walks through with the button.
+- **What was kept at home is found by the signal (#32), and by nothing else.** The page about the death names bags only. The test for it plays somebody who gets the direction of the signal and nothing more, and stays where they are without it.
+  A first version of that test let them search on their own as well, and passed with a signal that pointed the wrong way: a whole island is searched in a few minutes.
+- **A raid that takes the player is none that they have lived through,** in the journal and in what checks it.
 
 ## Being taken alive (#135)
 
@@ -770,3 +781,32 @@ Small choices made without asking. Newest last.
 - **Thieves still go for boxes only.** What lies on the ground is mostly there because somebody had no room for it, and to lose it before they are back would be hard. That is as it has always been for loose things, and a pack holds less than a box.
 - **How much was taken and why the rest stays is said for four seconds,** and not for 1.9 like other messages: it is three things in one.
 - **A pack that comes onto an opened one makes it whole again,** because the upper one is what one sees.
+
+## The scene before the first raid (#137)
+
+**When it comes.** It takes the picture away from somebody at dusk, so the rule is about them and not about the story. All of this has to be so in the same moment (`ui/raidScene.ts`, numbers in `data/raidScene.ts`):
+
+- a raid is planned for tonight, they are not there yet, and at least 20 s are left until they are. It is dusk, and has been for 5 s, so the hum and the glow were there first;
+- the player is on the island and within 40 m of their base, stands on their feet and is not asleep, held, dodging or busy with anything;
+- for 2.5 s no button has been pressed or held, and no page or bag was open. That is any button on the screen (`Controls.busy`), also one that turns the camera or opens the bag, and also a thumb that only rests on Dodge. The stick is not one: the last point is about that;
+- for as long there has been nothing in hand to place, move or take down with. A blueprint that makes room for a fight is still in hand: whoever is interrupted by one of the Kept goes on building, and is not shown a scene instead;
+- nothing took health in the last 10 s, no arrow flies, no animal is angry, and no boar is within 14 m;
+- not one of the Kept is about anywhere on the island, apart from those who lie on the ground. Also not one who only watches from afar: they may make up their mind at any moment;
+- until 12 s of dusk have passed, the player has stood still for a second. After that it also comes to one who walks.
+
+If no such moment comes before the raid, the scene does not come, tonight or later. An evening on which they were to come and did not (the player was in a cave) does not count: it may still come on the next.
+
+- **How often that is.** The bot played 48 evenings before a raid (`tests/sim/raid-scene.test.ts`), 16 in each of three ways, with whoever was about at the time. Staying up it had the scene in 10, busy outside in 9, and in 1 where it lies down in the first second of dusk. In the
+  rest one of the Kept was about all the time, or it slept. Nothing had been pressed or had hurt it in the 2 s before, nothing hurt it and nobody was near it in the 6 s after, and the raid came 43 s later at the earliest. Whether that is often enough for people is asked at the next playtest.
+- **Strict about the Kept, because it costs little.** Those who are about at dusk before a raid were 1 to 38 m away in these games and mostly fighting. A rule with a distance would have let the scene in between two attacks.
+- **It is marked as seen when it begins.** Whoever closes the game in the middle comes back into play and not into the scene: here, unlike in the opening, somebody is about to be attacked.
+- **That is kept on this phone, by the game** (`platform/told.ts`, as with the words of the radio), and not in the save. The world does not know that somebody was shown a picture. The saved game keeps its shape.
+- **Whether a raid has been is asked of the game too.** The deeds of all its survivors say who lived through a raid or fell in one (#30). So a game that goes on on another phone, from a backup, does not get the scene before a later raid. What is left: on another phone it may come once more if the
+  first raid has not been yet. And it may come before a later raid there if the game knows nothing of the first: because that was before version 13 of the save, or because the survivor was taken alive in it, which counts as no raid that they lived through.
+- **For the card about a raid (#36):** `raidScene.stands(sim)` says `open`, `seen` or `missed`. Only `missed` leaves something for a card to say. So never both.
+- **They come from where it shows.** It has the side from the raid itself, like the hum and the glow. Of 60 raids on players who waited in a base, at all four sites, the first came from within 0.7 of a radian of it every time. Somebody who walks off to a place that cannot be reached from there is come for
+  from another side, with and without the scene.
+- **No full screen is asked for at its end.** Nobody has tapped, and browsers refuse without a tap.
+- **Always the same five Watchers,** whatever comes. Not the real number, not the Breaker or Caller who may be with them: the signs tell only that they come, about when, and from where. It is the same picture in every game, so it cannot be read as a count.
+- **The side is that of the picture.** If they come from the upper left of the screen, they step out at the upper left of the wood and look to the lower right, where a small fire burns if one burns at the base. The camera leaves the player to that side and comes back from there. So it can be understood without the line of text.
+- **The picture of play goes into the scene without a blink,** and back. A player who walks stands still in it. A thumb that lies on the stick has to be put down anew afterwards, like after every page.

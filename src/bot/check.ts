@@ -7,17 +7,8 @@ import { blockedTile, obstacleDepth } from '../sim/move.ts';
 import { packSize } from '../sim/pack.ts';
 import { cloneState, hashState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
-import { REQUIRED, whereabouts } from '../sim/systems/required.ts';
 import type { Body, Input } from '../sim/types.ts';
-
-/** A thing that it takes to finish of which there is not exactly one. Of a game that was played from its start, to which nobody has given anything. */
-export function notOne(sim: Sim): string | null {
-  for (const item of REQUIRED) {
-    const { length } = whereabouts(sim, item);
-    if (length !== 1) return `the ${item} is in ${length} places`;
-  }
-  return null;
-}
+import { gearWrong } from './keygear.ts';
 
 /** What must be true of the game at every moment, whoever plays it and however badly. */
 
@@ -35,7 +26,7 @@ const TOUCH = 0.05;
 
 /** The first thing that is wrong, or null. `thorough` looks at every number in the state, which takes a moment. */
 export function wrongWith(sim: Sim, thorough = false): string | null {
-  const { player: p, kept, animals, structures, drops, packs, caves } = sim.state;
+  const { player: p, kept, animals, structures, drops, packs } = sim.state;
   const [bad] = badNumbers(thorough ? sim.state : { player: p, kept, animals });
   if (bad) return bad;
   if (p.hp < 0 || p.hp > PLAYER.maxHealth || Object.values(p.needs).some((n) => n < 0 || n > 100)) return `health ${p.hp}, needs ${JSON.stringify(p.needs)}`;
@@ -46,10 +37,9 @@ export function wrongWith(sim: Sim, thorough = false): string | null {
     if (odd) return `${odd.n} ${odd.item} in one stack (${where})`;
   }
   if (packs.some((k) => !k.pack.length)) return 'a lost pack with nothing in it';
-  // GAME_DESIGN section 7, rule 8. What the way out depends on is always somewhere that one can get to.
-  const everywhere = [...p.pack, ...drops, ...structures.flatMap((s) => s.box ?? []), ...packs.flatMap((k) => k.pack)];
-  const lost = Object.values(caves).flatMap((c) => c.laid).find((item) => ITEMS[item].required && !everywhere.some((s) => s.item === item));
-  if (lost) return `the ${lost} is nowhere any more`;
+  // Whoever plays from the start holds it to more (`play.ts`): tests give things away that lie in a cave as well.
+  const gear = gearWrong(sim, { given: true, quick: !thorough });
+  if (gear) return gear;
   const ruins = sim.state.fallen.filter((f) => f.left === 'ruin').map((f) => f.nth);
   if (ruins.length > RUIN.most) return `${ruins.length} ruins`;
   const stray = structures.find((s) => s.ruin !== undefined && !ruins.includes(s.ruin));
