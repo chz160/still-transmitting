@@ -216,6 +216,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   3. Your radio (#125): does it still get on your nerves, or is it now too rare? Did the few words make clear what it is, that it is about how interested the Kept are in you, and what you can do about it? Did you ever still take it for something to follow, or for a
      place nearby? Does the small trace at the lower edge help, or does it give away too much?
      Did you still want to open the bag for it? And one of the Kept who tests you near by still calls with a high and a low note: what did you take that for?
+- Your steps in caves are quieter now and echo less, most of all in water, which is now one of the quietest grounds there (outside it is the loudest). Are they still too loud, or now too faint to tell whether you are creeping, and does it still sound like a cave?
 - Hunting with a thumb: did you get a hare or a deer, and how? Is it clear that one should stop when it looks up? Is holding the stick below half tilt comfortable enough to creep?
 - With a bow in hand at a pool, the large button takes water while you look at the water, also if a deer stands behind you or on the far side. It shoots when you step
   back from the bank, or turn to a deer that does not stand straight across the water. Did you ever shoot when you meant to drink, or draw water when you meant to shoot?
