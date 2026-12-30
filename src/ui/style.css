@@ -791,6 +791,23 @@ svg {
     line-height: 18px;
   }
 }
+/* What the radio is about: longer than what everybody can see for themselves, and with the sign and the colour of its trace. */
+.toast.radio {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  animation-duration: 4.6s;
+}
+.toast.radio svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #a9f0d6;
+}
+/* It is said only once in a game, so it waits until the bag or the box that hides it is closed. */
+.hud:has(+ .layer > .menu) .toast.radio {
+  animation-play-state: paused;
+}
 /* With reduced motion: the same time to read, without the slide. */
 @keyframes toast-still {
   0%,
@@ -937,35 +954,46 @@ svg {
   width: 122px;
   height: 24px;
 }
-.wire svg {
-  fill: none;
-  stroke: #a9f0d6;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.wire .trace {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  color: #a9f0d6;
   filter: drop-shadow(0 0 1px #000c) drop-shadow(0 1px 2px #000a);
   opacity: 0;
-  animation: wire calc(var(--ms) + 900ms) linear;
+  animation: wire-fade 900ms linear var(--ms) backwards;
 }
-/* Drawn from left to right while it is played, then it fades. */
+.wire .trace svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.wire .trace .line {
+  width: 100px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: wire var(--ms) linear;
+}
+/* Drawn from left to right in the time that it takes to play, then it fades. */
 @keyframes wire {
   from {
-    opacity: 0.85;
-    clip-path: inset(-4px 100% -4px 0);
+    clip-path: inset(-4px 100% -4px -4px);
   }
-  65% {
-    opacity: 0.85;
-    clip-path: inset(-4px 0 -4px 0);
+  to {
+    clip-path: inset(-4px 0 -4px -4px);
+  }
+}
+@keyframes wire-fade {
+  from {
+    opacity: 0.9;
   }
   to {
     opacity: 0;
-    clip-path: inset(-4px 0 -4px 0);
-  }
-}
-@keyframes wire-still {
-  0%,
-  65% {
-    opacity: 0.85;
   }
 }
 /* Where one has come to. Below the player and between the thumbs, the only place that is free. */
@@ -2683,8 +2711,9 @@ button.tile {
 .less-shake .cues i {
   animation-name: mark-still;
 }
-.less-shake .wire svg {
-  animation-name: wire-still;
+/* All of it at once, for as long as it sounds. */
+.less-shake .wire .line {
+  animation-name: none;
 }
 /* "Less flashing": nothing blinks. What did is there all the time instead. */
 .less-flash :is(.need, .need svg),

@@ -40,9 +40,12 @@ function shelf(rate: number, f: number, gain: number): Filter {
 /** A phone's speaker, steep below 500 Hz. */
 export const throughPhone = (d: Float32Array, rate: number): Float32Array => [0.541, 1.307].reduce((x, q) => highpass(rate, 500, q)(x), d);
 
+/** As the ear weighs it, which hears the middle better than the bass. */
+export const throughEar = (d: Float32Array, rate: number): Float32Array => highpass(rate, 38, 0.5)(shelf(rate, 1500, 4)(d));
+
 /** Loudness window by window, in LUFS. Several channels add up. */
 export function loudness(channels: readonly Float32Array[], rate: number, { phone = false, window = 0.2, hop = 0.05 } = {}): number[] {
-  const heard = channels.map((d) => highpass(rate, 38, 0.5)(shelf(rate, 1500, 4)(phone ? throughPhone(d, rate) : d)));
+  const heard = channels.map((d) => throughEar(phone ? throughPhone(d, rate) : d, rate));
   const n = Math.round(window * rate);
   const out: number[] = [];
   const length = heard[0]!.length;
@@ -60,11 +63,20 @@ export function overall(channels: readonly Float32Array[], rate: number, phone =
   return db(all.reduce((n, l) => n + 10 ** (l / 10), 0) / Math.max(1, all.length));
 }
 
+/** Once round the circle, backwards, in `size` steps. The same for every spectrum, which is most of the work. */
+function turns(size: number): readonly [Float64Array, Float64Array] {
+  let t = TURNS.get(size);
+  if (!t) TURNS.set(size, (t = [Float64Array.from({ length: size }, (_, i) => Math.cos((-2 * Math.PI * i) / size)), Float64Array.from({ length: size }, (_, i) => Math.sin((-2 * Math.PI * i) / size))]));
+  return t;
+}
+const TURNS = new Map<number, readonly [Float64Array, Float64Array]>();
+
 /** Power spectrum of `size` samples from `at`, with a Hann window. */
 function spectrum(d: Float32Array, at: number, size: number): Float64Array {
   const re = new Float64Array(size);
   const im = new Float64Array(size);
-  for (let i = 0; i < size; i++) re[i] = (d[at + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+  const [cos, sin] = turns(size);
+  for (let i = 0; i < size; i++) re[i] = (d[at + i] ?? 0) * (0.5 - 0.5 * cos[i]!);
   for (let i = 1, j = 0; i < size; i++) {
     let bit = size >> 1;
     for (; j & bit; bit >>= 1) j ^= bit;
@@ -72,14 +84,17 @@ function spectrum(d: Float32Array, at: number, size: number): Float64Array {
     if (i < j) [re[i], re[j]] = [re[j]!, re[i]!];
   }
   for (let len = 2; len <= size; len <<= 1) {
-    const w = (-2 * Math.PI) / len;
     for (let i = 0; i < size; i += len) {
       for (let k = 0; k < len / 2; k++) {
-        const [c, s] = [Math.cos(w * k), Math.sin(w * k)];
-        const [a, b] = [i + k, i + k + len / 2];
-        const [x, y] = [re[b]! * c - im[b]! * s, re[b]! * s + im[b]! * c];
-        [re[b], im[b]] = [re[a]! - x, im[a]! - y];
-        [re[a], im[a]] = [re[a]! + x, im[a]! + y];
+        const t = (k * size) / len;
+        const a = i + k;
+        const b = a + len / 2;
+        const x = re[b]! * cos[t]! - im[b]! * sin[t]!;
+        const y = re[b]! * sin[t]! + im[b]! * cos[t]!;
+        re[b] = re[a]! - x;
+        im[b] = im[a]! - y;
+        re[a] = re[a]! + x;
+        im[a] = im[a]! + y;
       }
     }
   }
@@ -88,14 +103,16 @@ function spectrum(d: Float32Array, at: number, size: number): Float64Array {
 
 /** Bands of a third of an octave, from 500 Hz on: what a phone gives, about as finely as the ear tells pitches apart. */
 export const BANDS = Array.from({ length: 13 }, (_, i) => 500 * 2 ** (i / 3)).filter((f) => f < 9000);
+/** The same down to where headphones still give something. */
+export const WIDE = [...Array.from({ length: 7 }, (_, i) => 500 / 2 ** ((7 - i) / 3)), ...BANDS];
 const EDGE = 2 ** (1 / 6);
 
 /** Power in each band, for each moment. */
-export function bands(d: Float32Array, rate: number, hop = 0.025, size = 1024): number[][] {
+export function bands(d: Float32Array, rate: number, hop = 0.025, size = 1024, list: readonly number[] = BANDS): number[][] {
   const out: number[][] = [];
   for (let at = 0; at < d.length; at += Math.round(hop * rate)) {
     const p = spectrum(d, at, size);
-    out.push(BANDS.map((f) => {
+    out.push(list.map((f) => {
       const [a, b] = [Math.floor((f / EDGE / rate) * size), Math.ceil(((f * EDGE) / rate) * size)];
       let sum = 0;
       for (let i = a; i < Math.min(b, p.length); i++) sum += p[i]!;
@@ -103,6 +120,31 @@ export function bands(d: Float32Array, rate: number, hop = 0.025, size = 1024): 
     }));
   }
   return out;
+}
+
+/** The ear hears ten times the power as twice as loud. */
+const EAR = 0.3;
+/** Below this, in each band, a phone in somebody's hands is not heard at all. */
+const NOTHING = 1e-10;
+/** Of so many moments what is always there is taken, or a drop that falls would count as if it fell all the time. */
+const MOMENTS = 60;
+
+/**
+ * How much there is to hear of a sound in what is always there: by how much louder each band seems with it than without, all of them together. So it counts that a bed covers some pitches and
+ * leaves others free. `most` is the loudest tenth of the time, `whole` the mean over all of it: a sound that comes back again and again, or takes longer, has more of that.
+ */
+export function prominence(sound: readonly Float32Array[], bed: readonly Float32Array[], rate: number, phone = false): { most: number; whole: number } {
+  const list = phone ? BANDS : WIDE;
+  const heard = (channels: readonly Float32Array[]) => {
+    const each = channels.map((d) => bands(throughEar(phone ? throughPhone(d, rate) : d, rate), rate, 0.025, 1024, list));
+    return each[0]!.map((f, i) => f.map((_, k) => each.reduce((n, b) => n + b[i]![k]!, NOTHING / each.length)));
+  };
+  const all = heard(bed);
+  const around = Array.from({ length: MOMENTS }, (_, i) => all[Math.floor((i * (all.length - 2)) / MOMENTS)]!.map((v) => [v, v ** EAR] as const));
+  const more = heard(sound).map((f) => around.reduce((n, b) => n + f.reduce((m, v, k) => m + (v + b[k]![0]) ** EAR - b[k]![1], 0), 0) / MOMENTS);
+  const loudest = [...more].sort((a, b) => b - a).slice(0, Math.ceil(more.length / 10));
+  const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
+  return { most: mean(loudest), whole: mean(more) };
 }
 
 /** The part of its energy, from 0 to 1, that lies above a pitch. */
@@ -187,3 +229,49 @@ export function manner(d: Float32Array, rate: number): number[] {
 }
 /** The mean difference of two of them, in dB. */
 export const differ = (a: readonly number[], b: readonly number[]): number => a.reduce((n, v, i) => n + Math.abs(v - b[i]!), 0) / a.length;
+
+/** Seconds for which it holds one note at the longest: most of what a phone gives of it lies close around one pitch, and stays there. A siren is that, a click or static is not. */
+export function heldNote(d: Float32Array, rate: number): number {
+  const hop = 0.01;
+  const size = 1024;
+  const frames = Array.from({ length: Math.ceil(d.length / rate / hop) }, (_, i) => {
+    const p = spectrum(d, Math.round(i * hop * rate), size);
+    const from = Math.ceil((500 * size) / rate);
+    let [all, top] = [0, from];
+    for (let k = from; k < p.length; k++) {
+      all += p[k]!;
+      if (p[k]! > p[top]!) top = k;
+    }
+    let near = 0;
+    for (let k = top - 2; k <= top + 2; k++) near += p[k] ?? 0;
+    return { all, at: top, note: near / all > 0.4 };
+  });
+  const most = Math.max(...frames.map((f) => f.all));
+  let [run, best, was] = [0, 0, -1];
+  for (const { all, at, note } of frames) {
+    // 25 dB below the loudest there is nothing to follow.
+    if (!note || all < most / 300) run = 0;
+    else run = Math.abs(at - was) <= 1 ? run + 1 : 1;
+    was = at;
+    best = Math.max(best, run);
+  }
+  return best * hop;
+}
+
+/** How evenly it beats, from 0 to 1: how much its loudness is like itself some 0.15 to 1.2 seconds later. An alarm goes on in the same beat. */
+export function evenBeat(d: Float32Array, rate: number): number {
+  const loud = loudness([d], rate, { phone: true, window: 0.04, hop: 0.01 }).map((l) => 10 ** (l / 20));
+  const mean = loud.reduce((n, v) => n + v, 0) / loud.length;
+  const v = loud.map((l) => l - mean);
+  let best = 0;
+  for (let lag = 15; lag <= Math.min(120, v.length / 2); lag++) {
+    let [ab, aa, bb] = [0, 0, 0];
+    for (let i = lag; i < v.length; i++) {
+      ab += v[i]! * v[i - lag]!;
+      aa += v[i]! ** 2;
+      bb += v[i - lag]! ** 2;
+    }
+    best = Math.max(best, ab / Math.sqrt(aa * bb));
+  }
+  return best;
+}
