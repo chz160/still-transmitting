@@ -261,7 +261,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 
 ## 7. Death and legacy
 
-1. **First defeat: capture.** Screen goes dark; the survivor wakes in the holding cell in the Tidewell cave with
+1. **First defeat: capture.** Screen goes dark, a short scene shows who takes them away (below), a page says how to get out, and the survivor wakes in the holding cell in the Tidewell cave with
    40 health and needs at 60 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
    past two Hollows, leave. Half a day passes. This is so for any cause: blows, a boar, thirst, hunger and cold. Everything that was carried is
    in the pack, nothing is left where the survivor fell. The door takes about four seconds, with or without a tool, and does not wake the guards.
@@ -273,9 +273,20 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
    - The page before the cell says first what to do: they are blind but come to every sound, creep, and creep aside and stand still if one comes. After that come the ring, that the next defeat is the last, and in two sentences what happened.
      If the game cannot be saved, the page says so in place of what happened.
    - One mistake is not the end. Whoever runs until the first guard comes, creeps aside, stands still and creeps on gets out in at least 18 of 20 games. Whoever only runs does not.
-   - Closing the game on the page that tells of all this brings the page back.
+   - Closing the game on the page that tells of all this, or in the scene before it, brings the page back.
 2. **Second defeat: death.** Permanent. A card shows the name, days lived and cause, and in which region or cave the bag lies, if there is one. If the pack was never fetched from the cell, that place is named as well. Nothing moves until the player goes on, and closing the game brings the card back.
    One large button leads to the next survivor, a quiet one to the title. Everybody has a first defeat of their own.
+
+   **The scene of the first defeat** (`TAKEN` in `src/data/captureScene.ts`). It knows neither how the survivor fell nor where, so it fits every cause and every place. The one who does it is a Watcher as in play: a changed castaway in sea gear.
+
+   | Shot | s | Seen | Moves | Heard, and what is seen doing it |
+   |---|---|---|---|---|
+   | The fall | 1.4 | The place where they fell | It goes dark | As in play |
+   | 1 Dragged | 4.4 | Rain at night on a beach below rocks, with the mouth of the Tidewell in them. One of the Kept, bent over, and the survivor with shut eyes, held by the shoulders | The Kept walks backwards toward the mouth and drags them along. Their heels trail and the head falls from side to side. Then it is dark | Rain, sea, breeze; the drag over the sand; steps |
+   | 2 Thrown | 6 | The cell with its lamp, and its open door. The Kept stands in it and holds the survivor up | They are thrown in and stay where they fall, on their belly. The Kept steps back and the door swings shut. Then it is dark | The cave, drops; steps; a thud; the door creaks and knocks |
+
+   Together 11.8 s. There are no words in it, and no blood. "Skip" is there from the end of the fall on and leads to the page, which always comes. The rules of section 1 hold for it: the game stands still, a call stops it, it works without sound, and less flashing and less shaking calm it.
+
 3. **New survivor** with a generated name and look wakes up on the shore ("The opening" in section 1) at a different region's landing point, day continues, needs 80,
    with a small salvage pack (a torch, 2 food, 1 bandage).
    - **The region** is neither the one that the last one died in nor the one where they landed. A cave counts as the region of its mouth. The landing points are part of the map: water and a way out near, and no cave mouth.

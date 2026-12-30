@@ -39,6 +39,7 @@ Crabs and hares cast no shadow, because each shadow is one more draw call.
 
 **The scenes** (#134) have stages of their own, and nothing of the island is drawn with them. The most that any moment of the opening takes is 105 draw calls and 119,000 triangles, shadows included, and 8.1 MB of textures at the lowest pixel density (`tests/e2e/scenes.spec.ts`).
 Waking up is the game's own picture at the landing with a dozen draw calls more, on an empty beach.
+Being taken alive (#135) takes at most 29 draw calls and 23,000 triangles (`tests/e2e/taken.spec.ts`).
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles

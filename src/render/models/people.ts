@@ -24,6 +24,8 @@ export interface Outfit {
   headset?: boolean;
   /** Choir growth: 0 for ordinary people, up to 1. */
   growth?: number;
+  /** With closed eyes, like the Kept. */
+  asleep?: boolean;
   /** Overall size. */
   scale?: number;
   bulk?: number;
@@ -101,11 +103,11 @@ export const trunkSize = ({ bulk = 0 }: Outfit) => ({ w: 8 + bulk * 2, d: 5 + bu
 
 /** The head as blocks, with hair, hat and what is on it. It faces +z. */
 export function headVox(o: Outfit): Vox {
-  const g = o.growth ?? 0;
+  const shut = Boolean(o.growth) || o.asleep;
   const head = new Vox(10, 11, 10);
   head.box(2, 1, 2, 6, 7, 6, o.skin);
   head.box(4, 0, 3, 2, 1, 3, shade(o.skin, -0.12));
-  if (g) {
+  if (shut) {
     // The Kept have closed, sunken eyes. No whites, no glowing stare.
     head.set(3, 4, 7, shade(o.skin, -0.45)).set(6, 4, 7, shade(o.skin, -0.45));
   } else head.set(3, 4, 7, 0x24262b).set(6, 4, 7, 0x24262b);
@@ -119,7 +121,7 @@ export function headVox(o: Outfit): Vox {
       break;
     case 'hood':
       head.box(1, 1, 1, 8, 8, 6, o.coat).box(2, 1, 3, 6, 6, 5, o.skin).box(2, 7, 2, 6, 2, 6, o.coat);
-      head.set(3, 4, 7, g ? shade(o.skin, -0.45) : 0x24262b).set(6, 4, 7, g ? shade(o.skin, -0.45) : 0x24262b);
+      head.set(3, 4, 7, shut ? shade(o.skin, -0.45) : 0x24262b).set(6, 4, 7, shut ? shade(o.skin, -0.45) : 0x24262b);
       break;
     case 'curls':
       // Stands out all round, so that the head is twice as wide as the one of somebody with short hair.

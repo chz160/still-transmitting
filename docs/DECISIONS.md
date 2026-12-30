@@ -676,6 +676,18 @@ Small choices made without asking. Newest last.
 - **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
 - **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.
 
+## Being taken alive (#135)
+
+- **The game is in the cell before the first picture,** and is saved there. The scene only tells of the half day that has gone by. So nothing that ends it (a tap, a call, an empty battery) can lead anywhere else, and nothing can be won or lost by skipping it.
+- **It does not come again after the game was closed in the middle.** "Continue" leads to the page, which is what they have to read. The opening goes on where it was because it is the beginning of everything; this one is a way of ten seconds to a place where they are already.
+- **It is always night and rain on a beach that is not on the map,** whatever the hour and the place of the fall. Half a day goes by, so nobody can say that it was not so, and one picture that is well lit beats many that are not. Being dragged out of a cave and to another one needs nothing else either.
+- **It is always the same one of the Kept,** a Watcher, also for whom a boar or thirst has brought down. Somebody has found them. That is all that the picture says, and the page says the cause.
+- **They are thrown into the cell, not laid down.** At the size of a phone a push with both arms can be read at once, and it says in what spirit they are kept. Nobody hits anybody and nobody bleeds.
+- **The cell of the scene is the one of the game,** cut out of the same map, with the same lamp and the same door. So the player knows where they are when they get up, and that the door is what keeps them. The rock before the camera is taken away.
+- **No words.** What decides over life and death is on the page after it, and nothing else should have been read before that.
+- **Its models wait behind everything else** until somebody falls, because most minutes of play end without that. If somebody falls in the first seconds, the rest is made in the dark after the fall, with "Skip" on the screen.
+- **A game that is offered ends any scene.** A saved game that is found late takes the place of the one that has just begun, and that one's scene with it.
+
 ## The opening, and waking up on the shore (#134)
 
 - **"Skip" skips everything that is left before play, also the waking.** Whoever taps it wants to play, and two taps for one wish are one too many. In the waking it is there as well, although that takes only 5.4 s: the tenth survivor of somebody may land on a bad day.

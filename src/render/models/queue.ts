@@ -60,10 +60,27 @@ export class ModelQueue {
     this.next = todo;
   }
 
-  /** What will be wanted soon goes before the rest, but no picture waits for it. */
-  soon(todo: (() => void)[]): void {
-    this.todo.unshift(...todo);
+  /** What will be wanted soon goes before the rest, but no picture waits for it. What is new here is taken in, and of what was here before only that comes along which is still to be made. */
+  soon(some: readonly (() => void)[]): void {
+    this.todo = [...this.left(some), ...this.without(some)];
   }
+
+  /** The same, but behind the rest. */
+  later(some: readonly (() => void)[]): void {
+    this.todo = [...this.without(some), ...this.left(some)];
+  }
+
+  private left(some: readonly (() => void)[]): (() => void)[] {
+    const todo = new Set(this.todo);
+    const left = some.filter((o) => !this.known.has(o) || todo.has(o));
+    for (const o of some) this.known.add(o);
+    return left;
+  }
+  private without(some: readonly (() => void)[]): (() => void)[] {
+    const these = new Set(some);
+    return this.todo.filter((o) => !these.has(o));
+  }
+  private readonly known = new WeakSet<() => void>();
 
   /** Landmarks take the longest, and are far off at first. */
   enter(area: Area): void {
