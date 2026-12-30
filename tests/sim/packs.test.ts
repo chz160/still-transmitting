@@ -8,7 +8,7 @@ import { byWorth, drinksIn, mostDrinks, PACK_STACKS, packSize } from '../../src/
 import { Rng } from '../../src/sim/rng.ts';
 import { hashState, openSave, seal } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
-import { heapRoom, throwDown } from '../../src/sim/systems/capture.ts';
+import { heapRoom, takeBack, throwDown } from '../../src/sim/systems/capture.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { opensPack, pickTarget } from '../../src/sim/systems/context.ts';
 import { REQUIRED, whereabouts } from '../../src/sim/systems/required.ts';
@@ -195,6 +195,11 @@ describe('a pack that does not go into the bag all at once', () => {
     // Not out of nowhere, and not in place of what they have chosen since.
     expect(swaps([one('stone')])).toBeNull();
     expect(swaps([one('spear'), one('machete')], 'machete')).toBe('machete');
+    // Nor for nothing: with a full bag they have not taken anything.
+    const full = beside([one('spear'), ...FOUND, ...KIT.slice(0, 7)], [one('lantern'), one('spear')]);
+    takeBack(full, heap(full));
+    expect(names(heap(full).pack)).toEqual(['lantern', 'spear']);
+    expect(full.state.player.weapon).toBeNull();
   });
 
   it('is only within reach of whoever stands there, and turns away what makes no sense', () => {
