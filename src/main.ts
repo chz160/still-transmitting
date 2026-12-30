@@ -503,7 +503,7 @@ class Game {
     this.spared = null;
     const found = await this.saves.load();
     const { state } = found;
-    if (this.brought && state && !found.problem && this.spare(state)) return;
+    if (this.brought && state && !found.problem && this.spare(state)) return this.autosave();
     // Something takes the place of the game that was loaded, which must not go without a word. This only happens if localStorage told of no game, and then none is `silent`.
     const note = this.brought ? NOT_KEPT : '';
     if (found.problem === 'newer') return this.showNewer(note);

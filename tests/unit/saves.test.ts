@@ -629,6 +629,19 @@ describe('a game that must be on the disk before its copy leaves', () => {
     expect(main.ticks).toContain(20);
   });
 
+  it('waits for a browser that has not said yet what it has, and is not taken for a game that is found then', async () => {
+    const [main, quick] = [new Fake(), new Fake(true)];
+    const fresh = new Saves(BUILD, undefined, main, quick);
+    void fresh.load().then(() => fresh.save(at(10)));
+    // Not kept, because it is not known yet where.
+    fresh.save(at(10));
+    expect(await fresh.firmly(at(10))).toBe(true);
+    expect(main.ticks).toContain(10);
+    const again = new Saves(BUILD, undefined, main, quick);
+    void again.load();
+    expect(await again.firmly(at(5))).toBe(false);
+  });
+
   it('is not said to be there if this state was never handed over', async () => {
     const { saves } = await page(new Fake(), new Fake(true));
     expect(await saves.firmly(at(10))).toBe(false);

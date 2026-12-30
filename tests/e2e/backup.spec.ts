@@ -896,6 +896,10 @@ test.describe('a game that is found on the phone only after another one has been
         const r = { result: null as unknown } as { result: unknown; onsuccess: () => void; onupgradeneeded: () => void; onerror: () => void };
         go.push(() => {
           const q = real(name, v);
+          q.onupgradeneeded = () => {
+            r.result = q.result;
+            r.onupgradeneeded();
+          };
           q.onsuccess = () => {
             r.result = q.result;
             r.onsuccess();
@@ -916,6 +920,25 @@ test.describe('a game that is found on the phone only after another one has been
       };
     });
   const call = (page: Page, what: '__open' | '__later') => page.evaluate((what) => (window as unknown as Record<string, () => void>)[what]!(), what);
+
+  test('is not there on a new phone whose database is only slow, so that phone knows its first copy and is asked nothing', async ({ page }) => {
+    const n = net();
+    await hold(page);
+    await start(page, n);
+    await button(page, 'Backup').tap();
+    await button(page, 'Turn on').tap();
+    await expect(said(page)).toHaveText('One moment…');
+    await call(page, '__open');
+    await expect(page.locator('.code')).toBeVisible();
+    const { sum } = n.server.rows()[0]!;
+    expect(await page.evaluate(() => window.__game.backup.link!.sum)).toBe(sum);
+    await page.reload();
+    await button(page, 'Continue').tap();
+    await frames(page, 5);
+    await pause(page);
+    await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(sum);
+    await expect(page.locator('.note')).toHaveCount(0);
+  });
 
   /** A phone with an older game that its browser has not handed over yet, at the last question before a later copy is loaded. */
   async function before(page: Page, n: Net): Promise<{ old: number; later: number }> {

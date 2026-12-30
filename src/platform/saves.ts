@@ -342,12 +342,18 @@ export class Saves {
 
   /**
    * Whether the game as it is now is there to stay, so that no start can come back with an older one. Everything that is written by `save` goes by itself and as quickly as ever. This then
-   * writes the same save once more, strictly and in its own place, so it takes nothing from another tab either. For a state that has been saved or opened just now. May take long, like `replace`.
+   * writes the same save once more, strictly and in its own place, so it takes nothing from another tab either. For a state that has been saved or opened just now, or that whoever called `load` saves as
+   * soon as that is done. May take long, like `replace`.
    */
   async firmly(state: GameState): Promise<boolean> {
-    const { latest } = this;
     const { seed, tick } = state;
-    if (!this.ready || !latest || this.trouble === 'newer') return this.empty;
+    if (!this.ready) {
+      // Somebody new may be in play before a slow browser has said that there is no game yet. Nothing was saved until then.
+      await this.opening;
+      if (!this.wrote) return this.empty;
+    }
+    const { latest } = this;
+    if (!latest || this.trouble === 'newer') return this.empty;
     if (this.wrote && seal(state, 0, '', this.build).text !== latest.text) return false;
     await this.slowly;
     // A page that the browser has put to sleep wakes up with its patience at an end, although the answer is there.

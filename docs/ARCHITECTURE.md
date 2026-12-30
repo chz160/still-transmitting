@@ -620,6 +620,7 @@ the save that is there already once more, strictly, into its own place. So it ta
 - If that takes longer than three seconds, or does not work, the copy goes out all the same. Its checksum is then only in the memory of the page (`Backup.loose`), whose game is the later one. It is written down
   once the game has arrived (`Backup.follow`). If the page ends before that, the next one asks once. A phone whose database never works is therefore asked once after each start.
 - A page that was asleep does not take the time for its own: it waits another moment (`soon`), and `firmly` tries twice.
+- Somebody new can play, and turn the backup on, before a slow browser has said that there is no game yet. `firmly` waits for that, and for the first save after it.
 - `Link.tick` says when in its game the copy was made. An earlier state of the same game is never sent without asking, and the pause page says that the backup is further on (`Backup.stalled`). When the player goes on
   with such a game, `Backup.goOn` drops all checksums, or it would count as the later one after some play. `Link.from` keeps the other place from bringing them back. This also goes for a game that was put aside and is loaded again.
 - `Link.loaded` stands for a copy that was loaded while its game could not be written strictly. The words of the question, and of the note about an older game that has come back, go by it.
