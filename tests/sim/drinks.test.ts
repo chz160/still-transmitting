@@ -8,6 +8,7 @@ import { count, drinksIn, mostDrinks } from '../../src/sim/pack.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { openSave, seal } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
@@ -341,6 +342,23 @@ describe('without the waterskin any more', () => {
     run(sim, 0.1);
     run(sim, 0.2, { action: true });
     expect([bag(sim), sim.state.packs]).toEqual([pack, []]);
+  });
+});
+
+describe('the bag of somebody who died', () => {
+  it.each([[[], 3], [[SKIN], 8]] as [Stack[], number][])('gives the next survivor as many drinks as they have room for, and keeps the rest, with %j in it', (skin, most) => {
+    const sim = field({ item: 'cleanWater', n: 5 }, { item: 'herbTea', n: 3 }, ...skin);
+    const p = sim.state.player;
+    Object.assign(p, { captured: true, defeated: true, cause: 'thirst' });
+    applyNow(sim, [{ type: 'next' }]);
+    // Nobody comes ashore with a drink.
+    expect([sim.state.player.nth, carried(sim), everywhere(sim)]).toEqual([2, 0, 8]);
+    const lost = sim.state.packs[0]!;
+    standAt(sim, lost.x, lost.y);
+    run(sim, 0.1);
+    run(sim, 0.2, { action: true });
+    expect([carried(sim), everywhere(sim)]).toEqual([most, 8]);
+    expect(drinksIn(sim.state.packs[0]?.pack ?? [])).toBe(8 - most);
   });
 });
 

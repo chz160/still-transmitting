@@ -70,13 +70,21 @@ export function keepsOut(owner: { pack: Stack[] }, item: ItemId, wear?: number):
 /** Whether there is room for at least one more. */
 export const fits = (owner: { pack: Stack[] }, item: ItemId, wear?: number): boolean => keepsOut(owner, item, wear) === null;
 
-/** Puts in whatever fits of many stacks, and leaves the rest in the list. First what brings room of its own, and what must not be lost. */
-export function stowAll(owner: { pack: Stack[] }, stacks: Stack[]): void {
+/** Puts in whatever fits of many stacks, and leaves the rest in the list. First what brings room of its own, and what must not be lost. `took` hears how many of each went in. */
+export function stowAll(owner: { pack: Stack[] }, stacks: Stack[], took: (s: Stack, n: number) => void = () => {}): void {
   const worth = ({ item }: Stack) => (item === 'satchel' ? 0 : ITEMS[item].required ? 1 : item === 'waterskin' ? 2 : 3);
   // A pack that could be carried just so stays in the order that its owner gave it.
-  if (!owner.pack.length && stacks.length <= packSize({ pack: stacks }) && drinksIn(stacks) <= mostDrinks({ pack: stacks })) return void owner.pack.push(...stacks.splice(0));
+  if (!owner.pack.length && stacks.length <= packSize({ pack: stacks }) && drinksIn(stacks) <= mostDrinks({ pack: stacks })) {
+    owner.pack.push(...stacks.splice(0));
+    for (const s of owner.pack) took(s, s.n);
+    return;
+  }
   stacks.sort((a, b) => worth(a) - worth(b));
-  for (const s of stacks) s.n = stow(owner, s.item, s.n, s.wear);
+  for (const s of stacks) {
+    const rest = stow(owner, s.item, s.n, s.wear);
+    took(s, s.n - rest);
+    s.n = rest;
+  }
   stacks.splice(0, stacks.length, ...stacks.filter((s) => s.n > 0));
 }
 

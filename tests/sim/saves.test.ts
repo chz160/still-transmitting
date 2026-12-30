@@ -1,11 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ANIMAL_KINDS, ARRIVAL, LIVES } from '../../src/data/animals.ts';
+import { FIRST_LOOK, FIRST_NAMES, LAST_NAMES } from '../../src/data/survivors.ts';
 import { TIME } from '../../src/data/light.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { cloneState, hashState, isSaved, migrate, openSave, SAVE_VERSION, seal, sumOf, type Saved } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { isFinal } from '../../src/sim/systems/capture.ts';
+import { applyNow } from '../../src/sim/systems/commands.ts';
+import { endingOf } from '../../src/sim/systems/survivors.ts';
 import { stepWeather } from '../../src/sim/systems/weather.ts';
 import { idleInput, type GameState, type Input } from '../../src/sim/types.ts';
 import { getArea } from '../../src/sim/world/world.ts';
@@ -271,6 +275,39 @@ describe('older versions', () => {
     }
   });
 
+  it('from before the survivors make the player the first of them, with what the state tells of what they did', () => {
+    for (const map of ['v10', 'v10.island', 'v11', 'v11.island']) {
+      const before = json<GameState>(`${map}.json`);
+      const old = seal(before, 1, 'a', BUILD);
+      const state = opened(old);
+      const { player: p } = state;
+      expect(p).toMatchObject({ nth: 1, look: FIRST_LOOK, ashore: { tick: 0 }, pack: before.player.pack, hp: before.player.hp });
+      expect(FIRST_NAMES).toContain(p.name.split(' ')[0]);
+      // They came ashore where a game begins on that map.
+      expect({ x: p.ashore.x, y: p.ashore.y }).toEqual(getArea(p.area).spawn);
+      expect(p.deeds).toMatchObject({ since: state.tick, read: ['logbook'], caves: expect.arrayContaining(['tidewell', 'rootcellar']), opened: expect.arrayContaining(['island rootcellar']), beaten: 0 });
+      expect(p.deeds.built).toBeGreaterThan(20);
+      expect(state.fallen).toEqual([]);
+      // Tins that rattled go on doing so. Before version 11 there were none.
+      expect(state.decoys).toEqual(before.v < 11 ? [] : before.decoys);
+      expect(state.decoys).toHaveLength(before.v < 11 ? 0 : 2);
+      // They have been to the cell, and what lies there is what they have not fetched.
+      expect(p.lost).toEqual({ pack: before.packs[0]!.id, carried: before.packs[0]!.pack });
+
+      // Whoever had died for good in it finds the page about that, and somebody else goes on.
+      const over = structuredClone(before);
+      Object.assign(over.player, { defeated: true, captured: true, held: false, hp: 0, cause: 'thirst' });
+      const sim = new Sim(opened(seal(over, 1, 'a', BUILD)));
+      const { structures } = structuredClone(sim.state);
+      expect(isFinal(sim)).toBe(true);
+      expect(endingOf(sim)).toMatchObject({ name: p.name, cause: 'thirst' });
+      applyNow(sim, [{ type: 'next' }]);
+      expect(sim.state.player).toMatchObject({ nth: 2, defeated: false, hp: 100 });
+      expect(sim.state.fallen).toMatchObject([{ name: p.name, cause: 'thirst', bags: [{ carried: before.player.pack }, { pack: before.packs[0]!.id, carried: before.packs[0]!.pack }] }]);
+      expect(sim.state.structures).toEqual(structures);
+    }
+  });
+
   it('are not guessed at if there is no way from them', () => {
     expect(() => migrate({ ...newGame({ seed: 1 }).state, v: 0 })).toThrow();
     expect(openSave(seal({ ...newGame({ seed: 1 }).state, v: 0 }, 1, 'a', BUILD), BUILD)).toEqual({ problem: 'damaged' });
@@ -349,7 +386,10 @@ describe('a stored copy', () => {
 
   it('has no time of day, no address and no name of anyone in it', () => {
     expect(Object.keys(saved).sort()).toEqual(['build', 'by', 'land', 'n', 'sum', 'text', 'v']);
-    expect(state.player.name).toBe('Survivor');
+    // The only names in it are those of the survivors, who are made up here.
+    const [first, last] = state.player.name.split(' ');
+    expect(FIRST_NAMES).toContain(first);
+    expect(LAST_NAMES).toContain(last);
   });
 });
 

@@ -2,6 +2,7 @@ import { BOT, HOARD } from '../../data/bot.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import type { Layer } from '../mind.ts';
 import { middle } from '../places.ts';
+import { staysThere } from '../../sim/systems/capture.ts';
 import { goNear, makeRoom, spare, wants } from '../work.ts';
 
 /** Keeps room in the bag, and picks up what lies around. */
@@ -32,6 +33,17 @@ export const loot: Layer = {
     const t = v.target;
     if (t?.verb === 'pickup' && !t.obstacle && !t.noted && !t.drop.shed && wants(m, t.drop.item)) return m.press(t, `picks up ${t.drop.item}`);
     const p = v.me;
+    // The bag of one who died here. What does not go in stays there, and is not worth coming back for.
+    if (t?.verb === 'recover' && !t.obstacle && !memory.avoided(`pack ${t.lost.id}`)) {
+      if (m.held) memory.avoid(`pack ${t.lost.id}`);
+      return m.press(t, 'takes the bag that lies there');
+    }
+    const bag = v.packs.find((k) => !memory.avoided(`pack ${k.id}`) && !staysThere(p, k) && Math.hypot(k.x - p.x, k.y - p.y) < BOT.bagFrom);
+    if (bag) {
+      const move = m.legs.toward(`pack ${bag.id}`, bag, 1);
+      if (move) return { why: 'goes for the bag that lies there', move };
+      memory.avoid(`pack ${bag.id}`);
+    }
     const near = v.drops
       .filter((d) => !d.shed && !d.wanted && wants(m, d.item) && !memory.avoided(`drop ${d.id}`) && Math.hypot(d.x - p.x, d.y - p.y) < 7)
       .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];

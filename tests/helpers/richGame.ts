@@ -106,6 +106,18 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   s.attention = { value: 81.5, stage: 'raid', turned: turnOf(sim), loud: { area, x: X - 3, y: Y + 6 }, raid: { since: s.tick - 1500, at: s.tick - 30, from: 0.5, group: breaker.group, over: false, left: ['breaker', 'watcher'] }, came: true };
   s.traces = (['print', 'flag', 'lid'] as const).map((kind, i) => ({ kind, area, x: X - 2.5 + i, y: Y + 3.5, facing: i, until: s.tick + 9000 }));
 
+  // The second survivor of this game. The first had been to the cells as well, and what they had with them has been fetched since.
+  Object.assign(p, {
+    name: 'Maren Quist', look: { skin: 'olive', hair: 'grey', cut: 'braid', build: 'tall', clothes: 'wine', orange: 'bib', own: 'ropeCoil' }, nth: 2, ashore: { tick: 1200, x: X, y: Y },
+    lost: { pack: s.packs[0]!.id, carried: structuredClone(s.packs[0]!.pack) },
+    deeds: { since: 1200, beaten: 2, hunted: 1, built: 9, nights: 1, regions: ['coast', 'pinewood'], caves: ['tidewell'], read: ['logbook'], opened: ['island rootcellar'], taken: 2000 },
+  });
+  s.fallen = [{
+    nth: 1, name: 'Tomas Farrow', look: { skin: 'tan', hair: 'dark', cut: 'short', build: 'middle', clothes: 'navy', orange: 'vest', own: 'none' }, ashore: { tick: 0, x: X + 1, y: Y + 1 }, until: 1200, cause: 'thirst',
+    area, x: X + 2.5, y: Y + 1.5, bags: [{ pack: s.packs[1]!.id, carried: [{ item: 'rope', n: 3 }, { item: 'torch', n: 1, wear: 12.5 }] }], home: { area, x: X, y: Y, r: 6.5 },
+    deeds: { since: 600, beaten: 1, hunted: 0, built: 3, nights: 0, regions: ['coast'], caves: ['rootcellar'], read: ['seedJars'], opened: ['rootcellar 0-6'], taken: 900 },
+  }];
+
   // The fallen tree next to the camp has been found by walking about.
   if (area === 'island') s.known.found.push('tower');
 

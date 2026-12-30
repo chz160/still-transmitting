@@ -3,9 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { ANIMAL_KINDS, LIVES, type AnimalKind } from '../../src/data/animals.ts';
 import { REGION_IDS, REGIONS } from '../../src/data/regions.ts';
 import { STRUCTURE_IDS } from '../../src/data/structures.ts';
+import { REMEMBERED } from '../../src/data/survivors.ts';
 import type { Target } from '../../src/sim/systems/context.ts';
 import type { Animal, Kept } from '../../src/sim/types.ts';
 import { LEVELS } from '../../src/render/quality.ts';
+import { heaviestLook } from '../helpers/looks.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
@@ -21,6 +23,9 @@ const livesIn = (region: number) => ANIMAL_KINDS.flatMap((k) => (LIVES[k].region
 const HERDS = REGION_IDS.map((_, i) => livesIn(i));
 /** Of the region with the most animals. They also stand where a region has none of its own, because one that runs away does not look at borders. */
 const BUSIEST = HERDS.reduce((a, b) => (b.length > a.length ? b : a));
+
+/** Whoever costs the most of all who can come ashore. */
+const HEAVIEST = heaviestLook();
 
 async function start(page: Page): Promise<void> {
   await countGl(page, false);
@@ -39,7 +44,7 @@ async function start(page: Page): Promise<void> {
  * The island is looked over one region at a time, with wider steps.
  */
 async function worstScene(page: Page, step = 2, region = -1) {
-  return page.evaluate(({ step, region, kinds, herd }) => {
+  return page.evaluate(({ step, region, kinds, herd, look: who, bags }) => {
     const { sim, engine } = window.__game;
     const gl = window.__gl;
     const p = sim.state.player;
@@ -129,9 +134,12 @@ async function worstScene(page: Page, step = 2, region = -1) {
     // Everything that they leave behind.
     sim.state.traces = (['print', 'flag', 'lid'] as const).flatMap((kind, k) => Array.from({ length: kind === 'print' ? 20 : 3 }, (_, i) => ({ kind, area: area.id, x: p.x + Math.cos(i + k) * (1 + i * 0.2), y: p.y + Math.sin(i + k) * (1 + i * 0.2), facing: 0, until: 1e9 })));
     sim.state.arrows = [0, 1].map((i) => ({ id: 1100 + i, area: area.id, x: p.x + 1, y: p.y + i, prevX: p.x + 0.5, prevY: p.y + i, vx: 18, vy: 0, left: 5, damage: 1 }));
-    // Everything on that can be worn, and a whole stack of decoys that rattle.
+    // Somebody of the heaviest build, with everything on that can be worn, and a whole stack of decoys that rattle.
+    (engine as unknown as { become(look: object): void }).become(who);
     p.pack = (['machete', 'hideCoat', 'paddedVest', 'satchel', 'waterskin', 'lantern', 'filterMask'] as const).map((item) => ({ item, n: 1 }));
     sim.state.decoys = [0, 1, 2, 3, 4].map((i) => ({ id: 1200 + i, area: area.id, x: p.x + Math.cos(i * 1.3) * 2, y: p.y + Math.sin(i * 1.3) * 2, from: { x: p.x, y: p.y }, air: 0, left: 10.6, blows: 3, told: false }));
+    // The bags of all who are remembered, as if every one of them had died at this camp.
+    sim.state.packs = Array.from({ length: bags }, (_, i) => ({ id: 1300 + i, area: area.id, x: p.x + Math.cos(i * 0.55) * (1.5 + (i % 3) * 0.8), y: p.y + Math.sin(i * 0.55) * (1.5 + (i % 3) * 0.8), pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }));
     // Felled in the picture but still standing in the state, so that this frame has the trees twice.
     const near = area.nodes.filter((n) => isTree(n.kind)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3);
     engine.onEvents(near.map((n) => ({ type: 'nodeGone' as const, node: n.tile, kind: n.kind, x: n.x, y: n.y, dx: 1, dy: 0 })));
@@ -157,7 +165,7 @@ async function worstScene(page: Page, step = 2, region = -1) {
     const raid = sim.state.kept.filter((k) => engine.shows(k.id)).length;
     const animals = sim.state.animals.filter((k) => engine.shows(k.id)).length;
     return { views, best, raid, animals, herd: herd.length, ...tree!, ring: tree!.triangles - foe!.triangles, pieces: [...batches.values()].reduce((n, b) => n + b.n, 0), worn: worn.geometry.index.count / 3, drops: mesh.geometry.instanceCount };
-  }, { step, region, kinds: STRUCTURE_IDS, herd: HERDS[region]?.length ? HERDS[region] : BUSIEST });
+  }, { step, region, kinds: STRUCTURE_IDS, herd: HERDS[region]?.length ? HERDS[region] : BUSIEST, look: HEAVIEST, bags: REMEMBERED });
 }
 
 /** Canvas memory from what the browser says it gave us, plus everything counted at the WebGL calls. */

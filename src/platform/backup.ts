@@ -164,8 +164,8 @@ export class Backup {
         const saved = JSON.parse((await unpack(r.bytes))!) as Saved;
         const o = openSave(saved, this.build);
         if ('problem' in o) return { failed: o.problem };
-        // A game that has ended is nothing to go on with.
-        return o.state.player.defeated || !isPlain(o.state) ? { failed: 'damaged' } : { state: o.state, sum: saved.sum };
+        // Also one in which somebody has just died: the next survivor goes on from there.
+        return !isPlain(o.state) ? { failed: 'damaged' } : { state: o.state, sum: saved.sum };
       } catch {
         return { failed: 'damaged' };
       }

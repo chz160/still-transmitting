@@ -1,4 +1,4 @@
-import { addNode, createArea, G, SEA, shutCracks, type Area } from './area.ts';
+import { addNode, createArea, G, regionAt, SEA, shutCracks, type Area } from './area.ts';
 import { fbm, hash2 } from './noise.ts';
 
 /** Not nearer to the west: the level ground at 21, 33 is the only patch of its size, and tests need it. */
@@ -72,5 +72,10 @@ export function buildTestIsland(): Area {
     }
   }
   shutCracks(a);
+  // Its beach is all one region, so whoever comes next lands as far as possible from where the first one did.
+  const clear = (i: number) => [0, 1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n].every((d) => a.ground[i + d] === G.sand && a.nodeAt[i + d]! < 0);
+  const beach = [...a.ground.keys()].filter(clear).map((i) => ({ region: regionAt(a, i % n, 0), x: (i % n) + 0.5, y: Math.floor(i / n) + 0.5 }));
+  const from = (o: { x: number; y: number }) => Math.hypot(o.x - spawn.x, o.y - spawn.y);
+  a.landings = [{ region: regionAt(a, spawn.x, spawn.y), ...spawn }, ...beach.sort((p, q) => from(q) - from(p)).slice(0, 1)];
   return a;
 }

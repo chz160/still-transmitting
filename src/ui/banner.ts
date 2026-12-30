@@ -2,7 +2,7 @@ import { PLACES } from '../data/places.ts';
 import { REGIONS } from '../data/regions.ts';
 import type { Sim } from '../sim/sim.ts';
 import { toPlace } from '../sim/world/island.ts';
-import type { SimEvent } from '../sim/types.ts';
+import type { Player, SimEvent } from '../sim/types.ts';
 import { make } from './hud.ts';
 
 /** Seconds that a name stays up, and those of them in which it comes and goes. */
@@ -34,6 +34,12 @@ export class Banner {
         this.next.push({ note: 'Found', name: PLACES[e.place].name, here });
       }
     }
+  }
+
+  /** Who the player is, before the name of the place that they have come to. The first of a game has read on the title page why they are here. */
+  introduce({ name, nth }: Player): void {
+    this.clear();
+    this.next = [{ note: nth > 1 ? 'Her beacon called' : 'You are', name, here: () => true }];
   }
 
   /**

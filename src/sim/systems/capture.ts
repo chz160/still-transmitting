@@ -1,30 +1,32 @@
 import { CAPTURE } from '../../data/caves.ts';
+import { ITEMS } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
 import { DT, TICK_RATE } from '../../data/tuning.ts';
 import { has, keepsOut, stowAll } from '../pack.ts';
 import type { Sim } from '../sim.ts';
-import type { LostPack, Obstacle, Player } from '../types.ts';
+import type { Input, LostPack, Obstacle, Player, Stack } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { passNight } from './animals.ts';
 import { passTime, turnStage } from './attention.ts';
+import { runCommands } from './commands.ts';
 import { manCave, postGuards } from './caves.ts';
 import { runDown } from './decoy.ts';
 import { sendOff } from './keptArrive.ts';
 import { NEED_IDS, needLevel, staminaCap } from './needs.ts';
 import { loseSight } from './raid.ts';
 import { stepStructures } from './structures.ts';
-import { putDown } from './ways.ts';
+import { notTheirs, putDown } from './ways.ts';
 import { stepWeather } from './weather.ts';
 
-/** The first defeat of a survivor is not the end: they are carried off, and wake in a cell. The second one is (GAME_DESIGN section 7). */
+/** The first defeat of a survivor is not the end: they are carried off, and wake in a cell. The second one is, and leads to the next survivor (GAME_DESIGN section 7). */
 
 /** Whether it is over for this survivor. Until then a defeat is only a fall. */
 export const isFinal = ({ state: { player: p } }: Sim): boolean => p.defeated && p.captured;
 
-/** Runs instead of everything else while the player lies there. The world stands still for the fall, and then half a day is gone. */
-export function stepFallen(sim: Sim): void {
+/** Runs instead of everything else while the player lies there. The world stands still for the fall, and then half a day is gone. After the last fall it stands still until somebody else is to come. */
+export function stepFallen(sim: Sim, input: Input): void {
   const p = sim.state.player;
-  if (p.captured) return;
+  if (p.captured) return runCommands(sim, input);
   p.sinceHurt += DT;
   if (p.sinceHurt >= CAPTURE.fall) takeAway(sim);
 }
@@ -53,7 +55,7 @@ function takeAway(sim: Sim): void {
   runDown(sim);
   passNight(sim);
 
-  if (p.pack.length) throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick });
+  p.lost = p.pack.length ? { carried: p.pack.map((o) => ({ ...o })), pack: throwDown(sim, { id: sim.id(), area: cell.id, ...heap!, pack: p.pack, weapon: p.weapon, quick: p.quick }).id } : null;
   for (const tile of doors) delete s.nodes[cell.id]?.[tile];
   sim.paths.changed(cell.id);
   Object.assign(p, { hp: CAPTURE.health, rest: 9, dodgeCd: 0, grace: 0, soaked: 0, pack: [], weapon: null, quick: null, wants: null, defeated: false, cause: null, captured: true, held: true, waking: cause });
@@ -73,14 +75,16 @@ function takeAway(sim: Sim): void {
   }
   manCave(sim);
   sim.regrow();
+  p.deeds.taken = s.tick;
   sim.emit({ type: 'captured', cause });
 }
 
-/** Onto the heap of one who was there before them, if they never came back for it. */
-function throwDown(sim: Sim, lost: LostPack): void {
+/** Onto the heap of one who was there before them, if they never came back for it. Returns the one that it is in now. */
+export function throwDown(sim: Sim, lost: LostPack): LostPack {
   const old = sim.state.packs.find((k) => k.area === lost.area && Math.hypot(k.x - lost.x, k.y - lost.y) < CAPTURE.heap);
   if (!old) sim.state.packs.push(lost);
   else Object.assign(old, { pack: [...lost.pack, ...old.pack], weapon: lost.weapon, quick: lost.quick });
+  return old ?? lost;
 }
 
 /** Why none of it would fit into the bag, or null if some would. */
@@ -89,13 +93,33 @@ export function staysThere(p: Pick<Player, 'pack'>, lost: LostPack): Obstacle | 
   return all.includes(null) ? null : all.includes('bagFull') ? 'bagFull' : all[0] ?? null;
 }
 
+/** One of these is the same as the other, however many of them there are. */
+export const alike = (a: Stack, b: Stack): boolean => a.item === b.item && a.wear === b.wear;
+
+/** Strikes out what they have fetched of their own. In a heap that they share with others the first of a kind is theirs. */
+function fetched(sim: Sim, from: LostPack, what: Stack, n: number): void {
+  const p = sim.state.player;
+  if (p.lost?.pack !== from.id) return;
+  for (const o of p.lost.carried) {
+    if (!alike(o, what)) continue;
+    const some = Math.min(o.n, n);
+    o.n -= some;
+    n -= some;
+  }
+  p.lost.carried = p.lost.carried.filter((o) => o.n > 0);
+  if (!p.lost.carried.length) p.lost = null;
+}
+
 /** Takes back as much as fits, all at once, and what was in the hand is in the hand again. */
 export function takeBack(sim: Sim, lost: LostPack): void {
   const p = sim.state.player;
-  stowAll(p, lost.pack);
+  // Now, because nothing of theirs is lost any more once they have it.
+  const whose = notTheirs(sim, lost);
+  stowAll(p, lost.pack, (o, n) => fetched(sim, lost, o, n));
   if (!p.weapon && lost.weapon && has(p.pack, lost.weapon)) p.weapon = lost.weapon;
-  if (!p.quick && lost.quick && has(p.pack, lost.quick)) p.quick = lost.quick;
+  // What would leave the hand for good is only there again for the one who chose it. Anybody else would reach for food, and throw away a tin that they do not know of.
+  if (!p.quick && lost.quick && has(p.pack, lost.quick) && (ITEMS[lost.quick].kind !== 'gadget' || !('of' in whose))) p.quick = lost.quick;
   if (!lost.pack.length) sim.state.packs.splice(sim.state.packs.indexOf(lost), 1);
   const why = staysThere(p, lost);
-  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left: lost.pack.length, ...(why && { why }) });
+  sim.emit({ type: 'packBack', x: lost.x, y: lost.y, left: lost.pack.length, ...(why && { why }), ...whose });
 }

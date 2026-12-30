@@ -11,7 +11,7 @@ declare const window: Window & TestWindow & { __game: { react(events: Partial<Si
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
-const said = (page: Page) => page.getByRole('status');
+const said = (page: Page) => page.locator('.page').getByRole('status');
 const state = (page: Page) => page.evaluate(() => JSON.stringify(window.__game.sim.state));
 const tick = (page: Page) => page.evaluate(() => window.__game.sim.state.tick);
 const frames = (page: Page, n: number) => page.evaluate((n) => window.__frames(n), n);
@@ -354,7 +354,7 @@ test('whoever leaves the page while the backup is turned on finds it still at it
   expect(n.asked).toBe(1);
 });
 
-test('after a defeat the pause page says that the new game has no backup, until it has one', async ({ page }) => {
+test('the next survivor goes on in the same backup, and after starting over the pause page says that the new game has none, until it has one', async ({ page }) => {
   const n = net();
   await start(page, n);
   const note = page.locator('.note');
@@ -372,9 +372,16 @@ test('after a defeat the pause page says that the new game has no backup, until 
   });
   await expect.poll(async () => {
     await frames(page, 30);
-    return button(page, 'Try again').isVisible();
+    return button(page, 'Next survivor').isVisible();
   }).toBe(true);
-  await button(page, 'Try again').tap();
+  await button(page, 'Next survivor').tap();
+  await frames(page, 5);
+  await expect.poll(() => n.server.rows()[0]!.sum).not.toBe(old);
+  const last = n.server.rows()[0]!.sum;
+  await pause(page);
+  await expect(note).toHaveCount(0);
+  await button(page, 'New game').tap();
+  await button(page, 'Start over').tap();
   await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
   await frames(page, 5);
   await pause(page);
@@ -387,7 +394,7 @@ test('after a defeat the pause page says that the new game has no backup, until 
   await expect(button(page, 'Continue')).toBeVisible();
   await frames(page, 3);
   await expect(note).toHaveText(/^Your backup is of another game/);
-  expect(n.server.rows().map((r) => r.sum)).toEqual([old]);
+  expect(n.server.rows().map((r) => r.sum)).toEqual([last]);
 
   await button(page, 'Backup').tap();
   await button(page, 'Back up now').tap();

@@ -15,6 +15,6 @@ export const capturedPage = (cause: Cause) => `
   <section class="page solid captured">
     <h2>Taken alive</h2>
     <p>${FALLS[cause]} Half a day later you wake in a cell in a cave. Your pack cannot be far.</p>
-    <p class="dim">The guards are blind but hear steps. Push the stick only a little to walk quietly. Fall again, and it is over.</p>
+    <p class="dim">The guards are blind but hear steps. Push the stick only a little to walk quietly. Fall again, and you will not wake.</p>
     <button class="go" data-act="up">Get up</button>
   </section>`;
