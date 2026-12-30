@@ -105,11 +105,16 @@ export interface Rest {
   at: Region | CaveId;
   remains: boolean;
   bag: boolean;
+  /** What else lies at the remains and never was theirs, if their own bag does not: a bag of the player, or of somebody else. */
+  other?: 'player' | 'stranger';
   /** On the map of the open land: at the way in for what lies in a cave. */
   area: AreaId;
   x: number;
   y: number;
 }
+
+/** What lies so near to each other is one place on the map, in metres. A cave is one place, however large it is. */
+const BESIDE = 3;
 
 /** Where to look for somebody and for what was theirs, the remains first. What nobody has taken is there for as long as its heap is. */
 export function restsOf(sim: Sim, f: Fallen): Rest[] {
@@ -117,7 +122,7 @@ export function restsOf(sim: Sim, f: Fallen): Rest[] {
   const add = (area: AreaId, x: number, y: number, what: Partial<Rest>) => {
     const cave = Boolean(getArea(area).cave);
     const at = cave ? (area as CaveId) : regionAt(getArea(area), x, y);
-    const same = all.find((o) => (cave ? o.at === at : o.area === area && Math.hypot(o.x - x, o.y - y) < 3));
+    const same = all.find((o) => (cave ? o.at === at : o.area === area && Math.hypot(o.x - x, o.y - y) < BESIDE));
     if (same) Object.assign(same, what);
     else all.push({ at, remains: false, bag: false, ...(cave ? { area: mouthOf(area).area, x: mouthOf(area).x, y: mouthOf(area).y } : { area, x, y }), ...what });
   };
@@ -125,6 +130,12 @@ export function restsOf(sim: Sim, f: Fallen): Rest[] {
   for (const { pack } of f.bags) {
     const heap = sim.state.packs.find((k) => k.id === pack);
     if (heap) add(heap.area, heap.x, heap.y, { bag: true });
+  }
+  const [remains] = all;
+  if (!remains!.bag) {
+    const beside = sim.state.packs.filter((k) => k.area === f.area && (getArea(f.area).cave || Math.hypot(k.x - f.x, k.y - f.y) < BESIDE));
+    const own = beside.some((k) => k.id === sim.state.player.lost?.pack);
+    if (beside.length) remains!.other = own ? 'player' : 'stranger';
   }
   return all;
 }

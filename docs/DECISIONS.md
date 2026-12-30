@@ -697,6 +697,7 @@ Small choices made without asking. Newest last.
 - **Whoever is forgotten takes their ruin along.** That is only seen when most of the twelve after them have built nothing. To remember them for as long as it stands would keep records without an end in mind, and a ruin without a journal would be one that can never go. It happens at a landing, like everything else.
 - **"Whoever finds this: I was here."** is only for somebody who died with next to nothing to tell. Otherwise the page would hold a single line.
 - **What lies in a cave is marked at its mouth,** because the map does not show caves from within.
+- **The map says whose bag it is that lies at the remains (#160)** if theirs does not: "The bag here is somebody else’s", or "yours". "There is no bag here" is only said if none lies there. Under the ground "here" is the whole cave, because that is one mark.
 - **All of the dead is one mesh.** Ruins, shrouds, bags, journals, markers and the plants between them are in the mesh in which the damaged pieces were already. Five ruins cost as many draw calls as one broken wall and its shadow. The heap of bags of #29 gave up its own two calls for that.
 - **Remains are a shroud with stones on its edges and an orange band.** Somebody has covered them. Nobody says who.
 - **Games of version 12** get their ruins when they are opened. Which pieces were whose is not in them, so whatever stood before the last bag of somebody was thrown down is theirs, unless the living one has built or slept in that camp and has no other: nobody shall come back to a ruin in place of the camp in which they saved.
@@ -756,6 +757,7 @@ Small choices made without asking. Newest last.
 - **The ruin in the scene is made by the game, on a copy.** The game makes it only when the next one comes ashore, after the card, and that stays so: a game that is closed on the card is still that of the dead. For the picture the state is copied, "Next survivor" is pressed on the copy, and the scene shows what is there then.
   The dice of a ruin depend on the seed and the number of the survivor alone, so it is the same ruin whenever the button is really pressed. A test compares the whole state of the copy with the real one, for camps of every size, without one, and under the ground.
 - **Of that copy only the camp and what lies there is shown.** It also knows where the next one lands and who has moved into the ruin. Neither is in the picture.
+- **What lies loose is in the picture too (#160).** Key gear comes out from under its box while that gives way, and whatever goes back to its cave because nobody could get at it any more is gone at the end. The scene would otherwise show an empty place where the next one finds the lantern.
 - **Trees that would hide the camp are left out of the second shot,** as if somebody had cut a window into the wood. In play they open around the player, but a hole as large as a camp would cut its own walls open as well. In about three of ten places in the pinewood nothing or little of a grave was to be seen before.
   Ground and landmarks cannot be left out, so the camera takes a quarter or a half turn where they hide the most of it. That is rare: about one place in thirty. Its own walls may hide something, as they do in play.
 - **The bag, the cloth and the journal lie there from the beginning of the days on,** or as soon as whatever stands on their place has gone. They are where the game will have put them, which for somebody who died in a place that cannot be reached is not where they fell.
@@ -806,6 +808,7 @@ Small choices made without asking. Newest last.
 - **Thieves still go for boxes only.** What lies on the ground is mostly there because somebody had no room for it, and to lose it before they are back would be hard. That is as it has always been for loose things, and a pack holds less than a box.
 - **How much was taken and why the rest stays is said for four seconds,** and not for 1.9 like other messages: it is three things in one.
 - **A pack that comes onto an opened one makes it whole again,** because the upper one is what one sees.
+- **An empty hand takes any weapon of the kind that the pack was carried with (#160),** also one that was in the bag already, and whatever has been taken. What is in the hand by choice stays there. The quick button is still only filled with what came out of the pack.
 
 ## The scene before the first raid (#137)
 

@@ -47,7 +47,7 @@ import { animalGeometry } from './models/animals.ts';
 import { outfitOf } from './models/people.ts';
 import { ModelQueue } from './models/queue.ts';
 import { splinters } from './models/structures.ts';
-import { dropGeometry, toolGeometry } from './models/tools.ts';
+import { dropGeometry, dropTurn, toolGeometry } from './models/tools.ts';
 import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
@@ -1191,7 +1191,7 @@ export class Engine {
       if (!m) {
         m = new Mesh(dropGeometry(d.item), this.mat);
         m.castShadow = true;
-        m.rotation.y = d.id * 1.3;
+        m.rotation.y = dropTurn(d.id);
         this.drops.set(d.id, m);
         this.actors.add(m);
       }

@@ -404,7 +404,7 @@ stays the same. Who has more than that, because the waterskin is gone or from an
 **A pack that does not go into the bag all at once** (#141). This is the same for a pack of one's own, for that of a survivor before, and for what lies at a ruin.
 
 - One press takes everything that there is room for. First a satchel, if there is none in the bag, then key gear, what was in the hand, other weapons and arrows, tools, worn gear and the waterskin, bandages, food and drink, and materials last (`WORTH` in `src/data/items.ts`). What was in the hand is in the
-  hand again. The words say how much was taken, how much is still there, and why.
+  hand again; an empty hand also takes one of the same kind that was in the bag already. The words say how much was taken, how much is still there, and why.
 - The rest looks like one: the pack lies there slack and open, with the bedroll undone. The button says "Take what is left", or "Open what is left" if none of it fits, and beside it stands how many things there are.
 - If nothing fits, a press of its own opens a page with the bag on one side and the pack on the other, as at a box. One tap puts a thing down or takes one. The pack takes 14 things; if more lie there already, somebody with a full bag can still put down one for each that they take. Nothing makes a noise there and no time passes. A pack out of which the last thing is taken is gone.
 - A box that is taken down gives a satchel, key gear and a waterskin first, so nothing is left lying that there is room for with them.

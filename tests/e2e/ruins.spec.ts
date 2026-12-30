@@ -116,6 +116,24 @@ test('the camp stays as it is until somebody else comes ashore, and then it is a
   await expect(page.locator('.menu')).toContainText(name);
   // They may never have left one.
   await expect(page.locator('.menu')).toContainText('The remains lie here. There is no bag here.');
+  // Unless somebody else has left theirs, or the player.
+  for (const [mine, says] of [[false, 'The bag here is somebody else’s.'], [true, 'The bag here is yours.']] as const) {
+    await page.evaluate((mine) => {
+      const { fallen: [f], packs, player } = window.__game.sim.state;
+      const carried = [{ item: 'wood' as const, n: 2 }];
+      packs.splice(0, packs.length, { id: 9001, area: f!.area, x: f!.x + 1, y: f!.y, pack: carried, weapon: null, quick: null });
+      player.lost = mine ? { pack: 9001, carried } : null;
+    }, mine);
+    // Once to let go of the mark, and once to choose it again.
+    await pin.tap();
+    await expect(pin).toHaveAttribute('aria-pressed', 'false');
+    await pin.tap();
+    await expect(page.locator('.menu')).toContainText(`The remains lie here. ${says}`);
+  }
+  await page.evaluate(() => {
+    window.__game.sim.state.packs = [];
+    window.__game.sim.state.player.lost = null;
+  });
   expect(await tick(page)).toBe(now);
   // And the map still knows it after the game was closed.
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));

@@ -5,7 +5,7 @@ import type { Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { AreaId, Structure } from '../sim/types.ts';
 import { getArea, mouthOf } from '../sim/world/world.ts';
-import { atHandFrom, opens, reachOf } from './reach.ts';
+import { atHandFrom, opens, overSpores, reachOf } from './reach.ts';
 
 /**
  * Whether the game can still be finished, as far as the things go that it takes for that (GAME_DESIGN section 7, rule 8). This is the one check of it, for every test and every game of
@@ -151,7 +151,8 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
     }
     if (free) reach.set(land, outside);
     last = reach.get('choir') ?? null;
-    const now = left.filter((o) => reach.has(o.area) && canTake(o, reach.get(o.area)!));
+    // Somebody inside can put the mask down on a heap outside the spores, and takes it back the same way.
+    const now = left.filter((o) => reach.has(o.area) && (canTake(o, reach.get(o.area)!) || (!o.piece && overSpores(sim, getArea(o.area), reach.get(o.area)!, o))));
     for (const o of now) keys.add(o.item);
     if (now.length) more = true;
     left = left.filter((o) => !now.includes(o));
