@@ -37,6 +37,9 @@ export const GROUND_STEPS: Record<keyof typeof G, Part> = {
   roots: 'step/roots', chill: 'step/water', pores: 'step/growth',
 };
 
+/** All that a step can sound like. Only the player's own are made of these; those of others are `tread` and `charge`. */
+export const FEET: ReadonlySet<Part> = new Set(Object.values(GROUND_STEPS));
+
 /** What a blow with each thing sounds like. Whatever is missing here is no tool. */
 export const TOOL_PARTS: Partial<Record<ItemId, Part>> = {
   club: 'with/club', torch: 'with/club', stoneAxe: 'with/stone', stonePick: 'with/stone', spear: 'with/point', bow: 'with/arrow', machete: 'with/steel', steelPick: 'with/steel',
@@ -89,8 +92,17 @@ export const QUIET = { bag: 0.5, fade: 0.5, /** Then the phone may rest. */ rest
 /** The end of the chain. `room` is how far over full scale it may come in before it is flattened: nothing ever leaves above `ceiling`. */
 export const LIMIT = { threshold: -9, knee: 6, ratio: 14, attack: 0.002, release: 0.16, room: 4, ceiling: 0.95 };
 
-/** Rock around gives back what is heard, later and duller. How much, seconds, how much again, and in Hz. */
-export const ECHO = { send: 0.35, time: 0.19, again: 0.42, dull: 2200 };
+/**
+ * Rock around gives back what is heard, later and duller. How much, seconds, how much again, and in Hz. `feet` is the share of the player's own steps that goes into it: they come every
+ * 0.3 s, so with all of it their echoes filled the pauses between them. It multiplies with `FEET_UNDER`, and what is left has to be heard over the bed of the cave.
+ */
+export const ECHO = { send: 0.35, time: 0.19, again: 0.42, dull: 2200, feet: 0.6 };
+
+/**
+ * How loud the player's own steps are under ground, against 1 outside. There is no wind there to cover them, so at the same strength they stood out more than on grass.
+ * `tests/e2e/feet.spec.ts` measures what is heard. How far the Kept hear a step has nothing to do with it: that is `PLAYER.noise`.
+ */
+export const FEET_UNDER: Partial<Record<Part, number>> = { 'step/cave': 0.65, 'step/roots': 0.6, 'step/water': 0.44, 'step/wood': 0.78, 'step/growth': 0.83 };
 
 /** What is always there. Nothing in them is alive: a cricket that sang on beside one of the Kept would lie, and one that stopped would be a sign that nobody can see. */
 export type Bed = 'sea' | 'breeze' | 'dark' | 'fire' | 'mast' | 'rain' | 'fog' | 'cave' | 'drip' | 'choir';
