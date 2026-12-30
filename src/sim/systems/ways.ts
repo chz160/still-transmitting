@@ -1,4 +1,5 @@
 import { RAID } from '../../data/attention.ts';
+import { ITEMS } from '../../data/items.ts';
 import { PLACES, type Barrier, type PlaceId } from '../../data/places.ts';
 import { QUIET_AGAIN, QUIET_OUT } from '../../data/regions.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
@@ -47,13 +48,16 @@ export function leftInside(sim: Sim, id: PlaceId): LostPack | undefined {
   return packs.find((k) => k.area === id && k.id === player.lost?.pack) ?? packs.findLast((k) => k.area === id);
 }
 
+/** Something that it takes to finish has been put down in there. Without this, whoever goes out of the Choir and has left the mask behind would never get to it again. */
+const holdsGear = (sim: Sim, id: PlaceId): boolean => sim.state.drops.some((d) => d.area === id && ITEMS[d.item].required && !getArea(id as AreaId).cave?.gear.some((g) => g.item === d.item));
+
 /** What keeps the player out of a cave now. Growth and rubble are gone for good once they are cleared, spores never. */
 export function shutBy(sim: Sim, id: PlaceId): Barrier | null {
   const { cave } = PLACES[id];
   if (!cave || cave === 'open') return null;
   const outside = getArea(mouthOf(id as AreaId).area);
   const { shut } = outside.places.find((o) => o.id === id)!;
-  return (shut === undefined ? keyTo(sim.state.player.pack, cave) === null : sim.nodeOn(outside, shut) !== null) ? cave : null;
+  return (shut === undefined ? keyTo(sim.state.player.pack, cave) === null && !holdsGear(sim, id) : sim.nodeOn(outside, shut) !== null) ? cave : null;
 }
 
 /** Through the mouth of a cave, in or out. */

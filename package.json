@@ -14,6 +14,7 @@
     "test:sim": "vitest run --project sim",
     "test:e2e": "playwright test --trace off",
     "bot": "tsx scripts/bot.ts",
+    "ordeal": "tsx scripts/ordeal.ts",
     "budgets": "node scripts/check-budgets.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:sim",
     "save:fixture": "tsx scripts/save-fixture.ts",

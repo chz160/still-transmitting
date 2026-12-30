@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wrongWith } from '../../src/bot/check.ts';
+import { gearWrong } from '../../src/bot/keygear.ts';
 import { ANIMALS } from '../../src/data/animals.ts';
 import { ATTENTION, STAGES } from '../../src/data/attention.ts';
 import { KEPT } from '../../src/data/enemies.ts';
@@ -25,6 +26,7 @@ import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { hurtPlayer } from '../../src/sim/systems/player.ts';
+import { whereabouts } from '../../src/sim/systems/required.ts';
 import { endingOf, nextLanding } from '../../src/sim/systems/survivors.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import type { AreaId, Cause, GameState, Player } from '../../src/sim/types.ts';
@@ -424,7 +426,7 @@ describe('what the dead have left', () => {
     expect(finishes(sim)).toBe(true);
   });
 
-  it('is brought to where it can be had if it was lying about out of reach already', () => {
+  it('is brought to where it can be had if it was lying out of reach already: a bag to the nearest place, and a loose thing back to its cave', () => {
     const sim = newGame({ seed: 2, area: 'island', peaceful: true });
     const s = sim.state;
     clearAll(sim);
@@ -438,9 +440,12 @@ describe('what the dead have left', () => {
     s.packs = [{ id: sim.id(), area: 'sump', x: behind.x, y: behind.y, pack: [{ item: 'machete', n: 1 }, { item: 'steelPick', n: 1 }, { item: 'lantern', n: 1 }], weapon: null, quick: null }];
     die(sim);
     next(sim);
-    expect([...fetchAll(sim)].sort()).toEqual([...KEY_GEAR].sort());
+    expect(gearWrong(sim, { landed: true })).toBeNull();
+    expect(finishes(sim)).toBe(true);
+    for (const item of ['filterMask', 'modulator'] as const) expect(whereabouts(sim, item), item).toMatchObject([{ in: 'source', area: 'sump' }]);
     // Nobody needs the wood.
-    expect(s.drops.map((d) => d.item)).toEqual(['wood']);
+    expect(s.drops.map((d) => d.item).sort()).toEqual(['filterMask', 'modulator', 'wood']);
+    expect([...fetchAll(sim)].sort()).toEqual(['lantern', 'machete', 'steelPick']);
   });
 
   it('leaves alone what still lies where the cave has had it from the beginning', () => {
