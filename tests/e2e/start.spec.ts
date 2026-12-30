@@ -518,6 +518,12 @@ const spread = (page: Page, models = false) =>
     }
     return each;
   }, models);
+/** What a test needs to open another game in place. */
+interface Opens {
+  sim: Sim;
+  look(): Promise<void>;
+  offer(state: GameState): void;
+}
 const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
 const most = (n: number[]) => Math.max(...n);
 
@@ -692,8 +698,9 @@ for (const map of ['island', 'test'] as const) {
     test('nor what a game shows that is opened again somewhere else, and Continue waits for that', async ({ page }) => {
       await openSlowly(page);
       await spread(page);
-      await page.evaluate(({ pieces, kept, items, model }) => {
-        const g = window.__game as unknown as { sim: Sim; offer(state: GameState): void };
+      await page.evaluate(async ({ pieces, kept, items, model }) => {
+        const g = window.__game as unknown as Opens;
+        await g.look();
         const { area } = g.sim;
         const s = structuredClone(g.sim.state);
         const p = s.player;
@@ -817,8 +824,10 @@ test('with less flashing the way into a cave gets lighter from full dark, howeve
 
 test('somebody else goes ashore only once all is built, and nothing is made in the middle of their first picture', async ({ page }) => {
   await openSlowly(page);
-  const name = await page.evaluate(() => {
-    const g = window.__game as unknown as { sim: Sim; offer(state: GameState): void };
+  const name = await page.evaluate(async () => {
+    const g = window.__game as unknown as Opens;
+    // The search for a saved game may still be on its way, and would open the title when it ends. This one ends after that.
+    await g.look();
     const s = structuredClone(g.sim.state);
     Object.assign(s.player, { hp: 0, defeated: true, captured: true, cause: 'thirst', pack: [{ item: 'wood', n: 3 }] });
     g.offer(s);
