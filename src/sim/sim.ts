@@ -13,6 +13,7 @@ import { stepDeeds } from './systems/deeds.ts';
 import { stepPlayer } from './systems/player.ts';
 import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
+import { stepFinale } from './systems/warden.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepDecoys } from './systems/decoy.ts';
@@ -99,6 +100,7 @@ export class Sim {
     stepLight(this);
     stepNeeds(this);
     stepDecoys(this);
+    stepFinale(this);
     stepKept(this);
     stepRuins(this);
     stepAnimals(this);

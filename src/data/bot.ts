@@ -169,6 +169,17 @@ export const BOT = {
   /** It steps onto the pores only between these seconds of a breath, when there is time to get across. */
   crosses: [3.3, 5] as const,
 
+  /* The last room */
+  /** It wakes the Warden only with this much of every need. It bandages itself below this much health, and stays between so many metres from him while he is not open. With a bow it shoots at any time from the next number on, and takes something else into the hand only nearer than the last. It strikes only with this much stamina. */
+  weary: 25,
+  patches: 55,
+  keepsOff: [2.8, 3.8] as const,
+  bowFrom: 5,
+  /** For so many seconds after it has got out of the room by mistake it goes straight in again. */
+  returns: 20,
+  bowCloses: 4,
+  breath: 26,
+
   /* Camp */
   /** Level ground of this radius, the best first. */
   level: [3.6, 2.9, 2.3] as const,

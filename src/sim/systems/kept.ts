@@ -4,11 +4,11 @@ import { BREAKER, CALLER, COMBAT, DT, GUARD, HOLLOW, KEPT_AI as AI, PACK, PLAYER
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
-import type { Kept, KeptMode } from '../types.ts';
+import type { Kept, KeptMode, WardenMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
 import { stepIslandVisits } from './islandVisits.ts';
-import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, seesFor, sense, watchAgain, windUp, type Mode } from './keptBrain.ts';
+import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, seesFor, sense, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
 import { beatDecoy, fallsFor, LURED_MODES } from './decoy.ts';
 import { announce, ERRAND_MODES, isProbing, knock } from './keptErrands.ts';
 import { ally, groupOf, lose, panics, patience, rally, sendHelp, takeSide } from './keptGroup.ts';
@@ -20,13 +20,15 @@ import { inItsWay, inTheLight, preyFor } from './quarry.ts';
 import { hurtStructure, pieceById } from './structures.ts';
 import { dropLoot } from './theft.ts';
 import { darkness } from './time.ts';
+import { hurtWarden, inChamber, stepWarden } from './warden.ts';
 
 export { spawnKept };
 
 /**
  * One entry per mode. A new type of Kept adds modes here, or changes how it moves between them through its numbers in `data/enemies.ts`.
+ * The Warden has a table of his own.
  */
-const MODES: Record<KeptMode, Mode> = {
+const MODES: Record<Exclude<KeptMode, WardenMode>, Mode> = {
   ...ROLE_MODES,
   ...ERRAND_MODES,
   ...LURED_MODES,
@@ -301,6 +303,7 @@ export function stepKept(sim: Sim): void {
   sendHelp(sim);
   const here = kept.filter((k) => k.area === p.area);
   const stuck = here.map((k) => k.stuck);
+  const his = inChamber(sim);
   for (const k of here) {
     // One that was dragged off to safety a moment ago.
     if (!kept.includes(k)) continue;
@@ -309,7 +312,9 @@ export function stepKept(sim: Sim): void {
     k.grudge = Math.max(0, k.grudge - DT);
     if (panics(sim, k)) continue;
     const s = sense(sim, k);
-    if (!fallsFor(sim, k, s)) MODES[k.mode](sim, k, s);
+    if (k.type === 'warden') stepWarden(sim, k, s);
+    else if (his && k.mode !== 'down') keepOut(sim, k, s);
+    else if (!fallsFor(sim, k, s)) MODES[k.mode as keyof typeof MODES](sim, k, s);
   }
   separate(sim);
   here.forEach((k, i) => {
@@ -326,6 +331,20 @@ export function stepKept(sim: Sim): void {
 /** Modes in which it means to get somewhere. */
 const PUSHES: ReadonlySet<KeptMode> = new Set(['guard', 'watch', 'retreat', 'circle', 'charge', 'flee', 'lead', 'fetch', 'drag', 'hunt', 'wreck', 'scout', 'probe', 'lured']);
 
+/** Nobody else goes to where the Warden stands. As long as the player is in there, those who were after them go back to their posts, and whoever has none goes away. */
+function keepOut(sim: Sim, k: Kept, s: Senses): void {
+  if (!k.post) {
+    if (s.see) escape(sim, k, 12, s.def.speed * AI.fleeSpeed);
+    else leave(sim, k);
+    return;
+  }
+  const mode = s.def.blind ? 'listen' : 'guard';
+  if (k.mode !== mode) enter(k, mode);
+  Object.assign(k, { group: 0, bold: 0, heard: null, quiet: 99 });
+  if (Math.hypot(k.post.x - k.x, k.post.y - k.y) > GUARD.near) chase(sim, k, k.post, s.def.speed * GUARD.pace, GUARD.near);
+  else still(k);
+}
+
 function leave(sim: Sim, k: Kept): void {
   sim.state.kept.splice(sim.state.kept.indexOf(k), 1);
   vacate(sim, k);
@@ -333,6 +352,7 @@ function leave(sim: Sim, k: Kept): void {
 
 /** A trap does the same whatever the Kept is busy with, and is nobody that it could turn on. */
 export function hurtKept(sim: Sim, k: Kept, damage: number, dx: number, dy: number, by: 'player' | 'trap' = 'player'): void {
+  if (k.type === 'warden') return hurtWarden(sim, k, damage, dx, dy);
   if (k.mode === 'down') {
     // One that still lies there can be finished off.
     if (k.dead) return;

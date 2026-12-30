@@ -7,7 +7,7 @@ import { breathAt } from '../sim/systems/hazards.ts';
 import { G, SEA, type Area } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
 import { once } from './models/once.ts';
-import { cloudGeometry, DECOR_MODELS, HAZARD_MODELS, HAZARD_VARIANTS, WALL_MODELS } from './models/underground.ts';
+import { cloudGeometry, DECOR_MODELS, HAZARD_MODELS, HAZARD_VARIANTS, WALL_MODELS, type ScenicKind } from './models/underground.ts';
 import { flashes } from './flashes.ts';
 import { patch } from './lighting.ts';
 import { block } from './prepare.ts';
@@ -31,7 +31,9 @@ export function swollen(t: number): number {
 }
 
 const hazard = (id: HazardId, k: number) => once(`${id} ${k}`, () => HAZARD_MODELS[id](k * 17 + 3));
-const decoration = (kind: DecorKind) => once(kind, DECOR_MODELS[kind]);
+const decoration = (kind: ScenicKind) => once(kind, DECOR_MODELS[kind]);
+/** Relays go on and off, so they are drawn with the rest of their room (`chamber.ts`). */
+const scenic = (decor: readonly { kind: DecorKind; x: number; y: number }[]) => decor.filter((d): d is { kind: ScenicKind; x: number; y: number } => d.kind !== 'relay');
 const wallside = (id: CaveId) => WALL_MODELS[id] && once(`wall ${id}`, WALL_MODELS[id].make);
 const cloud = () => once('cloud', cloudGeometry);
 
@@ -42,7 +44,7 @@ export function cavernModels({ cave }: Area): (() => void)[] {
   return [
     ...(id ? Array.from({ length: HAZARD_VARIANTS }, (_, k) => () => void hazard(id, k)) : []),
     ...(id === 'pores' ? [() => void cloud()] : []),
-    ...[...new Set(cave.decor.map((d) => d.kind))].map((kind) => () => void decoration(kind)),
+    ...[...new Set(scenic(cave.decor).map((d) => d.kind))].map((kind) => () => void decoration(kind)),
     ...(WALL_MODELS[cave.id] ? [() => void wallside(cave.id)] : []),
   ];
 }
@@ -51,7 +53,7 @@ export function cavernModels({ cave }: Area): (() => void)[] {
 export const allCavernModels: readonly (() => void)[] = [
   ...(Object.keys(HAZARD_MODELS) as HazardId[]).flatMap((id) => Array.from({ length: HAZARD_VARIANTS }, (_, k) => () => void hazard(id, k))),
   () => void cloud(),
-  ...(Object.keys(DECOR_MODELS) as DecorKind[]).map((kind) => () => void decoration(kind)),
+  ...(Object.keys(DECOR_MODELS) as ScenicKind[]).map((kind) => () => void decoration(kind)),
   ...(Object.keys(WALL_MODELS) as CaveId[]).map((id) => () => void wallside(id)),
 ];
 
@@ -136,7 +138,8 @@ export class CavernsView {
     this.pores = [];
     this.clouds = null;
     if (!a.cave) return;
-    const { hazard: ground, decor, id } = a.cave;
+    const { hazard: ground, id } = a.cave;
+    const decor = scenic(a.cave.decor);
     const floor = SEA / 2;
     if (ground) this.lay(ground.id, ground.at);
     for (const kind of new Set(decor.map((d) => d.kind))) this.add(decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);

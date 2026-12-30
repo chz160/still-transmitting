@@ -85,7 +85,12 @@ export interface Cave {
   hazard: { id: HazardId; at: { x: number; y: number }[] } | null;
   /** Solid things that only make it look like itself. */
   decor: { kind: DecorKind; x: number; y: number }[];
-  /** Where somebody or something will be that is not in the game yet. Nothing stands there. */
+  /** Those of them that give light and can fail: the relays of the beacon. `caveLamps` says which of them run. */
+  relays: Lamp[];
+  /** For whoever asks which lights are on: all of the lamps and relays, and the lamps outside of the room with the relays. */
+  allOn: Lamp[];
+  farOff: Lamp[];
+  /** Where Vale and the Warden are, and where the way out will be (#34). */
   later: Partial<Record<LaterId, { x: number; y: number }>>;
   /** What lies there from the beginning. */
   gear: { item: ItemId; x: number; y: number }[];

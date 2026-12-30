@@ -40,6 +40,10 @@ export const LIGHTS = {
   cageLamp: { radius: 4.5, color: 0xffc27a, power: 1.05, height: 1.6, flicker: 0.03 },
   /** The root under the mast, which has a light of its own. It swells with every breath (`BREATH`). */
   rootLight: { radius: 5, color: 0xffb648, power: 1, height: 1.2, flicker: 0 },
+  /** A relay of the beacon, with its valves lit. The only cold light under the ground. */
+  relay: { radius: 5.5, color: 0xa8d8ff, power: 1.05, height: 1.5, flicker: 0 },
+  /** The heart of the root in the last room, over the floor before it. It goes out when the relays fail. */
+  heart: { radius: 6.5, color: 0xffb648, power: 0.95, height: 1.8, flicker: 0 },
   /** What falls into a cave from outside, by day and by night, so that the way out can be found by it. */
   mouth: { radius: 6, color: 0xb4d4e6, power: 1.7, height: 2.2, flicker: 0 },
 } satisfies Record<string, LightDef>;

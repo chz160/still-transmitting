@@ -274,15 +274,15 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
   is done. A tap on its cross ends all of them. Nothing waits for them, and danger and everything else that has something to say comes first.
 - **Five cards** stop the game once each, the first time that: the Kept take an interest (scouts), they will test the walls (probe), a raid is coming and its scene could not be shown, a survey flag is near, a need gets low. Title and text are under 25 words: what it is, and what to do. One tap goes on.
   None comes while anything is about to hit, in a cave or with something in hand to build, and there is a minute between two.
-  A low need waits for its card for 20 s at most and is then said in a message, as is every other one.
-- **In passing**, once each: that pieces can be taken down again, after three are finished; and what to do about a raid, after its scene.
+  A low need waits for its card for 20 s at most, and never so long that less than 15 s are left until it hurts. Then it is said in a message, as is every other one.
+- **In passing**, once each: that pieces can be taken down again, after three are finished and a minute away from any card; and what to do about a raid, after its scene.
 - What is said only once waits while the game stands still, whatever the reason.
 
 ### Settings
 
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, tips for new players, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
-- **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
+- **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, also when the backup is not of this game or has stopped, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
 - **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
 - **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
 
@@ -590,15 +590,75 @@ wreckage 3 days, boulders 6 days, crates 8 days.
 **Wreckage** lies around the wrecks, the camp and other places where things were left behind. It gives 1 scrap and half the time 1 wood, by hand, so nothing
 that needs scrap has to wait for a crate.
 
-## 11. The Warden
+## 11. The last room: Vale and the Warden
 
-Renn, the engineer, fused to the root in a round chamber with four carrier relays.
+The end of the Choir is a round chamber, 23 by 14 m, with room to run. In the north stands the heart of the root, and before it **Tobias Renn**, the engineer, whom the root has grown around. In each quarter of the room stands one of the
+four **carrier relays** that he once put up. **Vale** stands at the west wall. Numbers are in `src/data/warden.ts`, her words in `src/data/vale.ts`.
 
-1. **Tethered** (100–65%): sweeping arm swings and a slam with a ring on the floor. 
-2. **Walking** (65–30%): tears free, charges; charges into a relay stagger him for 3 s.
-3. **Lights out** (30–0%): the relays fail and the room goes dark; he hunts by sound. Relays can be restarted with the context button for light.
+### Vale
 
-Losing follows the normal defeat rules; the Warden resets to the start of the phase he had reached.
+She is half Choir and says *we*, and she still answers. She does not fight, nothing can hurt her, and she does not leave her place. She is met as soon as somebody comes into the room and sees her, with a short entrance (below).
+
+The button in front of her says "Talk". Her words come on a page of their own, a few sentences at a time, and the world stands still. A tap leads on, and "Leave" ends it at any point. She can be talked to again as often as one likes, but not while the engineer is on his feet.
+
+| When | What she says |
+|---|---|
+| The first time | Who she is, that the notes in the caves tell it better than she does, and that he gets up when somebody comes near the root |
+| With 10 or more of the 15 notes found | That it shows: whoever has read them asks other questions. That there is something to decide here, and that she would sooner not do it alone |
+| After somebody has fought him and he hangs on the root again | That he goes on where he was, that he runs without looking, and that in the dark he goes by his ears. In turn with one of the first two |
+| After the fight | That he is not dead, only off duty, and that the way to the root is open. With 10 notes in other words |
+
+She says nothing of what happens to her if the root dies, and that there is something to decide, but not between what. That is for the choice itself (#34).
+
+### The Warden
+
+He stands at the root and does nothing until somebody comes within 3.6 m of him or strikes him. The first time in a game this has a short entrance too. He has 420 health in three phases.
+
+1. **Tethered** (100–65%). He hangs on the root and can go no farther than 3 m from where he stood. Near him he strikes, and to whoever keeps away the ground opens.
+2. **Walking** (65–30%). He tears himself loose, walks after them and runs at whoever is far off. If he runs into a relay, it holds him for 3 s.
+3. **Lights out** (30–0%). The root goes dark, and the relays fail after it, one after another within 2 s. He does not see any more, and goes by what he hears: the last sound, for 4.5 s. Whoever walks softly can come up to him. A dark relay can be **started again** with the button, in 0.9 s.
+   It gives light for 20 s, and the noise brings him: he runs at it, and into it.
+
+**His four blows.** Each has a wind-up of 0.85 s or more, a pose, a mark on the ground and a sound of its own, and any one of the three is enough to know which it is. The mark shows exactly what will be hit, and fills up until it lands. The dodge button lights up for whoever stands in it. All can be walked out of by somebody who starts at once, and dodged later than that.
+
+| Blow | Phases | Wind-up | On the ground | Pose |
+|---|---|---|---|---|
+| **Arm** | all | 0.85 s | a wide sector before him, 3.2 m | one arm far back |
+| **Slam** | all | 1.2 s | a ring all round him, 4 m | both arms over his head |
+| **Root** | 1 | 1 s | a small ring under the player's feet | one hand in the ground |
+| **Run** | 2, 3 | 1 s | a long lane | low, head down |
+
+**When he can be hurt.** The root covers him, so a blow that comes at any time does a fifth of its damage. After three in a row the game says so. After an attack of his that **missed** he is open for 1 to 2 s, in a relay for 3 s, and in the dark to anybody whom he has not heard. If he hits, he is not open but strikes again. So standing before him with the button held loses, and one who gets out of the way
+wins with any weapon. While he is open a blow does 9 and 40 % of its own damage: 21 with a machete, 18 with a spear, 15 with an axe, 19 with an arrow. So a good weapon makes the fight shorter, and none makes it hopeless. Nothing interrupts his blows, and nobody can push him aside: whoever walks into him is held up. While he gets up or goes from one phase to the next nothing hurts him, and he hurts nobody.
+
+**In the dark** he is always to be seen: the lichen in his coat glows and he shimmers with it, every step throws a ring on the ground that is drawn through the dark, and the marks of his blows are as bright as before. Each step is heard, too. So neither light nor sound is needed, only easier.
+
+**Losing** follows the rules of section 7. He goes back to the root and has the health with which the phase that he had reached began, for this survivor and for all that come after. The same if the player leaves the room for more than 3 s, goes out of the cave or is carried off. Until those 3 s are over he still strikes at somebody in the doorway or just beyond it, and nothing hurts him from there. On his way back he is as when he hangs there:
+nothing hurts him, he hurts nobody, and he gets up again if somebody in the room comes within 3.6 m of him or strikes him. The phase then begins anew, and in the third the lights go out again. A phase that has been reached is never lost, and
+nothing that the fight needs can be: any weapon and also bare hands do, and there are no other ways to get stuck. Nothing wounds him from outside the room.
+
+If the fight has led him through the door and the player goes back in past him, he comes in again before he does anything else.
+
+**The other Kept** do not come into this room. As long as the player is in it, those who were after them go back to their posts, and whoever had been called goes away.
+
+**Beaten** he sits down at the root, alive. The root lets go of him, and the lights come on again. He stays there, and the room is open: to Vale, to the root, and to what comes next (#34).
+
+### The two entrances
+
+Vale's (`src/data/valeScene.ts`) and his (`src/data/wardenScene.ts`), played like all others (section 1, "The opening").
+
+| Shot | s | Seen | Heard |
+|---|---|---|---|
+| Both 1 | 1 | The picture of play goes over towards them and gets dark | The root |
+| Vale 2 | 5 | From the side, in the light of a relay: a woman in a pale coat, busy at the wall, with her back to us. She turns round and comes near. Lichen glows in one half of her face and in her sleeve. She raises a hand half way, as if she had to remember how | Her coat, a drop of water |
+| Warden 2 | 4.8 | What hangs before the root is a man. He lifts his head, and then he tears himself up, with splinters and dust. The camera draws back: he is far bigger than the player, who stands before him | Bark that bends, roots that tear |
+| Both 3 | 0.8 | Out of the dark into the picture of play, where nothing has moved | The root |
+
+6.8 s and 6.6 s together.
+
+- **Once in a game,** and the game itself remembers it: they belong to what has happened in this world, so they come neither after a lost fight, nor for the next survivor, nor on another phone to which the game was moved. They are marked as seen when they begin. Whoever plays without scenes loses nothing.
+- **Nothing can hit** while they run, because the game stands still, nor in the first 2 s after: he is still getting up, and the other Kept keep out of this room.
+- They tell nothing that one has to know. The game says in words that he gets up.
 
 ## 12. Fifteen clues
 
@@ -628,7 +688,7 @@ what it does to whoever sleeps near it. The Sump says what the beacon is for, an
 
 Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is.
 
-Not to be said by anything before the end: that Vale would die with the root (#34), and that the engineer is still a danger (#33). A note may let somebody guess it.
+Not to be said by anything before the end: that Vale would die with the root (#34), and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
 
 **The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
 
