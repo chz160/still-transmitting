@@ -109,6 +109,8 @@ test('its words lead to the code, whether the backup is still off or already on'
     await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
   });
   await open(page, NO_FULLSCREEN);
+  // What is tapped last, in an icon that has no game yet.
+  await expect(button(page, 'Load a backup')).toBeVisible();
   await playAndPause(page);
   await toPicture(page);
   await entry(page).tap();
