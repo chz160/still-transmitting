@@ -1,5 +1,7 @@
 import { expect as strict, test, type Page } from '@playwright/test';
+import type { Backup } from '../../src/platform/backup.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
+import type { Sim } from '../../src/sim/sim.ts';
 import { audit } from '../helpers/audit.ts';
 import { backupServer } from '../helpers/backupServer.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
@@ -174,6 +176,41 @@ test('whoever began a new game while the backup is still of the last one is told
   await button(other, 'Load it').tap();
   await expect.poll(() => seed(other)).toBe(now);
   await icon.close();
+});
+
+test('whatever keeps the backup from being this game is said, and only words that lead over the copy name the button for it', async ({ page }) => {
+  await serve(page, backupServer());
+  await open(page, NO_FULLSCREEN);
+  await playAndPause(page);
+  await button(page, 'Backup').tap();
+  await button(page, 'Turn on').tap();
+  await expect(button(page, 'Copy')).toBeVisible();
+  await button(page, 'Back').tap();
+  // What the phone would have noted in each case: a copy that is further on, with or without having been loaded here, and one that was loaded and may not have been kept.
+  const cases = [
+    ['older', 'Your backup is further on than this game.', false, { ahead: true }],
+    ['loaded', 'Your backup is the game that you loaded, not this one.', false, { ahead: true, loaded: true }],
+    ['unsure', 'Your backup has stopped, so it may not be this game.', true, { failed: 'other', loaded: true }],
+    ['strange', 'Your backup has stopped, so it may not be this game.', true, { failed: 'other' }],
+  ] as const;
+  for (const [why, words, over, change] of cases) {
+    const said = await page.evaluate((change) => {
+      const { sim, backup } = (window as unknown as { __game: { sim: Sim; backup: Backup } }).__game;
+      const { ahead, ...rest } = { ahead: false, ...change };
+      const { loaded: _, ...link } = backup.link!;
+      (backup as unknown as { memory: object }).memory = { ...link, failed: null, seed: sim.state.seed, tick: ahead ? sim.state.tick + 9000 : 0, ...rest };
+      return backup.stalled(sim.state);
+    }, change);
+    expect(said, why).toBe(why);
+    await toPicture(page);
+    await entry(page).tap();
+    const first = steps(page).locator('p').first();
+    await expect(first, why).toContainText(words);
+    await expect(first, why).toContainText('“Copy”');
+    // Where the copy may be the game that they want, nothing leads straight to writing over it.
+    expect((await first.textContent())!.includes('Back up now'), why).toBe(over);
+    await button(page, 'Back').tap();
+  }
 });
 
 test('an upright phone is asked to turn, and then shows it as before', async ({ page }) => {

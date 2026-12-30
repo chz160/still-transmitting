@@ -1,3 +1,4 @@
+import type { Stalled } from '../platform/backup.ts';
 import { canFullscreen, isInstalled } from '../platform/screen.ts';
 
 const SEEN = 'still-transmitting/home-guide';
@@ -28,12 +29,16 @@ export const homeGuide = (): string =>
     </aside>`
     : '';
 
-/** What the code of this phone leads to, if somebody has a game: this one (or there is no code yet), one from before that (`Backup.stalled`), or a copy that this phone does not know. */
-export type Takes = 'own' | 'game' | 'strange';
+/** What the code of this phone leads to, if somebody has a game: this one (or there is no code yet), or a copy that is no longer renewed, and why. */
+export type Takes = 'own' | Stalled;
 const TAKE: Record<Takes, string> = {
   own: 'Your game may not come along, so take its code first. Open Backup, tap “Turn on” if it is there, then “Copy”.',
   game: 'Your backup is of another game, not of this one. Open Backup, tap “Back up now”, and after that “Copy”.',
   strange: 'Your backup has stopped, so it may not be this game. Open Backup, tap “Back up now”, and after that “Copy”.',
+  unsure: 'Your backup has stopped, so it may not be this game. Open Backup, tap “Back up now”, and after that “Copy”.',
+  // Here the copy may well be the game that they want, so nothing leads straight to writing over it.
+  loaded: 'Your backup is the game that you loaded, not this one. Open Backup to choose one, and after that tap “Copy”.',
+  older: 'Your backup is further on than this game. Open Backup to choose one, and after that tap “Copy”.',
 };
 
 /**
