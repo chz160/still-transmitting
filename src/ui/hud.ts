@@ -5,9 +5,10 @@ import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
 import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
-import { PLAYER } from '../data/tuning.ts';
+import { PROMPTS, type PromptId } from '../data/teaching.ts';
+import { PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
-import { readyWeapon, type Target } from '../sim/systems/context.ts';
+import { opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
 import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
@@ -24,6 +25,7 @@ import { icon, itemIcon, type IconName } from './icons.ts';
 import { make } from './make.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
+import { firstOf, packLabel, things } from './packs.ts';
 import { clearLabel, moveLabel, type Tag } from './tag.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
@@ -43,9 +45,6 @@ const LABELS: Record<Target['verb'], string> = {
   build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
-/** The first name, by which one speaks of somebody. */
-const firstOf = (name: string) => name.split(' ')[0]!;
-
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
@@ -55,6 +54,8 @@ const REFUSALS: Record<Obstacle, string> = {
   tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
   growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks, spores: BARRIERS.spores.asks,
 };
+/** The same for what stays in a lost pack, after how many things were taken out of it. It has to fit on a small phone with that. */
+const STAYS: Partial<Record<Obstacle, string>> = { bagFull: 'your bag is full', enoughWater: 'your waterskin is full', noWaterskin: 'you have no waterskin' };
 export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
 /**
@@ -95,7 +96,10 @@ export class Hud {
         </div>
         <div class="needs"><div>${NEED_IDS.slice(0, 2).map(needMeter).join('')}</div>${NEED_IDS.slice(2).map(needMeter).join('')}</div>
       </div>
-      <div class="toasts" aria-live="polite"></div>
+      <div class="middle">
+        <div class="prompt" aria-live="polite" hidden><span></span><button data-b="skip" aria-label="Skip the first steps">${icon('close')}</button></div>
+        <div class="toasts" aria-live="polite"></div>
+      </div>
       <div class="corner">
         <button class="btn" data-b="rotate" aria-label="Turn camera">${icon('rotate')}</button>
         <button class="btn" data-b="pause" aria-label="Pause">${icon('pause')}</button>
@@ -138,6 +142,9 @@ export class Hud {
   /** The part of the stamina bar that hunger has closed. */
   private closed = this.q('.stamina u');
   private toasts = this.q('.toasts');
+  private prompt = this.q('.prompt');
+  private asked: PromptId | null = null;
+  private middle = this.q('.middle');
   private readout = this.q('.readout');
   private unsaved = this.q('.unsaved');
   readonly marks = new Marks(this.q('.cues'), this.root);
@@ -170,18 +177,19 @@ export class Hud {
     const p = sim.state.player;
     const verb = target?.verb ?? 'none';
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
-    const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    // At a pack that nothing fits out of it does something: it opens the page to swap things on.
+    const opens = opensPack(target);
+    const dim = target?.obstacle && !opens ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
-    // What somebody else has left there is not the player's.
-    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' && target.lost.id !== p.lost?.pack ? 'Take the bag' : LABELS[target.verb];
+    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : LABELS[target.verb];
     if (label + weapon + dim + left !== this.face) {
       this.face = label + weapon + dim + left;
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
-      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((weapon || verb) as IconName);
+      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : weapon || verb) as IconName);
       if (left) this.main.insertAdjacentHTML('beforeend', `<b>${left}</b>`);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}${left && `, ${left} ${left === '1' ? 'arrow' : 'arrows'} left`}`);
       this.main.setAttribute('aria-label', label + (dim && `: ${dim}`));
@@ -210,7 +218,7 @@ export class Hud {
     const steering = this.stick.classList.contains('on');
     if (steering !== this.steering) this.marks.stale = true;
     this.steering = steering;
-    // A label that has grown takes room from the messages.
+    // A label that has grown takes room from the messages, and what has gone gives it back.
     if (this.marks.stale) this.trim();
     this.marks.update();
   }
@@ -379,8 +387,10 @@ export class Hud {
       }
       return [from + width / 2, to - width / 2] as const;
     };
-    const top = Math.max(4, Math.min(below ? at.y : at.y - height, pad.bottom - 14 - height));
-    const above = Math.max(4, Math.min(top, pad.top - TAG_GAP - height));
+    // What a new player can do next stands above them, also about the very same outline.
+    const least = this.asked && !this.prompt.hidden ? Math.max(4, this.prompt.getBoundingClientRect().bottom + TAG_GAP) : 4;
+    const top = Math.max(least, Math.min(below ? at.y : at.y - height, pad.bottom - 14 - height));
+    const above = Math.max(least, Math.min(top, pad.top - TAG_GAP - height));
     const lowest = pad.bottom - 14 - height;
     const [[from, to], y] = ([[span(top, true), top], [span(top, false), top], [span(above, false), above], [span(lowest, true), lowest]] as const).find(([[a, b]]) => a <= b) ?? [span(lowest, true), lowest];
     return { x: Math.max(from, Math.min(to, at.x)), y: below ? y : y + height };
@@ -397,13 +407,17 @@ export class Hud {
     this.hurt.style.opacity = '0';
     this.health.classList.remove('struck');
     this.toasts.replaceChildren();
+    this.showPrompt(null);
   }
 
   onEvents(events: readonly SimEvent[]): void {
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
-      if (e.type === 'packBack') this.toast(e.left ? `${refusal(e.why ?? 'bagFull')}. The rest stays here` : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
+      if (e.type === 'packBack') {
+        if (e.left) this.say(`Took ${things(e.took ?? 0)}. ${e.left} still here: ${STAYS[e.why ?? 'bagFull']}`, undefined, PICKUP.told);
+        else this.toast(e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
+      }
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
       if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
@@ -448,7 +462,7 @@ export class Hud {
    * With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. `ms` is for something else that is said only once in a game and stays that long.
    */
   toast(text: string, radio = false, ms = 0): void {
-    this.say(text, radio ? 'radio' : undefined, ms);
+    this.say(text, radio ? 'radio' : undefined, ms, ms > 0);
   }
 
   /** What to do now that one of the blind has heard the player. It stays as long as what is said about the radio, and longer than anything else that is there. */
@@ -456,9 +470,9 @@ export class Hud {
     this.say(text, 'ear');
   }
 
-  private say(text: string, sign?: 'radio' | 'ear', ms = 0): void {
+  private say(text: string, sign?: 'radio' | 'ear', ms = 0, once = false): void {
     const el = document.createElement('div');
-    el.className = sign ? `toast ${sign}` : ms ? 'toast once' : 'toast';
+    el.className = sign ? `toast ${sign}` : once ? 'toast once' : 'toast';
     if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
     if (sign) el.insertAdjacentHTML('afterbegin', icon(sign));
@@ -466,7 +480,11 @@ export class Hud {
     this.trim();
     this.marks.stale = true;
     // Not after a time of its own: that would run while a slow frame keeps the message from being drawn, and take it away half read or before it was ever seen.
-    el.addEventListener('animationend', () => el.remove());
+    el.addEventListener('animationend', () => {
+      el.remove();
+      // There may be room for a prompt again.
+      this.marks.stale = true;
+    });
   }
 
   /** Whether something other than the talk of the Kept is being explained. Their own lines come far enough apart. */
@@ -474,19 +492,49 @@ export class Hud {
     return this.toasts.querySelector('.once') !== null;
   }
 
+  /** Whether something is there to be read that is said only once. */
+  get instructs(): boolean {
+    return this.toasts.querySelector('.once, .radio, .ear') !== null;
+  }
+
+  /** Whether any message is there. */
+  get speaks(): boolean {
+    return this.toasts.childElementCount > 0;
+  }
+
+  /** What a new player can do next, above the messages, and a ring around the button that it speaks of. Null takes it away. */
+  showPrompt(id: PromptId | null): void {
+    if (id === this.asked) return;
+    this.asked = id;
+    if (id) this.prompt.firstElementChild!.textContent = PROMPTS[id].text;
+    this.marks.stale = true;
+    this.trim();
+  }
+
+  /** The game stands still, whatever the reason. What is said only once waits for as long, and is not lost behind a page. */
+  still(on: boolean): void {
+    this.root.classList.toggle('still', on);
+  }
+
   /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, and the newest always stays, unless what to do about the blind would have to go for it. */
   private trim(): void {
     const { children } = this.toasts;
-    if (!children.length) return;
-    // On the lowest phones the quick button is right below them.
-    const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
-    const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
-    while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
-      const all = [...children];
-      const old = all.slice(0, -1);
-      const spare = (...signs: string[]) => old.find((e) => !signs.some((s) => e.classList.contains(s)));
-      (spare('radio', 'once', 'ear') ?? spare('ear') ?? all.at(-1)!).remove();
+    this.prompt.hidden = !this.asked;
+    if (children.length) {
+      // On the lowest phones the quick button is right below them.
+      const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
+      const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - this.middle.getBoundingClientRect().top - 12) : MESSAGE_ROOM;
+      while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
+        const all = [...children];
+        const old = all.slice(0, -1);
+        const spare = (...signs: string[]) => old.find((e) => !signs.some((s) => e.classList.contains(s)));
+        (spare('radio', 'once', 'ear') ?? spare('ear') ?? all.at(-1)!).remove();
+      }
+      // No message goes for a prompt: it is still true when they have gone, and is there again then.
+      if (this.prompt.offsetHeight + this.toasts.offsetHeight > room) this.prompt.hidden = true;
     }
+    // No ring without the words that belong to it.
+    this.root.dataset.points = (this.asked && !this.prompt.hidden && PROMPTS[this.asked].points) || '';
   }
 
   /** A message is gone after two seconds, but this can matter for the whole evening. The pause button above it leads to what can be done. */

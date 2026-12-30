@@ -2,7 +2,7 @@
 
 Read this first in a fresh session, then the open `v1` issues. GitHub Issues is the source of truth.
 
-**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive) and 3 (Fear) are built. Of 4 (Island), weather (#27) and all four caves (#24, #25) are there, and of 7 (Release) the settings (#37).
+**Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive), 3 (Fear), 4 (Island) and 5 (Legacy) are built. Of 6 (Story) the notes, the journal and the signal (#32) are there, and of 7 (Release) the settings (#37).
 What is due is under "What comes next", and only there.
 **Preview:** https://still-transmitting-preview.chz160.workers.dev
 **Production:** not deployed. That is #43, at the end.
@@ -31,6 +31,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
+- The first steps and the cards (#36). A new game asks with short prompts for six things, from walking to a fire, and one tap on the cross ends that. Five cards stop the game once each and say what the radio, a probe, a raid, a survey flag or a low need is and what to do. They never come in a fight, in a cave or two in a row, and
+  "Tips for new players" in the settings turns all of it off. What is said only once now waits behind a pause, a call and a turned phone too. A scripted player gets through the first steps in under a minute of play; **whether they help a person is a question below.**
 - Hunger, thirst and warmth, which weaken the player well before they kill. Berries and pond water are eaten and drunk with the quick button.
 - The bag: eat, drink, take in hand, set the quick item and drop. A second tab makes things, and says what is missing for the rest. So the
   player can make and use tools, weapons, a bow and torches, and break rocks with a pick. The attack button shows what is in the hand.
@@ -56,6 +58,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   with needs at 80, a torch, two rations and a bandage, and with a first defeat of their own. Everything done to the world stays: barriers, clues, the map, the camp, boxes, weather and time. The bag lies where the last one fell, or as near to it as bare hands
   can get, so that nothing that is needed to finish is ever lost. Closing the game at any moment leads back to the page or to the next survivor. A backup holds it too.
   Whoever takes the bag of somebody else is told whose it was, and only their own is called theirs.
+- A pack that does not go into the bag all at once (#141), which was reported twice from a phone. The weapon and tools come first and materials last, the words count what was taken and what is still there, what is left lies there open and slack, and if none of it fits the button opens a page to swap things,
+  without a noise and without time going by. That is the same for every pack on the ground. No store is safer than one's own box: a ruined one takes nothing until it is mended, and a pack takes 14 things and is looted by half at a death once somebody has opened it. **Not seen on a phone yet.**
 - What the dead leave behind (#30). The camp is a ruin as soon as the next one is ashore: nearly half of it gone, the rest broken, crooked and overgrown, half of what was in the boxes taken, and now and then one to three of the Kept in it, who are heard before one runs into them. Nothing in it works until it is mended,
   and then it is the player's own. Boxes can be opened, pieces taken down. A journal lies in it and tells in a few sentences what that survivor did, each of them true; reading it stops the game and marks the remains on the map. The remains lie under a cloth beside the bag. There are five ruins at most; the oldest becomes a grave marker.
   A raid that gets the player ends with that, and the camp has the signs of a night that nobody saw. In the cave nothing of the island is heard or seen, and after coming out nobody new comes for a minute.
@@ -95,6 +99,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The opening (#134): a new game begins with five short shots without speech, 39 s together, that tell why the player is here and nothing of what is to be found out. It goes on into the survivor waking up on the shore, and every later survivor wakes up like that,
   wherever they land. "Skip" is there all the time. A call or a closed page loses nothing, and the title shows it again. Later scenes need only data: "Scenes" in `docs/ARCHITECTURE.md`. **No phone has shown it yet.**
 - Being taken alive (#135): after the first fall two shots without words, 10.4 s, show how one of the Kept drags the survivor to the Tidewell, throws them into the cell and shuts the door. Then comes the page that says how to get out, also after "Skip". **No phone has shown it yet.**
+- The end of a survivor (#136): after the last fall the camera draws back from them, and then days go over their camp until it is the very ruin that the next one can come to. 8.5 s without words, then the card. Whoever had no camp, or died under the ground, gets a scene that fits. **No phone has shown it yet.**
 - The scene before the first raid (#137): once in a game, at dusk and at home, under 6 s, they are seen as they come together in the trees on the side that they will come from. It comes only when nobody is about and the hands are free, and otherwise not at all. **Whether that moment feels right on a
   phone is not known.**
 
@@ -105,24 +110,26 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
-On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29) and their ruins (#30). The ruins changed nothing here, since nobody dies in these games. The numbers are about the bot and say nothing about fun. All but the first are means:
+On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29), their ruins (#30), the notes (#32), and lost packs and key gear (#141, #31), measured on 89d28a2. The numbers are about the bot and say nothing about fun. All but the first are means:
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 20 | 2 | 0 | 0 | 0.1 | 3.0 |
-| wakeful: careful, but never sleeps | 20 | 4 | 1 | 0 | 0.8 | 0 |
-| careless | 20 | 27 | 15 | 0.7 | 2.0 | 2.8 |
+| careful | 20 | 3 | 0 | 0 | 0.4 | 3.0 |
+| wakeful: careful, but never sleeps | 20 | 1 | 0 | 0 | 0.5 | 0 |
+| careless | 20 | 24 | 16 | 0.6 | 1.6 | 2.6 |
 
 The careless one differs a lot from game to game. Over seeds 1 to 120 it lost 31 health to blows on average before the weather, and 119 lived. Just before #94 that was 26, also with 119: with a difference of 4.5 ± 2.9 that may well
 be chance. More boars hit it, but in sixty of those games none of them did so within a second and a half after a dodge without the stick.
 
-And ten days on seeds 31 to 40:
+And ten days on seeds 1 to 10, on the same version (before it, this table was about seeds 31 to 40, so the two cannot be compared line by line):
 
 | | lived | health lost to blows | to needs | hits by boars | Kept put down | nights slept |
 |---|---:|---:|---:|---:|---:|---:|
-| careful | 10 | 110 | 9 | 0.1 | 11.5 | 9.8 |
-| wakeful | 10 | 99 | 1 | 0 | 15.8 | 0 |
-| careless | 9: one was taken alive after a boar | 146 | 55 | 4.0 | 9.2 | 7.9 |
+| careful | 9: one died of spores in a cave | 89 | 6 | 0 | 11.6 | 9.8 |
+| wakeful | 10 | 139 | 3 | 0 | 15.9 | 0 |
+| careless | 9: one was beaten by a boar | 177 | 65 | 5.2 | 10.0 | 7.8 |
+
+All careful and wakeful ones had every key item after ten days and had read 12.6 of the 15 notes on average, 13 at most: two or more lie where the bot does not go.
 
 **The gear of #28 changed little for the bot**, measured on the same seeds just before it, after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111): over three days 6, 6 and 25 health lost to blows (careful, wakeful, careless), over ten days 107, 118 and 136, and 10, 10 and 8 lived.
 The reason is that it hardly gets to wear anything. It does not hunt, so in ten days no careful or wakeful one had the hides for even a waterskin; 4 of the 10 careless ones, who fight more animals, sewed one.
@@ -174,12 +181,15 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
 
 ## What comes next
-1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
-2. **Milestone 3:** all of its issues are done.
-3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
-4. **Milestone 5:** final death and new survivors (#29) and ruins, remains and journals (#30) are there. Next is the proof that no game can become unwinnable (#31), which `whereabouts` in `systems/required.ts` is made for. The notes, the journal page and the signal are there too (#32, milestone 6). After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
+1. **Playtests that are due:** #47 (milestone 4) and #48 (milestone 5). Noah is on it and answers in the session or on the issue. More questions are at the end of this page.
+2. **Milestone 6 (Story):** Vale and the Warden (#33), then the two endings (#34), then the bot that finishes the story (#35), then its playtest (#49). All of them have what they need from the caves.
+3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
+4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160).
+
+That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
 
 ## Known limits
+- The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave: nothing points to a lantern or a modulator in such a place. That matters for #34, which has to say where the modulator is.
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
@@ -199,9 +209,11 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The first minutes and the cards (#36): start a new game and do only what the yellow prompts say. Was there one that you did not understand, or that asked for something you had done or could not find? And later, when a card stopped the game: did it come at a bad moment, and did you know afterwards what the clicking of the radio is and what to do?
 - The evening of the first raid (#137): a short scene shows them in the trees. Did it come at a good moment, or did it take the picture away when you needed it? If it was gone at once: did your thumb hit "Skip" where the big button had just been? Afterwards, could you point to the side from which they would come?
 - The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
 - Being taken alive (#135): after your first fall, what did you see happen, and to whom? Did you want it to be over sooner, or did you still read the page that comes after it?
+- The scene of the end (#136): when a survivor had died for good, what did you see happen to their camp, and was it yours? By the third time, did you still watch it or tap "Skip" at once? How long does it stay dark between the fall and the first picture?
 - Waking up on the shore: did you know at once that this is you, and did it feel like the same person when you began to walk? After the third survivor, is it still welcome?
 - The signal: when did you first hear it, and what did you take it for? Did you ever follow it, and did it lead you where you expected? Was it ever in the way, too rare, or too loud, above all at night? Did you ever take it for a warning, or a warning for it?
 - Did you find the Tidewell by it, and did you know afterwards where to go next?

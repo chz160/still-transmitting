@@ -104,6 +104,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   filterMask: { name: 'Filter mask', kind: 'tool', stack: 1, about: 'Goes on by itself wherever there are spores.', required: true, tool: { damage: 0, reach: 0, swing: 0, clears: 'spores' } },
 };
 
+/**
+ * What goes into a bag first that has no room for everything, the lowest first. What brings room of its own, key gear and what was in the hand come before all of these. Arrows go with the
+ * weapons: a bow is nothing without them.
+ */
+export const WORTH: Record<ItemKind | 'weapon', number> = { story: 0, weapon: 1, ammo: 1, tool: 2, worn: 3, gadget: 3, medicine: 4, food: 5, resource: 6 };
+
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const TOOL_IDS = ITEM_IDS.filter((id) => ITEMS[id].kind === 'tool');
 /** Tools that can be chosen as the active weapon. Fists are `null`. */

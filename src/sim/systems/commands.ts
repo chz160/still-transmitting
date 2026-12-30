@@ -5,7 +5,7 @@ import { has, move, overflow, remove } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Command, Input, SimEvent } from '../types.ts';
 import { dismantle, isKind, mend, place, stoke, transfer } from './build.ts';
-import { isFinal } from './capture.ts';
+import { isFinal, swap } from './capture.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
 import { relocate } from './relocate.ts';
@@ -74,10 +74,10 @@ function run(sim: Sim, c: Command): void {
       stoke(sim, c.id);
       break;
     case 'stash':
-      transfer(sim, c.id, c.from, c.n, 'in');
+      store(sim, c.id, c.from, c.n, 'in');
       break;
     case 'fetch':
-      transfer(sim, c.id, c.from, c.n, 'out');
+      store(sim, c.id, c.from, c.n, 'out');
       break;
     case 'noted':
       sim.state.story.noted = sim.state.known.clues.length;
@@ -85,6 +85,13 @@ function run(sim: Sim, c: Command): void {
       signalIn(sim, SIGNAL.asked);
       break;
   }
+}
+
+/** What lies in a heap is moved like what is in a box. Heaps and pieces are counted together, so a number is only ever one of the two. */
+function store(sim: Sim, id: number, from: number, n: number | undefined, way: 'in' | 'out'): void {
+  const heap = sim.state.packs.find((k) => k.id === id);
+  if (heap) swap(sim, heap, from, n, way);
+  else transfer(sim, id, from, n, way);
 }
 
 /**

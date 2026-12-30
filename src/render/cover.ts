@@ -86,6 +86,8 @@ interface Line {
   z: number;
   s: number;
   c: number;
+  /** The picture is one that is not cut open for anybody. */
+  whole?: boolean;
 }
 
 /** Places on a body that are looked for: metres to the side and above the ground. */
@@ -120,6 +122,24 @@ export function coveredFromCamera(area: Area, standing: Iterable<Standing>, x: n
   return true;
 }
 
+const open = (cut: 'scene' | 'ground', x: number, y: number, z: number, line: Line): boolean => !line.whole && cutOpen(cut, x, y, z, line.s, line.c);
+
+/** What stands between a point and the camera in a picture that is not cut open for anybody, as in the scenes: the ground and what is large, and whether a thing does. */
+export function wayToCamera(x: number, y: number, z: number, yaw: number) {
+  const line: Line = { x, y, z, s: Math.sin(yaw), c: Math.cos(yaw), whole: true };
+  return {
+    /** Whether a slope or a landmark is in the way. */
+    buried: (area: Area, bulks: readonly Bulk[]): boolean => underground(area, line) || bulks.some((b) => blocked(b, line)),
+    /** Whether this one is. */
+    crosses(t: Standing): boolean {
+      // Most things are far off to the side, and nothing that grows is wider than this.
+      if (Math.abs((t.x - x) * line.c - (t.z - z) * line.s) > WIDEST || (t.x - x) * line.s + (t.z - z) * line.c < -WIDEST) return false;
+      return crosses(t, line);
+    },
+  };
+}
+const WIDEST = 3;
+
 function crosses(t: Standing, line: Line): boolean {
   const outline = outlineOf(t.model, t.rot !== undefined);
   const [cos, sin] = QUARTERS[t.rot ?? 0];
@@ -133,7 +153,7 @@ function crosses(t: Standing, line: Line): boolean {
     const [dx, dz] = [(x - t.x) / t.size, (z - t.z) / t.size];
     const within = i < SLICES && (t.rot === undefined ? Math.hypot(dx, dz) < outline[i * 4 + 1]! : inBlock(outline, i, dx * cos + dz * sin, dz * cos - dx * sin));
     // Only the side toward the camera is drawn, so that is where a way through must be.
-    if (inside && !within && !cutOpen('scene', x, y, z, line.s, line.c)) return true;
+    if (inside && !within && !open('scene', x, y, z, line)) return true;
     inside = within;
   }
   return false;
@@ -159,7 +179,7 @@ function blocked({ x, y, z, block, vox }: Bulk, line: Line): boolean {
   for (let t = start; start < end; t += FINE) {
     const [i, j, k] = [from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t];
     const within = t < end && vox.get(Math.floor(i), Math.floor(j), Math.floor(k)) >= 0;
-    if (inside && !within && !cutOpen('scene', x + i * block, y + j * block, z + k * block, line.s, line.c)) return true;
+    if (inside && !within && !open('scene', x + i * block, y + j * block, z + k * block, line)) return true;
     inside = within;
     if (t >= end) return false;
   }
@@ -179,7 +199,7 @@ function underground(area: Area, line: Line): boolean {
     const y = line.y + flat / SLOPE;
     const z = line.z + line.c * flat;
     const within = heightAt(area, Math.floor(x), Math.floor(z)) / 2 > y;
-    if (inside && !within && !cutOpen('ground', x, y, z, line.s, line.c)) return true;
+    if (inside && !within && !open('ground', x, y, z, line)) return true;
     inside = within;
   }
   return false;

@@ -91,7 +91,13 @@ export const TARGET = {
 /** The landmarks and cave mouths, in metres. */
 export const PLACE = { enterReach: 2.4, leaveReach: 1.6, /** The same for what there is to look at in a cave. */ lookReach: 1.6, /** And for a barrier, from its edge. */ barrierReach: 1.7 };
 
-export const PICKUP = { autoRadius: 0.95, buttonRadius: 1.9, delay: 0.35 };
+export const PICKUP = {
+  autoRadius: 0.95,
+  buttonRadius: 1.9,
+  delay: 0.35,
+  /** Milliseconds that it is said for how much of a pack was taken, how much is left, and why. That is three things to read, and other messages are one. */
+  told: 4000,
+};
 
 export const COMBAT = {
   hitAt: 0.35,

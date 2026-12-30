@@ -14,6 +14,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
+import { CARD_IDS, NEED_CARDS, PROMPTS, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
 import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
 
@@ -42,6 +43,8 @@ type Game = TestWindow['__game'] & {
   engine: { lost: boolean };
   clock: { advance(s: number): number };
   loudness: Loudness;
+  steps: { prompt: PromptId | null; inBag?: () => string };
+  explain(card: CardId): void;
   controls: { hint(): void; take(yaw: number): Input };
   placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
@@ -72,7 +75,12 @@ export interface Stage {
   /** A campfire behind the player, so that there is a base in which things can be moved. */
   hearth(): void;
   say(...words: string[]): void;
+  /** Shows what a new player can do next. */
+  ask(prompt: PromptId): void;
   /** So many seconds into a shot of a scene. */
+  /** The same in the scene of the end of whoever is there. */
+  end(shot: number, t: number): void;
+  show(scenes: Scene[], shot: number, t: number): void;
   scene(of: 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING', shot: number, t: number): void;
   on(...events: (SimEvent | object)[]): void;
   /** Lets so many ticks pass, with the large button held or not. */
@@ -84,7 +92,9 @@ export interface Stage {
   /** Goes into the Tidewell or another cave by its mouth, and there to a letter in its plan (`data/caves.ts`). It is black but for the room that this is in. What closes the mouth is gone, and the mask is in the bag where it takes one. */
   cave(to?: string, of?: CaveId): void;
   /** A bag that lies in the Tidewell: the player's own, or that of somebody of this name who came before. */
-  lost(x: number, y: number, of?: string): void;
+  lost(x: number, y: number, of?: string, more?: object): void;
+  /** As many different things in the bag as go into it. */
+  full(): void;
   /** Somebody of the longest name who has done all that a journal can tell of. What is not said here lies a step away from the player, with the journal in reach. */
   fell(more?: object): void;
   bag(tab: string, press?: string): void;
@@ -123,7 +133,7 @@ const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { TAKE_DOWN: TAKE_DOWN.text, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -140,7 +150,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'needs empty, health low, not saved', open: (s) => (s.needs(0), (s.g.sim.state.player.hp = 12), (s.g.saves.trouble = 'full'), s.on(...['thirst', 'warmth', 'hunger'].map((need) => ({ type: 'need', need, level: 2 })))), sees: '.unsaved' },
   { name: 'the longest messages', open: (s) => s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm'), sees: '.toast' },
   { name: 'three messages beside the quick button', open: (s) => (s.needs(20), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
-  { name: 'no more drinks without a waterskin, and what is left of a pack because of that', open: (s) => (s.pack(['cleanWater', 3]), s.on({ type: 'refused', why: 'noWaterskin' }, { type: 'packBack', x: 0, y: 0, left: 1, why: 'noWaterskin' })), sees: '.toast' },
+  { name: 'no more drinks without a waterskin, and what is left of a pack because of that', open: (s) => (s.pack(['cleanWater', 3]), s.on({ type: 'refused', why: 'noWaterskin' }, { type: 'packBack', x: 0, y: 0, left: 1, took: 1, why: 'noWaterskin' })), sees: '.toast' },
   { name: 'a waterskin that is full', open: (s) => (s.pack(['dirtyWater', 10], ['waterskin', 1]), s.on({ type: 'refused', why: 'enoughWater' })), sees: '.toast' },
   { name: 'eating', open: (s) => void Object.assign(s.g.sim.state.player, { hp: 40, act: c.EATING }) },
   { name: 'just hit, without a flash', open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }), sees: '.health.struck' },
@@ -190,6 +200,12 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'taking down a piece of a ruin', open: (s) => (s.piece('stoneWall', { ruin: 1 }), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag' },
   { name: 'placing where somebody rests', open: (s) => (s.g.placing.start(s.g.sim, 'wall'), s.fell({ journal: { area: 'island', ...middle(s.g.placing.spot!), read: true } }), s.g.placing.aim(s.g.sim)), sees: '.tag.bad' },
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
+  // What a new player can do next, each as it comes, and then where there is least room for it.
+  ...(Object.keys(PROMPTS) as PromptId[]).map((id) => ({ name: `first steps: ${id}`, open: new Function('s', `s.g.controls.hint(), ${PROMPTS[id].points === 'place' ? "s.g.placing.start(s.g.sim, 'campfire'), s.g.placing.settle = 0, " : ''}s.ask('${id}')`) as Screen['open'], sees: '.prompt' })),
+  { name: 'first steps, with needs getting low and a message', open: (s) => (s.pack(), s.needs(20), s.ask('build'), s.say('+12 Driftwood')), sees: '.prompt' },
+  { name: 'first steps, with more messages than there is room for', open: (s) => (s.needs(20), s.ask('find'), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
+  { name: 'first steps, beside the words about a place', open: (s) => (s.g.placing.start(s.g.sim, 'campfire'), (s.g.placing.settle = 0), s.piece('campfire', { x: s.g.placing.spot!.x, y: s.g.placing.spot!.y }), s.g.placing.aim(s.g.sim), s.ask('free')), sees: '.tag' },
+  { name: 'that pieces can come down again', open: (s) => s.g.hud.toast(c.TAKE_DOWN, false, 5000), sees: '.toast.once' },
 ];
 
 /** In play too: at the mouths of the caves and in them. Each barrier with what opens it, without it and half way through it, each hazard with its words and its mark, and for every cave its name, what lies there and a clue. */
@@ -239,6 +255,10 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
   { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
   { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
+  { name: 'what is left of a pack', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), undefined, { opened: true })), sees: '.btn.main[data-verb=recover][aria-label="Take what is left"]' },
+  { name: 'what is left of a pack, with a full bag', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), undefined, { opened: true, pack: [{ item: 'stone', n: 2 }] })), sees: '.btn.main[data-verb=recover][aria-label="Open what is left"]' },
+  { name: 'the bag of somebody else, with a full bag', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 12 }, () => ({ item: 'stone', n: 30 })) })), sees: '.tag' },
+  { name: 'most of a pack taken, but not all of the drinks', open: (s) => s.on({ type: 'packBack', x: 0, y: 0, took: 14, left: 12, why: 'enoughWater' }), sees: '.toast' },
   { name: 'what was in the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name), s.hush(), s.play(8, true), s.play(1)), sees: '.toast' },
   { name: 'the journal of somebody who fell in a cave', open: (s) => (s.cave('B'), s.fell()), sees: '.btn.main[data-verb=read]' },
   { name: 'key gear is found', open: (s) => (s.cave('M'), s.cave('T'), s.play(3)), sees: '.toast' },
@@ -293,10 +313,19 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
   { name: 'box in a ruin, and nothing to mend it with', open: (s) => (s.pack(), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 })) },
+  { name: 'box in a ruin, which takes nothing', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.box p.why' },
   { name: 'box in a ruin that has just been made whole', open: (s) => (s.pack(['wood', 9]), s.piece('storage', { ruin: 1, hp: 99, box: [{ item: 'wood', n: 3 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')), sees: '.hold.box p.said' },
   { name: 'box, a drink that does not fit', open: (s) => (s.pack(['cleanWater', 3]), s.piece('storage', { box: [{ item: 'herbTea', n: 10 }] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=box] button.tile')), sees: '.hold.bag p.why' },
   { name: 'box, the waterskin put into it', open: (s) => (s.pack(['waterskin', 1], ['cleanWater', 10]), s.piece('storage', { box: [] }), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')), sees: '.hold.bag p.why' },
+  { name: 'what is left of a pack, on its page', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), undefined, { opened: true, pack: [{ item: 'stone', n: 2 }] }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=box] button.tile')), sees: '.menu.chest.pack .hold.bag p.why' },
+  { name: 'the bag of somebody else, on its page, after something was put down', open: (s) => (s.full(), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 23 }, () => ({ item: 'stone', n: 30 })) }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=bag] button.tile')), sees: '.menu.chest.pack .hold.box p.said' },
+  { name: 'a pack that takes no more, on its page', open: (s) => (s.pack(['wood', 9]), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 23 }, () => ({ item: 'stone', n: 30 })) }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=bag] button.tile')), sees: '.menu.chest.pack .hold.box p.why' },
+  { name: 'the last thing out of a pack', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number])), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=box] button.tile')), sees: '.menu.chest.pack .hold.box p.said' },
   { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },
+  { name: 'first steps in the bag, to craft', open: (s) => ((s.g.steps.inBag = () => 'craft'), s.bag('bag')), sees: '[data-tab=craft]' },
+  { name: 'first steps in the bag, to make', open: (s) => ((s.g.steps.inBag = () => 'craft'), s.bag('craft')), sees: '[data-do=make]' },
+  { name: 'first steps in the bag, to build', open: (s) => ((s.g.steps.inBag = () => 'build'), s.bag('bag')), sees: '[data-tab=build]' },
+  { name: 'first steps in the bag, to a campfire', open: (s) => ((s.g.steps.inBag = () => 'build'), s.bag('build')), sees: '[data-plan=campfire]' },
 ];
 
 /** Full-screen pages. */
@@ -308,6 +337,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
+  ...CARD_IDS.filter((id) => id !== 'need').map((id) => ({ name: `the card about ${id}`, open: new Function('s', `s.g.explain('${id}')`) as Screen['open'], sees: '.card .go' })),
+  ...Object.keys(NEED_CARDS).map((need) => ({ name: `the card about ${need}`, open: new Function('s', `s.g.sim.state.player.needs.${need} = 10, s.g.explain('need')`) as Screen['open'], sees: '.card .go' })),
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
@@ -357,6 +388,9 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'waking up on the shore', open: (s) => s.scene('WAKING', 0, 3), sees: '.skip' },
   ...TAKEN.shots.map((shot, i) => ({ name: `being taken, ${shot.name}`, open: new Function('s', `s.scene('TAKEN', ${i}, 2.6)`) as Screen['open'], sees: '.skip' })),
   { name: 'being taken, after a call', open: (s) => (s.scene('TAKEN', 1, 3), s.g.pause()), sees: '.scene .on' },
+  { name: 'the end of a survivor, where they fell', open: (s) => s.end(0, 1.5), sees: '.skip' },
+  { name: 'the end of a survivor, days later', open: (s) => s.end(1, 4), sees: '.skip' },
+  { name: 'the end of a survivor, after a call', open: (s) => (s.end(1, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'before the first raid', open: (s) => s.scene('GATHERING', 1, 3), sees: '.telling' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
@@ -404,6 +438,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.shade = 0;
         delete (navigator as { vibrate?: unknown }).vibrate;
         g.hud.stick.className = 'stick';
+        g.steps.prompt = null;
+        delete g.steps.inBag;
         for (const e of [g.glow, g.gathering]) (e.root.firstElementChild as HTMLElement).style.opacity = '0';
         document.querySelectorAll('.toast, .cues i').forEach((e) => e.remove());
         g.restart();
@@ -442,10 +478,11 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.sim.base.refresh();
       },
       hearth: () => s.piece('campfire', { id: 901, x: Math.floor(g.sim.state.player.x) - 2, hp: 40 }),
-      lost: (x, y, of) => {
+      full: () => s.pack(['spear', 1], ['stoneAxe', 1], ['stonePick', 1], ['hideCoat', 1], ['bandage', 2], ['berries', 7], ['cookedMeat', 3], ['cleanWater', 3], ['wood', 30], ['fibre', 20], ['leaves', 14], ['rope', 2], ['resin', 5], ['hide', 4]),
+      lost: (x, y, of, more = {}) => {
         const { state } = g.sim;
         const pack = [{ item: 'wood' as const, n: 1 }];
-        state.packs.push({ id: 901, area: 'tidewell', x, y, pack, weapon: null, quick: null });
+        state.packs.push({ id: 901, area: 'tidewell', x, y, pack, weapon: null, quick: null, ...more });
         const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
         const p = state.player;
         if (of === undefined) p.lost = bag;
@@ -468,12 +505,23 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         p.nth = 2;
       },
       scene(of, shot, t) {
+        s.show([window.__scenes[of]], shot, t);
+      },
+      end(shot, t) {
+        Object.assign(g.sim.state.player, { hp: 0, defeated: true, captured: true, cause: 'thirst' });
+        s.show([(g.engine as unknown as { endOfSurvivor(): Scene }).endOfSurvivor()], shot, t);
+      },
+      show(scenes, shot, t) {
         const player = g.scenes as unknown as { fresh: boolean; t: number; step(s: number): void };
-        g.stage([window.__scenes[of]], false, shot, () => {});
+        g.stage(scenes, false, shot, () => {});
         while (player.fresh) player.step(0);
         player.t = t;
       },
       say: (...words) => words.forEach((w) => g.hud.toast(w)),
+      ask(prompt) {
+        g.steps.prompt = prompt;
+        g.hud.showPrompt(prompt);
+      },
       on(...events) {
         g.hud.onEvents(events as SimEvent[]);
         g.banner.onEvents(events);

@@ -661,6 +661,10 @@ Small choices made without asking. Newest last.
 - **A note stops the world at once,** also in a fight. Nobody can read and dodge, and a page that waits for a quiet moment would come up when nobody asked for it.
 - **New means since the journal was last opened,** not since a note was read there: everybody has just read it when they found it. Notes that were found before this version count as new, because they had no words then.
 - **The signal leads to the gear and not only to the cave.** Who has opened a cave but not found what is in it is led back in, and the next survivor to the bag of the last one. That bag had no mark anywhere, and there is nothing else that says where the mask has gone.
+- **Close to where it leads, the goal says so, and the signal stays quiet (#155).** The other way, to let it come once for whoever has asked, would have to be remembered in the save for three seconds, and a mark that points to what is ten steps away says less than the sentence.
+- **A captive has no radio until they have their pack (#155).** They have it as soon as they have opened the pack (`LostPack.opened`, #141), also if something had to stay there: or somebody who leaves two arrows would wait for the signal in vain.
+  Whoever carried nothing has lost nothing, and hears it in the cell too. Outside it comes also without the pack: nothing else would tell them where to go.
+- **"Marks on the wall" stays in the store, and its words changed (#155).** Somebody who walks in by the mouth never has to go into the cell, and would miss it there. So Joss writes it after getting out, looking back.
 - **It never leads to a clue.** None is needed to finish, and a pointer to each would make a chore of them.
 - **Every 100 s by day, 180 s at night and in caves.** That is two or three times in a day of light: enough to turn round by, and too rare to follow step by step. Whoever wants it now reads the goal.
 - **It is silent for all of a raid night and while one of the Kept is within hearing on the island,** because the only player so far took the warning of a raid for a clue. In caves, where keepers are always near, only one that comes for the player silences it.
@@ -681,7 +685,7 @@ Small choices made without asking. Newest last.
 - **Repair at a ruin wants a press of its own.** Whoever fells trees beside one with the thumb down must not find their wood in a stranger's wall. It also stands behind nearly everything else that is in reach.
 - **A piece of a ruin stays where it is until it is whole.** "Repair it first" stands there for whoever wants to move it (#131). Otherwise the box of a ruin could be carried into the camp for nothing. Nor do its walls and its fire hold a base in its place, as they are nobody's.
 - **A gate of a ruin hangs open.** Closed, it would let the player through and nobody else, which is what only one's own gate does.
-- **The required things of a box that falls lie on the ground there,** where they glint. They only go back to where they came from when the whole ruin fades, as the design says.
+- **The required things of a box that falls lie on the ground there,** where they glint. They go back to where they came from when the whole ruin fades, as the design says, or when nobody can get at them (#31, below).
 - **Those who live there are heard first.** They stand at their posts from about 30 m on, which is outside of any picture. The first time that somebody comes within 18 m of one, it is on the radio, and then every 7 s while nobody has seen them. The list of who lives there is in the record of the survivor, so it is in the save.
 - **They go when they are beaten, and also when they are driven off.** Whoever has fled from there does not stand there again a minute later.
 - **The journal says only what is counted, and only that it happened.** No sentence says what somebody did not do: a game from before this version knows too little for that. No sentence uses a word of the story, says what a clue was, or speaks of a place that the writer never entered.
@@ -722,6 +726,17 @@ Small choices made without asking. Newest last.
 - **A lid that a thief has thrown aside comes along**, or the box would tell of a theft with no sign beside it.
 - **Nothing is put down on a tin that rattles or on a lost bag.** A new piece may stand there, because it takes long enough to build. This one is there at once, and would shut them in.
 
+## No game that cannot be won (#31)
+
+- **What is out of reach goes back to its cave, and no longer to the nearest free place.** That is what the issue asks for. The other way put a machete on the ground beside a closed camp, and the game has no word for why it lies there. At its source it is where whoever comes new looks anyway. A bag is still moved to the nearest place: the page about the death says where it lies.
+- **A corner does not count as reach.** A loose thing with walls on all four sides was taken for reachable if a tile across a corner was free, but no hand gets around that corner.
+- **The spores of the Choir let whoever has left key gear in there come back for it,** also without the mask, as they already do for a bag. The way out needs no mask, so whoever had put theirs down inside would have stood before a closed cave until they died. The bag has no button for that, but nothing in the game rules it out.
+- **"Cannot be reached" means by whoever has just landed.** For somebody who is alive nothing is moved: what they have walled in they can open again, and a thing that vanished from there would be a riddle.
+- **The check uses no code of the rules that it checks,** and calls a thing in an unknown place lost. It is meant to be a nuisance to whoever adds a new place for things. It does have to be told who may go through a mouth. That the spores really let somebody in for a loose thing is therefore only shown by a test that walks through with the button.
+- **What was kept at home is found by the signal (#32), and by nothing else.** The page about the death names bags only. The test for it plays somebody who gets the direction of the signal and nothing more, and stays where they are without it.
+  A first version of that test let them search on their own as well, and passed with a signal that pointed the wrong way: a whole island is searched in a few minutes.
+- **A raid that takes the player is none that they have lived through,** in the journal and in what checks it.
+
 ## Being taken alive (#135)
 
 - **The game is in the cell before the first picture,** and is saved there. The scene only tells of the half day that has gone by. So nothing that ends it (a tap, a call, an empty battery) can lead anywhere else, and nothing can be won or lost by skipping it.
@@ -733,6 +748,22 @@ Small choices made without asking. Newest last.
 - **No words.** What decides over life and death is on the page after it, and nothing else should have been read before that.
 - **Its models wait behind everything else** until somebody falls, because most minutes of play end without that. If somebody falls in the first seconds, the rest is made in the dark after the fall, with "Skip" on the screen.
 - **A game that is offered ends any scene.** A saved game that is found late takes the place of the one that has just begun, and that one's scene with it.
+
+## The end of a survivor (#136)
+
+- **The ruin in the scene is made by the game, on a copy.** The game makes it only when the next one comes ashore, after the card, and that stays so: a game that is closed on the card is still that of the dead. For the picture the state is copied, "Next survivor" is pressed on the copy, and the scene shows what is there then.
+  The dice of a ruin depend on the seed and the number of the survivor alone, so it is the same ruin whenever the button is really pressed. A test compares the whole state of the copy with the real one, for camps of every size, without one, and under the ground.
+- **Of that copy only the camp and what lies there is shown.** It also knows where the next one lands and who has moved into the ruin. Neither is in the picture.
+- **Trees that would hide the camp are left out of the second shot,** as if somebody had cut a window into the wood. In play they open around the player, but a hole as large as a camp would cut its own walls open as well. In about three of ten places in the pinewood nothing or little of a grave was to be seen before.
+  Ground and landmarks cannot be left out, so the camera takes a quarter or a half turn where they hide the most of it. That is rare: about one place in thirty. Its own walls may hide something, as they do in play.
+- **The bag, the cloth and the journal lie there from the beginning of the days on,** or as soon as whatever stands on their place has gone. They are where the game will have put them, which for somebody who died in a place that cannot be reached is not where they fell.
+- **Those who were after them have gone when the picture comes back.** A raid that goes on around the dead would be a second story, and this one is about what they leave behind.
+- **They are turned across the picture** where they would lie with their head or feet toward the camera, because somebody who lies like that looks on a phone as if they stood there with open arms. It is only in the scene, and at night it is brighter around them than in play for the same reason.
+- **A second or two for each day,** as in the opening. Nothing is faster than that, or it would flash.
+- **Four of the falling pieces are heard,** not all: a hundred would be a noise.
+- **It is as short as it can be and still be understood,** 8.5 s after the fall, because everybody sees it several times. It is not left out after the first time: it is another camp each time, and one tap ends it.
+- **It does not come again after the game was closed in the middle,** as with being taken alive. The card is what comes back.
+- **The short models are made while they fall, the ruin itself in the dark after it.** That takes longer than a picture may, and nobody sees a halt while the screen is black.
 
 ## The opening, and waking up on the shore (#134)
 
@@ -753,6 +784,26 @@ Small choices made without asking. Newest last.
 - **Planks, a ring and a scrap of cover lie beside them and stay until they have left.** They cannot be picked up. To take them away before the player's eyes would be odd, and to give them a use would make a game with the scene another one than without.
 - **No name in the waking.** Name and place come up in play as before (#29), once.
 - **Words stay for a second and 0.3 s for each word at the least.** That is slower than most people read, and a test holds it.
+
+## A pack that does not go into the bag all at once (#141)
+
+- **What was in the hand comes right after key gear,** before anything else, also if it is an axe. Whoever has just been robbed of everything wants to hold something again.
+- **A satchel comes first only if there is none in the bag.** A second one brings no room, and goes with the other worn gear.
+- **Arrows count as weapons,** and gadgets as worn gear: the list in the issue names neither.
+- **In the bag the things lie in the order that they had in the pack,** whatever went over first. So nobody has to look for their things in a new place, and what does not matter is not to be seen.
+- **The page opens only if nothing fits, and needs a press of its own.** Whoever has room for some of it gets that with one press, as before. If the page came by itself in the cell cave, it would come between a thumb and the way out.
+- **The button at a pack that nothing fits out of is not dim any more,** because it does something now. It stands behind trees and doors that are just as near: whoever has a full bag did not come for the rest.
+- **The page stays when the last thing is taken,** and says so. If it closed by itself, a second tap would land on the controls under it.
+- **"Things" are places in the bag,** as in the count of the page: 30 wood is one thing. Somebody who has no room counts places.
+- **Whether a pack has been opened is kept in the save** (`LostPack.opened`, version 15). Nothing that was there tells it for every pack: `player.lost` is struck out as things are fetched, a pack at a ruin belongs to nobody, and not everybody had something in their hand. In an older game it is taken from what
+  tells it at least sometimes: the thing from the hand is missing, or less is there than a survivor before had left. The very pack that was reported does not show it: there the spear is what stayed behind, and what was fetched is struck out. It looks untouched once more, until the next press.
+- **No store is safer than one's own box.** Two would have been. A ruined box is passed by thieves and is not looted again at the next death, and a pack on the ground is not either. So: **a ruined box gives what is in it, but takes nothing** until it is mended, and its page says so. That is the rule of all other pieces of a ruin, which do nothing until they
+  are whole. **A pack takes 14 things,** as many as a bag without a satchel and fewer than a box. If more lie there already, because everybody is brought to the same cell, whoever has a full bag can still put down one thing for each that they take. **At a death, a pack that has been opened is looted like a box:** half of its stacks go. One that nobody
+  has touched is still tied up and stays whole, and so does what the dead one had with them, so whoever comes next finds the last bag as it was. Putting something in counts as opening.
+- **What is needed to finish is never looted, from a pack as little as from a box,** and at least one thing is always left in a pack: the page about the end has just said where a bag lies.
+- **Thieves still go for boxes only.** What lies on the ground is mostly there because somebody had no room for it, and to lose it before they are back would be hard. That is as it has always been for loose things, and a pack holds less than a box.
+- **How much was taken and why the rest stays is said for four seconds,** and not for 1.9 like other messages: it is three things in one.
+- **A pack that comes onto an opened one makes it whole again,** because the upper one is what one sees.
 
 ## The scene before the first raid (#137)
 
@@ -782,3 +833,50 @@ If no such moment comes before the raid, the scene does not come, tonight or lat
 - **Always the same five Watchers,** whatever comes. Not the real number, not the Breaker or Caller who may be with them: the signs tell only that they come, about when, and from where. It is the same picture in every game, so it cannot be read as a count.
 - **The side is that of the picture.** If they come from the upper left of the screen, they step out at the upper left of the wood and look to the lower right, where a small fire burns if one burns at the base. The camera leaves the player to that side and comes back from there. So it can be understood without the line of text.
 - **The picture of play goes into the scene without a blink,** and back. A player who walks stands still in it. A thumb that lies on the stick has to be put down anew afterwards, like after every page.
+
+## Who explains what, and when (#36)
+
+The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.ts`, the cards and the gaps between all that speaks once in `src/ui/cards.ts`.
+
+**All that is said only once**, before this and now:
+
+| What | When | How | How often |
+|---|---|---|---|
+| "It heard you. Creep aside, then stand still" (#132) | At once, in the cave | Message with an ear | Once a survivor, once more after being taken |
+| The page after being taken (#22) | Waking in the cell | Page | Every first defeat |
+| "Find Vale. Your radio picks up her beacon …" (#32) | The first signal, about 30 s in | Message | Once a game, in the saved game |
+| Seven lines about the radio (#125) | With a figure of the radio | Message with a radio | Once a game |
+| The opening (#134), the scene before the first raid (#137) | The start; a quiet moment at dusk | Scene | Once a game |
+| **Five cards** | The first scouts, probe, raid, flag, low need | Page | Once a game |
+| **"Pieces can come down again: bag, Build"** | Three finished pieces, and none taken down or moved yet | Message | Once a game |
+| **"Get behind your walls, weapon in hand"** | Right after the scene before the first raid | Message | Once a game |
+| **Fourteen prompts for six first steps** | As the player gets there | Prompt | Until the step is done |
+
+**One order.** From first to last: what saves somebody now (the ear), the signal, which the game itself times, a card, the lines about the radio, the line about pieces, a prompt.
+
+- Nothing that explains comes within 12 s of anything else that did, and no card within 60 s of another card or of a scene. Two cards that are due in the same second come one after the other, in this order: raid, need, probe, scouts, flag. Only the ear, the signal and the line right after the scene of the raid do not ask.
+- While a card is on its way, and while the scene before the first raid may still come this evening, the radio and the line about pieces keep quiet. A prompt makes room for everything, its ring with it, and both are back as soon as there is room again. No message goes to make room for a prompt.
+- A card that is no longer true does not come. It is asked of the game each time, so nothing waits in a line.
+
+**When a card may stop the game.** Never while anything could be about to hit: a blow or an arrow on its way, one of the Kept within 20 m, an angry animal, a boar within 9 m, health lost within 8 s, the player at work or in a dodge. Never in a cave or the cell, with an outline in hand, with a thumb on a button, or while a message
+is on the screen. It waits for somebody who walks to stand still, but for 12 s at most. It counts as read when it is closed, not when it opens, so whoever closes the game on it sees it again.
+
+**Nothing twice.** The card about the first scouts says what the radio is and how to lose them, so three of the seven lines do not come after it. That about a probe takes one more, that about a raid the line about a raid. It also goes the other way round. The scene of the raid shows that they come and from where, and one line after it says what to do. The card about a raid only comes if the scene was missed.
+
+**A need is told once each time that it gets low, by a card or by a message** (`Cards.tell`). The first one waits up to 20 s for its card, without words and without the sound, while the meter already says "Thirsty"; that is long enough for somebody who walks all the time. If the card cannot come by then, because one of the Kept is near,
+something is in hand or a thumb never leaves the buttons, the message comes instead. Where it cannot come at all, or not within those 20 s because of the minute after another card, the message comes at once: in a cave, or on the evening of the scene. A need that has been said in a message has no card any more: the card is kept for the next one that can have it. If a second need
+gets low while the first still waits, it is said at once. Which needs were said is in `platform/told.ts` too, so a reload changes nothing.
+
+**With the tips off** (Settings, "Tips for new players") there are no prompts, no cards and neither of the two new lines. The radio and the needs then say in a few words what they said before, or somebody would never learn it.
+
+**Who gets the first steps.** The first survivor of a game that is younger than a minute when this phone first sees it, until the first evening. So a game that comes from a backup, or was begun before this version, has none, and neither has the next survivor. A new game on the same phone has them again, because somebody else may be playing; one tap
+on the cross of a prompt ends them. A tap on its words does nothing, because some of them ask for a tap somewhere else and the first steps do not come back in that game. What has been said is kept in `platform/told.ts`, so the saved game keeps its shape. What is left: a game that goes on on another phone, from a backup, may show each card there once more, because that phone does not know what this one said.
+
+**How they ask.** The words name the control and the control gets a yellow ring, in the bag as well. A step is done when it happens, whoever thought of it, so nobody is asked for what they have done. After 25 s without an answer a prompt goes away for 40 s. There is nothing about fighting, creeping or eating in them: that is said where it is needed.
+
+**How many words.** A new player who follows them gets 107 words in the first two minutes of play: 74 in twelve prompts, 11 of the signal, 22 of names, places and what came into the bag. Not counted are the 52 words of the opening, which can be skipped, and what stands in the bag. The most at once is a prompt and one message. The scripted first run
+is through after 52 s of play; people read, look and wander, and nobody has timed one yet. `tests/e2e/tips.spec.ts` counts the words and fails above 130.
+
+**Words wait while the game stands still.** Before, messages about the radio waited only behind the bag and a box, and went by unseen behind a pause, a call or a turned phone. Now whatever stops the game sets `Hud.still`, and what is said only once waits with it, unseen, for as long as that lasts.
+
+**The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.

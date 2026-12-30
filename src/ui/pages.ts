@@ -10,7 +10,7 @@ import { onTap } from './input.ts';
 
 /** Every page that there is. `tests/helpers/screens.ts` opens them all, and its test fails for one that is only in here. */
 export const PAGE_NAMES = [
-  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'woke', 'captured', 'defeat', 'journal',
+  'title', 'silent', 'sure', 'newer', 'taken', 'pause', 'update', 'settings', 'bag', 'box', 'clue', 'card', 'woke', 'captured', 'defeat', 'journal',
   'backup off', 'backup on', 'backup replace', 'backup forget', 'backup load', 'backup newer', 'backup sure',
 ] as const;
 export type PageName = (typeof PAGE_NAMES)[number];
@@ -193,6 +193,14 @@ export const newerPage = () => `
     <h2>This is an old version</h2>
     <p>Your game was last played in a newer version of Still Transmitting. It is safe. Reload to get that version, with a connection to the internet.</p>
     <div class="row"><button class="go" data-act="reload">Reload</button><button class="go quiet" data-act="unsaved">Play without saving</button></div>
+  </section>`;
+
+/** What something is and what to do about it, the first time that it happens. The button is in the middle and never where a thumb was in play. */
+export const cardPage = ({ title, text }: { title: string; text: string }) => `
+  <section class="page veil card">
+    <h2>${title}</h2>
+    <p>${text}</p>
+    <button class="go" data-act="on">Go on</button>
   </section>`;
 
 const RESTLESS: Record<Need, string> = { thirst: 'Thirst does not let you sleep on.', hunger: 'Hunger does not let you sleep on.', warmth: 'You are too cold to sleep on.' };

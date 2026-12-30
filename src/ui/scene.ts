@@ -199,7 +199,7 @@ export class ScenePlayer {
   private hear({ heard = [], beds = {} }: Shot, t: number): void {
     const from = this.told;
     this.told = t;
-    for (const b of BED_NAMES) this.levels[b].gain = beds[b] ?? 0;
+    for (const b of BED_NAMES) this.levels[b].gain = numberAt(beds[b] ?? 0, t);
     for (const h of heard) {
       if (h.at <= from || h.at > t) continue;
       const side = h.by === 'sea' || h.by === 'player' ? 0 : this.host.engine.sideOf(h.by);

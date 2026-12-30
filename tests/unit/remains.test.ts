@@ -7,6 +7,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import type { Point } from '../../src/sim/path.ts';
+import type { LostPack } from '../../src/sim/types.ts';
 import { raise, standAt } from '../helpers/build.ts';
 
 /** The camera above a place. */
@@ -45,6 +46,32 @@ describe('a heap', () => {
     expect(Math.hypot(s.packs[0]!.x - was.x, s.packs[0]!.y - was.y)).toBeGreaterThan(1);
     expect(s.packs).toHaveLength(2);
     expect(drawn(view, sim)).toEqual(lying(sim));
+  });
+
+  it('looks different once something has been taken out of it, and whole again with another pack on top, still in one draw call with the others', () => {
+    const sim = newGame({ seed: 2, area: 'island', peaceful: true });
+    const view = new StructuresView(new MeshBasicMaterial());
+    const meshes = () => view.group.children.filter((o) => o.visible) as Mesh[];
+    const heaps = [0, 1].map((i): LostPack => ({ id: 50 + i, area: 'island', x: 68.5 + 2 * i, y: 110.5, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }));
+    sim.state.packs.push(...heaps);
+    const look = () => {
+      view.update(sim, above(70, 110), 0);
+      const { geometry } = view.remains.modelOf(50)!;
+      geometry.computeBoundingBox();
+      return { geometry, high: geometry.boundingBox!.max.y };
+    };
+    const whole = look();
+    const drawn = meshes()[0]!.geometry;
+    heaps[0]!.opened = true;
+    const rest = look();
+    // Told from the other by its outline: it has sunk down to half the height.
+    expect(rest.high).toBeLessThan(whole.high * 0.55);
+    expect(meshes()).toHaveLength(1);
+    // The mesh was made again, at once.
+    expect(meshes()[0]!.geometry).not.toBe(drawn);
+    expect(view.remains.modelOf(51)!.geometry).toBe(whole.geometry);
+    delete heaps[0]!.opened;
+    expect(look().geometry).toBe(whole.geometry);
   });
 
   it('is one draw call and one shadow together with all others, and none where there is none or where nobody looks', () => {

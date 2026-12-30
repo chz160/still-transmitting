@@ -52,7 +52,8 @@ export class JournalTab implements Tab {
     this.shell.send({ type: 'noted' });
     // What is new may be far down. Its heading stands above it if it is the first of its cave.
     const { scroller } = this.roll;
-    const first = scroller.querySelector('.entry:has(i)');
+    // Not with `:has()`: a browser that does not know it throws, and the journal would never open.
+    const first = scroller.querySelector('.entry i')?.closest('.entry');
     if (first) {
       const on = first.previousElementSibling?.matches('h3') ? first.previousElementSibling : first;
       scroller.scrollTop += on.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
