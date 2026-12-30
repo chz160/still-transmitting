@@ -188,10 +188,10 @@ test('whatever keeps the backup from being this game is said, and only words tha
   await button(page, 'Back').tap();
   // What the phone would have noted in each case: a copy that is further on, with or without having been loaded here, and one that was loaded and may not have been kept.
   const cases = [
-    ['older', 'Your backup is further on than this game.', false, { ahead: true }],
-    ['loaded', 'Your backup is the game that you loaded, not this one.', false, { ahead: true, loaded: true }],
-    ['unsure', 'Your backup has stopped, so it may not be this game.', true, { failed: 'other', loaded: true }],
-    ['strange', 'Your backup has stopped, so it may not be this game.', true, { failed: 'other' }],
+    ['older', 'Your backup is further on than this game. Open Backup to choose, and after that tap “Copy”.', false, { ahead: true }],
+    ['loaded', 'Your backup is the game that you loaded, not this one. Open Backup to choose, and after that tap “Copy”.', false, { ahead: true, loaded: true }],
+    ['unsure', 'Your backup has stopped, so it may not be this game. Open Backup, tap “Back up now”, and after that “Copy”.', true, { failed: 'other', loaded: true }],
+    ['strange', 'Your backup has stopped, so it may not be this game. Open Backup, tap “Back up now”, and after that “Copy”.', true, { failed: 'other' }],
   ] as const;
   for (const [why, words, over, change] of cases) {
     const said = await page.evaluate((change) => {
@@ -205,10 +205,13 @@ test('whatever keeps the backup from being this game is said, and only words tha
     await toPicture(page);
     await entry(page).tap();
     const first = steps(page).locator('p').first();
-    await expect(first, why).toContainText(words);
-    await expect(first, why).toContainText('“Copy”');
+    await expect(first, why).toHaveText(words);
     // Where the copy may be the game that they want, nothing leads straight to writing over it.
-    expect((await first.textContent())!.includes('Back up now'), why).toBe(over);
+    expect(words.includes('Back up now'), why).toBe(over);
+    // What the words name is there.
+    await button(page, 'Open Backup').tap();
+    for (const [, name] of words.matchAll(/“(.+?)”/g)) await expect(button(page, name!), why).toBeVisible();
+    await button(page, 'Back').tap();
     await button(page, 'Back').tap();
   }
 });

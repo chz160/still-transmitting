@@ -37,8 +37,8 @@ const TAKE: Record<Takes, string> = {
   strange: 'Your backup has stopped, so it may not be this game. Open Backup, tap “Back up now”, and after that “Copy”.',
   unsure: 'Your backup has stopped, so it may not be this game. Open Backup, tap “Back up now”, and after that “Copy”.',
   // Here the copy may well be the game that they want, so nothing leads straight to writing over it.
-  loaded: 'Your backup is the game that you loaded, not this one. Open Backup to choose one, and after that tap “Copy”.',
-  older: 'Your backup is further on than this game. Open Backup to choose one, and after that tap “Copy”.',
+  loaded: 'Your backup is the game that you loaded, not this one. Open Backup to choose, and after that tap “Copy”.',
+  older: 'Your backup is further on than this game. Open Backup to choose, and after that tap “Copy”.',
 };
 
 /**
