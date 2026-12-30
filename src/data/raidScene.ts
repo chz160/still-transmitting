@@ -15,7 +15,7 @@ export const RAID_SCENE = {
   after: 5,
   /** At least so long before they are there. A moment later than that it does not come any more. */
   before: 20,
-  /** For so long no button has been pressed, nothing is being placed, and the bag has been shut. */
+  /** For so long no button has been pressed, also not the one that turns the camera, there has been nothing in hand to build with, and the bag has been shut. */
   hands: 2.5,
   /** At first it waits for a player who has stood still for so long, and only so far into dusk. After that it also comes to one who walks. */
   still: 1,

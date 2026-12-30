@@ -38,7 +38,15 @@ export class RaidScene {
     this.free = this.stood = 0;
   }
 
-  /** Before each tick, with what the player does in it. `building` while something is being placed, moved or taken down, `ready` if all that it shows is made. True if it comes now, and then never again. */
+  /** A button that the game itself learns nothing of, such as the one that turns the camera. */
+  pressed(): void {
+    this.free = 0;
+  }
+
+  /**
+   * Before each tick, with what the player does in it. `building` while they have something in hand to place, move or take down with, also while that makes room for a fight: they go on with it as soon as
+   * they are left alone. `ready` if all that the scene shows is made. True if it comes now, and then never again.
+   */
   due(sim: Sim, input: Input, building: boolean, ready: boolean): boolean {
     const stands = this.stands(sim);
     this.free = building || input.action || input.dodge || input.quick || input.commands.length ? 0 : this.free + DT;

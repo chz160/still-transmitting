@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RAID_SCENE } from '../../src/data/raidScene.ts';
 import { TIME } from '../../src/data/light.ts';
+import { PLACING } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
@@ -8,6 +9,7 @@ import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
+import { Placing } from '../../src/ui/placing.ts';
 import { mayTell, RaidScene } from '../../src/ui/raidScene.ts';
 import { keepTold, readTold } from '../../src/platform/told.ts';
 import { evening, untilThen } from '../helpers/night.ts';
@@ -90,6 +92,37 @@ describe('the scene before the first raid', () => {
     const sim = dusk(20);
     const rule = new RaidScene();
     expect(asks(rule, sim, 10, input, building)).toBeNull();
+    expect(asks(rule, sim, 5)).toBeCloseTo(RAID_SCENE.hands, 1);
+  });
+
+  it('does not come while a blueprint makes room for a fight, nor before it has been put away', () => {
+    const sim = dusk(20, (s) => { const p = s.state.player; spawnKept(s, 'watcher', p.x + 1.5, p.y).mode = 'charge'; });
+    const [rule, placing] = [new RaidScene(), new Placing()];
+    const goesOn = (seconds: number): number | null => {
+      for (let i = 1; i <= seconds * TICK_RATE; i++) {
+        placing.step(sim, { pressed: false, held: false });
+        if (rule.due(sim, idleInput(), placing.tool !== null, true)) return i / TICK_RATE;
+      }
+      return null;
+    };
+    placing.start(sim, 'campfire');
+    expect(placing.waiting).toBe(true);
+    expect(goesOn(5)).toBeNull();
+    // It goes down, and the outline is not back yet.
+    sim.state.kept[0]!.mode = 'down';
+    expect(goesOn(PLACING.calm - 0.1)).toBeNull();
+    expect(placing.on).toBe(false);
+    expect(goesOn(5)).toBeNull();
+    expect(placing.on).toBe(true);
+    placing.stop();
+    expect(goesOn(5)).toBeCloseTo(RAID_SCENE.hands, 1);
+  });
+
+  it('starts to count anew when the camera is turned', () => {
+    const sim = dusk(20);
+    const rule = new RaidScene();
+    expect(asks(rule, sim, RAID_SCENE.hands - 0.1)).toBeNull();
+    rule.pressed();
     expect(asks(rule, sim, 5)).toBeCloseTo(RAID_SCENE.hands, 1);
   });
 

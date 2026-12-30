@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { expect as strict, test, type Page } from '@playwright/test';
+import type { OrthographicCamera, Vector3 } from 'three';
 import { TIME } from '../../src/data/light.ts';
-import { GATHERING } from '../../src/data/raidScene.ts';
+import { GATHERING, RAID_SCENE } from '../../src/data/raidScene.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import type { GameState } from '../../src/sim/types.ts';
+import type { Stage } from '../../src/render/scenes/stage.ts';
+import type { Placing } from '../../src/ui/placing.ts';
 import { stored } from '../helpers/address.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { compare, countGl, holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
@@ -22,7 +27,7 @@ declare const window: Window & TestWindow & {
   __game: {
     scenes: { at: { scene: string; shot: string; t: number } | null; dark: number; levels: Record<string, { gain: number }> };
     raidScene: { stands(sim: object): string }; controls: { enabled: boolean; take(yaw: number): { move: { x: number; y: number } } }; sound: { log: string[]; muted?: boolean };
-    show(sim: object): void; offer(s: GameState): void; onNewVersion(v: string): void; bag: { on: boolean };
+    show(sim: object): void; offer(s: GameState): void; startPlacing(tool: string): void; placing: Placing; onNewVersion(v: string): void; bag: { on: boolean };
   };
   __settings: PhoneSettings; __loss: { loseContext(): void; restoreContext(): void }; __full: number;
 };
@@ -33,6 +38,8 @@ test.describe.configure({ timeout: 240_000 });
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
 const LONG = GATHERING.shots.reduce((n, o) => n + o.seconds, 0);
+/** Ticks for which the hands have to be free. One less, because a tick may lie on either side of a frame. */
+const HANDS = RAID_SCENE.hands * TICK_RATE - 1;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const frames = (page: Page, n: number, ms = 50) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [n, ms]);
 const at = (page: Page) => page.evaluate(() => window.__game.scenes.at);
@@ -320,7 +327,8 @@ test('a new version waits until it is over', async ({ page }) => {
 
 test('it does not come while the bag is open, nor just after, and whoever does not see it loses no sign', async ({ page }) => {
   await open(page, dusk((s) => (s.state.tick += 6 * 30)));
-  await frames(page, 6);
+  // Long enough with free hands that it would come in a moment.
+  expect((await comes(page, RAID_SCENE.hands - 0.4)).shots).toEqual([]);
   await page.locator('[data-b=bag]').tap();
   const inBag = await mode(page);
   expect(inBag).not.toBe('playing');
@@ -328,7 +336,7 @@ test('it does not come while the bag is open, nor just after, and whoever does n
   await page.evaluate(() => window.__game.play());
   const { shots, waited } = await comes(page, 10);
   expect(shots).toEqual(['away']);
-  expect(waited).toBeGreaterThan(2 * 30);
+  expect(waited).toBeGreaterThanOrEqual(HANDS);
   // The same evening with somebody about: no scene, but the hum, and the glow at the edge.
   const game = dusk((s) => {
     const p = s.state.player;
@@ -341,6 +349,92 @@ test('it does not come while the bag is open, nor just after, and whoever does n
   expect((await comes(page, 8)).shots).toEqual([]);
   expect(await page.evaluate(() => window.__game.sound.log)).toContain('hum');
   await expect(page.locator('.gathering')).toBeVisible();
+});
+
+test('it does not come while something is in hand to place with, also not when a fight has just interrupted that', async ({ page }) => {
+  // So late in dusk that it would come at once to whoever has their hands free.
+  await open(page, dusk((s) => {
+    s.state.tick += 14 * TICK_RATE;
+    const p = s.state.player;
+    const spots = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).map((a) => ({ a, x: p.x + Math.cos(a) * 1.4, y: p.y + Math.sin(a) * 1.4 }));
+    const at = spots.find((o) => s.paths.open(s.area, Math.floor(o.x), Math.floor(o.y)))!;
+    Object.assign(spawnKept(s, 'watcher', at.x, at.y), { hp: 1, mode: 'watch' });
+    p.facing = at.a;
+  }));
+  await page.evaluate(() => window.__game.startPlacing('campfire'));
+  const stands = () => page.evaluate(() => {
+    const { placing, sim } = window.__game;
+    return { tool: placing.tool, waiting: placing.waiting, foes: sim.state.kept.filter((k) => k.mode !== 'down').length };
+  });
+  await frames(page, 3);
+  expect(await stands()).toEqual({ tool: 'campfire', waiting: true, foes: 1 });
+  for (let i = 0; i < 12 && (await stands()).foes; i++) {
+    await page.locator('[data-b=action]').tap();
+    await frames(page, 14, 33);
+  }
+  // It lies there, and the blueprint is about to come back.
+  expect(await stands()).toEqual({ tool: 'campfire', waiting: true, foes: 0 });
+  expect((await comes(page, 8)).shots).toEqual([]);
+  expect(await stands()).toEqual({ tool: 'campfire', waiting: false, foes: 0 });
+  // It was only that: once it is put away, the scene comes.
+  await page.locator('[data-b=cancel]').tap();
+  const { shots, waited } = await comes(page, 8);
+  expect(shots).toEqual(['away']);
+  expect(waited).toBeGreaterThanOrEqual(HANDS);
+});
+
+test('it does not come just after the camera was turned', async ({ page }) => {
+  await open(page, dusk((s) => (s.state.tick += 14 * TICK_RATE)));
+  expect((await comes(page, RAID_SCENE.hands - 0.4)).shots).toEqual([]);
+  await page.locator('[data-b=rotate]').tap();
+  const { shots, waited } = await comes(page, 8);
+  expect(shots).toEqual(['away']);
+  expect(waited).toBeGreaterThanOrEqual(HANDS);
+});
+
+test('the picture goes to the side that they really come from, and they are seen on that side of the screen, however the camera stands', async ({ page }) => {
+  const game = dusk((s) => (s.state.tick += 6 * TICK_RATE));
+  await open(page, game);
+  // Not opposite each other, and not all where the sea is.
+  for (const [n, from] of [0.3, 1.9, -2.7, -1.1].entries()) {
+    await load(page, { ...game, seed: game.seed + n, attention: { ...game.attention, raid: { ...game.attention.raid!, from } } });
+    if (n) await page.locator('[data-b=rotate]').tap();
+    expect((await comes(page)).shots).toEqual(['away']);
+    const seen = await page.evaluate((from) => {
+      const g = window.__game;
+      const { camera, sim } = g.engine as unknown as { camera: OrthographicCamera; sim: Sim };
+      const { stage } = g.engine as unknown as { stage: Stage };
+      const V = camera.position.constructor as new (x?: number, y?: number, z?: number) => Vector3;
+      const wide = innerWidth / innerHeight;
+      /** Where something in the world is on the screen, with both ways in the same measure. */
+      const onScreen = (v: Vector3) => ((v = v.clone().project(camera)), { x: v.x * wide, y: v.y });
+      const goTo = (shot: string, t: number) => {
+        for (let i = 0; i < 200 && !(g.scenes.at!.shot === shot && g.scenes.at!.t >= t); i++) window.__frames(1, 50);
+      };
+      // As in play: the first picture of the scene is still that one.
+      const p = sim.state.player;
+      const [me, there] = [onScreen(new V(p.x, 0, p.y)), onScreen(new V(p.x + Math.cos(from) * 5, 0, p.y + Math.sin(from) * 5))];
+      const side = { x: there.x - me.x, y: there.y - me.y };
+      const was = camera.position.clone();
+      const went = () => ({ x: camera.position.x - was.x, z: camera.position.z - was.z });
+      goTo('away', 0.9);
+      const away = went();
+      // When they come out of the trees.
+      goTo('wood', 0.7);
+      const people = ['first', 'second', 'third', 'fourth', 'fifth'].map((id) => onScreen(stage.spotOf(id, new V())!));
+      goTo('back', 0.15);
+      const back = went();
+      return { turn: Math.round(g.engine.cameraYaw / (Math.PI / 2) - 0.5), side, away, back, people };
+    }, from);
+    expect(seen.turn, 'quarter turns of the camera').toBe(n);
+    for (const [what, { x, z }] of [['away', seen.away], ['back', seen.back]] as const) {
+      const far = Math.hypot(x, z);
+      expect(far, what).toBeGreaterThan(1);
+      expect((x * Math.cos(from) + z * Math.sin(from)) / far, `${what}, from ${from}`).toBeGreaterThan(0.99);
+    }
+    const middle = { x: seen.people.reduce((s, o) => s + o.x / 5, 0), y: seen.people.reduce((s, o) => s + o.y / 5, 0) };
+    expect((middle.x * seen.side.x + middle.y * seen.side.y) / (Math.hypot(middle.x, middle.y) * Math.hypot(seen.side.x, seen.side.y)), `on the screen, from ${from}`).toBeGreaterThan(0.9);
+  }
 });
 
 test('the picture of play goes into it without a blink, and with less flashing nothing comes out of the dark in a jump', async ({ page }) => {

@@ -700,7 +700,8 @@ Small choices made without asking. Newest last.
 
 - a raid is planned for tonight, they are not there yet, and at least 20 s are left until they are. It is dusk, and has been for 5 s, so the hum and the glow were there first;
 - the player is on the island and within 40 m of their base, stands on their feet and is not asleep, held, dodging or busy with anything;
-- for 2.5 s no button has been pressed or held, nothing is being placed, moved or taken down, and no page or bag was open;
+- for 2.5 s no button has been pressed or held, also not the one that turns the camera, and no page or bag was open;
+- for as long there has been nothing in hand to place, move or take down with. A blueprint that makes room for a fight is still in hand: whoever is interrupted by one of the Kept goes on building, and is not shown a scene instead;
 - nothing took health in the last 10 s, no arrow flies, no animal is angry, and no boar is within 14 m;
 - not one of the Kept is about anywhere on the island, apart from those who lie on the ground. Also not one who only watches from afar: they may make up their mind at any moment;
 - until 12 s of dusk have passed, the player has stood still for a second. After that it also comes to one who walks.
@@ -711,7 +712,7 @@ If no such moment comes before the raid, the scene does not come, tonight or lat
   rest one of the Kept was about all the time, or it slept. Nothing had been pressed or had hurt it in the 2 s before, nothing hurt it and nobody was near it in the 6 s after, and the raid came 43 s later at the earliest. Whether that is often enough for people is asked at the next playtest.
 - **Strict about the Kept, because it costs little.** Those who are about at dusk before a raid were 1 to 38 m away in these games and mostly fighting. A rule with a distance would have let the scene in between two attacks.
 - **It is marked as seen when it begins.** Whoever closes the game in the middle comes back into play and not into the scene: here, unlike in the opening, somebody is about to be attacked.
-- **That is kept on this phone, by the game** (`platform/told.ts`, as with the words of the radio), and not in the save. The world does not know that somebody was shown a picture. The saved game keeps its shape. A save that is loaded on another phone may show it once more.
+- **That is kept on this phone, by the game** (`platform/told.ts`, as with the words of the radio), and not in the save. The world does not know that somebody was shown a picture. The saved game keeps its shape. So it may come once more, or on the evening of a later raid, for a save that is loaded on another phone or that comes from before this version. The save itself does not say that a raid has been.
 - **For the card about a raid (#36):** `raidScene.stands(sim)` says `open`, `seen` or `missed`. Only `missed` leaves something for a card to say. So never both.
 - **They come from where it shows.** It has the side from the raid itself, like the hum and the glow. Of 60 raids on players who waited in a base, at all four sites, the first came from within 0.7 of a radian of it every time. Somebody who walks off to a place that cannot be reached from there is come for
   from another side, with and without the scene.

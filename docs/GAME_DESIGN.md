@@ -222,7 +222,7 @@ as long as they sleep. If a need wakes them before the raid is due, it still com
 
 - **It comes only when nothing can happen:** at dusk, at least 20 s before the raid, to somebody at their base who has their hands free, was not hurt, and has none of the Kept about. The exact rule is in `DECISIONS.md`. If there is no such moment before the first raid, it never comes.
 - **It says no more than the signs do:** that they come, and from where. The picture is the same whoever and however many they are. The hum, the glow and the words about the radio come as they always do, before it, after it and without it.
-- **Once in a game,** and never after a raid. Whoever closes the game in the middle of it comes back into play.
+- **Once in a game,** and never after a raid that this phone has seen. Whoever closes the game in the middle of it comes back into play.
 
 **Under the ground** the player is away from the island. Attention falls as it does far from the base, and what happens in a cave does not raise it: no blow, killing or broken door in there. Fires that burn at the
 base at night still do. The stage still turns at dusk and dawn. Glow, hum, birds, footprints and flags belong to the island: in a cave none of it is heard or seen, and all of it is as it should be at the first step outside.

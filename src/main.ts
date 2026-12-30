@@ -297,6 +297,7 @@ class Game {
     this.controls.onRotate = (by) => {
       this.engine.rotate(by);
       this.hud.marks.turn(by);
+      this.raidScene.pressed();
     };
     this.controls.onPause = () => (this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause());
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
@@ -886,7 +887,7 @@ class Game {
         const command = this.placing.step(this.sim, this.controls.thumb('place'));
         if (command) this.controls.send(command);
         const input = this.controls.take(this.engine.cameraYaw);
-        if (!NO_SCENES && this.raidScene.due(this.sim, input, this.placing.on, this.engine.has(GATHERING))) {
+        if (!NO_SCENES && this.raidScene.due(this.sim, input, this.placing.tool !== null, this.engine.has(GATHERING))) {
           this.tellRaid();
           break;
         }
