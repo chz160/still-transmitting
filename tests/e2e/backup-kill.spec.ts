@@ -272,7 +272,7 @@ test.describe('loading a later copy of the same game', () => {
   test('puts the game on the disk before the phone knows the copy, and the note about that too', async () => {
     const page = await before();
     await button(page, 'Load it').tap();
-    await expect.poll(async () => (await log(page)).filter((l) => l === 'copy: written')).toHaveLength(1);
+    await expect.poll(() => log(page)).toContain('copy: written');
     expect(await log(page)).toEqual(['game: strict', 'game: written', `knows ${copy.sum}`, 'copy: strict', 'paused', `knows ${copy.sum}`, 'copy: written']);
     expect(await tick(page)).toBe(copy.tick);
   });
