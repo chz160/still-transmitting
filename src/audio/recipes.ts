@@ -214,8 +214,8 @@ export const SOUNDS: Record<SoundName, Recipe> = {
    */
   signal: (v) => {
     for (const [at, hold] of [[0, 0.75], [1.15, 0.15]] as const) {
-      v.tone('sine', 784, 784, 0.22, 0.12, at, 0.05, hold);
-      v.tone('sine', 1568, 1568, 0.2, 0.05, at, 0.05, hold);
+      v.tone('sine', 1047, 1047, 0.22, 0.12, at, 0.05, hold);
+      v.tone('sine', 2093, 2093, 0.2, 0.05, at, 0.05, hold);
     }
   },
   /** An animal at its food: a few soft nibbles. */

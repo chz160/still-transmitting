@@ -5,7 +5,7 @@ import { ROOM_OPENS } from '../../src/data/light.ts';
 import { BARRIERS, PLACES, type Barrier } from '../../src/data/places.ts';
 import type { Saved } from '../../src/sim/save.ts';
 import type { GameState } from '../../src/sim/types.ts';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
+import { countGl, holdFrames, holdMessages, ON_ISLAND, playNew, type TestWindow } from '../helpers/page.ts';
 import { CAVE_IDS, goInto, KEYS, toMouth } from '../helpers/underground.ts';
 
 /** The Tidewell for somebody who walks in: the way in and out, rooms that come out of the black, and what is found there. Being taken there is in capture.spec.ts. */
@@ -199,7 +199,7 @@ test('a room is black until somebody stands in its door, whatever burns in it, t
   (await bright(page, hall)).forEach((v, k) => expect(Math.abs(v - film.at(-1)![k]!)).toBeLessThan(4));
 });
 
-for (const cave of CAVE_IDS) test(`every clue in the ${cave} is under the large button, says one sentence, and is found for good`, async ({ page }) => {
+for (const cave of CAVE_IDS) test(`every clue in the ${cave} is under the large button, opens the page of its note, which stops the world, and is found for good`, async ({ page }) => {
   await countGl(page, false);
   await holdFrames(page);
   await goInto(page, cave);
@@ -219,17 +219,28 @@ for (const cave of CAVE_IDS) test(`every clue in the ${cave} is under the large 
     await put(page, [x + side[0], y + side[1]]);
     // Long enough for a word about the ground, where there is one.
     await frames(page, 12);
-    await expect(action(page), id).toHaveAttribute('aria-label', 'Look');
+    await expect(action(page), id).toHaveAttribute('aria-label', 'Read');
     await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
     await thumb(page, true);
-    // Read at once: a message goes by the real clock, and may be gone when a slow machine asks for it.
-    const says = await page.evaluate(() => {
-      window.__frames(3);
-      return [...document.querySelectorAll('.toast')].map((t) => t.textContent);
-    });
+    await frames(page, 2);
+    const note = page.locator('.reading');
+    await expect(note.getByRole('heading')).toHaveText(CLUES[id].name);
+    await expect(note).toContainText(CLUES[id].about);
+    expect(await note.locator('.paper p:not(.by)').allTextContents()).toEqual(CLUES[id].note);
+    const { tick, last } = await page.evaluate(() => ({ tick: window.__game.sim.state.tick, last: window.__game.sim.state.known.clues.at(-1) }));
+    expect(last).toBe(id);
     await thumb(page, false);
-    expect(says).toEqual([CLUES[id].about]);
-    expect(await page.evaluate(() => window.__game.sim.state.known.clues.at(-1))).toBe(id);
+    await frames(page, 30);
+    expect(await page.evaluate(() => window.__game.sim.state.tick)).toBe(tick);
+    await holdMessages(page);
+    // It takes no taps until whoever pressed twice has seen it.
+    await expect(async () => {
+      await button(page, 'Go on').tap();
+      await expect(note).toBeHidden({ timeout: 100 });
+    }).toPass();
+    await frames(page, 2);
+    await expect(page.locator('.toast')).toHaveText(['It is in your journal now']);
+    await page.evaluate(() => document.querySelector('.toasts')!.replaceChildren());
     await frames(page, 3);
   }
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));

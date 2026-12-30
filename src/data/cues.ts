@@ -93,7 +93,6 @@ export const SOUND_CUES = {
   surge: { mark: 'threat', far: true },
   hum: { told: 'a glow at the edge of the picture on the side that they will come from', like: 'sign' },
   ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
-  signal: { mark: 'beacon', far: true },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },
   grunt: { mark: 'alarm' },
@@ -113,6 +112,7 @@ export const SOUND_CUES = {
   fizzle: { told: 'a message, and it gets darker' },
   tap: { told: 'the button changes' },
   defeat: { told: 'the fall and a page' },
+  signal: { mark: 'beacon', far: true },
 } as const satisfies Record<string, { mark: MarkLook; far?: true } | { told: string; like?: MarkLook }>;
 export type SoundName = keyof typeof SOUND_CUES;
 

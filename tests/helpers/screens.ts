@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES, type CavePlan } from '../../src/data/caves.ts';
 import { BREATH } from '../../src/data/hazards.ts';
+import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
@@ -101,7 +102,9 @@ const lettersOf = ({ rows }: CavePlan) => Object.fromEntries(rows.flatMap((row, 
 const IN = Object.fromEntries(Object.entries(CAVES).map(([id, plan]) => [id, lettersOf(plan)])) as Record<CaveId, Record<string, [number, number]>>;
 /** As long as a name can be. */
 const LONGEST = { name: 'Anselm Marchetti' };
-const consts = { EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+/** The one with the most to read. */
+const LONG_NOTE = CLUE_IDS.reduce((a, b) => (CLUES[b].note.join('').length > CLUES[a].note.join('').length ? b : a));
+const consts = { NOTES: CLUE_IDS, LONG_NOTE, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 
@@ -139,6 +142,8 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'the place with the longest name', open: (s) => (Object.assign(s.g.sim.state.player, { x: 122, y: 178, prevX: 122, prevY: 178 }), s.on({ type: 'found', place: 'wreck', x: 0, y: 0 })), sees: '.banner' },
   { name: 'marks', open: (s) => (['call', 'threat', 'sign'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
   { name: 'marks of animals', open: (s) => (['beast', 'alarm', 'bird'] as const).forEach((look, i) => s.g.hud.cue(Math.cos(i * 2), Math.sin(i * 2), look, 1e6)), sees: '.cues i' },
+  { name: 'the first time that the signal is heard', open: (s) => s.on({ type: 'signal', x: 400, y: 20, first: true }), sees: '.cues i[data-look=beacon]' },
+  { name: 'the signal, and what is said about it', open: (s) => s.on({ type: 'signal', x: -300, y: 110, first: true }), sees: '.toast' },
   { name: 'glows and the trace of the radio', open: (s) => (s.g.wire.show('ticks'), s.g.glow.root.querySelector<HTMLElement>('.beacon')!.style.setProperty('opacity', '0.7'), s.g.gathering.root.querySelector<HTMLElement>('.gathering')!.style.setProperty('opacity', '0.8')) },
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
 ];
@@ -180,13 +185,13 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'hit by the spores', open: (s) => (s.cave('*', 'choir'), s.breath(2), s.play(3)), sees: '.health.struck, .hurt:not([style*="opacity: 0;"])' },
 
   { name: 'something to look at in a cave', open: (s) => s.cave('B'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at, in the longest words', open: (s) => (s.cave('B'), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at', open: (s) => (s.cave('B'), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'something to look at in the Rootcellar', open: (s) => s.cave('A', 'rootcellar'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at in the Rootcellar', open: (s) => (s.cave('A', 'rootcellar'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at in the Rootcellar', open: (s) => (s.cave('A', 'rootcellar'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'something to look at in the Sump', open: (s) => s.cave('E', 'sump'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at in the Sump', open: (s) => (s.cave('E', 'sump'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at in the Sump', open: (s) => (s.cave('E', 'sump'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'something to look at in the Choir', open: (s) => s.cave('C', 'choir'), sees: '.btn.main[data-verb=look]' },
-  { name: 'what is looked at in the Choir, in the longest words of all', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.toast' },
+  { name: 'what is looked at in the Choir', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
   { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
   { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
@@ -222,6 +227,11 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'map', open: (s) => s.bag('map', '.pin.cave') },
   { name: 'map, a cave that is barred', open: (s) => s.bag('map', '.pin[data-place=sump]') },
   { name: 'map, in a cave', open: (s) => (s.cave(), s.bag('map')) },
+  { name: 'journal, before there is anything in it', open: (s) => s.bag('journal'), sees: '.notes .none' },
+  { name: 'journal, and something new in it', open: (s) => ((s.g.sim.state.known.clues = ['marks', 'storeBook', 'pumpLog']), (s.g.sim.state.story.noted = 1), s.bag('journal')), sees: '.entry i' },
+  { name: 'journal, full, and what lies in somebody else’s bag', open: (s) => ((s.g.sim.state.known.clues = [...c.NOTES]), (s.g.sim.state.story.noted = 15), s.cave(), s.g.sim.state.packs.push({ id: 901, area: 'island', x: 90, y: 90, pack: [{ item: 'filterMask', n: 1 }], weapon: null, quick: null }), s.bag('journal')), sees: '.goal' },
+  { name: 'journal, further down', open: (s) => ((s.g.sim.state.known.clues = [...c.NOTES]), (s.g.sim.state.story.noted = 13), s.bag('journal'), (document.querySelector('.notes')!.scrollTop = 1e4)), sees: '.entry i' },
+  { name: 'something new in the bag, seen from another page of it', open: (s) => (s.bag('bag'), s.tap('.menu [data-do=close]'), s.g.sim.state.known.clues.push('marks'), s.bag('bag')), sees: '.news' },
   { name: 'box, damaged', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 })) },
   { name: 'box, damaged, nothing to mend it with', open: (s) => (s.pack(), s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('.menu [data-do=mend]')) },
   { name: 'box, full', open: (s) => (s.piece('storage'), s.on({ type: 'openBox', id: 900 }), s.tap('[data-side=bag] button.tile')) },
@@ -231,6 +241,9 @@ export const MENU_SCREENS: Screen[] = [
 /** Full-screen pages. */
 export const PAGE_SCREENS: Screen[] = [
   { name: 'title', open: (s) => s.g.showTitle() },
+  { name: 'the first words of a new game', open: (s) => (s.g.restart(), s.g.showTitle(), s.tap('[data-act=play]')), sees: '.go' },
+  { name: 'a note that was found, the longest', open: (s) => s.on({ type: 'looked', clue: c.LONG_NOTE, first: true, x: 0, y: 0 }), sees: '.paper' },
+  { name: 'a note from the journal, on stone', open: (s) => ((s.g.sim.state.known.clues = ['nameRows']), s.bag('journal', '[data-clue=nameRows]')), sees: '.paper.stone' },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },

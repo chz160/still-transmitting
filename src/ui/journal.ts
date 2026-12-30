@@ -47,6 +47,13 @@ export class JournalTab implements Tab {
     for (const id of this.found.slice(this.shell.sim.state.story.noted)) this.fresh.add(id);
     // Draws the page as well.
     this.shell.send({ type: 'noted' });
+    // What is new may be far down. Its heading stands above it if it is the first of its cave.
+    const { scroller } = this.roll;
+    const first = scroller.querySelector('.entry:has(i)');
+    if (first) {
+      const on = first.previousElementSibling?.matches('h3') ? first.previousElementSibling : first;
+      scroller.scrollTop += on.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    }
     this.roll.mark();
   }
 

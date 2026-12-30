@@ -327,8 +327,8 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   masked: { type: 'masked' },
   landed: { type: 'landed' },
   signal: { type: 'signal', first: true },
-  // The last three, because they stop the game until the player gets up.
   looked: { type: 'looked', clue: 'marks', first: true },
+  // The last two, because they stop the game until the player gets up.
   captured: { type: 'captured', cause: 'kept' },
   woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 }, sky: 'clear' },
 };
@@ -338,7 +338,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
  */
 const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'landed', 'captured', 'woke', 'fooled', 'unmoved'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'looked'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);

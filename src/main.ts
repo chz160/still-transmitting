@@ -566,10 +566,10 @@ class Game {
 
   /** Something with a note on it. The world stands still for it at once: nobody is hurt while they read. */
   private readFound(id: ClueId, first: boolean): void {
+    this.sound.play('rustle', { own: true });
     if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
     this.halt();
     this.wire.clear();
-    this.sound.play('rustle', { own: true });
     this.shutNote = () => {
       if (this.pages.name !== 'clue') return;
       this.resume();

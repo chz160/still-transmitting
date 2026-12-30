@@ -4,6 +4,7 @@ import { OMENS, STAGES, type Stage } from '../../src/data/attention.ts';
 import { HEARING, MARKS, SIGNS, SOUND_CUES, type MarkLook, type SignName, type SoundName } from '../../src/data/cues.ts';
 import { LEVELS, LOUD, type Levelled } from '../../src/data/levels.ts';
 import { MOODS, type Figure, type Mood } from '../../src/data/music.ts';
+import { SIGNAL } from '../../src/data/signal.ts';
 import { BED_NAMES, GROUND_STEPS, VOLUME, type Bed, type Part } from '../../src/data/sounds.ts';
 import type { ClipName } from '../../src/audio/clips.ts';
 import { above, apart, BANDS, bands, db, differ, loudest, manner, overall, peak, unpack } from '../helpers/audio.ts';
@@ -46,7 +47,7 @@ async function take(t: Take, rate = RATE): Promise<[Float32Array, Float32Array]>
   return [unpack(r.left), unpack(r.right)];
 }
 
-const LOOKS: readonly MarkLook[] = ['sign', 'alarm', 'call', 'threat'];
+const LOOKS: readonly MarkLook[] = ['sign', 'alarm', 'call', 'threat', 'beacon'];
 const lookOf = (n: SoundName): MarkLook | null => ((c) => ('mark' in c ? c.mark : 'like' in c ? c.like : null))(SOUND_CUES[n]);
 /** What the player makes as well: these sounds are known by where they come from. */
 const COMMON: readonly SoundName[] = ['step', 'splash', 'swing', 'chop', 'mine', 'rustle', 'open', 'pickup', 'dodge', 'shoot'];
@@ -115,6 +116,41 @@ test('every off-screen cue and every figure of a stage can be told from all othe
     const other = close.find((c) => c.of.includes(n))!;
     for (const k of [0.95, 1.05]) expect(apart(all[n]!, bent(all[n]!, k), RATE), `${n} at ${k}, next to ${other.pair}`).toBeLessThan(other.by - 0.07);
   }
+});
+
+/** The note that is loudest in each piece of a sound, in half tones above 400 Hz, while there is something to hear. */
+function tune(d: Float32Array, piece = 2048): number[] {
+  const most = peak(d);
+  const out: number[] = [];
+  for (let at = 0; at + piece <= d.length; at += piece / 2) {
+    const part = d.subarray(at, at + piece);
+    if (peak(part) < most * 0.3) continue;
+    let best = 0;
+    let note = 0;
+    for (let n = 0; n <= 36; n += 0.25) {
+      const w = (2 * Math.PI * 400 * 2 ** (n / 12)) / RATE;
+      let [re, im] = [0, 0];
+      for (let i = 0; i < piece; i++) {
+        const v = part[i]! * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / piece));
+        re += v * Math.cos(w * i);
+        im += v * Math.sin(w * i);
+      }
+      if (re * re + im * im > best) [best, note] = [re * re + im * im, n];
+    }
+    out.push(note);
+  }
+  return out;
+}
+
+test('the signal of the beacon stays on one note, and nobody can take it for a warning', () => {
+  // A player took a raid's warning, which rises and falls, for a clue. This is a clue, and must not be taken for a warning.
+  const notes = tune(clips.signal);
+  expect(notes.length).toBeGreaterThan(10);
+  expect(Math.max(...notes) - Math.min(...notes)).toBeLessThanOrEqual(0.5);
+  const warnings: ClipName[] = ['hum', 'radio', 'call', 'tones', 'alarm', 'charge', 'swell', ...FIGURES.map((f) => `figure/${f}` as const)];
+  const far = warnings.map((n) => ({ n, by: apart(clips.signal, clips[n], RATE) })).sort((a, b) => a.by - b.by);
+  console.log('the signal and', far.map(({ n, by }) => `${n} ${by.toFixed(2)}`).join(', '));
+  expect(far[0]!.by).toBeGreaterThan(0.4);
 });
 
 test('every kind of ground, every tool and every material has a sound of its own', () => {
@@ -197,7 +233,7 @@ for (const [mood, stage] of [['day', 'watch'], ['night', 'raid'], ['dawn', 'watc
     test.slow();
     const beds = { ...LOUD_BEDS, [mood === 'night' ? 'dark' : 'breeze']: { gain: 1, pan: 0 } };
     // The farthest from which the small signs are played. The others are heard from as far, though that is not all the way.
-    const all = CUES.filter((n) => n !== 'hum').map((name) => ({ name, gain: 'mark' in SOUND_CUES[name] ? from(SIGNS[name as SignName]?.within ?? 14) : 1 }));
+    const all = CUES.filter((n) => n !== 'hum').map((name) => ({ name, gain: name === 'signal' ? Math.min(...Object.values(SIGNAL.gain)) : 'mark' in SOUND_CUES[name] ? from(SIGNS[name as SignName]?.within ?? 14) : 1 }));
     // Each at two moments, because by chance a note that has just begun may lie in the same place.
     const got: Record<string, { by: number[]; back: number[] }> = {};
     for (const seed of [3, 11]) {
@@ -287,5 +323,5 @@ test('the sounds of the whole game take little memory', async () => {
   const mb = await page.evaluate(() => window.__audio.bank.bytes / 1024 / 1024);
   console.log(`all sounds: ${mb.toFixed(1)} MB`);
   expect(mb).toBeLessThan(16);
-  expect(Object.keys(MARKS).length).toBe(6);
+  expect(Object.keys(MARKS).length).toBe(7);
 });
