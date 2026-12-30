@@ -33,7 +33,8 @@ const isNamed = (e: unknown, name: string) => (e as { name?: string } | null)?.n
 export class DatabaseShelf implements Shelf {
   private db: Promise<IDBDatabase> | null = null;
 
-  constructor(private name = NAME) {}
+  /** `strict` waits until the phone itself has written it down, not only the browser. That takes longer, and lasts even if the phone goes off right after. */
+  constructor(private name = NAME, private patience = PATIENCE, private durability: IDBTransactionDurability = 'default') {}
 
   private open(): Promise<IDBDatabase> {
     return (this.db ??= new Promise((done, fail) => {
@@ -56,7 +57,7 @@ export class DatabaseShelf implements Shelf {
   private async once<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T): Promise<T> {
     const db = await this.open();
     return new Promise((done, fail) => {
-      const t = db.transaction('saves', mode);
+      const t = db.transaction('saves', mode, { durability: this.durability });
       const store = t.objectStore('saves');
       let out: T;
       const asked = SLOTS.map((slot) => store.get(slot));
@@ -72,12 +73,12 @@ export class DatabaseShelf implements Shelf {
 
   private async run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T): Promise<T> {
     try {
-      return await within(this.once(mode, work));
+      return await within(this.once(mode, work), this.patience);
     } catch (e) {
       this.db = null;
       // Neither gets better by asking again. A connection that was lost does.
       if (isNamed(e, 'QuotaExceededError') || isNamed(e, 'TimeoutError')) throw e;
-      return within(this.once(mode, work));
+      return within(this.once(mode, work), this.patience);
     }
   }
 
@@ -90,6 +91,18 @@ export class DatabaseShelf implements Shelf {
       const slot = choose(there);
       if (slot !== null) store.put(saved, slot);
       return slot !== null;
+    });
+  }
+
+  /**
+   * For a place that holds one small thing instead of a game: puts there what `work` makes of what is there, or leaves it if that gives nothing. Nobody else
+   * gets to write in between. `work` may also run once more, or long after this has given up. Where there is no database, nothing can be in it.
+   */
+  async change(work: (there: unknown) => unknown): Promise<void> {
+    if (!globalThis.indexedDB) return void work(null);
+    await this.run('readwrite', (store, [there]) => {
+      const next = work(there);
+      if (next !== undefined) store.put(next, SLOTS[0]);
     });
   }
 }

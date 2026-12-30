@@ -490,6 +490,18 @@ on the pause page or on the page after sleep. In play the message goes by, and a
 **Opening** migrates, checks that everything named in the state exists, fits it to the map if the map has changed since (`fitToMap`; the animals then come again elsewhere, one by one), and tries one step on a
 copy. A save from a newer version is left alone. A game goes on exactly like one that was never closed: `tests/sim/saves.test.ts` compares the two.
 
+**What is only in localStorage**, and what happens if a phone that goes off has lost the last seconds of it (Chromium lost up to twelve; the saves in IndexedDB are not touched by that):
+
+| | |
+|---|---|
+| `/last`, the number of the last save | Harm only if the database also fails at the next start: a later game in it may then not be announced as `silent`, and what is played meanwhile may count as the earlier one |
+| `/save/0` and `/save/1`, the quick copies | None as a rule: the same save goes to IndexedDB too. In a browser whose database does not work, the last seconds of play |
+| `/aside`, the game put aside before another is loaded | The way back to that game, if the phone goes off within seconds of loading a copy. The game loaded is safe |
+| `/settings`, volumes, the smoother picture | The last change has to be made again |
+| `/told`, the guide to the home screen seen | Something is explained once more |
+| `/open`, which tab has the game | None: no tab is open after that |
+| `/backup` | None any more, see "Cloud backup" |
+
 ### If you change the shape of the state
 
 Any field that comes, goes or changes in `GameState` or in a type it uses needs all of these. `tests/sim/saves.test.ts` fails until they are done.
@@ -533,13 +545,28 @@ UI puts parts of the state into HTML. Text that a player can type, such as a nam
 **In D1**: hash of the code, packed save, its checksum, and the day. Nothing else. Each `PUT` clears up to 20 copies that were not renewed for 183 days.
 
 **By itself** a copy is renewed after sleep and on a pause (`Game.copyAway`), five minutes apart at least, or one after a try that got no answer, and only while the copy is of
-the same game (`seed`) and by this phone (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing
+the same game (`seed`) and one that this phone knows (`Backup.stalled`). If it is not, as after every new game, the pause page says so, because only the player can change that. Nothing
 waits for a copy, and a request that fails is only told on the page for the backup. The service worker lets `/api/` through untouched.
 
 Nothing is ever asked of the API before the player has turned the backup on or loads a game by its code. `tests/e2e/offline.spec.ts` holds this, with the real worker in place.
 
 **One code only:** `start()` never makes a second code while there is one, because the first may be written down already. A request cannot be called off: whoever leaves the
 page meanwhile finds "One moment…" on the first page of the backup and is told there how it went (`BackupPages.change`).
+
+**What this phone knows of its copies** (`Link`: the code, the checksums of the copies that it has sent, when) lies in two places: localStorage, which every tab reads anew each time, and the
+database `still-transmitting/backup`, written with strict durability. Browsers write localStorage to the disk late, and a phone that went off in between took its own last copy for somebody else's (#145). So:
+
+- `Backup.secure` makes both the same by the later one (`n`). It runs when the page opens and after every change, and the checksum of a copy is in both before the copy is sent. If both have the same code, what either knows is kept.
+- A database that does not answer is waited for once, three seconds, and only by the backup itself. Until it has been read, a copy that goes out by itself does not make localStorage the later one.
+- "Forget code" leaves `{ n }` in the database, without the code, so that an older localStorage does not bring it back. If the database fails just then, `{ n }` stays in localStorage instead.
+- It is a database of its own because one that is being written keeps others waiting, and the game's saves must not wait for this.
+
+`tests/e2e/backup-kill.spec.ts` kills a real browser before, while and after a copy is sent. That does not touch what the system holds in memory, so it would pass without strict durability too, and a phone
+whose power goes would lose it. `tests/e2e/backup.spec.ts` therefore checks that each write is strict and complete before a copy leaves. `tests/unit/backup.test.ts` has the rare cases.
+
+**A copy that this phone does not know** stops it (`failed: 'other'`), also if it is its own from before a restart: nothing on the phone can prove that. "Back up now" then fetches the copy and says
+of both games who and which day. "Replace it" goes for that copy only: if yet another one has come by then, the question comes again.
+That holds for a copy that cannot be opened and for one that was just deleted, too: `Backup.now` takes the checksum that may go, or an empty one if nothing may.
 
 **Loading** asks first, puts the present game aside (`still-transmitting/aside` in localStorage, room for one), and goes on with the code that was typed. A copy from a newer
 version leads to a page with "Reload", which gets that version first (`reloadNewest`): a plain reload would only start the one that is stored on the phone.

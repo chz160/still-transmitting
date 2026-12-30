@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
-import type { SimEvent } from '../../src/sim/types.ts';
+import { cloneState, seal } from '../../src/sim/save.ts';
+import type { GameState, SimEvent } from '../../src/sim/types.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack } from '../../src/platform/backupBody.ts';
 import { makeCode, showCode } from '../../src/platform/backupCode.ts';
@@ -406,15 +407,219 @@ test('the next survivor goes on in the same backup, and after starting over the 
   await expect(note).toHaveCount(0);
   expect(n.server.rows()).toHaveLength(1);
 
-  // Another phone has gone on with the code.
+  // A copy has come from elsewhere.
   await page.evaluate(() => {
     const key = 'still-transmitting/test/backup';
     localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(localStorage.getItem(key)!) as object), failed: 'other' }));
   });
   await button(page, 'Continue').tap();
   await pause(page);
-  await expect(note).toHaveText('Another phone renews your backup now, and this one does not. Open Backup to change that.');
+  await expect(note).toHaveText('Your backup has stopped: this phone does not know the copy that is there. Open Backup to choose.');
 });
+
+/** Puts another copy under the code, as another phone would, or this one before it forgot: the game that is open, with changes. */
+async function plant(page: Page, n: Net, change: (state: GameState) => void): Promise<void> {
+  const other = cloneState(JSON.parse(await state(page)) as GameState);
+  change(other);
+  const saved = seal(other, 0, '', 'x');
+  n.server.db.prepare('UPDATE backups SET data = ?, sum = ?').run(await pack(JSON.stringify(saved)), saved.sum);
+}
+const DAY = 480 * 30;
+/** What the phone of a player says who has the message already. */
+const markStopped = (page: Page) =>
+  page.evaluate(() => {
+    const key = 'still-transmitting/test/backup';
+    localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(localStorage.getItem(key)!) as object), failed: 'other' }));
+  });
+
+test('a phone whose backup has stopped gets out of it by two taps, and sees first which games it chooses between', async ({ page }) => {
+  const n = net();
+  const errors = await start(page, n);
+  const code = await turnOn(page);
+  const name = await page.evaluate(() => {
+    window.__game.sim.state.tick += 480 * 30 * 2;
+    return window.__game.sim.state.player.name;
+  });
+  await plant(page, n, (s) => (s.tick -= DAY));
+  await markStopped(page);
+  const old = JSON.stringify(n.server.rows());
+  await button(page, 'Back').tap();
+  await button(page, 'Backup').tap();
+  await expect(said(page)).toContainText('This phone does not know the copy, so it no longer renews it. Back up now shows both games first.');
+  await expect(page.locator('.page.backup')).not.toContainText(/another phone (renews|goes on)|comes from another phone/i);
+
+  await button(page, 'Back up now').tap();
+  await expect(heading(page, 'Replace the copy?')).toBeVisible();
+  const text = page.locator('.page.backup');
+  await expect(text).toContainText('Your game is not backed up yet.');
+  await expect(text).toContainText(`The copy: ${name}, day 2, daytime`);
+  await expect(text).toContainText(`This phone: ${name}, day 3, daytime`);
+  await expect(text).toContainText('This phone is further on.');
+  // The one that most want stands first.
+  await expect(text.getByRole('button')).toHaveText(['Replace it', 'Keep the copy']);
+  await button(page, 'Keep the copy').tap();
+  await expect(said(page)).toHaveText('Nothing was copied. The backup is as it was.');
+  expect(JSON.stringify(n.server.rows())).toBe(old);
+
+  await button(page, 'Back up now').tap();
+  await button(page, 'Replace it').tap();
+  await expect(said(page)).toHaveText('Your game has been copied.');
+  await expect(page.locator('.code')).toHaveText(code);
+  expect(n.server.rows()).toHaveLength(1);
+  expect(JSON.stringify(n.server.rows())).not.toBe(old);
+  await button(page, 'Back').tap();
+  await expect(page.locator('.note')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('what the phone knows of a copy is on the disk before the copy leaves, not only with the system, which a phone loses whose power goes', async ({ page }) => {
+  await page.addInitScript(() => {
+    const log = ((window as unknown as { __log: string[] }).__log = []) as string[];
+    const real = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...how) {
+      const t = real.apply(this, how);
+      if (this.name.endsWith('/backup') && t.mode === 'readwrite') {
+        log.push(`writes, ${t.durability}`);
+        t.addEventListener('complete', () => log.push('written'));
+      }
+      return t;
+    };
+    const ask = window.fetch;
+    window.fetch = (...a) => {
+      if (a[1]?.method === 'PUT') log.push('sends');
+      return ask(...a);
+    };
+  });
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('Your game has been copied.');
+  await button(page, 'Forget code').tap();
+  await button(page, 'Forget code').tap();
+  await expect(said(page)).toHaveText('The code is forgotten.');
+  // Reads what the browser says that it does, not what it was asked for.
+  const once = ['writes, strict', 'written'];
+  const copy = [...once, 'sends', ...once];
+  expect(await page.evaluate(() => (window as unknown as { __log: string[] }).__log)).toEqual([...once, ...copy, ...copy, ...once]);
+});
+
+test('two games in the same part of the same day are told apart, and a copy that comes while there is none is asked about', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  const text = page.locator('.page.backup');
+  await plant(page, n, (s) => (s.tick -= 1));
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('This phone is a little further on. If you replace the copy, it is gone for good.');
+  await button(page, 'Keep the copy').tap();
+  await plant(page, n, (s) => (s.tick += 1));
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('The copy is a little further on. If you replace the copy, it is gone for good.');
+  await button(page, 'Keep the copy').tap();
+
+  // Another phone deletes it while this one looks, and makes one right after that.
+  const row = n.server.rows()[0]!;
+  let gone = 0;
+  n.way = async (route, go) => {
+    if (route.request().method() !== 'GET' || gone++) return go();
+    n.server.db.prepare('DELETE FROM backups').run();
+    await go();
+    n.server.db.prepare('INSERT INTO backups (code_hash, data, updated_at, sum) VALUES (?, ?, ?, ?)').run(row.code_hash, row.data, row.updated_at, row.sum);
+  };
+  await button(page, 'Back up now').tap();
+  await expect(heading(page, 'Replace the copy?')).toBeVisible();
+  await expect(text).toContainText('The copy is a little further on.');
+  expect(gone).toBe(2);
+  expect(n.server.rows()[0]!.sum).toBe(row.sum);
+});
+
+test('a code that was forgotten in another tab is not taken for one without a copy', async ({ page, context }) => {
+  await page.setViewportSize({ width: 568, height: 260 });
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  // Any page of the same address will do, and this one does not take the game over.
+  const other = await context.newPage();
+  await other.goto('/manifest.webmanifest');
+  await other.evaluate(() => localStorage.removeItem('still-transmitting/test/backup'));
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('The code was forgotten or changed in another tab. Your game is safe on this phone.');
+  await expect(button(page, 'Turn on')).toBeVisible();
+  expect(await audit(page)).toEqual([]);
+});
+
+test('a copy that is further on is named so, and one that changes while the question is open is asked about again', async ({ page }) => {
+  const n = net();
+  await start(page, n);
+  await turnOn(page);
+  const later = (days: number) => plant(page, n, (s) => {
+    s.tick += days * DAY;
+    s.player.name = 'Somebody';
+  });
+  await later(4);
+  await button(page, 'Back up now').tap();
+  const text = page.locator('.page.backup');
+  await expect(text).toContainText('The copy: Somebody, day 5, daytime');
+  await expect(text).toContainText('The copy is further on.');
+  await expect(text.getByRole('button')).toHaveText(['Keep the copy', 'Replace it']);
+  await later(6);
+  const there = JSON.stringify(n.server.rows());
+  await button(page, 'Replace it').tap();
+  await expect(text).toContainText('The copy: Somebody, day 7, daytime');
+  expect(JSON.stringify(n.server.rows())).toBe(there);
+  // Without a connection nobody is asked to choose without knowing what.
+  await button(page, 'Keep the copy').tap();
+  n.way = (route) => route.abort();
+  await markStopped(page);
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('The backup cannot be reached right now. Try again later. Your game is safe on this phone.');
+  n.way = null;
+  const newer = async (sum: string) => n.server.db.prepare('UPDATE backups SET data = ?, sum = ?').run(await pack(newerCopy()), sum);
+  await newer('f'.repeat(16));
+  await button(page, 'Back up now').tap();
+  await expect(text).toContainText('The copy: a game from a newer version');
+  // The same goes for one that cannot be opened: yet another one has come.
+  await newer('e'.repeat(16));
+  const { asked } = n;
+  await button(page, 'Replace it').tap();
+  // It was refused, and the page has looked at what is there now.
+  await expect.poll(() => n.asked).toBe(asked + 2);
+  await expect(text).toContainText('The copy: a game from a newer version');
+  expect(n.server.rows()[0]!.sum).toBe('e'.repeat(16));
+  await button(page, 'Keep the copy').tap();
+  // Deleted from elsewhere: nothing to lose, so nothing to ask.
+  n.server.db.prepare('DELETE FROM backups').run();
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('Your game has been copied.');
+});
+
+test('a browser whose database never answers still backs up, and forgets', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = indexedDB.open.bind(indexedDB);
+    // Only the one for the backup: the game is another matter, see saves.spec.ts.
+    indexedDB.open = (name, v) => (name.endsWith('/backup') ? ({} as IDBOpenDBRequest) : real(name, v));
+  });
+  const n = net();
+  const errors = await start(page, n);
+  await turnOnSlowly(page);
+  await button(page, 'Back up now').tap();
+  await expect(said(page)).toHaveText('Your game has been copied.');
+  await button(page, 'Forget code').tap();
+  await button(page, 'Delete copy too').tap();
+  await expect(said(page)).toHaveText('The copy is deleted.');
+  expect(n.server.rows()).toEqual([]);
+  await page.reload();
+  await button(page, 'Backup').tap();
+  await expect(button(page, 'Turn on')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+/** It waits three seconds for that database, once, and a slow machine is slower. */
+async function turnOnSlowly(page: Page): Promise<void> {
+  await button(page, 'Backup').tap();
+  await button(page, 'Turn on').tap();
+  await expect(page.locator('.code')).toBeVisible({ timeout: 20_000 });
+}
 
 test('whoever turns away while the copy is being deleted still sees what became of it', async ({ page }) => {
   const n = net();
@@ -596,6 +801,30 @@ for (const [width, height, side, bottom] of [[740, 360, 47, 21], [844, 340, 47, 
   });
 }
 
+for (const left of [false, true]) {
+  test(`what a stopped backup says fits the lowest screen with the largest buttons, for the ${left ? 'left' : 'right'} hand`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 568, height: 260 });
+    await page.addInitScript((left) => localStorage.setItem('still-transmitting/settings', JSON.stringify({ left, buttons: 'large' })), left);
+    const n = net();
+    await start(page, n);
+    await turnOn(page);
+    await plant(page, n, (s) => (s.tick -= 1));
+    await markStopped(page);
+    const look = async (what: string) => {
+      await page.screenshot({ path: info.outputPath(`${what}.png`) });
+      expect.soft(await audit(page), what).toEqual([]);
+    };
+    await page.reload();
+    await expect(page.locator('.note')).toHaveText(/^Your backup has stopped/);
+    await look('pause');
+    await button(page, 'Backup').tap();
+    await look('stopped');
+    await button(page, 'Back up now').tap();
+    await expect(heading(page, 'Replace the copy?')).toBeVisible();
+    await look('question');
+  });
+}
+
 for (const [width, height] of [[740, 360], [640, 360], [600, 340], [568, 336], [667, 375], [667, 331], [568, 320], [568, 310], [568, 301], [640, 301], [568, 260]] as const) {
   test(`everything fits, can be read and be hit on a phone of ${width}×${height}, and the keyboard hides neither field nor answer`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
@@ -678,6 +907,19 @@ for (const [width, height] of [[740, 360], [640, 360], [600, 340], [568, 336], [
       await look('pause with a note');
     }
     await button(page, 'Backup').tap();
+    await look('stopped');
+    // With the longest names, and either game the later one.
+    for (const days of [-1, 1]) {
+      await plant(page, n, (s) => {
+        s.tick += days * DAY;
+        s.player.name = 'Teodor Lindqvist';
+      });
+      await button(page, 'Back up now').tap();
+      await expect(heading(page, 'Replace the copy?')).toBeVisible();
+      await look(`replace ${days}`);
+      await button(page, 'Keep the copy').tap();
+      await look('kept');
+    }
     await button(page, 'Load a game').tap();
     await page.getByLabel('Type your recovery code').fill('0000');
     await button(page, 'Load').tap();
