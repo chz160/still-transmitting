@@ -804,8 +804,8 @@ svg {
   height: 20px;
   color: #a9f0d6;
 }
-/* It is said only once in a game, so it waits until the bag or whatever lies over it is closed. */
-.hud:has(+ .layer > *) .toast.radio {
+/* It is said only once in a game, so it waits until the bag or the box that hides it is closed. */
+.hud:has(+ .layer > .menu) .toast.radio {
   animation-play-state: paused;
 }
 /* With reduced motion: the same time to read, without the slide. */

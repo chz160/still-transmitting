@@ -202,6 +202,7 @@ export const CAVE_SCREENS: Screen[] = [
 export const MENU_SCREENS: Screen[] = [
   { name: 'bag', open: (s) => s.bag('bag') },
   { name: 'bag, empty', open: (s) => (s.pack(), s.needs(12), s.bag('bag')) },
+  { name: 'bag, over a line about the radio that is still to be read', open: (s) => (s.g.hud.toast(c.RADIO_SAID.what, true), s.bag('bag')) },
   { name: 'bag, food', open: (s) => s.bag('bag', '[data-item=stew]') },
   { name: 'bag, what hurts', open: (s) => s.bag('bag', '[data-item=dirtyWater]') },
   { name: 'bag, a weapon', open: (s) => (s.bag('bag', '[data-item=bow]'), s.tap('.menu [data-do=equip]')) },
