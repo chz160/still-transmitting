@@ -5,6 +5,7 @@ import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
 import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
+import { PROMPTS, type PromptId } from '../data/teaching.ts';
 import { PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { readyWeapon, type Target } from '../sim/systems/context.ts';
@@ -95,7 +96,10 @@ export class Hud {
         </div>
         <div class="needs"><div>${NEED_IDS.slice(0, 2).map(needMeter).join('')}</div>${NEED_IDS.slice(2).map(needMeter).join('')}</div>
       </div>
-      <div class="toasts" aria-live="polite"></div>
+      <div class="middle">
+        <button class="prompt" data-b="skip" aria-live="polite" hidden><span></span>${icon('close')}</button>
+        <div class="toasts" aria-live="polite"></div>
+      </div>
       <div class="corner">
         <button class="btn" data-b="rotate" aria-label="Turn camera">${icon('rotate')}</button>
         <button class="btn" data-b="pause" aria-label="Pause">${icon('pause')}</button>
@@ -138,6 +142,9 @@ export class Hud {
   /** The part of the stamina bar that hunger has closed. */
   private closed = this.q('.stamina u');
   private toasts = this.q('.toasts');
+  private prompt = this.button('skip');
+  private asked: PromptId | null = null;
+  private middle = this.q('.middle');
   private readout = this.q('.readout');
   private unsaved = this.q('.unsaved');
   readonly marks = new Marks(this.q('.cues'), this.root);
@@ -379,8 +386,10 @@ export class Hud {
       }
       return [from + width / 2, to - width / 2] as const;
     };
-    const top = Math.max(4, Math.min(below ? at.y : at.y - height, pad.bottom - 14 - height));
-    const above = Math.max(4, Math.min(top, pad.top - TAG_GAP - height));
+    // What a new player can do next stands above them, also about the very same outline.
+    const least = this.asked && !this.prompt.hidden ? Math.max(4, this.prompt.getBoundingClientRect().bottom + TAG_GAP) : 4;
+    const top = Math.max(least, Math.min(below ? at.y : at.y - height, pad.bottom - 14 - height));
+    const above = Math.max(least, Math.min(top, pad.top - TAG_GAP - height));
     const lowest = pad.bottom - 14 - height;
     const [[from, to], y] = ([[span(top, true), top], [span(top, false), top], [span(above, false), above], [span(lowest, true), lowest]] as const).find(([[a, b]]) => a <= b) ?? [span(lowest, true), lowest];
     return { x: Math.max(from, Math.min(to, at.x)), y: below ? y : y + height };
@@ -397,6 +406,7 @@ export class Hud {
     this.hurt.style.opacity = '0';
     this.health.classList.remove('struck');
     this.toasts.replaceChildren();
+    this.showPrompt(null);
   }
 
   onEvents(events: readonly SimEvent[]): void {
@@ -474,18 +484,51 @@ export class Hud {
     return this.toasts.querySelector('.once') !== null;
   }
 
+  /** Whether something is there to be read that is said only once. */
+  get instructs(): boolean {
+    return this.toasts.querySelector('.once, .radio, .ear') !== null;
+  }
+
+  /** Whether any message is there. */
+  get speaks(): boolean {
+    return this.toasts.childElementCount > 0;
+  }
+
+  /** What a new player can do next, above the messages, and a ring around the button that it speaks of. Null takes it away. */
+  showPrompt(id: PromptId | null): void {
+    if (id === this.asked) return;
+    this.asked = id;
+    this.marks.stale = true;
+    this.prompt.hidden = !id;
+    this.root.dataset.points = (id && PROMPTS[id].points) ?? '';
+    if (!id) return;
+    const { text } = PROMPTS[id];
+    this.prompt.firstElementChild!.textContent = text;
+    this.prompt.setAttribute('aria-label', `${text}. Tap here to skip the first steps`);
+  }
+
+  /** The game stands still, whatever the reason. What is said only once waits for as long, and is not lost behind a page. */
+  still(on: boolean): void {
+    this.root.classList.toggle('still', on);
+  }
+
   /** Lets the oldest messages go if there is no room for all. What is said only once in a game goes after the others, and the newest always stays, unless what to do about the blind would have to go for it. */
   private trim(): void {
     const { children } = this.toasts;
+    this.prompt.hidden = !this.asked;
     if (!children.length) return;
     // On the lowest phones the quick button is right below them.
     const [box, quick] = [this.toasts, this.quick].map((e) => e.getBoundingClientRect()) as [DOMRect, DOMRect];
-    const room = quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - box.top - 12) : MESSAGE_ROOM;
+    // A prompt above them takes some of it. If not even one message fits below that, it makes room: it will still be true when the message has gone.
+    const all = (quick.width && quick.left < box.right && quick.right > box.left ? Math.min(MESSAGE_ROOM, quick.top - this.middle.getBoundingClientRect().top - 12) : MESSAGE_ROOM);
+    const newest = children[children.length - 1]!.getBoundingClientRect().height;
+    if (this.asked && this.prompt.offsetHeight + newest > all) this.prompt.hidden = true;
+    const room = this.asked && !this.prompt.hidden ? all - this.prompt.offsetHeight : all;
     while (children.length > 3 || (children.length > 1 && this.toasts.offsetHeight > room)) {
-      const all = [...children];
-      const old = all.slice(0, -1);
+      const said = [...children];
+      const old = said.slice(0, -1);
       const spare = (...signs: string[]) => old.find((e) => !signs.some((s) => e.classList.contains(s)));
-      (spare('radio', 'once', 'ear') ?? spare('ear') ?? all.at(-1)!).remove();
+      (spare('radio', 'once', 'ear') ?? spare('ear') ?? said.at(-1)!).remove();
     }
   }
 

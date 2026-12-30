@@ -183,6 +183,7 @@ screen, stroke for stroke. A look into the bag or a short way through a cave doe
 **What it is, is said once in a game**, one short line with each figure. The very first says that the radio works by itself and that one should keep quiet, because there is no radio in the bag and nothing to switch. Then come what they do in this stage, that noise and fires at night
 draw them, that quiet and distance lose them, and once that it is silent because they have lost interest. No line sends the player to the bag or tells how many are heard. A line waits while the bag is open, and other messages give way to it. Nothing is
 said while one of them is near, on the night of a raid or in a cave. After that the radio is on its own, also after a reload.
+Where a card has said the same (section 6, "What is explained"), its lines do not come.
 
 **The base** is wherever the player's pieces stand: around the shelter that has most of them within 14 m, or without a shelter around any three
 that stand close together. The Kept go for it while the player is within 40 m of it. Before there is a base, or far from it, scouts go round the
@@ -265,9 +266,20 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 - **Music** is sparse notes without a tune or a beat: open at dawn, plain by day, sinking at dusk, dark at night, bare drops of sound in caves. The Kept are never drums, chants or animals, but radio, static and gear.
 - **Surroundings:** the sea near the shore, wind by region, fires within 9 m, the beacon's hum within 24 m with a note at each flash.
 
+### What is explained
+
+Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.md` ("Who explains what, and when"). Never what the story is about.
+
+- **The first steps.** Short prompts at the top of the screen, under 12 words each, for the first survivor of a new game on the first day: walk, take something, fell a tree, turn the camera, make a club, build a fire. Each goes with what the player does, puts a yellow ring around the control that it speaks of, and is gone once the thing
+  is done. A tap on it ends all of them. Nothing waits for them, and danger and everything else that has something to say comes first.
+- **Five cards** stop the game once each, the first time that: the Kept take an interest (scouts), they will test the walls (probe), a raid is coming and its scene could not be shown, a survey flag is near, a need gets low. Title and text are under 25 words: what it is, and what to do. One tap goes on.
+  None comes while anything is about to hit, in a cave or with something in hand to build, and there is a minute between two.
+- **In passing**, once each: that pieces can be taken down again, after three are finished; and what to do about a raid, after its scene.
+- What is said only once waits while the game stands still, whatever the reason.
+
 ### Settings
 
-- On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
+- On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, tips for new players, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
 - **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
 - **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.

@@ -48,6 +48,18 @@ export class RadioWords {
     return fell && !this.said.includes('watch') ? this.say(sim, 'watch') : null;
   }
 
+  /** Something else has said as much (`ui/cards.ts`). */
+  knows(sim: Sim, words: readonly RadioWord[]): void {
+    this.open(sim);
+    this.said.push(...words.filter((w) => !this.said.includes(w)));
+    keepTold(sim.state.seed, words);
+  }
+
+  has(sim: Sim, word: RadioWord): boolean {
+    this.open(sim);
+    return this.said.includes(word);
+  }
+
   private say(sim: Sim, word: RadioWord | null): string | null {
     if (!word) return null;
     this.said.push(word);
