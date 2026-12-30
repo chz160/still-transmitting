@@ -122,6 +122,24 @@ export const HEARING = {
   far: 5,
 };
 
+/** The ring around the player that shows how far they are heard. It is there while one of the blind is near, because nobody else goes by nothing but that. */
+export const EARSHOT = {
+  /** It comes when one of them is this near, which is as far as nearly anything that the player does under the ground is heard, and goes when all have been farther away than `leaves` for `lingers` seconds. */
+  comes: 14,
+  leaves: 17,
+  lingers: 1.5,
+  /** A noise from this near to the player is their own. */
+  own: 1.5,
+  /** Of the ring around somebody who makes no sound: close around the feet. */
+  least: 0.45,
+  /** Seconds that a noise is shown at least, because a crack or a blow is over within a tick, and those in which the ring comes and goes. */
+  holds: 0.35,
+  fade: 0.4,
+  /** How fast it follows, per second. */
+  grows: 22,
+  shrinks: 8,
+};
+
 /**
  * What the player does themselves. Everything else that happens is somebody else's doing, and is marked at any distance if it cannot be seen,
  * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.

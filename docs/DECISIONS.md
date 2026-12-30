@@ -676,6 +676,19 @@ Small choices made without asking. Newest last.
 - **Games of version 12** get their ruins when they are opened. Which pieces were whose is not in them, so whatever stood before the last bag of somebody was thrown down is theirs, unless the living one has built or slept in that camp and has no other: nobody shall come back to a ruin in place of the camp in which they saved.
 - **The bot** reads a journal that it sees within 14 m, as it goes for bags, and takes from boxes in ruins what it needs once it has stood in front of them. It does not mend ruins, and goes nowhere just to look for one.
 
+## Heard by the blind (#132)
+
+- **A ring on the ground, not a readout beside the bars.** Both were built and looked at on 915x412. "Heard 8 m" with three waves is easy to read, but it stands in the corner, away from the Hollow that one has to watch, and leaves the player to guess whether that one is nearer than 8 m.
+  The ring answers just that, because the Hollow stands inside it or not. It costs a draw call, but only in caves, where there is room for more than a hundred.
+- **"Creep aside, then stand still", not "Stand still".** A Hollow runs to the place where it heard the last step and strikes there. In 20 simulated games everybody who froze on the spot was hit, and of those who first crept aside only 7 were (with 0.6 s to react).
+- **The guards are as they were**: no longer start for the captive, no change to speed, hearing or damage. Whoever knows what to do survives one mistake as the cave is (19 of 20 games with 0.3 s to react, 20 with 0.6 s, 19 with 0.8 s, 17 with a whole second), so what was missing was knowing it.
+- **The words come once for every survivor**, not once in a game: each has a first defeat of their own, and somebody else may be playing by then. Whoever was heard in a cave before they were taken gets them once more in the cell, where the next fall is the last.
+- **The ring counts a blow that lands with the 10 m that others hear.** In the sim that noise belongs to whoever was hit, so that they do not run after their own body, but it is the player who made it, and the next Hollow comes for it. An arrow counts the same,
+  though it is heard from where it hits: a ring that is a little too wide on one side is better than one that says nothing.
+- **The ring gets thicker instead of wider than 9 m.** Cracking roots are heard 13 m away, and a ring of that size lies outside the picture on every phone.
+- **On low phones the stick rests a little lower and nearer the edge**, for everybody and not only near the blind. It is easier to see now, so it must not lie under the labels of the needs.
+- **An unsaved game takes the place of the story on the page before the cell.** The two do not fit on the smallest phone together with what decides over life and death.
+
 ## Moving small things (#131)
 
 - **The piece stands where it stood until it is put down.** No Kept, call, reload or defeat can lose it, and the saved game needs no new field. The price: the player is not seen carrying it. A line stays around it, so that it is clear which of two boxes is meant.

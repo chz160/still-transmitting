@@ -15,9 +15,10 @@ export function readTold(seed: number): string[] {
   return [];
 }
 
+/** Adds to what has been said in this game. Whatever else was said stays, because more than one thing speaks. */
 export function keepTold(seed: number, said: readonly string[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ seed, said }));
+    localStorage.setItem(KEY, JSON.stringify({ seed, said: [...new Set([...readTold(seed), ...said])] }));
   } catch {
     // It lasts until the page is closed.
   }
