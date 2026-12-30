@@ -6,6 +6,7 @@ import { CLUE_IDS } from '../../src/data/clues.ts';
 import { ITEMS } from '../../src/data/items.ts';
 import { BLOWS, RELAY, WARDEN, type Blow, type Stage } from '../../src/data/warden.ts';
 import { hashState } from '../../src/sim/save.ts';
+import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { incoming } from '../../src/sim/systems/foes.ts';
@@ -68,6 +69,23 @@ describe('before the fight', () => {
     const other = inTheRoom({ met: ['vale'], kit: 'bow' });
     hurtKept(other, him((other.step(idleInput()), other)), 26, 0, 1);
     expect([him(other).mode, him(other).hp]).toEqual(['wake', HP]);
+  });
+
+  it('only stands where the root is not, and goes back to it with a mode that is not his', () => {
+    const out = newGame({ seed: 1, area: 'test' });
+    const { x, y } = out.state.player;
+    const k = spawnKept(out, 'warden', x + 3, y);
+    for (const mode of ['watch', 'stalk', 'swing', 'rush'] as const) {
+      Object.assign(k, { mode, t: 0 });
+      run(out, 2);
+      hurtKept(out, k, 30, 0, 1);
+      expect([k.x, k.hp, out.state.player.hp, out.state.finale.stage], mode).toEqual([x + 3, HP, 100, 0]);
+    }
+    const sim = inTheRoom({ met: ['vale'] });
+    sim.step(idleInput());
+    him(sim).mode = 'watch';
+    sim.step(idleInput());
+    expect(him(sim).mode).toBe('rooted');
   });
 
   it('each of the two is met once in a game, and neither a lost fight, nor another survivor, nor a loaded copy shows it again', () => {

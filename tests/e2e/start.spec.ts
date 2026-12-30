@@ -1051,7 +1051,8 @@ function everything(page: Page, quality: number) {
       };
       s.packs = [{ id: 5, area: id, x: spawn.x, y: spawn.y, pack: [], weapon: null, quick: null }];
       s.drops = items.map((item, i) => ({ id: 1000 + i, area: id, x: spawn.x + (i % 3) / 2, y: spawn.y, item, n: 1, delay: 0 }));
-      s.kept = kept.map((type, i) => ({ ...model, area: id, id: 900 + i, type, x: spawn.x, y: spawn.y, prevX: spawn.x, prevY: spawn.y }));
+      // The Warden is about to strike, so what his blow will hit lies on the ground.
+      s.kept = kept.map((type, i) => ({ ...model, area: id, id: 900 + i, type, x: spawn.x, y: spawn.y, prevX: spawn.x, prevY: spawn.y, ...(type === 'warden' && { mode: 'slam' as const }) }));
       s.traces = (['print', 'flag', 'lid'] as const).map((kind) => ({ kind, area: id, x: spawn.x, y: spawn.y, facing: 0, until: 1e9 }));
       sim.masked = true;
       rest(spawn.x, spawn.y, null, 50);

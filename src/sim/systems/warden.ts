@@ -341,7 +341,9 @@ function goBack(sim: Sim, k: Kept): void {
 
 /** One tick of him, in the place of what the others do. */
 export function stepWarden(sim: Sim, k: Kept, s: Senses): void {
-  if (k.mode === 'down') return still(k);
+  // Without his room there is nothing that he could do. Only the root ties him to what he is.
+  if (k.mode === 'down' || !roomOf(sim.area)) return still(k);
+  if (!(k.mode in MODES) && k.mode !== 'stagger' && k.mode !== 'recover') enter(k, 'rooted');
   if (isUp(k)) {
     k.chased = inChamber(sim) ? 0 : k.chased + DT;
     if (k.chased > WARDEN.lets) return goBack(sim, k);
