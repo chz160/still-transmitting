@@ -25,7 +25,7 @@ type Game = TestWindow['__game'] & {
   showSilent(older?: object): void;
   showNewer(): void;
   onTrouble(t: string): void;
-  onNewVersion(next: string): void;
+  onNewVersion(next: string | null): void;
   openSettings(again: () => void): void;
   openPause(note?: string, day?: string): void;
   begun: boolean;
@@ -267,7 +267,8 @@ export const PAGE_SCREENS: Screen[] = [
   // The most that the page about the end of somebody has to say, and the first words of the next one.
   { name: 'defeat, with all there is to say', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'kept', defeated: true, captured: true, ashore: { tick: -52 * 480 * 30, x: 1, y: 1 }, lost: { pack: 901, carried: [{ item: 'wood', n: 1 }] } }), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 33.5, y: 20.5, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), (s.g.saves.trouble = 'full'), s.g.defeat()) },
   { name: 'the next survivor, and who that is', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, nth: 2 }), s.g.banner.introduce(s.g.sim.state.player), s.play(1)), sees: '.banner' },
-  { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.pause()), sees: 'h2 small' },
+  // The version of the screens above still waits, and its button takes the place of the name.
+  { name: 'pause, under the longest name', open: (s) => (Object.assign(s.g.sim.state.player, c.LONGEST), s.g.onNewVersion(null), s.g.pause()), sees: 'h2 small' },
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
