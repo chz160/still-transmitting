@@ -735,3 +735,17 @@ Small choices made without asking. Newest last.
 - **Planks, a ring and a scrap of cover lie beside them and stay until they have left.** They cannot be picked up. To take them away before the player's eyes would be odd, and to give them a use would make a game with the scene another one than without.
 - **No name in the waking.** Name and place come up in play as before (#29), once.
 - **Words stay for a second and 0.3 s for each word at the least.** That is slower than most people read, and a test holds it.
+
+## A pack that does not go into the bag all at once (#141)
+
+- **What was in the hand comes right after key gear,** before anything else, also if it is an axe. Whoever has just been robbed of everything wants to hold something again.
+- **A satchel comes first only if there is none in the bag.** A second one brings no room, and goes with the other worn gear.
+- **Arrows count as weapons,** and gadgets as worn gear: the list in the issue names neither.
+- **In the bag the things lie in the order that they had in the pack,** whatever went over first. So nobody has to look for their things in a new place, and what does not matter is not to be seen.
+- **The page opens only if nothing fits, and needs a press of its own.** Whoever has room for some of it gets that with one press, as before. If the page came by itself in the cell cave, it would come between a thumb and the way out.
+- **The button at a pack that nothing fits out of is not dim any more,** because it does something now. It stands behind trees and doors that are just as near: whoever has a full bag did not come for the rest.
+- **The page stays when the last thing is taken,** and says so. If it closed by itself, a second tap would land on the controls under it.
+- **"Things" are places in the bag,** as in the count of the page: 30 wood is one thing. Somebody who has no room counts places.
+- **Whether a pack has been opened is kept in the save** (`LostPack.opened`, version 14). Nothing that was there tells it for every pack: `player.lost` is struck out as things are fetched, a pack at a ruin belongs to nobody, and not everybody had something in their hand. In an older game it is taken from what
+  tells it at least sometimes: the thing from the hand is missing, or less is there than a survivor before had left.
+- **A pack that comes onto an opened one makes it whole again,** because the upper one is what one sees.

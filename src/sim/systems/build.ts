@@ -2,7 +2,7 @@ import type { ItemId } from '../../data/items.ts';
 import { BOX, BUILD, COLLECTOR, FIRE, POLE, RACK, SNARE, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
 import { RECIPES } from '../../data/recipes.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
-import { add, has, keepsOut, stow, take } from '../pack.ts';
+import { add, has, keepsOut, pour, roomFirst, stow, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Obstacle, Player, Stack, Structure, Turn, WorkVerb } from '../types.ts';
 import { cookFirst } from './crafting.ts';
@@ -279,7 +279,8 @@ const within = (sim: Sim, s: Structure | null, reach: number): s is Structure =>
 export function dismantle(sim: Sim, id: number): boolean {
   const s = pieceById(sim, id);
   if (!within(sim, s, BUILD.placeReach)) return false;
-  const back = [...contents(sim, s), ...salvage(s)];
+  // A waterskin or a satchel that is in it makes room for the other things.
+  const back = roomFirst([...contents(sim, s), ...salvage(s)]);
   removePiece(sim, s, false);
   // Once for all of it: a full box may hold sixteen stacks.
   if (back.filter((o) => receive(sim, o, middleOf(s))).length) sim.emit({ type: 'spilled' });
@@ -300,13 +301,8 @@ export function stoke(sim: Sim, id: number): void {
 export function transfer(sim: Sim, id: number, from: number, n: number | undefined, way: 'in' | 'out'): void {
   const p = sim.state.player;
   const s = pieceById(sim, id);
-  if (!within(sim, s, BUILD.placeReach) || !s.box || !Number.isInteger(from)) return;
-  const source = way === 'in' ? p.pack : s.box;
-  const stack = source[from];
-  const most = Math.min(stack?.n ?? 0, Math.floor(n ?? Infinity));
-  // Also turns away what is not a number.
-  if (!stack || !(most > 0)) return;
-  const left = way === 'in' ? add(s.box, BOX, stack.item, most, stack.wear) : stow(p, stack.item, most, stack.wear);
-  stack.n -= most - left;
-  if (!stack.n) source.splice(source.indexOf(stack), 1);
+  if (!within(sim, s, BUILD.placeReach) || !s.box) return;
+  const { box } = s;
+  if (way === 'in') pour(p.pack, from, n, (o, k) => add(box, BOX, o.item, k, o.wear));
+  else pour(box, from, n, (o, k) => stow(p, o.item, k, o.wear));
 }

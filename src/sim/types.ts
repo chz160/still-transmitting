@@ -436,6 +436,8 @@ export interface LostPack {
   /** What was in the hand and on the quick button. */
   weapon: ItemId | null;
   quick: ItemId | null;
+  /** Somebody has taken something out of it since the last pack was put there: this is the rest. */
+  opened?: true;
 }
 
 /** What one survivor has in a heap (`LostPack`, by its id). Those who are brought to the same cell share one, so the heap alone does not say whose things they are. */
@@ -697,8 +699,10 @@ export type SimEvent =
   | { type: 'captured'; cause: Cause }
   /** Another survivor has come ashore, in the world as the last one left it. */
   | { type: 'landed'; x: number; y: number }
-  /** They have taken what was in a lost bag, but for so many stacks that did not fit. `of` is only there for a bag that was not their own: whose it was, or null if nobody is remembered to whom it belonged. `why` says what keeps the rest out, if anything is `left`. */
-  | { type: 'packBack'; x: number; y: number; left: number; why?: Obstacle; of?: string | null }
+  /** They have taken what was in a lost bag, but for so many stacks that did not fit. `took` is from how many something went over, if anything is `left`. `of` is only there for a bag that was not their own: whose it was, or null if nobody is remembered to whom it belonged. `why` says what keeps the rest out, if anything is `left`. */
+  | { type: 'packBack'; x: number; y: number; left: number; took?: number; why?: Obstacle; of?: string | null }
+  /** The page of a lost pack should open, because the bag has no room for anything that is in it. */
+  | { type: 'openPack'; id: number }
   /** They have gone into a cave or come out of one. `left`: a bag is still in there, `of` as above. */
   | { type: 'entered'; area: AreaId; left?: true; of?: string | null }
   /** A dry root broke under the player's foot. */

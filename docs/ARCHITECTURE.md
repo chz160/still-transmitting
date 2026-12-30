@@ -274,6 +274,10 @@ on any map, so the remains of the dead are the same thing. The door is whole aga
 
 Everybody is brought to the same cell, so a heap there may hold the things of several people (`throwDown` puts the new ones on top). Whose is whose is kept by the people: `player.lost` is a `Bag`, the id of the heap and what of it is theirs,
 and `takeBack` strikes out what they fetch. It is null once they have everything back.
+
+If the bag has no room for anything in a heap, its target has an `obstacle`, but it is none that the button only explains: `opensPack` (`systems/context.ts`) is true, and a press sends `openPack`, which opens the page of a box (`ui/box.ts`) on the heap. The page sends the same commands
+`stash` and `fetch`, because heaps and pieces are numbered together, and `swap` (`systems/capture.ts`) does what `transfer` does at a box. `LostPack.opened` says that something has been taken out since the last pack was put there. The picture (`render/remains.ts`, in the one mesh of all heaps), the button and
+the words go by it. What goes over first is decided by `byWorth` in `sim/pack.ts`, and how one speaks of a pack by `ui/packs.ts`.
 Nobody may be told that a bag is theirs which they have never seen: `notTheirs` (`systems/ways.ts`) gives the events `packBack` and `entered` the name of whoever left it (`of`), and the button goes by `player.lost`.
 
 ### One survivor after another

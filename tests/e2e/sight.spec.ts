@@ -275,6 +275,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   relocated: { type: 'relocated', id: 5, kind: 'storage' },
   worked: { type: 'worked', verb: 'build', id: 5, kind: 'wall', done: false },
   openBox: { type: 'openBox', id: 5 },
+  openPack: { type: 'openPack', id: 5 },
   openCook: { type: 'openCook', id: 5, recipe: 'cookedMeat' },
   pieceHit: { type: 'pieceHit', id: 5, kind: 'wall', dx: 1, dy: 0, damage: 22 },
   pieceGives: { type: 'pieceGives', id: 5, kind: 'wall' },
@@ -339,7 +340,7 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
  * These make no sound: a message, a page that opens, a miss, the name of a place, somebody who comes ashore, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'looked', 'hazard', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'looked', 'hazard', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed'];
 /** These are heard in the player's own head, without a direction. */
 const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked'];
 
