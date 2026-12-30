@@ -4,23 +4,27 @@ import { gearWrong, KEY_GEAR } from '../../src/bot/keygear.ts';
 import { failures } from '../../src/bot/report.ts';
 import { play } from '../../src/bot/play.ts';
 import { SITES } from '../../src/data/island.ts';
-import type { ItemId } from '../../src/data/items.ts';
+import { ITEMS, type ItemId } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
+import { NODES } from '../../src/data/nodes.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { RUIN } from '../../src/data/ruins.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
 import { REMEMBERED } from '../../src/data/survivors.ts';
-import { PICKUP, TICK_RATE } from '../../src/data/tuning.ts';
+import { PICKUP, PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { PACK_STACKS } from '../../src/sim/pack.ts';
 import { openSave, seal, sumOf } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
+import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { whereabouts, type Whereabouts } from '../../src/sim/systems/required.ts';
 import { endingOf } from '../../src/sim/systems/survivors.ts';
-import type { AreaId, GameState, Structure } from '../../src/sim/types.ts';
+import type { AreaId, GameState, LostPack, Structure } from '../../src/sim/types.ts';
+import { G } from '../../src/sim/world/area.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { atStage } from '../helpers/attention.ts';
 import { clear, settle, standAt } from '../helpers/build.ts';
@@ -108,6 +112,77 @@ describe('the check of what it takes to finish', () => {
     expect(gearWrong(sim)).toBeNull();
     what(sim);
     expect(gearWrong(sim)).toMatch(says);
+  });
+
+  it('knows that a hand gets over the spores to the mask, which somebody inside with a full bag has put down on a heap outside them', () => {
+    const sim = found(3);
+    const { player: p } = sim.state;
+    const spores = getArea('sump').nodes.find((n) => n.kind === 'spores')!;
+    put(sim, 'sump', { x: spores.x, y: spores.y - 0.85 });
+    p.pack.push(...(['wood', 'stone', 'fibre', 'leaves', 'hide', 'rope', 'scrap', 'resin', 'feather'] as const).map((item) => ({ item, n: ITEMS[item].stack })));
+    expect(p.pack).toHaveLength(PACK_STACKS);
+    const heap: LostPack = { id: sim.id(), area: 'sump', x: spores.x, y: spores.y + 0.9, pack: [{ item: 'bandage', n: 5 }], weapon: null, quick: null };
+    sim.state.packs = [heap];
+    const press = () => {
+      const seen: string[] = [];
+      until(sim, 1, () => (seen.push(...sim.events.map((e) => e.type)), false), () => ({ action: sim.state.tick % 15 < 5 }));
+      return seen;
+    };
+    expect(press()).toContain('openPack');
+    applyNow(sim, [{ type: 'stash', id: heap.id, from: p.pack.findIndex((o) => o.item === 'filterMask') }]);
+    expect(place(sim, 'filterMask')).toMatchObject({ in: 'heap' });
+    // They are shut in there without it, and it lies on the other side.
+    run(sim, 1, { move: { x: 0, y: 1 } });
+    expect(p.y).toBeLessThan(spores.y);
+    expect(gearWrong(sim)).toBeNull();
+    // And that is so: the same button gives it back.
+    press();
+    expect(place(sim, 'filterMask')).toMatchObject({ in: 'bag' });
+    // Two steps farther off it would be out of reach for good.
+    without(sim, 'filterMask');
+    heap.pack = [{ item: 'filterMask', n: 1 }];
+    if (!sim.state.packs.includes(heap)) sim.state.packs.push(heap);
+    expect(gearWrong(sim)).toBeNull();
+    heap.y += 1;
+    expect(gearWrong(sim)).toMatch(/^nobody gets to the filterMask at packs\.0/);
+    // A loose one is picked up the same way, but nobody gets around the rock beside the gap.
+    sim.state.packs = [];
+    const d = { id: sim.id(), area: 'sump' as const, x: spores.x, y: spores.y + 0.9, item: 'filterMask' as const, n: 1, delay: 0 };
+    sim.state.drops.push(d);
+    expect(gearWrong(sim)).toBeNull();
+    d.x += 1.2;
+    expect(gearWrong(sim)).toMatch(/^nobody gets to the filterMask at drops\./);
+  });
+
+  it.each([['in the passage before the spores', 1], ['in the room behind them', -1]] as const)('says of a heap on the other side of the spores what the button says of it, for somebody who stands %s', (_, side) => {
+    const sim = found(3);
+    const { player: p } = sim.state;
+    const spores = getArea('sump').nodes.find((n) => n.kind === 'spores')!;
+    without(sim, 'filterMask');
+    const heap: LostPack = { id: sim.id(), area: 'sump', x: 0, y: 0, pack: [{ item: 'filterMask', n: 1 }], weapon: null, quick: null };
+    sim.state.packs = [heap];
+    const near = NODES.spores.radius + PLAYER.radius + 0.001;
+    /** Whether the button is for the heap anywhere right before the spores. */
+    const pressed = () => [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2].some((dx) => {
+      put(sim, 'sump', { x: spores.x + dx, y: spores.y + side * near });
+      p.facing = Math.atan2(heap.y - p.y, heap.x - p.x);
+      const t = pickTarget(sim);
+      return t?.verb === 'recover' && t.lost === heap;
+    });
+    const says: Record<string, boolean> = {};
+    const is: Record<string, boolean> = {};
+    // 1.1 behind the middle of the spores is as far as the hand gets, so 1.2 is only too far, with nothing in the way.
+    for (const dy of [0.8, 0.91, 1, 1.2, 1.4]) for (const dx of [-0.9, -0.7, -0.67, -0.64, -0.5, -0.3, -0.15, 0, 0.15, 0.3, 0.5, 0.64, 0.67, 0.7, 0.9]) {
+      Object.assign(heap, { x: spores.x + dx, y: spores.y - side * dy });
+      const a = getArea('sump');
+      if (a.ground[Math.floor(heap.y) * a.w + Math.floor(heap.x)] === G.wall) continue;
+      is[`${dx}, ${dy}`] = pressed();
+      says[`${dx}, ${dy}`] = gearWrong(sim) === null;
+    }
+    expect(says).toEqual(is);
+    expect(is).toMatchObject({ '0, 1': true, '0, 1.2': false });
+    // Only the room is wide enough for a heap that lies to one side.
+    if (side > 0) expect(is).toMatchObject({ '0.5, 1': true, '-0.64, 0.91': true, '0.9, 0.8': false });
   });
 
   it('asks for more in the moment of a landing: nothing behind a wall, and nothing where only a tool leads', () => {
@@ -538,6 +613,11 @@ describe('whoever comes next', () => {
       }
     }
     expect(doorways).toBeGreaterThan(8);
+  });
+
+  // Nothing was wrong with these games: the hand that plays them walked out of the cave instead of picking up, passed spores without the mask, or stood in a wall that it had just built.
+  it.each([87, 137, 189, 270, 303, 1140, 2718])('finds nothing wrong in game %i, where only the check itself used to fail', { timeout: 60_000 }, (seed) => {
+    expect(() => ordeal(seed, 60)).not.toThrow();
   });
 
   it('is never without a way to finish, in games in which everything happens in any order', { timeout: 240_000 }, () => {

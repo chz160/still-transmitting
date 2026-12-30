@@ -57,7 +57,10 @@ export const GOALS = {
   fetchNear: 'Find Vale. You need the {item} to get to her, and you are close to it.',
   out: 'Find Vale. The signal leads out of this cave.',
   outNear: 'Find Vale. You are close to the way out of this cave, so the signal is quiet.',
-  /** Taken alive, and what they carried has been thrown down somewhere outside the cell. "Things" and not "pack", because it is also said if only some of it has stayed there. */
+  /**
+   * Taken alive, still in the cave that they woke in, and what they carried lies there outside the cell as it was thrown down. Once they have opened it this is not said any more, also if some of it has to
+   * stay there for want of room (`withoutRadio` in `sim/systems/signal.ts`).
+   */
   captive: 'Find Vale. The signal comes once you have your things back, and they are in this cave.',
   end: 'Find Vale. The signal ends in this cave.',
 } as const;

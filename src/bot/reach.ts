@@ -1,6 +1,7 @@
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import type { Barrier } from '../data/places.ts';
+import { HARVEST, PICKUP, PLAYER } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
 import { G, type Area } from '../sim/world/area.ts';
@@ -36,6 +37,38 @@ export function reachOf(sim: Sim, a: Area, from: Point, keys: ReadonlySet<ItemId
     }
   }
   return out;
+}
+
+/** How far apart the game looks along the way of a hand. Looking closer would see corners of rock that it lets a hand past. */
+const STEP = 0.25;
+/** Where somebody may stand on a tile, from one side to the other. */
+const SPOTS = [0, 0.25, 0.5, 0.75, 1];
+
+/**
+ * Whether the hand gets over spores to something that lies on the ground: those stop a body and nothing else. It is as if somebody stood in different spots right before them and pressed the
+ * button. Rock and cliffs are in the way of the hand, open floor is not, wherever the line goes. What is built is left out, as `reachOf` does.
+ */
+export function overSpores(sim: Sim, a: Area, reach: Uint8Array, o: Point): boolean {
+  const passes = (from: Point): boolean => {
+    const far = Math.hypot(o.x - from.x, o.y - from.y);
+    if (far >= PICKUP.buttonRadius) return false;
+    const steps = Math.ceil(far / STEP);
+    const start = a.height[Math.floor(from.y) * a.w + Math.floor(from.x)]!;
+    for (let i = 1; i <= steps; i++) {
+      const t = Math.floor(from.y + ((o.y - from.y) * i) / steps) * a.w + Math.floor(from.x + ((o.x - from.x) * i) / steps);
+      if (a.ground[t] === G.wall || a.solid[t] === 2 || Math.abs(a.height[t]! - start) > HARVEST.rise) return false;
+    }
+    return true;
+  };
+  return a.nodes.some((n) => n.kind === 'spores' && sim.nodeOn(a, n.tile) !== null && [n.tile - 1, n.tile + 1, n.tile - a.w, n.tile + a.w].some((t) => {
+    if (!reach[t]) return false;
+    // The nearest spot of that tile is not always the best one: from the other side of a narrow gap one gets around its corner.
+    const spots = (v: number, tile: number) => {
+      const [low, high] = [tile + PLAYER.radius, tile + 1 - PLAYER.radius];
+      return [Math.max(low, Math.min(high, v)), ...SPOTS.map((k) => low + (high - low) * k)];
+    };
+    return spots(o.x, t % a.w).some((x) => spots(o.y, Math.floor(t / a.w)).some((y) => passes({ x, y })));
+  }));
 }
 
 /** Whether a hand gets to a tile from where somebody can walk: from that tile, or over one of its sides, if no cliff is in between. Over a corner there may be two walls. */

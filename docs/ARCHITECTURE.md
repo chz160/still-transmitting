@@ -85,6 +85,8 @@ bot ───────────────┘                            
   - **A new card** is a line in `CARD_IDS` (by what matters most), its words in `CARDS`, and in `Cards.due` when there is something to explain. If the radio says the same, `SAYS`. **A new prompt** is a line in `PROMPTS` and its moment in `FirstSteps.choose`; `tests/helpers/pupil.ts` has to understand it, or the scripted first run fails.
   - Whatever stops the game sets `Game.mode`, and that tells `Hud.still`. So messages with the class `once`, `radio` or `ear` wait behind anything that will ever be opened.
   - Browser tests play without all this (`NO_SCENES` in `tests/helpers/address.ts`), except `tests/e2e/tips.spec.ts`.
+    There, **messages go by the clock on the wall while the test counts seconds of the game**, and cards and lines wait for messages. On a fast machine a minute of the game passes within one message. So go on with `TAKEN_DOWN`
+    where the line about taking down is not what the test is about, and call `read` before a stretch in which nothing may come, or the test only proves that it waited.
   - The size of the buttons is `--buttons`, and `--u` in `style.css` is what a px of the pad's drawing measures then, never so much that the pad would leave the screen or no room for a name between it and the joystick. Where that leaves no larger buttons, the page finds out by trying (`hasRoom`) and says so. `less-shake` and `less-flash` are classes on `<html>`.
   - **Whatever flashes, flickers or swells asks `flashes.steady` first** (`render/flashes.ts`), and then has to tell what it told in another way. `tests/e2e/flashing.spec.ts` has a list of the moments: add yours. In caves
     that is the flicker of lamps, the light of the root that breathes, the glint on key gear, a room that opens and the change of map, which fades in through `Game.shade`. What only moves, like the jerk of a struck figure (`flinch`), stays.
@@ -312,7 +314,7 @@ no state in between that could be saved, so whoever closes the game at any momen
   (`kept.ruin`) and says when somebody comes to one. The dice are of the ruin alone, so nothing that is added to a landing changes them.
 - **Required things** (`systems/required.ts`): `whereabouts(sim, item)` lists every place where one is: bag, box, heap, loose, or `source` for one that nobody has come upon yet. In a sound game there is exactly one. `sourceOf` and `backToSource` know where it came from.
 - **Journals** (`sim/journal.ts`, words in `data/journal.ts`): `journalOf(record)` makes the sentences from the record alone, every time. `journalLines(record)` gives plain lines for any other list of them. For a new fact: a number or a name in `deeds`, counted in `stepDeeds` (or where it is done, if a page can do it), a line in `JOURNAL` and its place in `TELLS`, how to
-  fill it in `facts`, and in `tests/helpers/ledger.ts` how it can be checked: that file writes down what the bot really does and reads each sentence back out of its words. `restsOf` says where the remains and bags are, for the page and the map.
+  fill it in `facts`, and in `tests/helpers/ledger.ts` how it can be checked: that file writes down what the bot really does and reads each sentence back out of its words. `restsOf` says where the remains and bags are, for the page and the map, and whether a bag of somebody else lies there (`other`).
 - **What ruins look like** (`render/models/ruins.ts`): `overgrow` takes the finished piece and makes it lower, grey, mossy and hung with vines, in three ways; `leanOf` says how crooked it stands. It works for any new kind of piece by itself; `STANDS` has how much of it is left. `render/remains.ts` lists everything else of the dead as parts
   of the one mesh `StructuresView.worn`.
 - **Looks** are names in `data/survivors.ts`; `outfitFor` (`render/models/people.ts`) turns them into a figure and `engine.become` puts it on the screen. How tall somebody is lies on the bones and not in the geometry; only broad people have a trunk of other blocks. Gear is cut to it, see "What is worn".
@@ -347,10 +349,11 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - **`keygear.ts` says whether the game can still be finished** (`gearWrong`). It is the only check of that, for the tests, for `npm run ordeal` and for every game of the bot: every 10 s, and at every defeat,
   capture and landing. It uses nothing of `systems/required.ts` or `systems/remains.ts`, or it would share their mistakes.
   - It goes through the whole state for anything that is `{ item, n }`. A thing in a place that it does not know is an error: whoever adds one says in `HOLDS` how a player gets at it.
-  - Then it walks the maps with what can be had, one key opening the way to the next, up to the end of the Choir (`reach.ts`).
+  - Then it walks the maps with what can be had, one key opening the way to the next, up to the end of the Choir (`reach.ts`). Spores stop a body and not a hand, so what lies right behind them can be had (`overSpores`).
   - `landed` asks for more: everything that is not at its source is within reach of bare hands. `play.ts` asks that at every landing.
 - **`npm run ordeal`** looks for ways to break it, and prints the seed of whatever fails. The bot job of CI has a long run, `tests/sim/required.test.ts` a short one.
   - `tests/helpers/ordeal.ts`: games in which everything happens in any order. It also takes each thing with the button, so it does not only rely on what the check calls within reach.
+    Only the ways are skipped, and only those that somebody could walk: it stays behind spores without the mask, and looks at what the button says before it presses.
   - `tests/helpers/heir.ts`: a death anywhere, with the gear in the bag or in a box at home, which then stands or has fallen. A bot that knows nothing of the island has to get into the next cave.
     It has the page about the death, the map, the goal in the journal and the signal. Of that it gets only the direction, and it does not search the island on its own. Nobody is about in these games: they show that the way can be found, not that it can be survived.
 - **`check.ts` holds what must always be true**: proper numbers, a bag that is not too full, no person or animal inside a wall or a tree, and a game that goes on the same after it was saved and
@@ -397,7 +400,7 @@ Short scenes that are told by pictures (#134, #135, #136): the opening, waking u
 
 - **`Stage`** (`render/scenes/stage.ts`) shows a shot. `set` is either a stage of its own out of `SETS`, a small made-up piece of land and water (`set.ts`) in a `Scene` of three.js of its own, or `world`, the map of the game around the player (`Engine.act`).
   Places are in metres. On the map of the game they count from the player and "south" is toward the nearest sea, so the same data fits every landing. A shot with a `way` has its south there instead.
-- **A piece of the real map** that is somewhere else than the player, or that has to change, is a `Plot` (`plot.ts`, a third kind of `set`, named by a `PlotId`). It cuts the ground, the plants, the landmarks, everything built and what the dead have left out of the map around a point, with the models of the game,
+- **A piece of the real map** that is somewhere else than the player, or that has to change, is a `Plot` (`plot.ts`, a third kind of `set`, named by a `PlotId`). It cuts the ground, the plants, the landmarks, everything built, what lies loose and what the dead have left out of the map around a point, with the models of the game,
   and leads from one state of the world to another while `growth` goes from 0 to 1. Nothing opens in it as it does in front of the player, so `Plot.plant` leaves out the trees that stand before what is to be seen, and `viewOf` finds a side from which no slope hides it. It is there for one scene: `Stage.lay` takes it in and `Stage.end` gives it back.
 - **A scene can depend on the game.** That of the end (`ending.ts`) looks up the facts and has `data/endScene.ts` make its shots of them, so it is not in `SCENES`. `Engine.foreseeEnd` begins with its models when the survivor falls, and `Engine.endOfSurvivor` hands the scene over when they lie there.
   What will be there afterwards is worked out by the game itself on a copy (`Aftermath`): never by a second set of rules, and never on the state that is played. `tests/unit/ending.test.ts` holds both.
@@ -507,7 +510,8 @@ Three things take long on a phone: building the game, building graphics programs
 - To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
 
 The icons are drawn by `npx tsx scripts/draw-icons.ts`. The card about the home screen (`ui/homeGuide.ts`) stands on the title page if the page cannot ask for full screen
-(`canFullscreen`) and is not running from the home screen (`isInstalled`).
+(`canFullscreen`) and is not running from the home screen (`isInstalled`). By the same rule (`needsHome`) the settings have an entry with the same words, which stays when the card has been closed. With a game open, `homeSteps` puts the backup above them; it names buttons of `ui/backup.ts` and `ui/title.ts`, and `home-guide.spec.ts` looks for them there.
+In tests, `s.noFullscreen()` of `tests/helpers/screens.ts` makes such a browser.
 
 ## Saves
 

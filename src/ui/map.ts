@@ -289,9 +289,10 @@ export class MapTab implements Tab {
     let says: string;
     const rest = this.rests.find((o) => o.id === this.chosen);
     if (rest) {
-      const { at, bag, of, remains } = rest;
+      const { at, bag, of, other, remains } = rest;
       const where = whereIs(at);
-      const lies = remains ? (bag ? 'The remains lie here, with the bag beside them.' : 'The remains lie here. There is no bag here.') : 'Another bag that this survivor lost is here.';
+      const beside = other === 'player' ? 'The bag here is yours.' : other ? 'The bag here is somebody else’s.' : 'There is no bag here.';
+      const lies = remains ? (bag ? 'The remains lie here, with the bag beside them.' : `The remains lie here. ${beside}`) : 'Another bag that this survivor lost is here.';
       says = `<h2>${of.name}</h2><p>${where[0]!.toUpperCase()}${where.slice(1)}</p><p>${lies}</p>`;
     } else if (this.chosen) {
       const id = this.chosen as PlaceId;

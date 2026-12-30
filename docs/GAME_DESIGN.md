@@ -282,6 +282,7 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
 
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, tips for new players, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
+- **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
 - **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
 - **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
 
@@ -403,7 +404,7 @@ stays the same. Who has more than that, because the waterskin is gone or from an
 **A pack that does not go into the bag all at once** (#141). This is the same for a pack of one's own, for that of a survivor before, and for what lies at a ruin.
 
 - One press takes everything that there is room for. First a satchel, if there is none in the bag, then key gear, what was in the hand, other weapons and arrows, tools, worn gear and the waterskin, bandages, food and drink, and materials last (`WORTH` in `src/data/items.ts`). What was in the hand is in the
-  hand again. The words say how much was taken, how much is still there, and why.
+  hand again; an empty hand also takes one of the same kind that was in the bag already. The words say how much was taken, how much is still there, and why.
 - The rest looks like one: the pack lies there slack and open, with the bedroll undone. The button says "Take what is left", or "Open what is left" if none of it fits, and beside it stands how many things there are.
 - If nothing fits, a press of its own opens a page with the bag on one side and the pack on the other, as at a box. One tap puts a thing down or takes one. The pack takes 14 things; if more lie there already, somebody with a full bag can still put down one for each that they take. Nothing makes a noise there and no time passes. A pack out of which the last thing is taken is gone.
 - A box that is taken down gives a satchel, key gear and a waterskin first, so nothing is left lying that there is room for with them.
