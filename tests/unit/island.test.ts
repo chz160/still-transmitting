@@ -10,6 +10,7 @@ import { REGION_IDS } from '../../src/data/regions.ts';
 import { G, SEA } from '../../src/sim/world/area.ts';
 import { buildIsland } from '../../src/sim/world/island.ts';
 import { getArea } from '../../src/sim/world/world.ts';
+import { busyMs } from '../helpers/busy.ts';
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'buildMapMs' | 'buildChunkMs', number>;
 
@@ -113,13 +114,13 @@ describe('the ground', () => {
       for (let cx = 0; cx < n; cx++) {
         let ms = Infinity;
         let triangles = 0;
-        // The shortest of three, because other programs only ever make it longer. A piece that still seems slow gets more tries: on a busy
-        // machine all three can be interrupted, but one that really is slow stays slow.
+        // The shortest of three, because the engine's own housekeeping only ever makes it longer. A piece that still seems slow gets more tries: other
+        // programs on the same core slow down all three, but one that really is slow stays slow.
         for (let go = 0; go < 3 || (ms >= budgets.buildChunkMs && go < 40); go++) {
-          const t = performance.now();
-          const { ground, water } = meshChunk(a, cx, cy);
-          ms = Math.min(ms, performance.now() - t);
-          triangles = (ground.index!.count + (water?.index!.count ?? 0)) / 3;
+          ms = Math.min(ms, busyMs(() => {
+            const { ground, water } = meshChunk(a, cx, cy);
+            triangles = (ground.index!.count + (water?.index!.count ?? 0)) / 3;
+          }));
         }
         total += triangles;
         if (ms > worst.ms) worst = { ms, triangles, at: `${cx}, ${cy}` };
@@ -136,12 +137,8 @@ describe('the ground', () => {
   });
 
   it('the map is made quickly when the game starts', () => {
-    const times = [0, 1, 2, 3, 4].map(() => {
-      const t = performance.now();
-      buildIsland();
-      return performance.now() - t;
-    });
-    console.log(`island built in ${times.map((t) => t.toFixed(0)).join(', ')} ms`);
+    const times = [0, 1, 2, 3, 4].map(() => busyMs(() => void buildIsland()));
+    console.log(`island built in ${times.map((t) => t.toFixed(0)).join(', ')} ms of processor time`);
     expect(Math.min(...times)).toBeLessThan(budgets.buildMapMs);
   });
 });
