@@ -24,6 +24,8 @@ export function throwDecoy(sim: Sim): void {
   const p = sim.state.player;
   const at = Math.hypot(p.vx, p.vy) > DECOY.walks ? { x: p.x, y: p.y } : landing(sim);
   const far = Math.hypot(at.x - p.x, at.y - p.y) / DECOY.throws;
+  // Each of them knows the tin that it fell for by the spot where that lay (`minds`). Two throws from one place would come down on the very same one, so the second lies a millimetre beside it.
+  while (sim.state.kept.some((k) => fellFor(k, { area: p.area, ...at }))) at.x += 0.001;
   sim.state.decoys.push({ id: sim.id(), area: p.area, ...at, from: { x: p.x, y: p.y }, air: DECOY.flight * Math.max(DECOY.shortest, far), left: DECOY.rattles, blows: DECOY.blows, told: false });
   sim.emit({ type: 'thrown', x: p.x, y: p.y });
 }
@@ -56,19 +58,39 @@ export function stepDecoys(sim: Sim): void {
     if (d.left <= 0) finish(sim, d);
     else if (d.area !== s.player.area) continue;
     else if (ran % DECOY.beat < DT / 2 || DECOY.beat - (ran % DECOY.beat) < DT / 2) sim.emit({ type: 'rattle', id: d.id, x: d.x, y: d.y });
-    tell(sim, d, ran);
+    if (!d.told && d.left > 0 && sim.state.kept.some((k) => isAfter(k, d) && sees(sim, k))) {
+      d.told = true;
+      sim.emit({ type: 'fooled' });
+    }
   }
+  // Several tins may lie there when somebody comes who does not care. One word will do for all of them.
+  const vain = rattling(sim).filter((d) => !d.told && DECOY.rattles - d.left > DECOY.verdict - DT / 2 && leavesAllCold(sim, d));
+  for (const d of vain) d.told = true;
+  if (vain.length) sim.emit({ type: 'unmoved' });
 }
 
-/** The player learns what it does from those whom they can see: that somebody goes there, once for each tin, or that nobody does. */
-function tell(sim: Sim, d: Decoy, ran: number): void {
-  if (d.told || d.left <= 0) return;
-  const after = sim.state.kept.filter((k) => isAfter(k, d));
-  if (after.some((k) => sees(sim, k))) {
-    d.told = true;
-    sim.emit({ type: 'fooled' });
-  } else if (Math.abs(ran - DECOY.verdict) < DT / 2 && !after.length && sim.state.kept.some((k) => !KEPT[k.type].blind && hears(sim, k, d) && !DEAF.has(k.mode) && sees(sim, k))) sim.emit({ type: 'unmoved' });
+/**
+ * Whether somebody in sight hears it who has no use for it, and nobody is left who might still go. That one of them does not go says nothing yet: it may stand too near to the player, or be busy with them, and
+ * go as soon as that is over. So this waits, if need be for as long as the tin rattles, and then nothing is said.
+ */
+function leavesAllCold(sim: Sim, d: Decoy): boolean {
+  let cold = false;
+  for (const k of sim.state.kept) {
+    if (k.area !== d.area || k.mode === 'down') continue;
+    if (isAfter(k, d)) return false;
+    const near = hears(sim, k, d);
+    if (mayStillGo(sim, k)) {
+      // Also one in sight that does not hear it yet: it may come nearer.
+      if (near || sees(sim, k)) return false;
+    } else cold ||= near && k.mode !== 'flee' && !fellFor(k, d) && sees(sim, k);
+  }
+  return cold;
 }
+
+/** Whether a tin may yet draw it away, whatever it is doing now. One that is on its way to another tin does not look like somebody who cannot be fooled. */
+const mayStillGo = (sim: Sim, k: Kept): boolean => !!KEPT[k.type].blind || k.mode === 'lured' || !seesThrough(sim, k);
+/** It knows what that is, or whom it has come for. Neither ever changes. */
+const seesThrough = (sim: Sim, k: Kept): boolean => !!k.wise || !!groupOf(sim, k)?.raid;
 
 /** All of them have run down: a night or half a day has passed. */
 export function runDown(sim: Sim): void {
@@ -82,15 +104,15 @@ function finish(sim: Sim, d: Decoy): void {
   for (const k of sim.state.kept) if (goesTo(k, d)) k.quiet = 0;
 }
 
-const minds = (k: Kept, d: Decoy): boolean => k.area === d.area && k.heard?.x === d.x && k.heard.y === d.y;
+const minds = (k: Kept, d: Pick<Decoy, 'area' | 'x' | 'y'>): boolean => k.area === d.area && k.heard?.x === d.x && k.heard.y === d.y;
 const goesTo = (k: Kept, d: Decoy): boolean => k.mode === 'lured' && minds(k, d);
 /** On its way there, whichever way it goes about it. The blind are never `lured`: they hunt a tin and strike at it like at anybody whom they hear. */
 const isAfter = (k: Kept, d: Decoy): boolean => goesTo(k, d) || (!!KEPT[k.type].blind && (k.mode === 'hunt' || k.mode === 'strike') && minds(k, d));
+/** One that can see was drawn to this very tin and has turned away again, perhaps where the player did not see it. */
+const fellFor = (k: Kept, d: Pick<Decoy, 'area' | 'x' | 'y'>): boolean => !!k.wise && k.mode !== 'lured' && minds(k, d);
 
 const hears = (sim: Sim, k: Kept, d: Decoy): boolean => k.area === d.area && sim.state.noises.some((n) => n.kind === 'rattle' && n.x === d.x && n.y === d.y && Math.hypot(n.x - k.x, n.y - k.y) < n.radius);
 
-/** Nobody expects anything of them. */
-const DEAF: ReadonlySet<KeptMode> = new Set(['down', 'flee']);
 /** They have not begun a fight. */
 const CURIOUS: ReadonlySet<KeptMode> = new Set(['watch', 'guard', 'scout', 'probe']);
 /** They are in one, but do not see the player. */
@@ -101,7 +123,7 @@ const LOST: ReadonlySet<KeptMode> = new Set(['circle', 'lead']);
  * before their eyes in a fight. Nobody falls for it twice, or a bag of tins would be as good as a wall. The blind need nothing from here: they go by `state.noises` like after any sound.
  */
 export function fallsFor(sim: Sim, k: Kept, s: Senses): boolean {
-  if (k.wise || s.def.blind || !sim.state.decoys.length || groupOf(sim, k)?.raid) return false;
+  if (s.def.blind || !sim.state.decoys.length || seesThrough(sim, k)) return false;
   if (!CURIOUS.has(k.mode) && !(LOST.has(k.mode) && !s.see)) return false;
   if (s.see && s.d < (k.mode === 'guard' ? GUARD.sees : DECOY.sees)) return false;
   const d = rattling(sim).find((o) => hears(sim, k, o) && !(fearsLight(sim, k) && fireAt(sim, o)));
