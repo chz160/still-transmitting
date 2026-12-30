@@ -1909,6 +1909,14 @@ button.tile {
     min-height: 48px;
     font-size: 17px;
   }
+  /* Side by side, or what is still needed for the pieces that are marked out would have no room. The words are enough then. */
+  .tools {
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+  }
+  .tools .go:not(:only-child) svg {
+    display: none;
+  }
   .roll .scroll {
     scroll-padding-bottom: 28px;
   }

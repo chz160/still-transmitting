@@ -83,7 +83,7 @@ export class BuildTab implements Tab {
     const open = pieces
       ? `<p>${pieces === 1 ? 'One piece is' : `${pieces} pieces are`} marked out. Still needed:</p><div class="needs-row wrap">${haveNeed(pack, needs)}</div>`
       : '<p>Marking out is free. Then hold the big button to put materials in.</p>';
-    this.panel.innerHTML = `<div class="scroll"><h2>Build</h2>${open}</div>${acts && `<div class="acts">${acts}</div>`}`;
+    this.panel.innerHTML = `<div class="scroll"><h2>Build</h2>${open}</div>${acts && `<div class="acts tools">${acts}</div>`}`;
   }
 
   press(b: HTMLElement): void {

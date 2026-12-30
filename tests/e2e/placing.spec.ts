@@ -533,6 +533,23 @@ test('moving: a call, the pause page, a turned phone, a Kept, cancel and a reloa
   expect(await inHand()).toBeNull();
 });
 
+test('moving: on the lowest phone both tools leave room for what is said about building', async ({ page }) => {
+  await start(page);
+  await page.setViewportSize({ width: 568, height: 260 });
+  await raise(page, 'storage');
+  await button(page, 'bag').tap();
+  await page.locator('[data-tab=build]').tap();
+  await expect(does(page, 'move')).toBeVisible();
+  await expect(does(page, 'clear')).toBeVisible();
+  // Whole, without having to scroll for it.
+  const room = await page.evaluate(() => {
+    const words = document.querySelector('.about p')!.getBoundingClientRect();
+    const tools = document.querySelector('.tools')!.getBoundingClientRect();
+    return tools.top - words.bottom;
+  });
+  expect(room).toBeGreaterThanOrEqual(0);
+});
+
 test('moving: says what stays where it is, and that it has to wait for a raid', async ({ page }) => {
   await start(page);
   await hearth(page);
