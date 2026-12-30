@@ -63,7 +63,8 @@ async function dressing(page: Page): Promise<void> {
         window.__frames(1, 1);
         s.draw(false);
         // Otherwise this would count the pixels of an older picture, or of none.
-        if (info.render.frame === frame || engine.renderer.getContext().isContextLost()) throw new Error(`no picture was drawn (lost: ${engine.lost}, ready: ${engine.ready}, stocked: ${engine.stocked})`);
+        if (engine.renderer.getContext().isContextLost()) throw new Error('no picture: the browser has taken the graphics away');
+        if (info.render.frame === frame) throw new Error(`the game has drawn no picture (ready: ${engine.ready}, stocked: ${engine.stocked})`);
         c.drawImage(canvas, (innerWidth - box.w) / 2, innerHeight / 2 - box.h * 0.62, box.w, box.h, 0, 0, box.w, box.h);
         return c.getImageData(0, 0, box.w, box.h).data;
       });

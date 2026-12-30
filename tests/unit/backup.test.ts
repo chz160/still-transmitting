@@ -240,6 +240,7 @@ describe('by itself', () => {
   });
 
   it('stops when the copy comes from another phone, until the player decides', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const old = phone();
     await old.start(at(10));
     const { code } = old.link!;
@@ -254,6 +255,8 @@ describe('by itself', () => {
     await settle(old);
     expect(old.link!.failed).toBe('other');
     const n = requests.length;
+    // Long enough for the next one, if nothing were in the way.
+    vi.setSystemTime(Date.now() + EVERY);
     old.auto(at(30));
     await settle(old);
     expect(requests).toHaveLength(n);
