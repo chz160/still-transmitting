@@ -79,7 +79,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - After one visit the game starts and plays without a connection, and it can be put on the home screen. A new version comes in in the background. Before play has started
   it opens by itself, once; during a game the pause page has "Update now", which saves first (#117). A game that is played never changes by itself. So **after a deploy the first start shows the old version for some seconds**, until the new one is on the phone.
   The settings page says which version is running: the first seven characters of its commit.
-  Browsers without full screen show the way to the home screen on the title page.
+  Browsers without full screen show the way to the home screen on the title page, and for good in the settings, under Picture (#165). It is tested in a browser whose full screen was taken away, **not on a real iPhone**.
 - Settings (#37), from the title page and from the pause page: left hand, three sizes of buttons, vibration, picture quality (it adjusts itself unless one is chosen), the smoother picture, less shaking, less flashing
   and the three volumes. They belong to the phone and outlive every game. Less shaking and flashing go by the phone's own setting for reduced motion until the player chooses. For the left hand everything
   changes sides, also the bars and the corner buttons, and Watchers keep clear of the buttons where they are now.
@@ -314,7 +314,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - On the home screen (Android: "Install" or "Add to Home screen" in the browser's menu; iPhone: Share, then "Add to Home Screen"): does it start sideways and in full screen, is the icon
   clear and not cut off, and is there sound after the first tap, also after a call or another app?
 - In flight mode: does the game start from the home screen and from the browser, and is the saved game there?
-- On an iPhone, if one is at hand: do the words of the card on the title page match what Safari shows? Does everything fit between Safari's bars? Does a game begun in
+- On an iPhone, if one is at hand: do the words of the card on the title page, and of "Play in full screen" in the settings, match what Safari and Chrome show? Did you find the entry? With a game open, do its steps lead to that game in the new icon if you follow them line by line? Does everything fit between Safari's bars? Does a game begun in
   Safari really not come along to the home screen?
 - Backup: did you find it, and is it clear what the code is for? Can you copy it, and also mark it with a long press? Type it in on another phone or in another browser: does the
   keyboard leave the field and the buttons free, and does the long press for "Paste" work?

@@ -182,6 +182,8 @@ class Game {
     (bus) => bus === 'effects' && this.sound.play('pickup', { own: true }),
     () => this.shutSettings(),
     () => this.sound.play('tap'),
+    () => this.here !== null,
+    () => this.settingsToBackup(),
   );
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
@@ -258,7 +260,7 @@ class Game {
     this.backupPages = new BackupPages({
       pages: this.pages,
       backup: this.backup,
-      here: () => (this.mode === 'title' && !isFinal(this.sim) ? null : this.sim.state),
+      here: () => this.here,
       dayOf: (state) => dayOf(new Sim(state)),
       keep: (state) => {
         // Closing the page now must not put the open game over this one.
@@ -883,6 +885,11 @@ class Game {
     this.placing.start(this.sim, tool);
   }
 
+  /** The game that is open, or null if there is none to speak of. */
+  private get here(): GameState | null {
+    return this.mode === 'title' && !isFinal(this.sim) ? null : this.sim.state;
+  }
+
   private openSettings(again: () => void): void {
     this.sound.unlock();
     // In this order, because the page measures what there is room for.
@@ -894,12 +901,21 @@ class Game {
       // Something more urgent may have taken its place.
       if (this.pages.name === 'settings') again();
     };
+    this.settingsToBackup = () => {
+      this.forgetBack();
+      this.forgetBack = () => {};
+      this.backupPages.open(() => {
+        this.openSettings(again);
+        this.settingsPage.showHome();
+      });
+    };
     this.forgetBack = onBack(() => {
       this.shutSettings();
       return true;
     });
   }
   private shutSettings = () => {};
+  private settingsToBackup = () => {};
 
   private shutBag(): void {
     if (this.inMenu) this.sound.play('tap', { as: ['ui/close'] });

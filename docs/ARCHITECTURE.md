@@ -85,6 +85,8 @@ bot ───────────────┘                            
   - **A new card** is a line in `CARD_IDS` (by what matters most), its words in `CARDS`, and in `Cards.due` when there is something to explain. If the radio says the same, `SAYS`. **A new prompt** is a line in `PROMPTS` and its moment in `FirstSteps.choose`; `tests/helpers/pupil.ts` has to understand it, or the scripted first run fails.
   - Whatever stops the game sets `Game.mode`, and that tells `Hud.still`. So messages with the class `once`, `radio` or `ear` wait behind anything that will ever be opened.
   - Browser tests play without all this (`NO_SCENES` in `tests/helpers/address.ts`), except `tests/e2e/tips.spec.ts`.
+    There, **messages go by the clock on the wall while the test counts seconds of the game**, and cards and lines wait for messages. On a fast machine a minute of the game passes within one message. So go on with `TAKEN_DOWN`
+    where the line about taking down is not what the test is about, and call `read` before a stretch in which nothing may come, or the test only proves that it waited.
   - The size of the buttons is `--buttons`, and `--u` in `style.css` is what a px of the pad's drawing measures then, never so much that the pad would leave the screen or no room for a name between it and the joystick. Where that leaves no larger buttons, the page finds out by trying (`hasRoom`) and says so. `less-shake` and `less-flash` are classes on `<html>`.
   - **Whatever flashes, flickers or swells asks `flashes.steady` first** (`render/flashes.ts`), and then has to tell what it told in another way. `tests/e2e/flashing.spec.ts` has a list of the moments: add yours. In caves
     that is the flicker of lamps, the light of the root that breathes, the glint on key gear, a room that opens and the change of map, which fades in through `Game.shade`. What only moves, like the jerk of a struck figure (`flinch`), stays.
@@ -507,7 +509,8 @@ Three things take long on a phone: building the game, building graphics programs
 - To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
 
 The icons are drawn by `npx tsx scripts/draw-icons.ts`. The card about the home screen (`ui/homeGuide.ts`) stands on the title page if the page cannot ask for full screen
-(`canFullscreen`) and is not running from the home screen (`isInstalled`).
+(`canFullscreen`) and is not running from the home screen (`isInstalled`). By the same rule (`needsHome`) the settings have an entry with the same words, which stays when the card has been closed. With a game open, `homeSteps` puts the backup above them; it names buttons of `ui/backup.ts` and `ui/title.ts`, and `home-guide.spec.ts` looks for them there.
+In tests, `s.noFullscreen()` of `tests/helpers/screens.ts` makes such a browser.
 
 ## Saves
 
