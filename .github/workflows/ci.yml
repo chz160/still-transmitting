@@ -45,14 +45,18 @@ jobs:
       - run: npm run bot -- --seeds 20 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run bot -- --seeds 5 --from 21 --style all --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run bot -- --seeds 4 --from 5 --days 10 --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
-  # Software drawing is slow, so the browser tests are split over several machines. Together they run every test.
+  # Software drawing is slow, so the browser tests are split over several machines. Together they run every test, each of them once. The split goes by
+  # the number of tests, so files that take many minutes for a few tests are kept out of it (APART) and have a machine each. tests/unit/ci.test.ts
+  # checks that none of them is forgotten.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, contrast, choir-views]
+    env:
+      APART: contrast|choir-views
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,11 +65,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build:preview
       - run: npm run budgets
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/5
+      - if: ${{ !contains(env.APART, matrix.part) }}
+        run: npm run test:e2e -- --grep-invert "(${APART})\.spec" --shard=${{ matrix.part }}/5
+      - if: ${{ contains(env.APART, matrix.part) }}
+        run: npm run test:e2e -- "/${{ matrix.part }}\.spec"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.part }}
           path: |
             playwright-report
             test-results
