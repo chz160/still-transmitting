@@ -674,6 +674,17 @@ class Game {
     this.entered = false;
   }
 
+  /** From the last fall to the page that says who has died. The game has been saved with the end in it when they fell, so whatever ends this, it ends on that page. */
+  private passAway(): void {
+    this.falling = null;
+    if (scenesOff() || this.engine.lost) return this.defeat();
+    this.leaveMap();
+    // No tap leads here either.
+    this.entered = true;
+    this.stage([this.engine.endOfSurvivor()], false, 0, () => this.defeat());
+    this.entered = false;
+  }
+
   /** What may come at any moment is made while there is nothing else to do, behind all that a fight could ask for. */
   private foresee(): void {
     if (!scenesOff() && !this.sim.state.player.captured) this.engine.rehearse(TAKEN, 'later');
@@ -1107,7 +1118,7 @@ class Game {
       this.showBeacon();
       this.showGathering();
       // Real time, not the capped step: a slow phone must not wait longer for the page.
-      if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.defeat();
+      if (wasFalling && this.falling !== null && (this.falling -= ms / 1000) <= 0) this.passAway();
     }
     // The first picture is only seen when this frame ends, so nothing more goes into it.
     if (drawn || !this.engine.drawn) this.getReady(performance.now() - start);
@@ -1413,6 +1424,9 @@ class Game {
         case 'openBox':
           this.openBox(e.id, e.taken);
           break;
+        case 'openPack':
+          this.openBox(e.id);
+          break;
         case 'openCook':
           this.openCook(e.recipe, e.id);
           break;
@@ -1594,7 +1608,9 @@ class Game {
           this.controls.enabled = false;
           this.controls.release();
           // Only the last one ends the game. After the first, the simulation goes on by itself.
-          if (isFinal(this.sim)) this.falling = FALL_TIME;
+          if (!isFinal(this.sim)) break;
+          this.falling = FALL_TIME;
+          if (!scenesOff()) this.engine.foreseeEnd();
           break;
         default:
       }

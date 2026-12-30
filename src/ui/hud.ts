@@ -6,9 +6,9 @@ import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
 import { SIGNAL, SIGNAL_WORDS } from '../data/signal.ts';
 import { PROMPTS, type PromptId } from '../data/teaching.ts';
-import { PLAYER } from '../data/tuning.ts';
+import { PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
-import { readyWeapon, type Target } from '../sim/systems/context.ts';
+import { opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
 import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
@@ -25,6 +25,7 @@ import { icon, itemIcon, type IconName } from './icons.ts';
 import { make } from './make.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
+import { firstOf, packLabel, things } from './packs.ts';
 import { clearLabel, moveLabel, type Tag } from './tag.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
@@ -44,9 +45,6 @@ const LABELS: Record<Target['verb'], string> = {
   build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through',
 };
 
-/** The first name, by which one speaks of somebody. */
-const firstOf = (name: string) => name.split(' ')[0]!;
-
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
@@ -56,6 +54,8 @@ const REFUSALS: Record<Obstacle, string> = {
   tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
   growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks, spores: BARRIERS.spores.asks,
 };
+/** The same for what stays in a lost pack, after how many things were taken out of it. It has to fit on a small phone with that. */
+const STAYS: Partial<Record<Obstacle, string>> = { bagFull: 'your bag is full', enoughWater: 'your waterskin is full', noWaterskin: 'you have no waterskin' };
 export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
 
 /**
@@ -177,18 +177,19 @@ export class Hud {
     const p = sim.state.player;
     const verb = target?.verb ?? 'none';
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
-    const dim = target?.obstacle ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    // At a pack that nothing fits out of it does something: it opens the page to swap things on.
+    const opens = opensPack(target);
+    const dim = target?.obstacle && !opens ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
-    // What somebody else has left there is not the player's.
-    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' && target.lost.id !== p.lost?.pack ? 'Take the bag' : LABELS[target.verb];
+    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : LABELS[target.verb];
     if (label + weapon + dim + left !== this.face) {
       this.face = label + weapon + dim + left;
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
-      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((weapon || verb) as IconName);
+      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : weapon || verb) as IconName);
       if (left) this.main.insertAdjacentHTML('beforeend', `<b>${left}</b>`);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}${left && `, ${left} ${left === '1' ? 'arrow' : 'arrows'} left`}`);
       this.main.setAttribute('aria-label', label + (dim && `: ${dim}`));
@@ -413,7 +414,10 @@ export class Hud {
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
-      if (e.type === 'packBack') this.toast(e.left ? `${refusal(e.why ?? 'bagFull')}. The rest stays here` : e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
+      if (e.type === 'packBack') {
+        if (e.left) this.say(`Took ${things(e.took ?? 0)}. ${e.left} still here: ${STAYS[e.why ?? 'bagFull']}`, undefined, PICKUP.told);
+        else this.toast(e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
+      }
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
       if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
@@ -458,7 +462,7 @@ export class Hud {
    * With `radio` it is about the radio in the pack: it has the sign of its trace, and stays longer. `ms` is for something else that is said only once in a game and stays that long.
    */
   toast(text: string, radio = false, ms = 0): void {
-    this.say(text, radio ? 'radio' : undefined, ms);
+    this.say(text, radio ? 'radio' : undefined, ms, ms > 0);
   }
 
   /** What to do now that one of the blind has heard the player. It stays as long as what is said about the radio, and longer than anything else that is there. */
@@ -466,9 +470,9 @@ export class Hud {
     this.say(text, 'ear');
   }
 
-  private say(text: string, sign?: 'radio' | 'ear', ms = 0): void {
+  private say(text: string, sign?: 'radio' | 'ear', ms = 0, once = false): void {
     const el = document.createElement('div');
-    el.className = sign ? `toast ${sign}` : ms ? 'toast once' : 'toast';
+    el.className = sign ? `toast ${sign}` : once ? 'toast once' : 'toast';
     if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
     if (sign) el.insertAdjacentHTML('afterbegin', icon(sign));

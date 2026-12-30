@@ -32,11 +32,11 @@ export const CLUES: Record<ClueId, ClueDef> = {
   marks: {
     cave: 'tidewell', name: 'Marks on the wall', about: 'Scratched into the rock with a nail.', look: 'wall', by: 'joss', date: '', year: 8,
     note: [
-      'No sun here. I count tides.',
-      'Tide 3. They carried me in and shut the door. Nobody hurt me.',
-      'Tide 15. The one who brings water has a jacket from our boat. It is Peter. He does not know me.',
-      'Tide 22. Asleep on the floor, I hear singing. I sleep standing now.',
-      'Tide 24. Out. The ones down here listen. They cannot see.',
+      'I got out of the cell after 24 tides, and hide here now.',
+      'They carried me in and shut the door. Nobody hurt me.',
+      'The one who brings water has a jacket from our boat. It is Peter. He does not know me.',
+      'Asleep on the floor, I heard singing. After that I slept standing.',
+      'The ones down here listen. They cannot see.',
     ],
   },
   chart: {

@@ -1,11 +1,12 @@
 import { ITEMS } from '../data/items.ts';
 import { BOX, STRUCTURES } from '../data/structures.ts';
 import { vibrate } from '../platform/screen.ts';
-import { count, drinksIn, excessWithout, keepsOut, mostDrinks, packSize } from '../sim/pack.ts';
+import { count, drinksIn, excessWithout, keepsOut, mostDrinks, PACK_STACKS, packSize } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { repairNeeds } from '../sim/systems/build.ts';
+import { heapRoom } from '../sim/systems/capture.ts';
 import { isRuin, pieceById } from '../sim/systems/structures.ts';
-import type { Loot, Stack } from '../sim/types.ts';
+import type { Loot, LostPack, Stack } from '../sim/types.ts';
 import { amount, sayAmount, setRows } from './bag.ts';
 import { nudge } from './craft.ts';
 import { make, refusal } from './hud.ts';
@@ -13,29 +14,36 @@ import { icon, itemIcon } from './icons.ts';
 import { onTap } from './input.ts';
 import { haveNeed, sayNeeds } from './materials.ts';
 import type { GameLink } from './menu.ts';
+import { nameOfPack } from './packs.ts';
 import { picture } from './pictures.ts';
 import { Roll } from './roll.ts';
 
 type Side = 'bag' | 'box';
 const HINTS: Record<Side, string> = { bag: 'Tap to put in the box', box: 'Tap to take out' };
+/** The same at the box of a ruin, which takes nothing in. */
+const RUINED: Record<Side, string> = { ...HINTS, bag: 'Repair the box to put things in' };
+/** The same at a pack that lies on the ground. */
+const DOWN: Record<Side, string> = { bag: 'Tap to put down here', box: 'Tap to take' };
 /** How long, in ms, the place of a stack that has just been moved sleeps. The next stack slides into it, and the second half of a double tap would take that too. */
 const AGAIN = 350;
 
-/** A box and the bag next to each other. One tap moves a stack to the other side. The game is paused while it is open. */
+/** A box and the bag next to each other, or what is left of a lost pack and the bag. One tap moves a stack to the other side. The game is paused while it is open. */
 export class BoxPage {
   readonly root = make(`
     <section class="menu chest" role="dialog" aria-label="Storage box">
       <nav class="rail"><button data-do="mend" hidden></button><button data-do="close" class="close">${icon('close')}<span>Close</span></button></nav>
-      ${(['bag', 'box'] as const).map((side) => `<div class="hold ${side}" data-side="${side}"><header><i></i><h2>${side === 'bag' ? 'Your bag' : STRUCTURES.storage.name}</h2><b><span></span></b></header><p aria-live="polite"></p><div class="body"></div></div>`).join('')}
+      ${(['bag', 'box'] as const).map((side) => `<div class="hold ${side}" data-side="${side}"><header><i></i><h2>${side === 'bag' ? 'Your bag' : ''}</h2><b><span></span></b></header><p aria-live="polite"></p><div class="body"></div></div>`).join('')}
     </section>`);
   private sim!: Sim;
   private id = 0;
+  /** Whether it is a pack. It may be gone, because the last thing has been taken out of it. */
+  private atPack = false;
   private sides = Object.fromEntries((['bag', 'box'] as const).map((side) => [side, this.root.querySelector<HTMLElement>(`[data-side=${side}]`)!])) as Record<Side, HTMLElement>;
   private rolls = { bag: new Roll('places'), box: new Roll('places') };
   private mender = this.root.querySelector<HTMLElement>('[data-do=mend]')!;
   /** The stacks that something was just put on, so that it can be found on the other side. */
   private moved = new Set<Stack>();
-  private last = { side: 'bag' as Side, i: -1, at: 0 };
+  private last: { side: Side; i: number; at: number } | null = null;
 
   constructor(private game: GameLink) {
     this.sides.bag.querySelector('i')!.innerHTML = icon('bag');
@@ -55,9 +63,16 @@ export class BoxPage {
     this.sim = sim;
     this.id = id;
     this.moved.clear();
-    const pic = this.sides.box.querySelector('i')!;
-    if (!pic.firstChild) pic.append(make(`<img src="${picture('storage')}" alt="">`));
-    for (const side of ['bag', 'box'] as const) this.tell(side, HINTS[side]);
+    // Another box has other things in the same places.
+    this.last = null;
+    const heap = this.heap();
+    this.atPack = heap !== undefined;
+    this.root.classList.toggle('pack', this.atPack);
+    const name = !heap ? STRUCTURES.storage.name : heap.opened ? 'What is left' : nameOfPack(sim, heap);
+    this.root.setAttribute('aria-label', name);
+    this.sides.box.querySelector('h2')!.textContent = name;
+    this.sides.box.querySelector('i')!.replaceChildren(make(heap ? icon('openPack') : `<img src="${picture('storage')}" alt="">`));
+    for (const side of ['bag', 'box'] as const) this.tell(side, this.hints[side]);
     // It stays until something is moved, because this is the only time that it is said. Its room stays as long as the page is open, or the places
     // would move away from under the thumb with the first tap.
     const { dataset } = this.sides.box.querySelector('p')!;
@@ -67,32 +82,50 @@ export class BoxPage {
     for (const { scroller } of Object.values(this.rolls)) scroller.scrollTop = 0;
   }
 
+  private heap(): LostPack | undefined {
+    return this.sim.state.packs.find((k) => k.id === this.id);
+  }
+
+  private isRuined(): boolean {
+    const s = this.atPack ? null : pieceById(this.sim, this.id);
+    return s !== null && isRuin(s);
+  }
+
+  private get hints(): Record<Side, string> {
+    return this.atPack ? DOWN : this.isRuined() ? RUINED : HINTS;
+  }
+
   private stacks(side: Side): Stack[] {
-    return side === 'bag' ? this.sim.state.player.pack : pieceById(this.sim, this.id)?.box ?? [];
+    return side === 'bag' ? this.sim.state.player.pack : (this.atPack ? this.heap()?.pack : pieceById(this.sim, this.id)?.box) ?? [];
   }
 
   private room(side: Side): number {
-    return side === 'bag' ? packSize(this.sim.state.player) : BOX;
+    const { player: p } = this.sim.state;
+    const heap = this.heap();
+    return side === 'bag' ? packSize(p) : heap ? heapRoom(p, heap) : this.atPack ? PACK_STACKS : BOX;
   }
 
   private update(): void {
     for (const side of ['bag', 'box'] as const) {
       const el = this.sides[side];
       const stacks = this.stacks(side);
-      const size = Math.max(this.room(side), stacks.length);
+      const room = this.room(side);
+      const size = Math.max(room, stacks.length);
       const tiles = el.querySelector<HTMLElement>('.tiles')!;
       // Four in a row are large enough for a thumb. A bag with a satchel then has too many rows for a small phone.
       tiles.classList.toggle('few', size <= 16);
       setRows(tiles, size);
       tiles.innerHTML = stacks.map((s, i) => this.tile(side, s, i)).join('') + '<i class="tile"></i>'.repeat(size - stacks.length);
       this.rolls[side].mark();
-      const full = stacks.length >= this.room(side);
+      const full = stacks.length >= room;
       el.classList.toggle('full', full);
-      el.querySelector('header span')!.textContent = full ? 'Full' : `${stacks.length}/${this.room(side)}`;
+      el.querySelector('header span')!.textContent = full ? 'Full' : `${stacks.length}/${room}`;
     }
+    this.mender.hidden = true;
+    if (this.atPack) return;
     const s = pieceById(this.sim, this.id);
     // In one line also on the smallest phone, or everything below would move up as soon as it is mended.
-    this.sides.box.querySelector('h2')!.textContent = s && isRuin(s) ? 'Ruined box' : STRUCTURES.storage.name;
+    this.sides.box.querySelector('h2')!.textContent = this.isRuined() ? 'Ruined box' : STRUCTURES.storage.name;
     const needs = s ? repairNeeds(s) : [];
     const { pack } = this.sim.state.player;
     this.mender.hidden = !needs.length;
@@ -123,12 +156,12 @@ export class BoxPage {
   private move(from: Side, i: number, button: HTMLElement, at: number): void {
     const s = this.stacks(from)[i];
     const { last } = this;
-    if (!s || (last.side === from && last.i === i && at - last.at < AGAIN)) return;
+    if (!s || (last?.side === from && last.i === i && at - last.at < AGAIN)) return;
     const to: Side = from === 'bag' ? 'box' : 'bag';
     // What does not fit without the satchel would lie on the ground behind this page. The player should choose what goes into the box instead.
-    const excess = from === 'bag' && this.stacks('box').length < BOX ? excessWithout(this.sim.state.player, s) : 0;
+    const excess = from === 'bag' && !this.isRuined() && this.stacks('box').length < this.room('box') ? excessWithout(this.sim.state.player, s) : 0;
     if (excess) {
-      this.tell('box', HINTS.box);
+      this.tell('box', this.hints.box);
       this.tell('bag', `${excess} would fall out without it`, 'why');
       return this.refuse(button);
     }
@@ -138,16 +171,19 @@ export class BoxPage {
     const had = new Map(this.stacks(to).map((o) => [o, o.n]));
     this.game.send([{ type: from === 'bag' ? 'stash' : 'fetch', id: this.id, from: i }]);
     const gone = before - count(this.stacks(from), item);
-    this.tell(from, HINTS[from]);
+    this.tell(from, this.hints[from]);
     if (!gone) {
-      this.tell(to, to === 'box' ? 'The box is full' : refusal(keepsOut(this.sim.state.player, item, s.wear) ?? 'bagFull'), 'why');
+      this.tell(to, this.whyNot(to, s), 'why');
       this.refuse(button);
       return;
     }
     // What is left of a stack keeps its place, and nothing slides in.
     if (gone === n) this.last = { side: from, i, at };
-    const what = `${gone > 1 ? `${gone} ` : ''}${ITEMS[item].name.toLowerCase()}`;
-    this.tell(to, gone < n ? `Full. Only ${what} fitted` : `${to === 'box' ? 'Put in' : 'Took'} ${what}`, gone < n ? 'why' : 'said');
+    // One of many is said as a number, or "only herb tea" would sound like all of it.
+    const what = `${gone > 1 || gone < n ? `${gone} ` : ''}${ITEMS[item].name.toLowerCase()}`;
+    this.tell(to, gone < n ? `Full. Only ${what} fitted` : `${to === 'bag' ? 'Took' : this.atPack ? 'Put down' : 'Put in'} ${what}`, gone < n ? 'why' : 'said');
+    // Whoever takes the last thing need not look for more.
+    if (this.atPack && !this.heap()) this.tell('box', 'That was all of it', 'said');
     const p = this.sim.state.player;
     const drinks = drinksIn(p.pack);
     // They stay in the bag. It is said here, because it is the waterskin that has gone.
@@ -156,6 +192,16 @@ export class BoxPage {
     this.game.sound(to === 'box' ? 'rustle' : 'pickup');
     this.update();
     this.sides[to].querySelector('.fresh')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Why this has not gone over to that side. */
+  private whyNot(to: Side, s: Stack): string {
+    const why = to === 'bag' && keepsOut(this.sim.state.player, s.item, s.wear);
+    if (why) return refusal(why);
+    if (this.atPack && !this.heap()) return 'Nothing lies here any more';
+    if (to === 'box' && this.isRuined()) return 'Repair it first';
+    if (to === 'box' && this.stacks('box').length >= this.room('box')) return this.atPack ? 'Full. Take something first' : 'The box is full';
+    return 'Too far away';
   }
 
   /** One material at a time, like the button outside. The sim makes the sound. */
@@ -170,6 +216,7 @@ export class BoxPage {
       return this.refuse(this.mender);
     }
     this.moved.clear();
+    this.tell('bag', this.hints.bag);
     this.tell('box', repairNeeds(s).length ? 'Repaired a little' : ruined ? 'It is yours now' : 'As good as new', 'said');
     this.update();
   }

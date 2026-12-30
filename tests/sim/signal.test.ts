@@ -4,11 +4,13 @@ import { ITEMS, type ItemId } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import { PLACES, type CaveId, type PlaceId } from '../../src/data/places.ts';
 import { SIGNAL } from '../../src/data/signal.ts';
-import { LAST_CAVE } from '../../src/data/story.ts';
+import { GOALS, LAST_CAVE } from '../../src/data/story.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
+import { packSize } from '../../src/sim/pack.ts';
 import { openSave, seal } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { takeBack } from '../../src/sim/systems/capture.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
@@ -18,6 +20,7 @@ import { goThrough, shutBy } from '../../src/sim/systems/ways.ts';
 import { idleInput, type SimEvent } from '../../src/sim/types.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { raise, standAt } from '../helpers/build.ts';
+import { captive, FULL_PACK } from '../helpers/captive.ts';
 
 const CAVE_IDS = Object.keys(CAVES) as CaveId[];
 /** Nobody else is there. */
@@ -139,7 +142,7 @@ describe('where the signal leads', () => {
     const bag = { id: 901, area: 'island' as const, ...at, pack: [{ item: 'filterMask' as const, n: 1 }], weapon: null, quick: null };
     sim.state.packs = [bag];
     expect(heardFrom(sim)).toEqual(at);
-    expect(goalOf(sim)).toBe('Find Vale. You need the filter mask for that, and the signal leads to where it lies.');
+    expect(goalOf(sim)).toBe('Find Vale. You need the filter mask to get to her, and the signal leads to where it lies.');
 
     // In the cell: first to the mouth, and then to the bag.
     Object.assign(bag, { area: 'tidewell', x: 34.5, y: 21.5 });
@@ -280,7 +283,124 @@ describe('when it is heard', () => {
   });
 });
 
+describe('in the cell, where the radio is in the pack that they do not have', () => {
+  /** Everybody else has gone. The heap may hold gear that the signal would lead to, through the rock. */
+  function taken(): Sim {
+    const sim = captive();
+    sim.state.kept = [];
+    return sim;
+  }
+  const heapOf = (sim: Sim) => sim.state.packs.find((k) => k.id === sim.state.player.lost?.pack)!;
+  const reload = (sim: Sim): Sim => {
+    const again = openSave(JSON.parse(JSON.stringify(seal(sim.state, 1, 'a', 'b'))), 'b');
+    if (!('state' in again)) throw new Error(again.problem);
+    return new Sim(again.state);
+  };
+
+  it('it does not come, and comes as soon as they have the pack back, also after the game was closed', () => {
+    for (const again of [(sim: Sim) => sim, reload]) {
+      const sim = again(taken());
+      expect(wait(sim, SIGNAL.moved + SIGNAL.every.cave)).toEqual([]);
+      expect(goalOf(sim)).toBe('Find Vale. The signal comes once you have your things back, and they are in this cave.');
+      // Nor for asking.
+      applyNow(sim, [{ type: 'noted' }]);
+      expect(wait(sim, SIGNAL.asked + 1)).toEqual([]);
+      takeBack(sim, heapOf(sim));
+      expect(sim.state.player.lost).toBeNull();
+      const back = again(sim);
+      expect(goalOf(back)).not.toContain('your things');
+      expect(wait(back, SIGNAL.waits + 1)).toHaveLength(1);
+    }
+  });
+
+  it('it comes too when one thing of the full pack had to stay there, and when they had nothing that could be taken from them', () => {
+    const sim = taken();
+    expect(sim.state.player.lost!.carried).toHaveLength(FULL_PACK.length);
+    // Too much of what they saw on the way to it.
+    while (packSize({ pack: [...FULL_PACK, ...sim.state.player.pack] }) >= FULL_PACK.length + sim.state.player.pack.length) sim.state.player.pack.push({ item: 'arrow', n: ITEMS.arrow.stack });
+    expect(wait(sim, SIGNAL.moved + 5)).toEqual([]);
+    takeBack(sim, heapOf(sim));
+    expect(sim.state.player.lost!.carried).toHaveLength(1);
+    expect(wait(sim, SIGNAL.waits + 1)).toHaveLength(1);
+    // Nor does it go quiet again when there is room for that thing later.
+    sim.state.player.pack.pop();
+    expect(goalOf(sim)).not.toContain('your things');
+    expect(wait(sim, SIGNAL.every.cave + 1)).toHaveLength(1);
+
+    const bare = captive({ pack: false });
+    bare.state.kept = [];
+    expect(wait(bare, SIGNAL.moved + 1)).toHaveLength(1);
+  });
+
+  it('it comes outside to whoever has got out without the pack, because nothing else tells them where to go', () => {
+    const sim = taken();
+    goThrough(sim, 'tidewell');
+    standAt(sim, sim.state.player.x + SIGNAL.near.land + 3, sim.state.player.y + 6);
+    expect(sim.state.player.lost).not.toBeNull();
+    expect(goalOf(sim)).not.toContain('your things');
+    expect(wait(sim, SIGNAL.moved + 1)).toHaveLength(1);
+  });
+});
+
 describe('the goal in the journal', () => {
+  /** Reads it and closes the bag again. The signal has to come if it says that it leads somewhere, and what says that they are close is only for where it does not come. */
+  function asks(sim: Sim, says: string): void {
+    sim.state.kept = [];
+    // It is long until the next one, so whatever comes has been asked for.
+    sim.state.story.next = sim.state.tick + 1000 * TICK_RATE;
+    expect(goalOf(sim)).toBe(`Find Vale. ${says}`);
+    applyNow(sim, [{ type: 'noted' }]);
+    const heard = wait(sim, SIGNAL.asked + 1).length;
+    if (/signal leads/.test(says)) expect(heard, says).toBe(1);
+    if (/close to/.test(says)) expect(heard, says).toBe(0);
+  }
+
+  it('says that the signal leads somewhere only where it can be heard, and close by that they are there', () => {
+    const sim = fresh();
+    const { known } = sim.state;
+    const { x, y } = mouth('tidewell');
+    const [far, close] = [() => standAt(sim, x + SIGNAL.near.land + 6, y + 6), () => standAt(sim, x + 3, y + 5)];
+    far();
+    asks(sim, 'The signal leads to a place that you have not seen yet.');
+    close();
+    asks(sim, 'You are close to a place that you have not seen yet, so the signal is quiet.');
+    known.found.push('tidewell');
+    asks(sim, 'You are close to the Tidewell, so the signal is quiet.');
+    far();
+    asks(sim, 'The signal leads to the Tidewell.');
+    goThrough(sim, 'tidewell');
+    asks(sim, 'There is something in this cave that you will need first.');
+    goThrough(sim, 'tidewell');
+    asks(sim, 'There is something in the Tidewell that you will need, and you are close to it.');
+    far();
+    asks(sim, 'There is something in the Tidewell that you will need, and the signal leads there.');
+
+    // Somebody has had it, and it lies in the open.
+    sim.state.drops = sim.state.drops.filter((d) => d.item !== 'machete');
+    const p = sim.state.player;
+    const lies = { id: 950, area: 'island' as const, x: p.x + SIGNAL.near.land + 9, y: p.y, item: 'machete' as const, n: 1, delay: 0 };
+    sim.state.drops.push(lies);
+    asks(sim, 'You need the machete to get to her, and the signal leads to where it lies.');
+    lies.x = p.x + 5;
+    asks(sim, 'You need the machete to get to her, and you are close to it.');
+    // In the cave again. At its mouth they are not close to the thing itself.
+    Object.assign(lies, { area: 'tidewell', x: 34.5, y: 21.5 });
+    close();
+    asks(sim, 'There is something in the Tidewell that you will need, and you are close to it.');
+
+    sim.state.drops = sim.state.drops.filter((d) => d !== lies);
+    give(sim, 'machete');
+    goThrough(sim, 'tidewell');
+    asks(sim, 'You are close to the way out of this cave, so the signal is quiet.');
+    const { heap } = sim.area.cave!;
+    standAt(sim, heap!.x, heap!.y);
+    asks(sim, 'The signal leads out of this cave.');
+  });
+
+  it('can be understood without anything that was said before', () => {
+    for (const says of Object.values(GOALS)) expect(says).not.toMatch(/\bfor (that|this|it)\b/);
+  });
+
   /** Whatever it names has been seen or held. */
   function honest(sim: Sim, held: readonly ItemId[] = []): string {
     const says = goalOf(sim);

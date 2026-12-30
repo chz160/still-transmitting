@@ -6,12 +6,13 @@ import { heightAt, isWater, solidGround } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
 import { groundY } from './actors.ts';
 import type { Outlined } from './marker.ts';
-import { lostPackGeometry } from './models/caves.ts';
+import { lostPackGeometry, openedPackGeometry } from './models/caves.ts';
 import { journalGeometry, markerGeometry, shroudGeometry, sproutGeometry, SPROUTS } from './models/ruins.ts';
 import { once } from './models/once.ts';
 import type { Part } from './voxel.ts';
 
 const packGeometry = () => once('lost pack', lostPackGeometry);
+const openedGeometry = () => once('opened pack', openedPackGeometry);
 
 /** Where the dead lie from the middle of their place, so that their bag is beside them and not on top: a quarter turn and an offset for each side, the free one first that is found. */
 const SIDES = [[0, 0, -0.85], [0, 0, 0.85], [1, -0.85, 0], [1, 0.85, 0]] as const;
@@ -20,7 +21,7 @@ const GROWN = 16;
 
 /** Makes each of these models, one at a time. */
 export const allRemainModels: readonly (() => void)[] = [
-  packGeometry, shroudGeometry, journalGeometry, markerGeometry, ...Array.from({ length: SPROUTS }, (_, i) => () => sproutGeometry(i)),
+  packGeometry, openedGeometry, shroudGeometry, journalGeometry, markerGeometry, ...Array.from({ length: SPROUTS }, (_, i) => () => sproutGeometry(i)),
 ].map((make) => () => void make());
 
 /**
@@ -40,7 +41,7 @@ export class Remains {
       add(o.y);
     };
     for (const k of packs) {
-      add(k.id);
+      add(k.opened ? -k.id : k.id);
       place(k);
     }
     for (const f of fallen) {
@@ -62,7 +63,7 @@ export class Remains {
     };
     this.bags.clear();
     this.journals.clear();
-    for (const k of state.packs) if (k.area === area.id && near(k.x, k.y)) this.bags.set(k.id, put(packGeometry(), k.x, k.y, k.id));
+    for (const k of state.packs) if (k.area === area.id && near(k.x, k.y)) this.bags.set(k.id, put(k.opened ? openedGeometry() : packGeometry(), k.x, k.y, k.id));
     for (const f of state.fallen) {
       if (f.area === area.id && near(f.x, f.y)) {
         const [quarters, dx, dy] = SIDES.find(([, dx, dy]) => this.isFree(sim, f, f.x + dx, f.y + dy)) ?? [0, 0, 0];

@@ -1,5 +1,5 @@
 import { GEAR } from '../data/gear.ts';
-import { ITEMS, type ItemId } from '../data/items.ts';
+import { ITEMS, WORTH, type ItemId } from '../data/items.ts';
 import type { Barrier } from '../data/places.ts';
 import type { Obstacle, Stack } from './types.ts';
 
@@ -70,22 +70,64 @@ export function keepsOut(owner: { pack: Stack[] }, item: ItemId, wear?: number):
 /** Whether there is room for at least one more. */
 export const fits = (owner: { pack: Stack[] }, item: ItemId, wear?: number): boolean => keepsOut(owner, item, wear) === null;
 
-/** Puts in whatever fits of many stacks, and leaves the rest in the list. First what brings room of its own, and what must not be lost. `took` hears how many of each went in. */
-export function stowAll(owner: { pack: Stack[] }, stacks: Stack[], took: (s: Stack, n: number) => void = () => {}): void {
-  const worth = ({ item }: Stack) => (item === 'satchel' ? 0 : ITEMS[item].required ? 1 : item === 'waterskin' ? 2 : 3);
+/**
+ * The same stacks, with what the owner of this pack needs most first: a satchel, if they have none, because it brings room for the others; key gear, which must not be lost; what was in the `hand`; and
+ * then by kind (`WORTH`). A waterskin counts as worn, so it comes before the drinks that it makes room for. Things of one kind keep their order.
+ */
+export function byWorth(owner: { pack: Stack[] }, stacks: readonly Stack[], hand: ItemId | null = null): Stack[] {
+  // One of each is enough. A second satchel brings nothing.
+  const satchel = has(owner.pack, 'satchel') ? undefined : stacks.find((s) => s.item === 'satchel');
+  const held = stacks.find((s) => s.item === hand);
+  const worth = (s: Stack): number => {
+    const { kind, required, tool } = ITEMS[s.item];
+    return s === satchel ? -3 : required ? -2 : s === held ? -1 : WORTH[tool && !tool.chop && !tool.mine && !tool.light ? 'weapon' : kind];
+  };
+  return [...stacks].sort((a, b) => worth(a) - worth(b));
+}
+
+/** What brings room of its own, and what must not be lost, comes before everything else. */
+const front = ({ item }: Stack): number => (item === 'satchel' ? 0 : ITEMS[item].required ? 1 : item === 'waterskin' ? 2 : 3);
+export const roomFirst = (stacks: Stack[]): Stack[] => stacks.sort((a, b) => front(a) - front(b));
+
+/** Puts in whatever fits of many stacks, what is worth most first (`byWorth`), and leaves the rest in the list. `took` hears how many of each went in. */
+export function stowAll(owner: { pack: Stack[] }, stacks: Stack[], hand: ItemId | null = null, took: (s: Stack, n: number) => void = () => {}): void {
   // A pack that could be carried just so stays in the order that its owner gave it.
   if (!owner.pack.length && stacks.length <= packSize({ pack: stacks }) && drinksIn(stacks) <= mostDrinks({ pack: stacks })) {
     owner.pack.push(...stacks.splice(0));
     for (const s of owner.pack) took(s, s.n);
     return;
   }
-  stacks.sort((a, b) => worth(a) - worth(b));
-  for (const s of stacks) {
+  const had = owner.pack.length;
+  for (const s of byWorth(owner, stacks, hand)) {
     const rest = stow(owner, s.item, s.n, s.wear);
     took(s, s.n - rest);
     s.n = rest;
   }
+  // What goes in first is one thing, and where it is then another: behind what must not be lost, everything stands in the order that it had.
+  const free = [...stacks];
+  const came = owner.pack.splice(had).map((s) => {
+    const at = free.findIndex((o) => o?.item === s.item && o.wear === s.wear);
+    delete free[at];
+    return { s, at };
+  });
+  owner.pack.push(...came.sort((a, b) => front(a.s) - front(b.s) || a.at - b.at).map((o) => o.s));
   stacks.splice(0, stacks.length, ...stacks.filter((s) => s.n > 0));
+}
+
+/**
+ * Moves up to `most` of the stack at this place to wherever `into` puts them, which returns how many did not fit. Those stay where they were. Returns what has gone over, or null if that
+ * is nothing. Takes whatever a page may have sent.
+ */
+export function pour(source: Stack[], from: number, most: number | undefined, into: (s: Stack, n: number) => number): Stack | null {
+  const s = Number.isInteger(from) ? source[from] : undefined;
+  const n = Math.min(s?.n ?? 0, Math.floor(most ?? Infinity));
+  // Also turns away what is not a number.
+  if (!s || !(n > 0)) return null;
+  const gone = n - into(s, n);
+  if (!gone) return null;
+  s.n -= gone;
+  if (!s.n) source.splice(source.indexOf(s), 1);
+  return { ...s, n: gone };
 }
 
 /** Takes up to n out, from the last stack first, and returns them stack by stack so that each keeps its wear. */

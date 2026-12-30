@@ -1813,6 +1813,13 @@ button.tile {
 .hold.box {
   background: repeating-linear-gradient(0deg, #3a2b1c 0 38px, #2a1f15 38px 40px);
 }
+/* Cloth instead of planks, for a pack that lies on the ground. */
+.pack .hold.box {
+  background: #3f3a28;
+}
+.pack .hold.box button.tile {
+  background: #5a5236;
+}
 .hold header {
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr) auto;

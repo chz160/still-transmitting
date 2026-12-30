@@ -61,6 +61,12 @@ const leaning = (s: Structure, code: number): readonly [number, number] => {
   return [x * c - z * n, x * n + z * c];
 };
 
+/** A piece as this view shows it, for whoever draws it somewhere else: its model, how crooked it stands, and whether it burns. Two with the same `code` look the same. */
+export const dressOf = (sim: Sim, s: Structure): { code: number; look: Look; lean: readonly [number, number]; burns: boolean } => {
+  const code = codeOf(sim, s);
+  return { code, look: lookOf(code), lean: leaning(s, code), burns: (code & 1) === 1 };
+};
+
 /** A finished piece, and a collector with as much water in it as there can be. */
 const finished = (kind: StructureKind, damage: number, open = false): Look[] =>
   (kind === 'collector' ? [FULL, 2, 1, 0] : [FULL]).map((water) => ({ kind, stage: 3, damage, open, water }));

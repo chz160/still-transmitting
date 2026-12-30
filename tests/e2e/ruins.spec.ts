@@ -114,6 +114,8 @@ test('the camp stays as it is until somebody else comes ashore, and then it is a
   await expect(pin).toHaveCount(1);
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.menu')).toContainText(name);
+  // They may never have left one.
+  await expect(page.locator('.menu')).toContainText('The remains lie here. There is no bag here.');
   expect(await tick(page)).toBe(now);
   // And the map still knows it after the game was closed.
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -164,11 +166,19 @@ test('a box of a ruin says what it is, and once it is mended on its own page it 
   const box = page.locator('.hold.box');
   for (let i = 0; i < 20 && !(await box.isVisible()); i++) await frames(page, 4);
   await expect(box.getByRole('heading')).toHaveText('Ruined box');
+  // It takes nothing, and says so before anybody tries.
+  const bag = page.locator('.hold.bag');
+  const inside = await box.locator('button.tile').count();
+  await expect(bag.locator('p')).toHaveText('Repair the box to put things in');
+  await bag.locator('button.tile').first().tap();
+  await expect(box.locator('p')).toHaveText('Repair it first');
+  await expect(box.locator('button.tile')).toHaveCount(inside);
   const top = (await box.locator('.tiles').boundingBox())!.y;
   const mend = page.locator('.menu [data-do=mend]');
   for (let i = 0; i < 9 && (await mend.isVisible()); i++) await mend.tap();
   await expect(box.getByRole('heading')).toHaveText('Storage box');
   await expect(box).toContainText('yours now');
+  await expect(bag.locator('p')).toHaveText('Tap to put in the box');
   expect((await box.locator('.tiles').boundingBox())!.y).toBe(top);
   await button(page, 'Close').tap();
   await frames(page, 2);
