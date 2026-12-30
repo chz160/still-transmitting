@@ -368,25 +368,30 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 
 ## Scenes
 
-Short scenes that are told by pictures (#134, #135): the opening, waking up on the shore, and being taken alive. All that is in one is data, in `src/data/scenes.ts` or in a file of its own beside it (`captureScene.ts`): `Scene` is a list of `Shot`s. The player for them knows no scene by name.
+Short scenes that are told by pictures (#134, #135, #136): the opening, waking up on the shore, being taken alive, and the end of a survivor. All that is in one is data, in `src/data/scenes.ts` or in a file of its own beside it (`captureScene.ts`): `Scene` is a list of `Shot`s. The player for them knows no scene by name.
 
 - **`Stage`** (`render/scenes/stage.ts`) shows a shot. `set` is either a stage of its own out of `SETS`, a small made-up piece of land and water (`set.ts`) in a `Scene` of three.js of its own, or `world`, the map of the game around the player (`Engine.act`).
   Places are in metres. On the map of the game they count from the player and "south" is toward the nearest sea, so the same data fits every landing.
+- **A piece of the real map** that is somewhere else than the player, or that has to change, is a `Plot` (`plot.ts`, a third kind of `set`, named by a `PlotId`). It cuts the ground, the plants, the landmarks, everything built and what the dead have left out of the map around a point, with the models of the game,
+  and leads from one state of the world to another while `growth` goes from 0 to 1. It is there for one scene: `Stage.lay` takes it in and `Stage.end` gives it back.
+- **A scene can depend on the game.** That of the end (`ending.ts`) looks up the facts and has `data/endScene.ts` make its shots of them, so it is not in `SCENES`. `Engine.foreseeEnd` begins with its models when the survivor falls, and `Engine.endOfSurvivor` hands the scene over when they lie there.
+  What will be there afterwards is worked out by the game itself on a copy (`Aftermath`): never by a second set of rules, and never on the state that is played. `tests/unit/ending.test.ts` holds both.
 - **`Cast`** (`cast.ts`) puts people, things, lamps and waves where they are at a moment. **Everything follows from the time in the shot alone**, so a shot can begin anywhere, looks the same every time and can wait at any moment. Only what flies up (`bursts`) and what is heard depend on having come by.
-- **`ScenePlayer`** (`ui/scene.ts`) has the clock, the dark, the words, the sounds and the buttons. `Game.tell(scenes)` plays some of them before play goes on, in the mode `scene`, in which no tick is run. `Game.carryOff` plays the one of the capture, which leads to a page and not into play. **Nothing of a scene may write to `sim.state`**; `tests/e2e/scenes.spec.ts` and `taken.spec.ts` compare the hash before and after.
+- **`ScenePlayer`** (`ui/scene.ts`) has the clock, the dark, the words, the sounds and the buttons. `Game.tell(scenes)` plays some of them before play goes on, in the mode `scene`, in which no tick is run. `Game.carryOff` plays the one of the capture and `Game.passAway` that of the end, which lead to a page and not into play. **Nothing of a scene may write to `sim.state`**; `tests/e2e/scenes.spec.ts`, `taken.spec.ts` and `ending.spec.ts` compare the hash before and after.
 - **How far this phone has got** is in `platform/scenes.ts`, by the seed and the number of the survivor. It is no part of the save.
 - **No graphics program is built for a scene.** It uses the materials of the engine, and `Engine.lend` moves the sun, the sky, the rain and the bits that fly into the scene that is drawn, so the lights are the same. Whatever needs a new material needs an example in `Engine.looks` like everything else.
 - **Models** come from `Stage.pieces`. `Engine.rehearse` puts them at the front of the queue behind the title for whoever is new here. With `'later'` they go behind everything else: that is for a scene that may come at any moment of play, or never. Once a scene is over or skipped, what is left of it goes there as well (`ModelQueue.later`), so the Kept come first.
   They are made for the look that the survivor has if the survivor is in one of the pictures (`Stage.keyOf`), so ask again when somebody else comes ashore. What is missing is made in the dark before the first picture (`Engine.rehearsal`), with "Skip" on the screen, so nobody waits for a scene that they do not want. While a shot is on
   the screen nothing is made at all. What a stage took of the graphics memory is given back at the end (`Stage.end`).
 
-**To add one** (the end of somebody and their camp #136, the first raid #137, Vale and the Warden #33):
+**To add one** (the first raid #137, Vale and the Warden #33):
 
 1. Write its shots as a table like that in section 1 of `GAME_DESIGN.md`: what is seen, what moves, what is heard and who does it, the words, the seconds.
 2. Add a `Scene` to `data/scenes.ts` and to `SCENES`. A value is either fixed or a list of moments, `[at, value]`, or `[at, value, 'soft']` to come to it gently.
    - *Camera:* `at`, `near` (1 is as in play) and `turn`.
    - *People:* `who` is `player`, one of the crew, a `Look` or `{ kept: 'watcher' }`. A `path` makes them walk, `face` turns them when they stand, `pose` is a list of names in `STANCES`, and `free` is as in play. `on` puts them on a thing. `carries` gives them something. With `faces` they look where `face` says also while they walk, backwards for example, and `asleep` keeps their eyes shut.
    - *Things:* any model of `SceneModel`, a landmark (`place:mast`) a plant or a door (`node:pine`, `node:cellDoor`) or a light that somebody has put up (`light:cageLamp`). What is not there from the beginning to the end has `from` and `to`; that is also how a tent turns into a fallen one.
+   - *On the map of the game:* `alone` leaves out everybody but the survivor.
    - *Light and weather:* `time`, `bright`, `rain`, `clouds`, `lamps`, and `dark` for fading. *Sound:* `beds`, and `heard`, where `by` names who is seen doing it. *Words:* `words`.
 3. For a new stage add one to `SETS`, or cut it out of a real cave with `cave`: `from` is the tile of its map in the corner of the stage, `without` lowers the rock that would stand before the camera, and the light is that of the cave at every hour; for a new thing a model in `render/scenes/models.ts`; for a new way to stand a line in `STANCES`.
 4. Play it with `Game.tell([IT])` where it belongs, and ask `Engine.rehearse(IT)` for its models some time before. A cave or a camp of the player is `world`: it is there already. The camera then looks from the player, so for something farther away put the player there first or give the shot a place on its own stage.

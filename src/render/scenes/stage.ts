@@ -1,7 +1,7 @@
 import { Group, Scene, Vector3, type Camera, type Material } from 'three';
 import { TIME } from '../../data/light.ts';
 import type { CaveId } from '../../data/places.ts';
-import { SETS, type Burst, type Scene as Tale, type SceneSet, type SetId, type Shot } from '../../data/scenes.ts';
+import { SETS, type Burst, type PlotId, type Scene as Tale, type SceneSet, type SetId, type Shot } from '../../data/scenes.ts';
 import type { Look } from '../../data/survivors.ts';
 import type { Burst as Bits, Particles } from '../effects.ts';
 import { flashes } from '../flashes.ts';
@@ -9,6 +9,7 @@ import { heightAt, SEA, type Area } from '../../sim/world/area.ts';
 import { WATER_Y } from '../terrain.ts';
 import { Cast, hold, Wash, type Floor, type Paints } from './cast.ts';
 import { modelGeometry, whoGeometry } from './models.ts';
+import type { Plot } from './plot.ts';
 import { SetView } from './set.ts';
 import { numberAt, spotAt } from './track.ts';
 
@@ -16,6 +17,7 @@ const BITS: Record<Burst['of'], Omit<Bits, 'n'>> = {
   spray: { speed: 2.6, up: 4.6, gravity: 9, life: 1.1, size: 0.15, colors: [0xe3efe9, 0xc4dcd6, 0x9cc4c0] },
   sand: { speed: 1.4, up: 1.6, gravity: 5, life: 0.6, size: 0.1, colors: [0xc9b78a, 0xa79c7e] },
   splinters: { speed: 3, up: 4.2, gravity: 9, life: 1.5, size: 0.17, colors: [0xeae6d8, 0xf07a2e, 0xc9a56e, 0x8a673d] },
+  dust: { speed: 1.1, up: 1, gravity: 1.2, life: 0.8, size: 0.16, colors: [0xc9b78a, 0xa79c7e, 0x8a7a5a] },
 };
 
 /** What a stage needs of the engine: the same materials as the game, so that nothing new has to be built for the graphics chip. */
@@ -38,10 +40,12 @@ export class Stage {
   /** For the made-up stages. The engine lends it the sun and the rain while one of them is up. */
   readonly scene = new Scene();
   private readonly sets = new Map<SetId, SetView>();
+  /** Pieces of the map of the game that are there for one scene. */
+  private readonly plots = new Map<PlotId, Plot>();
   private readonly made = new Set<string>();
   private readonly ground = new Group();
   private grows: (k: number) => void = () => {};
-  private up: SetId | null = null;
+  private up: SetId | PlotId | null = null;
   private cast: Cast | null = null;
   private wash: Wash | null = null;
   private last = 0;
@@ -52,7 +56,24 @@ export class Stage {
     this.scene.add(this.ground);
   }
 
-  private setOf(id: SetId): SetView {
+  /** Takes in a piece of the map for a scene that is about to come, in place of whatever was there for the last one. `tale` is its name. */
+  lay(tale: string, id: PlotId, plot: Plot | null): void {
+    this.clearPlots();
+    for (const key of this.made) if (key.startsWith(tale)) this.made.delete(key);
+    if (plot) this.plots.set(id, plot);
+  }
+
+  private clearPlots(): void {
+    for (const p of this.plots.values()) p.rest();
+    this.plots.clear();
+  }
+
+  private setOf(id: SetId | PlotId): SetView | Plot {
+    if (!(id in SETS)) return this.plots.get(id as PlotId)!;
+    return this.madeUp(id as SetId);
+  }
+
+  private madeUp(id: SetId): SetView {
     let s = this.sets.get(id);
     if (!s) this.sets.set(id, (s = new SetView(id)));
     return s;
@@ -66,7 +87,7 @@ export class Stage {
   /** All models of a scene, one short piece of work at a time. */
   pieces(tale: Tale, player: Look): (() => void)[] {
     const { shots } = tale;
-    const sets = [...new Set(shots.map((o) => o.set))].filter((id): id is SetId => id in SETS);
+    const sets = [...new Set(shots.map((o) => o.set))].filter((id) => id !== 'world');
     const models = [...new Set(shots.flatMap((o) => [...(o.things ?? []).map((t) => t.model), ...(o.people ?? []).flatMap((p) => p.carries ?? []), ...(o.swell ? ['wave' as const] : [])]))];
     return [
       ...sets.flatMap((id) => this.setOf(id).pieces()),
@@ -128,15 +149,17 @@ export class Stage {
     this.scene.add(this.cast.root);
   }
 
-  /** The hour, the weather and how bright it is. Days do not go by for those who want less flashing. */
+  /** The hour, the weather and how bright it is. Days do not go by for those who want less flashing, nor does a cloud come over them. */
   sky({ time = TIME.start, still, bright = 1, clouds = 0, rain = 0 }: Shot, t: number): { time: number; bright: number; clouds: number; rain: number } {
-    const hour = still !== undefined && flashes.steady ? still : numberAt(time, t);
-    return { time: hour % TIME.day, bright: numberAt(bright, t), clouds: numberAt(clouds, t), rain: numberAt(rain, t) };
+    const stands = still !== undefined && flashes.steady;
+    const hour = stands ? still : numberAt(time, t);
+    return { time: hour % TIME.day, bright: numberAt(bright, stands ? 0 : t), clouds: numberAt(clouds, stands ? 0 : t), rain: numberAt(rain, t) };
   }
 
   /** The cave that a shot is in, which has a light of its own at every hour. */
   caveOf({ set }: Shot): CaveId | undefined {
-    return set === 'world' ? undefined : (SETS[set] as SceneSet).cave?.id;
+    if (set === 'world') return undefined;
+    return set in SETS ? (SETS[set as SetId] as SceneSet).cave?.id : this.plots.get(set as PlotId)?.cave;
   }
 
   /** Where the camera looks, in the world. */
@@ -155,7 +178,8 @@ export class Stage {
 
   /** Where whatever is heard in the shot is to be seen. */
   spotOf(id: string, out: Vector3): Vector3 | null {
-    return this.cast?.spotOf(id, out) ?? null;
+    const plot = this.up !== null && this.plots.get(this.up as PlotId);
+    return this.cast?.spotOf(id, out) ?? (plot ? plot.spotOf(id, out) : null);
   }
 
   private clear(): void {
@@ -185,6 +209,7 @@ export class Stage {
     this.clear();
     this.house.bits.clear();
     for (const s of this.sets.values()) s.rest();
+    this.clearPlots();
   }
 
   /** What is left on the map goes once nobody can see it. */
@@ -197,6 +222,11 @@ export class Stage {
   forget(): void {
     this.left?.root.removeFromParent();
     this.left = null;
+  }
+
+  /** Nothing of a scene that has not begun is wanted any more. */
+  drop(): void {
+    this.clearPlots();
   }
 }
 
