@@ -672,7 +672,8 @@ class Game {
 
   /** The journal of somebody who came before. The game waits for as long as it is open. */
   private read(nth: number): void {
-    const of = this.sim.state.fallen.find((o) => o.nth === nth)!;
+    const of = this.sim.state.fallen.find((o) => o.nth === nth);
+    if (!of) return;
     const map = !this.sim.area.cave;
     this.halt();
     this.pages.open('journal', journalPage(this.sim, of, map), { up: () => this.resume(), map: () => this.turnToMap(nth) });

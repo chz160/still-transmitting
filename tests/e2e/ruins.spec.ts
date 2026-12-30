@@ -123,14 +123,16 @@ test('the camp stays as it is until somebody else comes ashore, and then it is a
   await expect(page.locator('.pin.rest')).toHaveCount(1);
 });
 
-test('the journal closes with its button, and does not open again by itself, but whenever somebody wants to read it once more', async ({ page }) => {
+test('the journal closes with its button and with the back button of the phone, and does not open again by itself, but whenever somebody wants to read it once more', async ({ page }) => {
   await camp(page, false);
   await end(page);
   await button(page, 'Next survivor').tap();
   await frames(page, 4);
-  for (let times = 0; times < 2; times++) {
+  for (const how of ['button', 'back', 'button'] as const) {
     await read(page);
-    await button(page, 'Close').tap();
+    // Escape is the desktop's back gesture: the browser gives it to the same watcher.
+    if (how === 'button') await button(page, 'Close').tap();
+    else await page.keyboard.press('Escape');
     await expect(page.locator('.journal')).toBeHidden();
     const now = await tick(page);
     await frames(page, 30);
