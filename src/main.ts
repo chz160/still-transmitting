@@ -13,6 +13,7 @@ import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
+import { GATHERING, gatheringScene } from './data/raidScene.ts';
 import type { RecipeId } from './data/recipes.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
@@ -65,6 +66,7 @@ import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
+import { RaidScene } from './ui/raidScene.ts';
 import { Placing, type Tool } from './ui/placing.ts';
 import { tagFor } from './ui/tag.ts';
 import { ScenePlayer } from './ui/scene.ts';
@@ -101,6 +103,9 @@ const WAKE_TIME = 0.8;
 /** The same for those who want less flashing. They also come to another map like that, because broad daylight after a cave would light up the whole screen. */
 const WAKE_SLOWLY = 2;
 const NIGHT_CUE = 4000;
+
+/** Asked once, because the scene before a raid would ask in every tick. */
+const NO_SCENES = scenesOff();
 
 type Mode = 'title' | 'playing' | 'paused' | 'defeat' | 'scene';
 
@@ -183,6 +188,8 @@ class Game {
   readonly pace = new Pace();
   /** Short scenes at the beginning of a game and of a survivor. The world stands still in them. */
   readonly scenes: ScenePlayer;
+  /** When the one before the first raid comes. */
+  readonly raidScene = new RaidScene();
   /** The scenes of the opening go on into play, and not back to the title. */
   private leads = false;
   /** When the last picture was made. */
@@ -395,6 +402,7 @@ class Game {
   private getReady(spent: number): void {
     if (this.wanted && this.wanted.page !== this.pages.page) this.forget();
     // What a scene is made of is made in the dark before it (`ScenePlayer.step`), and nothing else may take time from its pictures.
+    if (this.mode === 'playing' && !NO_SCENES && this.engine.prepared && this.raidScene.stands(this.sim) === 'open') this.engine.rehearse(GATHERING);
     if (this.mode !== 'scene' && !this.engine.prepared) this.engine.prepare(!this.engine.ready || !this.engine.stocked ? READY.first - spent : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
     if (!this.wanted || !this.startable) return;
     const { go } = this.wanted;
@@ -558,7 +566,7 @@ class Game {
     this.stage(scenes, true, from, () => {
       keepReached(null);
       // Eyes that are still shut open in play.
-      this.shade = this.scenes.dark;
+      this.wakeFrom(this.scenes.dark);
       this.play();
     });
     if (scenes.includes(OPENING)) keepSeen();
@@ -572,6 +580,21 @@ class Game {
       this.sound.suspend();
       back();
     });
+  }
+
+  /** The scene before the first raid, and back to where they were. No tap has led here, so nothing is asked for that only a tap may ask for. */
+  private tellRaid(): void {
+    const { from } = this.sim.state.attention.raid!;
+    const way = Math.atan2(Math.cos(from), Math.sin(from));
+    const untapped = (go: () => void) => {
+      this.entered = true;
+      go();
+      this.entered = false;
+    };
+    untapped(() => this.stage([gatheringScene(way - this.engine.cameraYaw, way, { rain: skyOver(this.sim) === 'rain', fire: this.sim.lamps.some((l) => !l.carried && l.area === this.sim.area.id) })], false, 0, () => {
+      this.wakeFrom(this.scenes.dark);
+      untapped(() => this.play());
+    }));
   }
 
   private stage(scenes: readonly Scene[], leads: boolean, from: number, done: () => void): void {
@@ -618,6 +641,7 @@ class Game {
     if (waking && this.pages.name !== 'captured') return this.wakeInCell(waking);
     this.pages.close();
     this.mode = 'playing';
+    this.raidScene.begin();
     this.controls.enabled = !this.sim.state.player.defeated;
     this.clock.reset();
     this.engine.quality.settle();
@@ -861,8 +885,13 @@ class Game {
       for (let n = this.clock.advance(ms / 1000); n > 0 && this.mode === 'playing' && this.engine.stocked; n--) {
         const command = this.placing.step(this.sim, this.controls.thumb('place'));
         if (command) this.controls.send(command);
+        const input = this.controls.take(this.engine.cameraYaw);
+        if (!NO_SCENES && this.raidScene.due(this.sim, input, this.placing.on, this.engine.has(GATHERING))) {
+          this.tellRaid();
+          break;
+        }
         this.stepping = true;
-        this.sim.step(this.controls.take(this.engine.cameraYaw));
+        this.sim.step(input);
         this.stepping = false;
         const heard = this.loudness.step(this.sim);
         if (heard) this.hud.heard(heard);
@@ -943,6 +972,12 @@ class Game {
     if (this.engine.drawn) this.dawn = Math.max(0, this.dawn - dt / WAKE_SLOWLY);
     const now = (between ? 1 : Math.max(this.shade, this.dawn)).toFixed(2);
     if (this.night.style.opacity !== now) this.night.style.opacity = now;
+  }
+
+  /** Goes on in the dark that a scene ends in. At once: this frame may have a picture already, and it would come as a flash. */
+  private wakeFrom(dark: number): void {
+    this.shade = dark;
+    this.night.style.opacity = dark.toFixed(2);
   }
 
   private openEyes(dt: number): void {
@@ -1382,7 +1417,7 @@ async function begin(): Promise<void> {
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   void keepOffline((next) => game.onNewVersion(next));
-  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING }, __audio: new Lab(), __settings: settings });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, GATHERING }, __audio: new Lab(), __settings: settings });
 }
 
 /**

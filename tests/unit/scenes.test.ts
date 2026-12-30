@@ -1,5 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { gatheringScene, GATHERING } from '../../src/data/raidScene.ts';
 import { OPENING, SCENES, SETS, STANCES, WAKING, type Shot, type Track } from '../../src/data/scenes.ts';
 import { FIRST_LOOK } from '../../src/data/survivors.ts';
 import { Particles } from '../../src/render/effects.ts';
@@ -27,7 +28,7 @@ describe('the scenes', () => {
     const words = SCENES.flatMap((s) => s.shots.flatMap((o) => o.words ?? [])).map((w) => w.text);
     expect(words.length).toBeGreaterThan(4);
     for (const w of words) expect(w).not.toMatch(SECRETS);
-    expect(SCENES.flatMap((s) => s.shots.flatMap((o) => o.people ?? [])).filter((p) => typeof p.who === 'object' && 'kept' in p.who)).toEqual([]);
+    expect([OPENING, WAKING].flatMap((s) => s.shots.flatMap((o) => o.people ?? [])).filter((p) => typeof p.who === 'object' && 'kept' in p.who)).toEqual([]);
   });
 
   it.each(shots)('%s: words stay long enough to be read, one line at a time', (_, shot) => {
@@ -145,6 +146,91 @@ describe('the stage', () => {
     expect(lies((x, y) => Math.floor(x * 3 + y * 3))).toBeNull();
     // Nor in the sea.
     expect(lies(() => 0)).toBeNull();
+  });
+});
+
+describe('the scene before the first raid', () => {
+  const stage = newStage();
+  for (const make of stage.pieces(GATHERING, FIRST_LOOK)) make();
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
+  const ids = GATHERING.shots[1]!.people!.map((p) => p.id);
+  /** Looks at a point of the ground from the side `yaw`, on the widest and on the narrowest phone. */
+  const aim = (at: Vector3, yaw: number, zoom: number, wide: number) => {
+    Object.assign(camera, { top: 5.25, bottom: -5.25, right: 5.25 * wide, left: -5.25 * wide, zoom });
+    camera.position.set(at.x + Math.sin(yaw) * Math.cos(ELEVATION) * 60, at.y + Math.sin(ELEVATION) * 60, at.z + Math.cos(yaw) * Math.cos(ELEVATION) * 60);
+    camera.lookAt(at);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+  };
+  /** Everybody in the wood at that moment, as they are on the screen, from -1 to 1. */
+  const party = (scene: typeof GATHERING, t: number, wide = 915 / 412) => {
+    const wood = scene.shots[1]!;
+    aim(stage.aim(wood, t, new Vector3()), numberAt(wood.camera.turn!, t), numberAt(wood.camera.near, t), wide);
+    stage.play(wood, t, t, camera, FIRST_LOOK, null);
+    return ids.map((id) => stage.spotOf(id, new Vector3())!.project(camera));
+  };
+  const sides = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+
+  it('takes six seconds at most, and goes from the picture of play and back into it', () => {
+    expect(long(GATHERING)).toBeLessThanOrEqual(6);
+    const [away, , back] = GATHERING.shots;
+    for (const [shot, t] of [[away!, 0], [back!, back!.seconds]] as const) {
+      expect(shot.set).toBe('world');
+      expect(numberAt(shot.dark!, t)).toBe(0);
+      expect(numberAt(shot.camera.near, t)).toBe(1);
+      expect(spotAt(shot.camera.at, t, [])).toEqual([0, 0, 0]);
+    }
+    expect(keysOf(away!.player!.pose)[0]![1]).toBe('free');
+    expect(keysOf(back!.player!.pose).at(-1)![1]).toBe('free');
+    // Nothing is seen to jump where the stage changes.
+    expect([numberAt(away!.dark!, away!.seconds), numberAt(GATHERING.shots[1]!.dark!, 0), numberAt(GATHERING.shots[1]!.dark!, GATHERING.shots[1]!.seconds), numberAt(back!.dark!, 0)]).toEqual([1, 1, 1, 1]);
+  });
+
+  it('shows the side that they come from as it is on the screen in play, whichever way the camera stands', () => {
+    for (const yaw of [Math.PI / 4, Math.PI / 4 + 1.9, -2.6]) {
+      for (const from of sides) {
+        // Where somebody stands who is so far off in the world.
+        aim(new Vector3(0, 0, 0), yaw, 1, 1);
+        const real = new Vector3(Math.cos(from) * 5, 0, Math.sin(from) * 5).project(camera);
+        const way = Math.atan2(Math.cos(from), Math.sin(from));
+        const scene = gatheringScene(way - yaw, way);
+        // The way that they walk is away from there, and at the end they all look the other way.
+        const [then, now] = [party(scene, 1.7, 1), party(scene, 3.9, 1)];
+        for (let i = 0; i < 2; i++) {
+          const d = { x: then[i]!.x - now[i]!.x, y: then[i]!.y - now[i]!.y };
+          const off = (d.x * real.x + d.y * real.y) / (Math.hypot(d.x, d.y) * real.length());
+          if (Math.hypot(d.x, d.y) > 0.02) expect(off, `from ${from.toFixed(2)}, camera ${yaw.toFixed(2)}`).toBeGreaterThan(0.75);
+        }
+        // The camera goes to that side as well.
+        expect(scene.shots[0]!.way).toBe(way);
+        expect(spotAt(scene.shots[0]!.camera.at, 1, [])[2]).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it('has all of them in the picture once they stand there, from every side, on wide and on narrow phones', () => {
+    for (const side of sides) {
+      for (const wide of [915 / 412, 568 / 320]) {
+        for (const [i, v] of party(gatheringScene(side, 0), 3.3, wide).entries()) {
+          expect(Math.abs(v.x), `${ids[i]} from ${side.toFixed(2)}`).toBeLessThan(0.85);
+          expect(Math.abs(v.y), `${ids[i]} from ${side.toFixed(2)}`).toBeLessThan(0.85);
+        }
+      }
+    }
+  });
+
+  it('shows only Watchers, and always the same of them, so that nobody learns how many come or who', () => {
+    const who = (s: typeof GATHERING) => s.shots.map((o) => (o.people ?? []).map((p) => p.who));
+    for (const p of who(GATHERING).flat()) expect(p).toMatchObject({ kept: 'watcher' });
+    for (const side of sides) for (const rain of [true, false]) for (const fire of [true, false]) expect(who(gatheringScene(side, 1, { rain, fire }))).toEqual(who(GATHERING));
+    // Nor is there anything that the function could tell it from.
+    expect(gatheringScene.length).toBe(2);
+  });
+
+  it('is made of the same whatever side it is about, so that it can be made before anybody knows', () => {
+    const made = (s: typeof GATHERING) => s.shots.map((o) => [o.set, (o.people ?? []).map((p) => p.who), (o.things ?? []).map((t) => t.model)]);
+    for (const side of sides) expect(made(gatheringScene(side, side, { rain: true, fire: false }))).toEqual(made(GATHERING));
+    expect(gatheringScene(2, 1).id).toBe(GATHERING.id);
   });
 });
 

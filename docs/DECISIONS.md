@@ -693,3 +693,29 @@ Small choices made without asking. Newest last.
 - **Planks, a ring and a scrap of cover lie beside them and stay until they have left.** They cannot be picked up. To take them away before the player's eyes would be odd, and to give them a use would make a game with the scene another one than without.
 - **No name in the waking.** Name and place come up in play as before (#29), once.
 - **Words stay for a second and 0.3 s for each word at the least.** That is slower than most people read, and a test holds it.
+
+## The scene before the first raid (#137)
+
+**When it comes.** It takes the picture away from somebody at dusk, so the rule is about them and not about the story. All of this has to be so in the same moment (`ui/raidScene.ts`, numbers in `data/raidScene.ts`):
+
+- a raid is planned for tonight, they are not there yet, and at least 20 s are left until they are. It is dusk, and has been for 5 s, so the hum and the glow were there first;
+- the player is on the island and within 40 m of their base, stands on their feet and is not asleep, held, dodging or busy with anything;
+- for 2.5 s no button has been pressed or held, nothing is being placed, moved or taken down, and no page or bag was open;
+- nothing took health in the last 10 s, no arrow flies, no animal is angry, and no boar is within 14 m;
+- not one of the Kept is about anywhere on the island, apart from those who lie on the ground. Also not one who only watches from afar: they may make up their mind at any moment;
+- until 12 s of dusk have passed, the player has stood still for a second. After that it also comes to one who walks.
+
+If no such moment comes before the raid, the scene does not come, tonight or later. An evening on which they were to come and did not (the player was in a cave) does not count: it may still come on the next.
+
+- **How often that is.** The bot played 48 evenings before a raid (`tests/sim/raid-scene.test.ts`), 16 in each of three ways, with whoever was about at the time. Staying up it had the scene in 10, busy outside in 9, and in 1 where it lies down in the first second of dusk. In the
+  rest one of the Kept was about all the time, or it slept. Nothing had been pressed or had hurt it in the 2 s before, nothing hurt it and nobody was near it in the 6 s after, and the raid came 43 s later at the earliest. Whether that is often enough for people is asked at the next playtest.
+- **Strict about the Kept, because it costs little.** Those who are about at dusk before a raid were 1 to 38 m away in these games and mostly fighting. A rule with a distance would have let the scene in between two attacks.
+- **It is marked as seen when it begins.** Whoever closes the game in the middle comes back into play and not into the scene: here, unlike in the opening, somebody is about to be attacked.
+- **That is kept on this phone, by the game** (`platform/told.ts`, as with the words of the radio), and not in the save. The world does not know that somebody was shown a picture. The saved game keeps its shape. A save that is loaded on another phone may show it once more.
+- **For the card about a raid (#36):** `raidScene.stands(sim)` says `open`, `seen` or `missed`. Only `missed` leaves something for a card to say. So never both.
+- **They come from where it shows.** It has the side from the raid itself, like the hum and the glow. Of 60 raids on players who waited in a base, at all four sites, the first came from within 0.7 of a radian of it every time. Somebody who walks off to a place that cannot be reached from there is come for
+  from another side, with and without the scene.
+- **No full screen is asked for at its end.** Nobody has tapped, and browsers refuse without a tap.
+- **Always the same five Watchers,** whatever comes. Not the real number, not the Breaker or Caller who may be with them: the signs tell only that they come, about when, and from where. It is the same picture in every game, so it cannot be read as a count.
+- **The side is that of the picture.** If they come from the upper left of the screen, they step out at the upper left of the wood and look to the lower right, where a small fire burns if one burns at the base. The camera leaves the player to that side and comes back from there. So it can be understood without the line of text.
+- **The picture of play goes into the scene without a blink,** and back. A player who walks stands still in it. A thumb that lies on the stick has to be put down anew afterwards, like after every page.

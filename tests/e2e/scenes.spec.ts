@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect as strict, test, type Page } from '@playwright/test';
 import { TIME } from '../../src/data/light.ts';
-import { OPENING, SETS, WAKING, type Scene } from '../../src/data/scenes.ts';
+import { OPENING, WAKING, type Scene } from '../../src/data/scenes.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { hashState } from '../../src/sim/save.ts';
 import type { GameState } from '../../src/sim/types.ts';
@@ -476,5 +476,5 @@ test('the memory that the stages take on the graphics chip is given back', async
   expect(await count()).toEqual(once);
   // The figures, boats and tents, but none of the ground.
   expect(once.geometries - before.geometries).toBeLessThan(70);
-  expect(Object.keys(SETS).length).toBe(4);
+  expect(new Set(OPENING.shots.map((s) => s.set)).size).toBe(4);
 });

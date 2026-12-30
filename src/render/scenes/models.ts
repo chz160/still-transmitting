@@ -192,5 +192,5 @@ const CREW: Record<CrewId, Outfit> = {
 };
 
 /** `player` is nobody that a scene could make: the game has that figure already. */
-export const outfitOfWho = (who: Exclude<Who, 'player'>): Outfit => (typeof who === 'string' ? CREW[who] : 'kept' in who ? outfitOf(who.kept) : outfitFor(who));
+export const outfitOfWho = (who: Exclude<Who, 'player'>): Outfit => (typeof who === 'string' ? CREW[who] : 'kept' in who ? outfitOf(who.kept, who.id) : outfitFor(who));
 export const whoGeometry = (who: Exclude<Who, 'player'>): BufferGeometry => once(`scene who ${JSON.stringify(who)}`, () => personGeometry(outfitOfWho(who)));
