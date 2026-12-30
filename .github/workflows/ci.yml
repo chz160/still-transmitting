@@ -54,9 +54,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, contrast, cave-views]
+        part: [1, 2, 3, 4, 5, contrast, choir-views]
     env:
-      APART: contrast|cave-views
+      APART: contrast|choir-views
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
