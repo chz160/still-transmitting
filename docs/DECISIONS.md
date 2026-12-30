@@ -602,6 +602,8 @@ Small choices made without asking. Newest last.
   On narrow phones the name goes from the pause page while "Update now" is there (#117), and on the lowest ones while there is a note: the longest names would lie under the buttons in the corners.
 - **Gear goes under what is their own.** The coat lies under the vest, the jacket or the bib, whichever they have, and shows as collar, sleeves and skirt; over bib trousers it is a little shorter, because their legs are orange. Straps go behind a coil of rope and binoculars. So two people in the same coat are still
   two people. With everything on, everybody shows at least about two thirds of the orange that the first survivor has without anything.
+- **The head is 2 % smaller than its blocks say, and the arms hang 0.1 blocks farther forward.** With all parts in one grid, faces of two of them met in one plane and flickered, and each place that was put right by hand made another one. This rules it out for all of them, and nobody can see it.
+  Smaller and not larger, so that a scarf and a collar lie over long hair, and the head stays above the ground in a roll.
 - **The mask sits on a hat, and its strap shows only at the sides** while it is pushed up. A strap all the way round looked like one more brim.
 - **A tin that rattles when somebody dies goes on.** It lies on another shore than the next one, and those who were after the dead are gone, so it does nothing but run down and leave its scrap.
 - **"You have what Maren left", not "You have your pack again".** Whoever takes the bag of somebody who died never had it. The button says "Take the bag" then, and on the way out of a cave the game says whose bag is still in there. Only their own is "your pack".

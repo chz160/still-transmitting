@@ -78,7 +78,7 @@ function wear(v: Vox, { what, color }: NonNullable<Outfit['own']>, part: 'head' 
   }
   switch (what) {
     case 'scarf': {
-      // Close round the neck, with one end in front. On broad shoulders it lies one block farther out, or its sides would be in one plane with those of the head.
+      // Close round the neck, with one end in front. On broad shoulders it lies one block farther out, or the head would hide all of it from behind. It lies over long hair.
       const out = tw > 8 ? 1 : 0;
       v.box(4 - out, 9, 2 - out, tw - 4 + out * 2, 2, td + out * 2, color).box(3, 6, td + 3, 2, 4, 1, color).box(3, 6, td + 3, 2, 1, 1, shade(color, -0.25));
       break;
@@ -216,6 +216,12 @@ export function personGeometry(o: Outfit): BufferGeometry {
   return toGeometry(m, true);
 }
 
+/**
+ * Head and arms are made of blocks as large as those of the trunk. If they stood in the same grid, hair would share a plane with a scarf or a collar and a hand with a coil of rope, and where two faces
+ * share a plane they flicker. So the head, with all that is on it, is a little smaller, and the arms hang a little farther forward (in blocks). Neither is enough to be seen, and no new piece has to mind it.
+ */
+const OFF_GRID = { head: 0.98, arm: 0.1 } as const;
+
 /** A figure with its own bones. Shares geometry with others of the same look. */
 export class Figure {
   readonly mesh: SkinnedMesh;
@@ -234,10 +240,11 @@ export class Figure {
     const root = make(null, 0, 8, 0);
     const body = make(root, 0, 0, 0);
     const head = make(body, 0, 9, 0);
+    head.scale.setScalar(OFF_GRID.head);
     // Close to the body under a cape, or the hands would come through the cloth.
     const out = tw / 2 + (o.gear === 'cape' ? -0.1 : 1.6);
-    const armL = make(body, -out, 8, 0);
-    const armR = make(body, out, 8, 0);
+    const armL = make(body, -out, 8, OFF_GRID.arm);
+    const armR = make(body, out, 8, OFF_GRID.arm);
     const legL = make(root, -(tw / 4 + 0.05), 0, 0);
     const legR = make(root, tw / 4 + 0.05, 0, 0);
     this.bones = [root, body, head, armL, armR, legL, legR];
