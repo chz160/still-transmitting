@@ -5,12 +5,13 @@ import type { StyleId } from '../../src/data/bot.ts';
 import { SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
-import { hashState } from '../../src/sim/save.ts';
-import type { Sim } from '../../src/sim/sim.ts';
+import { cloneState, hashState } from '../../src/sim/save.ts';
+import { Sim } from '../../src/sim/sim.ts';
 import { gathering } from '../../src/sim/systems/attention.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
 import { RaidScene } from '../../src/ui/raidScene.ts';
+import { atStage } from '../helpers/attention.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 
 /**
@@ -145,4 +146,21 @@ describe('the scene before the first raid', () => {
     }
     expect(told).toBeGreaterThanOrEqual(8);
   }, 180_000);
+
+  it.each([5, 6, 9])('does not come before a second raid on a phone that knows nothing of the first, seed %i', (seed) => {
+    const sim = evening('raid', { seed, value: 92, fires: 1, site: seed % SITES.length });
+    untilThen(sim, (s) => s.state.player.deeds.raids === 1 && s.state.attention.raid === null);
+    untilThen(sim, (s) => dayTime(s) >= TIME.duskStarts - 1 && dayTime(s) < TIME.duskStarts, TIME.day);
+    atStage(sim, 'raid', 92);
+    Object.assign(sim.state, { kept: [], groups: {} });
+    // Nothing is stored where this runs, so whoever begins to ask is another phone.
+    const [there, rule] = [new Sim(cloneState(sim.state)), new RaidScene()];
+    let came = false;
+    untilThen(there, (s) => {
+      came ||= rule.due(s, idleInput(), false, true);
+      return !!s.state.attention.raid?.group;
+    });
+    expect(came).toBe(false);
+    expect(rule.stands(there)).toBe('missed');
+  }, 60_000);
 });

@@ -383,7 +383,8 @@ Short scenes that are told by pictures (#134, #135): the opening, waking up on t
 **The scene before the first raid** (#137) is the only one so far that comes in the middle of play and goes back into it, and that depends on the game: `gatheringScene(side, …)` in `data/raidScene.ts` makes it for the side that they come from. `GATHERING` is one of them, for making the models and for the tests.
 
 - **When it comes** is decided by `RaidScene` (`ui/raidScene.ts`), which is asked before every tick and only looks at the game. The rule is in `DECISIONS.md`. It runs without a browser, so the bot can play evenings with it.
-- **Whether it has been seen** is `raidScene.stands(sim)`: `open`, `seen` or `missed`. **Whatever else wants to stop the game for a raid, such as the card of #36, does so only when it is `missed`.** It is kept by `platform/told.ts` with the game's number, and not in the save.
+- **Whether it has been seen** is `raidScene.stands(sim)`: `open`, `seen` or `missed`. **Whatever else wants to stop the game for a raid, such as the card of #36, does so only when it is `missed`.** That it was shown is kept by `platform/told.ts` with the game's number, and not in the save. That a raid has been is also read from the deeds of the survivors, which are in the save.
+- **Whether the hands are free** in the sense of the screen is `Controls.busy` (`ui/input.ts`): any button of the HUD or its key is down, also one that acts only when the thumb comes up. `Input` does not say that.
 - **A scene that begins in play** starts from the picture of play: its first `dark` is 0, its camera starts at `[0, 0, 0]` with `near` 1, and the player goes from the pose `free` to `stands`. It must be made before (`Engine.has`), because there is no dark in front of it in which that could be done.
 
 **To add one** (the end of somebody and their camp #136, Vale and the Warden #33):

@@ -3,6 +3,7 @@ import { RAID_SCENE } from '../../src/data/raidScene.ts';
 import { TIME } from '../../src/data/light.ts';
 import { PLACING } from '../../src/data/structures.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
+import { noDeeds } from '../../src/sim/person.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
@@ -36,8 +37,8 @@ function dusk(into: number, change: (sim: Sim) => void = () => {}): Sim {
   return sim;
 }
 /** Asks for so many seconds, without the game going on. Returns after how many it came. */
-function asks(rule: RaidScene, sim: Sim, seconds: number, input: Partial<Input> = {}, building = false, ready = true): number | null {
-  for (let i = 1; i <= seconds * TICK_RATE; i++) if (rule.due(sim, { ...idleInput(), ...input }, building, ready)) return i / TICK_RATE;
+function asks(rule: RaidScene, sim: Sim, seconds: number, input: Partial<Input> = {}, busy = false, ready = true): number | null {
+  for (let i = 1; i <= seconds * TICK_RATE; i++) if (rule.due(sim, { ...idleInput(), ...input }, busy, ready)) return i / TICK_RATE;
   return null;
 }
 
@@ -62,6 +63,9 @@ describe('the scene before the first raid', () => {
     'the player has no base': (s) => (s.state.structures = [], s.base.refresh()),
     'the player is down': (s) => (s.state.player.defeated = true),
     'the player was hurt just now': (s) => (s.state.player.sinceHurt = 5),
+    'the player is locked up': (s) => (s.state.player.held = true),
+    'the player has just woken in the cell': (s) => (s.state.player.waking = 'kept'),
+    'an arrow flies': (s) => { const p = s.state.player; s.state.arrows.push({ area: p.area, x: p.x + 9, y: p.y } as never); },
     'the player sleeps': (s) => (s.state.player.act = { kind: 'work', verb: 'sleep', t: 0, dur: 5 } as never),
     'one of the Kept watches from afar': (s) => { const p = s.state.player; spawnKept(s, 'watcher', p.x + 25, p.y).mode = 'watch'; },
     'a boar grubs beside the base': (s) => { const p = s.state.player; spawnAnimal(s, 'boar', p.x + 8, p.y); },
@@ -84,14 +88,14 @@ describe('the scene before the first raid', () => {
 
   it.each<[string, Partial<Input>, boolean]>([
     ['the big button is held', { action: true }, false],
+    ['a thumb lies on a button that does nothing by being held', {}, true],
     ['the player dodges', { dodge: true }, false],
     ['something is used', { quick: true }, false],
     ['something is asked for', { commands: [{ type: 'next' }] }, false],
-    ['a piece is in hand', {}, true],
-  ])('does not come while %s, nor in the moment after', (_, input, building) => {
+  ])('does not come while %s, nor in the moment after', (_, input, busy) => {
     const sim = dusk(20);
     const rule = new RaidScene();
-    expect(asks(rule, sim, 10, input, building)).toBeNull();
+    expect(asks(rule, sim, 10, input, busy)).toBeNull();
     expect(asks(rule, sim, 5)).toBeCloseTo(RAID_SCENE.hands, 1);
   });
 
@@ -118,11 +122,11 @@ describe('the scene before the first raid', () => {
     expect(goesOn(5)).toBeCloseTo(RAID_SCENE.hands, 1);
   });
 
-  it('starts to count anew when the camera is turned', () => {
+  it('starts to count anew when any button is pressed for a moment', () => {
     const sim = dusk(20);
     const rule = new RaidScene();
     expect(asks(rule, sim, RAID_SCENE.hands - 0.1)).toBeNull();
-    rule.pressed();
+    expect(asks(rule, sim, 1 / TICK_RATE, {}, true)).toBeNull();
     expect(asks(rule, sim, 5)).toBeCloseTo(RAID_SCENE.hands, 1);
   });
 
@@ -158,14 +162,41 @@ describe('the scene before the first raid', () => {
   });
 
   it('never comes once a raid has been there without it, and says so', () => {
-    const sim = dusk(10, (s) => (raid(s).group = 7));
+    const sim = dusk(10, (s) => (raid(s).group = 7, s.state.player.deeds.raided = true));
+    keepTold(sim.state.seed, ['raid']);
     const rule = new RaidScene();
     expect(asks(rule, sim, 5)).toBeNull();
     expect(rule.stands(sim)).toBe('missed');
-    // On another evening, after a reload.
+    // On another evening, after a reload. They were taken alive in that raid, so the game itself has forgotten it.
     const next = dusk(10);
     expect(new RaidScene().stands(next)).toBe('missed');
     expect(asks(new RaidScene(), next, 30)).toBeNull();
+  });
+
+  const DEEDS: Record<string, (sim: Sim) => void> = {
+    'the survivor has lived through one': (s) => (s.state.player.deeds.raids = 1),
+    'the survivor is in the middle of one': (s) => (s.state.player.deeds.raided = true),
+    'one who is dead had lived through one': (s) => s.state.fallen.push({ deeds: { ...noDeeds(0), raids: 2 } } as never),
+    'one who is dead fell in one': (s) => s.state.fallen.push({ deeds: { ...noDeeds(0), raided: true } } as never),
+  };
+  it.each(Object.entries(DEEDS))('never comes on a phone that has not seen the first raid if the game knows of it: %s', (_, change) => {
+    const sim = dusk(10, change);
+    const rule = new RaidScene();
+    expect(mayTell(sim)).toBe(true);
+    expect(rule.stands(sim)).toBe('missed');
+    expect(asks(rule, sim, 30)).toBeNull();
+  });
+
+  it('is still the one that was seen after the raid that it told of', () => {
+    const sim = dusk(10);
+    asks(new RaidScene(), sim, 5);
+    sim.state.player.deeds.raids = 1;
+    expect(new RaidScene().stands(sim)).toBe('seen');
+  });
+
+  it('may still come to a later survivor if nobody before them met a raid', () => {
+    const sim = dusk(10, (s) => s.state.fallen.push({ deeds: noDeeds(0) } as never));
+    expect(asks(new RaidScene(), sim, 5)).not.toBeNull();
   });
 
   it('may still come on another evening if they did not come on this one', () => {

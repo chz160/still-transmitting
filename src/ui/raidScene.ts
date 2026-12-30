@@ -24,13 +24,13 @@ export class RaidScene {
   private stood = 0;
 
   /**
-   * How it stands with it in this game: it may still come, it has been shown, or the first raid came without it. Whoever else wants to say that a raid is on its way (#36) says so only once it is
-   * `missed`, or the game would stop twice for the same thing.
+   * How it stands with it in this game: it may still come, it has been shown, or the first raid came without it. The game itself knows of a raid as well, on whichever phone it goes on. Whoever
+   * else wants to say that a raid is on its way (#36) says so only once it is `missed`, or the game would stop twice for the same thing.
    */
   stands(sim: Sim): 'open' | 'seen' | 'missed' {
     const { seed } = sim.state;
     if (seed !== this.seed) Object.assign(this, { seed, said: readTold(seed), free: 0, stood: 0 });
-    return this.said.includes(SEEN!) ? 'seen' : this.said.includes(MISSED!) ? 'missed' : 'open';
+    return this.said.includes(SEEN!) ? 'seen' : this.said.includes(MISSED!) || raidKnown(sim) ? 'missed' : 'open';
   }
 
   /** Play goes on after something else was open. */
@@ -38,27 +38,21 @@ export class RaidScene {
     this.free = this.stood = 0;
   }
 
-  /** A button that the game itself learns nothing of, such as the one that turns the camera. */
-  pressed(): void {
-    this.free = 0;
-  }
-
   /**
-   * Before each tick, with what the player does in it. `building` while they have something in hand to place, move or take down with, also while that makes room for a fight: they go on with it as soon as
-   * they are left alone. `ready` if all that the scene shows is made. True if it comes now, and then never again.
+   * Before each tick, with what the player does in it. `busy` if their hands are, in a way that the game itself learns nothing of: a thumb lies on any button (`Controls.busy`), or they have
+   * something in hand to place, move or take down with, also while that makes room for a fight, because they go on with it as soon as they are left alone. `ready` if all that the scene shows is made.
+   * True if it comes now, and then never again.
    */
-  due(sim: Sim, input: Input, building: boolean, ready: boolean): boolean {
-    const stands = this.stands(sim);
-    this.free = building || input.action || input.dodge || input.quick || input.commands.length ? 0 : this.free + DT;
+  due(sim: Sim, input: Input, busy: boolean, ready: boolean): boolean {
+    const open = this.stands(sim) === 'open';
+    this.free = busy || input.action || input.dodge || input.quick || input.commands.length ? 0 : this.free + DT;
     this.stood = input.move.x || input.move.y ? 0 : this.stood + DT;
     const { raid } = sim.state.attention;
-    if (stands !== 'open' || !raid) return false;
     // They are there, or were and look for somebody who has slipped away from them.
-    if (raid.group || raid.left) {
-      this.keep(MISSED!);
-      return false;
-    }
-    if (!ready || this.free < RULE.hands || !mayTell(sim)) return false;
+    const there = raid && (raid.group || raid.left);
+    // The game does not always remember: of a raid in which the player was taken alive it keeps nothing.
+    if (there && !this.said.includes(SEEN!) && !this.said.includes(MISSED!)) this.keep(MISSED!);
+    if (!open || !raid || there || !ready || this.free < RULE.hands || !mayTell(sim)) return false;
     if (this.stood < RULE.still && dayTime(sim) < TIME.duskStarts + RULE.patience) return false;
     this.keep(SEEN!);
     return true;
@@ -69,6 +63,9 @@ export class RaidScene {
     keepTold(this.seed!, [word]);
   }
 }
+
+/** Somebody in this game has lived through a raid, or fell in one, or is in the middle of it. */
+const raidKnown = ({ state: { player, fallen } }: Sim): boolean => [player, ...fallen].some(({ deeds }) => deeds.raids > 0 || deeds.raided);
 
 /** Whether this is the evening of a raid, early enough, and the player is safe at home with nothing in their hands to be done. */
 export function mayTell(sim: Sim): boolean {

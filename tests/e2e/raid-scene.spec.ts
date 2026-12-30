@@ -7,12 +7,15 @@ import { TICK_RATE } from '../../src/data/tuning.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { homeNear } from '../../src/sim/systems/attention.ts';
+import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import type { GameState } from '../../src/sim/types.ts';
 import type { Stage } from '../../src/render/scenes/stage.ts';
 import type { Placing } from '../../src/ui/placing.ts';
 import { stored } from '../helpers/address.ts';
+import { standAt } from '../helpers/build.ts';
 import { evening, untilThen } from '../helpers/night.ts';
 import { compare, countGl, holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
 
@@ -27,7 +30,7 @@ declare const window: Window & TestWindow & {
   __game: {
     scenes: { at: { scene: string; shot: string; t: number } | null; dark: number; levels: Record<string, { gain: number }> };
     raidScene: { stands(sim: object): string }; controls: { enabled: boolean; take(yaw: number): { move: { x: number; y: number } } }; sound: { log: string[]; muted?: boolean };
-    show(sim: object): void; offer(s: GameState): void; startPlacing(tool: string): void; placing: Placing; onNewVersion(v: string): void; bag: { on: boolean };
+    show(sim: object): void; offer(s: GameState): void; startPlacing(tool: string): void; placing: Placing; onNewVersion(v: string): void;
   };
   __settings: PhoneSettings; __loss: { loseContext(): void; restoreContext(): void }; __full: number;
 };
@@ -387,6 +390,55 @@ test('it does not come just after the camera was turned', async ({ page }) => {
   await open(page, dusk((s) => (s.state.tick += 14 * TICK_RATE)));
   expect((await comes(page, RAID_SCENE.hands - 0.4)).shots).toEqual([]);
   await page.locator('[data-b=rotate]').tap();
+  const { shots, waited } = await comes(page, 8);
+  expect(shots).toEqual(['away']);
+  expect(waited).toBeGreaterThanOrEqual(HANDS);
+});
+
+test('it does not come while a thumb lies on any button, and a tap on the bag at that moment opens the bag', async ({ page }) => {
+  // So late in dusk that it would come at once to whoever has their hands free, and where the big button has nothing to do: they would lie down or open a box, and it is that which would keep the scene away.
+  const game = dusk((s) => {
+    s.state.tick += 14 * TICK_RATE;
+    const p = s.state.player;
+    const at = { x: p.x, y: p.y };
+    for (let i = 0; pickTarget(s) || !s.paths.open(s.area, Math.floor(p.x), Math.floor(p.y)) || !homeNear(s); i++) {
+      if (i > 400) throw new Error('no such place');
+      standAt(s, at.x + Math.cos(i) * i * 0.05, at.y + Math.sin(i) * i * 0.05);
+    }
+  });
+  await open(page, game);
+  const thumb = await page.context().newCDPSession(page);
+  const touch = async (type: 'touchStart' | 'touchEnd' | 'touchCancel', x = 0, y = 0) => {
+    await thumb.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x, y, id: 1 }] : [] });
+    // The page may hear of it a little later, and does not while the frames below run.
+    await expect(page.locator('.hud button.down')).toHaveCount(type === 'touchStart' ? 1 : 0);
+  };
+  // Some act when they are pressed, and some only when the thumb comes up again.
+  for (const [n, name] of ['dodge', 'action', 'rotate', 'pause', 'bag'].entries()) {
+    await load(page, { ...game, seed: game.seed + n });
+    expect((await comes(page, RAID_SCENE.hands - 0.4)).shots).toEqual([]);
+    const { x, y, width, height } = (await page.locator(`[data-b=${name}]`).boundingBox())!;
+    await touch('touchStart', x + width / 2, y + height / 2);
+    expect((await comes(page, RAID_SCENE.hands * 2)).shots, `a thumb on ${name}`).toEqual([]);
+    expect(await mode(page), name).toBe('playing');
+    if (name === 'bag') {
+      await touch('touchEnd');
+      await expect(page.getByRole('dialog', { name: 'Bag and crafting' })).toBeVisible();
+      expect(await mode(page)).toBe('paused');
+      continue;
+    }
+    await touch('touchCancel');
+    const { shots, waited } = await comes(page, 8);
+    expect(shots, `once it has left ${name}`).toEqual(['away']);
+    expect(waited).toBeGreaterThanOrEqual(HANDS);
+  }
+});
+
+test('nor while a key is held that does the same', async ({ page }) => {
+  await open(page, dusk((s) => (s.state.tick += 14 * TICK_RATE)));
+  await page.keyboard.down('ShiftLeft');
+  expect((await comes(page, RAID_SCENE.hands * 2)).shots).toEqual([]);
+  await page.keyboard.up('ShiftLeft');
   const { shots, waited } = await comes(page, 8);
   expect(shots).toEqual(['away']);
   expect(waited).toBeGreaterThanOrEqual(HANDS);
