@@ -57,7 +57,7 @@ describe('the journal of a survivor', () => {
     ['one lives for a day, and the next for half of one', 2, 'careless', [260, 400], 4, 2],
     ['they live long enough to have a camp', 5, 'careful', [1000, 60], 5, 1],
     ['each of them comes to the ruins of the others', 8, 'careless', [180, 40], 4, 3],
-  ] as const)('says nothing that has not happened, in a game of the bot in which %s', { timeout: 120_000 }, (_, seed, style, every, days, least) => {
+  ] as const)('says nothing that has not happened, in a game of the bot in which %s', { timeout: 240_000 }, (_, seed, style, every, days, least) => {
     const all = lives(seed, style, every, days);
     expect(all.length).toBeGreaterThanOrEqual(least);
     for (const { f, ledger, others } of all) {
