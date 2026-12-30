@@ -307,6 +307,7 @@ second for the camp, as `systems/sleep.ts` does it. Then comes the event `captur
 The order in `takeAway` matters. First the turn of the stage that may be due in this very tick; then `loseSight(sim, true)`, which ends a raid; then everybody is sent off; then the player is put into the cell, and only then do the seconds pass
 (`stepStructures` and `passTime` for each). So the camp is treated as one that nobody is at, dusk and dawn turn once each, and `nightVisit` leaves the signs of the night at the turn, by the same `came` as for any unseen night.
 What runs per tick on the island and has to go on without the player belongs in that loop, and in the one of `sleep.ts`.
+After that half day `bringBack(sim, withinReach(sim))` sends key gear that the captive could never get to again back to its source ("Required things", below).
 
 `state.packs` holds what a survivor lost: one `LostPack` is everything that they carried, with what was in the hand. `takeBack` gives it back with one press (`recover`), as much as fits. It can lie
 on any map, so the remains of the dead are the same thing. The door is whole again each time that somebody is brought in.
@@ -328,8 +329,8 @@ no state in between that could be saved, so whoever closes the game at any momen
 - **World or person.** All that belongs to the person is in `state.player`, and `freshPlayer` (`sim/person.ts`) writes out the whole of it, so a new field there begins anew by itself. Everything else in the state stays, except for the few
   fields that `nextSurvivor` names. A decoy that rattles belongs to the world, too: no time passes at a landing, so it just goes on. `tests/sim/survivors.test.ts` has the list of every field with "world" or "person" (`WHOSE`, `KNOWN`, `PERSON`) and fails for one that is not on it.
 - **Where they land:** `Area.landings`, which `sim/world/island.ts` makes from the landing points on the drawing, each with its region. Give one to every region of a new map that has a shore. `nextLanding` picks by the seed and the number of the survivor.
-- **What stays within reach** (`systems/remains.ts`): `bareReach` floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. `restingPlace` finds the nearest tile of that for a heap.
-  `rescue` does it for all heaps. A required thing out of reach, loose or in the box of a ruin, goes back to its source instead (`backToSource`).
+- **What stays within reach** (`systems/remains.ts`): `reachFrom` (`systems/required.ts`) floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. `restingPlace` finds the nearest tile of that for a heap.
+  `rescue` does it for all heaps. A required thing out of reach, loose or in the box of a ruin, goes back to its source instead (`bringBack`).
   Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
 - **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, the camp, `deeds`, and
   `bags`: each heap with things of theirs (an id in `state.packs`) and which things. That is what they had with them, which lies with the remains, and what they never fetched from the cell. So somebody can have two, or none, and `area`, `x` and `y` are the place of the
@@ -339,6 +340,8 @@ no state in between that could be saved, so whoever closes the game at any momen
   traps, raids and repairs in a raid. A new system that looks through `state.structures` has to ask it too. `reclaim` (`systems/build.ts`) takes the mark off. In the record are `left` (`ruin`, `grave` or null), `home` with its kinds, `dwellers` and `journal`. `stepRuins` posts the Kept who live there
   (`kept.ruin`) and says when somebody comes to one. The dice are of the ruin alone, so nothing that is added to a landing changes them.
 - **Required things** (`systems/required.ts`): `whereabouts(sim, item)` lists every place where one is: bag, box, heap, loose, or `source` for one that nobody has come upon yet. In a sound game there is exactly one. `sourceOf` and `backToSource` know where it came from.
+  `bringBack` sends back whatever a test of places turns down. There are two such tests, because two people can get to different things: `rescue` asks for bare hands and leaves every wall and tree as it is, for somebody who has just come ashore. `withinReach` is for somebody alive who can get out of their
+  cave: it takes one thing after another and opens the next way with it, and only barriers are in the way. It asks `shutBy` for the mouths and `inArmsWay` for what a hand gets over spores.
 - **Journals** (`sim/journal.ts`, words in `data/journal.ts`): `journalOf(record)` makes the sentences from the record alone, every time. `journalLines(record)` gives plain lines for any other list of them. For a new fact: a number or a name in `deeds`, counted in `stepDeeds` (or where it is done, if a page can do it), a line in `JOURNAL` and its place in `TELLS`, how to
   fill it in `facts`, and in `tests/helpers/ledger.ts` how it can be checked: that file writes down what the bot really does and reads each sentence back out of its words. `restsOf` says where the remains and bags are, for the page and the map, and whether a bag of somebody else lies there (`other`).
 - **What ruins look like** (`render/models/ruins.ts`): `overgrow` takes the finished piece and makes it lower, grey, mossy and hung with vines, in three ways; `leanOf` says how crooked it stands. It works for any new kind of piece by itself; `STANDS` has how much of it is left. `render/remains.ts` lists everything else of the dead as parts
@@ -376,6 +379,7 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   capture and landing. It uses nothing of `systems/required.ts` or `systems/remains.ts`, or it would share their mistakes.
   - It goes through the whole state for anything that is `{ item, n }`. A thing in a place that it does not know is an error: whoever adds one says in `HOLDS` how a player gets at it.
   - Then it walks the maps with what can be had, one key opening the way to the next, up to the end of the Choir (`reach.ts`). Spores stop a body and not a hand, so what lies right behind them can be had (`overSpores`).
+    Walls and trees are in nobody's way there, because whoever is alive can take them down.
   - `landed` asks for more: everything that is not at its source is within reach of bare hands. `play.ts` asks that at every landing.
 - **`npm run ordeal`** looks for ways to break it, and prints the seed of whatever fails. The bot job of CI has a long run, `tests/sim/required.test.ts` a short one.
   - `tests/helpers/ordeal.ts`: games in which everything happens in any order. It also takes each thing with the button, so it does not only rely on what the check calls within reach.

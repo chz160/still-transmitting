@@ -645,6 +645,9 @@ Small choices made without asking. Newest last.
 - **The next one comes ashore at the tap, and not when the last one dies.** So there is never a survivor whom nobody has seen, and time does not go on while the page is open.
 - **They come to in the time of day in which the last one died,** also at night. To let half a day pass would take away dusk and dawn from the camp once more. The shore is empty for a minute, and they have a torch.
 - **Whoever falls again in the cell** has their things in the heap there or with them. Both stay in the cave, which is open to bare hands. In the Choir, behind the spores, the cave lets everybody in for as long as a heap lies in it.
+- **A captive's lost key gear goes back to its cave, too (#173).** The mask can lie behind the spores that it is needed for, and only the next survivor would have got it back. Now it is again where they first found it, and the signal leads there. It is not put into the pile beside the cell: they did not have it with them, and nobody could say how it came there.
+  What lies there with the mask goes back as well, by the same measure, though the mask would open the way to it again. That is one rule instead of two, and everything is where the signal and the journal look for it.
+- **Trees and boulders count as no obstacle for somebody alive (#173).** By the measure for a landing, a box among trees that have grown again would have been emptied while its owner lay in the cell. The check of the bot sees it the same way now; before, it would have called such a game lost. For a landing both are as strict as before.
 - **A camp of the dead** is a ruin by the time that the next one is ashore (#30, below).
 - **Twelve are remembered.** That is 18 kB at the very most, and more than anybody is likely to lose. A heap of somebody who is forgotten goes, except for required things.
 - **The name of the player is said at the start and on the pause page.** Without that nobody would know who has died.
