@@ -86,6 +86,10 @@ describe('the prompts of the first steps', () => {
     placing.aim(sim);
     expect(goes(steps, sim, 5, { placing }).at(-1)).toMatch(/^(mark|free)$/);
     expect(goes(steps, sim, 0.05)).toEqual([null]);
+    // Whoever puts up something else knows what they want.
+    placing.start(sim, 'wall');
+    placing.aim(sim);
+    expect(goes(steps, sim, 5, { placing })).toEqual([null]);
   });
 
   it('make room for danger and for what is said only once', () => {

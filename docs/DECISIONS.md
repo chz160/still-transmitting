@@ -813,7 +813,7 @@ messages. The scene of the raid shows that they come and from where, and one lin
 **With the tips off** (Settings, "Tips for new players") there are no prompts, no cards and neither of the two new lines. The radio and the needs then say in a few words what they said before, or somebody would never learn it.
 
 **Who gets the first steps.** The first survivor of a game that is younger than a minute when this phone first sees it, until the first evening. So a game that comes from a backup, or was begun before this version, has none, and neither has the next survivor. A new game on the same phone has them again, because somebody else may be playing; one tap
-on a prompt ends them. It is kept in `platform/told.ts`, so the saved game keeps its shape.
+on a prompt ends them. What has been said is kept in `platform/told.ts`, so the saved game keeps its shape. What is left: a game that goes on on another phone, from a backup, may show each card there once more, because that phone does not know what this one said.
 
 **How they ask.** The words name the control and the control gets a yellow ring, in the bag as well. A step is done when it happens, whoever thought of it, so nobody is asked for what they have done. After 25 s without an answer a prompt goes away for 40 s. There is nothing about fighting, creeping or eating in them: that is said where it is needed.
 
