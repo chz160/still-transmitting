@@ -1,4 +1,5 @@
 import { BOT, CARRY, JUNK, OUTDONE } from '../data/bot.ts';
+import { GEAR } from '../data/gear.ts';
 import { ITEMS, WATER, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import { RECIPES, RECIPE_IDS, type RecipeId, type Station } from '../data/recipes.ts';
@@ -6,7 +7,7 @@ import { FIRE } from '../data/structures.ts';
 import { HARVEST, PLAYER, TICK_RATE } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import { bestTool, type Target } from '../sim/systems/context.ts';
-import { fits } from '../sim/pack.ts';
+import { drinksIn, fits, mostDrinks } from '../sim/pack.ts';
 import type { Structure } from '../sim/types.ts';
 import { FAR, type Flood, type KnownNode } from './memory.ts';
 import type { Act, Mind } from './mind.ts';
@@ -197,9 +198,18 @@ function keep(m: Mind, item: ItemId, n: number): void {
   if (id) for (const { item: part, need } of m.recipe(id).needs) keep(m, part, need);
 }
 
+/** How many more of a drink it could have. What it is made from is carried already, and only turns into it. */
+function roomForDrinks(m: Mind, item: ItemId): number {
+  const { me } = m.view;
+  const id = makerOf(item);
+  const made = id ? (Object.keys(RECIPES[id].needs) as ItemId[]).filter((part) => GEAR.drinks.has(part)).reduce((k, part) => k + m.have(part), 0) : 0;
+  return Math.max(0, mostDrinks(me) - drinksIn(me.pack)) + made;
+}
+
 /** Sees to it that there are n of something in the bag, with everything that goes into it. Null when they are, or when it does not know how. Then `m.lacks` says what it could not find. */
 export function obtain(m: Mind, item: ItemId, n: number, why: string): Act | null {
   const have = m.have(item);
+  if (GEAR.drinks.has(item)) n = Math.min(n, have + roomForDrinks(m, item));
   if (have >= n) return null;
   keep(m, item, n);
   const box = fromBox(m, item, n - have);

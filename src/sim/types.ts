@@ -147,7 +147,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noWaterskin' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | 'boar' | 'spores' | Need;
@@ -693,8 +693,8 @@ export type SimEvent =
   | { type: 'captured'; cause: Cause }
   /** Another survivor has come ashore, in the world as the last one left it. */
   | { type: 'landed'; x: number; y: number }
-  /** They have taken what was in a lost bag, but for so many stacks that did not fit. `of` is only there for a bag that was not their own: whose it was, or null if nobody is remembered to whom it belonged. */
-  | { type: 'packBack'; x: number; y: number; left: number; of?: string | null }
+  /** They have taken what was in a lost bag, but for so many stacks that did not fit. `of` is only there for a bag that was not their own: whose it was, or null if nobody is remembered to whom it belonged. `why` says what keeps the rest out, if anything is `left`. */
+  | { type: 'packBack'; x: number; y: number; left: number; why?: Obstacle; of?: string | null }
   /** They have gone into a cave or come out of one. `left`: a bag is still in there, `of` as above. */
   | { type: 'entered'; area: AreaId; left?: true; of?: string | null }
   /** A dry root broke under the player's foot. */

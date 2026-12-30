@@ -2,7 +2,7 @@ import type { ItemId } from '../../data/items.ts';
 import { BOX, BUILD, COLLECTOR, FIRE, POLE, RACK, SNARE, STRUCTURES, USES, type StructureKind } from '../../data/structures.ts';
 import { RECIPES } from '../../data/recipes.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
-import { add, fits, has, stow, take } from '../pack.ts';
+import { add, has, keepsOut, stow, take } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import type { Obstacle, Player, Stack, Structure, Turn, WorkVerb } from '../types.ts';
 import { cookFirst } from './crafting.ts';
@@ -85,7 +85,10 @@ function jobs(sim: Sim, s: Structure): Job[] {
   }
   const out: Job[] = [];
   const put = (verb: WorkVerb, item: ItemId, more: Partial<Job> = {}) => out.push({ verb, item, ...more, ...(!has(pack, item) && { obstacle: 'noMaterial' }) });
-  const get = (item: ItemId) => out.push({ verb: 'take', item, ...(!fits(sim.state.player, item) && { obstacle: 'bagFull' }) });
+  const get = (item: ItemId) => {
+    const obstacle = keepsOut(sim.state.player, item);
+    out.push({ verb: 'take', item, ...(obstacle && { obstacle }) });
+  };
 
   // What is left in a box is there for whoever comes. Everything else has to be made whole first, and then it is theirs.
   if (isRuin(s)) {

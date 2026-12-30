@@ -8,6 +8,7 @@ import type { CaveId } from '../../data/places.ts';
 import { PLACE, PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../../sim/pack.ts';
 import type { Point } from '../../sim/path.ts';
+import { staysThere } from '../../sim/systems/capture.ts';
 import { G } from '../../sim/world/area.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
 import { unlit } from '../places.ts';
@@ -83,7 +84,8 @@ export class Escape implements Layer {
     };
     if (v.target?.verb === 'force') return m.press(v.target, 'breaks the door');
     if (v.target?.verb === 'recover' && !v.target.obstacle) return m.press(v.target, 'takes its pack');
-    const pack = v.packs[0];
+    // What is left of one once the bag is full is no reason to turn back for it.
+    const pack = v.packs.find((k) => !staysThere(p, k));
     if (pack) {
       const act = go('pack', pack, 1, 'goes for its pack');
       if (act) return act;

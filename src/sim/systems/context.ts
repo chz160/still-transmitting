@@ -4,7 +4,7 @@ import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
 import { BUILD, STRUCTURES } from '../../data/structures.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
 import { angleDiff, moveBody } from '../move.ts';
-import { count, fits, has, keyTo } from '../pack.ts';
+import { fits, has, keepsOut, keyTo } from '../pack.ts';
 import type { ClueId } from '../../data/clues.ts';
 import type { PlaceId } from '../../data/places.ts';
 import type { Point } from '../path.ts';
@@ -13,7 +13,7 @@ import type { Aim, Animal, Drop, Fallen, LostPack, Obstacle, Player, Structure, 
 import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
-import { roomFor } from './capture.ts';
+import { staysThere } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
@@ -272,17 +272,15 @@ function looseItems(sim: Sim, offer: Offer): void {
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
     if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, drop)) continue;
-    const full = noRoom(p, drop);
+    const why = keepsOut(p, drop.item, drop.wear);
     offer(drop.wanted ? RANK.noted : drop.delay > 0 ? RANK.landing : RANK.pickup, d, d - PICKUP.buttonRadius, {
-      verb: 'pickup', x: drop.x, y: drop.y, drop, ...(full ? { obstacle: 'bagFull' } : drop.wanted && { noted: true }),
+      verb: 'pickup', x: drop.x, y: drop.y, drop, ...(why ? { obstacle: why } : drop.wanted && { noted: true }),
     });
   }
 }
 
-const noRoom = (p: Player, d: Drop) => !fits(p, d.item, d.wear);
-
-/** What lies in reach and has to stay there, because the bag is full. */
-export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => d.area === sim.area.id && noRoom(sim.state.player, d) && atHand(sim, d.x, d.y));
+/** What lies in reach and has to stay there, because there is no room for it. */
+export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => d.area === sim.area.id && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
 
 function nodes(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
@@ -356,7 +354,7 @@ function water(sim: Sim, offer: Offer, bank: number): void {
   }
   if (!near) return;
   const { x, y, tile } = front ?? near;
-  const obstacle: Obstacle | null = count(p.pack, WATER.item) >= ITEMS[WATER.item].stack ? 'enoughWater' : fits(p, WATER.item) ? null : 'bagFull';
+  const obstacle = keepsOut(p, WATER.item);
   offer(RANK.water, near.d, near.d - WATER.reach, { verb: 'fill', x, y, tile, ...(obstacle && { obstacle }) });
 }
 
@@ -366,7 +364,8 @@ function lostPacks(sim: Sim, offer: Offer): void {
   for (const lost of sim.state.packs) {
     const d = Math.hypot(lost.x - p.x, lost.y - p.y);
     if (lost.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, lost)) continue;
-    offer(RANK.story, d, d - PICKUP.buttonRadius, { verb: 'recover', x: lost.x, y: lost.y, lost, ...(!roomFor(sim, lost) && { obstacle: 'bagFull' }) });
+    const obstacle = staysThere(p, lost);
+    offer(RANK.story, d, d - PICKUP.buttonRadius, { verb: 'recover', x: lost.x, y: lost.y, lost, ...(obstacle && { obstacle }) });
   }
 }
 

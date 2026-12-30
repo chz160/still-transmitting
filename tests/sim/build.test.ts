@@ -611,6 +611,10 @@ describe('things that work by themselves', () => {
       run(sim, 1 / 30);
       expect(waterIn(s)).toBe(5);
       press(sim, 4);
+      // Three is all that somebody without a waterskin carries.
+      expect([have(sim, 'cleanWater'), waterIn(s)]).toEqual([3, 2]);
+      sim.state.player.pack.push({ item: 'waterskin', n: 1 });
+      press(sim, 4);
       expect([have(sim, 'cleanWater'), waterIn(s)]).toEqual([5, 0]);
     }
   });

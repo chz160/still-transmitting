@@ -90,6 +90,7 @@ bot ───────────────┘                            
   inputs from the sim, and is where roofs, regions and rain plug in. What a low need does is asked for by the player system (`pace`, `staminaCap`, …).
 - **The bag** (`src/sim/pack.ts`) is the only place that knows how things stack, wear and fit. `settle` (`systems/commands.ts`) runs before the player acts and
   makes the hands agree with what is still carried, so whatever takes an item away only has to take it out of `player.pack`.
+  How many drinks fit (`mostDrinks`, `GEAR.carries`) is asked in there too, wherever something goes into a player's bag: `stow`, `stowAll` for a whole pack, `turnInto` for what is made. `keepsOut` says why something does not fit, and `add` is for boxes, which do not ask.
 - **Crafting** (`systems/crafting.ts`, `data/recipes.ts`): `recipeList` tells for every recipe what is missing, which station it needs and whether that is
   near. The bag screen and the bot read it, and the `craft` command obeys the same answer. Stations are asked for only through `stationNear`: workbenches
   and racks from `sim.stations`, fires from `sim.lamps`, both caches that structures fill.
@@ -124,8 +125,8 @@ bot ───────────────┘                            
 - **The Kept** are split by question: `kept.ts` runs the modes that all types share, `keptRoles.ts` those of the Caller, Breaker and Hollow,
   `keptBrain.ts` what one knows and when it may attack, `keptGroup.ts` what they do together, `keptMove.ts` how they get around and
   `keptArrive.ts` how they come into the world. A group is `state.groups[id]`; put one together with `bind` or `arriveTogether`.
-- **What things do** (`systems/gear.ts`, numbers in `data/gear.ts`): `gives(player, item)` is what a meal, drink or medicine is worth to this player, with a waterskin counted. The sim, the bag page and the bot all ask it, never `ITEMS[…].use` when it is
-  about an amount. `softened` is what a padded vest leaves of a blow. The coat is in `needs.ts` and `weather.ts`, the satchel in `pack.ts`, the lantern in `light.ts`, the mask in `hazards.ts`.
+- **What things do** (`systems/gear.ts`, numbers in `data/gear.ts`): what a meal, drink or medicine gives is `ITEMS[…].use`, for everybody
+  the same. `softened` is what a padded vest leaves of a blow. The coat is in `needs.ts` and `weather.ts`, the satchel in `pack.ts`, the lantern in `light.ts`, the mask in `hazards.ts`.
   **`tests/sim/gear.test.ts` goes over all ids:** each must be good for something (used up by a recipe or a piece, eaten, a tool, ammunition, or found in play to change the game), and each has a test for what its text promises. Whoever adds an item adds its promise there.
 - **The decoy** (`systems/decoy.ts`): `state.decoys` has those that fly or rattle. Each beat is the event `rattle`, which `noise.ts` turns into a noise, so the Hollow need nothing of their own but the blow (`beatDecoy`). Those who see have the mode `lured`, entered only through `fallsFor`,
   and `k.wise` says that one has fallen for it. A guard does not take the rattle for a noise like any other (`hearFrom` with a kind to leave out), or it would go there without `fallsFor`. What the player is told are the events `fooled` and `unmoved`: `isAfter` knows who is on their way,
