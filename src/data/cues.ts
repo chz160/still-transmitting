@@ -106,6 +106,26 @@ export const SOUND_CUES = {
   blow: { mark: 'call' },
   /** A decoy, at every beat. */
   rattle: { mark: 'call' },
+  /* The Warden (`warden.ts`). Each of his four blows has a warning of its own, so that a player who does not look at him knows what to do. */
+  /** The heavy arm goes back. */
+  bough: { mark: 'threat', far: true },
+  /** Both arms go up. */
+  hoist: { mark: 'threat', far: true },
+  /** Something comes up under the player's feet. */
+  well: { mark: 'threat', far: true },
+  /** He is about to run. */
+  stamp: { mark: 'threat', far: true },
+  /** A foot of his comes down. */
+  footfall: { mark: 'call' },
+  /** The root tears, or he gets up out of it. */
+  tear: { mark: 'call', far: true },
+  /** He has run into a relay. */
+  crash: { mark: 'call', far: true },
+  /** A relay starts up, or fails. */
+  valves: { mark: 'call', far: true },
+  dies: { mark: 'call', far: true },
+  /** A blow that has only met bark. */
+  glance: { mark: 'call' },
   mask: { told: 'a message, and the mask on the face' },
   eat: { told: 'the item leaves the hand and its meter fills' },
   warn: { told: 'a message and a label on the need', like: 'sign' },

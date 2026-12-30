@@ -26,6 +26,8 @@ export interface Outfit {
   growth?: number;
   /** With closed eyes, like the Kept. */
   asleep?: boolean;
+  /** With open eyes in spite of the growth. */
+  awake?: boolean;
   /** Overall size. */
   scale?: number;
   bulk?: number;
@@ -103,7 +105,7 @@ export const trunkSize = ({ bulk = 0 }: Outfit) => ({ w: 8 + bulk * 2, d: 5 + bu
 
 /** The head as blocks, with hair, hat and what is on it. It faces +z. */
 export function headVox(o: Outfit): Vox {
-  const shut = Boolean(o.growth) || o.asleep;
+  const shut = (Boolean(o.growth) && !o.awake) || o.asleep;
   const head = new Vox(10, 11, 10);
   head.box(2, 1, 2, 6, 7, 6, o.skin);
   head.box(4, 0, 3, 2, 1, 3, shade(o.skin, -0.12));
@@ -292,7 +294,7 @@ export const KEPT_OUTFIT: Record<KeptType, Outfit> = {
   caller: { skin: 0xbcbfae, hair: 0x8b8f84, hairStyle: 'short', coat: 0x7f5747, coatTrim: 0x4d3a32, over: 'none', overColor: 0x59614c, legs: 0x45423b, boots: 0x33302a, growth: 0.6, gear: 'radio' },
   breaker: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x5a5560, coatTrim: 0xa08a5c, over: 'harness', overColor: 0xb08a35, legs: 0x3e3b40, boots: 0x2a2829, beard: true, growth: 0.7, scale: 1.22, bulk: 2, gear: 'maul' },
   hollow: { skin: 0xc9cdbd, hair: 0xb8beb0, hairStyle: 'bald', coat: 0x5d7072, coatTrim: 0x46585b, over: 'none', overColor: 0, legs: 0x4c5c5f, boots: 0x55574f, growth: 0.3, gear: 'overgrown' },
-  warden: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x3f4a4d, coatTrim: 0x2c3436, over: 'harness', overColor: 0xb08a35, legs: 0x32383a, boots: 0x24282a, beard: true, growth: 1.8, scale: 1.9, bulk: 2 },
+  warden: { skin: 0xa9ae9b, hair: 0x54574d, hairStyle: 'cap', coat: 0x3f4a4d, coatTrim: 0x2c3436, over: 'harness', overColor: 0xb08a35, legs: 0x32383a, boots: 0x24282a, beard: true, growth: 1.1, scale: 1.75, bulk: 2, gear: 'rooted' },
 };
 
 /** Sailors stand among the surveyors: the same cape, but in faded yellow oilskin. */

@@ -4,6 +4,9 @@ import { BREATH } from '../../src/data/hazards.ts';
 import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
 import { TAKEN } from '../../src/data/captureScene.ts';
 import { OPENING, type Scene } from '../../src/data/scenes.ts';
+import { TALK_IDS, TALKS } from '../../src/data/vale.ts';
+import { VALE_MET } from '../../src/data/valeScene.ts';
+import { WARDEN_MET } from '../../src/data/wardenScene.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
 import type { ItemId } from '../../src/data/items.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
@@ -62,6 +65,7 @@ type Game = TestWindow['__game'] & {
   scenes: object;
   defeat(): void;
 };
+type SceneName = 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING' | 'VALE_MET' | 'WARDEN_MET';
 export interface Stage {
   g: Game;
   /** A new game on open ground where nobody comes and no time passes, with the bag full of food and every place on the map known. */
@@ -78,7 +82,7 @@ export interface Stage {
   /** Shows what a new player can do next. */
   ask(prompt: PromptId): void;
   /** One of the scenes that are the same for everybody, stopped so many seconds into one of its shots. */
-  scene(of: 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING', shot: number, t: number): void;
+  scene(of: SceneName, shot: number, t: number): void;
   /** The same for the end of whoever is there, who dies for it. That scene is made of the game as it is now. */
   end(shot: number, t: number): void;
   /** The same for any scenes, one after the other. The other two come here. `shot` counts through all of them. */
@@ -106,12 +110,14 @@ export interface Stage {
   hush(): void;
   /** Says it again, for somebody who is at a place that takes the mask. */
   masked(): void;
+  /** The lights of the last room are out, he is about, and the player stands at a relay. */
+  dark(): void;
   /** So many seconds into a breath of the root in the Choir. */
   breath(seconds: number): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
   draw(on: boolean): void;
 }
-declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING', Scene> };
+declare const window: Window & Omit<TestWindow, '__game'> & { __game: Game; __stage: Stage; __settings: PhoneSettings; __scenes: Record<SceneName, Scene> };
 
 export interface Screen {
   name: string;
@@ -255,6 +261,13 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'what is looked at in the Sump', open: (s) => (s.cave('E', 'sump'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
   { name: 'something to look at in the Choir', open: (s) => s.cave('C', 'choir'), sees: '.btn.main[data-verb=look]' },
   { name: 'what is looked at in the Choir', open: (s) => (s.cave('C', 'choir'), s.hush(), s.play(2, true), s.play(1)), sees: '.paper' },
+
+  { name: 'Vale, who would talk', open: (s) => s.cave('V', 'choir'), sees: '.btn.main[data-verb=talk]' },
+  { name: 'a relay that could be started', open: (s) => (s.cave('K', 'choir'), s.dark(), s.play(1)), sees: '.btn.main[data-verb=start]' },
+  { name: 'the Warden, open', open: (s) => (s.cave('K', 'choir'), s.foe('recover', { type: 'warden', area: 'choir' })), sees: '.btn.main.now' },
+  { name: 'only bark', open: (s) => (s.cave('K', 'choir'), s.hush(), s.on(...[1, 2, 3].map(() => ({ type: 'keptHit', bark: true, id: 1, x: 0, y: 0, dx: 1, dy: 0, damage: 1, dead: false })))), sees: '.toast' },
+  // One for each phase that he goes on to.
+  ...[1, 2, 3, 4].map((to) => ({ name: `the Warden goes on to phase ${to}`, open: new Function('s', `s.cave('K', 'choir'); s.hush(); s.on({ type: 'wardenTurn', to: ${to}, id: 1, x: 0, y: 0 })`) as Screen['open'], sees: '.toast' })),
   { name: 'the door of the cell', open: (s) => s.cave('D'), sees: '.btn.main[data-verb=force]' },
   { name: 'a pack that was lost', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]))), sees: '.btn.main[data-verb=recover][aria-label="Take your pack"]' },
   { name: 'the bag of somebody else', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name)), sees: '.btn.main[data-verb=recover][aria-label="Take the bag"]' },
@@ -335,6 +348,8 @@ export const MENU_SCREENS: Screen[] = [
 export const PAGE_SCREENS: Screen[] = [
   { name: 'title', open: (s) => s.g.showTitle() },
   { name: 'a note that was found, the longest', open: (s) => s.on({ type: 'looked', clue: c.LONG_NOTE, first: true, x: 0, y: 0 }), sees: '.paper' },
+  // Each of her pages, because the longest is not the only one that can be cut off.
+  ...TALK_IDS.flatMap((id) => TALKS[id].map((_, i) => ({ name: `Vale talks: ${id} ${i + 1}`, open: new Function('s', `s.on({ type: 'talk', talk: '${id}', x: 0, y: 0 }); for (let i = 0; i < ${i}; i++) s.tap('[data-act=on]')`) as Screen['open'], sees: '.voice' }))),
   { name: 'a note from the journal, on stone', open: (s) => ((s.g.sim.state.known.clues = ['nameRows']), s.bag('journal', '[data-clue=nameRows]')), sees: '.paper.stone' },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
@@ -399,6 +414,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the end of a survivor, days later', open: (s) => s.end(1, 4), sees: '.skip' },
   { name: 'the end of a survivor, after a call', open: (s) => (s.end(1, 3), s.g.pause()), sees: '.scene .on' },
   { name: 'before the first raid', open: (s) => s.scene('GATHERING', 1, 3), sees: '.telling' },
+  ...[['VALE_MET', VALE_MET], ['WARDEN_MET', WARDEN_MET]].map(([of, scene]) => ({ name: `meeting ${(scene as Scene).id}`, open: new Function('s', `s.scene('${of as string}', 1, 3)`) as Screen['open'], sees: '.skip' })),
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
@@ -587,6 +603,14 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         // So that the face can be seen.
         g.sim.state.player.facing = 0;
         s.on({ type: 'masked' });
+      },
+      dark() {
+        const { state, area } = g.sim;
+        state.finale = { stage: 3, met: ['vale', 'warden'], talks: [], relays: [1, 1, 1, 1] };
+        const { x, y } = area.cave!.relays[3]!;
+        Object.assign(state.player, { x: x - 1.2, y, prevX: x - 1.2, prevY: y, facing: 0 });
+        s.foe('stalk', { type: 'warden', area: 'choir', until: 1e9 });
+        Object.assign(state.kept.at(-1)!, { x: x - 6, prevX: x - 6 });
       },
       breath: (seconds) => void (g.sim.state.tick = Math.ceil(g.sim.state.tick / consts.BREATH) * consts.BREATH + Math.round(seconds * 30)),
       draw: (on) => void (renderer.render = on ? render : () => {}),

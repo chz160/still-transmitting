@@ -43,6 +43,7 @@ Crabs and hares cast no shadow, because each shadow is one more draw call.
 Waking up is the game's own picture at the landing with a dozen draw calls more, on an empty beach.
 Being taken alive (#135) takes at most 29 draw calls and 23,000 triangles (`tests/e2e/taken.spec.ts`).
 The scene before the first raid (#137) takes at most 45 draw calls and 114,000 triangles (`tests/e2e/raid-scene.spec.ts`).
+The last room (#33) takes at most 63 draw calls and 86,000 triangles in a whole fight with all of its marks, and 55 draw calls and 76,000 triangles in either entrance (`tests/e2e/warden.spec.ts`).
 
 `tests/e2e/island.spec.ts` runs once around the island at 30 frames a second: no frame builds more than one piece of ground, and none is missing in
 the middle, at the sides or in the corners of the picture. A search for a way looks at 4,000 tiles

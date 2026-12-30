@@ -294,6 +294,73 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     for (const [pitch, gain] of [[1760, 0.14], [2093, 0.12], [2637, 0.09]] as const) v.tone('triangle', pitch, pitch * 0.62, 1.05, gain, 0, 0.03, 0.35);
     v.noise('bandpass', 3400, 2300, 1.2, 1.1, 0.5, 0, 0.03, 0.4);
   },
+  /** A bough that is bent back: two long groans of wood, the second higher, and fibres that part in between. */
+  bough: (v) => {
+    for (const [at, pitch] of [[0, 470], [0.36, 640]] as const) {
+      v.tone('sawtooth', pitch, pitch * 1.3, 0.3, 0.16, at, 0.05, 0.05);
+      v.tone('square', pitch * 2.02, pitch * 2.5, 0.28, 0.06, at, 0.06, 0.05);
+      v.noise('bandpass', pitch * 3, pitch * 3.8, 9, 0.28, 1.1, at, 0.05);
+    }
+    for (const at of [0.28, 0.33, 0.62, 0.66, 0.7]) v.noise('bandpass', 3400, 2300, 3, 0.03, 1.2, at, 0.003);
+  },
+  /** Something very heavy is wound up on a ratchet, tooth by tooth, quicker towards the top. */
+  hoist: (v) => {
+    for (let i = 0, at = 0; i < 10; at += 0.15 - i * 0.011, i++) {
+      v.tone('triangle', 560 + i * 90, 540 + i * 90, 0.085, 0.24, at, 0.004);
+      v.noise('bandpass', 1900 + i * 160, 1500, 2.5, 0.05, 0.45, at, 0.004);
+    }
+    v.tone('sine', 60, 130, 0.95, 0.06, 0, 0.3);
+  },
+  /** The ground boils: bubbles that come up from below, more and more of them. */
+  well: (v) => {
+    for (let i = 0, at = 0; i < 11; at += 0.12 - i * 0.007, i++) v.tone('sine', 380 + ((i * 7) % 5) * 90, 900 + ((i * 7) % 5) * 170, 0.07, 0.3, at, 0.012);
+    v.noise('lowpass', 420, 900, 1, 0.85, 0.45, 0, 0.5);
+  },
+  /** Two stamps, a scrape, and a breath let out between the teeth. */
+  stamp: (v) => {
+    for (const at of [0, 0.27]) {
+      v.tone('sine', 130, 45, 0.16, 0.3, at);
+      v.noise('bandpass', 1250, 560, 0.9, 0.13, 1.4, at, 0.004);
+    }
+    v.noise('bandpass', 5200, 3300, 1.2, 0.4, 0.55, 0.52, 0.12);
+  },
+  footfall: (v) => {
+    v.tone('sine', 90, 38, 0.24, 0.2, 0, 0.008);
+    v.noise('bandpass', 820, 560, 2.2, 0.12, 1.5, 0, 0.006);
+    // Grit under the sole, as he puts his weight on it.
+    v.noise('bandpass', 1700, 1300, 2.5, 0.2, 0.6, 0.15, 0.1);
+  },
+  /** Roots that give way one after the other, down to the thickest. */
+  tear: (v) => {
+    for (let i = 0; i < 8; i++) v.noise('bandpass', 3000 - i * 270, 1500 - i * 110, 1.6, 0.09 + i * 0.012, 0.6 + i * 0.05, i * 0.13, 0.004);
+    v.tone('sawtooth', 240, 70, 1, 0.12, 0.1, 0.1);
+    v.tone('triangle', 900, 210, 0.8, 0.18, 0.55, 0.02);
+  },
+  /** Glass, a rack of steel, and a charge that runs out into the floor. */
+  crash: (v) => {
+    v.noise('highpass', 4200, 2600, 0.7, 0.3, 0.6);
+    for (const [pitch, at] of [[2960, 0.02], [3710, 0.06], [2350, 0.11], [4180, 0.17]] as const) v.tone('triangle', pitch, pitch * 0.98, 0.32, 0.14, at, 0.002);
+    v.tone('triangle', 310, 170, 0.25, 0.4);
+    for (let i = 0; i < 12; i++) v.tone('square', 1500, 700, 0.028, 0.14, 0.28 + i * 0.055, 0.003);
+  },
+  /** A switch, and three valves that light up one after the other, each a step higher. */
+  valves: (v) => {
+    for (const [i, pitch] of [784, 1175, 1760].entries()) {
+      v.noise('bandpass', 2900, 2300, 4, 0.03, 0.8, i * 0.17);
+      v.tone('triangle', pitch * 0.8, pitch, 0.16 + i * 0.12, 0.16, 0.02 + i * 0.17, 0.02, 0.05 + i * 0.1);
+    }
+  },
+  /** The same the other way: it sinks, and something in it ticks as it cools. */
+  dies: (v) => {
+    for (const [pitch, gain] of [[1320, 0.12], [880, 0.12], [440, 0.08]] as const) v.tone('triangle', pitch, pitch * 0.22, 0.75, gain, 0, 0.01);
+    for (const at of [0.55, 0.72, 0.95]) v.noise('bandpass', 4300, 3900, 7, 0.02, 1.1, at, 0.002);
+  },
+  /** Dull and short: bark, and nothing under it that minds. */
+  glance: (v) => {
+    v.tone('triangle', 520, 470, 0.05, 0.4, 0, 0.003);
+    v.noise('bandpass', 950, 800, 2.5, 0.05, 0.9, 0, 0.003);
+    v.noise('bandpass', 3000, 4600, 1.5, 0.11, 0.3, 0.03, 0.02);
+  },
   /** A strap, a buckle, and one breath through a filter. */
   mask: (v) => {
     v.noise('bandpass', 2300, 3100, 1.4, 0.08, 0.3, 0, 0.02);

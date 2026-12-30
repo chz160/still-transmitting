@@ -52,6 +52,8 @@ function kindOf(e: SimEvent): keyof typeof NOISE | null {
       return e.verb === 'build' || e.verb === 'repair' ? 'build' : 'rummage';
     case 'pieceHit':
       return 'wreck';
+    case 'relay':
+      return e.on ? 'relay' : null;
     case 'pieceGone':
       return e.broken ? 'collapse' : 'build';
     default:

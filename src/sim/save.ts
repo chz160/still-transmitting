@@ -9,6 +9,7 @@ import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { LOOKS } from '../data/survivors.ts';
 import { PLAYER } from '../data/tuning.ts';
+import { TALKS } from '../data/vale.ts';
 import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
 import { Sim } from './sim.ts';
@@ -20,7 +21,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -138,6 +139,10 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
       const had = s.player.lost?.pack === k.id ? null : s.fallen.findLast((f: OldState) => f.bags.some((b: OldState) => b.pack === k.id))?.bags.find((b: OldState) => b.pack === k.id).carried;
       if ((k.weapon && !k.pack.some((o: OldState) => o.item === k.weapon)) || had?.some((o: OldState) => n(k.pack, o) < n(had, o))) k.opened = true;
     }
+  },
+  // #33. Whoever has been to the end of the Choir before found nobody there.
+  15: (s) => {
+    s.finale = { stage: 0, met: [], talks: [], relays: [] };
   },
 };
 
@@ -260,6 +265,7 @@ function isKnown(s: GameState): boolean {
     Object.entries(s.caves).every(([id, o]) => isArea(id) && o.laid.every((item) => Object.hasOwn(ITEMS, item))) &&
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
     [p, ...s.fallen].every(({ look }) => (Object.keys(LOOKS) as (keyof typeof LOOKS)[]).every((part) => (LOOKS[part] as readonly string[]).includes(look[part]))) &&
+    s.finale.talks.every((id) => Object.hasOwn(TALKS, id)) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
   );
 }

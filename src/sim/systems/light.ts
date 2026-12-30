@@ -60,6 +60,21 @@ export function stepLight(sim: Sim): void {
   sim.emit({ type: 'burnedOut', item: 'torch', next: p.weapon });
 }
 
+/** Whether a relay of the beacon runs. In the dark phase of the last fight they fail, and can be started again for a while. */
+export const relayRuns = (sim: Sim, index: number): boolean => {
+  const { finale: { relays }, tick } = sim.state;
+  return !relays.length || tick < relays[index]!;
+};
+
+/** The lights that stand in the cave that the player is in and are on. In that phase the root in the last room goes dark as well. */
+export function caveLamps(sim: Sim): readonly Lamp[] {
+  const { cave } = sim.area;
+  if (!cave) return NONE;
+  // This is asked for every tile that the player looks at, so there is a list for each of the usual cases.
+  if (!sim.state.finale.relays.length) return cave.relays.length ? cave.allOn : cave.lamps;
+  return [...cave.farOff, ...cave.relays.filter((_, i) => relayRuns(sim, i))];
+}
+
 /**
  * Every light that can reach what is around the player, the player's own first, then the nearest. The renderer draws exactly this list.
  * Fills `out`, so that it can be asked for every frame.
@@ -67,7 +82,7 @@ export function stepLight(sim: Sim): void {
 export function lightsAround(sim: Sim, out: Lamp[] = []): Lamp[] {
   const p = sim.state.player;
   out.length = 0;
-  for (const list of [sim.lamps, sim.area.cave?.lamps ?? NONE]) for (const l of list) if (l.area === p.area && away(l, p) < LIGHT_RANGE + LIGHTS[l.kind].radius) out.push(l);
+  for (const list of [sim.lamps, caveLamps(sim)]) for (const l of list) if (l.area === p.area && away(l, p) < LIGHT_RANGE + LIGHTS[l.kind].radius) out.push(l);
   out.sort((a, b) => away(a, p) - away(b, p));
   const own = ownLight(p);
   if (own !== 'bare') out.unshift({ kind: own, area: p.area, x: p.x, y: p.y, carried: true });
@@ -82,7 +97,7 @@ function reached(sim: Sim, at: { x: number; y: number }): boolean {
   const own = ownLight(p);
   if (own !== 'bare' && Math.hypot(at.x - p.x, at.y - p.y) < LIGHTS[own].radius) return true;
   const near = (l: Lamp) => l.area === p.area && away(l, at) < LIGHTS[l.kind].radius;
-  return sim.lamps.some(near) || (sim.area.cave?.lamps ?? NONE).some(near);
+  return sim.lamps.some(near) || caveLamps(sim).some(near);
 }
 
 /** Whether a point in the player's area has light on it: daylight, or a fire, torch or lantern in reach. */
@@ -131,4 +146,6 @@ export function inTheOpen(sim: Sim, at: Point): boolean {
  * Whether the player sees somebody (a Kept, an animal) who stands there. This is the one answer for everything that could give them away: what
  * is drawn, the context button, health bars, and the marks at the edge of the screen.
  */
-export const sees = (sim: Sim, at: Point): boolean => inSight(sim, at.x, at.y) && inTheOpen(sim, at);
+export const sees = (sim: Sim, at: Point): boolean => (glows(at) || inSight(sim, at.x, at.y)) && inTheOpen(sim, at);
+/** Somebody whom the dark does not hide. */
+const glows = (at: Point): boolean => 'type' in at && at.type === 'warden';
