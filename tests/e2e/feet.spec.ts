@@ -164,6 +164,26 @@ test('steps come back from the rock too, but far less than anything else', async
   expect(step).toBeLessThan(stroke - 6);
 });
 
+// While nobody walks there is nothing in the way of the steps, and Chromium lets a gain without a sound stand still: a change that fades only begins with the next step.
+test('the first step after the effects were turned up or down is as loud as the ones after it', async () => {
+  const [before, turn, first, second] = [START, START + 2, START + 3, START + 4];
+  const out: string[] = [];
+  for (const under of [false, true]) {
+    for (const [from, to] of [[8, 2], [8, 1], [2, 8]] as const) {
+      const set = (effects: number) => ({ effects, music: 0, ambience: 0 });
+      const walk: Take = { seconds: second + 1, under, effects: [before, first, second].map((at) => ({ at, name: 'step', options: { as: ['step/cave'], own: true } })) };
+      const turned = await take({ ...walk, volumes: set(from), turned: { at: turn, volumes: set(to) } });
+      const always = await take({ ...walk, volumes: set(to) });
+      const loud = (d: Float32Array, at: number) => peak(cut(d, at, at + 0.15));
+      const by = [first, second].map((at) => db((loud(turned, at) / loud(always, at)) ** 2));
+      out.push(`${under ? 'cave' : 'island'}, ${from} to ${to}: ${by.map((v) => v.toFixed(2)).join(', ')}`);
+      expect(db((loud(turned, before) / loud(always, before)) ** 2) * Math.sign(from - to), 'it was set to something else before').toBeGreaterThan(12);
+      for (const v of by) expect.soft(Math.abs(v), out.at(-1)).toBeLessThan(0.5);
+    }
+  }
+  console.log(`the first and the second step after a change of volume, in dB against steps that always had it\n${out.join('\n')}`);
+});
+
 /** What the player has to notice in each cave: somebody of the Kept who hears, sees or strikes, and the ground itself. */
 const NOTICE: Record<CaveId, readonly SoundName[]> = {
   tidewell: ['tread', 'murmur', 'prick', 'gasp', 'call', 'windup'], rootcellar: ['splinter', 'tread', 'prick', 'gasp', 'call'], sump: ['tread', 'prick', 'gasp', 'call', 'windup'], choir: ['swell', 'blow', 'tread', 'prick', 'call', 'windup'],

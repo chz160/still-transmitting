@@ -139,6 +139,7 @@ it('lets the steps of the player go by the volume of the effects, and only under
   };
   const step = () => last(() => mix.play('step', { as: ['step/cave'], own: true }));
   const other = () => last(() => mix.play('mine', { as: ['with/stone'], own: true }));
+  expect(step().volume.gain.value).toBe(loudness(VOLUME.first.effects));
   mix.setVolumes({ ...all, effects: 5 });
   expect(step().volume).not.toBe(other().volume);
   expect(step().volume.gain.value).toBe(loudness(5));

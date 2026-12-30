@@ -107,7 +107,8 @@ export class Mixer {
   setVolumes(v: Volumes): void {
     this.volumes = { ...v };
     for (const b of BUSES) this.bus[b].gain.setTargetAtTime(loudness(v[b]), this.ctx.currentTime, 0.03);
-    this.feet.gain.setTargetAtTime(loudness(v.effects), this.ctx.currentTime, 0.03);
+    // At once: nobody walks on the page with the volumes, and Chromium lets a gain stand still while nothing goes through it, so a fade would only begin with the next step.
+    this.feet.gain.value = loudness(v.effects);
   }
 
   /** How much is left of music and surroundings: 1 in play, less in the bag, nothing on other pages. */
