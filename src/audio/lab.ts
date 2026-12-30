@@ -14,6 +14,8 @@ export interface Take {
   beds?: Partial<Record<Bed, { gain: number; pan: number }>>;
   effects?: { at: number; name: SoundName; options?: PlayOptions }[];
   volumes?: Volumes;
+  /** Somebody sets the volumes in between. */
+  turned?: { at: number; volumes: Volumes };
   under?: boolean;
   quiet?: number;
   /** Leave out what the effects would play, but let everything step back for them. */
@@ -46,7 +48,7 @@ export class Lab {
   }
 
   /** What comes out of the speakers. */
-  async take({ seconds, music, beds = {}, effects = [], volumes, under, quiet = 1, only }: Take, rate = 32000): Promise<{ rate: number; left: string; right: string }> {
+  async take({ seconds, music, beds = {}, effects = [], volumes, turned, under, quiet = 1, only }: Take, rate = 32000): Promise<{ rate: number; left: string; right: string }> {
     await (this.ready ??= this.bank.all());
     const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
     const random = dice(music?.seed ?? 7);
@@ -60,6 +62,10 @@ export class Lab {
     if (only) mixer.mute();
     const step = () => {
       const now = ctx.currentTime;
+      if (turned && turned.at <= now + 0.001) {
+        mixer.setVolumes(turned.volumes);
+        turned = undefined;
+      }
       while (due.length && due[0]!.at <= now + 0.001) {
         const { name, options } = due.shift()!;
         mixer.play(name, options);

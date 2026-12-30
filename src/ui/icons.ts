@@ -58,6 +58,7 @@ const PATHS = {
   workbench: '<path d="M2.500 9h19v3.500h-19zM5 12.500V20M19 12.500V20M5 16.500h14"/><path d="M8 9V5h5v4"/>',
   fire: '<path d="M12 2.500c4.500 3.500 6 6 5 9.500-.7 2.300-2.600 3.500-5 3.500S7.700 14.300 7 12c-.6-2.500 1-4 2.200-5.500C10.500 8 12 6 12 2.500z"/><path d="m4 21 16-3.500M4 17.500 20 21"/>',
   dryingRack: '<path d="M4 21V4M20 21V4M2.500 6.500h19"/><path d="M9 6.500V15M12.500 6.500v6M16 6.500V15" stroke-width="3"/>',
+  radio: '<path d="M6.500 9h11v12h-11zM9 9V2.500"/><path d="M9.500 12.500h5M10 17h.01M14 17h.01"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

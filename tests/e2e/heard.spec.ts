@@ -1,9 +1,9 @@
 import { expect as strict, test, type Page } from '@playwright/test';
-import { DUCK, ECHO, GROUND_STEPS, QUIET, VOICES, type Bed } from '../../src/data/sounds.ts';
+import { DUCK, ECHO, FEET_UNDER, GROUND_STEPS, QUIET, VOICES, type Bed } from '../../src/data/sounds.ts';
 import { HEARING } from '../../src/data/cues.ts';
 import { TIME } from '../../src/data/light.ts';
-import { MOODS, type Mood } from '../../src/data/music.ts';
-import { TICK_RATE } from '../../src/data/tuning.ts';
+import { MOODS, RADIO, type Mood } from '../../src/data/music.ts';
+import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
@@ -130,16 +130,17 @@ test('music and surroundings are quieter in the bag and silent on the pause page
   await page.evaluate(() => void (window.__game.scape.pretend.stage = 'raid'));
   const level = async () => (await told(page)).slice(-2);
   const audio = () => page.evaluate(() => window.__game.sound.ctx!.state);
-  const traces = page.locator('.wire svg');
+  const traces = page.locator('.wire .trace');
   await playOn(page, 150);
-  expect(names(await heard(page), 'figure')).toEqual(['figure/carrier']);
+  expect(names(await heard(page), 'figure')).toEqual(['figure/crowd']);
   await expect(traces).toHaveCount(1);
 
   await page.evaluate(() => window.__game.openBag());
   await playOn(page, 5);
   expect(await level()).toEqual([QUIET.bag, QUIET.bag]);
   await heard(page);
-  await playOn(page, 30 * 10);
+  // Longer than until the next figure, which waits while the bag is open.
+  await playOn(page, (RADIO.soon + 5) * 30);
   const inBag = await heard(page);
   expect(names(inBag, 'play').length).toBeGreaterThan(0);
   expect(names(inBag, 'figure')).toEqual([]);
@@ -147,7 +148,10 @@ test('music and surroundings are quieter in the bag and silent on the pause page
   await page.evaluate(() => window.__game.resume());
   await playOn(page, 100);
   expect(await level()).toEqual([1, 1]);
-  expect(names(await heard(page), 'figure')).toEqual(['figure/carrier']);
+  // It goes on where it was, and does not begin anew because of a look into the bag.
+  expect(names(await heard(page), 'figure')).toEqual([]);
+  await playOn(page, (RADIO.soon - 5) * 30);
+  expect((await heard(page)).filter((h) => h.name.startsWith('figure')).map((h) => h.name)).toEqual(['figure/crowd']);
 
   await page.evaluate(() => window.__game.pause());
   await playOn(page, 5);
@@ -193,6 +197,34 @@ test('feet sound of the ground that they are on', async ({ page }) => {
   // Music and surroundings do not step back for them.
   expect(await told(page)).toEqual([]);
   expect(on).toEqual(Object.fromEntries(Object.keys(on).map((g) => [g, [GROUND_STEPS[g as keyof typeof G]]])));
+});
+
+test('a run, a walk and soft steps differ as much in a cave as outside, and each is quieter there by what its ground is given', async ({ page }) => {
+  const sim = newGame({ seed: 1, peaceful: true });
+  await openAndListen(page, plain(sim));
+  const { quiet, walk, run } = PLAYER.noise;
+  const steps = async (ground: number) => {
+    // Only three of the same are played at once.
+    await expect.poll(() => page.evaluate(() => window.__game.sound.mixer!.counts.effects)).toBe(0);
+    await heard(page);
+    await page.evaluate(([ground, loud]) => {
+      const { x, y } = window.__game.sim.state.player;
+      for (const l of loud) window.__game.react([{ type: 'step', x, y, ground, loud: l }]);
+    }, [ground, [run, walk, quiet]] as const);
+    return (await heard(page)).filter((h) => h.name.startsWith('step/'));
+  };
+  for (const ground of ['cave', 'roots', 'chill', 'plank', 'pores'] as const) {
+    await page.evaluate(() => void (window.__game.scape.pretend.under = null));
+    await playOn(page, 30);
+    const outside = await steps(G[ground]);
+    await page.evaluate(() => void (window.__game.scape.pretend.under = true));
+    await playOn(page, 30);
+    const under = await steps(G[ground]);
+    const part = GROUND_STEPS[ground];
+    expect([...outside, ...under].map((h) => h.name), ground).toEqual(Array(6).fill(part));
+    for (const [h, gait] of outside.map((h, i) => [h, [1, 0.65, 0.25][i]!] as const)) expect(h.gain / outside[0]!.gain, ground).toBeCloseTo(gait, 2);
+    under.forEach((h, i) => expect(h.gain / outside[i]!.gain, ground).toBeCloseTo(FEET_UNDER[part]!, 2));
+  }
 });
 
 test('a stroke sounds of the tool and of what it meets', async ({ page }) => {
@@ -345,9 +377,10 @@ for (const hz of [60, 90, 120, 144]) {
     }
     on.sounds.forEach((o, i) => expect(o.gain, o.name).toBeCloseTo(off.sounds[i]!.gain, 1));
     // What is drawn is what is played, and there was something of everything.
-    const figures = on.music.filter((o) => o.name === 'carrier');
+    const figures = on.music.filter((o) => o.name === 'crowd');
     expect(on.traces).toEqual(figures);
-    expect(figures.length).toBeGreaterThan(1);
+    // The second one comes later than this goes on.
+    expect(figures.length).toBe(1);
     expect(on.sounds.length).toBeGreaterThan(40);
     for (const name of ['hum', 'surge', 'step', 'dodge', 'tread', 'slam']) expect(on.sounds.some((o) => o.name.startsWith(name)), name).toBe(true);
   });
@@ -391,14 +424,14 @@ test('sea, wind and music play by the hour, and in a cave there are drops, an ec
   await expect.poll(echo).toBeLessThan(0.05);
 });
 
-test('with the effects turned off there is no hum, so the radio says all evening that a raid is on its way', async ({ page }) => {
+test('with the effects turned off there is no hum, so the radio does not wait for it to be over', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('still-transmitting/volumes', '{"effects":0,"music":7,"ambience":7}'));
   await openAndListen(page, plain(evening('raid', { value: 92, fires: 2 })));
   await playOn(page, 200);
   const all = await heard(page);
-  expect(names(all, 'figure')).toEqual(['figure/carrier']);
+  expect(names(all, 'figure')).toEqual(['figure/crowd']);
   expect(names(all)).not.toContain('hum');
-  await expect(page.locator('.wire svg')).toHaveCount(1);
+  await expect(page.locator('.wire .trace')).toHaveCount(1);
   expect(await told(page)).toEqual([]);
 });
 
@@ -425,5 +458,5 @@ test('while a raid is on its way the hum is alone: music and surroundings step b
   }
   expect(names(after)).toContain('surge');
   await playOn(page, 150);
-  expect(names(await heard(page), 'figure')).toEqual(['figure/carrier']);
+  expect(names(await heard(page), 'figure')).toEqual(['figure/crowd']);
 });
