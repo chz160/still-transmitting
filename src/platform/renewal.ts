@@ -30,7 +30,11 @@ export function decide({ own, next, pressed, atStart, chosen, kept, tried }: Fac
 /** The script that a start page loads, or null if this is not a start page of the game, but perhaps that of a hotel's Wi-Fi. */
 export function scriptOf(html: string): string | null {
   const tag = /<script\b[^>]*\bsrc="[^"]*"[^>]*>/g;
-  for (const [t] of html.matchAll(tag)) if (/\btype="module"/.test(t)) return /\bsrc="(\/assets\/[^"]+\.js)"/.exec(t)?.[1] ?? null;
+  // Somebody else may have put one of theirs before it.
+  for (const [t] of html.matchAll(tag)) {
+    const own = /\btype="module"/.test(t) && /\bsrc="(\/assets\/[^"]+\.js)"/.exec(t)?.[1];
+    if (own) return own;
+  }
   return null;
 }
 

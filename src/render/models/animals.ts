@@ -1,5 +1,5 @@
 import { Bone, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Material } from 'three';
-import type { AnimalKind } from '../../data/animals.ts';
+import { ANIMAL_KINDS, type AnimalKind } from '../../data/animals.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshVox, shade, toGeometry, Vox, type MeshData } from '../voxel.ts';
 
@@ -146,6 +146,8 @@ function crab(m: MeshData): void {
 const BUILD: Record<AnimalKind, (m: MeshData, variant: number) => void> = { crab, hare, boar, deer: (m, variant) => deer(m, variant === 0) };
 /** One deer in three is a stag. Goes by its id, so that it looks the same after a reload. */
 const variantOf = (kind: AnimalKind, id: number) => (kind === 'deer' ? id % 3 : 0);
+/** All that there are to make: every kind, and an id for each way that it can look. */
+export const ANIMAL_LOOKS: readonly (readonly [AnimalKind, number])[] = [...ANIMAL_KINDS.map((kind) => [kind, 0] as const), ['deer', 1]];
 
 const cache = new Map<string, BufferGeometry>();
 export function animalGeometry(kind: AnimalKind, id = 0): BufferGeometry {

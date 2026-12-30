@@ -27,6 +27,11 @@ export class TracesView {
 
   constructor(private material: Material) {}
 
+  /** Makes each model that this game asks for, one at a time. */
+  models(sim: Sim): (() => void)[] {
+    return [...new Set(sim.state.traces.filter((t) => t.area === sim.area.id).map((t) => t.kind))].map((kind) => () => void this.batch(kind));
+  }
+
   update(sim: Sim, view: View): void {
     const { traces } = sim.state;
     const newest = traces.at(-1);

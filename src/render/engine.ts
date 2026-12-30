@@ -1,12 +1,13 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
-  Vector3, WebGLRenderer, type RenderTarget, type Texture,
+  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
+  Vector3, WebGLRenderer, type Object3D, type RenderTarget, type Texture,
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
 import { BREATH } from '../data/hazards.ts';
 import { CAVE_DIM, GUTTER, LIGHTS } from '../data/light.ts';
 import { PLACES } from '../data/places.ts';
+import { ITEMS } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import { RAIN } from '../data/weather.ts';
 import { FIRST_LOOK, type Look } from '../data/survivors.ts';
@@ -16,28 +17,33 @@ import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, 
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { darkness, dayTime } from '../sim/systems/time.ts';
+import { skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
-import type { SimEvent } from '../sim/types.ts';
+import type { Animal, AreaId, Player, SimEvent } from '../sim/types.ts';
 import { heightAt, regionAt } from '../sim/world/area.ts';
 import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
-import { ActorView, groundY, KeptView, PlayerView } from './actors.ts';
+import { ActorView, groundY, keptGeometry, KeptView, PlayerView } from './actors.ts';
 import { DecoysView } from './decoys.ts';
 import { outfitFor } from './models/people.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { Particles } from './effects.ts';
 import { blankEnvironment, environmentAt, SteadySun, underGround } from './environment.ts';
-import { CavernsView, swollen } from './caverns.ts';
-import { FittingsView } from './fittings.ts';
+import { cavernModels, CavernsView, swollen } from './caverns.ts';
+import { fittingModels, FittingsView } from './fittings.ts';
 import { flashes } from './flashes.ts';
 import { GhostView, type GhostLook } from './ghost.ts';
 import { GlintView } from './glint.ts';
 import { LandmarksView } from './landmarks.ts';
 import { blockMaterial, LampMaps, RoomMap, uniforms } from './lighting.ts';
 import { TargetMarker, type Outlined } from './marker.ts';
+import { animalGeometry } from './models/animals.ts';
+import { outfitOf } from './models/people.ts';
+import { ModelQueue } from './models/queue.ts';
 import { splinters } from './models/structures.ts';
-import { dropGeometry } from './models/tools.ts';
+import { dropGeometry, toolGeometry } from './models/tools.ts';
+import { block, Programs, type Looks } from './prepare.ts';
 import { PropsView, type View } from './props.ts';
 import { AutoQuality, LEVELS } from './quality.ts';
 import { TracesView } from './traces.ts';
@@ -53,6 +59,8 @@ const JOLT = 8;
 const JOLT_FULL = 3;
 /** Animals farther from the player than this have no figure. They are well outside the picture there, in every direction. */
 const STAGE = 22;
+
+const onStage = (an: Animal, p: Player) => an.area === p.area && Math.hypot(an.x - p.x, an.y - p.y) <= STAGE;
 
 export interface EngineSettings {
   /** 'auto' or a fixed index into LEVELS. */
@@ -103,7 +111,7 @@ export class Engine {
   readonly scene = new Scene();
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   readonly quality = new AutoQuality();
-  readonly settings: EngineSettings = { quality: 'auto', shake: 1 };
+  readonly settings: EngineSettings;
   readonly stats: FrameStats = { fps: 0, asked: 0, capped: true, work: 0, frame: 0, worst: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, textureBytes: 0, quality: '' };
   readonly env = blankEnvironment();
   /** The browser has taken the graphics context away or never gave one. Nothing is drawn until it comes back or `renew` gets a new one. */
@@ -111,7 +119,17 @@ export class Engine {
   /** The screen does not show the present scene, size or quality yet. While the game is paused, it draws only when this is set. */
   stale = true;
   onLost: () => void = () => {};
+  /** There is a picture again. */
   onBack: () => void = () => {};
+  /** The browser has let the game draw at some time, so whatever is lost may come back by itself. */
+  had = false;
+  /** There is a picture. After a loss there is none until the next one is drawn. */
+  drawn = false;
+  private returning = false;
+  /** The next picture shows more than a quiet coast, so it waits for all programs and not only for those of the title. */
+  private busy = false;
+  /** The world is ready for the first picture, but its programs are not. */
+  private laid = false;
   /** A felled tree has just hit the ground in the picture, so its thud can come at the same moment. */
   onTreeDown: (x: number, y: number) => void = () => {};
   private samples = 0;
@@ -166,13 +184,17 @@ export class Engine {
   /** The player's own light as drawn. It follows the real one within a moment, so that lighting a torch opens up the dark instead of blinking. */
   private own = { radius: 0, color: new Color() };
   private seen = new Set<number>();
+  readonly programs: Programs;
+  readonly models = new ModelQueue();
   private land = (x: number, y: number, z: number, dx: number, dz: number) => {
     for (let i = 1; i < 4; i++) this.particles.burst(x + dx * i, y + 0.2, z + dz * i, { n: 9, speed: 1.6, up: 1.4, gravity: 5, life: 0.8, colors: [0x376746, 0x5d8740, 0xa79c7e] });
     this.nudge(dx * 0.4, dz * 0.4, 0.3);
     this.onTreeDown(x + dx * 2, z + dz * 2);
   };
 
-  constructor(private canvas: HTMLCanvasElement) {
+  /** `quality` as it will be in the first picture, because its programs depend on that. */
+  constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
+    this.settings = { quality, shake: 1 };
     this.scene.add(
       this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.traces.group, this.actors, this.decoys.group, this.particles.mesh, this.sun, this.sun.target, this.hemi, this.marker.group, this.ghost.group, this.glints.group, this.weather.mesh,
     );
@@ -184,6 +206,7 @@ export class Engine {
     cam.right = cam.top = 15;
     cam.near = 1;
     cam.far = 70;
+    this.programs = new Programs(this.scene, this.camera, this.sun, this.looks());
     try {
       this.renderer = this.open(canvas);
       this.readSamples();
@@ -192,7 +215,79 @@ export class Engine {
       console.error(e);
       this.lost = true;
     }
-    if (!this.lost) this.fit();
+    if (this.lost) return;
+    this.had = true;
+    this.fit();
+    this.programs.restart(this.level.shadow > 0);
+  }
+
+  /**
+   * One of each thing that can be drawn, for building its graphics program ahead of time. What is in the scene from the start is in here by itself, hidden
+   * or not. Whatever is only added to the scene later needs an example here.
+   */
+  private looks(): Looks {
+    const all: Mesh[] = [];
+    const seen = new Set<Object3D>();
+    this.scene.traverse((o) => o instanceof Mesh && all.push(o));
+    // Nothing flies about yet.
+    this.scene.traverseVisible((o) => !(o instanceof InstancedMesh && !o.count) && seen.add(o));
+    const b = block();
+    const first = [
+      ...all.filter((o) => seen.has(o)),
+      ...this.terrain.looks,
+      // Trees and all that is built.
+      new InstancedMesh(b, this.mat, 1),
+      // Landmarks, loose things and falling trees, and what is in the player's hand.
+      new Mesh(b, this.mat), new Mesh(b, this.plain),
+    ];
+    // What lies on the ground, the Kept and the animals. One that lights up has a material of its own but the same program.
+    const later = [...all.filter((o) => !seen.has(o)), new InstancedMesh(b, this.plain, 1), new SkinnedMesh(b, this.figures), new Mesh(arrowShape, arrowMaterial), this.caverns.look, this.glints.look];
+    return { first, later };
+  }
+
+  /** Whether nothing more has to be built to draw anything in the game. */
+  get ready(): boolean {
+    return !this.lost && this.programs.ready;
+  }
+
+  /** The browser is building programs by itself, so this is the time for other work. */
+  get waiting(): boolean {
+    return this.lost || this.programs.waiting;
+  }
+
+  /** Whether all that the next picture shows is made, so that it takes no longer than any other. */
+  get stocked(): boolean {
+    return !this.models.short;
+  }
+
+  /** Whether the models are made as well. */
+  get prepared(): boolean {
+    return this.ready && this.models.done;
+  }
+
+  /** Gets on with what will be needed later, for about so many ms, but by one step at least. With `hurry` somebody waits for all of it. */
+  prepare(ms: number, hurry = false): void {
+    if (this.lost) return;
+    if (hurry) this.programs.hurry();
+    const end = performance.now() + ms;
+    const { waiting } = this.programs;
+    // Models are made while the browser is busy with the programs, and those of the next picture before it is asked for any of these.
+    do {
+      if (this.models.short && (this.programs.waiting || this.programs.drawable)) {
+        this.models.step();
+        // Whatever the browser is given now, the first picture would have to wait for.
+        if (!this.models.short && this.programs.drawable && !this.drawn) return;
+      } else if (!this.programs.step(this.renderer) && !this.models.step()) return;
+      // The browser has them all now. To ask for the first one at once would be to wait for it.
+      if (waiting !== this.programs.waiting) return;
+    } while (performance.now() < end);
+  }
+
+  /** Builds all programs that are still missing and what the next picture shows, however long it takes. */
+  finish(): void {
+    if (this.lost) return;
+    this.programs.finish(this.renderer);
+    while (this.models.short) this.models.step();
   }
 
   /** Throws if the browser refuses a context. */
@@ -215,11 +310,15 @@ export class Engine {
   }
 
   private found(): void {
-    this.lost = false;
+    this.lost = this.drawn = false;
     this.canvas.style.visibility = '';
     this.readSamples();
     this.applyQuality();
-    this.onBack();
+    this.programs.restart(this.level.shadow > 0);
+    // Anything may be in this picture, not only what is behind the title.
+    this.programs.hurry();
+    this.returning = true;
+    this.laid = false;
   }
 
   /**
@@ -266,6 +365,8 @@ export class Engine {
   }
 
   setSim(sim: Sim): void {
+    // The first one is what stands behind the title, which should have its picture early.
+    const known = this.sim !== null;
     this.sim = sim;
     for (const list of [this.kept, this.animals]) {
       for (const v of list.values()) v.dispose();
@@ -289,6 +390,40 @@ export class Engine {
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
     this.become(p.look);
+    this.models.first(this.wanted(sim));
+    // To build one in the middle of that picture would hold up the page.
+    this.busy = known && !this.programs.ready && this.crowded(sim);
+    if (this.busy) this.programs.hurry();
+  }
+
+  /** Whether there is something about that has a program of its own (`looks`, those for later). */
+  private crowded(sim: Sim): boolean {
+    const { area, state: { player: p, kept, animals, drops, arrows, traces, decoys } } = sim;
+    const here = (o: { area: AreaId }) => o.area === area.id;
+    return Boolean(area.cave) || skyOver(sim) === 'rain' || animals.some((an) => onStage(an, p)) || [kept, arrows, traces, decoys, drops.filter((d) => ITEMS[d.item].required)].some((list) => list.some(here));
+  }
+
+  /**
+   * All that the next picture of a game has to make, one after the other. Each part of the scene says what it will ask for. What is left out here is made
+   * by whoever needs it, in the middle of that picture.
+   */
+  private wanted(sim: Sim): (() => void)[] {
+    const { area, state: { player: p, kept, animals, drops } } = sim;
+    const { view } = this.level;
+    return [
+      ...this.terrain.pieces(area, p.x, p.y, view),
+      ...this.props.models(sim, area, p.x, p.y, view),
+      ...this.landmarks.models(area, p.x, p.y, view),
+      ...this.structures.models(sim),
+      ...cavernModels(area),
+      ...fittingModels(area),
+      ...this.traces.models(sim),
+      ...kept.filter((k) => k.area === p.area).map((k) => () => void keptGeometry(outfitOf(k.type, k.id))),
+      ...animals.filter((an) => onStage(an, p)).map((an) => () => void animalGeometry(an.kind, an.id)),
+      ...drops.filter((d) => d.area === area.id).map((d) => () => void dropGeometry(d.item)),
+      () => p.weapon && void toolGeometry(p.weapon),
+      () => this.player.wear(p, sim.masked),
+    ];
   }
 
   /** Another survivor has another body. */
@@ -329,6 +464,7 @@ export class Engine {
       this.sun.shadow.map = null;
     }
     if (q.shadow) this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+    this.programs.settle(this.renderer);
     this.props.density = q.decor;
     this.particles.amount = this.weather.amount = q.particles;
     this.dirty = true;
@@ -563,6 +699,9 @@ export class Engine {
     const sim = this.sim;
     if (!sim || this.lost) return;
     if (this.unfit) this.fit();
+    // The world is laid out once, while the browser builds the programs for its first picture.
+    const able = this.busy ? this.programs.ready : this.programs.drawable;
+    if (!able && (this.laid || !this.programs.waiting)) return;
     this.time += dt;
     const p = sim.state.player;
     const a = sim.area;
@@ -594,6 +733,9 @@ export class Engine {
     this.camera.updateMatrixWorld();
     this.glints.update(sim, this.time, this.camera.quaternion);
 
+    this.models.enter(a);
+    // From here on whatever is still missing is made by those who need it.
+    this.models.first([]);
     const changed = this.terrain.update(a, p.x, p.y, q.view);
     if (changed || this.dirty || sim.state.tick > this.refillAt) {
       this.props.refill(sim, a, p.x, p.y, q.view);
@@ -634,7 +776,15 @@ export class Engine {
     this.light(at, dt);
 
     this.renderer.info.reset();
+    this.laid = !able;
+    if (this.laid) return;
     this.renderer.render(this.scene, this.camera);
+    this.drawn = true;
+    if (this.returning) {
+      this.returning = false;
+      this.onBack();
+    }
+    if (__PREVIEW__) this.programs.watch(this.renderer);
     // Ground arrives one piece a frame, so a paused game goes on drawing until it is all there.
     this.stale = this.terrain.waiting || this.rooms.opening;
     const info = this.renderer.info;
@@ -761,7 +911,7 @@ export class Engine {
     const p = sim.state.player;
     seen.clear();
     for (const an of sim.state.animals) {
-      if (an.area !== p.area || Math.hypot(an.x - p.x, an.y - p.y) > STAGE) continue;
+      if (!onStage(an, p)) continue;
       seen.add(an.id);
       let v = this.animals.get(an.id);
       if (!v) {
@@ -872,4 +1022,4 @@ const CHIPS = [0xd6b27c, 0xb98f5a, 0x5b4433];
 const GROWTH = [0x5fa58c, 0x4f8f7a, 0x9ff0cf, 0xb39468];
 const EMBERS = [0xffc45a, 0xff7a2a];
 const arrowShape = new BoxGeometry(0.05, 0.05, 0.7);
-const arrowMaterial = new MeshBasicMaterial({ color: 0xd9c9a0 });
+const arrowMaterial = new MeshBasicMaterial({ name: 'arrow', color: 0xd9c9a0 });

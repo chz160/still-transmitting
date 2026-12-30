@@ -392,4 +392,4 @@ export function patch<T extends Material>(mat: T, cut: Cut = 'scene'): T {
 }
 
 /** The standard material for blocks, props and characters. */
-export const blockMaterial = (cut: Cut = 'scene') => patch(new MeshLambertMaterial({ vertexColors: true }), cut);
+export const blockMaterial = (cut: Cut = 'scene') => patch(new MeshLambertMaterial({ name: `block ${cut}`, vertexColors: true }), cut);

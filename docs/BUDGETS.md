@@ -104,6 +104,28 @@ the player gets for it, with a reason in `DECISIONS.md`.
 Frame rate is not in this table on purpose. Headless browsers render in software, so their frame rate says nothing about a phone.
 Real frame rates come from the playtest phone with the on-screen readout in preview builds.
 
+## Start
+
+Measured for #87 on 29 December, with the four caves in both versions, in Chromium on the test machine. **All of this is emulated**: processor slowed down four times, nothing really drawn, a new player on the island, 12 runs of each kind, the two
+versions in turns. Browser tests and builds of other work ran on the same four cores the whole time (load 17 to 31), so the times are long. They compare two versions and say nothing about a phone.
+They were taken at commit e8c0a69 of the caves and the state of #87 on top of that, and not again after the last joins with the caves, the gear (#28), the new survivors (#29) and `main`, nor after the cure for scripts of others in the page.
+
+| From opening the page, shortest / middle / longest | Before | After |
+|---|---|---|
+| Title on the screen | 7.0 / 9.6 / 11.3 s | 0.7 / 1.1 / 1.9 s |
+| First picture of the world, nobody taps | 5.9 / 8.9 / 10.5 s | 6.2 / 8.5 / 13.1 s |
+| First picture, for a tap on Play as soon as it is there | 5.4 / 7.5 / 11.9 s | **7.5 / 10.3 / 14.8 s** |
+| World moves, for that same tap | 7.8 / 11.0 / 15.3 s | 7.8 / 10.6 / 15.2 s |
+| From a tap on Play, as soon as it is there, to its answer on the screen | 0.7 / 1.5 / 2.3 s | 0.1 / 0.2 / 0.5 s |
+| Longest piece of work, nobody taps | 3.0 / 4.6 / 5.3 s | 0.5 / 0.8 / 1.4 s |
+
+- **If nobody taps, the first picture comes at about the same time.** It takes a little more work: 0.40 / 0.45 s of processor time instead of 0.38 / 0.42 s (shortest / middle of 10 runs, not slowed down).
+- **For whoever taps Play at once the first picture comes later than before**, by more than two seconds in these runs. All programs are built first, behind "Starting…", and before they came in the middle of play. The world begins to move no later,
+  because it used to stand still after the tap while the picture was drawn for the first time.
+- What does not depend on the machine: there are 39 programs (37 before the decoys), 18 for each setting of shadows and 3 for the shadow map. The first picture waits for 9 of them.
+- The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 255 models of `ModelQueue` take 6.1 MB, those of the Kept 0.5 MB of it. Before, those of the Kept, of damaged pieces,
+  of the open gate and of the caves were made when they were first seen.
+
 ## Automatic quality
 
 `src/render/quality.ts` picks one of four levels from measured frame times. It aims for 60 fps: two late seconds drop a level, eight good
