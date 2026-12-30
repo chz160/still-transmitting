@@ -19,6 +19,8 @@ interface Chosen {
   /** The picture and what lies on it keep still. */
   lessShake: boolean;
   lessFlash: boolean;
+  /** The first steps, and the cards that explain a warning (`data/teaching.ts`). */
+  tips: boolean;
   quality: Quality;
 }
 export interface Settings extends Chosen {
@@ -33,6 +35,7 @@ const VALID: { [K in keyof Chosen]: (v: unknown) => boolean } = {
   vibration: isSwitch,
   lessShake: isSwitch,
   lessFlash: isSwitch,
+  tips: isSwitch,
   quality: (v) => QUALITIES.includes(v as Quality),
 };
 
@@ -71,7 +74,7 @@ export class PhoneSettings {
 
   private count(): Settings {
     const calm = this.still?.matches ?? false;
-    return { left: false, buttons: 'normal', vibration: true, lessShake: calm, lessFlash: calm, quality: 'auto', ...this.chosen, smooth: this.smooth, volumes: this.volumes };
+    return { left: false, buttons: 'normal', vibration: true, lessShake: calm, lessFlash: calm, tips: true, quality: 'auto', ...this.chosen, smooth: this.smooth, volumes: this.volumes };
   }
 
   set({ smooth, volumes, ...rest }: Partial<Settings>): void {
@@ -90,3 +93,13 @@ export class PhoneSettings {
 }
 
 export const settings = new PhoneSettings();
+
+/** Tests that are about something else go without explanations, whatever the setting says. There is no such switch in what players get. */
+export const tipsOff = (): boolean => {
+  if (!__PREVIEW__) return false;
+  try {
+    return localStorage.getItem('tips') === 'off';
+  } catch {
+    return false;
+  }
+};

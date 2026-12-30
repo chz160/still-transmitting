@@ -830,3 +830,50 @@ If no such moment comes before the raid, the scene does not come, tonight or lat
 - **Always the same five Watchers,** whatever comes. Not the real number, not the Breaker or Caller who may be with them: the signs tell only that they come, about when, and from where. It is the same picture in every game, so it cannot be read as a count.
 - **The side is that of the picture.** If they come from the upper left of the screen, they step out at the upper left of the wood and look to the lower right, where a small fire burns if one burns at the base. The camera leaves the player to that side and comes back from there. So it can be understood without the line of text.
 - **The picture of play goes into the scene without a blink,** and back. A player who walks stands still in it. A thumb that lies on the stick has to be put down anew afterwards, like after every page.
+
+## Who explains what, and when (#36)
+
+The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.ts`, the cards and the gaps between all that speaks once in `src/ui/cards.ts`.
+
+**All that is said only once**, before this and now:
+
+| What | When | How | How often |
+|---|---|---|---|
+| "It heard you. Creep aside, then stand still" (#132) | At once, in the cave | Message with an ear | Once a survivor, once more after being taken |
+| The page after being taken (#22) | Waking in the cell | Page | Every first defeat |
+| "Find Vale. Your radio picks up her beacon …" (#32) | The first signal, about 30 s in | Message | Once a game, in the saved game |
+| Seven lines about the radio (#125) | With a figure of the radio | Message with a radio | Once a game |
+| The opening (#134), the scene before the first raid (#137) | The start; a quiet moment at dusk | Scene | Once a game |
+| **Five cards** | The first scouts, probe, raid, flag, low need | Page | Once a game |
+| **"Pieces can come down again: bag, Build"** | Three finished pieces, and none taken down or moved yet | Message | Once a game |
+| **"Get behind your walls, weapon in hand"** | Right after the scene before the first raid | Message | Once a game |
+| **Fourteen prompts for six first steps** | As the player gets there | Prompt | Until the step is done |
+
+**One order.** From first to last: what saves somebody now (the ear), the signal, which the game itself times, a card, the lines about the radio, the line about pieces, a prompt.
+
+- Nothing that explains comes within 12 s of anything else that did, and no card within 60 s of another card or of a scene. Two cards that are due in the same second come one after the other, in this order: raid, need, probe, scouts, flag. Only the ear, the signal and the line right after the scene of the raid do not ask.
+- While a card is on its way, and while the scene before the first raid may still come this evening, the radio and the line about pieces keep quiet. A prompt makes room for everything, its ring with it, and both are back as soon as there is room again. No message goes to make room for a prompt.
+- A card that is no longer true does not come. It is asked of the game each time, so nothing waits in a line.
+
+**When a card may stop the game.** Never while anything could be about to hit: a blow or an arrow on its way, one of the Kept within 20 m, an angry animal, a boar within 9 m, health lost within 8 s, the player at work or in a dodge. Never in a cave or the cell, with an outline in hand, with a thumb on a button, or while a message
+is on the screen. It waits for somebody who walks to stand still, but for 12 s at most. It counts as read when it is closed, not when it opens, so whoever closes the game on it sees it again.
+
+**Nothing twice.** The card about the first scouts says what the radio is and how to lose them, so three of the seven lines do not come after it. That about a probe takes one more, that about a raid the line about a raid. It also goes the other way round. The scene of the raid shows that they come and from where, and one line after it says what to do. The card about a raid only comes if the scene was missed.
+
+**A need is told once each time that it gets low, by a card or by a message** (`Cards.tell`). The first one waits up to 20 s for its card, without words and without the sound, while the meter already says "Thirsty"; that is long enough for somebody who walks all the time. If the card cannot come by then, because one of the Kept is near,
+something is in hand or a thumb never leaves the buttons, the message comes instead. Where it cannot come at all, or not within those 20 s because of the minute after another card, the message comes at once: in a cave, or on the evening of the scene. A need that has been said in a message has no card any more: the card is kept for the next one that can have it. If a second need
+gets low while the first still waits, it is said at once. Which needs were said is in `platform/told.ts` too, so a reload changes nothing.
+
+**With the tips off** (Settings, "Tips for new players") there are no prompts, no cards and neither of the two new lines. The radio and the needs then say in a few words what they said before, or somebody would never learn it.
+
+**Who gets the first steps.** The first survivor of a game that is younger than a minute when this phone first sees it, until the first evening. So a game that comes from a backup, or was begun before this version, has none, and neither has the next survivor. A new game on the same phone has them again, because somebody else may be playing; one tap
+on the cross of a prompt ends them. A tap on its words does nothing, because some of them ask for a tap somewhere else and the first steps do not come back in that game. What has been said is kept in `platform/told.ts`, so the saved game keeps its shape. What is left: a game that goes on on another phone, from a backup, may show each card there once more, because that phone does not know what this one said.
+
+**How they ask.** The words name the control and the control gets a yellow ring, in the bag as well. A step is done when it happens, whoever thought of it, so nobody is asked for what they have done. After 25 s without an answer a prompt goes away for 40 s. There is nothing about fighting, creeping or eating in them: that is said where it is needed.
+
+**How many words.** A new player who follows them gets 107 words in the first two minutes of play: 74 in twelve prompts, 11 of the signal, 22 of names, places and what came into the bag. Not counted are the 52 words of the opening, which can be skipped, and what stands in the bag. The most at once is a prompt and one message. The scripted first run
+is through after 52 s of play; people read, look and wander, and nobody has timed one yet. `tests/e2e/tips.spec.ts` counts the words and fails above 130.
+
+**Words wait while the game stands still.** Before, messages about the radio waited only behind the bag and a box, and went by unseen behind a pause, a call or a turned phone. Now whatever stops the game sets `Hud.still`, and what is said only once waits with it, unseen, for as long as that lasts.
+
+**The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.

@@ -14,6 +14,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
+import { CARD_IDS, NEED_CARDS, PROMPTS, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
 import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
 
@@ -42,6 +43,8 @@ type Game = TestWindow['__game'] & {
   engine: { lost: boolean };
   clock: { advance(s: number): number };
   loudness: Loudness;
+  steps: { prompt: PromptId | null; inBag?: () => string };
+  explain(card: CardId): void;
   controls: { hint(): void; take(yaw: number): Input };
   placing: { start(sim: object, tool: StructureKind | 'clear' | 'move'): void; turn(sim: object): void; stop(): void; aim(sim: object): void; laid: object | null; hasty: boolean; progress: number; settle: number; spot: { x: number; y: number } | null; lifted: number | null; moved: number | null; rot: number };
   settingsPage: { open(tab: SettingsTab): void };
@@ -72,6 +75,8 @@ export interface Stage {
   /** A campfire behind the player, so that there is a base in which things can be moved. */
   hearth(): void;
   say(...words: string[]): void;
+  /** Shows what a new player can do next. */
+  ask(prompt: PromptId): void;
   /** So many seconds into a shot of a scene. */
   /** The same in the scene of the end of whoever is there. */
   end(shot: number, t: number): void;
@@ -128,7 +133,7 @@ const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { TAKE_DOWN: TAKE_DOWN.text, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -195,6 +200,12 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'taking down a piece of a ruin', open: (s) => (s.piece('stoneWall', { ruin: 1 }), s.g.placing.start(s.g.sim, 'clear'), (s.g.placing.progress = 0.4)), sees: '.tag' },
   { name: 'placing where somebody rests', open: (s) => (s.g.placing.start(s.g.sim, 'wall'), s.fell({ journal: { area: 'island', ...middle(s.g.placing.spot!), read: true } }), s.g.placing.aim(s.g.sim)), sees: '.tag.bad' },
   { name: 'going to sleep', open: (s) => void (s.g.shade = 0.9) },
+  // What a new player can do next, each as it comes, and then where there is least room for it.
+  ...(Object.keys(PROMPTS) as PromptId[]).map((id) => ({ name: `first steps: ${id}`, open: new Function('s', `s.g.controls.hint(), ${PROMPTS[id].points === 'place' ? "s.g.placing.start(s.g.sim, 'campfire'), s.g.placing.settle = 0, " : ''}s.ask('${id}')`) as Screen['open'], sees: '.prompt' })),
+  { name: 'first steps, with needs getting low and a message', open: (s) => (s.pack(), s.needs(20), s.ask('build'), s.say('+12 Driftwood')), sees: '.prompt' },
+  { name: 'first steps, with more messages than there is room for', open: (s) => (s.needs(20), s.ask('find'), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
+  { name: 'first steps, beside the words about a place', open: (s) => (s.g.placing.start(s.g.sim, 'campfire'), (s.g.placing.settle = 0), s.piece('campfire', { x: s.g.placing.spot!.x, y: s.g.placing.spot!.y }), s.g.placing.aim(s.g.sim), s.ask('free')), sees: '.tag' },
+  { name: 'that pieces can come down again', open: (s) => s.g.hud.toast(c.TAKE_DOWN, false, 5000), sees: '.toast.once' },
 ];
 
 /** In play too: at the mouths of the caves and in them. Each barrier with what opens it, without it and half way through it, each hazard with its words and its mark, and for every cave its name, what lies there and a clue. */
@@ -311,6 +322,10 @@ export const MENU_SCREENS: Screen[] = [
   { name: 'a pack that takes no more, on its page', open: (s) => (s.pack(['wood', 9]), s.cave('P'), s.lost(...(c.CAVE.P as [number, number]), c.LONGEST.name, { pack: Array.from({ length: 23 }, () => ({ item: 'stone', n: 30 })) }), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=bag] button.tile')), sees: '.menu.chest.pack .hold.box p.why' },
   { name: 'the last thing out of a pack', open: (s) => (s.cave('P'), s.lost(...(c.CAVE.P as [number, number])), s.on({ type: 'openPack', id: 901 }), s.tap('[data-side=box] button.tile')), sees: '.menu.chest.pack .hold.box p.said' },
   { name: 'box after a theft', open: (s) => (s.piece('storage', { hp: 100, box: [] }), s.on({ type: 'openBox', id: 900, taken: { item: 'cookedMeat', n: 5 } }), s.tap('[data-side=bag] button.tile')) },
+  { name: 'first steps in the bag, to craft', open: (s) => ((s.g.steps.inBag = () => 'craft'), s.bag('bag')), sees: '[data-tab=craft]' },
+  { name: 'first steps in the bag, to make', open: (s) => ((s.g.steps.inBag = () => 'craft'), s.bag('craft')), sees: '[data-do=make]' },
+  { name: 'first steps in the bag, to build', open: (s) => ((s.g.steps.inBag = () => 'build'), s.bag('bag')), sees: '[data-tab=build]' },
+  { name: 'first steps in the bag, to a campfire', open: (s) => ((s.g.steps.inBag = () => 'build'), s.bag('build')), sees: '[data-plan=campfire]' },
 ];
 
 /** Full-screen pages. */
@@ -322,6 +337,8 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
+  ...CARD_IDS.filter((id) => id !== 'need').map((id) => ({ name: `the card about ${id}`, open: new Function('s', `s.g.explain('${id}')`) as Screen['open'], sees: '.card .go' })),
+  ...Object.keys(NEED_CARDS).map((need) => ({ name: `the card about ${need}`, open: new Function('s', `s.g.sim.state.player.needs.${need} = 10, s.g.explain('need')`) as Screen['open'], sees: '.card .go' })),
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
@@ -421,6 +438,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         g.shade = 0;
         delete (navigator as { vibrate?: unknown }).vibrate;
         g.hud.stick.className = 'stick';
+        g.steps.prompt = null;
+        delete g.steps.inBag;
         for (const e of [g.glow, g.gathering]) (e.root.firstElementChild as HTMLElement).style.opacity = '0';
         document.querySelectorAll('.toast, .cues i').forEach((e) => e.remove());
         g.restart();
@@ -499,6 +518,10 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         player.t = t;
       },
       say: (...words) => words.forEach((w) => g.hud.toast(w)),
+      ask(prompt) {
+        g.steps.prompt = prompt;
+        g.hud.showPrompt(prompt);
+      },
       on(...events) {
         g.hud.onEvents(events as SimEvent[]);
         g.banner.onEvents(events);
