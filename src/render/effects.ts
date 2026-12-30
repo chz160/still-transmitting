@@ -1,4 +1,5 @@
-import { BoxGeometry, BufferAttribute, Color, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from 'three';
+import { Color, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from 'three';
+import { block } from './prepare.ts';
 
 interface Bit {
   x: number;
@@ -49,12 +50,7 @@ export class Particles {
   private next = 0;
 
   constructor(material: Material, private capacity = 320) {
-    const g = new BoxGeometry(1, 1, 1);
-    const n = g.getAttribute('position').count;
-    g.setAttribute('color', new BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-    g.setAttribute('glow', new BufferAttribute(new Float32Array(n), 1));
-    g.deleteAttribute('uv');
-    this.mesh = new InstancedMesh(g, material, capacity);
+    this.mesh = new InstancedMesh(block(), material, capacity);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.setColorAt(0, c.setHex(0xffffff));

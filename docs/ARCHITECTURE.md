@@ -8,6 +8,7 @@ src/render    Three.js view. Reads the sim, never writes to it.
 src/ui        HTML/CSS HUD, menus, touch and keyboard input.
 src/audio     WebAudio synthesis driven by sim events, and the music.
 src/platform  full screen, storage, backup, page lifecycle.
+src/start.ts  the title, inside index.html, before anything else has arrived.
 src/main.ts   wires them together and runs the loop.
 worker        Cloudflare Worker: static files and /api/backup.
 ```
@@ -49,7 +50,7 @@ bot ───────────────┘                            
   the blocks that are drawn, so run it after every change to a plan or a model.
 - **Cover from the camera** (`render/cover.ts`): the camera stands elsewhere than the player, so a tree, a slope or a wall can cover on the screen what the
   player has in plain view. `engine.covered` answers that for the marks. Whatever new thing is tall enough to cover a person has to be handed to it, as
-  `PropsView.tall` and `StructuresView.tall` do, and its outline made while models are warmed up. Landmarks are too large and too open for an outline:
+  `PropsView.tall` and `StructuresView.tall` do, and its outline made in `ModelQueue`. Landmarks are too large and too open for an outline:
   `LandmarksView.tall` hands over their blocks.
   The lines of a piece that is only marked out are too low to count, and one that is begun counts as far up as it has come. Dead trees and reeds are left out, because one sees a body through them. `engine.buried` asks about the ground alone, for the
   health bar.
@@ -329,7 +330,7 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 
 - Terrain is meshed per 16×16 chunk with ambient occlusion baked into vertex colours; chunks near the player only. Equal tops are merged.
 - Water with no shore beside it is merged into large pieces too, because most of the island's map is sea.
-- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture, walls and sight agree. `LandmarksView` makes one a frame ahead of time.
+- Landmarks are one voxel model each (`models/landmarks.ts`), built on their plan so that picture, walls and sight agree. `ModelQueue` makes them ahead of time.
 - Each region tints the light a little (`render/air.ts`), blended while walking from one into the next.
 - Darkness hides everything beyond the player's light. The beacon must be seen from afar, so its lamps are drawn without the shared shader, and
   `ui/beacon.ts` puts its glow on the edge of the screen on the side where the mast stands.
@@ -358,14 +359,56 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 - The renderer and its canvas can be replaced while the game runs (`Engine.renew`, after a lost context), and are missing if
   the browser refuses a picture from the start. Never keep a reference to either.
 
+## Getting ready
+
+Three things take long on a phone: building the game, building graphics programs, and making models. None of them may hold up the title or come in the middle of a fight.
+
+- **The title is in `index.html`.** The build writes `src/start.ts` with all its imports into the page (`vite.config.ts`), so it shows with the first paint. It makes the title and the page that asks
+  to turn the phone with the same functions as the game (`ui/title.ts`), and `Game` takes over these very elements (`Pages.adopt`) and leaves them where they are. Keep what it imports small.
+  A tap before the game is there is answered at once and remembered in `window.early`: the last one counts, and Play no longer does once the phone is turned or put away, or full screen is left. If the game cannot be loaded or fails while it starts, the title says so, and Play tries again.
+- **The page is not always as it was built.** Cloudflare adds a script for its statistics to the start page of the live site, before `</body>`, and extensions add what they like. Ad blockers, some browsers and
+  some home networks refuse such things. So only a file of the game's own (`own` in `start.ts`: what Vite puts into `/assets`) may say that the game is not there: its script with all that this imports, and its style sheet. And nothing
+  may wait for `load`, which a script that never answers holds back for minutes. What the game itself fetches later, of which there is nothing yet, has to be awaited in `begin`, which tells a failure on the title, or be told by whoever asks for it.
+  Whether the style sheet came is not told by its error, which may be over before `start.ts` runs, nor by `link.sheet`, which is there in any case, but by one of its values (`--ink`).
+  Three things of others would still hold the game up for as long as they give no answer, because browsers keep to the order of the page: a style sheet; a plain script without `async` or `defer` before the game's or at the end of the body; and a module before the game's. Nothing
+  adds one today: Cloudflare's script is a module at the end. `tests/e2e/foreign.spec.ts` adds such things to the page as Cloudflare does.
+- **What the browser says only once must be heard before the first piece.** The page has loaded long before the game is there. So `hearBrowser` (`platform/offline.ts`) listens at the top of `main.ts` for the offer to install, `keepOffline`
+  asks for a new version that has taken over meanwhile, `start.ts` stops the zooming and does what the settings say (`ui/dress.ts`), and a tap on Play makes the `AudioContext` that `Sound` takes over (`early.audio`). A listener that is new in `Game` or in
+  `keepOffline` needs the question what happens to an event before that. Storing the game and looking for a new version wait until the game is there: they would compete with it.
+- `begin` in `main.ts` builds the game in pieces: the engine, the programs that it hands to the browser, the map in several parts (`areaInSteps`), the `Game`, and the models of its first picture. Between two
+  pieces taps come through, and after one the next piece waits until the page has been painted (`shown`). A pause alone does not do that, so the answer would only show after the next piece. The pauses are messages and not timers, which come once a second in a tab in the background. After that
+  every frame has a share of what is left (`READY`).
+- **Graphics programs** (`render/prepare.ts`): `Programs` builds all of them, with the lights and shadows of the game, once with shadows and once without, a few in each frame, and again with every new
+  graphics context. `Engine.ready` says when all are there, and `Engine.drawn` when there is a picture. Play begins only after both: `Game.soon` wraps every button that starts the world, and lets it say
+  "Starting…" until it can.
+- **Models** (`render/models/queue.ts`): `ModelQueue` makes one after the other, those of the Kept first. Several in a frame behind a page, one a frame in play. A view that needs one sooner makes it by itself.
+  What a game shows when it is opened goes before all that: `Engine.setSim` asks each part of the scene for it (`models`, and `pieces` for the ground), and no page draws that picture before it is
+  all there (`Engine.stocked`). If something in it has a program that the title does not need, such as rain or one of the Kept, it waits for all programs (`Engine.crowded`).
+  The figure of another survivor is made right there (`Engine.become`), and what they wear in the queue. The heap that a lost bag is drawn as is one batch that is there from the start.
+- **Another map in play:** what a cave shows is made when somebody goes in, a share in every frame. The world stands still in the dark until it is all there, and goes on from the same tick. The maps themselves, and the models that all
+  caves share, are in the queue.
+- **What to add for something new:**
+  - *A material:* give it a `name`. If its mesh is in the scene from the start, also when hidden, nothing more is needed. If it is added to the scene later, put an example in `Engine.looks`.
+  - *An old material on another kind of mesh* (`Mesh`, `InstancedMesh`, with colours for each copy or without, `SkinnedMesh`) needs another program, so it needs an example there too. So does a light, and
+    a mesh that casts a shadow and is none of the three kinds in `Programs.restart`.
+  - *A mesh whose model comes later* is prepared with one that has colours and `glow`, as all from `toGeometry` do.
+  - *A model:* the tables in `src/data` are in the queue already, as are all outfits in `KEPT_OUTFIT` and all `LOOKS` of a piece. A new cache of models, or a new way for a piece to look, goes into the queue. `once` (`render/models/once.ts`) is a cache by name for those that have none.
+  - *What the player wears* is one model with the figure (`PlayerView.wear`), made anew when it changes, because there are too many ways to combine it. `Engine.wanted` has it made before the first picture; in play it is made in the frame that puts it on.
+  - *A new part of the scene* (a view with models of its own) needs a `models` that says what its first picture asks for, and a line in `Engine.wanted`.
+  - Forgetting it is noticed: in preview builds `Programs.watch` writes an error to the console, and every browser test that holds the frames fails on it. `tests/e2e/start.spec.ts` compares the materials in
+    the source with the prepared ones and plays through all that is in the tables, `tests/unit/queue.test.ts` does it for the models. In preview builds `toGeometry` leaves a mark `model` in the timeline of the browser's tools, and `begin` one for each piece. By these a
+    test sees models that are made in the middle of the first picture. Put new things that a save can hold into the game that it opens.
+- **In tests** `holdFrames` and `waitForGame` (`tests/helpers/page.ts`) make opening a page wait until the game is ready, with the first picture if the frames are held. `__game.play()` builds what is missing at once.
+
 ## Without a connection
 
 `src/platform/sw.js` is the service worker, `scripts/build-sw.mjs` writes it to `dist/sw.js` with the list of built files at the end of every build, and
 `src/platform/offline.ts` is the page's side.
 
 - **A version is stored whole or not at all.** Every file has its hash in the list, so a server that still answers with files of the version before cannot mix the
-  two. If one file fails, or the phone is full, the browser drops the new worker, and the old one goes on. The next start tries again. For the same reason nothing between
-  the Worker and the phone may change a file, such as a setting at Cloudflare that adds a script to pages: no version would ever be stored.
+  two. If one file fails, or the phone is full, the browser drops the new worker, and the old one goes on. The next start tries again.
+  For the same reason nothing between the Worker and the phone may change what the worker fetches, or no version would ever be stored. Cloudflare's statistics do not: they add their script only to
+  what is asked for as a page (`accept: text/html`), and the worker does not ask like that. Nor may a changed page keep its etag: the browser would then take it for the one that the worker wants.
 - **The next start has the new version, a game that is played never changes.** A new worker takes over at once, but that means nothing to an open page: it has loaded
   everything already, and what it might still ask for has a hash in its name. `sw.js` finds such a file also among those of older versions, which stay until a page of the
   new one has started and no other page is open. So whatever the game loads later has to go through Vite into `/assets`, not into `public`.
@@ -377,15 +420,17 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   - **At most once per visit and version.** Every version that has run in this tab or was to be loaded is noted in sessionStorage *before* the reload. If that cannot be written and read back, nothing is loaded by itself. So neither a page that never matches the
     worker, nor a server that answers with old and new in turns, can make a circle. Do not call `location.reload()` anywhere without a tap or this note.
   - **A tap comes first.** Nothing happens while a finger is down or within a second after a touch. Then the button says "Wait…" for half a second and still works. A tap that comes even after `location.reload()` calls it off (`window.stop()`), and the version is offered from then on.
-  - Whether play has begun is known from `chosen` in `main.ts` alone. Do not lean on full screen for it: an iPhone has none for pages, and Chromium hides the mistake in tests.
+  - Whether play has begun is known from `chosen` in `main.ts` alone. A tap on Play that still waits for the game counts as well: the title is there some seconds before it. Do not lean on full screen for it: an iPhone has none for pages, and Chromium hides the mistake in tests.
   - **"Update now"** saves with `Saves.sure`, which knows whether this very state has arrived in one of the two places, and only then opens the new version, if it is still there (`startNext`). If the game cannot be saved, it asks first. If another tab takes the game meanwhile, it stops.
     While the page is about to go, no button and no key leads back into play.
+- **A page says that it has started only if no version is on its way in** (`started` in `offline.ts`). The game registers its worker some seconds after the page has loaded, and if a new one is being stored by then, the browser answers
+  just when it is about to take over. The message would wake the old worker, and Chrome then lets the new one wait for half a minute or so.
 - **The version on the settings page** is the beginning of the commit that was built, seven characters: `git show 4b5c88c`, or `/commit/4b5c88c` behind the address of the repository; GitHub also makes a link of it in an issue. A `+` means that something was changed since that
   commit and not committed. "Version unknown" was built without git. `scripts/version.ts` finds it, for `vite.config.ts`. It needs only the last commit, so a shallow clone will do. It is part of the running script, so it is never that of a version that waits.
 - `/api/` and everything else that is not a built file goes past the worker.
 - **Without service workers**, or if any step fails, the game plays online and says nothing.
 - **Tests:** Playwright blocks service workers, so that no test gets the files of another build. `tests/e2e/offline.spec.ts` allows them and has a server of its own
-  (`tests/helpers/site.ts`, which runs `worker/site.ts`) that can publish a second version, refuse, and break off in the middle.
+  (`tests/helpers/site.ts`, which runs `worker/site.ts`) that can publish a second version, refuse, break off in the middle, and add something to the start page.
   To ask whether the worker has a file, use `fetch(…, { cache: 'reload' })`: the browser keeps everything under `/assets` itself as well, and would answer in its place.
 - To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
 

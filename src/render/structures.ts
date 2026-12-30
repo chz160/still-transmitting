@@ -1,11 +1,11 @@
 import { BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferAttribute, type Material } from 'three';
 import { COLLAPSE, STRUCK } from '../data/cues.ts';
-import { COLLECTOR, STRUCTURE_IDS } from '../data/structures.ts';
+import { COLLECTOR, STRUCTURE_IDS, type StructureKind } from '../data/structures.ts';
 import type { Sim } from '../sim/sim.ts';
 import { buildStage, burning, damageState, footprint, gateOpen, middleOf, waterIn } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { heightAt } from '../sim/world/area.ts';
-import { outlineOf, type Standing } from './cover.ts';
+import type { Standing } from './cover.ts';
 import { flashes } from './flashes.ts';
 import type { Outlined } from './marker.ts';
 import { flameGeometry, FULL, structureGeometry, type Look } from './models/structures.ts';
@@ -43,6 +43,18 @@ const isWhole = (s: Structure) => s.done && damageState(s) === 0 && (s.kind !== 
 
 /** Whether it burns does not change the model, only the flame on it. */
 const lookOf = (code: number): Look => ({ kind: STRUCTURE_IDS[Math.floor(code / 1000)]!, stage: Math.floor((code % 100) / 20), damage: Math.floor((code % 20) / 4), open: ((code % 4) & 2) !== 0, water: Math.floor((code % 1000) / 100) });
+
+/** A finished piece, and a collector with as much water in it as there can be. */
+const finished = (kind: StructureKind, damage: number, open = false): Look[] =>
+  (kind === 'collector' ? [FULL, 2, 1, 0] : [FULL]).map((water) => ({ kind, stage: 3, damage, open, water }));
+
+/** Every way that a piece can look, with those first that are seen the most: whole, then damaged and open where it can be, then unfinished. */
+export const LOOKS: readonly Look[] = [
+  ...STRUCTURE_IDS.flatMap((kind) => finished(kind, 0)),
+  ...STRUCTURE_IDS.flatMap((kind) => [1, 2, 3].flatMap((damage) => finished(kind, damage))),
+  ...(['gate', 'storage'] as const).flatMap((kind) => [0, 1, 2, 3].flatMap((damage) => finished(kind, damage, true))),
+  ...STRUCTURE_IDS.flatMap((kind) => [2, 1, 0].map((stage) => ({ kind, stage, damage: 0, open: false, water: 0 }))),
+];
 
 interface Shown {
   piece: Structure;
@@ -94,7 +106,6 @@ export class StructuresView {
   /** The corners of `worn` as they are at rest. Only needed once something in it moves. */
   private rest: Float32Array | null = null;
   private time = 0;
-  private toWarm: Look[] = STRUCTURE_IDS.flatMap((kind) => [3, 2, 1, 0].map((stage) => ({ kind, stage, damage: 0, open: false })));
 
   constructor(private material: Material) {
     this.flames = new InstancedMesh(flameGeometry(), material, FLAMES);
@@ -112,6 +123,8 @@ export class StructuresView {
   reset(): void {
     this.stale = true;
     this.motions.clear();
+    // The next picture may be some frames away.
+    this.worn.visible = false;
   }
 
   /** It is struck from one side and shakes. `gives` if it is about to fall. For those who asked for less motion it leans once and comes back. */
@@ -132,10 +145,14 @@ export class StructuresView {
     this.stale = true;
   }
 
+  /** Makes each model that this game asks for at first, one at a time. Those of the whole area, because what is worn is drawn in one piece. */
+  models(sim: Sim): (() => void)[] {
+    const codes = new Set(sim.state.structures.filter((s) => s.area === sim.area.id).map((s) => codeOf(sim, s) & ~1));
+    // The damaged ones cast the shadow of a whole one, and a collector that is not full that of a full one.
+    return [...codes].flatMap((code) => [lookOf(code), { ...lookOf(code), damage: 0, water: FULL }]).map((look) => () => void structureGeometry(look));
+  }
+
   update(sim: Sim, view: View, time: number): void {
-    // Building a model takes a few milliseconds, so they are made ahead of time, one a frame.
-    const next = this.toWarm.pop();
-    if (next) outlineOf(structureGeometry(next), true);
     this.time = time;
     for (const [id, m] of this.motions) {
       if (!m.falls || sunk(time - m.since) < HIGHEST) continue;

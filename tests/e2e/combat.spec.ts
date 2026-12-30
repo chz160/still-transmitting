@@ -1,5 +1,8 @@
 import { expect as base, test, type Page } from '@playwright/test';
-import { playNew } from '../helpers/page.ts';
+import { waitForGame, playNew } from '../helpers/page.ts';
+
+// The title is on the screen before the game is there, and these tests are about the game.
+test.beforeEach(({ page }) => waitForGame(page));
 
 // CI draws about a frame a second in software, and at the start may draw nothing for over 20 s while it prepares the shaders. No limit here
 // says anything about how fast the game is.

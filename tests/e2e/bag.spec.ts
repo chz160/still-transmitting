@@ -5,7 +5,7 @@ import { NEEDS, WEAK } from '../../src/data/needs.ts';
 import type { StructureKind } from '../../src/data/structures.ts';
 import type { Player, Stack, Structure } from '../../src/sim/types.ts';
 import { audit } from '../helpers/audit.ts';
-import { holdFrames, type TestWindow } from '../helpers/page.ts';
+import { holdFrames, pictureBack, type TestWindow } from '../helpers/page.ts';
 
 declare const window: Window & TestWindow & { __game: { sound: { log: string[] }; menu: { open(sim: object): void } } };
 
@@ -680,6 +680,7 @@ test.describe('interruptions while the bag is open', () => {
     await page.keyboard.press('KeyI');
     await still(page, held, async () => {
       await page.evaluate(() => (window as unknown as { __loss: { restoreContext(): void } }).__loss.restoreContext());
+      await pictureBack(page);
       await expect(page.getByRole('heading', { name: 'The picture is gone' })).toBeHidden();
     });
   });

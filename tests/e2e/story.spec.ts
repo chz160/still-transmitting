@@ -80,6 +80,18 @@ test('a new game says what happened and what to do, one tap skips it, and it doe
   expect((await state(page)).mode).toBe('playing');
 });
 
+test('the first words stay when it is only found out behind them that there is no saved game', async ({ page }) => {
+  await open(page);
+  await button(page, 'Play').tap();
+  await expect(button(page, 'Get up')).toBeVisible();
+  // On a slow phone the answer about saves comes this late, and it used to bring the title back.
+  await page.evaluate(() => (window.__game as unknown as { look(): Promise<void> }).look());
+  await expect(button(page, 'Get up')).toBeVisible();
+  await expect(button(page, 'Play')).toHaveCount(0);
+  await button(page, 'Get up').tap();
+  expect((await state(page)).mode).toBe('playing');
+});
+
 test('the next survivor has a first line of their own instead of the first words, and all the notes', async ({ page }) => {
   await begin(page);
   await page.evaluate(() => {

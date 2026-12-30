@@ -41,9 +41,9 @@ const m4 = new Matrix4();
  */
 export class GhostView {
   readonly group = new Group();
-  private frame = new InstancedMesh(new BoxGeometry(1, 0.05, 1), new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }), MOST * 2);
+  private frame = new InstancedMesh(new BoxGeometry(1, 0.05, 1), new MeshBasicMaterial({ name: 'outline frame', transparent: true, depthTest: false, depthWrite: false }), MOST * 2);
   /** Fills in only the depth, so that of the see-through piece nothing but its front is seen. */
-  private solid = new Mesh<BufferGeometry, MeshBasicMaterial>(undefined, new MeshBasicMaterial({ transparent: true, colorWrite: false }));
+  private solid = new Mesh<BufferGeometry, MeshBasicMaterial>(undefined, new MeshBasicMaterial({ name: 'outline depth', transparent: true, colorWrite: false }));
   private body: Mesh<BufferGeometry, MeshBasicMaterial>;
   private uniforms = { uBroken: { value: 0 }, uBad: { value: new Color(BAD) }, uStripe: { value: 1 } };
   private key = '';
@@ -66,10 +66,12 @@ export class GhostView {
       this.group.add(m);
     }
     this.group.visible = false;
+    // The frame gets its colours here, on which its program depends.
+    this.lay(true, 1, 1);
   }
 
   private bodyMaterial(): MeshBasicMaterial {
-    const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const mat = new MeshBasicMaterial({ name: 'outline', vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader

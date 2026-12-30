@@ -1,12 +1,13 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
-import { countGl, holdFrames, ON_ISLAND, type TestWindow, playNew } from '../helpers/page.ts';
+import { audit } from '../helpers/audit.ts';
+import { countGl, gameReady, gameThere, getUp, holdFrames, ON_ISLAND, playNew, type TestWindow } from '../helpers/page.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import type { Saved } from '../../src/sim/save.ts';
 import { backupServer, newerCopy } from '../helpers/backupServer.ts';
 import { labelOf, Site } from '../helpers/site.ts';
 
-declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __late: boolean; __release(sure: boolean): void; __game: { backup: Backup; showNewer(): void; pages: { name: string }; saves: { trouble: string | null; sure(state: object): Promise<boolean> }; sound: { ctx: AudioContext } } };
+declare const window: Window & TestWindow & { __version: string; __same: boolean; __hidden: boolean; __offered: boolean; __changed: boolean; __told: number; __registered: boolean; __late: boolean; __release(sure: boolean): void; __go(): void; __game: { backup: Backup; showNewer(): void; pages: { name: string }; saves: { trouble: string | null; sure(state: object): Promise<boolean> }; sound: { ctx: AudioContext } } };
 
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
@@ -205,6 +206,140 @@ test('a page that went past the worker, as after a hard reload, hears about a ne
   await expect(page.locator('.news')).toHaveCount(0);
 });
 
+test.describe('while the game is still being built', () => {
+  /** The page has its title and its code, but the game is not there before `go`. */
+  async function building(page: Page): Promise<() => Promise<void>> {
+    await page.addInitScript(() => {
+      const real = window.requestAnimationFrame.bind(window);
+      let waiting: FrameRequestCallback[] | null = [];
+      // The first piece waits until the title has been painted.
+      window.requestAnimationFrame = (f) => (waiting ? waiting.push(f) : real(f));
+      window.__go = () => {
+        for (const f of waiting ?? []) real(f);
+        waiting = null;
+      };
+    });
+    await countGl(page, false);
+    await holdFrames(page, false);
+    return async () => {
+      expect(await page.evaluate(() => '__game' in window), 'the game was there before all this').toBe(false);
+      await page.evaluate(() => window.__go());
+      await gameThere(page);
+    };
+  }
+
+  test('an offer to install the game that comes as soon as the page has loaded does not lie over the title', async ({ page, site }) => {
+    const go = await building(page);
+    await page.addInitScript(() => window.addEventListener('load', () => (window.__offered = window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })))));
+    await page.goto(site.url);
+    await expect.poll(() => page.evaluate(() => window.__offered)).toBe(false);
+    await go();
+  });
+
+  /** Another tab has stored the game before. */
+  async function storedBefore(context: BrowserContext, site: Site): Promise<Page> {
+    const before = await context.newPage();
+    await prepare(before);
+    await visit(before, site);
+    await before.close();
+    return context.newPage();
+  }
+
+  /** A new version takes over before anything in the game could hear of it. */
+  async function takenOver(page: Page, site: Site): Promise<void> {
+    await page.addInitScript(() => navigator.serviceWorker.addEventListener('controllerchange', () => (window.__changed = true)));
+    await page.goto(site.url, { waitUntil: 'commit' });
+    await expect(button(page, 'Play')).toBeVisible();
+    site.publish('B');
+    await update(page);
+    await expect.poll(() => page.evaluate(() => window.__changed)).toBe(true);
+  }
+
+  test('a new version that takes over is loaded once the game is there, if nobody has touched anything', async ({ context, site }) => {
+    const page = await storedBefore(context, site);
+    const go = await building(page);
+    const loads = counted(page);
+    await takenOver(page, site);
+    expect(await version(page)).toBe('A');
+    // The page goes away under this, perhaps before it is answered.
+    await go().catch(() => {});
+    await expect.poll(loads).toBe(2);
+    await go();
+    expect(await version(page)).toBe('B');
+    await page.waitForTimeout(LONG);
+    expect(loads()).toBe(2);
+  });
+
+  // Without full screen, as on an iPhone: where there is one, that alone would hold the new version back.
+  test('a new version does not take away a Play that still waits for the game, and is told on the pause page', async ({ context, site }) => {
+    const page = await storedBefore(context, site);
+    await building(page);
+    await page.addInitScript(() => {
+      for (const name of ['requestFullscreen', 'webkitRequestFullscreen']) delete (Element.prototype as unknown as Record<string, unknown>)[name];
+    });
+    const loads = counted(page);
+    await takenOver(page, site);
+    await button(page, 'Play').tap();
+    await expect(button(page, 'Starting…')).toBeVisible();
+    await page.evaluate(() => window.__go());
+    // The game is there and hears of the new version, but its frames are held, so there is no picture yet.
+    await page.waitForFunction(() => '__game' in window, null, { polling: 50 });
+    await page.waitForTimeout(2 * LONG);
+    await expect(button(page, 'Starting…')).toBeVisible();
+    expect([await version(page), loads()]).toEqual(['A', 1]);
+    await gameThere(page);
+    await frames(page, 2);
+    // The first words are what Play leads to, and the new version leaves them alone too.
+    await firstWords(page);
+    expect(loads()).toBe(1);
+    await getUp(page);
+    expect(await page.evaluate(() => window.__game.mode)).toBe('playing');
+    await page.evaluate(() => window.__game.pause());
+    await expect(page.locator('.news')).toBeVisible();
+    await expect(updateNow(page)).toBeVisible();
+    expect([await version(page), loads()]).toEqual(['A', 1]);
+  });
+
+  test('the old worker is left alone while a new version is on its way in, so that nothing holds that one back', async ({ context, site }) => {
+    const page = await storedBefore(context, site);
+    const go = await building(page);
+    await page.addInitScript(() => {
+      window.__told = 0;
+      const old = navigator.serviceWorker.controller;
+      const post = ServiceWorker.prototype.postMessage as (what: unknown) => void;
+      ServiceWorker.prototype.postMessage = function (this: ServiceWorker, what: unknown) {
+        // The answer below may come so late that the new one is in charge already. It takes no notice of a page of another version, and waking it does no harm.
+        if (this === old) window.__told++;
+        post.call(this, what);
+      };
+      const register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
+      navigator.serviceWorker.register = async (...a) => {
+        const r = await register(...a);
+        // By then the page has had its turn.
+        setTimeout(() => (window.__registered = true));
+        return r;
+      };
+    });
+    await page.goto(site.url);
+    await expect(button(page, 'Play')).toBeVisible();
+    // Or it would load the new version by itself.
+    await button(page, 'Play').tap();
+    let release = () => {};
+    // Before that is there: the browser also looks for one by itself, soon after the page has opened.
+    site.holds.set('/icon-512.png', new Promise((done) => (release = done)));
+    site.publish('B');
+    await update(page);
+    await go();
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.installing?.state)).toBe('installing');
+    release();
+    await expect.poll(() => page.evaluate(() => window.__registered)).toBe(true);
+    expect(await page.evaluate(() => window.__told)).toBe(0);
+    await frames(page, 2);
+    await page.evaluate(() => window.__game.pause());
+    await expect(page.locator('.news')).toBeVisible();
+  });
+});
+
 test('a note takes the place of the line about a new version, which comes back after it', async ({ page, site }) => {
   await prepare(page);
   await visit(page, site);
@@ -230,8 +365,11 @@ test('a note takes the place of the line about a new version, which comes back a
 /** Loads by itself or stays: long enough for either, with the wait before it (`ui/updates.ts`). */
 const LONG = 2500;
 const updateNow = (page: Page) => button(page, 'Update now');
-/** Waits until the page has another version, however it came to that. */
-const becomes = (page: Page, name: string) => expect.poll(() => version(page).catch(() => '')).toBe(name);
+/** Waits until the page has another version, however it came to that, and until that is ready to be played. */
+async function becomes(page: Page, name: string): Promise<void> {
+  await expect.poll(() => version(page).catch(() => '')).toBe(name);
+  await gameReady(page);
+}
 /** How often the page has been loaded. */
 function counted(page: Page): () => number {
   let n = 0;
@@ -247,6 +385,12 @@ async function arrive(page: Page, site: Site, name: string): Promise<void> {
 }
 /** A finger on the picture. For as long as it is down, no new version loads by itself. */
 const finger = (page: Page, type: 'pointerdown' | 'pointerup') => page.evaluate((type) => void document.getElementById('app')!.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true })), type);
+/** Play leads to them in a new game. Nobody is thrown out while they read, however long that takes. */
+const firstWords = async (page: Page) => {
+  await expect.poll(() => page.evaluate(() => window.__game.pages.name)).toBe('opening');
+  await page.waitForTimeout(LONG);
+  expect(await page.evaluate(() => window.__game.pages.name)).toBe('opening');
+};
 /** A quiet game that is paused. */
 async function pausedGame(page: Page, site: Site): Promise<void> {
   await visit(page, site);
@@ -432,12 +576,6 @@ test.describe('a new version does not load by itself', () => {
     });
   }
 
-  /** Play leads to them in a new game. Nobody is thrown out while they read, however long that takes. */
-  const firstWords = async (page: Page) => {
-    await expect.poll(() => page.evaluate(() => window.__game.pages.name)).toBe('opening');
-    await page.waitForTimeout(LONG);
-    expect(await page.evaluate(() => window.__game.pages.name)).toBe('opening');
-  };
   /** The version is there, and at this moment the player presses Play. */
   const MOMENTS: Record<string, () => void> = {
     'the button has just said that it is about to happen': () => new MutationObserver((_, o) => {
@@ -733,6 +871,9 @@ test('two tabs with different versions do not get in each other’s way', async 
   await two.evaluate(() => window.__game.pause());
   const kept = await state(two);
   await button(one, 'Play here').tap();
+  await expect(button(one, 'Continue')).toBeVisible();
+  // The other game stands elsewhere, and what is seen there is built first.
+  await gameThere(one);
   await button(one, 'Continue').tap();
   expect(await one.evaluate(() => [window.__same, window.__version, window.__game.mode])).toEqual([true, 'A', 'playing']);
   expect(await state(one)).toBe(kept);
@@ -817,10 +958,15 @@ test('a first visit that is cut off in the middle does no harm, and the next one
   site.faults.set('/assets/index-A.js', 'cut');
   await page.goto(site.url);
   expect(await version(page)).toBeUndefined();
+  await expect(page.locator('.title')).toContainText('The game could not be loaded.');
+  expect(await audit(page)).toEqual([]);
   // It does, but the rest of what is to be stored does not.
   site.faults.clear();
   site.faults.set('/icon-512.png', 'cut');
-  await page.reload();
+  // Play opens the page again.
+  await button(page, 'Play').tap();
+  await expect(page.locator('.title .note')).toHaveCount(0);
+  await gameThere(page);
   await playNew(page);
   await expect.poll(() => site.asked).toContain('GET /icon-512.png');
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration()) === undefined)).toBe(true);
@@ -1048,6 +1194,8 @@ test.describe('the backup', () => {
     site.publish('B');
     await button(page, 'Reload').tap();
     await expect.poll(() => version(page).catch(() => '')).toBe('B');
+    // The page opened itself again.
+    await gameThere(page);
     await expect(button(page, 'Continue')).toBeVisible();
     expect(await state(page)).toBe(there);
     // This one can read it.

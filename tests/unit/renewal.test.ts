@@ -59,6 +59,7 @@ describe('the script that a start page names', () => {
     const page = (script: string) => `<!doctype html><script>early('<b src="/assets/no.js">')</script>\n<script type="module" crossorigin src="${script}"></script><link rel="stylesheet" href="/assets/index-x.css">`;
     expect(scriptOf(page('/assets/index-B1_x-y.js'))).toBe('/assets/index-B1_x-y.js');
     expect(scriptOf(page('https://wifi.example/assets/a.js'))).toBeNull();
+    expect(scriptOf(page('https://statistics.example/a.js') + page('/assets/index-B.js'))).toBe('/assets/index-B.js');
   });
   it('is nothing on a page of somebody else', () => {
     for (const html of ['', '<h1>Log in to the hotel</h1>', '<script src="/assets/login.js"></script>']) expect(scriptOf(html)).toBeNull();
