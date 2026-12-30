@@ -390,6 +390,21 @@ Small choices made without asking. Newest last.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
+- **The title is written into `index.html` by the build**, as a small script that makes it with the functions of the game, and not as markup beside them. Two versions of one page would drift apart, and whether the guide to the home
+  screen, "Looking for your game…" or the page for turning the phone is to be seen is only known on the phone. The game takes over the elements instead of making them anew, or a thumb that is on Play at that moment would press nothing.
+- **Play waits for all graphics programs, the ones for the other setting of shadows too** (#87). The quality drops when pictures are late already, so that is the worst moment to build fifteen more. Whoever taps early sees "Starting…"
+  on the button, and then the programs are built in one go before the picture behind the title. The title goes one frame after that picture, never before it: an empty screen with a joystick on it looks broken. Models are
+  not waited for, except those of the picture itself: one a frame is little, and the Kept come first. Only a tap on Play makes this hurry, not one that closes the guide or asks for a backup.
+- **The game is built in pieces, the island's map in six** (#87), so that a tap on the title gets its answer after one of them. The page is painted between two pieces only if something was tapped: each time costs a few
+  hundredths of a second, and whoever just waits wants the game. A game that is opened again shows its page at once, and the old picture behind it until the new one is all there.
+- **On the way into a cave or out of it the world waits in the dark until the picture is ready** (#87), instead of standing still on the old one for one long frame. It is as long in all, a tap has its answer meanwhile, and the
+  Kept inside do not move before they can be seen. The ground is not made ahead of time: it would take memory for four caves that may never be entered.
+- **With less flashing the first picture behind the title comes out of the dark in two seconds** (#87), like the day after a cave. Before, daylight lit up most of the screen at once.
+- **What others bring into the page never counts, whether it fails, throws or never answers** (#87). Cloudflare's statistics put a script into the live page, and ad blockers refuse it: those players would have been told that the game could not be loaded.
+  Only the game's own files may say that. If its style sheet does not come, the title says so as well, because nobody could play without it.
+- **A tool on the ground always looks like the one in the hand** (#87). Before, one that was thrown away before it was ever held lay there as a bundle, and was a bundle in the hand from then on.
+- **After a lost picture the page that says so stays until everything is built again**, not only until the browser gives the context back. Before, the first picture took that long to come, and the screen was empty meanwhile.
+- **If the game itself cannot be loaded or fails while it starts, the title says so and Play opens the page again.** Without this the new title would wait for ever, where there was only an empty page before.
 - **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.
   Keeping it in `player.aim` would tie the two together, but would change what is saved.
 - **More than two kinds of things that come into the bag at once are one message**: the one there is most of, and how many others. The bag shows the rest.
@@ -560,11 +575,22 @@ Small choices made without asking. Newest last.
 - **A decoy leaves one scrap and cannot be picked up again.** Two scrap and a rope for twenty seconds is a price. A tin that comes back would be thrown without a thought.
 - **It takes 6 a minute off attention only above ground.** Under the ground nobody at the base can hear it.
 - **The padded vest takes a quarter off blows and charges.** With a third a Breaker would hit no harder than a Hollow; with less than a fifth nobody would notice. It does nothing against cold, thirst, bad water or spores.
-- **The waterskin makes a drink give 1.4 times as much.** The alternatives were more places for water, which the satchel is for, or slower thirst, which nobody sees. The bag page shows the larger number before the drink.
 - **"Settles the nerves" is gone.** There are no nerves in this game. Tea now gives all stamina back at once, which one feels at the first run, and its text says that. Stew, bandage and poultice say what they do, and the dried meat that it makes thirsty.
 - **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
 - **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
 - **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own.
+
+## Three drinks, or ten with a waterskin (#128)
+
+- **The waterskin holds more water, and a drink gives the same with it and without.** chz160 decided this and the two numbers. Before, a drink gave more with a waterskin, which nobody could see at the pond.
+- **Whoever has more than the limit keeps it.** If the waterskin is stored or thrown away, nothing falls out, as it does with the satchel: the drinks stay in the bag, can be drunk, and no more go in until there is room. That is the same rule as for a game from before the limit, in which nothing may go missing, and the two cannot be
+  told apart. Water at somebody's feet would also be easy to miss. One can carry more for once by leaving the waterskin behind, which costs the waterskin. The page of the waterskin says so before, and the bag and the box after.
+- **If the waterskin is lost with the pack, all lies in the pack.** Taking it back, the waterskin comes before the drinks, so they fit again. Whoever has drinks of their own by then takes what there is room for, and the rest stays in the pack.
+- **The limit is asked in one place**, where something goes into a player's bag (`put` in `sim/pack.ts`). A box asks nothing.
+- **What is made from drinks may take the place of these drinks**, also above the limit. Otherwise somebody with eight dirty waters and no waterskin could not boil them.
+- **Every drink in the bag shows its share of the room**: 2/3 and 1/3 are three drinks in a room for three. The line above the bag has the sum, "Drinks 3/3". A room for each kind would be a lie, and the sum on each tile would hide how many there are of it.
+- **The number of drinks is told before a full bag.** With both, room in the bag would not help.
+- **The automated player goes back for a lost pack only if something in it still fits.** Otherwise it would turn back for ever for the water that it had to leave.
 
 ## New versions (#117)
 

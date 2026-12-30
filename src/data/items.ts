@@ -88,7 +88,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   decoy: { name: 'Decoy', kind: 'gadget', stack: 5, about: 'A rattling tin. Stand still to throw it, or drop it as you walk. They go and look.', use: { time: 0.3 } },
   hideCoat: { name: 'Hide coat', kind: 'worn', stack: 1, about: 'Warm, and keeps off the rain.' },
   paddedVest: { name: 'Padded vest', kind: 'worn', stack: 1, about: 'Takes a quarter off every blow.' },
-  waterskin: { name: 'Waterskin', kind: 'worn', stack: 1, about: 'Each drink goes nearly half as far again.' },
+  waterskin: { name: 'Waterskin', kind: 'worn', stack: 1, about: 'Room for ten drinks instead of three.' },
   satchel: { name: 'Satchel', kind: 'worn', stack: 1, about: 'Room for six more things.' },
   modulator: { name: 'Modulator', kind: 'story', stack: 1, about: 'It gives a signal a voice.', required: true },
 
@@ -125,7 +125,6 @@ export const QUICK = {
 };
 
 /**
- * Drawing water where it is fresh. One handful at a time, and no more than one stack: the water does not run out, but the bag would fill with it. `hands` is how
- * far in from the bank they reach.
+ * Drawing water where it is fresh. One handful at a time, as long as there is room for another drink. `hands` is how far in from the bank they reach.
  */
 export const WATER = { item: 'dirtyWater', time: 0.8, reach: 0.9, hands: 0.3 } as const;

@@ -78,11 +78,13 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Another measures the contrast of all text as it is drawn, over white and over black. The caves are in both: each cave by its name, the mouths and gaps barred, being opened and open, what each ground says, the mask, what can be looked at in each, the door of the cell, a lost pack and all key gear.
   Play is also checked at 915x412, 568x260, 568x320 and 640x300. Less shaking and less flashing hold in all four caves: the star on key gear, the lamps and the root in the Choir are steady, its spores are dull, rooms open slowly, a barrier that breaks moves nothing, and after a cave the day comes up in 2 s. What warns stays: the pores rise, and a root that cracks throws up chips and is heard. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
+- The title is there with the first paint, before the game itself (#87). A tap on Play is answered at once, and the game starts as soon as everything is ready. All graphics programs are built before that,
+  and the models of the Kept, of damaged pieces and of the open gate too, so that nothing of this comes in the middle of a fight. "Getting ready" in `docs/ARCHITECTURE.md` says what to add for something new.
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
-  blows; the waterskin, with which a drink gives 1.4 times as much; and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
+  blows; the waterskin, with which one carries ten drinks instead of three (#128); and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
   They are cut to every survivor (#29): four builds, nine cuts of hair and hats, each piece in orange, and what they have of their own stays in front.
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
@@ -114,6 +116,9 @@ And ten days on seeds 31 to 40:
 **The gear of #28 changed little for the bot**, measured on the same seeds just before it, after #25 had been joined with the settings (#37) and the fixes to raids and sleep (#111): over three days 6, 6 and 25 health lost to blows (careful, wakeful, careless), over ten days 107, 118 and 136, and 10, 10 and 8 lived.
 The reason is that it hardly gets to wear anything. It does not hunt, so in ten days no careful or wakeful one had the hides for even a waterskin; 4 of the 10 careless ones, who fight more animals, sewed one.
 Given 14 hides at the start, six careful ones (seeds 31 to 36) sewed the waterskin and the vest, five also the satchel and the coat. All lived, and they lost 51 health to blows in ten days, where the same six lost 111 without the hides. **Vest and coat together are strong for whoever hunts**; whether too strong is for the balance (#40).
+
+**Three drinks (#128) did no harm to the bot**, measured on the same seeds just before: over three days all 20 of each style did everything, before and after. Over ten days 9, 10 and 9 of 10 lived, before 10, 10 and 8; the careful one that did not was beaten by the Hollow in a cave and not thirsty. The careless one lost 177 health to blows
+instead of 141, most of that to boars, which ten games are too few to judge. The careful and the wakeful one never had a waterskin, so they lived on three drinks.
 
 The careful and the wakeful one go into the Tidewell on the morning of the third day, in all of these games. Each time they come out with the machete and the lantern, and have looked at two of the three clues.
 The careless one stays out of caves. All that the careful one loses to blows in the first table it loses in there: one blow each in 3 of the 20 games. In one game (seed 7) it is through the Rootcellar as well before the three days are over. The table of the bot counts key gear that lies in the box at home too.
@@ -159,7 +164,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
-2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
+2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with `main`, and waits for its review.
 3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
 4. **Milestone 5:** final death and new survivors are there (#29). Ruins, remains and journals (#30) and the clues and the journal page (#32, milestone 6) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
@@ -168,6 +173,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are a part of the island's map and the engine ("Start" in `docs/BUDGETS.md`). How long
+  they take on a phone is not known.
 - With the widest test font, which is meant to be wider than that of any phone, the line above a list in the bag ends in dots on small phones, and at 568 px with a notch only one of two messages about a full bag stays: "The rest is on the ground".
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
@@ -181,6 +188,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Close the game completely and open it again: how soon is the title there, and if you tap Play at once, how long does it say "Starting…"? Does the title jump or change when the picture behind it appears?
+- The first time that a Kept comes, a wall is damaged or a gate opens: does the picture still halt for a moment?
 - The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?
 - The next one: did you see that this is somebody else, and did you read the name? Is the figure as easy to find as the first one, on every ground? Is there a look that you did not like or that seemed wrong to you?
 - Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30).
@@ -192,6 +201,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - Is a decoy worth two scrap and a rope to you, or do they lie in the bag? Is twenty seconds long enough to do something with it?
 - A decoy stops at the first wall, your own too. Did you ever want to throw one out over your walls at night?
 - What you wear shows on the figure. Can you tell the pieces apart on your phone, and do you still find yourself at once? Is it too much with everything on?
+- Three drinks without a waterskin and ten with one: did you notice where the room comes from, and was three too few before you had one?
 - Coat, vest, satchel and waterskin: which did you make first, and did you notice what it did? Is hide hard to come by?
 - The bow: was the number of arrows on the button enough, or did you run out by surprise? Did you go and pick them up again?
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?

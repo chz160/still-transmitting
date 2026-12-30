@@ -42,6 +42,7 @@ export class EarshotView {
     geometry.setAttribute('position', new BufferAttribute(at, 3));
     geometry.setIndex(index);
     this.mesh = new Mesh(geometry, new ShaderMaterial({
+      name: 'earshot',
       transparent: true, depthWrite: false, side: DoubleSide,
       uniforms: { uRadius: { value: 1 }, uShare: { value: 0 }, uPixel: { value: 0.03 }, uLoud: { value: 0 }, uWide: { value: 2 }, uLight: { value: new Color(LIGHT) }, uDark: { value: new Color(DARK) } },
       vertexShader: `

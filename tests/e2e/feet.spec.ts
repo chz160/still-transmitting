@@ -7,6 +7,7 @@ import { GROUND_STEPS, SWELL, WINDY, type Bed, type Part } from '../../src/data/
 import { G } from '../../src/sim/world/area.ts';
 import { buildCave } from '../../src/sim/world/cave.ts';
 import { BANDS, bands, db, loudest, peak, prominence, unpack } from '../helpers/audio.ts';
+import { holdFrames } from '../helpers/page.ts';
 
 /**
  * The player's own steps: how much there is to hear of them in each cave, with its echo and what is always heard there, against grass and sand on the island. Nobody can listen in a test. It
@@ -47,8 +48,9 @@ test.describe.configure({ mode: 'default' });
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
   page = await browser.newPage();
   // The game itself does nothing here, so that all the time is for the sounds.
-  await page.addInitScript(() => (window.requestAnimationFrame = () => 0));
+  await holdFrames(page, false);
   await page.goto('/?map=test');
+  await page.waitForFunction(() => '__audio' in window, null, { polling: 50 });
 });
 test.afterAll(() => page.close());
 

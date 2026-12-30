@@ -20,6 +20,7 @@ import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { count } from '../../src/sim/pack.ts';
+import { getArea } from '../../src/sim/world/world.ts';
 import { canStand } from '../../src/sim/move.ts';
 import { lineClear } from '../../src/sim/path.ts';
 import { hashState } from '../../src/sim/save.ts';
@@ -180,6 +181,40 @@ describe('each layer on its own', () => {
     p.needs.thirst = 40;
     m.perceive(sim);
     expect(remedy(m, 'thirst')).toBeNull();
+  });
+
+  it('fetches as many drinks as it can carry, and does not stay at the water for more', () => {
+    for (const [skin, most] of [[false, 3], [true, 10]] as const) {
+      const sim = field();
+      const p = sim.state.player;
+      const { fresh, w } = sim.area;
+      const pond = fresh.findIndex((f, i) => !!f && !fresh[i + 1] && sim.paths.open(sim.area, (i % w) + 1, Math.floor(i / w)));
+      const [x, y] = [(pond % w) + 1.5, Math.floor(pond / w) + 0.5];
+      standAt(sim, x, y, Math.PI);
+      p.pack = [{ item: 'herbTea', n: 1 }, ...(skin ? [{ item: 'waterskin' as const, n: 1 }] : [])];
+      let last: string | null = '';
+      const { m } = letPlay(sim, [{ think: (m) => { const act = obtain(m, 'dirtyWater', 20, 'test'); last = act && act.why; return act; } } as Layer], 20);
+      expect([last, m.have('dirtyWater')], `${skin}`).toEqual([null, most - 1]);
+      // What is boiled takes the place of what it was, so that goes on.
+      raise(sim, 'campfire', Math.floor(x) + 1, Math.floor(y));
+      letPlay(sim, [{ think: (m) => obtain(m, 'cleanWater', 2, 'test') } as Layer], 20, { mind: m });
+      expect([m.have('cleanWater'), m.have('dirtyWater')], `${skin}`).toEqual([2, most - 3]);
+    }
+  });
+
+  it('leaves the water that it has no room for in its pack in the cave, and does not turn back for it', () => {
+    const sim = captive({ pack: false });
+    const p = sim.state.player;
+    sim.state.kept.length = 0;
+    const heap = getArea('tidewell').cave!.heap!;
+    sim.state.packs = [{ id: 900, area: 'tidewell', ...heap, pack: [{ item: 'cleanWater', n: 8 }, { item: 'wood', n: 2 }], weapon: null, quick: null }];
+    standAt(sim, heap.x - 2, heap.y);
+    p.held = false;
+    const escape = new Escape(new Fight());
+    letPlay(sim, [escape], 90, { done: () => sim.area.id === 'island' });
+    expect(count(p.pack, 'cleanWater')).toBe(3);
+    expect(sim.state.packs[0]!.pack).toEqual([{ item: 'cleanWater', n: 5 }]);
+    expect(sim.area.id).toBe('island');
   });
 
   it('goes to its fire sooner on a wet night than on a dry one', () => {

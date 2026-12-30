@@ -9,7 +9,7 @@ import { idleInput, type AreaId, type Cause, type Player, type SimEvent } from '
 /** What somebody carries who has got by for a while: every place in the bag is taken. */
 export const FULL_PACK: Player['pack'] = [
   { item: 'stoneAxe', n: 1 }, { item: 'spear', n: 1 }, { item: 'torch', n: 1, wear: 77.25 }, { item: 'wood', n: 30 }, { item: 'stone', n: 18 }, { item: 'fibre', n: 20 },
-  { item: 'berries', n: 7 }, { item: 'bandage', n: 2 }, { item: 'cookedMeat', n: 3 }, { item: 'cleanWater', n: 4 }, { item: 'rope', n: 2 }, { item: 'leaves', n: 14 },
+  { item: 'berries', n: 7 }, { item: 'bandage', n: 2 }, { item: 'cookedMeat', n: 3 }, { item: 'cleanWater', n: 3 }, { item: 'rope', n: 2 }, { item: 'leaves', n: 14 },
 ];
 
 export const armed = (sim: Sim): Sim => {

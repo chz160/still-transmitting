@@ -341,7 +341,7 @@ describe('the way out', () => {
       expect(p.pack.map((o) => o.item)).toContain('machete');
       expect(all([...p.pack, ...(s.packs[0]?.pack ?? [])])).toEqual(before);
       expect(s.packs[0]!.pack.length).toBeGreaterThan(0);
-      expect(sim.events).toContainEqual({ type: 'packBack', ...cells.heap, left: s.packs[0]!.pack.length });
+      expect(sim.events).toContainEqual({ type: 'packBack', ...cells.heap, left: s.packs[0]!.pack.length, why: 'bagFull' });
       expect(wrongWith(sim, true)).toBeNull();
     }
   });

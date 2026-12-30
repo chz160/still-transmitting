@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { Weather } from '../../src/data/weather.ts';
 import type { Engine } from '../../src/render/engine.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -29,13 +29,21 @@ export interface GlTally {
 
 /**
  * Lets the test decide when frames happen, so that it is as fast as the machine allows and the same every time. Drawing in software can take
- * more than a second a frame on a busy CI machine. Must run before the game does.
+ * more than a second a frame on a busy CI machine. Must run before the game does. With `wait`, opening a page also waits for the game.
  */
-export async function holdFrames(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+export async function holdFrames(page: Page, wait = true): Promise<void> {
+  await page.addInitScript((wait) => {
     let waiting: FrameRequestCallback[] = [];
     let now = 0;
-    window.requestAnimationFrame = (f) => waiting.push(f);
+    // While the game is being built, the page only waits for a frame to know that a tap has its answer on the screen, and that has to come by itself.
+    // The game's own first frame is held as well. It is the first that anybody asks for once the canvas is on the page.
+    const real = window.requestAnimationFrame.bind(window);
+    let own = false;
+    window.requestAnimationFrame = (f) => {
+      const first = !own && document.getElementById('view') !== null;
+      own ||= first;
+      return first || '__game' in window ? waiting.push(f) : real(f);
+    };
     Object.assign(window, {
       __frames: (n: number, ms = 33) => {
         for (let i = 0; i < n; i++) {
@@ -43,9 +51,71 @@ export async function holdFrames(page: Page): Promise<void> {
           waiting = [];
           now += ms;
           for (const f of due) f(now);
+          // On another map the world, or the button on a page, waits until that is made, for as many frames as the machine needs. Here it is always one.
+          const g = (window as unknown as Partial<TestWindow>).__game;
+          if (wait && g && !g.engine.stocked) g.engine.finish();
         }
       },
     });
+  }, wait);
+  if (wait) waitForGame(page);
+  // Every test in which something new is drawn checks that it was prepared, without having to know about that.
+  page.on('console', (m) => expect.soft(m.text()).not.toContain('A graphics program was built in the middle of play'));
+}
+
+/**
+ * Opening a page then waits until the game has been built and is ready to be played, as a player would. The title is on the screen well before that,
+ * which start.spec.ts is about.
+ */
+export function waitForGame(page: Page): void {
+  for (const how of ['goto', 'reload'] as const) {
+    const real = page[how].bind(page) as (...a: unknown[]) => ReturnType<Page['goto']>;
+    page[how] = async (...a: unknown[]) => {
+      const answer = await real(...a);
+      await gameReady(page);
+      return answer;
+    };
+  }
+}
+
+/** For a page that the game itself has opened again: until it is ready to be played. */
+export async function gameReady(page: Page): Promise<void> {
+  await gameThere(page);
+  // A saved game may be found only after that, and what is seen there has to be built as well. In play it comes with the frames, which a test may hold.
+  await page.waitForFunction(() => !document.querySelector('.title .late'), null, { polling: 50 });
+  const built = await page.evaluate(() => {
+    const g = (window as unknown as Partial<TestWindow>).__game;
+    return !g || g.engine.lost || (g.engine.ready && g.engine.stocked);
+  });
+  if (!built) await gameThere(page);
+}
+
+export async function gameThere(page: Page): Promise<void> {
+  // Not once a frame, because the test may hold those. A game that cannot be loaded will not come. A page that has only just begun to open does not even have the title.
+  await page.waitForFunction(() => '__game' in window || ('early' in window && window.early.failed), null, { polling: 50 });
+  await page.evaluate(() => {
+    const w = window as unknown as Partial<TestWindow>;
+    w.__game?.engine.finish();
+    // Play also waits for the first picture. Where the frames are not held, it comes by itself.
+    w.__frames?.(1, 0);
+  });
+}
+
+/** Until everything is built again after the browser gave the graphics context back, and there is a picture. For a page whose frames are held. */
+export async function pictureBack(page: Page): Promise<void> {
+  await page.waitForFunction(() => !(window as unknown as TestWindow).__game.engine.lost, null, { polling: 50 });
+  await page.evaluate(() => {
+    const w = window as unknown as TestWindow;
+    w.__game.engine.finish();
+    // A paused game draws it only once, so this has to be a real one.
+    const gl = w.__gl as GlTally | undefined;
+    const skip = gl?.skip ?? false;
+    if (gl) gl.skip = false;
+    w.__frames(1, 0);
+    if (gl) gl.skip = skip;
+    // Drawn in software this takes seconds on a busy machine, and the page would only answer after that. Asking for a pixel waits for it here.
+    const real = w.__game.engine.renderer.getContext();
+    real.readPixels(0, 0, 1, 1, real.RGBA, real.UNSIGNED_BYTE, new Uint8Array(4));
   });
 }
 

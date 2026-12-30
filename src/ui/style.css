@@ -1208,6 +1208,16 @@ button.tile {
   line-height: 20px;
   text-shadow: 0 0 3px #0c1518, 0 0 3px #0c1518, 0 0 3px #0c1518;
 }
+/* So many of so many: as wide as the smallest place allows. */
+.tile b.of {
+  right: 0;
+  left: 0;
+  font-size: 16px;
+  text-align: center;
+}
+.tile:has(b.of) > svg {
+  translate: 0 -22%;
+}
 /* In the hand, or on the quick button */
 .tile span,
 .row .pic span {
@@ -2066,7 +2076,7 @@ button.tile {
   background: var(--panel);
   border: 2px solid var(--line);
 }
-.gear.down {
+.gear:is(.down, .busy) {
   background: #f4f6f1;
   color: #132024;
 }
@@ -2187,6 +2197,11 @@ button.tile {
 }
 .go.down {
   filter: brightness(1.2);
+}
+/* Pressed, and waiting for the game to be ready. It keeps its width, so the words need all of it, whatever the rules for small phones say. */
+.page .go.go.go.busy {
+  padding: 0;
+  opacity: 0.75;
 }
 .row {
   display: flex;
