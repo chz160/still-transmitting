@@ -37,7 +37,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The bag, its other pages and the storage box can also be used on old small phones, down to 568x260 (#96): nothing to tap is under 48 px, and what does not fit scrolls.
 - Building: a third tab in the bag has the twelve blueprints. An outline goes ahead of the player, with buttons to place, turn and cancel; the large button then
   puts the materials in and repairs. The outline gives way to a boar that charges and to a Kept that is coming or that is near and seen, and one behind a wall or a trunk is only marked,
-  as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
+  as always; the marks keep clear of the outline's buttons and words. Pieces can be taken down again, small ones can be moved for free within the base (#131), and a storage box has a page to move stacks. Breakers break pieces, traps hurt the Kept, fires
   keep them out, and walls stop feet, sight, blows and arrows.
 - Sleep: from dusk on, the button at a finished shelter lets the night pass, and a page tells the news of it.
 - The game saves by itself, also what was done in the bag or a box, and comes back paused where it was left, after the phone has closed the page too. What is known of the
@@ -254,6 +254,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - Building: was it clear how to get from the bag to a finished piece? Does the outline go where you expect while you walk?
 - Did the placing buttons ever get in the way when a Kept came, or come back too early or too late?
 - Taking a piece down is in the Build tab of the bag. Did you find it, and is a second the right time to hold the button?
+- "Move" stands above "Take down" in the Build tab (#131): did you find it, did you trust that nothing in the box would be lost, and did you ever want to move something and could not?
 - A wall marked out by mistake has to be taken down through the bag. Does that happen, and is it a nuisance?
 - Does the game hang for a moment when the Build tab is opened for the first time? It draws the twelve pictures then.
 - The storage box: did you always know which side is the bag?
