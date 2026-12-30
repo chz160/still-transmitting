@@ -94,6 +94,8 @@ describe('a piece that is moved', () => {
     const s = fill(sim, mark(sim, 'storage', X, Y), 3);
     move(sim, s, X, Y - 1);
     expect(s).toMatchObject({ x: X, y: Y - 1, done: false, solid: false, put: { wood: 3 } });
+    // Also what stands in nobody's way is known in its new place, and no longer in the old one.
+    expect([canPlace(sim, 'wall', X, Y, 0), canPlace(sim, 'wall', X, Y - 1, 0)]).toEqual([null, 'taken']);
   });
 
   it('leaves the ground free and takes the new one, for feet, for paths and for the next piece', () => {
@@ -340,6 +342,9 @@ describe('with the Kept about', () => {
     expect(canMove(sim, s, X - 10, Y + 2, 0)).toBeNull();
     move(sim, s, X - 10, Y + 2);
     expect(s).toMatchObject({ x: X - 10, y: Y + 2 });
+    // Not first to the old place and only then on.
+    const goal = k.route.at(-1);
+    if (goal) expect(Math.hypot(goal.x - s.x - 0.5, goal.y - s.y - 0.5)).toBeLessThan(3);
     // Nobody is in its way, and no other piece is as near.
     standAt(sim, X - 1, Y + 9);
     expect(k.prey).toBe(s.id);

@@ -555,6 +555,8 @@ describe('moving', () => {
     play.take('move');
     play.tap();
     standAt(sim, X - 0.5, Y - 1.5);
+    play.tick();
+    expect(placing.spot!.problem).toBeNull();
     play.tap();
     expect([play.sent, placing.lifted]).toEqual([[], s.id]);
     play.run(PLACING.settle);
