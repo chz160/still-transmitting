@@ -2,12 +2,12 @@ import { LAYOUT, type Layout } from '../data/controls.ts';
 import { screenToWorld } from '../render/direction.ts';
 import type { Command, Input } from '../sim/types.ts';
 
+export { onTap } from './tap.ts';
+
 /** Distance from the stick's centre, in CSS px, that counts as full tilt. */
 const STICK_RADIUS = 50;
 /** The camera looks down at a slant, so a metre of ground is drawn this much shorter up the screen than across it (engine ELEVATION). */
 const SQUASH = Math.sin(0.66);
-/** How far outside a button, in CSS px, a thumb may lift and still press it. */
-const SLACK = 12;
 /** From this many times as wide as high on, the picture counts as wide. The narrowest phone has 2.05. */
 const WIDE = 2;
 type HoldButton = 'action' | 'dodge' | 'quick' | 'place';
@@ -215,50 +215,4 @@ export class Controls {
     this.pressed.clear();
     return input;
   }
-}
-
-/**
- * Calls back when a button inside `root` is tapped. Browsers send no `click` for a second finger while the first is down, so
- * with `click` alone the camera and pause buttons would be dead while walking. Unlike clicks, pointers also come from buttons that are disabled.
- */
-export function onTap(root: HTMLElement, act: (button: HTMLElement, at: number) => void): void {
-  const down = new Map<number, HTMLButtonElement>();
-  const find = (e: Event) => (e.target as Element).closest('button');
-  root.addEventListener('pointerdown', (e) => {
-    const b = find(e);
-    if (!b || b.disabled || e.button !== 0) return;
-    b.setPointerCapture(e.pointerId);
-    b.classList.add('down');
-    down.set(e.pointerId, b);
-  });
-  const end = (e: PointerEvent) => {
-    const b = down.get(e.pointerId);
-    if (!b) return;
-    down.delete(e.pointerId);
-    b.classList.remove('down');
-    const r = b.getBoundingClientRect();
-    const inside = e.clientX > r.left - SLACK && e.clientX < r.right + SLACK && e.clientY > r.top - SLACK && e.clientY < r.bottom + SLACK;
-    // Another finger may have been faster.
-    if (e.type === 'pointerup' && inside && !b.disabled) act(b, e.timeStamp);
-  };
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) root.addEventListener(t, end);
-  // Keyboard and screen readers click without a pointer, which shows as a click count of zero.
-  root.addEventListener('click', (e) => {
-    const b = find(e);
-    if (b && e.detail === 0) act(b, e.timeStamp);
-  });
-}
-
-/** Stops the browser from treating play as scrolling, zooming or selecting. */
-export function blockGestures(root: HTMLElement): void {
-  const stop = (e: Event) => e.preventDefault();
-  for (const t of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(t, stop, { passive: false });
-  root.addEventListener(
-    'touchmove',
-    (e) => {
-      // Lists may scroll; nothing else may.
-      if (e.cancelable && (!(e.target as Element).closest('.scroll') || e.touches.length > 1)) e.preventDefault();
-    },
-    { passive: false },
-  );
 }

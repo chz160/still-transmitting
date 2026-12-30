@@ -24,7 +24,8 @@ export class Updates {
   /** Runs while the page is about to open again by itself. */
   private timer: ReturnType<typeof setTimeout> | null = null;
   private fingers = new Set<number>();
-  private touched = -Infinity;
+  /** The title is there before this is, so a touch may just have been missed. */
+  private touched = performance.now();
   /** It has been told to, and is still here. */
   private leaving = false;
   /** What has run in this visit is still known after a reload. */

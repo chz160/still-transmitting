@@ -34,7 +34,6 @@ type Game = TestWindow['__game'] & {
   saves: { trouble: string | null; save(): void; sure(): Promise<boolean> };
   pages: { name: PageName | ''; open(name: PageName, html: string): void; restarting(on: boolean): void; root: HTMLElement };
   updates: { ask(back: () => void): void };
-  turn: HTMLElement;
   dark: HTMLElement;
   engine: { lost: boolean };
   clock: { advance(s: number): number };
@@ -247,6 +246,7 @@ export const MENU_SCREENS: Screen[] = [
 export const PAGE_SCREENS: Screen[] = [
   { name: 'title', open: (s) => s.g.showTitle() },
   { name: 'title, looking for a game', open: (s) => s.g.showTitle(true) },
+  { name: 'title, tapped before the game is ready', open: (s) => (s.g.showTitle(), Object.defineProperty(s.g, 'startable', { value: false, configurable: true }), s.tap('.title [data-act=play]')), sees: '.go.busy' },
   { name: 'title, damaged game', open: (s) => s.g.showTitle(false, 'Your last game was damaged and cannot be opened. You can start a new one.') },
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
@@ -278,7 +278,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'backup, typing', open: (s) => (s.g.pause(), s.g.backupPages.typing('ABCD-EFGH')) },
   { name: 'backup, newer', open: (s) => (s.g.pause(), s.g.backupPages.askReload('')) },
   { name: 'backup, load', open: (s) => (s.g.pause(), s.g.backupPages.askLoad(s.g.sim.state, { code: 'x', sum: 'x' })) },
-  { name: 'turn the phone', open: (s) => void (s.g.turn.hidden = false) },
+  { name: 'turn the phone', open: () => void (window.early.turn.hidden = false) },
   // The most that the page about the end of somebody has to say, and the first words of the next one.
   { name: 'defeat, with all there is to say', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, cause: 'kept', defeated: true, captured: true, ashore: { tick: -52 * 480 * 30, x: 1, y: 1 }, lost: { pack: 901, carried: [{ item: 'wood', n: 1 }] } }), s.g.sim.state.packs.push({ id: 901, area: 'tidewell', x: 33.5, y: 20.5, pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null }), (s.g.saves.trouble = 'full'), s.g.defeat()) },
   { name: 'the next survivor, and who that is', open: (s) => (Object.assign(s.g.sim.state.player, { ...c.LONGEST, nth: 2 }), s.g.banner.introduce(s.g.sim.state.player), s.play(1)), sees: '.banner' },
@@ -318,7 +318,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
     const s: Stage = {
       g,
       fresh() {
-        g.turn.hidden = true;
+        window.early.turn.hidden = true;
+        delete (g as { startable?: boolean }).startable;
         g.engine.lost = false;
         g.dark.hidden = true;
         g.placing.stop();

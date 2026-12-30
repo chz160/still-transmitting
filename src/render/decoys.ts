@@ -23,7 +23,7 @@ const m4 = new Matrix4();
 
 /** All rings in one mesh, each as bright as its own beat says. */
 class Rings {
-  readonly mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+  readonly mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ name: 'decoy ring', vertexColors: true, transparent: true, depthWrite: false }));
   private room = 0;
   private n = 0;
 
@@ -87,6 +87,8 @@ export class DecoysView {
   constructor(material: Material) {
     this.tins = new Batch(this.group, tinGeometry(), material, true, 8);
     this.tins.flush();
+    // Its program is built ahead of time, and depends on what the rings have: colours that can be seen through.
+    this.rings.start(1);
     this.rings.flush();
     this.group.add(this.rings.mesh);
   }

@@ -76,6 +76,8 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Another measures the contrast of all text as it is drawn, over white and over black. The caves are in both: each cave by its name, the mouths and gaps barred, being opened and open, what each ground says, the mask, what can be looked at in each, the door of the cell, a lost pack and all key gear.
   Play is also checked at 915x412, 568x260, 568x320 and 640x300. Less shaking and less flashing hold in all four caves: the star on key gear, the lamps and the root in the Choir are steady, its spores are dull, rooms open slowly, a barrier that breaks moves nothing, and after a cave the day comes up in 2 s. What warns stays: the pores rise, and a root that cracks throws up chips and is heard. How to add a screen to both: "Every screen is on one list" in `docs/ARCHITECTURE.md`.
 - Full screen and landscape, pausing for a call or a turned phone, recovery from a lost picture, and picture quality that adjusts itself.
+- The title is there with the first paint, before the game itself (#87). A tap on Play is answered at once, and the game starts as soon as everything is ready. All graphics programs are built before that,
+  and the models of the Kept, of damaged pieces and of the open gate too, so that nothing of this comes in the middle of a fight. "Getting ready" in `docs/ARCHITECTURE.md` says what to add for something new.
 - At most 60 pictures a second on faster screens, evenly spaced (45 at 90 Hz). "Smoother picture, uses more battery" in the settings switches that off, for this phone (#84, done and merged).
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
@@ -160,7 +162,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 1. **Playtests that are due:** #45 (milestone 2) and #46 (milestone 3). The questions are at the end of this page.
-2. **Milestone 3:** only #87 is still open, models and shaders prepared behind the title page.
+2. **Milestone 3:** #87, models and shaders prepared behind the title page, is finished and joined with `main`, and waits for its review.
 3. **Milestone 4 (Island):** its playtest (#47). All of its issues are done.
 4. **Milestone 5:** final death and new survivors are there (#29). Ruins, remains and journals (#30) and the clues and the journal page (#32, milestone 6) are being built. After that Vale (#33), and the Warden and the way out (#34). All of them have what they need from the caves.
 
@@ -169,6 +171,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
+- While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are a part of the island's map and the engine ("Start" in `docs/BUDGETS.md`). How long
+  they take on a phone is not known.
 - With the widest test font, which is meant to be wider than that of any phone, the line above a list in the bag ends in dots on small phones, and at 568 px with a notch only one of two messages about a full bag stays: "The rest is on the ground".
 - Birds are heard and marked, but only a few specks are seen when they fly up.
 - Nobody has listened to the sound and the music, on any speaker. They were only measured, and that says nothing about whether they are pleasant or frightening.
@@ -182,6 +186,8 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- Close the game completely and open it again: how soon is the title there, and if you tap Play at once, how long does it say "Starting…"? Does the title jump or change when the picture behind it appears?
+- The first time that a Kept comes, a wall is damaged or a gate opens: does the picture still halt for a moment?
 - The end of a survivor: did the page feel like the end of somebody, or like a message of a game? Did you want to go on, and was it clear that the world stays as it is?
 - The next one: did you see that this is somebody else, and did you read the name? Is the figure as easy to find as the first one, on every ground? Is there a look that you did not like or that seemed wrong to you?
 - Did you know where to look for the bag of the last one, and did you go for it? Was it too far, or too easy? There is no mark on the map until the journal (#30).

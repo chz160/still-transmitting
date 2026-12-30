@@ -183,8 +183,8 @@ export class PlayerView extends ActorView {
     this.body.dispose();
   }
 
-  /** Puts on what is in the bag. That changes seldom, so the figure is made anew each time and stays one draw call. */
-  private wear(p: Player, masked: boolean): void {
+  /** Puts on what is in the bag. That changes seldom, so the figure is made anew each time and stays one draw call. For the first picture of a game this is done ahead of it. */
+  wear(p: Player, masked: boolean): void {
     let same = masked === this.masked;
     for (const id of SHOWN) {
       // Whoever lies there has let go of the lantern.
@@ -261,7 +261,12 @@ const BLOW = { quick: { time: 0.4, from: 0.3, to: 0.7 }, heavy: { time: 1.05, fr
 /** Seconds until one that was hurt badly limps, and until it no longer does. */
 const LIMP = 0.4;
 
-const keptGeometry = new Map<Outfit, BufferGeometry>();
+const keptGeometries = new Map<Outfit, BufferGeometry>();
+export function keptGeometry(outfit: Outfit): BufferGeometry {
+  let g = keptGeometries.get(outfit);
+  if (!g) keptGeometries.set(outfit, (g = personGeometry(outfit)));
+  return g;
+}
 
 export class KeptView extends ActorView {
   protected override readonly cut = 'figure';
@@ -273,9 +278,7 @@ export class KeptView extends ActorView {
 
   constructor(public readonly type: KeptType, material: Material, id = 0) {
     const outfit = outfitOf(type, id);
-    let g = keptGeometry.get(outfit);
-    if (!g) keptGeometry.set(outfit, (g = personGeometry(outfit)));
-    super(new Figure(g, material, outfit), material);
+    super(new Figure(keptGeometry(outfit), material, outfit), material);
     this.pose.kept = true;
     this.size = outfit.scale ?? 1;
   }

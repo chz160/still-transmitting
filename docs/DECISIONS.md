@@ -390,6 +390,21 @@ Small choices made without asking. Newest last.
 - **The ground is drawn after everything solid that stands on it** (#85), because three.js would draw it first and then paint trees and walls over it. The picture is the same but for single pixels where two faces are equally
   far away: there the one drawn last shows, and that is now the ground. In 120 pictures of the heaviest places 17 had one such pixel, and in 1,030 others there were at most 15 of 376,980. They are left alone. Drawing the ground a
   hair farther away, or letting it lose every tie, changed more pixels and not fewer.
+- **The title is written into `index.html` by the build**, as a small script that makes it with the functions of the game, and not as markup beside them. Two versions of one page would drift apart, and whether the guide to the home
+  screen, "Looking for your game…" or the page for turning the phone is to be seen is only known on the phone. The game takes over the elements instead of making them anew, or a thumb that is on Play at that moment would press nothing.
+- **Play waits for all graphics programs, the ones for the other setting of shadows too** (#87). The quality drops when pictures are late already, so that is the worst moment to build fifteen more. Whoever taps early sees "Starting…"
+  on the button, and then the programs are built in one go before the picture behind the title. The title goes one frame after that picture, never before it: an empty screen with a joystick on it looks broken. Models are
+  not waited for, except those of the picture itself: one a frame is little, and the Kept come first. Only a tap on Play makes this hurry, not one that closes the guide or asks for a backup.
+- **The game is built in pieces, the island's map in six** (#87), so that a tap on the title gets its answer after one of them. The page is painted between two pieces only if something was tapped: each time costs a few
+  hundredths of a second, and whoever just waits wants the game. A game that is opened again shows its page at once, and the old picture behind it until the new one is all there.
+- **On the way into a cave or out of it the world waits in the dark until the picture is ready** (#87), instead of standing still on the old one for one long frame. It is as long in all, a tap has its answer meanwhile, and the
+  Kept inside do not move before they can be seen. The ground is not made ahead of time: it would take memory for four caves that may never be entered.
+- **With less flashing the first picture behind the title comes out of the dark in two seconds** (#87), like the day after a cave. Before, daylight lit up most of the screen at once.
+- **What others bring into the page never counts, whether it fails, throws or never answers** (#87). Cloudflare's statistics put a script into the live page, and ad blockers refuse it: those players would have been told that the game could not be loaded.
+  Only the game's own files may say that. If its style sheet does not come, the title says so as well, because nobody could play without it.
+- **A tool on the ground always looks like the one in the hand** (#87). Before, one that was thrown away before it was ever held lay there as a bundle, and was a bundle in the hand from then on.
+- **After a lost picture the page that says so stays until everything is built again**, not only until the browser gives the context back. Before, the first picture took that long to come, and the screen was empty meanwhile.
+- **If the game itself cannot be loaded or fails while it starts, the title says so and Play opens the page again.** Without this the new title would wait for ever, where there was only an empty page before.
 - **The marker's bank is remembered by the picture, not in the save.** Between two banks about as much in front, the first press may still turn the player to the other one, and the marker goes along.
   Keeping it in `player.aim` would tie the two together, but would change what is saved.
 - **More than two kinds of things that come into the bag at once are one message**: the one there is most of, and how many others. The bag shows the rest.

@@ -2031,7 +2031,7 @@ button.tile {
   background: var(--panel);
   border: 2px solid var(--line);
 }
-.gear.down {
+.gear:is(.down, .busy) {
   background: #f4f6f1;
   color: #132024;
 }
@@ -2152,6 +2152,11 @@ button.tile {
 }
 .go.down {
   filter: brightness(1.2);
+}
+/* Pressed, and waiting for the game to be ready. It keeps its width, so the words need all of it, whatever the rules for small phones say. */
+.page .go.go.go.busy {
+  padding: 0;
+  opacity: 0.75;
 }
 .row {
   display: flex;

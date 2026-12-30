@@ -6,6 +6,7 @@ import { LEVELS, LOUD, type Levelled } from '../../src/data/levels.ts';
 import { FIGURE_SECONDS, FIGURES as FIGURES_OF, FIRST, MOODS, STAGE_SOUNDS, type Figure, type Mood } from '../../src/data/music.ts';
 import { BED_NAMES, GROUND_STEPS, VOLUME, type Bed, type Part } from '../../src/data/sounds.ts';
 import type { ClipName } from '../../src/audio/clips.ts';
+import { holdFrames } from '../helpers/page.ts';
 import { above, apart, BANDS, bands, db, differ, evenBeat, heldNote, loudest, manner, overall, peak, unpack } from '../helpers/audio.ts';
 
 /**
@@ -26,8 +27,9 @@ test.describe.configure({ mode: 'default' });
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
   page = await browser.newPage();
   // The game itself does nothing here, so that all the time is for the sounds.
-  await page.addInitScript(() => (window.requestAnimationFrame = () => 0));
+  await holdFrames(page, false);
   await page.goto('/?map=test');
+  await page.waitForFunction(() => '__audio' in window, null, { polling: 50 });
   const all = await page.evaluate(async () => {
     const lab = window.__audio;
     const [clips, beds] = [{} as Record<string, string>, {} as Record<string, string>];
