@@ -13,8 +13,8 @@ export { NAME };
 export interface Shelf {
   /** Both copies, or null for each that is missing. Fails if the place cannot be used. */
   read(): Promise<unknown[]>;
-  /** Puts a copy where `choose` says, given what is there. Nobody else gets to write in between. Returns false if it said null. */
-  write(saved: Saved, choose: (there: unknown[]) => number | null): Promise<boolean>;
+  /** Puts a copy where `choose` says, given what is there. Nobody else gets to write in between. Returns false if it said null. `strict` as in `DatabaseShelf`, where there is such a thing. */
+  write(saved: Saved, choose: (there: unknown[]) => number | null, strict?: boolean): Promise<boolean>;
 }
 
 const SLOTS = [0, 1];
@@ -54,10 +54,10 @@ export class DatabaseShelf implements Shelf {
     }));
   }
 
-  private async once<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T): Promise<T> {
+  private async once<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T, durability: IDBTransactionDurability): Promise<T> {
     const db = await this.open();
     return new Promise((done, fail) => {
-      const t = db.transaction('saves', mode, { durability: this.durability });
+      const t = db.transaction('saves', mode, { durability });
       const store = t.objectStore('saves');
       let out: T;
       const asked = SLOTS.map((slot) => store.get(slot));
@@ -71,14 +71,14 @@ export class DatabaseShelf implements Shelf {
     });
   }
 
-  private async run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T): Promise<T> {
+  private async run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore, there: unknown[]) => T, durability = this.durability): Promise<T> {
     try {
-      return await within(this.once(mode, work), this.patience);
+      return await within(this.once(mode, work, durability), this.patience);
     } catch (e) {
       this.db = null;
       // Neither gets better by asking again. A connection that was lost does.
       if (isNamed(e, 'QuotaExceededError') || isNamed(e, 'TimeoutError')) throw e;
-      return within(this.once(mode, work), this.patience);
+      return within(this.once(mode, work, durability), this.patience);
     }
   }
 
@@ -86,12 +86,12 @@ export class DatabaseShelf implements Shelf {
     return this.run('readonly', (_, there) => there);
   }
 
-  write(saved: Saved, choose: (there: unknown[]) => number | null): Promise<boolean> {
+  write(saved: Saved, choose: (there: unknown[]) => number | null, strict = false): Promise<boolean> {
     return this.run('readwrite', (store, there) => {
       const slot = choose(there);
       if (slot !== null) store.put(saved, slot);
       return slot !== null;
-    });
+    }, strict ? 'strict' : undefined);
   }
 
   /**
@@ -184,6 +184,12 @@ export class Saves {
   /** Places that could not be read when the game was opened, and have not been written to since. */
   private unread = new Set<Shelf>();
   private ready = false;
+  /** What `load` finds, for whoever comes before it is done. */
+  private opening: Promise<Found> = Promise.resolve({});
+  /** Neither place could be read when the game was opened, and nothing hints at a game in them. */
+  private barren = false;
+  /** For a game that has taken the place of another one, until the first save of it has arrived. That one is written strictly. `kept` once that has worked, which it cannot in localStorage. */
+  private firm: { kept: boolean } | null = null;
   /** The last state that was sent off, and the last that has arrived. */
   private sent = '';
   private kept = '';
@@ -202,9 +208,13 @@ export class Saves {
   constructor(private build: string, private name = NAME, private main: Shelf = new DatabaseShelf(name), private quick: Shelf = new QuickShelf(name)) {}
 
   /** Finds the latest game that can be read. Also makes this the page that the game goes on in, if it saves. */
-  async load(): Promise<Found> {
-    this.ready = this.wrote = false;
-    this.next = null;
+  load(): Promise<Found> {
+    return (this.opening = this.find());
+  }
+
+  private async find(): Promise<Found> {
+    this.ready = this.wrote = this.barren = false;
+    this.next = this.firm = null;
     this.sent = this.kept = '';
     this.unread.clear();
     const errors: unknown[] = [];
@@ -245,6 +255,7 @@ export class Saves {
     const garbage = copies.some((c) => c.n < 0);
     // Without the number of the last save, a place that fails may have a later one. If both fail at once, the browser just keeps nothing.
     const later = last === null ? errors.length === 1 || errors.some((e) => isNamed(e, 'TimeoutError')) : last > Math.max(0, at);
+    this.barren = errors.length === 2 && !later;
     if (this.unread.has(this.main) && later) return { ...found, problem: 'silent' };
     if (found.state) return damaged.some((c) => c.n > at) || garbage ? { ...found, older: true } : found;
     return copies.length ? { problem: 'damaged' } : {};
@@ -301,6 +312,24 @@ export class Saves {
     return this.kept === sent;
   }
 
+  /**
+   * Keeps a game that takes the place of the one before, and says whether it is there to stay, so that no start can come back with the game before. Only a strict write to the database is. Where that
+   * does not work the game goes to localStorage, which the browser writes down when it likes. A browser that never kept anything has no game before. May take long if the browser does not answer.
+   */
+  async replace(state: GameState): Promise<boolean> {
+    if (!this.ready) {
+      const { state: other, problem } = await this.opening;
+      // The player is offered that one, or asked about it, and has not agreed to lose it.
+      if (other || problem === 'silent') return false;
+    }
+    const firm = (this.firm = { kept: false });
+    // Also if it is the same as the last one that was kept: that may not be on the disk yet.
+    this.sent = this.kept = '';
+    this.save(state);
+    await this.slowly;
+    return firm.kept || (this.barren && this.unread.size === 2 && this.trouble === 'blocked');
+  }
+
   private async drain(): Promise<void> {
     this.busy = true;
     while (this.next) {
@@ -311,8 +340,8 @@ export class Saves {
     this.busy = false;
   }
 
-  private async put(shelf: Shelf, saved: Saved): Promise<void> {
-    if (await shelf.write(saved, (there) => slotFor(there, saved, this.bad.get(shelf)))) {
+  private async put(shelf: Shelf, saved: Saved, strict = false): Promise<void> {
+    if (await shelf.write(saved, (there) => slotFor(there, saved, this.bad.get(shelf)), strict)) {
       this.kept = saved.text;
       this.unread.delete(shelf);
     } else if (this.unread.has(shelf)) {
@@ -323,10 +352,14 @@ export class Saves {
 
   private async keep(saved: Saved): Promise<void> {
     let full = false;
+    const { firm } = this;
     for (const shelf of [this.main, this.quick]) {
       try {
-        await this.put(shelf, saved);
-        if (this.trouble !== 'taken') this.trouble = null;
+        await this.put(shelf, saved, firm !== null);
+        if (this.trouble === 'taken') return;
+        this.trouble = null;
+        if (firm && shelf === this.main) firm.kept = true;
+        if (this.firm === firm) this.firm = null;
         return;
       } catch (e) {
         full ||= isNamed(e, 'QuotaExceededError');
