@@ -12,19 +12,19 @@ import { Batch } from './props.ts';
 import { castPart } from './voxel.ts';
 
 const LAMP_MODELS: Partial<Record<LightKind, () => BufferGeometry>> = { mouth: mouthGeometry, rootLight: rootLightGeometry, cageLamp: cageLampGeometry };
-const lampOf = (kind: LightKind) => once(`lamp ${kind}`, LAMP_MODELS[kind]!);
+export const lampGeometry = (kind: LightKind) => once(`lamp ${kind}`, LAMP_MODELS[kind]!);
 const clueLike = (look: ClueDef['look']) => once(`clue ${look}`, CLUE_MODELS[look]);
 const clueOf = (id: ClueId) => clueLike(CLUES[id].look);
 
 /** Makes each model that this map asks for, one at a time. */
 export function fittingModels({ cave }: Area): (() => void)[] {
   const kinds = new Set(cave?.lamps.map((l) => l.kind));
-  return [...[...kinds].map((kind) => () => void lampOf(kind)), ...(cave?.clues ?? []).map(({ id }) => () => void clueOf(id))];
+  return [...[...kinds].map((kind) => () => void lampGeometry(kind)), ...(cave?.clues ?? []).map(({ id }) => () => void clueOf(id))];
 }
 
 /** The same for all caves. */
 export const allFittingModels: readonly (() => void)[] = [
-  ...(Object.keys(LAMP_MODELS) as LightKind[]).map((kind) => () => void lampOf(kind)),
+  ...(Object.keys(LAMP_MODELS) as LightKind[]).map((kind) => () => void lampGeometry(kind)),
   ...(Object.keys(CLUE_MODELS) as ClueDef['look'][]).map((look) => () => void clueLike(look)),
 ];
 
@@ -60,7 +60,7 @@ export class FittingsView {
     if (area !== this.area) {
       this.area = area;
       for (const mesh of [...this.fixed, ...this.clues]) mesh.removeFromParent();
-      this.fixed = (area.cave?.lamps ?? []).map((l) => this.stand(lampOf(l.kind), area, l.x, l.y - (l.kind === 'mouth' ? 0.38 : 0)));
+      this.fixed = (area.cave?.lamps ?? []).map((l) => this.stand(lampGeometry(l.kind), area, l.x, l.y - (l.kind === 'mouth' ? 0.38 : 0)));
       this.clues = (area.cave?.clues ?? []).map(({ id, x, y }) => this.stand(clueOf(id), area, x, y));
     }
     const here = state.packs.filter((k) => k.area === area.id);

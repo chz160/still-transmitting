@@ -14,6 +14,7 @@ import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
 import type { RecipeId } from './data/recipes.ts';
+import { TAKEN } from './data/captureScene.ts';
 import { OPENING, WAKING, type Scene } from './data/scenes.ts';
 import { Backup } from './platform/backup.ts';
 import { QUIET, type Part } from './data/sounds.ts';
@@ -454,6 +455,8 @@ class Game {
 
   /** The game as it was left, standing still, for the player to go on when they are ready. */
   private offer(state: GameState, older?: Found['older']): void {
+    // Also one that has already begun, if this game was only found after that: its page would open under a picture that stands still.
+    this.scenes.drop();
     this.show(new Sim(state));
     this.begun = false;
     // Closing the game on that page neither brings anybody back nor leaves the page out.
@@ -564,6 +567,7 @@ class Game {
     if (scenes.includes(OPENING)) keepSeen();
     // From the first moment on this is the game that is kept, so closing it now loses neither the game nor the place in the scene.
     if (!this.begun) this.begin();
+    this.foresee();
   }
 
   /** The opening once more, for its own sake. */
@@ -578,7 +582,8 @@ class Game {
     if (this.engine.lost) return;
     if (!this.entered) void enterFullscreen();
     this.sound.unlock();
-    this.engine.finish();
+    // A stage of its own is made in the dark, a little in each frame, and what else is missing can wait for the page after it.
+    if (scenes.some((s) => s.shots.some((o) => o.set === 'world'))) this.engine.finish();
     this.shutBag();
     this.pages.close();
     this.mode = 'scene';
@@ -588,6 +593,24 @@ class Game {
     this.controls.release();
     this.engine.quality.settle();
     this.scenes.play(scenes, done, from);
+  }
+
+  /** The way from the first fall to the cell. The survivor is there already, and the game has been saved there: whatever ends this, it ends on the page that says how to get out. */
+  private carryOff(cause: Cause): void {
+    if (scenesOff() || this.engine.lost) return this.wakeInCell(cause);
+    this.leaveMap();
+    // No tap leads here, so nothing may ask for full screen.
+    this.entered = true;
+    this.stage([TAKEN], false, 0, () => {
+      this.hud.root.hidden = false;
+      this.wakeInCell(cause);
+    });
+    this.entered = false;
+  }
+
+  /** What may come at any moment is made while there is nothing else to do, behind all that a fight could ask for. */
+  private foresee(): void {
+    if (!scenesOff() && !this.sim.state.player.captured) this.engine.rehearse(TAKEN, 'later');
   }
 
   /** What is left of the scene that this survivor was in when the game was closed. Only until they have moved. */
@@ -622,6 +645,7 @@ class Game {
     this.clock.reset();
     this.engine.quality.settle();
     if (!this.begun) this.begin();
+    this.foresee();
     const { player, tick } = this.sim.state;
     if (tick - player.ashore.tick < ASHORE.tells * TICK_RATE) this.banner.introduce(player);
     // Whoever has just been woken by them must know where to look, also after closing the game at that moment. Not through `playAt`: they may still be
@@ -1319,9 +1343,10 @@ class Game {
           this.copyAway();
           break;
         case 'captured':
-          this.wakeInCell(e.cause);
+          // Before anything is shown, so that closing the game at any moment of it leads to the cell.
           this.autosave();
           this.copyAway();
+          this.carryOff(e.cause);
           break;
         case 'landed':
           // Another shore, seen with other eyes: nothing on the screen is of any use to them.
@@ -1382,7 +1407,7 @@ async function begin(): Promise<void> {
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   void keepOffline((next) => game.onNewVersion(next));
-  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING }, __audio: new Lab(), __settings: settings });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN }, __audio: new Lab(), __settings: settings });
 }
 
 /**

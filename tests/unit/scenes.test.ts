@@ -1,12 +1,16 @@
 import { Group, Mesh, MeshBasicMaterial, OrthographicCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { TAKEN } from '../../src/data/captureScene.ts';
+import { CAPTURE } from '../../src/data/caves.ts';
 import { OPENING, SCENES, SETS, STANCES, WAKING, type Shot, type Track } from '../../src/data/scenes.ts';
-import { FIRST_LOOK } from '../../src/data/survivors.ts';
+import { FIRST_LOOK, type Look } from '../../src/data/survivors.ts';
 import { Particles } from '../../src/render/effects.ts';
 import { ELEVATION } from '../../src/render/direction.ts';
 import { block } from '../../src/render/prepare.ts';
 import { Stage } from '../../src/render/scenes/stage.ts';
+import { whoGeometry } from '../../src/render/scenes/models.ts';
 import { heading, keysOf, numberAt, spotAt, walked } from '../../src/render/scenes/track.ts';
+import { getArea } from '../../src/sim/world/world.ts';
 
 /** What GAME_DESIGN section 1 keeps for later. The opening may say none of it. */
 const SECRETS = /choir|lichen|spore|kept|warden|tribe|cult|alive|dead\b|died|kill|warn|trap|lure|fungus|grow|age\b|aged|old|eleven|five|crew|expedition|signal|choice|destroy|save her|island wants/i;
@@ -27,7 +31,8 @@ describe('the scenes', () => {
     const words = SCENES.flatMap((s) => s.shots.flatMap((o) => o.words ?? [])).map((w) => w.text);
     expect(words.length).toBeGreaterThan(4);
     for (const w of words) expect(w).not.toMatch(SECRETS);
-    expect(SCENES.flatMap((s) => s.shots.flatMap((o) => o.people ?? [])).filter((p) => typeof p.who === 'object' && 'kept' in p.who)).toEqual([]);
+    // Nobody meets the Kept before they are met.
+    expect([OPENING, WAKING].flatMap((s) => s.shots.flatMap((o) => o.people ?? [])).filter((p) => typeof p.who === 'object' && 'kept' in p.who)).toEqual([]);
   });
 
   it.each(shots)('%s: words stay long enough to be read, one line at a time', (_, shot) => {
@@ -145,6 +150,81 @@ describe('the stage', () => {
     expect(lies((x, y) => Math.floor(x * 3 + y * 3))).toBeNull();
     // Nor in the sea.
     expect(lies(() => 0)).toBeNull();
+  });
+});
+
+describe('being taken alive', () => {
+  const [dragged, thrown] = TAKEN.shots as [Shot, Shot];
+  const inCell = newStage();
+  for (const make of inCell.pieces(TAKEN, FIRST_LOOK)) make();
+  const camera = new OrthographicCamera();
+  const at = (shot: Shot, id: string, t: number) => (inCell.play(shot, t, t, camera, FIRST_LOOK, null), inCell.spotOf(id, new Vector3()));
+
+  it('takes at most twelve seconds together with the fall, all of it in the dark at both ends', () => {
+    expect(CAPTURE.fall + long(TAKEN)).toBeLessThanOrEqual(12);
+    for (const o of TAKEN.shots) expect([numberAt(o.dark!, 0), numberAt(o.dark!, o.seconds)], o.name).toEqual([1, 1]);
+  });
+
+  it('says nothing, and shows one of those whom the island has kept and the survivor, on stages of its own', () => {
+    for (const o of TAKEN.shots) {
+      expect(o.words).toBeUndefined();
+      expect(o.set).not.toBe('world');
+      expect(o.player).toBeUndefined();
+      expect(o.people!.map((p) => p.who), o.name).toEqual([{ kept: 'watcher' }, 'player']);
+      // Not awake in any moment of it: they get up later.
+      expect(o.people![1]!.asleep).toBe(true);
+    }
+  });
+
+  it('drags them toward the mouth of the cave, close behind the one who drags', () => {
+    const mouth = at(dragged, 'mouth', 0)!;
+    let far = Infinity;
+    for (let t = 0; t <= dragged.seconds; t += 0.4) {
+      const [kept, survivor] = [at(dragged, 'kept', t)!, at(dragged, 'survivor', t)!];
+      expect(kept.distanceTo(survivor)).toBeGreaterThan(0.8);
+      expect(kept.distanceTo(survivor)).toBeLessThan(1.9);
+      expect(survivor.distanceTo(mouth)).toBeLessThan(far);
+      far = survivor.distanceTo(mouth);
+      expect(kept.distanceTo(mouth)).toBeLessThan(far);
+    }
+  });
+
+  it('throws them into the very cell where they wake up, and shuts its door behind them', () => {
+    const area = getArea('tidewell');
+    const { cave } = SETS.cell;
+    /** From this stage to the map of the cave. */
+    const [dx, dz] = cave.from;
+    const door = area.nodes.find((n) => n.kind === 'cellDoor')!;
+    const lamp = area.cave!.lamps.map((l) => [l.x - dx, l.y - dz]);
+    const end = thrown.seconds;
+    const shut = at(thrown, 'door', end)!;
+    expect([shut.x + dx, shut.z + dz].map((n) => Math.floor(n))).toEqual([Math.floor(door.x), Math.floor(door.y)]);
+    const here = at(thrown, 'lamp', end)!;
+    expect(lamp.some(([x, z]) => Math.hypot(here.x - x!, here.z - z!) < 0.6)).toBe(true);
+    const lies = at(thrown, 'survivor', end)!;
+    const room = (x: number, z: number) => area.cave!.rooms[Math.floor(z + dz) * area.w + Math.floor(x + dx)];
+    const { wake } = area.cave!;
+    expect(room(lies.x, lies.z)).toBeGreaterThan(0);
+    expect(room(lies.x, lies.z)).toBe(area.cave!.rooms[Math.floor(wake!.y) * area.w + Math.floor(wake!.x)]);
+    // The other one stays outside, and it is only shut once there is nobody in the way.
+    const kept = at(thrown, 'kept', end)!;
+    expect(kept.x).toBeGreaterThan(shut.x + 0.5);
+    const swings = keysOf(thrown.things!.find((o) => o.id === 'door')!.turn!);
+    expect(numberAt(thrown.dark!, swings.at(-1)![0])).toBeLessThan(0.1);
+    for (const [t] of swings) expect(at(thrown, 'survivor', t)!.x).toBeLessThan(shut.x - 1);
+  });
+
+  it('is made anew for whoever looks different, and only for them', () => {
+    const other: Look = { ...FIRST_LOOK, hair: 'straw', clothes: 'wine', orange: 'bib' };
+    expect(inCell.has(TAKEN, FIRST_LOOK)).toBe(true);
+    expect(inCell.has(TAKEN, other)).toBe(false);
+    for (const make of inCell.pieces(TAKEN, other)) make();
+    expect(inCell.has(TAKEN, other)).toBe(true);
+    expect(whoGeometry(other, true)).not.toBe(whoGeometry(FIRST_LOOK, true));
+    // Nobody but the survivor has eyes that are shut.
+    expect(whoGeometry(FIRST_LOOK, true)).not.toBe(whoGeometry(FIRST_LOOK));
+    // The opening looks the same for all of them.
+    expect(inCell.keyOf(OPENING, other)).toBe(inCell.keyOf(OPENING, FIRST_LOOK));
   });
 });
 
