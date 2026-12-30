@@ -654,6 +654,127 @@ describe('a phone that goes off without warning', () => {
     expect(await tickThere(b)).toBe(500);
   });
 
+  describe('and comes back with an older game while the database does not answer', () => {
+    const copied = async () => {
+      const a = here();
+      await a.start(at(10));
+      await a.now(at(200));
+      const before = [...first.map] as typeof written;
+      await a.now(at(500));
+      return before;
+    };
+    const asks = async (b: Backup) => {
+      expect(await b.now(at(600))).toBe('other');
+      expect(await tickThere(b)).toBe(500);
+      // Once, and then no more.
+      expect(await b.now(at(610), await seenBy(b))).toBeNull();
+      expect(await here().now(at(620))).toBeNull();
+    };
+
+    it.each([
+      ['has the latest note', 'in the next visit'], ['has the latest note', 'late'],
+      ['has the note of an earlier copy', 'in the next visit'], ['has the note of an earlier copy', 'late'],
+      ['has lost everything', 'in the next visit'], ['has lost everything', 'late'],
+    ])('asks also after that has been played for longer than the copy, if localStorage %s and the database answers %s', async (what, when) => {
+      const before = await copied();
+      if (what === 'has the latest note') writeDown();
+      if (what === 'has the note of an earlier copy') written = before;
+      let answer = () => {};
+      const late = new Promise<void>((done) => (answer = done));
+      db.kept.way = when === 'late' ? () => late : never;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      let b = restart();
+      // Later than one of the copies and earlier than the other.
+      b.goOn(at(300), async () => true);
+      if (when === 'late') answer();
+      await vi.runAllTimersAsync();
+      vi.useRealTimers();
+      await settle();
+      if (when !== 'late') {
+        // It is played on and opened again, still without an answer.
+        b = here();
+        b.goOn(at(550), async () => true);
+        await settle();
+        await settle();
+        db.kept.way = null;
+        b = here();
+        b.goOn(at(560), async () => true);
+      }
+      await asks(b);
+    });
+
+    it('asks also if the page was closed right after that', async () => {
+      await copied();
+      writeDown();
+      db.kept.way = never;
+      restart().goOn(at(300), () => new Promise(() => {}));
+      db.kept.way = null;
+      await asks(here());
+    });
+
+    it('still knows the copies that were made of the older game meanwhile, and those from before it', async () => {
+      await copied();
+      writeDown();
+      db.kept.way = never;
+      const b = restart();
+      b.goOn(at(300), async () => true);
+      expect(await b.now(at(310), await seenBy(b))).toBeNull();
+      db.kept.way = null;
+      const c = here();
+      expect(await c.now(at(320))).toBeNull();
+      expect(await tickThere(c)).toBe(320);
+      expect(c.stalled(at(320))).toBeNull();
+    });
+
+    it('stays that way if the database gives up in the middle of the next note', async () => {
+      written = await copied();
+      db.kept.way = never;
+      restart().goOn(at(300), async () => true);
+      await settle();
+      await settle();
+      db.kept.way = null;
+      const { there } = db.kept;
+      here();
+      await settle();
+      // It has read the old note, and then what was written in its place did not stay.
+      db.kept.there = there;
+      await asks(here());
+    });
+  });
+
+  it('does not count what was known before a copy was loaded, if both notes have the same number by accident', async () => {
+    const a = here();
+    await a.start(at(500));
+    const { code, sum } = a.link!;
+    db.kept.way = never;
+    const b = here();
+    b.adopt(code, '0'.repeat(16), at(50));
+    db.kept.way = null;
+    Object.assign(db.kept.there as object, { n: (b.link as unknown as { n: number }).n });
+    const c = here();
+    await settle();
+    expect(c.link!.sent).not.toContain(sum);
+    expect(await c.now(at(600))).toBe('other');
+  });
+
+  it('asks before it replaces a later copy whose answer it never got', async () => {
+    const a = here();
+    await a.start(at(500));
+    way = async (go) => {
+      await go();
+      return down();
+    };
+    expect(await a.now(at(600))).toBe('away');
+    way = null;
+    writeDown();
+    // From the title page, before the game goes on.
+    expect(await restart().now(at(550))).toBe('other');
+    const b = here();
+    b.goOn(at(550), async () => true);
+    expect(await b.now(at(700))).toBe('other');
+    expect(await tickThere(b)).toBe(600);
+  });
+
   it('does not bring it back either if the database did not work at that moment', async () => {
     const a = here();
     await a.start(at(10));
@@ -1032,11 +1153,35 @@ describe('an older game than the copy', () => {
     expect(await phone().now(at(800))).toBeNull();
   });
 
+  it('is noted at once, and stays so however long the phone takes to say whether another tab has the game', async () => {
+    await phone().start(at(500));
+    const b = phone();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    b.goOn(at(100), () => new Promise(() => {}));
+    // Not even that long: the page may be closed at any moment.
+    expect(phone().stalled(at(600))).toBe('strange');
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    await settle();
+    expect(b.stalled(at(600))).toBe('strange');
+    expect(await phone().now(at(600))).toBe('other');
+  });
+
+  it('is not forgotten to be one either if the copy came from this page, which could not keep its game', async () => {
+    const b = Object.assign(phone(), { keep: async () => false });
+    await b.start(at(400));
+    await b.now(at(500));
+    b.goOn(at(100), sure);
+    expect(await b.now(at(600))).toBe('other');
+    expect(await tickThere(b)).toBe(500);
+  });
+
   it('that lies in another tab changes nothing for the one that has gone on', async () => {
     const a = phone();
     await a.start(at(500));
     phone().goOn(at(100), async () => false);
     await settle();
+    expect(a.stalled(at(600))).toBeNull();
     expect(await a.now(at(600))).toBeNull();
     // Nor does going on with the latest.
     const c = phone();

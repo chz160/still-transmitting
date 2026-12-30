@@ -7,7 +7,7 @@ import { NO_SCENES, stored } from './address.ts';
 
 /** What preview builds put on the window. */
 export interface TestWindow {
-  __game: { sim: Sim; engine: Engine; hud: Hud; mode: string; play(): void; pause(): void; resume(): void; setWeather(what: Weather, soon?: boolean): void };
+  __game: { sim: Sim; engine: Engine; hud: Hud; mode: string; play(): void; pause(last?: boolean): void; resume(): void; setWeather(what: Weather, soon?: boolean): void };
   __gl: GlTally;
   /** With `holdFrames`: runs the game's next frames at once, each `ms` after the last. */
   __frames(n: number, ms?: number): void;

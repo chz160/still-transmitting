@@ -642,6 +642,19 @@ describe('a game that must be on the disk before its copy leaves', () => {
     expect(await again.firmly(at(5))).toBe(false);
   });
 
+  it('is there as well if the game has gone on while a slow browser opened', async () => {
+    const main = new Fake();
+    const saves = new Saves(BUILD, undefined, main, new Fake(true));
+    const state = at(10);
+    void saves.load().then(() => saves.save(state));
+    const safe = saves.firmly(state);
+    state.tick = 12;
+    await settle();
+    state.tick = 20;
+    expect(await safe).toBe(true);
+    expect(main.ticks).toContain(12);
+  });
+
   it('is not said to be there if this state was never handed over', async () => {
     const { saves } = await page(new Fake(), new Fake(true));
     expect(await saves.firmly(at(10))).toBe(false);

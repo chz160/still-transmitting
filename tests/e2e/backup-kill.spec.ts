@@ -84,6 +84,8 @@ class Phone {
   way: Way = 'arrives';
   /** Copies that have come to the end of their way. */
   sent = 0;
+  /** The browser's databases do not even open. */
+  hung = false;
   private readonly dir = mkdtempSync(join(tmpdir(), 'st-phone-'));
   private context: BrowserContext | null = null;
 
@@ -97,6 +99,7 @@ class Phone {
     await countGl(page, false);
     await holdFrames(page);
     await watched(page);
+    if (this.hung) await page.addInitScript(() => void (indexedDB.open = (() => ({})) as unknown as typeof indexedDB.open));
     await page.route('**/api/backup', async (route) => {
       const q = route.request();
       const { way } = this;
@@ -509,5 +512,54 @@ test.describe('a copy of a game that is not on the disk', () => {
     await button(page, 'Back up now').tap();
     await expect(page.getByRole('heading', { name: 'Replace the copy?' })).toBeVisible();
     expect(phone.server.rows()[0]!.sum).toBe(sum);
+  });
+
+  test('is not replaced without asking by an older game that was played on for longer while the database did not answer', async () => {
+    await withBackup();
+    let page = await phone.on();
+    await button(page, 'Continue').tap();
+    await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+    await page.evaluate(() => window.__frames(5));
+    // The player looks at another app for a moment. This is the older game, in the quick place.
+    await page.evaluate(() => window.__game.pause(true));
+    await expect.poll(() => phone.sent).toBe(2);
+    await button(page, 'Resume').tap();
+    await page.evaluate(() => window.__frames(60));
+    await page.evaluate(() => window.__game.pause());
+    await button(page, 'Backup').tap();
+    await button(page, 'Back up now').tap();
+    await expect(said(page)).toHaveText('Your game has been copied.');
+    const { sum } = phone.server.rows()[0]!;
+    const copied = await tick(page);
+    // The browser has written localStorage down.
+    await phone.off();
+
+    phone.hung = true;
+    page = await phone.on();
+    await button(page, 'Play the older one').tap({ timeout: 60_000 });
+    expect(await tick(page)).toBeLessThan(copied);
+    await button(page, 'Continue').tap();
+    await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+    await page.evaluate(() => window.__frames(150));
+    expect(await tick(page)).toBeGreaterThan(copied);
+    const quick = async () => (await log(page)).filter((o) => o === 'game: quick').length;
+    const before = await quick();
+    await page.evaluate(() => window.__game.pause(true));
+    await expect.poll(quick).toBeGreaterThan(before);
+    await phone.off();
+
+    phone.hung = false;
+    page = await phone.on();
+    await expect(button(page, 'Continue')).toBeVisible();
+    expect(await tick(page)).toBeGreaterThan(copied);
+    await play(page, 'Continue');
+    await button(page, 'Backup').tap();
+    await button(page, 'Back up now').tap();
+    await expect(page.getByRole('heading', { name: 'Replace the copy?' })).toBeVisible();
+    await expect(text(page)).toContainText('This phone is a little further on.');
+    expect(phone.server.rows()[0]!.sum).toBe(sum);
+    await button(page, 'Replace it').tap();
+    await expect(said(page)).toHaveText('Your game has been copied.');
+    expect(phone.server.rows()[0]!.sum).not.toBe(sum);
   });
 });

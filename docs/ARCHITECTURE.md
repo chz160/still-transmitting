@@ -621,8 +621,13 @@ the save that is there already once more, strictly, into its own place. So it ta
   once the game has arrived (`Backup.follow`). If the page ends before that, the next one asks once. A phone whose database never works is therefore asked once after each start.
 - A page that was asleep does not take the time for its own: it waits another moment (`soon`), and `firmly` tries twice.
 - Somebody new can play, and turn the backup on, before a slow browser has said that there is no game yet. `firmly` waits for that, and for the first save after it.
-- `Link.tick` says when in its game the copy was made. An earlier state of the same game is never sent without asking, and the pause page says that the backup is further on (`Backup.stalled`). When the player goes on
-  with such a game, `Backup.goOn` drops all checksums, or it would count as the later one after some play. `Link.from` keeps the other place from bringing them back. This also goes for a game that was put aside and is loaded again.
+- `Link.tick` says when in its game the copy was made, and `Link.of` the same for each checksum. An earlier state of the same game is never sent without asking, also if the answer about the later copy got lost, and the
+  pause page says that the backup is further on (`Backup.stalled`). When the player goes on with such a game, `Backup.goOn` drops the checksums of all later copies, or it would count as the later one after some
+  play. This also goes for a game that was put aside and is loaded again.
+- That is in localStorage at once, before it is known whether another tab has the game, because the page may be closed at any moment. If another tab has it, the note is put back.
+- `Link.from` keeps an older note in the other place from bringing the dropped checksums back.
+- **The database may not have answered yet**, which is the very case in which a phone offers an older game. It may then know of a later copy that localStorage never heard of. So the note keeps how far each game was when
+  the player went on with it (`went`, the earliest counts), over as many visits as it takes. Once the database answers, `Backup.secure` first drops from its note every copy that is later than that.
 - `Link.loaded` stands for a copy that was loaded while its game could not be written strictly. The words of the question, and of the note about an older game that has come back, go by it.
 
 **A copy that this phone does not know** stops it (`failed: 'other'`), also if it is its own from before a restart: nothing on the phone can prove that. "Back up now" then fetches the copy and says

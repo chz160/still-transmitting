@@ -30,6 +30,8 @@ export interface Link {
   sum: string;
   /** Checksums of the copies that were sent before that, the latest at the end. Any of them may be the one that is there, if an answer got lost. */
   sent: string[];
+  /** Of which game each of these is, and when in it. What is missing here comes from an older version. */
+  of?: Record<string, Moment>;
   /** Which game the copy is of: each has a seed of its own. */
   seed: number;
   /** When the last copy was made, or null if it is one that was loaded here. */
@@ -41,12 +43,14 @@ export interface Link {
   tick?: number;
   /** The copy was loaded here, but it is not certain that this phone has kept its game. */
   loaded?: true;
-  /** What was written down with a lower `n` than this knows of copies that this phone must not take for its own any more. */
+  /** What was written down before this, by `n`, may know of copies that this phone must not take for its own any more. */
   from?: number;
 }
 
 /** What tells two states apart, and which is the later one if they are of the same game. */
 type Moment = Pick<GameState, 'seed' | 'tick'>;
+/** Copies by their checksums, as in a link. */
+type Copies = Pick<Link, 'sum' | 'sent' | 'of'>;
 const isBehind = (game: Moment, link: Link) => game.seed === link.seed && link.tick !== undefined && game.tick < link.tick;
 
 /** Why the copy is not renewed. */
@@ -60,8 +64,11 @@ export type Stalled =
 /**
  * What is written down, in two places: a link, or without one only `n`, which says that the code was forgotten. It then keeps an older link in the other place from
  * coming back. `fresh` is a code that was made and has no copy yet. It is kept for the next try, because the first one may have arrived.
+ *
+ * `went` is for the time in which the other place does not answer: when each game was, by its seed, as the player went on with it. The other place may know of a later copy of that game, which then no
+ * longer counts, and nothing here would show that.
  */
-type Note = { n: number; fresh?: string } & Partial<Link>;
+type Note = { n: number; fresh?: string; went?: Record<string, number> } & Partial<Link>;
 
 /** The place that is there after the phone went off without warning. The browser writes localStorage down when it likes, IndexedDB at once if asked to. */
 export interface Vault {
@@ -87,8 +94,8 @@ type Answer = { bytes: Uint8Array<ArrayBuffer> } | { failed: Failure; sum?: stri
 const isLink = (o: Partial<Link>): o is Link => isCode(o.code ?? '') && Array.isArray(o.sent);
 /** Whatever lies there may be damaged, or from a version that did not count yet. */
 function noteIn(o: unknown): Note {
-  const { n, fresh, ...link } = (o ?? {}) as Partial<Note>;
-  return { n: Number.isFinite(n) ? n! : 0, ...(isLink(link) ? link : isCode(fresh ?? '') && { fresh }) };
+  const { n, fresh, went, ...link } = (o ?? {}) as Partial<Note>;
+  return { n: Number.isFinite(n) ? n! : 0, ...(went && { went }), ...(isLink(link) ? link : isCode(fresh ?? '') && { fresh }) };
 }
 const isEmpty = (o: Note) => !isLink(o) && !o.fresh;
 /** What comes of it within a moment, or false. Timers that ran out while the page was asleep say nothing, so it then gets another moment. */
@@ -102,8 +109,23 @@ async function soon(work: Promise<boolean>): Promise<boolean> {
     if (performance.now() - since < 2 * GAME_PATIENCE) return false;
   }
 }
-/** Every copy that either of the two knows. */
-const known = (...links: Link[]) => [...new Set(links.flatMap((l) => [...l.sent, l.sum]))].filter(Boolean).slice(-KNOWN);
+/** Every copy that any of them knows, the latest at the end. */
+function known(...links: Copies[]): Pick<Link, 'sent' | 'of'> {
+  const sent = [...new Set(links.flatMap((l) => [...l.sent, l.sum]))].filter(Boolean).slice(-KNOWN);
+  const of = Object.entries(Object.assign({}, ...links.map((l) => l.of)) as Record<string, Moment>).filter(([sum]) => sent.includes(sum));
+  return { sent, of: Object.fromEntries(of) };
+}
+const copyOf = (sum: string, { seed, tick }: Moment): Copies => ({ sum, sent: [], of: { [sum]: { seed, tick } } });
+const isLater = (copy: Moment, game: Moment) => copy.seed === game.seed && copy.tick > game.tick;
+/** What a phone may still count as its own when the player goes on with this game: no copy that is later. The same note if that takes nothing away. */
+function goneBack(note: Note, game: Moment): Note {
+  if (!isLink(note)) return note;
+  const behind = isBehind(game, note);
+  // Of those that an older version sent it is not known when they were made.
+  const sent = note.sent.filter((sum) => (note.of?.[sum] ? !isLater(note.of[sum], game) : !behind));
+  if (behind ? !note.sum && note.failed === 'other' && sent.length === note.sent.length : sent.length === note.sent.length) return note;
+  return { ...note, ...known({ sum: behind ? '' : note.sum, sent, of: note.of }), ...(behind && { sum: '', failed: 'other' as const }) };
+}
 
 export class Backup {
   /** What could not be written down, in a browser that keeps nothing or is full. */
@@ -118,7 +140,7 @@ export class Backup {
    * Checksums of copies that were sent while it was not certain that their game is on the disk. For as long as this page is open it has a game that is at least as new, so it may replace them. They are not
    * written down: a phone that goes off may come back with an older game, and must then ask.
    */
-  private loose: string[] = [];
+  private loose: Copies[] = [];
   /** A code without a copy that could not be written down for the same reason. */
   private fresh: string | null = null;
   /**
@@ -175,22 +197,28 @@ export class Backup {
     const later = chosen || this.met;
     // By the clock, so that it is later than what a phone that went off no longer knows of, and counted on if somebody has set that back.
     const n = later ? Math.max(Date.now(), this.here.n + 1) : this.here.n;
-    this.here = { ...note, n, ...(anew && { from: n }) };
+    // The other place may have answered since the note was read, and has then left its mark here.
+    const { went, from } = this.here;
+    this.here = { ...note, n, went, ...(isLink(note) && { from: anew ? n : from }) };
     return this.secure(later);
   }
 
-  /** Makes both places the same, by the later one. `mine`: that is what this page has just written. Never fails, and waits once for a browser that does not answer. */
+  /** Makes both places the same, by the later one, once the other place has been told of the games that have gone back (`went`). `mine`: that is what this page has just written. Never fails, and waits once for a browser that does not answer. */
   private async secure(mine: boolean): Promise<void> {
     const done = this.vault.change((there) => {
       this.met = true;
-      const [a, b] = [this.here, noteIn(there)];
+      const [{ went = {}, ...a }, old] = [this.here, noteIn(there)];
+      const b = Object.entries(went).reduce((o, [seed, tick]) => goneBack(o, { seed: Number(seed), tick }), old);
+      const cut = b !== old;
       const wins = mine || a.n >= b.n;
       // Most phones have no backup, and nothing to write down.
       if (!a.n && !b.n && isEmpty(a) && isEmpty(b)) return undefined;
-      const note: Note = wins ? { ...a, n: mine ? Math.max(a.n, b.n + 1) : a.n } : b;
-      if (wins && a.from !== undefined && a.from === a.n) note.from = note.n;
-      const counts = (wins ? b : a).n >= (note.from ?? 0);
-      if (isLink(a) && isLink(b) && a.code === b.code && counts) note.sent = wins ? known(b, a) : known(a, b);
+      const note: Note = wins ? { ...a, n: mine || cut ? Math.max(a.n, b.n + 1) : a.n } : { ...b, n: cut ? b.n + 1 : b.n };
+      const counts = (wins ? b : a).n > (note.from ?? -1);
+      if (isLink(a) && isLink(b) && a.code === b.code && counts) Object.assign(note, wins ? known(b, a) : known(a, b));
+      // If this does not get there in the end, what is there now must not count the next time.
+      if (cut || (wins && a.from !== undefined && a.from === a.n)) note.from = note.n;
+      delete note.went;
       return (this.here = note);
     }).then(() => {
       this.slow = false;
@@ -236,15 +264,28 @@ export class Backup {
    * two have gone different ways. `mine` says whether this page keeps the game, and not another tab, which may have the later one.
    */
   goOn({ seed, tick }: Moment, mine: () => Promise<boolean>): void {
-    const behind = (link: Link | null): link is Link => link !== null && isBehind({ seed, tick }, link);
-    if (!behind(this.link)) return;
-    const sure = mine();
+    const game = { seed, tick };
+    const before = this.here;
+    const after = goneBack(before, game);
+    const less = after !== before;
+    if (this.met && !less) return;
+    // The other place may know of a later copy. It hears of this as soon as it answers, in this visit or another one.
+    const went = this.met ? before.went : { ...before.went, [seed]: Math.min(tick, before.went?.[seed] ?? tick) };
+    // At once, because the page may be gone before anything else is known, and the next one opens a game that has gone on.
+    this.here = { ...after, went, ...(less && { from: before.n }) };
+    const mark = JSON.stringify(this.here);
+    const taken = mine().then((o) => !o);
     void this.queue(async () => {
-      if (!(await sure)) return;
-      const { link } = this;
-      if (!behind(link)) return;
-      this.loose = [];
-      await this.write({ ...link, sum: '', sent: [], failed: 'other' }, false, true);
+      // If that takes long, it is better to ask once without need than never.
+      if (await soon(taken)) {
+        if (JSON.stringify(this.here) === mark) this.here = before;
+        return;
+      }
+      this.loose = this.loose.filter((o) => !isLater(o.of![o.sum]!, game));
+      // A copy that was on its way may have been written down since.
+      const { here } = this;
+      const now = goneBack(here, game);
+      await this.write(now, false, less || now !== here);
     });
   }
 
@@ -252,6 +293,7 @@ export class Backup {
   start(state: GameState): Promise<Failure | null> {
     const saved = this.wrap(state);
     const { seed, tick } = state;
+    const copy = copyOf(saved.sum, state);
     const safe = this.keep(state);
     return this.queue(async () => {
       // The player may have been shown that code already, so nothing may take its place. It came from another tap or another tab.
@@ -263,8 +305,8 @@ export class Backup {
       // Whatever lies under this code is replaced without a question, so the rule is the same as for a checksum.
       if (sure) await this.write({ fresh: code }, false);
       if (this.link) return there(this.link);
-      const link: Link = { code, sum: '', sent: sure ? [saved.sum] : [], seed: 0, at: null, tried: 0, failed: null };
-      this.loose = sure ? [] : [saved.sum];
+      const link: Link = { code, sum: '', sent: [], ...(sure && known(copy)), seed: 0, at: null, tried: 0, failed: null };
+      this.loose = sure ? [] : [copy];
       const failed = await this.put(link, saved, { seed, tick }, sure, true);
       if (failed) return failed;
       if (this.link) return there(this.link);
@@ -279,23 +321,23 @@ export class Backup {
   now(state: GameState, over?: string): Promise<Failure | null> {
     const saved = this.wrap(state);
     const { seed, tick } = state;
+    const copy = copyOf(saved.sum, state);
     const safe = this.keep(state);
     return this.queue(async () => {
       const sure = await soon(safe);
       const before = this.link;
       if (!before) return 'gone';
       if (over === undefined && (before.seed !== seed || isBehind({ seed, tick }, before))) return 'other';
-      this.loose.push(saved.sum);
+      this.loose.push(copy);
       // Before it is sent: if the answer never comes, this phone still knows the copy for its own. The game is at least as new as all that were sent from this page.
-      const sent = sure ? [...before.sent, ...this.loose.splice(0)].slice(-KNOWN) : before.sent;
-      await this.write({ ...before, tried: Date.now(), sent }, false);
+      await this.write({ ...before, tried: Date.now(), ...(sure && known(before, ...this.loose.splice(0))) }, false);
       // Another code may have come in the meantime, by hand or from another tab, or the one that is there has been forgotten. The same goes for after.
       const link = this.link;
       if (link?.code !== before.code) return 'gone';
       link.failed = await this.put(link, saved, { seed, tick }, sure, over);
       const there = this.link;
       // Another tab may have sent one meanwhile, and without the other place nothing else would bring the two together.
-      if (there?.code === link.code) await this.write({ ...link, sent: known(link, there) }, false);
+      if (there?.code === link.code) await this.write({ ...link, ...known(link, there) }, false);
       if (!sure) this.follow(link.code, saved.sum, safe);
       return link.failed;
     });
@@ -307,9 +349,9 @@ export class Backup {
       if (!sure) return;
       await this.queue(async () => {
         const { link } = this;
-        const at = this.loose.indexOf(sum);
+        const at = this.loose.findIndex((o) => o.sum === sum);
         if (link?.code !== code || at < 0) return;
-        await this.write({ ...link, sent: [...link.sent, ...this.loose.splice(0, at + 1)].slice(-KNOWN) }, false);
+        await this.write({ ...link, ...known(link, ...this.loose.splice(0, at + 1)) }, false);
       });
     }).catch(() => {});
   }
@@ -326,7 +368,9 @@ export class Backup {
     const body = await pack(JSON.stringify(saved));
     if (body.length > MOST_PACKED) return 'refused';
     const send = (over: string) => this.call('PUT', link.code, { 'content-type': PACKED_TYPE, ...(over && { 'x-replaces': over }) }, body);
-    const own = [...link.sent, ...this.loose];
+    const { sent, of = {} } = known(link, ...this.loose);
+    // Not one that is later than this game, which can be if its answer got lost.
+    const own = sent.filter((sum) => !of[sum] || !isLater(of[sum], { seed, tick }));
     let r = await send(typeof over === 'string' ? over : link.sum);
     if ('failed' in r && r.failed === 'other' && r.sum && (over === true || (over === undefined && own.includes(r.sum)))) r = await send(r.sum);
     this.inTheWay = ('failed' in r && r.sum) || '';
@@ -365,14 +409,15 @@ export class Backup {
   adopt(code: string, sum: string, state: GameState, safe: boolean | Promise<boolean> = true): void {
     this.loose = [];
     const link: Link = { code, sum: '', sent: [], seed: state.seed, tick: state.tick, at: null, tried: 0, failed: null };
-    void this.write(safe === true ? { ...link, sum } : { ...link, loaded: true }, true, true);
+    const copy = copyOf(sum, state);
+    void this.write(safe === true ? { ...link, ...copy } : { ...link, loaded: true }, true, true);
     if (typeof safe === 'boolean') return;
     void this.queue(async () => {
       if (!(await safe)) return;
       if (this.link?.code !== code) return;
       // Another one may have come meanwhile, or this one has been forgotten.
       const { loaded: _, ...link } = this.link;
-      await this.write({ ...link, sum }, true);
+      await this.write({ ...link, ...known(link, copy), sum }, true);
     });
   }
 
