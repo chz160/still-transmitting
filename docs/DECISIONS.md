@@ -547,11 +547,22 @@ Small choices made without asking. Newest last.
 - **A decoy leaves one scrap and cannot be picked up again.** Two scrap and a rope for twenty seconds is a price. A tin that comes back would be thrown without a thought.
 - **It takes 6 a minute off attention only above ground.** Under the ground nobody at the base can hear it.
 - **The padded vest takes a quarter off blows and charges.** With a third a Breaker would hit no harder than a Hollow; with less than a fifth nobody would notice. It does nothing against cold, thirst, bad water or spores.
-- **The waterskin makes a drink give 1.4 times as much.** The alternatives were more places for water, which the satchel is for, or slower thirst, which nobody sees. The bag page shows the larger number before the drink.
 - **"Settles the nerves" is gone.** There are no nerves in this game. Tea now gives all stamina back at once, which one feels at the first run, and its text says that. Stew, bandage and poultice say what they do, and the dried meat that it makes thirsty.
 - **The bow says how many arrows are left,** on the attack button, and when the last one is gone. Everything else about it was as its text says: a shot is heard 4 m away, who is aimed at has the red mark, and two in three arrows can be picked up again.
 - **What is worn shows for as long as it is in the bag,** as the lantern and the mask always worked. There is no putting on: it would be a chore, and one more way to be cold by mistake. The mask is pushed up on the forehead where the air is good.
 - **Nothing covers the orange life vest,** because that is how one finds oneself among trees and at night. The coat and the padding end below it and show as skirt, sleeves and shoulders, and these have orange cloth of their own. With all of it on there is more orange to see than without.
+
+## Three drinks, or ten with a waterskin (#128)
+
+- **The waterskin holds more water, and a drink gives the same with it and without.** chz160 decided this and the two numbers. Before, a drink gave more with a waterskin, which nobody could see at the pond.
+- **Whoever has more than the limit keeps it.** If the waterskin is stored or thrown away, nothing falls out, as it does with the satchel: the drinks stay in the bag, can be drunk, and no more go in until there is room. That is the same rule as for a game from before the limit, in which nothing may go missing, and the two cannot be
+  told apart. Water at somebody's feet would also be easy to miss. One can carry more for once by leaving the waterskin behind, which costs the waterskin. The page of the waterskin says so before, and the bag and the box after.
+- **If the waterskin is lost with the pack, all lies in the pack.** Taking it back, the waterskin comes before the drinks, so they fit again. Whoever has drinks of their own by then takes what there is room for, and the rest stays in the pack.
+- **The limit is asked in one place**, where something goes into a player's bag (`put` in `sim/pack.ts`). A box asks nothing.
+- **What is made from drinks may take the place of these drinks**, also above the limit. Otherwise somebody with eight dirty waters and no waterskin could not boil them.
+- **Every drink in the bag shows its share of the room**: 2/3 and 1/3 are three drinks in a room for three. The line above the bag has the sum, "Drinks 3/3". A room for each kind would be a lie, and the sum on each tile would hide how many there are of it.
+- **The number of drinks is told before a full bag.** With both, room in the bag would not help.
+- **The automated player goes back for a lost pack only if something in it still fits.** Otherwise it would turn back for ever for the water that it had to leave.
 
 ## New versions (#117)
 

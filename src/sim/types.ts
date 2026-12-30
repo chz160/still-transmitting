@@ -142,7 +142,7 @@ export interface Aim {
 }
 
 /** Why something in reach cannot be done right now. */
-export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
+export type Obstacle = 'bagFull' | 'noPick' | 'enoughWater' | 'noWaterskin' | 'noMaterial' | 'rackFull' | 'tooEarly' | 'enemyNear' | 'onTheirWay' | 'tooWet' | Barrier;
 
 /** What brought the player down. */
 export type Cause = 'kept' | 'boar' | 'spores' | Need;
@@ -609,7 +609,8 @@ export type SimEvent =
   /** The player has woken in a cell, half a day after what brought them down. */
   | { type: 'captured'; cause: Cause }
   /** They have their things back, but for so many stacks that did not fit. */
-  | { type: 'packBack'; x: number; y: number; left: number }
+  /** `why` says what keeps the rest out, if anything is `left`. */
+  | { type: 'packBack'; x: number; y: number; left: number; why?: Obstacle }
   /** They have gone into a cave or come out of one. `left`: their pack is still in there. */
   | { type: 'entered'; area: AreaId; left?: true }
   /** A dry root broke under the player's foot. */

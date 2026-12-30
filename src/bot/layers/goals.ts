@@ -5,7 +5,7 @@ import type { RecipeId } from '../../data/recipes.ts';
 import { PLACES, type CaveId } from '../../data/places.ts';
 import { STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
-import { keyTo } from '../../sim/pack.ts';
+import { fits, keyTo, mostDrinks } from '../../sim/pack.ts';
 import { missing, repairNeeds } from '../../sim/systems/build.ts';
 import { waterIn } from '../../sim/systems/structures.ts';
 import type { Structure } from '../../sim/types.ts';
@@ -168,7 +168,7 @@ const upkeep: Goal = {
     for (const s of m.memory.pieces().sort((a, b) => Number(b.id === first) - Number(a.id === first))) {
       const at = middle(s);
       if (!s.done || (s.id !== first && Math.hypot(at.x - p.x, at.y - p.y) > BOT.onTheWay)) continue;
-      const ready = (s.kind === 'collector' && waterIn(s as Structure) >= 2 && m.have('cleanWater') < 8) || (s.kind === 'snare' && s.caught && m.have('rawMeat') < 6);
+      const ready = (s.kind === 'collector' && waterIn(s as Structure) >= 2 && m.have('cleanWater') < 8 && fits(p, 'cleanWater')) || (s.kind === 'snare' && s.caught && m.have('rawMeat') < 6);
       const act = ready ? workOn(m, 'take', s, (t) => t.verb === 'take', `empties the ${s.kind}`) : null;
       if (act) {
         m.tending = s.id;
@@ -185,7 +185,9 @@ const upkeep: Goal = {
   },
 };
 
-const water = stock('cleanWater', (m) => (m.style.boils ? 2 : 0), (m) => m.style.water, (m) => m.have('cleanWater'), (m, n) => (m.piece('campfire') ? obtain(m, 'cleanWater', n, 'supplies') : null));
+/** As many as it wants, if it has room for them. */
+const drinks = (m: Mind): number => Math.min(m.style.water, mostDrinks(m.view.me));
+const water = stock('cleanWater', (m) => (m.style.boils ? 2 : 0), drinks, (m) => m.have('cleanWater'), (m, n) => (m.piece('campfire') ? obtain(m, 'cleanWater', n, 'supplies') : null));
 /** Fuel for the night, before it is time to go home. */
 const nightWood: Goal = {
   name: 'nightWood',
@@ -194,7 +196,7 @@ const nightWood: Goal = {
     return m.style.homeEarly !== null && left > 0 && left < BOT.evening && m.piece('campfire') ? obtain(m, 'wood', BOT.nightWood, 'for the night') : null;
   },
 };
-const pondWater = stock('dirtyWater', (m) => (m.style.boils ? 0 : 1), (m) => m.style.water, (m) => m.have('dirtyWater'), (m, n) => obtain(m, 'dirtyWater', n, 'supplies'));
+const pondWater = stock('dirtyWater', (m) => (m.style.boils ? 0 : 1), drinks, (m) => m.have('dirtyWater'), (m, n) => obtain(m, 'dirtyWater', n, 'supplies'));
 const food = stock('berries', (m) => m.style.food / 2, (m) => m.style.food, foodCarried, (m) => findFood(m, 'supplies'));
 const meat: Goal = { name: 'cookedMeat', step: (m) => (m.have('rawMeat') && m.piece('campfire') ? obtain(m, 'cookedMeat', m.have('cookedMeat') + 1, 'supper') : null) };
 const bandages = stock('bandage', (m) => m.style.bandages, (m) => m.style.bandages, (m) => m.have('bandage'), (m, n) => obtain(m, 'bandage', n, 'supplies'));

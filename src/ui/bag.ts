@@ -1,9 +1,8 @@
-import { DECOY } from '../data/gear.ts';
+import { DECOY, GEAR } from '../data/gear.ts';
 import { ITEMS, type Consumable, type ItemId } from '../data/items.ts';
 import { NEEDS } from '../data/needs.ts';
 import { PLAYER } from '../data/tuning.ts';
-import { count, packSize, secondsLeft } from '../sim/pack.ts';
-import { gives } from '../sim/systems/gear.ts';
+import { count, drinksIn, has, mostDrinks, packSize, secondsLeft } from '../sim/pack.ts';
 import { burningTorch } from '../sim/systems/light.ts';
 import { staminaCap } from '../sim/systems/needs.ts';
 import { tooWet } from '../sim/systems/weather.ts';
@@ -42,6 +41,19 @@ export function takeInHand(shell: Shell, item: ItemId): void {
   shell.say(`${ITEMS[item].name} in hand${item === 'bow' && !count(shell.sim.state.player.pack, 'arrow') ? ', but no arrows' : ''}`);
 }
 
+/** The number on a stack in the bag. Drinks share their room, so each kind says how much of it is taken up by it. */
+export const amount = (p: Player, { item, n }: Stack): string => (ITEMS[item].stack === 1 ? '' : GEAR.drinks.has(item) ? `<b class="of">${n}/${mostDrinks(p)}</b>` : `<b>${n}</b>`);
+/** The same for a screen reader. */
+export const sayAmount = (p: Player, { item, n }: Stack): string => (ITEMS[item].stack === 1 ? '' : GEAR.drinks.has(item) ? `${n}. ${drinksIn(p.pack)} drinks, room for ${mostDrinks(p)}` : `${n}`);
+
+/** Where the room for drinks comes from, on the page of a drink, and on that of the waterskin what becomes of them without it. How many there are stands over the bag. */
+function aboutRoom(p: Player, item: ItemId): string {
+  const { waterskin, bare } = GEAR.carries;
+  if (GEAR.drinks.has(item)) return `${has(p.pack, 'waterskin') ? 'Your' : 'A'} waterskin holds ${waterskin}.`;
+  const n = drinksIn(p.pack);
+  return item === 'waterskin' && n > bare && count(p.pack, item) === 1 ? `Without it you keep your ${n} drinks, but can take no more.` : '';
+}
+
 /** What is carried, and what can be done with it. */
 export class ItemsTab implements Tab {
   readonly id = 'bag';
@@ -62,7 +74,8 @@ export class ItemsTab implements Tab {
   caption(): string {
     const p = this.shell.sim.state.player;
     const size = packSize(p);
-    return p.pack.length >= size ? `Full: ${size} of ${size} places used` : `${p.pack.length} of ${size} places used`;
+    const drinks = drinksIn(p.pack);
+    return `${p.pack.length >= size ? `Full: ${size}` : p.pack.length} of ${size} places${drinks ? `. Drinks ${drinks}/${mostDrinks(p)}` : ' used'}`;
   }
 
   /** With nothing chosen. What was chosen last time is hardly what the player comes for, and a tap on it would only let go of it. */
@@ -93,13 +106,13 @@ export class ItemsTab implements Tab {
   }
 
   private tile(p: Player, s: Stack, i: number): string {
-    const { name, stack, tool } = ITEMS[s.item];
+    const { name, tool } = ITEMS[s.item];
     const held = s === inHand(p);
     const quick = p.quick === s.item;
     const left = s.wear !== undefined && tool?.burns ? s.wear / tool.burns : null;
-    const says = [name, stack > 1 && `${s.n}`, held && 'in your hand', quick && 'on the quick button', left !== null && `${clock(s.wear!)} left`].filter(Boolean).join(', ');
+    const says = [name, sayAmount(p, s), held && 'in your hand', quick && 'on the quick button', left !== null && `${clock(s.wear!)} left`].filter(Boolean).join(', ');
     return `<button class="tile${this.shell.fresh.has(s.item) ? ' fresh' : ''}" data-tile="${i}" data-item="${s.item}" aria-pressed="${s === this.chosen}" aria-label="${says}">
-      ${itemIcon(s.item)}${held || quick ? `<span>${icon(held ? 'hand' : 'star')}</span>` : ''}${stack > 1 ? `<b>${s.n}</b>` : ''}
+      ${itemIcon(s.item)}${held || quick ? `<span>${icon(held ? 'hand' : 'star')}</span>` : ''}${amount(p, s)}
       ${left === null ? '' : `<u style="--left:${left.toFixed(3)}"></u>`}</button>`;
   }
 
@@ -126,11 +139,11 @@ export class ItemsTab implements Tab {
   }
 
   private facts(p: Player, s: Stack): string {
-    const { tool, kind, required } = ITEMS[s.item];
-    const use = ITEMS[s.item].use && gives(p, s.item);
+    const { tool, kind, required, use } = ITEMS[s.item];
     const out: string[] = [];
     if (use) out.push(...effects(p, use));
     if (use?.breath) out.push(`<span class="better">${icon('bolt')}${staminaCap(p) < PLAYER.maxStamina ? `Stamina up to ${staminaCap(p)}: you are hungry` : 'Full stamina'}</span>`);
+    if (aboutRoom(p, s.item)) out.push(`<span class="wide">${aboutRoom(p, s.item)}</span>`);
     if (kind === 'gadget') out.push(`<span class="wide">Rattles for ${DECOY.rattles} seconds. Fools them once, the blind every time.</span>`);
     if (tool?.damage) out.push(`<span>${icon('attack')}${tool.damage} damage</span>`);
     if (tool?.ranged) out.push(`<span>${itemIcon('arrow')}${count(p.pack, 'arrow')} arrows</span>`);
@@ -181,7 +194,10 @@ export class ItemsTab implements Tab {
         shell.send({ type: 'move', from: p.pack.indexOf(s), to: p.pack.length }, { type: 'drop', item: s.item, count: n });
         // Without a satchel there is less room, and what does not fit goes too.
         const more = before - 1 - p.pack.length;
-        shell.say(`Dropped ${n > 1 ? `${n} ` : ''}${name.toLowerCase()}${more ? `, ${more} fell out` : ''}`);
+        // Drinks stay, but there is suddenly less room for them than there are.
+        const drinks = drinksIn(p.pack);
+        const kept = s.item === 'waterskin' && drinks > mostDrinks(p);
+        shell.say(kept ? `Dropped it, kept ${drinks} drinks` : `Dropped ${n > 1 ? `${n} ` : ''}${name.toLowerCase()}${more ? `, ${more} fell out` : ''}`);
         break;
       }
     }

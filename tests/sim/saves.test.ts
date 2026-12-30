@@ -264,7 +264,10 @@ describe('older versions', () => {
       expect(seconds).toBeGreaterThan(0);
       expect(sim.state.player).toMatchObject({ area: 'island', held: false });
       // Whoever comes past the machete or the lantern takes them along.
-      expect(sim.state.player.pack.filter((s) => s.item !== 'machete' && s.item !== 'lantern')).toEqual(past.packs[0]!.pack);
+      // Of the four drinks in this pack three can be carried without a waterskin. The fourth stays where it was.
+      const three = past.packs[0]!.pack.map((s) => (s.item === 'cleanWater' ? { ...s, n: 3 } : s));
+      expect(sim.state.player.pack.filter((s) => s.item !== 'machete' && s.item !== 'lantern')).toEqual(three);
+      expect(sim.state.packs).toMatchObject([{ ...cave.cave!.heap, pack: [{ item: 'cleanWater', n: 1 }] }]);
     }
   });
 

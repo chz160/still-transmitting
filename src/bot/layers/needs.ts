@@ -3,7 +3,6 @@ import { ITEMS, type ItemId } from '../../data/items.ts';
 import { NEEDS } from '../../data/needs.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import type { Need } from '../../data/needs.ts';
-import { gives } from '../../sim/systems/gear.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
 import { explore } from './explore.ts';
 import { feed, gather, goNear, obtain } from '../work.ts';
@@ -23,8 +22,7 @@ export function remedy(m: Mind, need: Need): ItemId | null {
   const value = p.needs[need];
   const options = [...new Set(p.pack.map((s) => s.item))].filter((id) => {
     const { use, kind } = ITEMS[id];
-    // A waterskin makes more of a drink.
-    const worth = use ? (gives(p, id)[need] ?? 0) : 0;
+    const worth = use?.[need] ?? 0;
     if (kind !== 'food' || worth < LEAST[need]) return false;
     if ((use!.health ?? 0) < 0) return value < (need === 'hunger' ? DESPERATE : m.style.boils ? URGENT : m.style.drinkBelow) && p.hp > 15;
     // Not half of a meal for nothing.

@@ -123,8 +123,18 @@ test('water is taken from the pond with the large button, and drunk with the sma
   expect(p.pack).toEqual([]);
   expect(p.needs.thirst).toBeGreaterThan(60);
   expect(p.hp).toBeLessThan(93);
-  await carry(page, {}, ['dirtyWater', 10]);
-  await expect(main).toHaveAttribute('aria-label', 'Take water: you carry enough water');
+  // Full: it says what would hold more, once for a thumb that stays on it, and with that it goes on.
+  await carry(page, {}, ['dirtyWater', 2], ['cleanWater', 1]);
+  await expect(main).toHaveAttribute('aria-label', 'Take water: no more without a waterskin');
+  await page.locator('.toast').evaluateAll((all) => all.forEach((el) => el.remove()));
+  await main.tap();
+  await frames(page, 40);
+  await expect(page.locator('.toast')).toHaveText('No more without a waterskin');
+  expect((await player(page)).pack).toEqual([{ item: 'dirtyWater', n: 2 }, { item: 'cleanWater', n: 1 }]);
+  await carry(page, {}, ['dirtyWater', 2], ['cleanWater', 1], ['waterskin', 1]);
+  await expect(main).toHaveAttribute('aria-label', 'Take water');
+  await carry(page, {}, ['dirtyWater', 6], ['cleanWater', 4], ['waterskin', 1]);
+  await expect(main).toHaveAttribute('aria-label', 'Take water: your waterskin is full');
 });
 
 test('with a bow in the dark neither the button, the marker nor the health bar shows a Kept that cannot be seen', async ({ page }) => {

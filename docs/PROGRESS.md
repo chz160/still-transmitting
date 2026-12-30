@@ -75,7 +75,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   The ground is drawn after what stands on it, so less is painted twice (#85, done and merged).
 
 - Gear (#28): every item does what its text says, and a test goes over all of them. New are the decoy, which is thrown or dropped with the quick button and draws the Kept away, once each, and the Hollow every time; the padded vest, which takes a quarter off
-  blows; the waterskin, with which a drink gives 1.4 times as much; and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
+  blows; the waterskin, with which one carries ten drinks instead of three (#128); and tea, which gives all stamina back. The attack button says how many arrows are left. Coat, vest, satchel, waterskin, lantern and mask show on the figure from every side, alone and together, and so does what is in the hand.
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -174,6 +174,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 - Is a decoy worth two scrap and a rope to you, or do they lie in the bag? Is twenty seconds long enough to do something with it?
 - A decoy stops at the first wall, your own too. Did you ever want to throw one out over your walls at night?
 - What you wear shows on the figure. Can you tell the pieces apart on your phone, and do you still find yourself at once? Is it too much with everything on?
+- Three drinks without a waterskin and ten with one: did you notice where the room comes from, and was three too few before you had one?
 - Coat, vest, satchel and waterskin: which did you make first, and did you notice what it did? Is hide hard to come by?
 - The bow: was the number of arrows on the button enough, or did you run out by surprise? Did you go and pick them up again?
 - Settings: which size of buttons and which hand did you play with, and is anything still hard to reach or in the way? Does the left-handed layout feel right with the bars on the right and the two corner buttons on the left?
