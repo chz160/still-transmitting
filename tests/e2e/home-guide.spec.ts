@@ -1,4 +1,5 @@
 import { expect as strict, test, type Page } from '@playwright/test';
+import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { audit } from '../helpers/audit.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
@@ -15,6 +16,21 @@ const NO_FULLSCREEN = () => {
   delete el.webkitRequestFullscreen;
 };
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+
+const entry = (page: Page) => button(page, 'Play in full screen');
+const steps = (page: Page) => page.locator('.steps');
+/** From the title page or the pause page to the picture side of the settings, where the entry stands. */
+async function toPicture(page: Page): Promise<void> {
+  await button(page, 'Settings').tap();
+  await button(page, 'Picture').tap();
+}
+/** A game that is played, and then paused. */
+async function playAndPause(page: Page): Promise<void> {
+  await button(page, 'Play').tap();
+  await expect.poll(() => page.evaluate(() => (window.__frames(5), window.__game.mode))).toBe('playing');
+  await page.evaluate(() => (window as unknown as { __game: { pause(): void } }).__game.pause());
+  await expect(button(page, 'Resume')).toBeVisible();
+}
 
 async function open(page: Page, ...before: (() => void)[]): Promise<void> {
   await countGl(page, false);
@@ -37,6 +53,63 @@ test('shows the way to the home screen where there is no full screen, until it i
   await page.reload();
   await expect(button(page, 'Play')).toBeVisible();
   await expect(guide(page)).toHaveCount(0);
+});
+
+test('can be found again in the settings, where the card says, after it was closed', async ({ page }) => {
+  await open(page, NO_FULLSCREEN);
+  await expect(guide(page)).toContainText('in Settings, under Picture');
+  const how = await guide(page).locator('p').first().textContent();
+  await button(page, 'Got it').tap();
+  await page.reload();
+  await expect(button(page, 'Play')).toBeVisible();
+
+  await toPicture(page);
+  await entry(page).tap();
+  await expect(steps(page).locator('p').first()).toHaveText(how!);
+  // There is no game to take along yet.
+  await expect(steps(page)).toContainText('a game begun here may stay here');
+  await expect(button(page, 'Open Backup')).toHaveCount(0);
+  await button(page, 'Picture').tap();
+  await expect(entry(page)).toBeVisible();
+  await button(page, 'Back').tap();
+  await expect(button(page, 'Play')).toBeVisible();
+});
+
+test('tells whoever has a game how to take it along, and leaves it as it was', async ({ page }) => {
+  await open(page, NO_FULLSCREEN);
+  const how = await guide(page).locator('p').first().textContent();
+  await playAndPause(page);
+  const game = () => page.evaluate(() => JSON.stringify(window.__game.sim.state));
+  const before = await game();
+
+  await toPicture(page);
+  await entry(page).tap();
+  await expect(steps(page).locator('p').first()).toHaveText(how!);
+  await expect(steps(page)).toContainText('Your game may not come along');
+  await expect(steps(page)).toContainText('Make a backup first and copy its code');
+  await expect(steps(page)).toContainText('“Load a backup”');
+  await button(page, 'Open Backup').tap();
+  await expect(page.getByRole('heading', { name: 'Backup', exact: true })).toBeVisible();
+  await expect(button(page, 'Turn on')).toBeVisible();
+  // Back leads to where it was opened, and from there to the game.
+  await button(page, 'Back').tap();
+  await expect(steps(page)).toBeVisible();
+  await button(page, 'Back').tap();
+  await expect(button(page, 'Resume')).toBeVisible();
+  expect(await game()).toBe(before);
+  await button(page, 'Resume').tap();
+  await expect.poll(() => page.evaluate(() => window.__game.mode)).toBe('playing');
+});
+
+test('an upright phone is asked to turn, and then shows it as before', async ({ page }) => {
+  await open(page, NO_FULLSCREEN);
+  await toPicture(page);
+  await entry(page).tap();
+  await page.setViewportSize({ width: 390, height: 664 });
+  await expect(page.locator('.turn')).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 340 });
+  await expect(page.locator('.turn')).toBeHidden();
+  await expect(steps(page)).toBeVisible();
 });
 
 test('never lies over the game or in the way of it', async ({ page }) => {
@@ -73,6 +146,9 @@ test.describe('goes by what the browser can do, not by what it is called', () =>
     test('with full screen gets no guide', async ({ page }) => {
       await open(page);
       await expect(guide(page)).toHaveCount(0);
+      await toPicture(page);
+      await expect(page.getByRole('switch', { name: 'Less flashing' })).toBeVisible();
+      await expect(entry(page)).toHaveCount(0);
     });
   });
   const home: Record<string, () => void> = {
@@ -86,12 +162,16 @@ test.describe('goes by what the browser can do, not by what it is called', () =>
     test(`not when the game was started from the home screen, ${how}`, async ({ page }) => {
       await open(page, NO_FULLSCREEN, started);
       await expect(guide(page)).toHaveCount(0);
+      await toPicture(page);
+      await expect(page.getByRole('switch', { name: 'Less flashing' })).toBeVisible();
+      await expect(entry(page)).toHaveCount(0);
     });
   }
 });
 
 // What an iPhone leaves of its screen under Safari's bar, the smallest phone with a notch, and two old ones without.
-for (const [width, height, side, bottom] of [[844, 340, 47, 21], [740, 360, 47, 21], [667, 331, 0, 0], [568, 260, 0, 0]] as const) {
+const PHONES = [[844, 340, 47, 21], [740, 360, 47, 21], [667, 331, 0, 0], [568, 260, 0, 0]] as const;
+for (const [width, height, side, bottom] of PHONES) {
   test(`fits ${width}x${height} beside the title, and the game plays there without full screen`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     const inset = { left: side, right: side, top: 0, bottom };
@@ -117,5 +197,38 @@ for (const [width, height, side, bottom] of [[844, 340, 47, 21], [740, 360, 47, 
     await page.keyboard.up('d');
     expect(await x()).not.toBe(before);
     await page.screenshot({ path: info.outputPath('play.png') });
+  });
+}
+
+for (const [width, height, side, bottom] of PHONES) {
+  test(`the entry in the settings and what it says fit ${width}x${height}, for either hand`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    const inset = { left: side, right: side, top: 0, bottom };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: inset });
+    await open(page, NO_FULLSCREEN);
+    const look = async (from: string) => {
+      await toPicture(page);
+      for (const part of ['entry', 'steps']) {
+        if (part === 'steps') await entry(page).tap();
+        for (const left of [false, true]) {
+          for (const wide of [false, true]) {
+            await page.evaluate(([left, wide]) => {
+              (window as unknown as { __settings: PhoneSettings }).__settings.set({ left: left!, buttons: 'large' });
+              document.body.style.cssText = wide ? 'letter-spacing: 0.12em; font-family: "DejaVu Sans"' : '';
+              window.__frames(2, 1);
+            }, [left, wide]);
+            const name = `${part}, ${from}, ${left ? 'left' : 'right'}${wide ? ', wide' : ''}`;
+            await page.screenshot({ path: info.outputPath(`${name}.png`) });
+            expect.soft(await audit(page, { inset, needs: [part === 'entry' ? '[data-act=home]' : '.steps p'] }), name).toEqual([]);
+          }
+        }
+      }
+      await page.evaluate(() => (document.body.style.cssText = ''));
+      await button(page, 'Back').tap();
+    };
+    await look('title');
+    await playAndPause(page);
+    await look('pause');
   });
 }

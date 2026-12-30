@@ -2,6 +2,7 @@ import { BUTTON_SIZES, SIZES, type ButtonSize } from '../data/controls.ts';
 import type { Bus } from '../data/sounds.ts';
 import { canVibrate } from '../platform/screen.ts';
 import { QUALITIES, settings, type Quality, type Settings } from '../platform/settings.ts';
+import { homeSteps, needsHome } from './homeGuide.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
 import { VolumeRows } from './volumes.ts';
@@ -32,7 +33,8 @@ const TABS = {
     ${choice('quality', 'Quality', QUALITIES.map((q) => [q, QUALITY_WORDS[q]]))}
     ${flip('smooth', 'Smoother picture,<br>uses more battery')}
     ${flip('lessShake', 'Less shaking')}
-    ${flip('lessFlash', 'Less flashing')}`,
+    ${flip('lessFlash', 'Less flashing')}
+    ${needsHome() ? '<button class="switch" data-act="home"><span>Play in full screen</span><b aria-hidden="true">›</b></button>' : ''}`,
   sound: () => '',
 };
 export type SettingsTab = keyof typeof TABS;
@@ -58,8 +60,8 @@ export class SettingsPage {
   private list = this.root.querySelector<HTMLElement>('.list')!;
   private volumes: VolumeRows;
 
-  /** `louder` when one of the volumes was changed. */
-  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void) {
+  /** `louder` when one of the volumes was changed. `hasGame` and `backup` are for whoever takes the game to the home screen. */
+  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void, private hasGame: () => boolean, backup: () => void) {
     this.volumes = new VolumeRows((volumes, bus) => {
       settings.set({ volumes });
       louder(bus);
@@ -69,7 +71,8 @@ export class SettingsPage {
       // It makes a sound of its own, and only if there is something to hear.
       if (b.dataset.by) return this.volumes.press(b);
       tapped();
-      if (act) return back();
+      if (act === 'home') return this.showHome();
+      if (act) return act === 'backup' ? backup() : back();
       if (tab) return this.open(tab as SettingsTab);
       if (flip) settings.set({ [flip]: !settings.now[flip as Switch] });
       if (choose) settings.set({ [choose]: to });
@@ -84,6 +87,12 @@ export class SettingsPage {
     } else this.list.innerHTML = TABS[tab]();
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-pressed', `${b.dataset.tab === tab}`);
     this.update();
+  }
+
+  /** How to play in full screen, in the place of the list under Picture. */
+  showHome(): void {
+    this.open('picture');
+    this.list.innerHTML = homeSteps(this.hasGame());
   }
 
   /** Shows what counts now. */

@@ -507,7 +507,8 @@ Three things take long on a phone: building the game, building graphics programs
 - To take the worker away for good, deploy a `sw.js` that deletes the caches and unregisters itself. Removing the file is not enough: phones would keep the last version.
 
 The icons are drawn by `npx tsx scripts/draw-icons.ts`. The card about the home screen (`ui/homeGuide.ts`) stands on the title page if the page cannot ask for full screen
-(`canFullscreen`) and is not running from the home screen (`isInstalled`).
+(`canFullscreen`) and is not running from the home screen (`isInstalled`). By the same rule (`needsHome`) the settings have an entry with the same words, which stays when the card has been closed.
+In tests, `s.noFullscreen()` of `tests/helpers/screens.ts` makes such a browser.
 
 ## Saves
 
