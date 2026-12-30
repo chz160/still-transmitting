@@ -293,6 +293,11 @@ export class TerrainView {
     this.group.add(this.floor);
   }
 
+  /** For ground and water that belong to no map (`render/scenes`). */
+  get paints() {
+    return { ground: this.mat, water: this.water };
+  }
+
   /** One of each that comes and goes with the ground, for getting ready. */
   get looks(): Mesh[] {
     return [this.mat, this.water].map((m) => new Mesh(block(), m));

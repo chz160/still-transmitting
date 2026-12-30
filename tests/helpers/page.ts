@@ -1,8 +1,9 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Weather } from '../../src/data/weather.ts';
 import type { Engine } from '../../src/render/engine.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { Hud } from '../../src/ui/hud.ts';
+import { NO_SCENES, stored } from './address.ts';
 
 /** What preview builds put on the window. */
 export interface TestWindow {
@@ -13,7 +14,17 @@ export interface TestWindow {
 }
 
 /** The browser tests run on the small test map unless a file asks for the game as players get it: `test.use(ON_ISLAND)`. */
-export const ON_ISLAND = { storageState: { cookies: [], origins: [] } };
+export const ON_ISLAND = { storageState: stored(NO_SCENES) };
+
+/** The same as the `NO_SCENES` in there, for a server that has an address of its own. */
+export const withoutScenes = (context: BrowserContext): Promise<unknown> =>
+  context.addInitScript((off) => {
+    try {
+      for (const [k, v] of Object.entries(off)) localStorage.setItem(k, v);
+    } catch {
+      // Not in an empty page, nor where nothing may be stored.
+    }
+  }, NO_SCENES);
 
 /** What the page asked WebGL for, counted at the WebGL calls themselves so that it does not depend on the game's own numbers. */
 export interface GlTally {

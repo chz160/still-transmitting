@@ -6,6 +6,7 @@ import { makeCode, showCode } from '../../src/platform/backupCode.ts';
 import { backupServer, newerCopy, type BackupServer } from '../helpers/backupServer.ts';
 import { audit } from '../helpers/audit.ts';
 import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { NO_SCENES, stored } from '../helpers/address.ts';
 
 declare const window: Window & TestWindow & { __game: { react(events: Partial<SimEvent>[]): void; saves: { trouble: string | null }; backup: Backup; onNewVersion(): void }; __said: string[] };
 
@@ -74,7 +75,7 @@ async function turnOnHere(page: Page): Promise<string> {
 const another = async (context: BrowserContext, n: Net) => {
   const { origin } = new URL(context.pages()[0]!.url());
   const other = await context.browser()!.newContext({
-    baseURL: origin, viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: 'map', value: 'test' }] }] },
+    baseURL: origin, viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, storageState: stored({ ...NO_SCENES, map: 'test' }, origin),
   });
   const page = await other.newPage();
   await open(page, n);

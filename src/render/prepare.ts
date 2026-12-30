@@ -114,10 +114,10 @@ export class Programs {
 
   /**
    * Counts the lights and shadows anew. three.js draws the shadow map with the count of the picture before, so after every change of shadows the first
-   * picture would otherwise build programs for a count that never comes again.
+   * picture would otherwise build programs for a count that never comes again. The same goes for a scene that has never been drawn, or not with these lights.
    */
-  settle(r: WebGLRenderer): void {
-    r.compile(NOTHING, this.camera, this.scene);
+  settle(r: WebGLRenderer, scene = this.scene): void {
+    r.compile(NOTHING, this.camera, scene);
   }
 
   /** Looks for programs that were built in the middle of play. */

@@ -1,6 +1,6 @@
 import { expect as strict, test as base, type BrowserContext, type Page } from '@playwright/test';
 import { audit } from '../helpers/audit.ts';
-import { countGl, gameReady, gameThere, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countGl, gameReady, gameThere, holdFrames, ON_ISLAND, withoutScenes, type TestWindow } from '../helpers/page.ts';
 import type { Backup } from '../../src/platform/backup.ts';
 import { pack, unpack } from '../../src/platform/backupBody.ts';
 import type { Saved } from '../../src/sim/save.ts';
@@ -12,8 +12,9 @@ declare const window: Window & TestWindow & { __version: string; __same: boolean
 const expect = strict.configure({ timeout: 20_000 });
 /** Each test has a server of its own, whose first version is called A. */
 const test = base.extend<{ site: Site }>({
-  site: async ({}, use) => {
+  site: async ({ context }, use) => {
     const site = await Site.open('A');
+    await withoutScenes(context);
     await use(site);
     site.close();
   },
