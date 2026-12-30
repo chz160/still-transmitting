@@ -370,4 +370,3 @@ export function landmarkModel(id: PlaceId): { geometry: BufferGeometry; vox: Vox
   return m;
 }
 export const landmarkGeometry = (id: PlaceId): BufferGeometry => landmarkModel(id).geometry;
-export const isBuilt = (id: PlaceId): boolean => cache.has(id);

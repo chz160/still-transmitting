@@ -1,15 +1,31 @@
 import { Group, Mesh, type BufferGeometry, type Material } from 'three';
-import { CLUES } from '../data/clues.ts';
+import { CLUES, type ClueDef, type ClueId } from '../data/clues.ts';
+import type { LightKind } from '../data/light.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Area } from '../sim/world/area.ts';
 import { groundY } from './actors.ts';
 import type { Outlined } from './marker.ts';
 import { cageLampGeometry, CLUE_MODELS, mouthGeometry } from './models/caves.ts';
+import { once } from './models/once.ts';
 import { rootLightGeometry } from './models/underground.ts';
 import { castPart } from './voxel.ts';
 
-const made = new Map<string, BufferGeometry>();
-const once = (name: string, make: () => BufferGeometry) => made.get(name) ?? made.set(name, make()).get(name)!;
+const LAMP_MODELS: Partial<Record<LightKind, () => BufferGeometry>> = { mouth: mouthGeometry, rootLight: rootLightGeometry, cageLamp: cageLampGeometry };
+const lampOf = (kind: LightKind) => once(`lamp ${kind}`, LAMP_MODELS[kind]!);
+const clueLike = (look: ClueDef['look']) => once(`clue ${look}`, CLUE_MODELS[look]);
+const clueOf = (id: ClueId) => clueLike(CLUES[id].look);
+
+/** Makes each model that this map asks for, one at a time. */
+export function fittingModels({ cave }: Area): (() => void)[] {
+  const kinds = new Set(cave?.lamps.map((l) => l.kind));
+  return [...[...kinds].map((kind) => () => void lampOf(kind)), ...(cave?.clues ?? []).map(({ id }) => () => void clueOf(id))];
+}
+
+/** The same for all caves. */
+export const allFittingModels: readonly (() => void)[] = [
+  ...(Object.keys(LAMP_MODELS) as LightKind[]).map((kind) => () => void lampOf(kind)),
+  ...(Object.keys(CLUE_MODELS) as ClueDef['look'][]).map((look) => () => void clueLike(look)),
+];
 
 /** What belongs to a cave and is neither ground nor a plant: its lamps, its way out and what there is to look at. */
 export class FittingsView {
@@ -35,8 +51,8 @@ export class FittingsView {
     if (area !== this.area) {
       this.area = area;
       for (const mesh of [...this.fixed, ...this.clues]) mesh.removeFromParent();
-      this.fixed = (area.cave?.lamps ?? []).map((l) => (l.kind === 'mouth' ? this.stand(once('mouth', mouthGeometry), area, l.x, l.y - 0.38) : this.stand(l.kind === 'rootLight' ? once('root light', rootLightGeometry) : once('lamp', cageLampGeometry), area, l.x, l.y)));
-      this.clues = (area.cave?.clues ?? []).map(({ id, x, y }) => this.stand(once(`clue ${CLUES[id].look}`, CLUE_MODELS[CLUES[id].look]), area, x, y));
+      this.fixed = (area.cave?.lamps ?? []).map((l) => this.stand(lampOf(l.kind), area, l.x, l.y - (l.kind === 'mouth' ? 0.38 : 0)));
+      this.clues = (area.cave?.clues ?? []).map(({ id, x, y }) => this.stand(clueOf(id), area, x, y));
     }
   }
 

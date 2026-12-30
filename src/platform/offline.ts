@@ -8,12 +8,19 @@ const PATIENCE = 15_000;
 export const OWN_SCRIPT = new URL(import.meta.url).pathname;
 
 /**
- * Stores the game on the phone, and looks for a new version. `onNew` is told what `nextVersion` says whenever that may have changed. It can also go back to null: while
- * a new version goes online, a server may answer with the new one and then with the old one again.
+ * Listens to what the browser says only once, as early as when the page has loaded. Call it before anything that takes long: the game may not be there yet. A new version that takes
+ * over meanwhile needs no listener, because `keepOffline` asks for it.
+ */
+export function hearBrowser(): void {
+  // Chrome would lay an offer to install over the title or the running game. Whoever wants the game on the home screen finds that in the browser's menu.
+  window.addEventListener('beforeinstallprompt', (e) => e.preventDefault());
+}
+
+/**
+ * Stores the game on the phone, and looks for a new version. For a game that has started. `onNew` is told what `nextVersion` says whenever that may have changed. It can also go
+ * back to null: while a new version goes online, a server may answer with the new one and then with the old one again.
  */
 export async function keepOffline(onNew: (next: string | null) => void): Promise<void> {
-  // Chrome would lay an offer to install over the running game. Whoever wants the game on the home screen finds that in the browser's menu.
-  window.addEventListener('beforeinstallprompt', (e) => e.preventDefault());
   // The dev server has nothing to store.
   if (!import.meta.env.PROD) return;
   try {
@@ -24,10 +31,11 @@ export async function keepOffline(onNew: (next: string | null) => void): Promise
     window.addEventListener('pageshow', (e) => e.persisted && look());
     // One may have come in while this page was still on its way.
     if (serviceWorker.controller) look();
-    // Not while the game itself is still coming in.
-    if (document.readyState !== 'complete') await new Promise((done) => window.addEventListener('load', done, { once: true }));
+    // The game is there, so nothing of its own is still coming in. Do not wait for `load`: a script that somebody else has put into the page can hold that back for minutes, or for good.
     const registration = await serviceWorker.register('/sw.js', { updateViaCache: 'none' });
-    registration.active?.postMessage({ started: OWN_SCRIPT });
+    // Not if another version is on its way in: the browser answers above only when that one is stored, and wants to put it in charge just then. An old worker that is woken at
+    // that moment stays for another half a minute, and it would take nothing away.
+    if (!registration.installing && !registration.waiting) registration.active?.postMessage({ started: OWN_SCRIPT });
     // From the home screen the page may stay open for days.
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) registration.update().catch(() => {});

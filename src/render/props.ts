@@ -7,6 +7,7 @@ import { outlineOf, type Standing } from './cover.ts';
 import { ELEVATION } from './direction.ts';
 import type { Outlined } from './marker.ts';
 import { brokenDoorGeometry } from './models/caves.ts';
+import { once } from './models/once.ts';
 import { openCrateGeometry, propGeometry, SHADOWLESS, stumpGeometry, tuftGeometry, VARIANTS } from './models/props.ts';
 import { BARRIER_REMAINS } from './models/underground.ts';
 import { CHUNK } from './terrain.ts';
@@ -84,6 +85,23 @@ const BARE: ReadonlySet<NodeKind> = new Set(['deadTree', 'reeds']);
 /** What stays on the ground afterwards. Everything else is carried off whole. */
 const REMAINS: Partial<Record<Harvest, () => BufferGeometry>> = { chop: stumpGeometry, open: openCrateGeometry, force: brokenDoorGeometry };
 const remainsOf = (kind: NodeKind) => BARRIER_REMAINS[kind] ?? REMAINS[NODES[kind].harvest];
+/** What is left of a barrier fits its gap. Of the rest, all that are cut or opened the same way leave the same. One that is carried off whole is given a stump, which is never drawn. */
+const goneKey = (kind: NodeKind) => `gone ${BARRIER_REMAINS[kind] ? kind : remainsOf(kind) ? NODES[kind].harvest : 'chop'}`;
+const remains = (kind: NodeKind) => once(goneKey(kind), remainsOf(kind) ?? stumpGeometry);
+const tuftOn = (ground: number) => once(`tuft${ground}`, () => tuftGeometry(TUFTS[ground]!));
+/** Makes each model of what is left when something has gone, and of the grass, one at a time. */
+export const leftovers: readonly (() => void)[] = [
+  ...new Map((Object.keys(NODES) as NodeKind[]).filter(remainsOf).map((kind) => [goneKey(kind), () => void outlineOf(remains(kind))])).values(),
+  ...Object.keys(TUFTS).map((ground) => () => void tuftOn(Number(ground))),
+];
+
+const variantOf = (n: MapNode) => Math.floor(n.vary * 997) % VARIANTS;
+/** The name of the batch that draws a node, or what it left behind. */
+const keyOf = (n: MapNode, standing: boolean) => (standing ? `${n.kind}${variantOf(n)}` : goneKey(n.kind));
+
+/** The chunks around a point, from the first to the last in x, and then in y. */
+const around = (x: number, y: number, radius: number) =>
+  [Math.max(0, Math.floor((x - radius) / CHUNK)), Math.floor((x + radius) / CHUNK), Math.max(0, Math.floor((y - radius) / CHUNK)), Math.floor((y + radius) / CHUNK)] as const;
 
 /** One thing on the map, with everything worked out that does not change from frame to frame. */
 interface Item {
@@ -160,7 +178,6 @@ export class PropsView {
   private area: Area | null = null;
   private last: View = { x: 1e9, y: 0, z: 0, yaw: 0, halfW: 0, halfH: 0, leanX: 0, leanZ: 0 };
   private stale = true;
-  private toWarm = Object.keys(NODES).flatMap((k) => Array.from({ length: VARIANTS }, (_, v) => [k as NodeKind, v] as const));
 
   constructor(private material: Material) {}
 
@@ -170,23 +187,45 @@ export class PropsView {
     return b;
   }
 
-  /** Updates the set of things near the player. Called when chunks come and go, or when something is felled or grows back. */
-  refill(sim: Sim, area: Area, x: number, y: number, radius: number): void {
-    if (area !== this.area) {
-      this.area = area;
-      this.byChunk.clear();
-      this.chunks.clear();
-      for (const n of area.nodes) {
-        const key = Math.floor(n.y / CHUNK) * 1000 + Math.floor(n.x / CHUNK);
-        const list = this.byChunk.get(key);
-        if (list) list.push(n);
-        else this.byChunk.set(key, [n]);
+  private enter(area: Area): void {
+    if (area === this.area) return;
+    this.area = area;
+    this.byChunk.clear();
+    this.chunks.clear();
+    for (const n of area.nodes) {
+      const key = Math.floor(n.y / CHUNK) * 1000 + Math.floor(n.x / CHUNK);
+      const list = this.byChunk.get(key);
+      if (list) list.push(n);
+      else this.byChunk.set(key, [n]);
+    }
+  }
+
+  /** Makes each model that `refill` will ask for there, one at a time. */
+  models(sim: Sim, area: Area, x: number, y: number, radius: number): (() => void)[] {
+    this.enter(area);
+    const [x0, x1, y0, y1] = around(x, y, radius);
+    const out = new Map<string, () => void>();
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        for (const n of this.byChunk.get(cy * 1000 + cx) ?? []) {
+          // It is given its own model first, and what it left behind after that.
+          for (const standing of sim.nodeOn(area, n.tile) ? [true] : [true, false]) out.set(keyOf(n, standing), () => this.batchOf(n, standing));
+        }
+        for (let ty = cy * CHUNK; ty < Math.min(area.h, (cy + 1) * CHUNK); ty++) {
+          for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
+            const g = area.ground[ty * area.w + tx]!;
+            if (TUFTS[g] !== undefined) out.set(`tuft${g}`, () => this.tuft(g));
+          }
+        }
       }
     }
-    const x0 = Math.max(0, Math.floor((x - radius) / CHUNK));
-    const x1 = Math.floor((x + radius) / CHUNK);
-    const y0 = Math.max(0, Math.floor((y - radius) / CHUNK));
-    const y1 = Math.floor((y + radius) / CHUNK);
+    return [...out.values()];
+  }
+
+  /** Updates the set of things near the player. Called when chunks come and go, or when something is felled or grows back. */
+  refill(sim: Sim, area: Area, x: number, y: number, radius: number): void {
+    this.enter(area);
+    const [x0, x1, y0, y1] = around(x, y, radius);
     for (const key of this.chunks.keys()) {
       const cx = key % 1000;
       const cy = Math.floor(key / 1000);
@@ -270,16 +309,20 @@ export class PropsView {
   private dress(it: Item, standing: boolean): void {
     const n = it.node!;
     it.standing = standing;
-    if (standing) {
-      const variant = Math.floor(n.vary * 997) % VARIANTS;
-      it.batch = this.batch(`${n.kind}${variant}`, () => propGeometry(n.kind, variant), !SHADOWLESS.has(n.kind));
-      this.matrix(n, it.y, 0, 0, 0).toArray(it.m);
-    } else {
-      const { harvest, barrier } = NODES[n.kind];
-      it.batch = this.batch(`gone ${barrier ? n.kind : harvest}`, remainsOf(n.kind) ?? stumpGeometry, true);
-      m4.compose(pos.set(n.x, it.y, n.y), q.setFromAxisAngle(UP, (Math.floor(n.vary * 4) * Math.PI) / 2), scl.setScalar(1)).toArray(it.m);
-    }
+    it.batch = this.batchOf(n, standing);
+    if (standing) this.matrix(n, it.y, 0, 0, 0).toArray(it.m);
+    else m4.compose(pos.set(n.x, it.y, n.y), q.setFromAxisAngle(UP, (Math.floor(n.vary * 4) * Math.PI) / 2), scl.setScalar(1)).toArray(it.m);
     this.measure(it);
+  }
+
+  /** What draws a node: itself, or what it left behind. */
+  private batchOf(n: MapNode, standing: boolean): Batch {
+    const key = keyOf(n, standing);
+    return standing ? this.batch(key, () => propGeometry(n.kind, variantOf(n)), !SHADOWLESS.has(n.kind)) : this.batch(key, () => remains(n.kind), true);
+  }
+
+  private tuft(ground: number): Batch {
+    return this.batch(`tuft${ground}`, () => tuftOn(ground), false);
   }
 
   private measure(it: Item): void {
@@ -305,14 +348,13 @@ export class PropsView {
       for (let tx = cx * CHUNK; tx < Math.min(area.w, (cx + 1) * CHUNK); tx++) {
         const i = ty * area.w + tx;
         const g = area.ground[i]!;
-        const color = TUFTS[g];
-        if (color === undefined) continue;
+        if (TUFTS[g] === undefined) continue;
         const r = hash2(tx, ty, 201);
         if (r > 0.42) continue;
         const x = tx + hash2(tx, ty, 202);
         const z = ty + hash2(tx, ty, 203);
         const y = area.height[i]! / 2;
-        const it: Item = { batch: this.batch(`tuft${g}`, () => tuftGeometry(color), false), m: new Float32Array(16), x, y, z, r: 0, h: 0, i: -1, rank: r / 0.42, node: null, standing: true };
+        const it: Item = { batch: this.tuft(g), m: new Float32Array(16), x, y, z, r: 0, h: 0, i: -1, rank: r / 0.42, node: null, standing: true };
         m4.compose(pos.set(x, y, z), q.setFromAxisAngle(UP, Math.floor(r * 40) * 1.57), scl.setScalar(0.8 + hash2(tx, ty, 204) * 0.5)).toArray(it.m);
         this.measure(it);
         list.push(it);
@@ -366,9 +408,6 @@ export class PropsView {
 
   /** Moves shaken and falling trees. `landed` is called when a trunk hits the ground, with its foot and the way that it lies. */
   animate(dt: number, landed: (x: number, y: number, z: number, dx: number, dz: number) => void): void {
-    // Building a model takes a few milliseconds, so the ones not yet seen are made ahead of time, one a frame.
-    const next = this.toWarm.pop();
-    if (next) outlineOf(propGeometry(...next));
     for (const [tile, s] of this.shakes) {
       s.t += dt;
       const it = this.byTile.get(tile);

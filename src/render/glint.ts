@@ -34,8 +34,10 @@ function star(): ShapeGeometry {
 export class GlintView {
   readonly group = new Group();
   private stars: Mesh[] = [];
-  private material = new MeshBasicMaterial({ color: 0xfff1c4 });
+  private material = new MeshBasicMaterial({ name: 'glint', color: 0xfff1c4 });
   private shape = star();
+  /** There is none before something is found. This is an example for their program. */
+  readonly look = new Mesh(this.shape, this.material);
   private beside = new Vector3();
 
   update(sim: Sim, time: number, facing: Quaternion): void {

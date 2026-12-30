@@ -54,6 +54,7 @@ export class WeatherView {
     g.setAttribute('seed', new InstancedBufferAttribute(seeds, 4));
     g.instanceCount = 0;
     const mat = new ShaderMaterial({
+      name: 'rain',
       uniforms: { ...this.own, uTime: uniforms.uTime, uSight: uniforms.uSight, uPlayer: uniforms.uPlayer, uLampGlow: uniforms.uLampGlow, uLampAt: uniforms.uLampAt, uLampPower: uniforms.uLampPower },
       vertexShader: `
         attribute vec4 seed;
@@ -95,6 +96,7 @@ export class WeatherView {
     });
     this.mesh = new Mesh(g, mat);
     this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
     // After the ground and the water, before the marks that show where to go.
     this.mesh.renderOrder = 2;
   }
@@ -131,7 +133,11 @@ export class WeatherView {
 
   /** Lets it fall around the middle of the picture. */
   fall(x: number, y: number, z: number, camera: OrthographicCamera): void {
-    this.mesh.geometry.instanceCount = Math.round(DROPS * this.amount * uniforms.uRain.value);
+    const g = this.mesh.geometry;
+    const [before, n] = [g.instanceCount, Math.round(DROPS * this.amount * uniforms.uRain.value)];
+    g.instanceCount = n;
+    // Without a drop it is out of the scene, or the first picture would wait for its program.
+    if (n > 0 !== before > 0) this.mesh.visible = n > 0;
     this.own.uMiddle.value.set(x, y, z);
     this.own.uAcross.value.setFromMatrixColumn(camera.matrixWorld, 0);
   }

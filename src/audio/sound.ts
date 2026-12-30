@@ -17,6 +17,8 @@ const DEAD = 2;
  */
 export class Sound {
   private ctx: AudioContext | null = null;
+  /** Made by a tap before the game was there. Taken in place of a new one, which the browser might keep silent by now. */
+  given: AudioContext | null = null;
   private mixer: Mixer | null = null;
   readonly bank = new Bank();
   private volumes: Volumes = { ...VOLUME.first };
@@ -37,10 +39,11 @@ export class Sound {
     if (this.ctx && (this.ctx.state === 'closed' || this.stood > DEAD)) this.drop();
     if (!this.ctx) {
       try {
-        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        this.ctx = this.given ?? new AudioContext({ latencyHint: 'interactive' });
       } catch {
         return;
       }
+      this.given = null;
       this.mixer = new Mixer(this.ctx, this.bank);
       this.mixer.setVolumes(this.volumes);
       this.mixer.setQuiet(this.quiet);

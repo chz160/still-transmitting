@@ -2,6 +2,7 @@ import type { BufferGeometry } from 'three';
 import type { StructureKind } from '../../data/structures.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { emptyMesh, meshShadow, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
+import { once } from './once.ts';
 
 /**
  * What the island makes of a camp that nobody looks after, and what lies there of those who have died. A ruin must never be taken for the player's own camp, nor for a sound one after a
@@ -132,8 +133,6 @@ function make(v: Vox, size: number, shadow = true): BufferGeometry {
   const m = meshVox(emptyMesh(), v, o);
   return toGeometry(shadow ? meshShadow(m, v, o) : m);
 }
-const made = new Map<string, BufferGeometry>();
-const once = (name: string, build: () => BufferGeometry) => made.get(name) ?? made.set(name, build()).get(name)!;
 
 /** What has grown where a piece of the camp once stood: ferns, a mound with something of the camp in it, or flowers. Nobody is hidden by it. */
 export const SPROUTS = 3;

@@ -8,15 +8,20 @@ import { groundY } from './actors.ts';
 import type { Outlined } from './marker.ts';
 import { lostPackGeometry } from './models/caves.ts';
 import { journalGeometry, markerGeometry, shroudGeometry, sproutGeometry, SPROUTS } from './models/ruins.ts';
+import { once } from './models/once.ts';
 import type { Part } from './voxel.ts';
 
-let pack: BufferGeometry | undefined;
-const packGeometry = () => (pack ??= lostPackGeometry());
+const packGeometry = () => once('lost pack', lostPackGeometry);
 
 /** Where the dead lie from the middle of their place, so that their bag is beside them and not on top: a quarter turn and an offset for each side, the free one first that is found. */
 const SIDES = [[0, 0, -0.85], [0, 0, 0.85], [1, -0.85, 0], [1, 0.85, 0]] as const;
 /** Things that have grown in each ruin, at most. */
 const GROWN = 16;
+
+/** Makes each of these models, one at a time. */
+export const allRemainModels: readonly (() => void)[] = [
+  packGeometry, shroudGeometry, journalGeometry, markerGeometry, ...Array.from({ length: SPROUTS }, (_, i) => () => sproutGeometry(i)),
+].map((make) => () => void make());
 
 /**
  * Everything that lies there because somebody has died: bags, the dead themselves, their journals, grave markers, and what has grown in a ruin. Nothing of it ever moves by itself, so
