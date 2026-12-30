@@ -478,7 +478,7 @@ export interface Decoy {
   left: number;
   /** Blows of the blind that it still takes. */
   blows: number;
-  /** The player has been told that somebody goes there. */
+  /** The player has been told what comes of it: that somebody goes there, or that nobody does. */
   told: boolean;
 }
 
@@ -647,9 +647,9 @@ export type SimEvent =
   | { type: 'decoyHit'; id: number; x: number; y: number; broken: boolean }
   /** One of them that can see goes to look. */
   | { type: 'keptLured'; id: number; x: number; y: number }
-  /** Somebody in sight goes to a decoy, one of the blind perhaps. Said once for each. */
+  /** Somebody in sight goes to a decoy, one of the blind perhaps. Said once for each, unless `unmoved` was. */
   | { type: 'fooled' }
-  /** Those in sight have heard it and do not care. */
+  /** Those in sight who hear it have no use for it, and nobody is left who might still go. Never for a decoy that `fooled` was said about, nor the other way round. */
   | { type: 'unmoved' }
   | { type: 'fill'; x: number; y: number }
   | { type: 'crafted'; item: ItemId; n: number }
