@@ -116,7 +116,7 @@ describe('the state', () => {
     for (const [k, whose] of Object.entries(KNOWN)) if (whose === 'world') expect(s.known[k as 'seen'], k).toEqual(was.known[k as 'seen']);
     expect(s.known.region).toBeNull();
     expect(was.story).toMatchObject({ heard: true, noted: 1 });
-    expect(s.story).toEqual({ told: true, noted: 1, next: s.tick + SIGNAL.ashore * TICK_RATE });
+    expect(s.story).toEqual({ heard: true, noted: 1, next: s.tick + SIGNAL.ashore * TICK_RATE });
     expect(s.woken).toBe(0);
     expect(was.structures.length).toBeGreaterThan(40);
     expect(Object.keys(was.caves)).toHaveLength(2);
