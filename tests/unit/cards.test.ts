@@ -8,7 +8,10 @@ import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
+import { dayTime } from '../../src/sim/systems/time.ts';
 import { leaveTrace } from '../../src/sim/systems/traces.ts';
+import type { Need } from '../../src/data/needs.ts';
+import { NEED_IDS } from '../../src/sim/systems/needs.ts';
 import { idleInput, type Input, type SimEvent } from '../../src/sim/types.ts';
 import { Cards, type Waits } from '../../src/ui/cards.ts';
 import { RadioWords } from '../../src/ui/radio.ts';
@@ -307,6 +310,70 @@ describe('a need that gets low', () => {
     expect(words(told(cards, sim, 30))).toEqual([`card ${NEED_CARDS.hunger.title}`]);
   });
 
+  /** Of something to drink, to eat or to burn: to read it, and to get to a fire that is some way off, or to light a torch. */
+  const TO_ACT = 15;
+  /** As fast as it can fall on the island. For the cold that is a night in the rain without a fire. */
+  const falling = (need: Need) => {
+    const sim = low({ [need]: 25.05 });
+    if (need === 'warmth') {
+      sim.state.tick += Math.round((TIME.nightStarts + 30 - dayTime(sim)) * TICK_RATE);
+      Object.assign(sim.state.weather, { now: 'rain', next: null, until: null });
+      sim.state.structures = [];
+      sim.base.refresh();
+    }
+    return sim;
+  };
+  /** From the first words about it until it hurts, in seconds, and what those words were. */
+  function ahead(need: Need, all: [number, string][]): [number, string] {
+    const about = all.filter(([, w]) => w === `card ${NEED_CARDS[need].title}` || w.startsWith(need));
+    expect(words(about)).toEqual([expect.not.stringMatching(/ 2$/), `${need} 2`]);
+    return [about[1]![0] - about[0]![0], about[0]![1]];
+  }
+  /** A little longer than each of them lasts from there on. */
+  const LAST: Record<Need, number> = { thirst: 160, warmth: 25, hunger: 220 };
+
+  describe.each(NEED_IDS)('is told in time to do something about it: %s', (need) => {
+    it('by its card to somebody who stands still', () => {
+      const [seconds, by] = ahead(need, told(made(), falling(need), LAST[need]));
+      expect(by).toBe(`card ${NEED_CARDS[need].title}`);
+      expect(seconds).toBeGreaterThan(TO_ACT);
+    });
+
+    it.each<[string, Parameters<typeof told>[3], (cards: Cards, sim: Sim) => void]>([
+      ['there is something in hand', { busy: true }, () => {}],
+      ['one of them is near', { each: () => {} }, (_, s) => { const p = s.state.player; spawnKept(s, 'watcher', p.x + 15, p.y).mode = 'watch'; }],
+      ['they walk all the time', { input: { move: { x: 1, y: 0 } } }, () => {}],
+      ['another page was open just now', {}, (c) => c.begin(false)],
+      ['another card was there a while ago', { busy: true }, (c) => (c.begin(true), waits(c, calm(), CARD_RULE.apart - 10))],
+      ['something was explained just now', { busy: true }, (c) => c.spoke()],
+    ])('while %s', (_, how, before) => {
+      const cards = made();
+      const sim = falling(need);
+      before(cards, sim);
+      const kept = structuredClone(sim.state.kept);
+      const [seconds] = ahead(need, told(cards, sim, LAST[need], { ...how, each: () => void (sim.state.kept = structuredClone(kept)) }));
+      expect(seconds).toBeGreaterThan(TO_ACT - 0.1);
+    });
+
+    it('also if the game is closed again and again while the card is on its way', () => {
+      const sim = falling(need);
+      const all: [number, string][] = [];
+      for (let t = 0; t < LAST[need]; t += 4) all.push(...told(made(), sim, 4, { busy: true }).map(([at, w]): [number, string] => [t + at, w]));
+      expect(ahead(need, all)[0]).toBeGreaterThan(TO_ACT - 0.1);
+    });
+  });
+
+  it('keeps its card for as long as that is on its way, also if another one gets lower meanwhile, which is then said at once', () => {
+    const cards = made();
+    const sim = low({ thirst: 25.05 });
+    expect(told(cards, sim, 3, { busy: true })).toEqual([]);
+    // Lower than the one that waits, from one moment to the next.
+    sim.state.player.needs.hunger = 22;
+    expect(words(told(cards, sim, 1, { busy: true }))).toEqual(['hunger 1']);
+    expect(cards.wordsOf(sim, 'need').title).toBe(NEED_CARDS.thirst.title);
+    expect(words(told(cards, sim, 60))).toEqual([`card ${NEED_CARDS.thirst.title}`]);
+  });
+
   it('has its card also for somebody who walks all the time and has only just closed another page', () => {
     const cards = made();
     const sim = low({ thirst: 25.05 });
@@ -388,6 +455,36 @@ describe('that pieces can come down again', () => {
     waits(cards, sim, 5);
     cards.onEvents(sim, [e]);
     expect(cards.line(sim, false, 'missed')).toBeNull();
+  });
+
+  it('keeps a minute away from a card, before and after it', () => {
+    const cards = made();
+    const sim = pieces(5);
+    waits(cards, sim, 5);
+    cards.begin(true);
+    waits(cards, calm(), CARD_RULE.apart - 1);
+    expect(cards.line(sim, false, 'missed')).toBeNull();
+    waits(cards, calm(), 2);
+    expect(cards.line(sim, false, 'missed')).toBe(TAKE_DOWN.text);
+    cards.spoke();
+    HAPPENS.flag(sim, cards);
+    const [card, at] = waits(cards, sim, 90)!;
+    expect(card).toBe('flag');
+    expect(at).toBeGreaterThanOrEqual(CARD_RULE.apart - 0.1);
+  });
+
+  it('holds up no words about a need, which has a message then, and the card about a raid neither', () => {
+    const cards = made();
+    const sim = pieces(5);
+    waits(cards, sim, 5);
+    // A raid is decided on at dusk, and its card may be due at once.
+    const { tick } = sim.state;
+    sim.state.tick += Math.round((TIME.duskStarts - 30 - dayTime(sim)) * TICK_RATE);
+    expect(cards.line(sim, false, 'missed')).toBeNull();
+    sim.state.tick = tick;
+    expect(cards.line(sim, false, 'missed')).toBe(TAKE_DOWN.text);
+    sim.state.player.needs.thirst = 20;
+    expect(cards.tell(sim, 'missed').filter((e) => e.type === 'need')).toEqual([{ type: 'need', need: 'thirst', level: 1 }]);
   });
 
   it('waits for a quiet moment', () => {

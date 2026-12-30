@@ -199,7 +199,7 @@ class Game {
     (bus) => bus === 'effects' && this.sound.play('pickup', { own: true }),
     () => this.shutSettings(),
     () => this.sound.play('tap'),
-    () => this.here !== null,
+    () => this.here && (this.backup.stalled(this.here) ?? 'own'),
     () => this.settingsToBackup(),
     () => this.settingsToCredits(),
   );

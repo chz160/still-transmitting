@@ -130,7 +130,7 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
       if (o.how === 'carried' || isSource(o)) continue;
       const { cave, spawn } = getArea(o.area);
       if (cave && !letsIn(sim, cave.id, NONE)) return `the ${o.item} lies behind the closed mouth of a cave, at ${at(o)}`;
-      if (!reach.has(o.area)) reach.set(o.area, reachOf(sim, getArea(o.area), cave ? spawn : p, NONE, true));
+      if (!reach.has(o.area)) reach.set(o.area, reachOf(sim, getArea(o.area), cave ? spawn : p, NONE, 'all'));
       if (!canTake(o, reach.get(o.area)!)) return `the ${o.item} is out of reach of bare hands, at ${at(o)}`;
     }
   }
@@ -141,7 +141,7 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
   let left = found.filter((o) => o.how !== 'carried');
   let last: Uint8Array | null = null;
   // The open land does not change with what somebody has: its barriers are the mouths, and those are asked for by name.
-  const outside = reachOf(sim, getArea(land), getArea(p.area).cave ? mouthOf(p.area) : p, NONE);
+  const outside = reachOf(sim, getArea(land), getArea(p.area).cave ? mouthOf(p.area) : p, NONE, 'nothing');
   for (let more = true; more; ) {
     more = false;
     const reach = new Map<AreaId, Uint8Array>();
@@ -150,7 +150,7 @@ export function gearWrong(sim: Sim, { landed = false, given = false, quick = fal
       const inside = p.area === id;
       // From another map than that of the caves there is no way to walk there. Then it is as if there were.
       if (!inside && !(free && letsIn(sim, id, keys) && (mouthOf(id).area !== land || nearMouth(id, outside)))) continue;
-      const tiles = reachOf(sim, a, inside && !free ? p : a.spawn, keys);
+      const tiles = reachOf(sim, a, inside && !free ? p : a.spawn, keys, 'nothing');
       if (inside && !free && atHandFrom(a, tiles, a.spawn)) free = more = true;
       reach.set(id, tiles);
     }

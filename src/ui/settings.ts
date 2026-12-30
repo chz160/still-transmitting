@@ -2,7 +2,7 @@ import { BUTTON_SIZES, SIZES, type ButtonSize } from '../data/controls.ts';
 import type { Bus } from '../data/sounds.ts';
 import { canVibrate } from '../platform/screen.ts';
 import { QUALITIES, settings, type Quality, type Settings } from '../platform/settings.ts';
-import { homeSteps, needsHome } from './homeGuide.ts';
+import { homeSteps, needsHome, type Takes } from './homeGuide.ts';
 import { make } from './hud.ts';
 import { onTap } from './input.ts';
 import { VolumeRows } from './volumes.ts';
@@ -61,8 +61,8 @@ export class SettingsPage {
   private list = this.root.querySelector<HTMLElement>('.list')!;
   private volumes: VolumeRows;
 
-  /** `louder` when one of the volumes was changed. `hasGame` and `backup` are for whoever takes the game to the home screen, `credits` opens a page of its own. */
-  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void, private hasGame: () => boolean, backup: () => void, credits: () => void) {
+  /** `louder` when one of the volumes was changed. `takes` and `backup` are for whoever takes a game to the home screen; without one it is null. `credits` opens a page of its own. */
+  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void, private takes: () => Takes | null, backup: () => void, credits: () => void) {
     this.volumes = new VolumeRows((volumes, bus) => {
       settings.set({ volumes });
       louder(bus);
@@ -94,7 +94,7 @@ export class SettingsPage {
   /** How to play in full screen, in the place of the list under Picture. */
   showHome(): void {
     this.open('picture');
-    this.list.innerHTML = homeSteps(this.hasGame());
+    this.list.innerHTML = homeSteps(this.takes());
   }
 
   /** Shows what counts now. */
