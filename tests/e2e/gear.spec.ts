@@ -242,6 +242,46 @@ test('the words about a decoy fit what those in sight do: the blind are fooled, 
   strict(seen[2]!.said).toBe('');
 });
 
+test('nothing is said too early about a decoy: not of one that stands too near, nor of a guard that notices the player, and never both words', async ({ page }) => {
+  await stage(page, 740, 360);
+  const seen = await page.evaluate((input) => ([
+    // Each walks away from the player, and then goes and looks.
+    { type: 'breaker', mode: 'watch', far: 3, more: {} },
+    { type: 'caller', mode: 'watch', far: 2, more: {} },
+    // It comes for the player.
+    { type: 'watcher', mode: 'guard', far: 8, more: {} },
+    // It has seen what that is.
+    { type: 'watcher', mode: 'watch', far: 8, more: { wise: true as const } },
+  ] as const).map(({ type, mode, far, more }) => {
+    const s = window.__stage;
+    const { sim, hud } = s.fresh();
+    const p = sim.state.player;
+    for (const n of sim.area.nodes) if (Math.hypot(n.x - p.x, n.y - p.y) < 16) sim.nodeChange(sim.area.id, n.tile).back = 1e9;
+    sim.state.tick = 100 * 30;
+    s.needs(100);
+    s.hush();
+    p.facing = Math.PI / 2;
+    p.pack = [{ item: 'decoy', n: 1 }];
+    s.foe(mode, { type, hp: 55, x: p.x + far, prevX: p.x + far, until: 99, quiet: 99, ...more, ...(mode === 'guard' && { post: { x: p.x + far, y: p.y } }) });
+    sim.step({ ...input, commands: [{ type: 'use', item: 'decoy' }] });
+    const modes = new Set<string>();
+    const said: (string | null)[] = [];
+    for (let n = 0; n < 240; n++) {
+      sim.step({ ...input });
+      hud.onEvents(sim.events);
+      modes.add(sim.state.kept[0]!.mode);
+      // Read at once: on a slow machine a message may be gone by the end.
+      if (sim.events.some((e) => e.type === 'fooled' || e.type === 'unmoved')) said.push([...document.querySelectorAll('.toast')].at(-1)?.textContent ?? null);
+    }
+    return { modes: [...modes].join(), said };
+  }), idleInput());
+  console.log(JSON.stringify(seen));
+  strict(seen[0]!.modes).toContain('lured');
+  strict(seen[1]!.modes).toContain('lured');
+  strict(seen[2]!.modes).toContain('circle');
+  strict(seen.map((o) => o.said)).toEqual([['They go and look'], ['They go and look'], [], ['They are not fooled']]);
+});
+
 test('a decoy and the ring around it are to be seen in the picture, also with less flashing', async ({ page }) => {
   await stage(page, 740, 360);
   for (const lessFlash of [false, true]) {
