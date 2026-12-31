@@ -1,13 +1,16 @@
-import { Group, Mesh, type BufferGeometry, type Material, type MeshLambertMaterial } from 'three';
+import { Color, Group, Mesh, type BufferGeometry, type Material, type MeshLambertMaterial } from 'three';
 import { GLIMPSE, SIGHT } from '../data/cues.ts';
 import { KEPT, type KeptType } from '../data/enemies.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
+import { SOAKS } from '../data/needs.ts';
 import { DODGE } from '../data/tuning.ts';
 import { has, keyTo } from '../sim/pack.ts';
 import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
+import { byFire, chilled, shivering } from '../sim/systems/needs.ts';
+import { strength } from '../sim/systems/weather.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
 import type { Area } from '../sim/world/area.ts';
@@ -35,6 +38,10 @@ const hitFlash = (sinceHit: number): number => (flashes.steady ? 0 : flinch(sinc
 const WINDUP_COLOR = 0x8a3a14;
 const SWEEP_COLOR = 0x9a7c26;
 
+/** What water leaves of the colour of cloth, skin and hair. */
+const DRY = new Color(0xffffff);
+const WET = new Color(0xa6b5c8);
+
 /** One drawn person or animal, made of a mesh and its bones: smooths position and turning, and chooses the pose. */
 export class ActorView {
   readonly group = new Group();
@@ -55,6 +62,8 @@ export class ActorView {
   /** Seconds out of sight, and how much of the figure is drawn, 0 to 1. Null before the first look. */
   private hidden = 0;
   private there: number | null = null;
+  /** 0 to 1: how wet the clothes are. They get darker with it, and colder. */
+  wet = 0;
   /** Seconds left of the dark shape, and how far the figure is one, 0 to 1. */
   private glimpse = 0;
   private shape = 0;
@@ -104,12 +113,13 @@ export class ActorView {
   protected light(hitColor: number, windup = 0, windupColor = WINDUP_COLOR): void {
     const flash = hitFlash(this.pose.hurt);
     const { presence } = this;
-    if (flash <= 0 && windup <= 0 && presence >= 1 && this.shape <= 0) {
+    if (flash <= 0 && windup <= 0 && presence >= 1 && this.shape <= 0 && this.wet <= 0) {
       this.figure.mesh.material = this.material;
       return;
     }
     this.lit ??= blockMaterial(this.cut);
     presenceOf(this.lit).set(presence, this.shape);
+    this.lit.color.copy(DRY).lerp(WET, this.wet);
     this.lit.emissive.setHex(flash > 0 ? hitColor : windupColor).multiplyScalar(flash > 0 ? flash : Math.max(0, Math.min(1, windup * 1.6)));
     this.figure.mesh.material = this.lit;
   }
@@ -203,6 +213,27 @@ export class PlayerView extends ActorView {
     if (mesh.geometry !== this.body) mesh.geometry.dispose();
     const worn = wornGeometry(this.on, this.outfit, masked);
     mesh.geometry = worn ? dress(this.body, worn) : this.body;
+  }
+
+  private seen = false;
+
+  /** Another game. */
+  forget(): void {
+    this.seen = false;
+  }
+
+  /** Wet and cold, so that it can be seen on them and not only read off the bar (GAME_DESIGN section 3). Somebody who has just been loaded in the rain is wet already. */
+  chill(sim: Sim, dt: number, still: boolean): void {
+    const p = sim.state.player;
+    const rained = chilled(sim);
+    if (!this.seen) this.wet = Number(rained);
+    this.seen = true;
+    const by = rained ? strength(sim) / SOAKS.wet : -1 / (byFire(sim) ? SOAKS.fire : SOAKS.air);
+    this.wet = Math.max(0, Math.min(1, this.wet + by * dt));
+    const aim = p.defeated ? 0 : shivering(p);
+    this.pose.shiver += (aim - this.pose.shiver) * Math.min(1, dt * 3);
+    if (this.pose.shiver < 0.01) this.pose.shiver = 0;
+    this.pose.trembles = !still;
   }
 
   /** Seconds of a small cough that are left, before spores that they are not in yet. */

@@ -27,7 +27,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. There are three volumes.
   The first radio was heard in a playtest and taken for a siren, so it is rarer now, is made of static, and says once in a game what it is (#125). **Nobody has listened to the new one.** All of it was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
   Under the ground there is only the rock, with drops, an echo and music of its own.
-- Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
+- Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, by day too since #181 so much that it weakens whoever stays out in it without a coat, which is seen on them: wet, and shivering. It puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
   Fog hides everybody beyond 11 m from each other, and also where a noise comes from out there: it is dull, from no side and without a mark (#180). Whoever comes out of it is marked at once. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
@@ -171,6 +171,24 @@ In the games before #25 those that were taken got out of the cave again and live
 Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
 
+**Rain that matters by day (#181) made nobody die of cold.** The same seeds just before it (db6ac2c) and with it, both without #180. "Weakened" are the seconds in which warmth is below 25, "from cold" is the health that cold took. All but the first are means for a game:
+
+| three days, seeds 1 to 20 | lived | from cold | from all needs | from blows | weakened by day | weakened at night |
+|---|---:|---:|---:|---:|---:|---:|
+| careful, before / after | 20 / 20 | 0 / 0 | 0 / 0 | 3 / 3 | 0 / 10 | 0 / 0 |
+| wakeful | 20 / 20 | 0 / 0 | 0 / 0 | 1 / 3 | 0 / 16 | 43 / 47 |
+| careless | 20 / 20 | 14 / 9 | 16 / 11 | 24 / 19 | 1 / 110 | 175 / 158 |
+
+| ten days, seeds 1 to 10 | lived | from cold | from all needs | from blows | weakened by day | weakened at night |
+|---|---:|---:|---:|---:|---:|---:|
+| careful, before / after | 10 / 10 | 0 / 3 | 2 / 7 | 121 / 145 | 0 / 140 | 9 / 24 |
+| wakeful | 10 / 9: spores in a cave | 0 / 0 | 2 / 8 | 160 / 183 | 0 / 154 | 149 / 161 |
+| careless | 9 / 8: all three by boars | 61 / 41 | 65 / 49 | 177 / 181 | 2 / 445 | 744 / 604 |
+
+The careful one lost 3 health to cold in ten days, where it had lost none. Ten games are too few to say whether more blows and one or two deaths more are chance: whoever is cold is slower, so some of it may not be. The careless one lost less to cold than before, probably because it now goes to its fire in the rain by day too.
+For this the bot has learned to go to a fire within 25 m when the rain by day has weakened it, and to stay until it is warm through. Without that the careful one was weakened for 74 seconds in three days, and not for 10.
+It says nothing about the first day: each of 40 bots had its fire within 44 s, before any rain. That case is played by hand in `tests/sim/needs.test.ts`. **No phone has shown the shivering, the drops and the wet clothes yet.**
+
 **Fog without marks (#180) changed little for the bot.** It is not told of what it could not place, so it knows as little as somebody without sound. The careful one over ten days on seeds 1 to 20, before and after: all 20 lived and had all key gear both times. Health lost to blows 133 and 152 on
 average, all but 14 and 28 of the 20 games together in caves, where there is no fog. The games go another way as soon as one animal looks up later, and the caves with them. In fog itself, 100 minutes before and 109 after, it took no blow before or after, and killed 6 animals each time.
 The bot sleeps through the nights and avoids what it sees, so this says that fog is not unfair to a careful player, and not whether it is tense.
@@ -272,7 +290,8 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?
 - When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
-- Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Did you change your plans when rain or fog was announced, and was half a minute enough? Did you know why your torch went out, and that it was the rain that made you cold?
+- Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Was half a minute of warning enough? Did you know why your torch went out?
+- Rain by day (#181): it now makes you slow after three quarters of a minute without a coat. Did you change your plans for it: go to the fire, find a roof, or sew the coat? And what told you first that you were getting cold?
 - Fog (#180): when something was treading or calling out there and no mark said where, what did you do: go on, go home, stand still, or go hunting? Did you ever feel hit out of nowhere?
 - Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
 - The cell: did you see how loud you were, and did you get out?

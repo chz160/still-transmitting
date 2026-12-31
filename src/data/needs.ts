@@ -40,7 +40,13 @@ export const WARMTH = {
   /** Under the ground, whatever the hour. Cool, but nobody has to hurry. */
   cave: 50,
   region: { coast: 0, pinewood: 0, fen: 0, orchard: 0, ridge: -25 } satisfies Record<Region, number>,
-  rain: -25,
+  /**
+   * In the open, without a coat, by day and at night, and between the two at dusk and dawn. By day it takes somebody from well to weak in three quarters of a minute, but no lower than `least`,
+   * on the ridge either: it is a reason to go to a fire, not a way to die. A wet night was hard enough before.
+   */
+  rain: { day: -60, night: -25, least: 10 },
+  /** The same on the first day, as long as no fire has been built: whoever has only just come ashore has nothing yet to go to. */
+  firstRain: -25,
   wading: -15,
   /** Up to the chest in the black water of the Sump. Nobody settles at anything there, with a coat either: it is a matter of seconds. */
   chill: -100,
@@ -55,3 +61,9 @@ export const WARMTH = {
   freezing: 2.5,
   warming: 5,
 };
+
+/** What the cold looks like. They begin to shiver at the first number, which in the rain is a good quarter of a minute before it weakens them, and do it most from the second down. A cave is just warm enough not to. */
+export const SHIVER = { from: 45, most: 25 };
+
+/** Seconds in the rain until they are wet through to look at, and until they are dry again beside a fire and away from one. Only what is seen: the rules go by warmth. */
+export const SOAKS = { wet: 15, fire: 6, air: 25 };
