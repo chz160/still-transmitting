@@ -12,7 +12,7 @@ import { WARDEN } from '../data/warden.ts';
 import { isStopped, opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
 import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { isOpenWarden } from '../sim/systems/warden.ts';
-import { chilled, NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
+import { comfort, NEED_IDS, needLevel, staminaCap, type Comfort } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
 import { comingUp, skyOver } from '../sim/systems/weather.ts';
@@ -133,6 +133,7 @@ export class Hud {
   private struck = 0;
   /** The rain is cooling them. */
   private rained = false;
+  private comfort: Comfort = { byFire: false, chilled: false };
   private main = this.button('action');
   private dodge = this.button('dodge');
   private quick = this.button('quick');
@@ -182,7 +183,8 @@ export class Hud {
     return this.q(`[data-b="${name}"]`);
   }
 
-  update(sim: Sim, target: Target | null, dt: number): void {
+  /** `felt` is what the rain and a fire do to the player, for whoever has found that already. */
+  update(sim: Sim, target: Target | null, dt: number, felt?: Comfort): void {
     const p = sim.state.player;
     const verb = target?.verb ?? 'none';
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
@@ -213,9 +215,10 @@ export class Hud {
       // The part just lost lingers in white; CSS shrinks it.
       if (i === 0) this.lost.style.transform = this.bars[0]!.style.transform;
     });
-    this.showNeeds(sim);
+    const { chilled } = felt ?? comfort(sim, this.comfort);
+    this.showNeeds(sim, chilled);
     this.showTime(sim);
-    this.showSky(sim);
+    this.showSky(sim, chilled);
     this.showQuick(p);
     this.showOpenings(sim, target);
     // A quick pulse on a hit, or a mark on the bar instead, and a steady edge when close to defeat.
@@ -236,15 +239,15 @@ export class Hud {
   }
 
   /** Small and quiet while all is well. A low need turns into a label with a word on it, so that it is not told by colour or movement alone. */
-  private showNeeds(sim: Sim): void {
+  private showNeeds(sim: Sim, rained: boolean): void {
     const p = sim.state.player;
     this.closed.style.width = `${(1 - staminaCap(p) / PLAYER.maxStamina) * 100}%`;
-    const rained = chilled(sim);
     if (rained !== this.rained) {
       this.rained = rained;
       const { el } = this.needs.find((n) => n.need === 'warmth')!;
       el.classList.toggle('rained', rained);
-      el.querySelector('svg')!.outerHTML = icon(rained ? 'warmthRained' : 'warmth');
+      // Only what is drawn in it. A new picture would begin its pulse again, each time that somebody steps in or out of the warmth of a fire.
+      el.querySelector('svg')!.innerHTML = make(icon(rained ? 'warmthRained' : 'warmth')).innerHTML;
       // So that it is said again below.
       this.needs.find((n) => n.need === 'warmth')!.value = -1;
     }
@@ -302,10 +305,10 @@ export class Hud {
    * The weather, next to the hour: what it is, whether it chills, and what is on its way. The picture shows most of it, but not to somebody who watches a fight,
    * and not that it will be over soon. Nothing is there while the sky is clear and stays so.
    */
-  private showSky(sim: Sim): void {
+  private showSky(sim: Sim, chilled: boolean): void {
     const now = skyOver(sim);
     const next = comingUp(sim)?.what ?? '';
-    const text = next === 'clear' ? 'Clearing' : next ? `${NAMES[next]} soon` : now === 'clear' ? '' : NAMES[now] + (chilled(sim) ? ': cold' : '');
+    const text = next === 'clear' ? 'Clearing' : next ? `${NAMES[next]} soon` : now === 'clear' ? '' : NAMES[now] + (chilled ? ': cold' : '');
     const { of } = this.skyNow;
     // Somebody who has just opened the game sees the sign. The words are for what is news.
     if (next && next !== 'clear' && next !== this.skyNow.next && of === sim) this.toast(SKY_SAID[next]);

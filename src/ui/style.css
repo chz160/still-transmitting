@@ -3040,9 +3040,19 @@ button.tile {
   gap: 10px 8px;
 }
 .volumes .dim {
+  display: grid;
   grid-column: 1 / -1;
   max-width: none;
   text-align: center;
+}
+.volumes .dim > span,
+.volumes .dim::after {
+  grid-area: 1 / 1;
+}
+/* As high as the longer words, whichever stand there. */
+.volumes .dim::after {
+  content: attr(data-longest);
+  visibility: hidden;
 }
 .volume {
   /* Its parts stand in the columns of the list, so the longest name makes room for itself. */

@@ -493,35 +493,53 @@ describe('forgetting', () => {
 
 describe('a phone that goes off without warning', () => {
   const settle = () => new Promise((done) => setTimeout(done, 5));
-  /** The browser's database: keeps what it has said it keeps. Every turn takes a moment, one after the other. */
+  /**
+   * The browser's database: keeps what it has said it keeps. Every turn takes a moment, one after the other. What a page still has waiting when it goes (`off`) never gets there. Otherwise it would be
+   * written once the database answers, and tell the next page what the crash has taken.
+   */
   const database = () => {
     const kept = { there: undefined as unknown, way: null as (() => Promise<void>) | null };
     let last: Promise<unknown> = Promise.resolve();
-    const vault: Vault = {
-      change: (work) => {
+    let open: { gone: boolean }[] = [];
+    const page = (): Vault => {
+      const me = { gone: false };
+      open.push(me);
+      const change: Vault['change'] = (work) => {
         const done = last.then(async () => {
           await kept.way?.();
+          if (me.gone) throw new DOMException('the page is gone', 'AbortError');
           const next = work(structuredClone(kept.there));
           await Promise.resolve();
           if (next !== undefined) kept.there = structuredClone(next);
         });
         last = done.catch(() => {});
         return done;
-      },
+      };
+      return { change };
     };
-    return { kept, vault };
+    const off = () => {
+      for (const o of open) o.gone = true;
+      open = [];
+    };
+    return { kept, page, off };
   };
   const never = async (): Promise<void> => {
     await settle();
     throw new DOMException('no answer', 'TimeoutError');
   };
   let db: ReturnType<typeof database>;
-  const here = () => new Backup(BUILD, undefined, ask, undefined, db.vault);
+  const here = () => new Backup(BUILD, undefined, ask, undefined, db.page());
   /** localStorage as it was the last time that the browser wrote it down. */
   let written: [string, string][];
   const writeDown = () => (written = [...first.map]);
+  /** The pages are gone, and the next one finds a database that answers. */
+  const answersNext = () => {
+    db.off();
+    db.kept.way = null;
+  };
   /** Off and on again. */
   const restart = () => {
+    db.off();
     first.map.clear();
     for (const [k, v] of written) first.map.set(k, v);
     return here();
@@ -604,6 +622,57 @@ describe('a phone that goes off without warning', () => {
     expect(server.rows()).toHaveLength(1);
   });
 
+  it.each([['an earlier state of it', at(5)], ['another game', at(20, 2)]])('does not replace the first copy with %s without asking, if the database took the new code and then hung', async (_, state) => {
+    // From here on it says nothing any more: what it holds is that the code is new.
+    way = async (go) => {
+      writeDown();
+      db.kept.way = never;
+      return go();
+    };
+    const a = here();
+    expect(await a.start(at(10))).toBeNull();
+    way = null;
+    db.kept.way = null;
+    expect(db.kept.there).toHaveProperty('fresh', a.link!.code);
+    const b = restart();
+    expect(await b.start(state)).toBe('other');
+    expect(b.link!.code).toBe(a.link!.code);
+    expect(await tickThere(b)).toBe(10);
+    // The same game, further on, is what the backup is for.
+    const { code } = b.link!;
+    first.map.clear();
+    db.kept.there = { n: 1, fresh: code, sent: [server.rows()[0]!.sum], of: { [server.rows()[0]!.sum]: { seed: 1, tick: 10 } } };
+    expect(await here().start(at(30))).toBeNull();
+    expect(server.rows()).toHaveLength(1);
+  });
+
+  it('nor a later copy with the same game, if the database took the new code and then hung', async () => {
+    way = async (go) => {
+      writeDown();
+      db.kept.way = never;
+      return go();
+    };
+    const a = here();
+    expect(await a.start(at(10))).toBeNull();
+    way = null;
+    expect(await a.now(at(500))).toBeNull();
+    db.kept.way = null;
+    const b = restart();
+    expect(await b.start(at(110))).toBe('other');
+    expect(await tickThere(b)).toBe(500);
+  });
+
+  it('takes nothing for its own under a new code that an older version has written down', async () => {
+    const a = here();
+    expect(await a.start(at(10))).toBeNull();
+    const { code } = a.link!;
+    first.map.clear();
+    db.kept.there = { n: 5, fresh: code };
+    const b = here();
+    expect(await b.start(at(20))).toBe('other');
+    expect(b.link!.code).toBe(code);
+  });
+
   describe('and has only the new code left, while the backup was already on', () => {
     /** Turned on and copied, and off again before the browser has written down more than the code. The database has it all. */
     const crashed = async () => {
@@ -615,6 +684,7 @@ describe('a phone that goes off without warning', () => {
       expect(await a.start(at(500))).toBeNull();
       way = null;
       expect(JSON.stringify(written)).toContain('fresh');
+      db.off();
       return a.link!.code;
     };
     /** Turning it on has replaced nothing, and gives the page that asks: with the code, and with nothing that goes on by itself. */
@@ -639,7 +709,7 @@ describe('a phone that goes off without warning', () => {
       if (when !== 'after that') b.goOn(at(110), async () => true);
       // Played for longer than the copy, in this visit and in one in which the database answers.
       expect(await b.now(at(600))).toBe('other');
-      db.kept.way = null;
+      answersNext();
       b = here();
       expect(await b.now(at(610))).toBe('other');
       expect(await tickThere(b)).toBe(500);
@@ -655,7 +725,7 @@ describe('a phone that goes off without warning', () => {
       const b = restart();
       b.goOn(at(5, 2), async () => true);
       await asked(b, code, at(10, 2));
-      db.kept.way = null;
+      answersNext();
       const c = here();
       expect(await c.now(at(20, 2))).toBe('other');
       expect(await tickThere(c)).toBe(500);
@@ -694,6 +764,7 @@ describe('a phone that goes off without warning', () => {
         db.kept.way = never;
         const code = await crashed();
         db.kept.way = null;
+        await settle();
         expect(db.kept.there).toBeUndefined();
         return code;
       };
@@ -726,6 +797,56 @@ describe('a phone that goes off without warning', () => {
         await asked(restart(), code, at(110));
       });
 
+      it('nor does the empty database say that the code was forgotten: over three visits that all end in a crash it stays the only one', async () => {
+        const code = await crashedWithout();
+        // The second visit. localStorage is not written down again after the first one.
+        const b = restart();
+        await through(b);
+        way = down;
+        expect(await b.start(at(100))).toBe('away');
+        way = null;
+        await asked(restart(), code, at(110));
+        expect(server.rows()).toHaveLength(1);
+        // Also if nothing is left of localStorage by then.
+        first.map.clear();
+        db.kept.there = undefined;
+        await through(restart());
+        first.map.clear();
+        const c = here();
+        await asked(c, code, at(110));
+      });
+
+      it('nor does one that was told of an older code that it was forgotten', async () => {
+        await here().start(at(5));
+        await here().forget(true);
+        const forgotten = db.kept.there;
+        expect(JSON.stringify(forgotten)).toMatch(/^\{"n":\d+\}$/);
+        db.kept.way = never;
+        const code = await crashed();
+        db.kept.way = null;
+        await settle();
+        expect(db.kept.there).toEqual(forgotten);
+        await through(restart());
+        // The third visit, with what was written down in the first.
+        await asked(restart(), code, at(110));
+        expect(server.rows()).toHaveLength(1);
+      });
+
+      it('but does not put that code in the place of a backup that the database knows of', async () => {
+        const a = here();
+        await a.start(at(5));
+        const { code } = a.link!;
+        db.kept.way = never;
+        first.map.clear();
+        expect(await crashed()).not.toBe(code);
+        db.kept.way = null;
+        const b = restart();
+        await through(b);
+        expect(b.link!.code).toBe(code);
+        expect(await b.now(at(510))).toBeNull();
+        expect(await tickThere(b)).toBe(510);
+      });
+
       it('and uses the code without a question if nothing lies under it', async () => {
         way = async () => {
           writeDown();
@@ -744,7 +865,7 @@ describe('a phone that goes off without warning', () => {
     });
   });
 
-  it('is turned on without a question if the database never answers and the answer got lost, and after a restart with one', async () => {
+  it('is turned on without a question if the database never answers and the answer got lost, also after a restart, because the checksum of that copy stands beside the code', async () => {
     db.kept.way = never;
     const lost: typeof way = async (go) => {
       await go();
@@ -766,10 +887,94 @@ describe('a phone that goes off without warning', () => {
     expect(await here().start(at(50))).toBe('away');
     way = null;
     const c = here();
-    expect(await c.start(at(60))).toBe('other');
-    expect(await c.now(at(60), await seenBy(c))).toBeNull();
+    expect(await c.start(at(60))).toBeNull();
     expect(await here().now(at(70))).toBeNull();
     expect(server.rows()).toHaveLength(1);
+  });
+
+  it.each([['another game', at(60, 2)], ['an earlier one', at(40)]])('asks after a lost answer if %s is to take the place of the copy', async (_, state) => {
+    way = async (go) => {
+      await go();
+      return down();
+    };
+    expect(await here().start(at(50))).toBe('away');
+    way = null;
+    const b = here();
+    expect(await b.start(state)).toBe('other');
+    expect(await tickThere(b)).toBe(50);
+    expect(await here().now({ ...state, tick: 100 })).toBe('other');
+    expect(await b.now({ ...state, tick: 100 }, await seenBy(b))).toBeNull();
+    expect(server.rows()).toHaveLength(1);
+  });
+
+  it('asks after a lost answer about another game in the same visit, too', async () => {
+    way = async (go) => {
+      await go();
+      return down();
+    };
+    const b = here();
+    expect(await b.start(at(50))).toBe('away');
+    way = null;
+    expect(await b.start(at(60, 2))).toBe('other');
+    expect(await tickThere(b)).toBe(50);
+  });
+
+  it('nor does a try that got nowhere in between bring that checksum back', async () => {
+    way = async (go) => {
+      await go();
+      return down();
+    };
+    expect(await here().start(at(500))).toBe('away');
+    writeDown();
+    way = down;
+    const b = restart();
+    await through(b);
+    b.goOn(at(100), async () => true);
+    expect(await b.start(at(600))).toBe('away');
+    way = null;
+    const c = restart();
+    expect(await c.start(at(610))).toBe('other');
+    expect(await tickThere(c)).toBe(500);
+  });
+
+  it('knows under a new code what either place knows: here the later copy went out while the database hung', async () => {
+    way = down;
+    const a = here();
+    expect(await a.start(at(10))).toBe('away');
+    writeDown();
+    expect(await a.start(at(15))).toBe('away');
+    way = async (go) => {
+      await go();
+      return down();
+    };
+    db.kept.way = never;
+    const b = restart();
+    expect(await b.start(at(20))).toBe('away');
+    way = null;
+    answersNext();
+    expect(await here().start(at(30))).toBeNull();
+    expect(server.rows()).toHaveLength(1);
+  });
+
+  it.each(['answers', 'hangs until the next visit'])('asks after a lost answer if the player went on with an earlier game and played past the copy, and the database %s', async (how) => {
+    way = async (go) => {
+      await go();
+      return down();
+    };
+    expect(await here().start(at(500))).toBe('away');
+    way = null;
+    writeDown();
+    if (how !== 'answers') db.kept.way = never;
+    const b = restart();
+    await through(b);
+    b.goOn(at(100), async () => true);
+    await through(b);
+    answersNext();
+    // Neither of the two places brings the checksum back: one page with both, and one after localStorage was not written down.
+    if (how === 'answers') for (const [k, v] of written) first.map.set(k, v);
+    const c = here();
+    expect(await c.start(at(600))).toBe('other');
+    expect(await tickThere(c)).toBe(500);
   });
 
   it('has the code again that it lost altogether, and makes no other one', async () => {
@@ -880,7 +1085,7 @@ describe('a phone that goes off without warning', () => {
         b.goOn(at(550), async () => true);
         await settle();
         await settle();
-        db.kept.way = null;
+        answersNext();
         b = here();
         b.goOn(at(560), async () => true);
       }
@@ -892,7 +1097,7 @@ describe('a phone that goes off without warning', () => {
       writeDown();
       db.kept.way = never;
       restart().goOn(at(300), () => new Promise(() => {}));
-      db.kept.way = null;
+      answersNext();
       await asks(here());
     });
 
@@ -903,7 +1108,7 @@ describe('a phone that goes off without warning', () => {
       const b = restart();
       b.goOn(at(300), async () => true);
       expect(await b.now(at(310), await seenBy(b))).toBeNull();
-      db.kept.way = null;
+      answersNext();
       const c = here();
       expect(await c.now(at(320))).toBeNull();
       expect(await tickThere(c)).toBe(320);
@@ -916,7 +1121,7 @@ describe('a phone that goes off without warning', () => {
       restart().goOn(at(300), async () => true);
       await settle();
       await settle();
-      db.kept.way = null;
+      answersNext();
       const { there } = db.kept;
       here();
       await settle();
@@ -933,7 +1138,7 @@ describe('a phone that goes off without warning', () => {
     db.kept.way = never;
     const b = here();
     b.adopt(code, '0'.repeat(16), at(50));
-    db.kept.way = null;
+    answersNext();
     Object.assign(db.kept.there as object, { n: (b.link as unknown as { n: number }).n });
     const c = here();
     await settle();
@@ -968,7 +1173,7 @@ describe('a phone that goes off without warning', () => {
     expect(await a.forget(false)).toBeNull();
     expect(a.link).toBeNull();
     expect(JSON.stringify([...first.map])).not.toContain('code');
-    db.kept.way = null;
+    answersNext();
     const b = here();
     await through(b);
     expect(b.link).toBeNull();
@@ -1037,7 +1242,7 @@ describe('a phone that goes off without warning', () => {
     const b = restart();
     expect(await b.now(at(20))).toBeNull();
     expect(b.link!.code).not.toBe(code);
-    db.kept.way = null;
+    answersNext();
     const c = here();
     await through(c);
     expect(c.link!.code).toBe(code);
@@ -1056,7 +1261,7 @@ describe('a phone that goes off without warning', () => {
     // The same page, without a new start.
     await b.now(at(31));
     // Nothing has waited for it. The database does one thing after the other, so once it has done this one, it has answered.
-    await db.vault.change(() => undefined);
+    await db.page().change(() => undefined);
     expect(b.link!.sent).toContain(sum);
     expect(await b.now(at(40))).toBeNull();
     expect(await tickThere(b)).toBe(40);
@@ -1070,7 +1275,7 @@ describe('a phone that goes off without warning', () => {
     way = null;
     db.kept.way = never;
     expect(await restart().now(at(30))).toBeNull();
-    db.kept.way = null;
+    answersNext();
     // The next time that the game is opened.
     const b = here();
     expect(await b.now(at(40))).toBeNull();

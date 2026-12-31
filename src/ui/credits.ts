@@ -16,11 +16,14 @@ const lived = (ticks: number): string => {
 function story({ state: { finale, fallen, known } }: Sim): string {
   const { end } = finale;
   if (!end) return '';
-  const before = fallen.filter((o) => o.nth < end.by.nth);
-  const named = before.slice(-NAMED);
-  const more = before.length - named.length;
+  // Only the latest dozen are remembered, so how many there were is what the number of the one who decided says.
+  const before = end.by.nth - 1;
+  const named = fallen.filter((o) => o.nth < end.by.nth).slice(-NAMED);
+  const more = before - named.length;
+  // After the choice so many may have come that nobody from before it is remembered.
+  const others = more === 1 ? 'One other' : `${more} others`;
   return `<p><b>Day ${dayOf(end.tick)}. ${end.by.name} ${DID[end.choice]}.</b></p>
-      ${named.length ? `<p>Before them: ${named.map((o) => `${o.name}, ${lived(o.until - o.ashore.tick)}`).join('; ')}${more ? `; and ${more} more` : ''}.</p>` : '<p>Nobody lived here before them.</p>'}
+      <p>${named.length ? `Before them: ${named.map((o) => `${o.name}, ${lived(o.until - o.ashore.tick)}`).join('; ')}${more ? `; and ${more} more` : ''}.` : before ? `${others} lived here before them.` : 'Nobody lived here before them.'}</p>
       <p>Notes found: ${known.clues.length} of ${CLUE_COUNT}</p>`;
 }
 

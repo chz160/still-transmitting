@@ -176,10 +176,11 @@ export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
 ]);
 
 /**
- * What is marked, and heard as clearly as ever, through fog, however far off: whatever is done to something that was built, so that nobody loses their base without knowing. The rest that must not be missed does not go by
- * distance: the hum and the glow before a raid, its arrival, the radio in the pack, and the beacon.
+ * What is marked, and heard as clearly as ever, through fog, however far off: whatever is done to something that was built, so that nobody loses their base without knowing; the player's own decoy, because they know
+ * where they have put it; and the warning of the beacon, which stands still and shows its light through fog as well. A blow on the decoy is not among them: that somebody is there is what the fog hides. The rest that must
+ * not be missed does not go by distance: the hum and the glow before a raid, its arrival, the radio in the pack, and the signal of the beacon.
  */
-export const THROUGH_FOG: ReadonlySet<string> = new Set<SimEvent['type']>(['pieceHit', 'pieceGives', 'pieceGone', 'sprung', 'stolen']);
+export const THROUGH_FOG: ReadonlySet<string> = new Set<SimEvent['type']>(['pieceHit', 'pieceGives', 'pieceGone', 'sprung', 'stolen', 'rattle', 'warning']);
 
 export type SignName = 'brush' | 'tread' | 'murmur';
 

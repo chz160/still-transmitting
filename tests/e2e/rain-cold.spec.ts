@@ -79,6 +79,93 @@ test('the rain shows on somebody: wet, then shivering, before it weakens them, a
   expect(errors).toEqual([]);
 });
 
+test('drops fall from somebody wet, steam rises from them beside a fire, and neither does once they are dry', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.__rains({ warmth: 80 }));
+  // What is really in the air around the player, by whether it falls or rises: the little cubes themselves, whoever has made them.
+  const film = (seconds: number) =>
+    page.evaluate((seconds) => {
+      const g = window.__game;
+      const { bits } = (g.engine as unknown as { particles: { bits: { x: number; z: number; gravity: number }[] } }).particles;
+      const seen = { fall: 0, rise: 0 };
+      const known = new Set<object>(bits);
+      for (let i = 0; i < seconds * 30; i++) {
+        window.__frames(1, 1000 / 30);
+        const { x, z } = (g.engine as unknown as { player: { group: { position: { x: number; z: number } } } }).player.group.position;
+        for (const b of (g.engine as unknown as { particles: { bits: typeof bits } }).particles.bits) {
+          if (known.has(b)) continue;
+          known.add(b);
+          if (Math.hypot(b.x - x, b.z - z) < 0.6) seen[b.gravity > 0 ? 'fall' : 'rise']++;
+        }
+      }
+      return seen;
+    }, seconds);
+  await film(12);
+  const wet = await film(3);
+  expect(wet.fall).toBeGreaterThan(10);
+  expect(wet.rise).toBe(0);
+  await page.evaluate(() => {
+    const { sim } = window.__game;
+    const p = sim.state.player;
+    sim.state.structures.push({ id: 7000, kind: 'campfire', area: p.area, x: Math.floor(p.x) + 2, y: Math.floor(p.y), rot: 0, put: {}, done: true, hp: 40, solid: true, burns: sim.state.tick + 9000, since: sim.state.tick } as never);
+    sim.base.refresh();
+  });
+  await film(0.1);
+  const warm = await film(2);
+  expect(warm.rise).toBeGreaterThan(5);
+  expect(warm.fall).toBe(0);
+  await film(6);
+  expect(await film(2)).toEqual({ fall: 0, rise: 0 });
+});
+
+test('the picture of the cold changes in the middle of its pulse, and does not begin it again', async ({ page }) => {
+  await open(page);
+  const got = await page.evaluate(() => {
+    const g = window.__game;
+    window.__rains({ warmth: 20 });
+    window.__frames(2);
+    const el = document.querySelector('[data-need=warmth]')!;
+    const pulses = () => [el, el.querySelector('svg')!].map((o) => o.getAnimations()[0]);
+    const drawn = () => el.querySelector('svg')!.innerHTML;
+    const [before, wet] = [pulses(), drawn()];
+    const p = g.sim.state.player;
+    g.sim.lamps = [{ kind: 'campfire', area: p.area, x: p.x + 2, y: p.y }];
+    p.needs.warmth = 20;
+    window.__frames(1);
+    const [beside, dry] = [pulses(), drawn()];
+    g.sim.lamps = [];
+    p.needs.warmth = 20;
+    window.__frames(1);
+    const after = pulses();
+    return { there: before.every((o) => !!o), same: [beside, after].map((l) => l.map((o, i) => o === before[i])), changed: wet !== dry && drawn() === wet, box: el.querySelector('svg')!.getAttribute('viewBox') };
+  });
+  expect(got).toEqual({ there: true, same: [[true, true], [true, true]], changed: true, box: '0 0 24 24' });
+});
+
+test('what the rain and a fire do to somebody is found once for each picture', async ({ page }) => {
+  await open(page);
+  const asked = await page.evaluate(() => {
+    const g = window.__game;
+    window.__rains({ warmth: 80 });
+    // Whether a coat keeps the rain off is asked by going through the bag. Whatever else a picture looks up in there is the same in fog.
+    const count = (what: 'rain' | 'fog') => {
+      g.setWeather(what);
+      window.__frames(3);
+      const p = g.sim.state.player;
+      let n = 0;
+      p.pack = new Proxy(p.pack, { get: (t, k, r) => (k === Symbol.iterator && n++, Reflect.get(t, k, r) as unknown) });
+      // Only pictures, and the game does not go on: its rules ask as well.
+      const { clock } = g as unknown as { clock: { advance(seconds: number): number } };
+      clock.advance = () => 0;
+      window.__frames(10);
+      delete (clock as Partial<typeof clock>).advance;
+      return n;
+    };
+    return count('rain') - count('fog');
+  });
+  expect(asked).toBe(10);
+});
+
 test('whoever is weakened by the rain is told that it is the rain, and is not sent to a torch', async ({ page }) => {
   await open(page);
   const said = await page.evaluate(() => {

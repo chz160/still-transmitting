@@ -922,6 +922,8 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 - **Fairness stands above the wish.** Whoever comes out of the fog is announced with a mark, although in clear air one that is in plain view would not be. From there they need more than two seconds, and whoever runs into them has more than one. The table is in `GAME_DESIGN.md`, section 10.
 - **No birds in fog.** They fly up on the side of the one that comes near, and that would point at it. That they are gone is also part of what makes the fog noticed.
 - **The base is not hidden.** Every blow on a wall, a theft and a trap have their marks through any fog, because losing a base without knowing is no fear but bad luck. So have the raid and the beacon.
+- **Nor is the player's own decoy** (#187). They threw it, so a mark gives nothing away, and without one somebody who plays on mute would not know whether it still runs. A blow on it stays dull and without a mark, because it says where one of the Kept is.
+- **Nor what the beacon says after the ending** (#187). Its flash was heard through fog already and its warning was not, from the same mast in the same place.
 - **The gain is hunting.** The Kept already saw no farther than the player. Fog now also dulls steps for deer and hares, by as much as rain hides noise. Not for boars, whose grunt is the warning, nor for the ears of the Kept: they are to be no better off than before, and with the player's own steps dulled nobody would mind how they walk.
 - **The bot is not told of what it cannot place.** It would need another mind for "somewhere out there".
 
@@ -995,6 +997,7 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **A torch is no way out.** It gives 15, but the rain puts it out in 40 s, before anybody is weak. So the words for the cold no longer send anybody to a torch while it rains.
 - **On the first day it is the old rain until the first fire is built.** A game begins clear, but it can rain after 90 s, and somebody who is still learning to chop wood should not be slower at it, nor be stopped by a card about the cold. Whoever has a fire has somewhere to go. It is not said anywhere, and cannot be noticed: the
   rule changes in the moment in which one stands beside a new fire. Those who come ashore later have a torch, know the island, and are not spared.
+- **Wading in it on the ridge does hurt by day** (#187), because the limit is that of the rain and the water comes on top. Left as it is: it takes 67 s in water that nobody has to stand in, and stepping out of it ends it. A limit for this one place would be one more rule that nobody ever meets.
 - **They shiver early.** The bar is small as long as all is well, so what is first seen is the person in the middle of the picture. They do it on a dry night too, because it is cold and not rain that it tells of. The dark clothes and the drops tell of the rain.
 - **Nothing new is heard.** Rain is heard already, and the moment in which it weakens somebody has the sound of every need. Teeth that chatter all night would be one more sound to tell from the Kept.
 

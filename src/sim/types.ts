@@ -786,7 +786,6 @@ export type SimEvent =
   | { type: 'ruin'; nth: number; name: string; x: number; y: number }
   /** A piece of a ruin is whole again, and theirs from now on. */
   | { type: 'reclaimed'; id: number; kind: StructureKind; x: number; y: number }
-  /** Vale or the Warden has been met for the first time in this game. Their entrance is shown now. */
   /** They stand at the root, and it is theirs to decide. */
   | { type: 'root'; x: number; y: number }
   | { type: 'chosen'; choice: EndId }
@@ -796,6 +795,7 @@ export type SimEvent =
   | { type: 'decided'; choice: EndId; by: string }
   /** The beacon says a line of its warning. */
   | { type: 'warning'; x: number; y: number; line: number }
+  /** Vale or the Warden has been met for the first time in this game. Their entrance is shown now. */
   | { type: 'met'; who: 'vale' | 'warden'; x: number; y: number }
   /** Vale says something. */
   | { type: 'talk'; talk: TalkId; x: number; y: number }
