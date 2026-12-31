@@ -943,3 +943,12 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 - **The warning has a sound of its own** and not that of the signal: seven uneven notes on a steady one. It must not be taken for the clean note that leads somewhere, and not for a voice.
 - **The search for a way out of `walk` of the Warden is gone.** It was for a fight that has led him out of his room. From every place that he can get to he comes in again without it, as before within about ten seconds; a test tries them.
 - **The same words do not stand twice in the messages** if they are said again while they are still there.
+
+## The playthrough by touch (#42)
+- **The bot decides, and thumbs do it.** A written list of taps would break with every change to the island, and would only ever find what its writer thought of. The bot plays a different game after such a change, and still has to come to the same end.
+- **Its input is turned into touches and read back from the page.** So the stick, the slant of the picture, the buttons, the bag and its lists are all in between, and a tick in which the game has understood something else than the thumbs did is counted.
+- **Three files and not one game from end to end.** It takes eight days to the last room, about 100,000 ticks. The first three days are one game played by touch. The raid and the end go on from games that the same bot has played without a browser.
+- **The capture and the death begin with the same evening as the raid that is survived.** One goes on defending the camp and the other walks out to them, which is what decides it for a player as well.
+- **Messages do not outlive a capture, a death or an ending.** "The way to the root is open" was still there back on the coast, because messages wait behind pages.
+- **The meters are gone behind the settings, the choice and Vale's words.** They were dimmed, and shone through between the letters.
+- **The icons of the meters have a dark edge,** not only a soft shadow. In fog and on bare rock they were hardly there.
