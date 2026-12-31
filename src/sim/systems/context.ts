@@ -466,7 +466,7 @@ function hidden(sim: Sim, a: Area, x: number, y: number, own?: Structure): boole
 }
 
 /** Whether the player could put a hand on it: up to a waist-high ledge, but not a taller one, and not through a wall. `own` is the piece that it is about. */
-function inArmsWay(sim: Sim, a: Area, from: Point, to: Point, own?: Structure): boolean {
+export function inArmsWay(sim: Sim, a: Area, from: Point, to: Point, own?: Structure): boolean {
   const start = heightAt(a, Math.floor(from.x), Math.floor(from.y));
   let h = start;
   return along(a, from, to, (x, y, rise, was) => Math.abs((h += rise) - start) <= HARVEST.rise && !wallAt(a, x, y) && !hidden(sim, a, x, y, own) && !sim.base.pinched(a, was.x, was.y, x, y));

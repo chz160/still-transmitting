@@ -1,6 +1,6 @@
 import { expect as strict, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { RADIO_SAID } from '../../src/data/music.ts';
-import { AFTER_SCENE, CARD_RULE, CARDS, NEED_CARDS, PROMPTS, SKIPPED, TAKE_DOWN, TEACHING, type CardId } from '../../src/data/teaching.ts';
+import { AFTER_SCENE, CARD_RULE, CARDS, LINES, NEED_CARDS, PROMPTS, SKIPPED, TAKE_DOWN, TEACHING, type CardId } from '../../src/data/teaching.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
 import { newGame } from '../../src/sim/newGame.ts';
@@ -530,10 +530,14 @@ test('the first clicks of the radio bring the card about them, once they have be
   expect((await page.evaluate(() => window.__said)).filter((s) => radio.includes(s.text))).toEqual([]);
   await close(page);
   // Then the rest of what there is to say about the radio, and none of what the card has said.
-  await frames(page, 60 * 30);
+  await frames(page, (CARD_RULE.apart + 5) * TICK_RATE);
+  await expect(card(page)).toHaveCount(0);
+  // One more would come only now: after the minute between two, and not while a line of the radio is there or was a moment ago.
+  await read(page);
+  await frames(page, (LINES.apart + 5) * TICK_RATE);
+  await expect(card(page)).toHaveCount(0);
   const said = (await page.evaluate(() => window.__said)).map((s) => s.text);
   for (const word of ['what', 'scout', 'quiet'] as const) expect(said).not.toContain(RADIO_SAID[word]);
-  await expect(card(page)).toHaveCount(0);
 });
 
 test('that pieces come down again is said once at home, and tips that are turned off say nothing at all', async ({ page }) => {

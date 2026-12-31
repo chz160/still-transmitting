@@ -274,15 +274,15 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
   is done. A tap on its cross ends all of them. Nothing waits for them, and danger and everything else that has something to say comes first.
 - **Five cards** stop the game once each, the first time that: the Kept take an interest (scouts), they will test the walls (probe), a raid is coming and its scene could not be shown, a survey flag is near, a need gets low. Title and text are under 25 words: what it is, and what to do. One tap goes on.
   None comes while anything is about to hit, in a cave or with something in hand to build, and there is a minute between two.
-  A low need waits for its card for 20 s at most and is then said in a message, as is every other one.
-- **In passing**, once each: that pieces can be taken down again, after three are finished; and what to do about a raid, after its scene.
+  A low need waits for its card for 20 s at most, and never so long that less than 15 s are left until it hurts. Then it is said in a message, as is every other one.
+- **In passing**, once each: that pieces can be taken down again, after three are finished and a minute away from any card; and what to do about a raid, after its scene.
 - What is said only once waits while the game stands still, whatever the reason.
 
 ### Settings
 
 - On the phone and not in the saved game: left hand, size of the buttons (85, 100 or 125 %), vibration, tips for new players, picture quality (automatic, low, medium, high), smoother picture, less shaking, less flashing, and the volumes of effects, music and surroundings.
 - The page also shows the version of the game, for whoever reports a problem.
-- **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
+- **Play in full screen**, under Picture, says how to put the game on the home screen. With a game open it first says how to take that along with a backup, also when the backup is not of this game or has stopped, and last what to tap in the new icon. It is there only where a page cannot ask for full screen and the game does not run from the home screen already.
 - **Vibration** (`src/data/feel.ts`), 8 to 60 ms at a time: hit, a blow is coming, a piece falls within 6 m, a raid arrives, a dry root cracks underfoot; and shorter for the player's own strokes, hits, pieces placed or taken down, a felled tree and a press that did nothing. All of it is seen and heard as well.
 - **Less flashing:** no light over the whole screen that comes and goes, no flicker, nothing that blinks more than three times a second, and no daylight from one moment to the next after a cave or a night. The root in the Choir shines evenly and its spores are dull, and its pores, the sound and the mark tell of the breath. **Less shaking:** the camera keeps still. Both keep every warning.
 
@@ -297,6 +297,8 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
      on top of what they had already done: tracks, flags and at most two blows' damage, which never break a piece. If the raid was beaten before the player fell, nothing more happens. No second raid comes that night.
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
    - Whoever stood around the player is gone afterwards. On coming out there is the quiet minute of section 5, because the next defeat is the last and it is often night by then.
+   - **Key gear that was not with them** and that they cannot get to from the cell goes back to its source: they may have put the filter mask down behind spores and fallen right there. Theirs is what lies in the pile beside the cell, and with each thing that they can get the next way is open to them.
+     Trees and their own walls are in nobody's way who has time. So what lies in their box at home stays there, and so does everything else that they can get to.
    - The page before the cell says first what to do: they are blind but come to every sound, creep, and creep aside and stand still if one comes. After that come the ring, that the next defeat is the last, and in two sentences what happened.
      If the game cannot be saved, the page says so in place of what happened.
    - One mistake is not the end. Whoever runs until the first guard comes, creeps aside, stands still and creeps on gets out in at least 18 of 20 games. Whoever only runs does not.
@@ -339,7 +341,7 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
    - **What stays** is everything that was done to the world or found out about it: barriers, rooms, clues, landmarks, the map, structures, boxes, what lies about, decoys that still rattle, plants, animals, weather, time. **What begins anew** is the body, the bag and the hands, and whether they were taken before.
 4. Remains stay where the survivor died, with everything carried (moved to the nearest reachable tile if needed). Reachable means: on foot and with bare hands from where the next one lands, or from the mouth of a cave;
    not in water or poison if there is dry ground, not inside a wall or a closed camp, and not behind growth, rubble or spores. A required thing that is not part of anybody's bag and is out of reach by the same measure, loose or in a box, goes back to its source.
-   For whoever put it down themselves it stays where it is. The spores of the Choir let in anybody who has a bag or a required thing in there.
+   For whoever put it down themselves it stays where it is, for as long as they are up. When they are taken alive, it goes by what they can get to from the cell (rule 1). The spores of the Choir let in anybody who has a bag or a required thing in there.
 5. The old base becomes a **ruin**: each structure has a 45% chance to be destroyed, the rest are at 20–60% health and
    overgrown. Storage keeps 50% of stacks, but required items are never destroyed or looted. 40% of ruins hold 1–3 Kept. Journal is always there.
    - **Whose it is:** everything that stands and is not already a ruin is of whoever is alive. When they die all of it, wherever it stands, is one ruin: several camps, or a single torch post. The journal and whoever lives there are in the camp that counted as home.
@@ -357,7 +359,7 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
    After the twelfth who died after them somebody is forgotten, and the marker goes. If few of those have built anything, it may still be a ruin: then all of that goes, and required items return as above.
 8. **Never unwinnable:** cleared barriers, revealed cave rooms, clues and story flags belong to the world, not the survivor.
    Required items (machete, lantern, steel pick, filter mask, modulator) cannot be thrown away or stolen, and are either carried, in remains, in storage, or at their
-   source. From where the next one lands each of them is within reach of bare hands or at its source, and the bot checks this after every death. One that lies about glints now and then while the player can see it.
+   source. From where the next one lands each of them is within reach of bare hands or at its source, and whoever is taken alive can get to all of them, one after another. The bot checks this after every death and every capture. One that lies about glints now and then while the player can see it.
 
 ## 8. Building
 

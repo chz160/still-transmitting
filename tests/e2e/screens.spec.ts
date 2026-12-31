@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { SIZES } from '../../src/data/controls.ts';
+import { PROMPTS, type Points } from '../../src/data/teaching.ts';
 import { PAGE_NAMES } from '../../src/ui/pages.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { ON_ISLAND } from '../helpers/page.ts';
@@ -50,6 +51,32 @@ for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_S
       }
     });
   }
+}
+
+/** What each of the prompts puts its ring around. */
+const POINTED: Record<Points, string> = { stick: '.stick.hint', action: '[data-b=action]', rotate: '[data-b=rotate]', bag: '[data-b=bag]', place: '[data-b=place]' };
+/** From the rim of the cross to the rim of what the words ask for, in CSS px: as much as a whole target for a thumb. */
+const CLEAR = 48;
+for (const [width, height, inset, font] of [[740, 360, NOTCH, ''], [740, 360, NO_INSET, ''], ...PHONES] as const) {
+  test(`first steps: at ${width}x${height} with ${inset.left ? 'a notch and home bar' : 'no insets'}${font && ' and a wide font'} a thumb that misses what the words ask for does not end them`, async ({ page }) => {
+    await stage(page, width, height, inset, font);
+    for (const [id, { points }] of Object.entries(PROMPTS)) {
+      if (!points) continue;
+      await show(page, HUD_SCREENS.find((s) => s.name === `first steps: ${id}`)!);
+      for (const left of [false, true]) {
+        for (const buttons of SIZES) {
+          await settle(page, { left, buttons });
+          const apart = await page.evaluate((to) => {
+            const [a, b] = ['.prompt button', to].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect];
+            // One of the two is not there, and nothing would be measured.
+            if (!a.width || !b.width) return -1;
+            return Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+          }, POINTED[points]);
+          expect.soft(apart, `${id}, ${left ? 'left' : 'right'}-handed, ${buttons} buttons`).toBeGreaterThanOrEqual(CLEAR);
+        }
+      }
+    }
+  });
 }
 
 test('the pages of the settings fit the lowest phone, for either hand and in a wide font', async ({ page }) => {

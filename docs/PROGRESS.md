@@ -197,7 +197,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 1. **Playtests that are due:** #47 (milestone 4) and #48 (milestone 5). Noah is on it and answers in the session or on the issue. More questions are at the end of this page.
 2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. Next are the two endings (#34), then the bot that finishes the story (#35), then its playtest (#49). All of them have what they need from the caves.
 3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
-4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160).
+4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160), a captive without the mask (#173).
 
 That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
 
@@ -225,6 +225,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - The Warden (#33): did you see what each of his blows would hit, and get out of it in time, also in the dark and with the sound off? When did you find out when he can be hurt, and was it too hard, too long or too easy? With which weapon?
 - Vale (#33): did you talk to her before you went to the root, and did you read all that she said? Who is she, as you would tell it to somebody, and what do you think is to be decided there?
 - The first minutes and the cards (#36): start a new game and do only what the yellow prompts say. Was there one that you did not understand, or that asked for something you had done or could not find? And later, when a card stopped the game: did it come at a bad moment, and did you know afterwards what the clicking of the radio is and what to do?
+- The evening of the first raid, if the Kept were already around your base (#162): no scene and no card comes then, because neither may come while one of them is near. Did you know that a raid was coming, and what to do? Or were you missing a word about it?
 - The evening of the first raid (#137): a short scene shows them in the trees. Did it come at a good moment, or did it take the picture away when you needed it? If it was gone at once: did your thumb hit "Skip" where the big button had just been? Afterwards, could you point to the side from which they would come?
 - The opening (#134): watch it once without reading the words. What happened, as you would tell it to somebody? Did you want to skip it, and if so, where?
 - Being taken alive (#135): after your first fall, what did you see happen, and to whom? Did you want it to be over sooner, or did you still read the page that comes after it?
