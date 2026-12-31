@@ -64,14 +64,13 @@ const COLD = 0xa8e4ff;
 const FIRE = 0xff9a4a;
 const LAMP = LIGHTS.cageLamp.color;
 
-/** From what a relay does to what is seen of it: the model with or without light in its valves, and its glow. */
-const relays = (power: readonly (Light['power'] | undefined)[], change: readonly (number | undefined)[] = [], goesOn = false): { things: Thing[]; lamps: Light[] } => ({
+/** From what a relay does to what is seen of it: its glow, and the model, which has no light in its valves from the moment in `fails` on. */
+const relays = (power: readonly (Light['power'] | undefined)[], fails: readonly (number | undefined)[] = []): { things: Thing[]; lamps: Light[] } => ({
   things: RELAYS.flatMap(([x, z], i): Thing[] => {
     const at = [x, 0, z] as const;
-    const turns = change[i];
-    if (turns === undefined) return [{ id: `relay ${i}`, model: goesOn || power[i] ? 'room:relay' : 'room:relayOff', at, turn: 0 }];
-    const [before, after] = goesOn ? (['room:relayOff', 'room:relay'] as const) : (['room:relay', 'room:relayOff'] as const);
-    return [{ id: `relay ${i} before`, model: before, at, turn: 0, to: turns }, { id: `relay ${i}`, model: after, at, turn: 0, from: turns }];
+    const fail = fails[i];
+    if (fail === undefined) return [{ id: `relay ${i}`, model: power[i] ? 'room:relay' : 'room:relayOff', at, turn: 0 }];
+    return [{ id: `relay ${i} before`, model: 'room:relay', at, turn: 0, to: fail }, { id: `relay ${i}`, model: 'room:relayOff', at, turn: 0, from: fail }];
   }),
   lamps: RELAYS.flatMap(([x, z], i): Light[] => (power[i] === undefined ? [] : [{ id: `valves ${i}`, at: [x, 1.9, z], color: COLD, size: 2, power: power[i] }])),
 });
@@ -144,6 +143,8 @@ const burning = (): Shot => {
 
 const STARTS = [0.9, 1.5, 2.1, 2.7] as const;
 const BEATS = 3.3;
+/** How bright they are before that. */
+const FAINT = 0.25;
 /** All of them together, as slowly as somebody breathes. */
 const beat = (from: number, to: number): Key<number>[] => {
   const keys: Key<number>[] = [];
@@ -151,7 +152,8 @@ const beat = (from: number, to: number): Key<number>[] => {
   return keys;
 };
 const fitted = (): Shot => {
-  const r = relays(STARTS.map((t): Key<number>[] => [[t, 0], [t + 0.3, 0.7], ...beat(BEATS, SILENCE_ROOT)]), STARTS, true);
+  // They run already, as he left them in the game, but on nothing better than the bare carrier.
+  const r = relays(STARTS.map((t): Key<number>[] => [[t, FAINT], [t + 0.3, 0.85, 'soft'], ...beat(BEATS, SILENCE_ROOT)]));
   return {
     name: 'fitted', seconds: SILENCE_ROOT, set: 'lastRoom',
     camera: { at: [[0, [17.5, 0.8, 9.9]], [STARTS[0], [17.5, 0.8, 9.9]], [BEATS, [16.5, 0.6, 10.2], 'soft']], near: [[0, 1.35], [STARTS[0], 1.35], [BEATS, 0.95, 'soft']], turn: 0.3 },

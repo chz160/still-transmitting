@@ -51,12 +51,12 @@ export const TALKS: Record<TalkId, readonly string[]> = {
     'If the beacon speaks again, people know, and stay away. But everybody here goes on as they are, and so do we. Somebody has to look after it. That would be me.',
     'We do not know whether the others would wake up, or only be alone. We do not know who still listens out there. There is a boat in the cave behind the root. It is yours either way.',
   ],
-  /** The modulator is in the beacon, and she has stayed. */
+  /** The modulator is in the beacon, and she has stayed. Also said to somebody who comes in there for the first time, long after it was fitted. */
   stays: [
     'Listen to it. That is me, eleven years late. It says what I meant, and it says it to everybody.',
     'The others keep away from the mast now. They hear what it says, and they still do as they are told. They were good people to work with.',
     'We have the relays to see to, now that Tobias sits. It is a job. It helps to have one.',
-    'So you have come back in. Stay as long as you like. Drip on the floor now and then. We like to know that you are there.',
+    'Stay as long as you like, and come in again when it rains. Drip on the floor now and then. We like to know that somebody is there.',
   ],
 };
 export const TALK_IDS = Object.keys(TALKS) as TalkId[];

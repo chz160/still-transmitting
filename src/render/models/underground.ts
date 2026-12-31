@@ -19,6 +19,9 @@ const RUST = 0x8a4b32;
 const BARK = 0x4a3436;
 const AMBER = 0xffb648;
 const AMBER_DEEP = 0xc9782c;
+/** The same once the root has burnt out: bark, and what is left of the light in it. */
+const CHARRED = 0x2a2224;
+const ASH = 0x5d5552;
 
 const pick = (from: readonly number[], ...at: [number, number, number]) => from[Math.floor(hash2(...at) * from.length)]!;
 
@@ -170,20 +173,21 @@ export const DECOR_MODELS: Record<ScenicKind, () => BufferGeometry> = {
 /** Alive, or burnt out: the same bark, and nothing behind it that shines. */
 export function heart(alive: boolean): BufferGeometry {
   const v = new Vox(25, 18, 25);
-  v.blob(12.5, 6, 12.5, 11, 11, 11, (x, y, z, r) => (y < 0 || (r < 0.8 && r > 0.6) ? -1 : r > 0.8 && hash2(x >> 2, (y >> 2) + (z >> 2) * 9, 95) < 0.52 ? shade(alive ? BARK : 0x2a2224, (hash2(x >> 1, y + z, 96) - 0.5) * 0.2) : -1));
+  v.blob(12.5, 6, 12.5, 11, 11, 11, (x, y, z, r) => (y < 0 || (r < 0.8 && r > 0.6) ? -1 : r > 0.8 && hash2(x >> 2, (y >> 2) + (z >> 2) * 9, 95) < 0.52 ? shade(alive ? BARK : CHARRED, (hash2(x >> 1, y + z, 96) - 0.5) * 0.2) : -1));
   for (let x = 0; x < 25; x++) for (let z = 0; z < 25; z++) for (let y = 0; y < 16; y++) {
-    if (Math.hypot((x - 12) / 9.4, (y - 6) / 9.4, (z - 12) / 9.4) < 1 && v.get(x, y, z) < 0) v.set(x, y, z, alive ? (hash2(x >> 1, y >> 1, 97 + z) < 0.5 ? AMBER : 0xffd27a) : hash2(x >> 1, y >> 1, 97 + z) < 0.3 ? 0x5d5552 : 0x1d1819, alive);
+    if (Math.hypot((x - 12) / 9.4, (y - 6) / 9.4, (z - 12) / 9.4) < 1 && v.get(x, y, z) < 0) v.set(x, y, z, alive ? (hash2(x >> 1, y >> 1, 97 + z) < 0.5 ? AMBER : 0xffd27a) : hash2(x >> 1, y >> 1, 97 + z) < 0.3 ? ASH : 0x1d1819, alive);
   }
-  for (let k = 0; k < 8; k++) for (let i = 8; i < 13; i++) v.box(Math.round(12 + Math.cos(k * 0.785) * i), 0, Math.round(12 + Math.sin(k * 0.785) * i), 2, 2, 2, alive ? BARK : 0x2a2224);
+  for (let k = 0; k < 8; k++) for (let i = 8; i < 13; i++) v.box(Math.round(12 + Math.cos(k * 0.785) * i), 0, Math.round(12 + Math.sin(k * 0.785) * i), 2, 2, 2, alive ? BARK : CHARRED);
   return make(v, 0.125, true);
 }
 
 /** Knots of the root that light the Choir. Told from the ship's lamps of the other caves by their shape. */
-export function rootLightGeometry(): BufferGeometry {
+export function rootLightGeometry(alive = true): BufferGeometry {
   const v = new Vox(12, 16, 12);
-  v.box(5, 0, 5, 3, 9, 3, BARK).box(3, 0, 6, 2, 3, 2, BARK).box(8, 0, 4, 2, 4, 2, BARK).box(6, 0, 2, 1, 2, 3, BARK).box(5, 0, 8, 2, 2, 3, BARK);
-  v.box(4, 8, 4, 5, 5, 5, AMBER, true).box(5, 13, 5, 3, 1, 3, 0xffe0a0, true);
-  for (const [x, z] of [[3, 3], [9, 3], [3, 9], [9, 9]] as const) v.box(x, 6, z, 1, 6, 1, shade(BARK, 0.12));
+  const [bark, knot, tip] = alive ? [BARK, AMBER, 0xffe0a0] : [CHARRED, ASH, ASH];
+  v.box(5, 0, 5, 3, 9, 3, bark).box(3, 0, 6, 2, 3, 2, bark).box(8, 0, 4, 2, 4, 2, bark).box(6, 0, 2, 1, 2, 3, bark).box(5, 0, 8, 2, 2, 3, bark);
+  v.box(4, 8, 4, 5, 5, 5, knot, alive).box(5, 13, 5, 3, 1, 3, tip, alive);
+  for (const [x, z] of [[3, 3], [9, 3], [3, 9], [9, 9]] as const) v.box(x, 6, z, 1, 6, 1, shade(bark, 0.12));
   return make(v, 0.1, true);
 }
 
@@ -210,13 +214,12 @@ export const WALL_MODELS: Partial<Record<CaveId, { share: number; make: () => Bu
       return make(v, 1 / 12);
     },
   },
-  /** Threads of the root that shine through the rock. */
-  choir: {
-    share: 0.4,
-    make: () => {
-      const v = new Vox(12, 18, 2);
-      for (const [x, k] of [[3, 0], [8, 1]] as const) for (let y = 0; y < 18 - k * 5; y++) v.set(Math.round(x + Math.sin(y * 0.5 + k * 3) * 1.8), y, 0, y % 5 === 4 ? 0xffd27a : AMBER_DEEP, true);
-      return make(v, 1 / 12);
-    },
-  },
+  choir: { share: 0.4, make: () => threads(true) },
 };
+
+/** Threads of the root that shine through the rock, or did. */
+export function threads(alive: boolean): BufferGeometry {
+  const v = new Vox(12, 18, 2);
+  for (const [x, k] of [[3, 0], [8, 1]] as const) for (let y = 0; y < 18 - k * 5; y++) v.set(Math.round(x + Math.sin(y * 0.5 + k * 3) * 1.8), y, 0, y % 5 === 4 ? (alive ? 0xffd27a : ASH) : alive ? AMBER_DEEP : CHARRED, alive);
+  return make(v, 1 / 12);
+}

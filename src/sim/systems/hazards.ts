@@ -38,7 +38,8 @@ export function stepHazards(sim: Sim): void {
   if (on) sim.told.mask = sim.state.tick;
   const hazard = sim.area.cave?.hazard;
   if (!hazard) return;
-  tell(sim, hazard.id, hazard.at);
+  // Pores that rest for good are nothing to be warned of.
+  if (hazard.id !== 'pores' || !isSilent(sim)) tell(sim, hazard.id, hazard.at);
   if (hazard.id === 'roots') tread(sim);
   if (hazard.id === 'pores') breathe(sim, hazard.at);
 }

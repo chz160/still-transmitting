@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/bot/bot.ts';
 import { gearWrong } from '../../src/bot/keygear.ts';
 import { AFTER, ENDS, WARNING, type EndId } from '../../src/data/after.ts';
-import { ATTENTION, RAID, STAGES } from '../../src/data/attention.ts';
+import { ATTENTION, RAID, STAGES, type Stage } from '../../src/data/attention.ts';
 import { TIME } from '../../src/data/light.ts';
 import { LANDINGS, SITES } from '../../src/data/island.ts';
 import type { Region } from '../../src/data/needs.ts';
@@ -12,7 +12,7 @@ import type { ItemId } from '../../src/data/items.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { isAway, isHaven } from '../../src/sim/systems/after.ts';
-import { turnOf } from '../../src/sim/systems/attention.ts';
+import { stepAttention, turnOf, turnStage } from '../../src/sim/systems/attention.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { canChoose, FITS, outside, rootAt, tellWhere } from '../../src/sim/systems/ending.ts';
@@ -20,10 +20,12 @@ import { blows, breathAt } from '../../src/sim/systems/hazards.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { arriveTogether, reinforce } from '../../src/sim/systems/keptArrive.ts';
 import { caveLamps, relayRuns } from '../../src/sim/systems/light.ts';
+import { isPrey, preyFor } from '../../src/sim/systems/quarry.ts';
 import { raidParty } from '../../src/sim/systems/raid.ts';
 import { sourceOf, whereabouts } from '../../src/sim/systems/required.ts';
 import { goalOf, heardFrom, leadOf } from '../../src/sim/systems/signal.ts';
 import { sleep } from '../../src/sim/systems/sleep.ts';
+import { middleOf } from '../../src/sim/systems/structures.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { talkNow, valeAt } from '../../src/sim/systems/warden.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
@@ -35,7 +37,7 @@ import { untilCell } from '../helpers/captive.ts';
 import { him, inTheRoom, ROOM } from '../helpers/chamber.ts';
 import { run, until } from '../helpers/inputs.ts';
 import { finishes } from '../helpers/reach.ts';
-import { camp, die, next, put, reload } from '../helpers/ruins.ts';
+import { camp, die, next, plant, put, reload } from '../helpers/ruins.ts';
 
 /** The choice at the root, the way back from both ends, and what is different on the island afterwards (GAME_DESIGN section 1). */
 
@@ -356,40 +358,58 @@ describe('silence', () => {
     expect(him(sim).mode).toBe('down');
   });
 
-  it('halves what adds to their attention, noise, blood and fire, and nothing of what takes from it', () => {
-    const noise = (sim: Sim) => {
-      hour(sim, 120);
-      sim.state.attention.value = 50;
-      sim.state.quiet = 1e9;
-      const at = sim.state.attention.value;
-      sim.step(idleInput());
-      const idle = sim.state.attention.value - at;
-      sim.events = [];
-      const before = sim.state.attention.value;
-      const { emit } = sim;
-      // A tree that falls beside them.
-      sim.emit = function (e) {
-        emit.call(this, e);
-      };
-      sim.state.player.act = null;
-      const step = sim.step.bind(sim);
-      const x = sim.state.player.x;
-      const y = sim.state.player.y;
-      const orig = sim.regrow.bind(sim);
-      sim.state.tick += (29 - (sim.state.tick % 30) + 30) % 30;
-      sim.regrow = () => (orig(), void sim.emit({ type: 'nodeGone', node: 0, kind: 'pine', dx: 1, dy: 0, x, y }));
-      step(idleInput());
-      return [idle, sim.state.attention.value - before - idle];
+  it('nobody is told to wait for a breath that does not come any more', () => {
+    const told = (end: EndId) => {
+      const sim = after(end);
+      const pore = getArea('choir').cave!.hazard!.at[0]!;
+      sim.state.caves.choir!.rooms = 1023;
+      put(sim, 'choir', pore);
+      sim.told = {};
+      return during(sim, 1, fine).filter((e) => e.type === 'hazard').length;
     };
-    const base = atTheRoot();
-    put(base, 'island', LANDINGS.coast);
-    const [idle, full] = noise(base) as [number, number];
-    const [still, half] = noise(after('silence')) as [number, number];
-    expect(full).toBeCloseTo(ATTENTION.gains.treeFall, 1);
-    expect(half).toBeCloseTo(full / 2, 2);
-    expect(still).toBeCloseTo(idle, 8);
-    const [, warned] = noise(after('transmit')) as [number, number];
-    expect(warned).toBeCloseTo(full, 2);
+    expect([told('silence'), told('transmit')]).toEqual([0, 1]);
+  });
+
+  it('halves what adds to their attention, noise, blood and fire, and nothing of what takes from it', () => {
+    /** What one minute of the night, or one thing that happens, does to it. */
+    const measure = (sim: Sim) => {
+      if (sim.area.id !== 'island') put(sim, 'island', LANDINGS.coast);
+      const { x, y } = sim.state.player;
+      const adds = (event?: SimEvent) => {
+        hour(sim, 120);
+        sim.state.attention.value = 50;
+        sim.events = event ? [event] : [];
+        stepAttention(sim);
+        return sim.state.attention.value - 50;
+      };
+      const idle = adds();
+      const hit = { type: 'keptHit', id: 1, x, y, dx: 1, dy: 0, damage: 1, dead: false } as const;
+      const noise = { felled: { type: 'nodeGone', node: 0, kind: 'pine', dx: 1, dy: 0, x, y }, struck: hit, killed: { ...hit, dead: true } } as const satisfies Record<string, SimEvent>;
+      const minute = () => {
+        hour(sim, TIME.nightStarts + 20);
+        Object.assign(sim.state, { quiet: 1e9 });
+        sim.state.attention.value = 50;
+        during(sim, 60, fine);
+        return sim.state.attention.value - 50;
+      };
+      const dark = minute();
+      plant(sim, 'campfire', Math.floor(x) + 2, Math.floor(y), { burns: 1e9 });
+      sim.base.refresh();
+      const lit = minute();
+      return { gains: { ...Object.fromEntries(Object.entries(noise).map(([k, e]) => [k, adds(e) - idle])), fire: lit - dark } as Record<keyof typeof noise | 'fire', number>, idle, dark };
+    };
+    const before = measure(atTheRoot());
+    const { treeFall, fight, kill } = ATTENTION.gains;
+    for (const [what, much] of Object.entries({ felled: treeFall, struck: fight, killed: fight + kill, fire: ATTENTION.fire }) as [keyof typeof before.gains, number][]) {
+      expect(before.gains[what], what).toBeCloseTo(much, 6);
+      expect(measure(after('silence')).gains[what], `${what}, in silence`).toBeCloseTo(much * AFTER.silence.gains, 6);
+      expect(measure(after('transmit')).gains[what], `${what}, with the warning`).toBeCloseTo(much, 6);
+    }
+    for (const end of ENDS) {
+      const now = measure(after(end));
+      expect([now.idle, now.dark], end).toEqual([before.idle, before.dark]);
+    }
+    expect(before.dark).toBeLessThan(-ATTENTION.fades + 0.1);
   });
 
   it('sends raids of three at most, also those who come back or are called, for days on end', () => {
@@ -493,7 +513,32 @@ describe('transmit', () => {
     expect(during(out, 20).some((e) => e.type === 'playerHurt')).toBe(true);
   });
 
-  it('a raid that is due while they are there is over for that night, and one can sleep', () => {
+  it('nor does anybody take the way through it to somebody on the other side', () => {
+    const through = (end: EndId | null) => {
+      const far = AFTER.transmit.haven + 4;
+      let deepest = Infinity;
+      for (const angle of [0, 1, 2, 3, 4, 5]) {
+        const sim = end ? after(end) : atTheRoot();
+        hour(sim, 120);
+        put(sim, 'island', { x: MAST.x + Math.cos(angle) * far, y: MAST.y + Math.sin(angle) * far });
+        Object.assign(sim.state, { quiet: 1e9, kept: [] });
+        const at = { x: MAST.x - Math.cos(angle) * far, y: MAST.y - Math.sin(angle) * far };
+        if (!sim.paths.open(sim.area, Math.floor(at.x), Math.floor(at.y))) continue;
+        const k = Object.assign(spawnKept(sim, 'watcher', at.x, at.y), { area: 'island' });
+        during(sim, 25, (s) => {
+          fine(s);
+          // Set on it from the first moment on, for as long as nothing else has made up its mind.
+          if (k.mode !== 'flee') Object.assign(k, { mode: 'charge', t: 0, until: 9, bold: 1, heard: { x: s.state.player.x, y: s.state.player.y } });
+          deepest = Math.min(deepest, Math.hypot(k.x - MAST.x, k.y - MAST.y));
+        });
+      }
+      return deepest;
+    };
+    expect(through('transmit')).toBeGreaterThan(AFTER.transmit.haven - 0.5);
+    expect(through(null)).toBeLessThan(AFTER.transmit.haven - 4);
+  });
+
+  it('a raid that is due while they are there is over for that night, and one can sleep after it', () => {
     const sim = after('transmit');
     put(sim, 'island', near);
     camp(sim, MAST.x + 4, MAST.y + 8);
@@ -510,6 +555,122 @@ describe('transmit', () => {
       sleep(s, s.state.structures.find((o) => o.kind === 'shelter')!, undefined);
       expect(s.events.find((e) => e.type === 'woke')).toMatchObject({ by: 'dawn' });
       expect(dayTime(s)).toBeLessThan(40);
+    }
+  });
+
+  /** The night after the raid of the test above is quiet for everybody. Here nobody has come yet, so all that keeps them away from the sleeper is the place. */
+  it.each(['scout', 'probe', 'raid'] as const)('whoever sleeps there is not woken by them, at stage "%s", and elsewhere they are', (stage) => {
+    const woken = (end: EndId | null, x: number, y: number) => {
+      const sim = end ? after(end) : atTheRoot();
+      put(sim, 'island', { x, y: y - 5 });
+      const shelter = camp(sim, x, y).find((s) => s.kind === 'shelter')!;
+      hour(sim, TIME.nightStarts + 1);
+      Object.assign(sim.state.attention, { value: STAGES[stage] + 5, stage });
+      sim.state.visits = { lull: 0 };
+      let n = 0;
+      for (let seed = 0; seed < 40; seed++) {
+        const s = new Sim(cloneState(sim.state));
+        s.state.seed = seed;
+        fine(s);
+        expect(s.state.attention.raid).toBeNull();
+        sleep(s, shelter);
+        const { by } = s.events.find((e) => e.type === 'woke') as { by: string };
+        if (by === 'kept') n++;
+        else expect([by, dayTime(s) < 40]).toEqual(['dawn', true]);
+      }
+      return n;
+    };
+    expect(woken('transmit', MAST.x + 4, MAST.y + 8)).toBe(0);
+    expect(woken(null, MAST.x + 4, MAST.y + 8)).toBeGreaterThan(0);
+    expect(woken('transmit', LANDINGS.coast.x, LANDINGS.coast.y)).toBeGreaterThan(0);
+  });
+
+  describe('what is built there is left alone when nobody is there to see', () => {
+    /** What all nights together leave: signs around the base, what is gone from the boxes, and pieces that were struck, by whether they stand in the zone. */
+    const nights = (end: EndId | null, at: { x: number; y: number }, stage: 'scout' | 'probe' | 'raid') => {
+      const sum = { signs: 0, robbed: 0, struck: { inside: 0, outside: 0 } };
+      for (let seed = 1; seed <= 10; seed++) {
+        const sim = end ? after(end, atTheRoot({ seed })) : atTheRoot({ seed });
+        put(sim, 'island', LANDINGS.coast);
+        // Boxes on both sides that a hand gets to, no fire that would keep anybody off, and walls.
+        for (const [dx, dy] of [[-5, 0], [5, 0], [0, -6], [0, 6]] as const) plant(sim, 'storage', Math.floor(at.x) + dx, Math.floor(at.y) + dy, { box: [{ item: 'wood', n: 20 }] });
+        for (const [dx, dy] of [[-3, -2], [3, 2], [-2, 4], [2, -4]] as const) plant(sim, 'wall', Math.floor(at.x) + dx, Math.floor(at.y) + dy);
+        plant(sim, 'shelter', Math.floor(at.x), Math.floor(at.y));
+        sim.base.refresh();
+        const was = cloneState(sim.state).structures;
+        // They were in a cave from before dusk until after dawn.
+        hour(sim, TIME.nightStarts + 60);
+        Object.assign(sim.state.attention, { value: STAGES[stage] + 5, stage });
+        put(sim, 'tidewell', getArea('tidewell').spawn);
+        Object.assign(sim.state, { visits: { lull: 0 }, kept: [] });
+        sim.state.tick += (TIME.day - TIME.nightStarts - 60) * TICK_RATE;
+        turnStage(sim);
+        expect(sim.state.attention.turned).toBe(turnOf(sim));
+        sum.signs += sim.state.traces.length;
+        for (const s of was) {
+          const now = sim.state.structures.find((o) => o.id === s.id)!;
+          if (JSON.stringify(now.box) !== JSON.stringify(s.box)) sum.robbed++;
+          if (now.hp < s.hp || JSON.stringify(now.box) !== JSON.stringify(s.box)) sum.struck[Math.hypot(middleOf(s).x - MAST.x, middleOf(s).y - MAST.y) < AFTER.transmit.haven ? 'inside' : 'outside']++;
+        }
+      }
+      return sum;
+    };
+    const HERE = { x: MAST.x + 4, y: MAST.y + 6 };
+
+    it.each(['scout', 'probe', 'raid'] as const)('a base in the zone, after a night in a cave at stage "%s"', (stage) => {
+      expect(nights('transmit', HERE, stage)).toEqual({ signs: 0, robbed: 0, struck: { inside: 0, outside: 0 } });
+      // The same base in a world in which nobody has decided.
+      const before = nights(null, HERE, stage);
+      expect(before.signs).toBeGreaterThan(20);
+      if (stage === 'scout') return;
+      expect(before.robbed).toBeGreaterThan(0);
+      expect(before.struck.inside).toBeGreaterThan(before.robbed);
+    });
+
+    it('of a base that stands across the edge, only what is outside', () => {
+      const edge = { x: MAST.x + AFTER.transmit.haven + 1.5, y: MAST.y };
+      const now = nights('transmit', edge, 'probe');
+      expect(now.struck.inside).toBe(0);
+      expect(now.struck.outside).toBeGreaterThan(0);
+      expect(nights(null, edge, 'probe').struck.inside).toBeGreaterThan(0);
+    });
+  });
+
+  it('a Breaker outside does not go for what stands inside, nor reaches over the edge to it', () => {
+    const attack = (end: EndId | null, from: number) => {
+      const sim = end ? after(end) : atTheRoot();
+      hour(sim, 120);
+      put(sim, 'island', LANDINGS.coast);
+      sim.state.quiet = 1e9;
+      const wall = plant(sim, 'wall', Math.floor(MAST.x + from), Math.floor(MAST.y));
+      sim.base.refresh();
+      const k = Object.assign(spawnKept(sim, 'breaker', wall.x + 3.5, wall.y + 0.5), { area: 'island' });
+      return { goes: preyFor(sim, k)?.id === wall.id, may: isPrey(sim, k, wall) };
+    };
+    expect(attack('transmit', AFTER.transmit.haven - 2)).toEqual({ goes: false, may: false });
+    expect(attack(null, AFTER.transmit.haven - 2)).toEqual({ goes: true, may: true });
+    expect(attack('transmit', AFTER.transmit.haven + 1)).toEqual({ goes: true, may: true });
+  });
+
+  it('nobody sets out for somebody who stays there, at any stage, by day or by night', () => {
+    const came = (end: EndId | null, stage: Stage) => {
+      const sim = end ? after(end) : atTheRoot();
+      put(sim, 'island', near);
+      hour(sim, 45, 8);
+      Object.assign(sim.state.attention, { value: STAGES[stage] + 5, stage });
+      Object.assign(sim.state, { quiet: 0, kept: [] });
+      let n = 0;
+      // The stage of the day until dusk, and what comes of it then until the middle of the night.
+      during(sim, TIME.day - 100, (s) => {
+        fine(s);
+        s.state.attention.value = STAGES[stage] + 5;
+        n = Math.max(n, s.state.kept.filter((k) => k.area === 'island').length);
+      });
+      return n;
+    };
+    for (const stage of ['watch', 'probe'] as const) {
+      expect(came('transmit', stage), stage).toBe(0);
+      expect(came(null, stage), stage).toBeGreaterThan(0);
     }
   });
 

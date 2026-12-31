@@ -64,6 +64,8 @@ describe('what Vale says', () => {
     expect(TALKS.ends.join(' ')).not.toMatch(/\b(should|better|best|worse|right|wrong|please|choose|want us|I would|we would|hope)\b/i);
     // Afterwards there is only one world in which she still says anything.
     expect(TALKS.stays.join(' ')).toMatch(/That is me, eleven years late/);
+    // Also to a survivor who came long after it and has never been there.
+    expect(TALKS.stays.join(' ')).not.toMatch(/\b(back|return\w*|you did|you have)\b/i);
   });
 
   it('and everything else about the two keeps to people', () => {

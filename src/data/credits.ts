@@ -1,5 +1,5 @@
 /**
- * What stands on the page with the credits. It says what CREDITS.md and package.json say, in fewer words, and `tests/unit/ending.test.ts` holds it to both. No names: nobody is named in the repository
+ * What stands on the page with the credits. It says what CREDITS.md and package.json say, in fewer words, and `tests/unit/credits.test.ts` holds it to both. No names: nobody is named in the repository
  * either.
  */
 export const CREDITS = {

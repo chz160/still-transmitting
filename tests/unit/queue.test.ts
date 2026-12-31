@@ -1,4 +1,4 @@
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, type Mesh } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { ANIMAL_KINDS } from '../../src/data/animals.ts';
 import { CAVES } from '../../src/data/caves.ts';
@@ -8,7 +8,7 @@ import type { CaveId } from '../../src/data/places.ts';
 import { STRUCTURE_IDS, STRUCTURES, type StructureKind } from '../../src/data/structures.ts';
 import { KeptView } from '../../src/render/actors.ts';
 import { CavernsView } from '../../src/render/caverns.ts';
-import { FittingsView } from '../../src/render/fittings.ts';
+import { FittingsView, lampGeometry } from '../../src/render/fittings.ts';
 import { landmarkGeometry } from '../../src/render/models/landmarks.ts';
 import { animalGeometry } from '../../src/render/models/animals.ts';
 import { ModelQueue } from '../../src/render/models/queue.ts';
@@ -19,6 +19,7 @@ import { PropsView } from '../../src/render/props.ts';
 import { StructuresView } from '../../src/render/structures.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { materials } from '../../src/sim/systems/build.ts';
+import { caveLamps } from '../../src/sim/systems/light.ts';
 import { gateOpen } from '../../src/sim/systems/structures.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { bare, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
@@ -112,6 +113,25 @@ describe('once the queue is empty', () => {
       expect(structures.remains.modelOf(1), id).not.toBeNull();
     }
     expect(caverns.group.children.length).toBeGreaterThan(0);
+    // The last room again, as it is once the root is dead, whichever of the rooms was shown before.
+    Object.assign(sim.state.player, { area: 'choir', ...getArea('choir').spawn });
+    const { lamps, relays } = getArea('choir').cave!;
+    const glowing = () => fittings.group.children.map((o) => (o as Mesh).geometry).filter((g) => g === lampGeometry('rootLight')).length;
+    const all = lamps.filter((l) => l.kind === 'rootLight').length;
+    caverns.update(sim);
+    fittings.update(sim);
+    expect(glowing()).toBe(all);
+    const alive = caverns.group.children.length;
+    sim.state.finale.end = { choice: 'silence', at: 'back', told: 1, tick: 0, by: { nth: 1, name: '' } };
+    expect(making(() => {
+      caverns.update(sim);
+      fittings.update(sim);
+    })).toBe(0);
+    // Its knots and what hangs on its walls shine no more, and those of the other rooms do: as many as still give light.
+    expect(relays.length).toBe(4);
+    expect(glowing()).toBe(caveLamps(sim).filter((l) => l.kind === 'rootLight').length);
+    expect(glowing()).toBeLessThan(all);
+    expect(caverns.group.children.length).toBe(alive + 1);
   });
 
   it('nor what stays behind when something is felled, opened or broken, on any map', () => {

@@ -394,6 +394,27 @@ test('on the island one sees and hears what was chosen: a dark mast and an empty
   }
 });
 
+test('the back key leads from the credits to the settings that they were opened from, and only the next one to the page before', async ({ page }) => {
+  await open(page, after('silence'));
+  await page.evaluate(() => (window.__game as unknown as { pause(): void }).pause());
+  await button(page, 'Settings').tap();
+  await page.locator('[data-tab=picture]').tap();
+  for (const how of ['Escape', 'Back', 'Escape']) {
+    await page.locator('[data-act=credits]').tap();
+    await expect(page.getByRole('dialog', { name: 'Credits' })).toBeVisible();
+    if (how === 'Escape') await page.keyboard.press('Escape');
+    else await button(page, 'Back').tap();
+    // The browser gives the same key to more than one listener, and a page that closes too much does so at once.
+    await expect(page.getByRole('dialog', { name: 'Credits' })).toHaveCount(0);
+    await frames(page, 3);
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+    if (!(await page.locator('[data-act=credits]').isVisible())) await page.locator('[data-tab=picture]').tap();
+  }
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Resume')).toBeVisible();
+  expect(await mode(page)).toBe('paused');
+});
+
 test('the same words twice in a row take one place in the stack', async ({ page }) => {
   await open(page, atTheRoot());
   await page.evaluate(() => {

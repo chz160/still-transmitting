@@ -55,7 +55,7 @@ Made of what is true in this game (`src/data/endings.ts`): the survivor as they 
 
 | Shot | s | Silence it | Keep transmitting |
 |---|---|---|---|
-| 1 Root | 5 | The survivor at the root. The four relays fail one after another, each with its sound, and it gets dark. Then a fire comes up at the root | The survivor bends over the root with the modulator. The relays come on brighter, one after another, and then all of them beat together |
+| 1 Root | 5 | The survivor at the root. The four relays fail one after another, each with its sound, and it gets dark. Then a fire comes up at the root | The relays run, as they were left, but dimly. The survivor bends over the root with the modulator. Then they get brighter, one after another, and all of them beat together |
 | 2 Vale | 5 | By the light of the fire Vale, who could not leave her place for eleven years, comes to where Tobias sits, and sits down beside him. The survivor stands there, and then goes | Vale stands in her tangle as before. She looks up at her own words, the first line of the warning over the signal, and raises a hand as the survivor goes |
 | 3 Boat | 4 | The way out: a narrow basin among the rocks, open to the sea, and a small orange tender. The light of the fire in the mouth of the cave goes out while the survivor casts off | The same. The cold light of the relays beats in the mouth |
 | 4 Sea | 5 | The island from the sea, at the hour and in the weather of the game. The mast is dark, and there is no sound but water and wind. The tender goes away from it | The same, with the lamps of the mast beating, and the next line of the warning over the signal |
@@ -75,7 +75,7 @@ No time has passed, all that they had is with them, and all that they have built
 |---|---|---|
 | The mast | Dark and silent for good. No glow, no signal in the radio | Its lamps beat as before. Within 14 m of it is a **safe zone** |
 | The Kept | Nobody leads them. Whatever adds to their attention counts half. A raid is at most 3 strong, and a Caller calls nobody to it. The rest is as before | As before, but none of them goes into the safe zone. Whoever is after a player who goes in there gives up and goes away. If a raid comes for somebody who is in there, it is over for that night. What is built in there is left alone, also when nobody is there to see |
-| The last room | The root is dead: no light, no breath, no spores from its pores. Vale is gone. The engineer sits | The relays are bright. Vale is there and talks. The engineer sits |
+| The last room | The root is dead: no light in it, nor in what grows on the walls of this room, no breath, no spores from its pores. In the rooms before it some of that still shines. Vale is gone. The engineer sits | The relays are bright. Vale is there and talks. The engineer sits |
 | Heard at the mast | Nothing | The warning, one line every 30 s, as text over its tone, with a mark towards the mast |
 | The journal | Says what was decided, and that nobody will come after this light again | Says what was decided, and that the mast is safe |
 

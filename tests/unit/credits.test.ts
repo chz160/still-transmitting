@@ -34,6 +34,19 @@ describe('the two endings', () => {
     }
   });
 
+  it('show the relays as the game has left them: all of them run, and then fail or come on brighter', () => {
+    for (const [{ shots: [first] }, last] of [[SILENCED, 0], [TRANSMITTED, 1]] as const) {
+      const running = first!.things!.filter((o) => o.model === 'room:relay' && !o.from);
+      expect(running).toHaveLength(4);
+      for (const { power } of first!.lamps!.filter((o) => o.id!.startsWith('valves'))) {
+        const all = (power as readonly (readonly [number, number])[]).map(([, much]) => much);
+        expect(all[0]).toBeGreaterThan(0);
+        if (last) expect(Math.min(...all.slice(1))).toBeGreaterThan(all[0]! * 1.5);
+        else expect(all.at(-1)).toBe(0);
+      }
+    }
+  });
+
   it('go by the hour and the weather outside, and use the same models at every hour, so that all of them can be made before', () => {
     const models = (s: typeof SILENCED) => s.shots.map((o) => o.things!.map((t) => t.model));
     for (const end of ENDS) for (const facts of HOURS) {

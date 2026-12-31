@@ -370,8 +370,8 @@ class Game {
     this.controls.onPause = () => {
       // The game behind that page is not the one on the phone any more.
       if (this.backupPages.loading) return;
-      // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
-      if (this.pages.name === 'credits' && this.shutCredits) return this.shutCredits();
+      // The browser gives the same key to `onBack` as well, which must not close the journal behind the note or the settings behind the credits.
+      if (this.pages.name === 'credits' && this.shutCredits) return hearsBack() ? undefined : this.shutCredits();
       if (this.pages.name === 'clue' || this.pages.name === 'talk' || this.choosing) return hearsBack() ? undefined : this.shutNote();
       return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();
     };
