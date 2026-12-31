@@ -121,6 +121,7 @@ const walls: Goal = {
     const [cx, cy, r] = [Math.floor(camp.x), Math.floor(camp.y), BOT.ring];
     const { w } = memory.area;
     const pieces = memory.everything();
+    const wall = m.style.settles ?? 'wall';
     const open: { x: number; y: number; kind: StructureKind; d: number; ghost?: Readonly<Structure> }[] = [];
     for (let i = -r; i <= r; i++) {
       for (const [x, y] of [[cx + i, cy - r], [cx + i, cy + r], [cx - r, cy + i], [cx + r, cy + i]] as const) {
@@ -128,17 +129,20 @@ const walls: Goal = {
         if (memory.known[tile] !== 1 || memory.avoided(`wall ${tile}`) || memory.isWater(tile) || memory.area.solid[tile]) continue;
         const there = pieces.find((s) => s.x === x && s.y === y);
         if (there?.done) continue;
-        open.push({ x, y, kind: i === 0 ? 'gate' : 'wall', d: Math.hypot(x + 0.5 - m.view.me.x, y + 0.5 - m.view.me.y) - (i === 0 ? 100 : 0) - (there ? 50 : 0), ...(there && { ghost: there }) });
+        open.push({ x, y, kind: i === 0 ? 'gate' : wall, d: Math.hypot(x + 0.5 - m.view.me.x, y + 0.5 - m.view.me.y) - (i === 0 ? 100 : 0) - (there ? 50 : 0), ...(there && { ghost: there }) });
       }
     }
     const next = open.sort((a, b) => a.d - b.d)[0];
     if (!next) return null;
     const tile = next.y * w + next.x;
-    if (next.kind === 'wall' && !m.have('wood')) m.filling.add('wood');
-    if (m.filling.has('wood')) {
-      const act = m.have('wood') < Math.min(24, open.length * 4) ? obtain(m, 'wood', Math.min(24, open.length * 4), 'walls') : null;
+    // Of each thing that a wall takes enough for several.
+    for (const [item, n] of next.kind === 'gate' ? [] : (Object.entries(STRUCTURES[wall].cost) as [ItemId, number][])) {
+      const load = Math.min(24, open.length * n);
+      if (!m.have(item)) m.filling.add(item);
+      if (!m.filling.has(item)) continue;
+      const act = m.have(item) < load ? obtain(m, item, load, 'walls') : null;
       if (act) return act;
-      m.filling.delete('wood');
+      m.filling.delete(item);
     }
     if (next.ghost) return supply(m, next.ghost);
     const at = { x: next.x + 0.5, y: next.y + 0.5 };
@@ -218,6 +222,8 @@ const cave = (id: CaveId): Goal => ({
   step(m) {
     const { view: v, memory, style } = m;
     const { gear } = CAVE_AIMS[id];
+    const first = style.settles ? walls.step(m) : null;
+    if (first) return first;
     if (style.cavesFrom === null || v.day < style.cavesFrom || memory.avoided(id) || !setsOut(m)) return null;
     // Where there is nothing to fetch it goes for the sake of the last room, and to see everything if it is not going to decide anything.
     if (gear.length ? gear.every((item) => m.owns(item) || m.had.has(item)) : m.end ? m.decided : m.through.has(id) && m.won) return null;

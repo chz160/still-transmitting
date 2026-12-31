@@ -96,7 +96,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   stoneAxe: { name: 'Stone axe', kind: 'tool', stack: 1, about: 'Fells trees.', tool: { damage: 16, reach: 1.7, swing: 0.55, chop: 20 } },
   stonePick: { name: 'Stone pick', kind: 'tool', stack: 1, about: 'Breaks rock.', tool: { damage: 12, reach: 1.7, swing: 0.6, mine: 20 } },
   spear: { name: 'Spear', kind: 'tool', stack: 1, about: 'Keeps them at a distance.', tool: { damage: 22, reach: 2.4, swing: 0.6 } },
-  bow: { name: 'Bow', kind: 'tool', stack: 1, about: 'Quiet. Needs arrows.', tool: { damage: 26, reach: 11, swing: 0.9, ranged: true } },
+  bow: { name: 'Bow', kind: 'tool', stack: 1, about: 'Quiet. Needs arrows.', tool: { damage: 26, reach: 11, swing: 1.3, ranged: true } },
   torch: { name: 'Torch', kind: 'tool', stack: 1, about: 'Light for three minutes.', tool: { damage: 8, reach: 1.6, swing: 0.5, light: 7, burns: 180 } },
   machete: { name: 'Machete', kind: 'tool', stack: 1, about: 'Cuts through choir growth.', required: true, tool: { damage: 30, reach: 1.8, swing: 0.45, chop: 12, clears: 'growth' } },
   steelPick: { name: 'Steel pick', kind: 'tool', stack: 1, about: 'Breaks rubble, and rock twice as fast.', required: true, tool: { damage: 24, reach: 1.8, swing: 0.6, mine: 40, clears: 'rubble' } },

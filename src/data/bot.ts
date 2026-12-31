@@ -47,9 +47,15 @@ export interface Style {
   learns?: 'careful';
   /** The same by day, when rain weakens but does not harm, and only if the fire is near (`BOT.fireNear`). */
   wetByDay: number;
+  /** Puts up the whole ring of walls before it goes into any cave, and what they are made of. Left out, it does that when it has the machete, and of wood. */
+  settles?: 'wall' | 'stoneWall';
+  /** Goes for the boars and deer that it sees, and looks for some where they live, as long as it has a use for hides. */
+  hunts?: true;
+  /** Sits by the fire for so many seconds after dark before it goes to bed. */
+  sitsUp?: number;
 }
 
-export type StyleId = 'careful' | 'careless' | 'wakeful' | 'reckless';
+export type StyleId = 'careful' | 'careless' | 'wakeful' | 'reckless' | 'settler' | 'newcomer';
 const CAREFUL: Style = {
   react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4, wetBelow: 25, wetByDay: 25,
 };
@@ -65,6 +71,25 @@ export const STYLES: Record<StyleId, Style> = {
   reckless: {
     react: 0.6, slips: 1, eatBelow: 25, drinkBelow: 25, healBelow: 0, leaveBelow: 0, chases: true, shunsBoars: false, boils: false, homeEarly: null, sleeps: false, food: 2, water: 1, bandages: 0, cavesFrom: 1, dawdle: 1.2, wetBelow: 8, wetByDay: 8, learns: 'careful',
   },
+  /** As good as the careful one, but at home on the island: a ring of stone first, hunts for clothes, sits by the fire in the evening. That is work, and work is heard. */
+  settler: { ...CAREFUL, shunsBoars: false, settles: 'stoneWall', hunts: true, sitsUp: 60 },
+  /** Somebody who plays for the first time, as far as a program can be that: slower to see and to decide, late home, and with a base of wood before anything else. */
+  newcomer: {
+    ...CAREFUL, react: 0.42, slips: 0.25, eatBelow: 55, drinkBelow: 55, healBelow: 50, leaveBelow: 30, shunsBoars: false, homeEarly: 5, food: 4, water: 3, bandages: 1, dawdle: 2.5, wetBelow: 20, wetByDay: 20,
+    settles: 'wall', hunts: true, sitsUp: 60,
+  },
+};
+
+/** What somebody who hunts takes along, and what for: `most` seconds a day, not before the first and not after the second number of the day. */
+export const HUNT = {
+  most: 100,
+  hours: [30, 270] as const,
+  /** It goes for one in the picture that is as near as this, and softly from this near while it has noticed nothing. */
+  from: 13,
+  softly: 9,
+  /** Seconds that it stays after one, and then leaves it alone for so long. */
+  after: 25,
+  leaves: 40,
 };
 
 /** What it carries at most of each thing that lies by the way. What is not here it leaves, unless it needs it for something. */
