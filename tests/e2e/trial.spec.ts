@@ -376,9 +376,9 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
  * first seconds for the pace to learn the real rate, and `sleepy` if the screen itself has gone down to 60 by the end.
  */
 for (const { name, known, sleepy, says, not } of [
-  { name: 'after a quick start', known: true, sleepy: false, says: 'This screen can show 120, but without the cap only 60 came: the phone was too slow for more, so little or nothing is left.', not: /tell nothing|do not tell/ },
-  { name: 'from the first picture on', known: false, sleepy: false, says: 'This screen can show 120, but without the cap only 60 came: the phone was too slow for more, so little or nothing is left.', not: /tell nothing|do not tell/ },
-  { name: 'and the screen may have slowed down too', known: true, sleepy: true, says: 'This screen can show 120, but at the end it asked for only 60, even with nothing to draw.', not: /tell nothing|too slow for more, so/ },
+  { name: 'after a quick start', known: true, sleepy: false, says: 'This screen can show 120, but without the cap only 60 came: the phone was too slow for more.', not: /tell nothing|do not tell/ },
+  { name: 'from the first picture on', known: false, sleepy: false, says: 'This screen can show 120, but without the cap only 60 came: the phone was too slow for more.', not: /tell nothing|do not tell/ },
+  { name: 'and the screen may have slowed down too', known: true, sleepy: true, says: 'This screen can show 120, but at the end it asked for only 60, even with nothing to draw.', not: /tell nothing|too slow for more/ },
 ]) {
   test(`too slow for a screen of 120 Hz, ${name}: the page does not pass it off as a screen of 60`, async ({ page }, info) => {
     test.setTimeout(300_000);

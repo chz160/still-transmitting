@@ -1,3 +1,4 @@
+import { CAP } from '../render/pace.ts';
 import { TRIALS, type TrialName } from '../platform/apart.ts';
 import { BUDGET, type Summary } from './meter.ts';
 
@@ -172,7 +173,8 @@ function left(fps: number, { most, idle }: Screen, chipHasRoom: boolean): string
   if (fps >= OVER_CAP) return `Only the ${came} without the cap of 60 tell what it has left.`;
   // Many screens slow down by themselves when nobody touches them.
   if (idle && fps >= idle * NEAR) return `This screen can show ${can}, but at the end it asked for only ${idle.toFixed(0)}, even with nothing to draw. So the frames without the cap do not tell whether the screen or the phone was slow.`;
-  return `This screen can show ${can}, but without the cap only ${came} came: ${chipHasRoom ? 'something other than the graphics chip' : 'the phone'} was too slow for more, so little or nothing is left.`;
+  // The full 60 on a faster screen may still leave up to half of the time for each: they only just missed the refresh before.
+  return `This screen can show ${can}, but without the cap only ${came} came: ${chipHasRoom ? 'probably something other than the graphics chip' : 'the phone'} was too slow for more${fps < CAP * ALL ? ', so little or nothing is left' : ''}.`;
 }
 
 /** In the place of the words about a game that waits, when the browser has taken the graphics away. */

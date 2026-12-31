@@ -74,13 +74,14 @@ test('the page tells a screen that shows no more from a phone that is too slow f
     return cannot(s, s, rate);
   };
   const nothing = 'tell nothing either';
-  const slow = 'the phone was too slow for more, so little or nothing is left';
+  const slow = 'the phone was too slow for more.';
+  const full = 'the phone was too slow for more, so little or nothing is left.';
   // The screen is the limit.
   for (const hz of [59.9, 60, 61]) expect(at(60, screen(hz))).toContain(`This screen shows no more than ${hz.toFixed(0)}, so the frames without the cap ${nothing}`);
   expect(at(119, screen(120))).toContain('The 119 without the cap are all that this screen shows, so there may be more left');
   // The phone is.
   expect(at(60, screen(120, 120, 60))).toContain(`This screen can show 120, but without the cap only 60 came: ${slow}`);
-  expect(at(41, screen(60, 60, 41))).toContain(`This screen can show 60, but without the cap only 41 came: ${slow}`);
+  expect(at(41, screen(60, 60, 41))).toContain(`This screen can show 60, but without the cap only 41 came: ${full}`);
   expect(at(60, screen(120, 0, 60))).toContain(slow);
   expect(at(92, screen(120))).toContain('Only the 92 without the cap of 60 tell what it has left');
   // It could be either.
@@ -124,9 +125,9 @@ test('a canvas that did not get larger is no proof of room, and nothing is said 
 test('the page does not say in one breath that there is room and that there is none', () => {
   const s = fed(new Array<Frame>(600).fill(frame()));
   const held = (three: number) => cannot(s, s, screen(120, 120, 60), [{ times: 2, fps: 60, cap: 60 }, { times: 3, fps: three, cap: 60 }]);
-  expect(held(60)).toContain('only 60 came: something other than the graphics chip was too slow for more');
+  expect(held(60)).toContain('only 60 came: probably something other than the graphics chip was too slow for more');
   // Twice the pixels at 60 is as much as those of play at 120.
-  expect(held(40)).toContain('only 60 came: something other than the graphics chip was too slow for more');
+  expect(held(40)).toContain('only 60 came: probably something other than the graphics chip was too slow for more');
   const none = [{ times: 2, fps: 50, cap: 60 }, { times: 3, fps: 33, cap: 60 }];
   expect(cannot(s, s, screen(120, 120, 60), none)).toContain('only 60 came: the phone was too slow for more');
   // A chip that needs 10 ms has a good third of the time left, and fails at twice the pixels.
