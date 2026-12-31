@@ -79,13 +79,16 @@ export const needs: Layer = {
 function warmUp(m: Mind): Act | null {
   const p = m.view.me;
   const fire = m.piece('campfire');
-  if (p.needs.warmth > (m.warming ? (m.view.wet ? BOT.warmInRain : BOT.warmAt) : m.view.wet && m.view.dark > 0.5 ? m.style.wetBelow : BOT.coldBelow)) {
+  const { wet, dark } = m.view;
+  const night = dark > 0.5;
+  if (p.needs.warmth > (m.warming ? (!wet ? BOT.warmAt : night ? BOT.warmInRain : BOT.warmThrough) : !wet ? BOT.coldBelow : night ? m.style.wetBelow : m.style.wetByDay)) {
     m.warming = false;
     return null;
   }
   if (!fire) return null;
   const at = middle(fire);
-  if (Math.hypot(at.x - p.x, at.y - p.y) > 60) return null;
+  // Nobody dies of the rain by day, so then it is not worth a long way.
+  if (Math.hypot(at.x - p.x, at.y - p.y) > (wet && !night && p.needs.warmth > BOT.coldBelow ? BOT.fireNear : 60)) return null;
   m.warming = true;
   if (m.burns(fire) < 10) return feed(m, fire, 'cold');
   const go = goNear(m, 'warmth', at, 3, 'cold: goes to the fire');

@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { LANDINGS } from '../../src/data/island.ts';
-import type { Region } from '../../src/data/needs.ts';
+import { TIME } from '../../src/data/light.ts';
+import { NEEDS, SHIVER, WARMTH, type Region } from '../../src/data/needs.ts';
+import { SPELL, type Weather } from '../../src/data/weather.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState } from '../../src/sim/save.ts';
-import { surroundings, warmthTarget, type Surroundings } from '../../src/sim/systems/needs.ts';
+import { byFire, chilled, shivering, surroundings, warmthTarget, type Surroundings } from '../../src/sim/systems/needs.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { hurtPlayer } from '../../src/sim/systems/player.ts';
-import { dayTime, skipTime } from '../../src/sim/systems/time.ts';
+import { dayNumber, dayTime, skipTime } from '../../src/sim/systems/time.ts';
+import { rainedOn, setWeather } from '../../src/sim/systems/weather.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import type { Player } from '../../src/sim/types.ts';
 import { G, heightAt, type Area } from '../../src/sim/world/area.ts';
+import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
 import { run, until } from '../helpers/inputs.ts';
 
 const game = () => newGame({ seed: 1, peaceful: true });
@@ -154,10 +158,11 @@ describe('needs, by the table of GAME_DESIGN section 3', () => {
   });
 });
 
+const calm: Surroundings = { dark: 0, region: 'coast', wet: false, rain: false, covered: false, coat: false, torch: false, heat: [] };
+const fire = (dist: number) => ({ heat: [{ kind: 'campfire' as const, dist }] });
+
 describe('warmth', () => {
-  const calm: Surroundings = { dark: 0, region: 'coast', wet: false, rain: false, covered: false, coat: false, torch: false, heat: [] };
   const night = { ...calm, dark: 1 };
-  const fire = (dist: number) => ({ heat: [{ kind: 'campfire' as const, dist }] });
 
   it('the target adds up time, region, water and heat', () => {
     expect(warmthTarget(calm)).toBe(80);
@@ -168,7 +173,7 @@ describe('warmth', () => {
     expect(by({ region: 'ridge' })).toBe(-25);
     for (const region of ['coast', 'pinewood', 'fen', 'orchard'] as Region[]) expect(by({ region })).toBe(0);
     expect(by({ wet: true })).toBe(-15);
-    expect(by({ rain: true })).toBe(-25);
+    expect(by({ rain: true })).toBe(-42.5);
     expect(by({ rain: true, covered: true })).toBe(0);
     expect(by({ coat: true })).toBe(30);
     expect(by({ rain: true, coat: true })).toBe(30);
@@ -235,6 +240,135 @@ describe('warmth', () => {
     expect(p.needs.warmth).toBeCloseTo(70, 3);
     run(sim, 5);
     expect(p.needs.warmth).toBeCloseTo(80, 6);
+  });
+});
+
+describe('rain (#181)', () => {
+  /** Somebody who stands in the open in this weather from a second of the day on, warm as by day, on the second day unless it is said otherwise. */
+  function rained({ from = NOON, day = 2, ridge = false, sky = 'rain' as Weather, pack = [] as Player['pack'] } = {}): Sim {
+    const sim = bare(newGame({ seed: 1, peaceful: true, ...(ridge && { area: 'island' as const }) }));
+    skipTime(sim, (day - dayNumber(sim)) * TIME.day + from - dayTime(sim));
+    const { x, y } = ridge ? LANDINGS.ridge : FIELD;
+    standAt(sim, x + 0.5, y + 0.5);
+    sim.state.player.pack = [...pack];
+    setWeather(sim, sky);
+    return sim;
+  }
+  /** Seconds until they are weakened, until it hurts, and what they shiver from. Never is null. */
+  function feels(sim: Sim, seconds: number, input = {}) {
+    const p = sim.state.player;
+    const start = sim.seconds;
+    const out = { shivers: null as number | null, weak: null as number | null, hurt: null as number | null };
+    run(sim, seconds, () => {
+      const now = sim.seconds - start;
+      Object.assign(p.needs, { hunger: 100, thirst: 100 });
+      if (shivering(p) > 0) out.shivers ??= now;
+      if (p.needs.warmth < NEEDS.weakBelow) out.weak ??= now;
+      if (p.needs.warmth <= 0) out.hurt ??= now;
+      return input;
+    });
+    return out;
+  }
+  const fireBy = (sim: Sim, dist = 3) => {
+    const p = sim.state.player;
+    sim.lamps = [{ kind: 'campfire', area: p.area, x: p.x + dist, y: p.y }];
+    return sim;
+  };
+  const coat = [{ item: 'hideCoat' as const, n: 1 }];
+
+  it('weakens by day within the shortest spell, but only after three quarters of a minute, and they shiver well before', () => {
+    const { shivers, weak, hurt } = feels(rained(), SPELL.lasts[0]);
+    expect(weak).toBeGreaterThan(40);
+    expect(weak).toBeLessThan(55);
+    expect(weak! - shivers!).toBeGreaterThan(12);
+    expect(hurt).toBeNull();
+    // Dry, the same place at the same hour does nothing.
+    expect(feels(rained({ sky: 'clear' }), 130)).toEqual({ shivers: null, weak: null, hurt: null });
+    expect(feels(rained({ sky: 'fog' }), 130)).toEqual({ shivers: null, weak: null, hurt: null });
+  });
+
+  it.each([false, true])('never hurts by day, however long it goes on (on the ridge: %s)', (ridge) => {
+    const sim = rained({ from: 40, ridge });
+    // From the end of dawn to the beginning of dusk.
+    expect(feels(sim, 240)).toMatchObject({ weak: expect.any(Number), hurt: null });
+    expect(sim.state.player.hp).toBe(100);
+  });
+
+  it('a fire, a roof and a coat each keep whoever has it well by day, and make well whoever comes to it cold', () => {
+    const wet = () => {
+      const sim = rained({ from: 60 });
+      feels(sim, 90);
+      expect(sim.state.player.needs.warmth).toBeCloseTo(20, 0);
+      return sim;
+    };
+    const fire = fireBy(wet());
+    expect(feels(fire, 20).hurt).toBeNull();
+    expect(fire.state.player.needs.warmth).toBe(100);
+    const roof = wet();
+    raise(roof, 'shelter', FIELD.x, FIELD.y - 2);
+    standAt(roof, FIELD.x + 0.5, FIELD.y + 0.5);
+    expect(rainedOn(roof)).toBe(false);
+    feels(roof, 20);
+    expect(roof.state.player.needs.warmth).toBeCloseTo(80, 0);
+    const dressed = rained({ from: 40, pack: coat });
+    expect(feels(dressed, 240)).toEqual({ shivers: null, weak: null, hurt: null });
+    // On the ridge as well, where nothing else but a fire is near.
+    expect(feels(rained({ ridge: true, pack: coat }), 100)).toEqual({ shivers: null, weak: null, hurt: null });
+  });
+
+  it('is as hard at night as it was, and no harder for whoever has been in it since the afternoon', () => {
+    const night = { ...calm, dark: 1, rain: true };
+    // Two points above nothing by a torch as long as it burns, and nothing without one.
+    expect([warmthTarget(night), warmthTarget({ ...night, torch: true }), warmthTarget({ ...night, coat: true }), warmthTarget({ ...night, ...fire(2) })]).toEqual([0, 15, 45, 80]);
+    const { weak, hurt } = feels(rained({ from: 330 }), 100);
+    expect(weak).toBeCloseTo(55 / 1.2, 0);
+    expect(hurt).toBeCloseTo(80 / 1.2, 0);
+    // Not before the night has fallen.
+    const since = 330 - 150;
+    expect(feels(rained({ from: 150 }), since + 30).hurt).toBeGreaterThan(since - 2);
+    // Not sooner than it did when rain took 25 by day as well.
+    expect(feels(rained({ from: 150, ridge: true }), since + 30).hurt).toBeGreaterThan(164);
+  });
+
+  it('never warms anybody', () => {
+    for (const region of ['coast', 'ridge'] as const) for (const first of [false, true]) for (let dark = 0; dark <= 1; dark += 0.05) for (const extra of [{}, { torch: true }, { wet: true }, { coat: true }]) {
+      const at = { ...calm, region, dark, ...extra };
+      expect(warmthTarget({ ...at, rain: true, first })).toBeLessThanOrEqual(warmthTarget(at));
+    }
+  });
+
+  it('leaves whoever has only just come ashore what the first day was, until their first fire is built', () => {
+    const p = (sim: Sim) => sim.state.player.needs.warmth;
+    const first = rained({ day: 1 });
+    expect(surroundings(first).first).toBe(true);
+    expect(feels(first, 120)).toEqual({ shivers: null, weak: null, hurt: null });
+    expect(p(first)).toBeCloseTo(55, 0);
+    // Marked out is not built yet.
+    const piece = raise(first, 'campfire', FIELD.x + 8, FIELD.y);
+    piece.done = false;
+    expect(surroundings(first).first).toBe(true);
+    piece.done = true;
+    expect(surroundings(first).first).toBeUndefined();
+    expect(feels(first, 120).weak).not.toBeNull();
+    // The night of the first day is a night like any other, and from the second day on nobody is spared.
+    expect(feels(rained({ day: 1, from: 330 }), 100).hurt).not.toBeNull();
+    expect(feels(rained({ day: 2 }), 100).weak).not.toBeNull();
+  });
+
+  it('is known for what it is: only in the open, without a coat, and not beside a fire', () => {
+    expect(chilled(rained())).toBe(true);
+    expect(chilled(rained({ sky: 'clear' }))).toBe(false);
+    expect(chilled(rained({ pack: coat }))).toBe(false);
+    const sim = fireBy(rained(), 5);
+    expect([byFire(sim), chilled(sim)]).toEqual([true, false]);
+    fireBy(sim, 5.1);
+    expect([byFire(sim), chilled(sim)]).toEqual([false, true]);
+  });
+
+  it('they shiver from the cold alone, most from where it weakens them, and nobody does in a cave or by day', () => {
+    const at = (warmth: number) => shivering({ needs: { warmth } } as Player);
+    expect([at(100), at(WARMTH.cave), at(45), at(35), at(25), at(0)]).toEqual([0, 0, 0, 0.5, 1, 1]);
+    expect(warmthTarget({ ...calm, region: 'ridge' })).toBeGreaterThan(SHIVER.from);
   });
 });
 

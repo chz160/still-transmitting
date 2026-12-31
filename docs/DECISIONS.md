@@ -966,6 +966,18 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 - **Content is counted by what stood in the picture** in two whole games, and not by what is in the lists. A kind of Kept that no game ever meets would not be there for a player either.
 - **A minute that was played is one in which the clock went at its normal pace.** Nights that are slept through take a moment, so they count for next to nothing, and so does time on pages, which the bot does not read.
 
+## Rain that matters (#181)
+Asked for by chz160: rain never changed any plans, and staying near the fire or wearing a coat should be more important in it.
+- **Only the numbers of the day have changed, and no wet clothes are kept in the game.** Clothes that get wet and have to dry again were the other way. But warmth already is something that runs down over three quarters of a minute in the rain and comes back beside a fire, and it has a bar. A second thing of that kind
+  would have needed a bar of its own, a place in the save, and an answer to what one is that is wet and warm. So the clothes only look wet.
+- **By day it weakens and does not hurt.** On the ridge it would have (55 less 60), so rain alone never takes anybody below 10 by day. That limit goes away with the light, and the cold of the evening is what it was.
+- **At night it is what it was.** That was already too hard for the careless bot.
+- **A torch is no way out.** It gives 15, but the rain puts it out in 40 s, before anybody is weak. So the words for the cold no longer send anybody to a torch while it rains.
+- **On the first day it is the old rain until the first fire is built.** A game begins clear, but it can rain after 90 s, and somebody who is still learning to chop wood should not be slower at it, nor be stopped by a card about the cold. Whoever has a fire has somewhere to go. It is not said anywhere, and cannot be noticed: the
+  rule changes in the moment in which one stands beside a new fire. Those who come ashore later have a torch, know the island, and are not spared.
+- **They shiver early.** The bar is small as long as all is well, so what is first seen is the person in the middle of the picture. They do it on a dry night too, because it is cold and not rain that it tells of. The dark clothes and the drops tell of the rain.
+- **Nothing new is heard.** Rain is heard already, and the moment in which it weakens somebody has the sound of every need. Teeth that chatter all night would be one more sound to tell from the Kept.
+
 ## The mouths of the caves are puzzles (#179)
 
 - **Wished for in the playtest (#47):** no name of a tool at a cave that is shut, and spores that hurt and drive back in place of words. "Let the player solve the puzzle of entry to the caves if they're blocked."
