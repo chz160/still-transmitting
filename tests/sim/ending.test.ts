@@ -270,7 +270,7 @@ describe('without the modulator', () => {
     expect(sim.nodeOn(sim.area, shut!)).not.toBeNull();
     sim.state.drops.push({ id: sim.id(), area: 'island', x: LANDINGS.fen.x, y: LANDINGS.fen.y, item: 'steelPick', n: 1, delay: 0 });
     expect(leadOf(sim)).toMatchObject({ item: 'steelPick', at: { x: LANDINGS.fen.x } });
-    expect(goalOf(sim)).toBe('Fetch the modulator for the beacon. You need the steel pick to get to it, and the signal leads to where it lies.');
+    expect(goalOf(sim)).toBe('Fetch the modulator for the beacon. The steel pick will be of use yet, and the signal leads to where it lies.');
     die(sim);
     next(sim);
     expect(sim.state.finale.seeks).toBe(false);
