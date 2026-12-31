@@ -43,11 +43,13 @@ export interface Style {
   dawdle: number;
   /** Goes to its fire at this much warmth in the rain, which chills to nothing at night. */
   wetBelow: number;
+  /** How it plays once it has lost somebody for good. Left out, it does not learn from that. */
+  learns?: 'careful';
   /** The same by day, when rain weakens but does not harm, and only if the fire is near (`BOT.fireNear`). */
   wetByDay: number;
 }
 
-export type StyleId = 'careful' | 'careless' | 'wakeful';
+export type StyleId = 'careful' | 'careless' | 'wakeful' | 'reckless';
 const CAREFUL: Style = {
   react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4, wetBelow: 25, wetByDay: 25,
 };
@@ -59,6 +61,10 @@ export const STYLES: Record<StyleId, Style> = {
   careless: {
     react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, cavesFrom: null, dawdle: 1.2, wetBelow: 8, wetByDay: 8,
   },
+  /** Sees no blow coming, treats no wound, picks a fight with everybody who only stares, never sleeps and goes under the ground on the first day. That kills somebody sooner or later, and the next one plays carefully. */
+  reckless: {
+    react: 0.6, slips: 1, eatBelow: 25, drinkBelow: 25, healBelow: 0, leaveBelow: 0, chases: true, shunsBoars: false, boils: false, homeEarly: null, sleeps: false, food: 2, water: 1, bandages: 0, cavesFrom: 1, dawdle: 1.2, wetBelow: 8, wetByDay: 8, learns: 'careful',
+  },
 };
 
 /** What it carries at most of each thing that lies by the way. What is not here it leaves, unless it needs it for something. */
@@ -68,6 +74,8 @@ export const CARRY: Partial<Record<ItemId, number>> = {
 
 /** What goes first when the bag is full. */
 export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
+/** What goes instead if it has a use for all of that right now. The bag of somebody who has died is full of good things, and with those alone in it nobody builds a new camp. */
+export const LUXURY: readonly ItemId[] = ['rawMeat', 'hide', 'decoy', 'rope', 'ration', 'driedMeat', 'poultice'];
 /** What stays in the box at home when places in the bag are short: it has a use only much later, or there is better. */
 export const HOARD: readonly ItemId[] = ['modulator', 'filterMask', 'ration', 'driedMeat'];
 /** What is of no more use to somebody who has found the better one. A bag has few places. */
@@ -115,6 +123,11 @@ export const BOT = {
   tries: 5,
   /** Seconds for which a place is left alone that it could not get to or do anything at. */
   avoid: 90,
+  /** Seconds for which it does not come back to its camp to look for room for a piece that found none, and how much farther from the middle it may be then. */
+  noRoom: 300,
+  wider: 3,
+  /** It throws nothing away as near as this to the mouth of a cave. */
+  doorstep: 4,
   /** Seconds beside a thing before that. */
   fumbles: 4,
   /** And for the whole errand. */
@@ -192,8 +205,16 @@ export const BOT = {
   toWater: 32,
   /** The ring of walls, counted in tiles from the middle to the wall. */
   ring: 6,
+  /** It takes this for being where somebody fell. The bag may lie a step or two from there. */
+  fell: 2.5,
+  /** Degrees off the last bearings of the signal that weigh as much as a step of the way there, how many of them it goes by, and how far to one side of the last it still goes. */
+  turns: 5,
+  bearings: 3,
+  astray: 75,
   /** It goes this far for the bag of somebody who died, and for their journal. */
   bagFrom: 14,
+  /** Takes what it can spare to a box that is as near as this, and twice as far once it is on its way there. */
+  boxFrom: 10,
   /** Sees to a piece that needs it if it comes this near to it. */
   onTheWay: 14,
   /** Free places in the bag that it wants to have when it leaves its camp. */
