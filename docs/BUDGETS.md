@@ -180,13 +180,14 @@ CI plays four short rounds, in a job of its own. `ROUNDS=6 MINUTES=5 npx playwri
 | Textures | 6 | 6 |
 | Programs | 43 | 43 |
 | Buffers / vertex arrays on the chip | 181 / 117 | 176 / 116 |
-| Listeners | 192 | 192 |
-| Audio nodes | 25 | 25 |
-| DOM nodes | 1,187 | 1,209 |
-| Memory | 7.2 MB | 7.5 MB |
+| Listeners, while a note was sounding in the first count | 193 | 192 |
+| Audio nodes, the same | 28 | 25 |
+| DOM nodes | 1,501 | 1,524 |
+| Memory | 7.4 MB | 7.6 MB |
 
 - **Two leaks were found and mended.** Each time the scene in which one wakes on the shore was shown, the plate for the water stayed on the chip: one geometry, five buffers. And in preview builds the browser kept a note for every model that was ever made, 1.5 MB in each round through all pages.
-- The models that are made ahead are kept for good on purpose, and go to the chip when they are first seen. They are left out of the count from the start, or each round would show some that no round before had shown. The pages of the bag are kept too once they have been open: that is the step in the DOM nodes.
+- The models that are made ahead are kept for good on purpose, and go to the chip when they are first seen. They are left out of the count from the start, or each round would show some that no round before had shown. The pages of the bag are kept too once they have been open, so the test opens each of them first.
+- A page keeps what it last showed until it is opened again. That is the difference in the DOM nodes. A note of the music lasts up to 5.5 s, so as long as there are more listeners or audio nodes than before, the test looks again for a while: a sound ends, and what has been left behind does not.
 - Half an hour of game time, played as fast as the machine can. What a browser on a phone does in half an hour of real time, with its own memory, is not known.
 
 **What would help more, and has not been built**, because it goes beyond the three changes that were agreed to (#85, #111 and the cap of 60). Each needs a yes first:

@@ -20,12 +20,12 @@ const MINUTES = Number(process.env.MINUTES ?? 1);
 /** MB that may be left over from one round without being a leak. */
 const WAVERS = 0.3;
 /**
- * No two rounds of play end in quite the same moment. A batch that has become too small for all that is about is made anew in one round or in the next. And a page is kept once it has been
- * open, which for one or two of them may be in a later round. So this is what there was between any two rounds of half an hour, and a little more. Something left behind in each round is
+ * No two rounds of play end in quite the same moment. A batch that has become too small for all that is about is made anew in one round or in the next. And what a page last
+ * showed stays in it until it is opened again. So this is what there was between any two rounds of half an hour, and a little more. Something left behind in each round is
  * more than that by the last one: every batch has a buffer of its own. And the other test, which opens every page in each round and leaves nothing to
  * chance, allows nothing at all.
  */
-const PLAY_WAVERS = { geometries: 1, textures: 1, 'Buffer on the chip': 2, 'Texture on the chip': 1, 'VertexArray on the chip': 6, nodes: 60 };
+const PLAY_WAVERS = { geometries: 1, textures: 1, 'Buffer on the chip': 2, 'Texture on the chip': 1, 'VertexArray on the chip': 6, nodes: 30 };
 
 declare const window: Window & TestWindow & { __stage: Stage; __first: GameState; __hands: number; __settings: PhoneSettings; __game: { show(sim: Sim): void; openBag(): void; react(events: SimEvent[]): void; controls: { take(yaw: number): Input } } };
 
@@ -257,6 +257,10 @@ test('a long game in one world leaves nothing behind', async ({ page }) => {
     for (const open of [() => g.openBag(), () => g.react([{ type: 'openBox', id: box.id }])]) {
       open();
       window.__frames(3, 100);
+      for (const tab of document.querySelectorAll<HTMLElement>('.menu [data-tab]')) {
+        tab.click();
+        window.__frames(1, 100);
+      }
       g.resume();
       window.__frames(3, 100);
     }

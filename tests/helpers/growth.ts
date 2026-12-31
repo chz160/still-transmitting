@@ -74,7 +74,8 @@ export async function countAll(page: Page): Promise<Counter> {
   }, ON_CHIP);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
-  return () => count(page, cdp);
+  const least: Record<string, number> = {};
+  return () => count(page, cdp, least);
 }
 type Counter = () => Promise<Counts>;
 
@@ -100,19 +101,26 @@ export async function madeAhead(page: Page): Promise<void> {
   });
 }
 
-/** Sounds end by the real clock, and there is always a note of the music about. So these are the fewest that there have been in so many looks. */
+/**
+ * Sounds end by the real clock, and there is always a note of the music about. So these are the fewest that there have been in so many looks. If that is more than in any count before, it
+ * may still be a long note, so there are more looks: a sound ends, and what has been left behind does not.
+ */
 const LOOKS = 12;
+const MORE_LOOKS = 50;
+/** What a sound has as long as it lasts. */
+const SOUNDS = ['JSEventListeners', 'AudioHandlers'];
 
-async function count(page: Page, cdp: CDPSession): Promise<Counts> {
+async function count(page: Page, cdp: CDPSession, least: Record<string, number>): Promise<Counts> {
   const seen: Record<string, number>[] = [];
-  for (let i = 0; i < LOOKS; i++) {
+  const of = (name: string) => Math.min(...seen.map((s) => s[name]!));
+  for (let i = 0; i < LOOKS || (i < MORE_LOOKS && SOUNDS.some((b) => of(b) > (least[b] ?? Infinity))); i++) {
     if (i) await page.waitForTimeout(400);
     // The first time, some are only marked: what waits for a finaliser goes with the next.
     for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage');
     const { metrics } = await cdp.send('Performance.getMetrics');
     seen.push(Object.fromEntries(metrics.map((m) => [m.name, m.value])));
   }
-  const of = (name: string) => Math.min(...seen.map((s) => s[name]!));
+  for (const b of SOUNDS) least[b] = Math.min(least[b] ?? Infinity, of(b));
   // What is gone need not be remembered: that would grow as well.
   await page.evaluate(() => void (window.__shapes = window.__shapes.filter((g) => g.deref())));
   const kinds = await held(cdp);
@@ -127,7 +135,7 @@ async function count(page: Page, cdp: CDPSession): Promise<Counts> {
       chip: { ...window.__chip, Buffer: window.__chip.Buffer - buffers.size, VertexArray: window.__chip.VertexArray - frames.size }, textureBytes: window.__gl.bytes(),
       nodes: nodes!, listeners: listeners!, audio: audio!,
     };
-  }, [of('Nodes'), of('JSEventListeners'), of('AudioHandlers')]);
+  }, ['Nodes', ...SOUNDS].map(of));
   return { ...rest, heap, kinds };
 }
 
