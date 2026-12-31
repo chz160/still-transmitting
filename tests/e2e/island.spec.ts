@@ -455,6 +455,26 @@ test.describe('the map page', () => {
     await expect(page.getByRole('heading', { name: PLACES.cabin.name })).toBeVisible();
   });
 
+  test('a cave that is shut has the same hint there as at its mouth, for as long as it is shut', async ({ page }) => {
+    await start(page);
+    for (const id of ['rootcellar', 'sump', 'choir'] as const) await visit(page, PLACES[id].x, PLACES[id].y + 5);
+    for (const id of ['rootcellar', 'sump', 'choir'] as const) {
+      await open(page);
+      await page.getByRole('button', { name: PLACES[id].name }).tap();
+      await expect(page.locator('.about')).toContainText(BARRIERS[PLACES[id].cave as keyof typeof BARRIERS].shut);
+      await shut(page);
+    }
+    // Once the way is free nothing is said of it any more.
+    await page.evaluate(() => {
+      const { sim } = window.__game;
+      sim.nodeChange('island', sim.area.places.find((p) => p.id === 'sump')!.shut!).cleared = 'sump';
+    });
+    await open(page);
+    await page.getByRole('button', { name: PLACES.sump.name }).tap();
+    await expect(page.locator('.about')).toContainText(PLACES.sump.about);
+    await expect(page.locator('.about')).not.toContainText(BARRIERS.rubble.shut);
+  });
+
   test('opens at where the player is, whatever was looked at the last time', async ({ page }) => {
     await start(page);
     for (const id of ['cabin', 'wreck'] as const) await visit(page, PLACES[id].x, PLACES[id].y + 5);

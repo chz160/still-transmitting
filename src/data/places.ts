@@ -14,8 +14,8 @@ export type Barrier = 'growth' | 'rubble' | 'spores';
  * nothing at the button. They show what they do (`SPORES`).
  */
 export const BARRIERS = {
-  growth: { asks: 'Tough as cable. It wants a proper edge', shut: 'Growth as tough as cable fills its mouth. It wants a proper edge.' },
-  rubble: { asks: 'Jammed tight. It wants more than stone', shut: 'Rubble blocks the way down, jammed tight. It wants more than stone.' },
+  growth: { asks: 'Tough as cable. It wants a proper edge', shut: 'Tough growth fills its mouth. It wants a proper edge.' },
+  rubble: { asks: 'Jammed tight. It wants more than stone', shut: 'Jammed with rubble. It wants more than stone.' },
   spores: { asks: null, shut: 'The air at its mouth is thick with yellow dust.' },
 } as const satisfies Record<Barrier, { asks: string | null; shut: string }>;
 
