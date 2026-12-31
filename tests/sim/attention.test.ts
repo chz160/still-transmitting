@@ -1014,4 +1014,11 @@ describe('six days', () => {
       expect(new Set(l.raids).size, 'at most one in a night').toBe(l.raids.length);
     }
   });
+
+  // Before the balance pass (#40) this person was at 5, 20, 10, 13 and 15 at dusk, and nobody ever came nearer.
+  it('do not go unnoticed for somebody who builds, keeps a fire and fights', { meta: { seconds: 200 } }, () => {
+    const l = live(1, { fells: 7, fires: 1, fights: true }, 5);
+    console.log(`ordinary: raids on days [${l.raids.join(', ')}], ${l.nights.join(' ')}, ${l.values.map((v) => v.toFixed(0)).join(' ')}`);
+    expect(l.nights.filter((s) => s !== 'watch').length).toBeGreaterThanOrEqual(2);
+  });
 });

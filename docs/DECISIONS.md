@@ -1007,3 +1007,11 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Messages do not outlive a capture, a death or an ending.** "The way to the root is open" was still there back on the coast, because messages wait behind pages.
 - **The meters are gone behind the settings, the choice and Vale's words.** They were dimmed, and shone through between the letters.
 - **The icons of the meters have a dark edge,** not only a soft shadow. In fog and on bare rock they were hardly there.
+
+## The balance (#40)
+- **All numbers and tables are in `docs/BALANCE.md`,** with what is measured and what is only assumed. Four numbers were changed. The rest got a reason to stay.
+- **Interest fades more slowly at home and not elsewhere.** Making trees and fights count for more would have hit the quiet as well. The total far from home is the same 7 a minute, so that keeping away works as it did.
+- **2.5 a minute and not 2.** With 2 the same player had raids in six of nine nights.
+- **The bow shoots less often and hits as hard.** Less damage would have spoiled the hunt, where one arrow for a hare and two for a deer are right.
+- **Two new styles of the bot instead of a slower careful one.** The careful one is the yardstick of all tables since #16, and CI compares with it.
+- **The newcomer builds a ring before it looks for a cave.** Nobody knows whether people do. It is said beside each number that comes out of it, and one table shows what is left without it.

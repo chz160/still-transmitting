@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ATTENTION } from '../../src/data/attention.ts';
 import { ITEMS } from '../../src/data/items.ts';
+import { TIME } from '../../src/data/light.ts';
 import { RACK } from '../../src/data/structures.ts';
 import { besiege, duel, type Hand, type LayoutId, type Weighed } from '../helpers/scales.ts';
 
@@ -61,5 +63,22 @@ describe('no base makes the others pointless', () => {
     // Spikes at the gates end it sooner.
     expect(mean('spikes', 'spear', 'clumsy', 'seconds')).toBeLessThan(mean('wood', 'spear', 'clumsy', 'seconds') * 0.8);
     expect(seeds.filter((seed) => besiege('stone', seed, { weapon: null, skill: null }).fell).length).toBeGreaterThan(4);
+  });
+});
+
+describe('noise and quiet', () => {
+  const { gains, fire, fades, fadesAway } = ATTENTION;
+  const tree = 5 * gains.chop + gains.treeFall;
+  const day = TIME.day / 60;
+  const night = (TIME.day - TIME.nightStarts) / 60;
+
+  it('somebody who builds at home, keeps a fire and kills one of them a day can expect a raid within a week, and somebody quiet cannot', () => {
+    const builds = 7 * tree + gains.kill + 6 * gains.fight + night * fire;
+    expect((builds - day * fades) * 7).toBeGreaterThan(75);
+    expect(3 * tree).toBeLessThan(day * fades / 2);
+  });
+
+  it('distance loses them quickly: a quarter of an hour far from home takes off all that there can be', () => {
+    expect((fades + fadesAway) * 15).toBeGreaterThanOrEqual(ATTENTION.most);
   });
 });
