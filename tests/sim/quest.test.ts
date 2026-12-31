@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/bot/bot.ts';
+import { tidy } from '../../src/bot/layers/bag.ts';
 import { GOALS } from '../../src/bot/layers/goals.ts';
 import { inherit } from '../../src/bot/layers/quest.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
@@ -16,11 +17,12 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { idleInput } from '../../src/sim/types.ts';
-import { getArea } from '../../src/sim/world/world.ts';
+import { getArea, mouthOf } from '../../src/sim/world/world.ts';
+import { bare, FIELD, standAt } from '../helpers/build.ts';
 import { before } from '../helpers/caver.ts';
 import { inTheRoom } from '../helpers/chamber.ts';
 import { found, store } from '../helpers/heir.ts';
-import { die, put } from '../helpers/ruins.ts';
+import { die, plant, put } from '../helpers/ruins.ts';
 
 /** How the automated player gets from cave to cave, also after somebody has died (`bot/layers/quest.ts`). */
 
@@ -177,4 +179,45 @@ it('of two of the same tool the one that is nearly used up goes first, and never
   p.pack.push({ item: 'cookedMeat', n: 10 }, { item: 'rope', n: 6 });
   m.need('wood');
   expect(p.pack[spare(m)!]!.item).toBe('rope');
+});
+
+it('throws nothing away in front of the mouth of a cave, where it would have the button before the way in', () => {
+  // A game of 34 days: it threw some fibre away there, could not go in for that, and came again every morning.
+  const sim = newGame({ seed: 1, area: 'island' });
+  const p = sim.state.player;
+  const m = new Mind({ seed: 1 });
+  p.pack = Array.from({ length: 14 }, () => ({ item: 'leaves' as const, n: 30 }));
+  const { x, y } = mouthOf('sump');
+  for (const [away, drops] of [[1, false], [3, false], [6, true]] as const) {
+    standAt(sim, x, y + away);
+    m.perceive(sim);
+    expect(m.memory.mouths.has('sump')).toBe(true);
+    const act = tidy.think(m);
+    expect(act?.commands?.[0]?.type === 'drop', `${away} m away`).toBe(drops);
+  }
+});
+
+it('puts its fire a little farther off where an old camp leaves no room, and does not come back every minute to look for some', () => {
+  const step = (radius: number) => {
+    const field = bare(newGame({ seed: 1, area: 'test' }));
+    const [x, y] = [FIELD.x + 0.5, FIELD.y + 0.5];
+    standAt(field, x, y);
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (Math.hypot(dx, dy) <= radius) plant(field, 'snare', FIELD.x + dx, FIELD.y + dy);
+    const sim = new Sim(field.state);
+    const m = new Mind({ seed: 1 });
+    m.perceive(sim);
+    m.camp = { x, y };
+    const fire = GOALS.find((g) => g.name === 'campfire')!;
+    fire.step(m);
+    const act = fire.step(m);
+    sim.state.tick += 200 * TICK_RATE;
+    m.perceive(sim);
+    return { act, later: fire.step(m) };
+  };
+  const { act } = step(2.9);
+  const at = act!.commands![0] as { type: string; kind: string; x: number; y: number };
+  expect(at).toMatchObject({ type: 'place', kind: 'campfire' });
+  expect(Math.hypot(at.x - FIELD.x, at.y - FIELD.y)).toBeGreaterThan(2);
+  // None at all: before, it was back 30 s later, from wherever it was.
+  expect(step(9)).toEqual({ act: null, later: null });
 });

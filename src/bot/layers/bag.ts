@@ -18,6 +18,8 @@ export const tidy: Layer = {
     if (later < 0 && m.freeStacks > 0) return null;
     const from = later >= 0 ? later : spare(m);
     if (from === null) return null;
+    // What lies in front of the mouth of a cave has the button before the way in. It would shut itself out.
+    if (!m.memory.area.cave && [...m.memory.mouths.values()].some((o) => Math.hypot(o.x - me.x, o.y - me.y) < BOT.doorstep)) return null;
     if (box) {
       const go = goNear(m, `box ${box.id}`, middle(box), 2.8, 'takes things to the box');
       if (go !== false) return go ?? { why: `puts ${me.pack[from]!.item} into the box`, commands: [{ type: 'stash', id: box.id, from }] };

@@ -63,15 +63,21 @@ function build(kind: StructureKind, from: number, to: number): Goal {
       if (go) return go;
       const p = m.view.me;
       const spots: { x: number; y: number; d: number }[] = [];
+      // Beside an old camp there is not always room where it would like to have it.
+      const most = to + (m.memory.avoided(`near ${kind}`) ? BOT.wider : 0);
       for (let y = Math.floor(p.y) - 6; y <= p.y + 6; y++) {
         for (let x = Math.floor(p.x) - 6; x <= p.x + 6; x++) {
           const [w, h] = STRUCTURES[kind].size;
           const d = Math.hypot(x + w / 2 - camp.x, y + h / 2 - camp.y);
-          if (d >= from && d <= to && !m.mayPlace(kind, x, y) && roomy(m, kind, x, y)) spots.push({ x, y, d });
+          if (d >= from && d <= most && !m.mayPlace(kind, x, y) && roomy(m, kind, x, y)) spots.push({ x, y, d });
         }
       }
       const spot = spots.sort((a, b) => a.d - b.d)[0];
       if (spot) return { why: `marks out a ${kind}`, commands: [{ type: 'place', kind, x: spot.x, y: spot.y, rot: 0 }] };
+      if (most === to) {
+        m.memory.avoid(`near ${kind}`, BOT.noRoom);
+        return { why: `looks for room for a ${kind}` };
+      }
       m.say(`finds no room for a ${kind}`);
       if (kind === 'campfire' || kind === 'shelter') {
         // No place to live. It looks for another one.
@@ -79,7 +85,7 @@ function build(kind: StructureKind, from: number, to: number): Goal {
         for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) m.memory.avoid(`camp ${(Math.floor(camp.y) + y) * w + Math.floor(camp.x) + x}`, 1e6);
         if (!m.memory.pieces().length) m.camp = null;
       }
-      m.memory.avoid(`build ${kind}`, 30);
+      m.memory.avoid(`build ${kind}`, m.camp ? BOT.noRoom : 30);
       return null;
     },
   };

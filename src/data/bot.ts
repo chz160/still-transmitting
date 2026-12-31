@@ -118,6 +118,11 @@ export const BOT = {
   tries: 5,
   /** Seconds for which a place is left alone that it could not get to or do anything at. */
   avoid: 90,
+  /** Seconds for which it does not come back to its camp to look for room for a piece that found none, and how much farther from the middle it may be then. */
+  noRoom: 300,
+  wider: 3,
+  /** It throws nothing away as near as this to the mouth of a cave. */
+  doorstep: 4,
   /** Seconds beside a thing before that. */
   fumbles: 4,
   /** And for the whole errand. */

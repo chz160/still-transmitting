@@ -22,6 +22,12 @@ test('every file of browser tests runs in one part of CI', () => {
   for (const name of apart) expect(files.filter((f) => f.includes(`${name}.spec`))).toEqual([`${name}.spec.ts`]);
 });
 
+test('both halves of the simulation tests run', () => {
+  const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
+  expect(yml).toContain('        half: [1, 2]\n');
+  expect(yml).toContain('      - run: npm run test:sim -- --shard=${{ matrix.half }}/2\n');
+});
+
 // The same for the games that are played through (#35): twenty in a row, and some in which somebody dies, on every merge.
 test('the whole story is played on seeds 1 to 20 and after a death, whenever something is merged', () => {
   const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
@@ -34,9 +40,9 @@ test('the whole story is played on seeds 1 to 20 and after a death, whenever som
   expect(seeds('reckless').length).toBeGreaterThanOrEqual(4);
   // The table goes through a pipe, and without this shell the job would be green whatever comes before it.
   expect(job).toContain('run: { shell: bash }');
-  expect(job).toMatch(/- run: npm run bot -- --story --patience 180 --json story\.json --style \$\{\{ matrix\.games \}\} \| tee -a "\$GITHUB_STEP_SUMMARY"\n/);
+  expect(job).toMatch(/- run: npm run bot -- --story --patience 240 --json story\.json --style \$\{\{ matrix\.games \}\} \| tee -a "\$GITHUB_STEP_SUMMARY"\n/);
   expect(job.match(/continue-on-error|\bif: (?!always\(\)\n)/)).toBeNull();
   // Ten games on four processes, each of them ended after its patience: that has to fit into the job, or it would be stopped without a table.
-  const most = Math.max(...games.map(([, , n]) => Math.ceil(Number(n) / 4))) * 180;
+  const most = Math.max(...games.map(([, , n]) => Math.ceil(Number(n) / 4))) * 240;
   expect(Number(/timeout-minutes: (\d+)/.exec(job)![1]) * 60).toBeGreaterThan(most + 60);
 });

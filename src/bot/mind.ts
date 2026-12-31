@@ -247,7 +247,8 @@ export class Mind {
   toInput(act: Act | null): Input {
     this.held = act?.action ?? false;
     const { x, y } = act?.move ?? { x: 0, y: 0 };
-    // No minus zero: a written input has none, and it would come back as another.
-    return { move: { x: x + 0, y: y + 0 }, action: act?.action ?? false, dodge: act?.dodge ?? false, quick: act?.quick ?? false, commands: act?.commands ?? [], view: SCREEN.yaw };
+    // A stick goes no farther than to its rim. No minus zero: a written input has none, and it would come back as another.
+    const far = Math.max(1, Math.hypot(x, y));
+    return { move: { x: x / far + 0, y: y / far + 0 }, action: act?.action ?? false, dodge: act?.dodge ?? false, quick: act?.quick ?? false, commands: act?.commands ?? [], view: SCREEN.yaw };
   }
 }

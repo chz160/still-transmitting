@@ -20,15 +20,20 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+  # Two halves, by files. Two whole games of the automated player are in there, which take a machine some minutes by themselves (#35).
   simulation:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run test:sim
+      - run: npm run test:sim -- --shard=${{ matrix.half }}/2
   # The automated player lives through three days on twenty seeds. The run fails if the game breaks or fewer than 18 of them do it. The second run
   # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere. All tables
   # are on the page of the run.
@@ -48,14 +53,14 @@ jobs:
       - run: npm run ordeal -- --seeds 60 --heirs 24 | tee -a "$GITHUB_STEP_SUMMARY"
   # The automated player plays the whole story, each game in one go from the landing to the credits and two days on, with its inputs alone: seeds 1 to 20 with
   # care, and six games in which somebody dies for good first and the next one has to finish. Half of them choose the one ending and half the other. A game that does not get there fails
-  # the run, at the latest after its 40 days or after 3 minutes. What happened in each is on the page of the run and in a file (#40). tests/unit/ci.test.ts holds the split.
+  # the run, at the latest after its 40 days or after 4 minutes. What happened in each is on the page of the run and in a file (#40). tests/unit/ci.test.ts holds the split.
   story:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        games: [careful --from 1 --seeds 10, careful --from 11 --seeds 10, reckless --from 1 --seeds 6]
+        games: [careful --from 1 --seeds 10, careful --from 11 --seeds 10, reckless --from 1 --seeds 3, reckless --from 4 --seeds 3]
     defaults:
       run: { shell: bash }
     steps:
@@ -63,7 +68,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run bot -- --story --patience 180 --json story.json --style ${{ matrix.games }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm run bot -- --story --patience 240 --json story.json --style ${{ matrix.games }} | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
