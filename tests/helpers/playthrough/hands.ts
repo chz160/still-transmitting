@@ -61,6 +61,9 @@ export interface Phone {
   more: Record<string, string>;
 }
 
+/** So often somebody taps the same thing in the bag before they give up. A report says how often it was. */
+const AGAIN = 40;
+
 /** What stops the hands and is left to the test. */
 type Stop = { pages?: readonly PageName[]; scenes?: boolean };
 
@@ -79,6 +82,8 @@ export class Hands {
   private until = 0;
   /** Times in a row that the bag did not open. */
   private misses = 0;
+  /** What was wanted of the bag last, and how many times in a row. */
+  private again = { what: '', times: 0, most: 0 };
 
   private constructor(readonly page: Page, private cdp: CDPSession, private info: TestInfo) {}
 
@@ -282,6 +287,11 @@ export class Hands {
 
   /** Does with the bag what the bot would do by a command. */
   private async command(c: Command): Promise<void> {
+    // The clock hardly moves meanwhile, so somebody whose taps come to nothing would go on until the test runs out of time.
+    const what = JSON.stringify(c);
+    const times = what === this.again.what ? this.again.times + 1 : 1;
+    this.again = { what, times, most: Math.max(this.again.most, times) };
+    if (this.again.times > AGAIN) throw new Error(`${AGAIN} times in the bag for the same thing, and nothing comes of it: ${what}`);
     await this.tap('[data-b="bag"]');
     // Not while an outline has only just gone. Then the player tries again, and so does the bot.
     if ((await this.opens()).page !== 'bag') {
@@ -411,7 +421,7 @@ export class Hands {
   /** What was done, for the log, and that the page has understood it. */
   async report(): Promise<void> {
     const { wrong, all, such } = await this.page.evaluate(() => window.__agent.heard);
-    console.log(`${this.info.title}: ${all} ticks, ${this.count.stick} times the stick, ${this.count.buttons} the large button, ${this.count.taps} taps, ${wrong} ticks in which the game did not get what the thumbs did. Pages: ${this.opened.join(', ')}`);
+    console.log(`${this.info.title}: ${all} ticks, ${this.count.stick} times the stick, ${this.count.buttons} the large button, ${this.count.taps} taps, at most ${this.again.most} times in a row the same thing in the bag, ${wrong} ticks in which the game did not get what the thumbs did. Pages: ${this.opened.join(', ')}`);
     if (wrong) console.log(such.join('\n'));
     expect(wrong / Math.max(1, all), 'part of the ticks in which the game did not get what the thumbs did').toBeLessThan(0.02);
   }
