@@ -54,17 +54,17 @@ describe('whoever comes after a death gets back what it takes to go on', () => {
   const has = (sim: Sim, ...items: ItemId[]) => items.every((id) => sim.state.player.pack.some((o) => o.item === id));
 
   it.each([
-    ['the bag on the island', 'island', 'tidewell', ['machete', 'lantern']],
-    ['the bag in a cave that has been opened', 'rootcellar', 'rootcellar', ['machete', 'steelPick']],
-    ['the bag behind the spores, without the mask', 'choir', 'sump', ['filterMask', 'modulator']],
-  ] as const)('%s', (_, area, upTo, items) => {
+    ['the bag on the island', 'island', 'tidewell', ['machete', 'lantern'], 0.25],
+    ['the bag in a cave that has been opened', 'rootcellar', 'rootcellar', ['machete', 'steelPick'], 0.25],
+    ['the bag behind the spores, without the mask', 'choir', 'sump', ['filterMask', 'modulator'], 2],
+  ] as const)('%s', (_, area, upTo, items, days) => {
     const sim = found(5, upTo as CaveId);
     const bot = new Bot({ seed: 5, end: 'transmit' });
     const site = SITES[1]!;
     put(sim, area, area === 'island' ? { x: site.x + 0.5, y: site.y + 0.5 } : getArea(area).spawn);
     mourned(sim, bot);
     onlyThis(bot, 'inherit');
-    expect(until(sim, bot, 4, () => has(sim, ...items)), bot.doing.why).toBe(true);
+    expect(until(sim, bot, days, () => has(sim, ...items)), bot.doing.why).toBe(true);
   });
 
   it('what lies in a box at home, which is a ruin by then', () => {
@@ -73,11 +73,10 @@ describe('whoever comes after a death gets back what it takes to go on', () => {
     store(sim, SITES[2]!);
     // It was its own home, so it has seen the box.
     for (let i = 0; i < 30; i++) sim.step(bot.think(sim));
-    expect(sim.state.player.pack.some((o) => o.item === 'steelPick')).toBe(false);
+    expect(has(sim, 'filterMask')).toBe(false);
     mourned(sim, bot);
-    onlyThis(bot, 'inherit');
-    // It is enough to have looked into it: from there it takes what it needs when it needs it.
-    expect(until(sim, bot, 4, () => bot.mind.owns('filterMask')), bot.doing.why).toBe(true);
+    onlyThis(bot, 'inherit', 'choir');
+    expect(until(sim, bot, 1, () => has(sim, 'filterMask')), bot.doing.why).toBe(true);
   });
 
   it('does not go for it in the evening, or hurt, and not at all once the story has ended', () => {
@@ -106,6 +105,14 @@ describe('what the bot knows', () => {
     const p = s.player;
     const hidden = (o: { area: string; x: number; y: number }) => o.area !== p.area || !visible(sim, o.x, o.y);
     for (const list of [s.drops, s.packs]) for (const o of list) if (hidden(o)) o.x += 1.5;
+    // Good things all around that it would go for, each behind something or outside of the picture.
+    for (let k = 0; k < 24; k++) {
+      const [d, way] = [4 + (k % 4) * 3, (k * Math.PI) / 12];
+      const at = { area: p.area, x: Math.floor(p.x + d * Math.cos(way)) + 0.5, y: Math.floor(p.y + d * Math.sin(way)) + 0.5 };
+      if (!hidden(at)) continue;
+      s.drops.push({ ...at, id: s.nextId + 100 + k, item: (['bandage', 'wood', 'ration', 'stone', 'herbs'] as const)[k % 5]!, n: 1, delay: 0 });
+      s.packs.push({ ...at, id: s.nextId + 200 + k, pack: [{ item: 'machete', n: 1 }], weapon: null, quick: null });
+    }
     // What lies in the caves and has not been laid out yet lies there now, in the wrong one.
     if (!s.caves.sump) {
       s.caves.sump = { rooms: 0, laid: ['filterMask', 'modulator'] };
@@ -220,4 +227,22 @@ it('puts its fire a little farther off where an old camp leaves no room, and doe
   expect(Math.hypot(at.x - FIELD.x, at.y - FIELD.y)).toBeGreaterThan(2);
   // None at all: before, it was back 30 s later, from wherever it was.
   expect(step(9)).toEqual({ act: null, later: null });
+});
+
+it('feeds a fire that stands on the far side of the camp, and does not turn round between that and its bed', () => {
+  const sim = bare(newGame({ seed: 1, area: 'test' }));
+  const bot = new Bot({ seed: 1 });
+  plant(sim, 'shelter', FIELD.x, FIELD.y);
+  const fire = plant(sim, 'campfire', FIELD.x + 6, FIELD.y, { burns: 0 });
+  Object.assign(sim.state, { kept: [], animals: [] });
+  sim.base.refresh();
+  standAt(sim, FIELD.x + 1, FIELD.y + 3);
+  sim.state.player.pack = [{ item: 'wood', n: 10 }];
+  // By day it sees where the fire is.
+  bot.think(sim);
+  sim.state.tick = (TIME.duskStarts + 5) * TICK_RATE;
+  const alone = bot.layers.find((l) => l.name === 'sleep')!;
+  (bot.layers as Layer[]).splice(0, Infinity, alone);
+  for (let i = 0; i < 20 * TICK_RATE && !fire.burns; i++) sim.step(bot.think(sim));
+  expect(fire.burns, bot.doing.why).toBeGreaterThan(0);
 });
