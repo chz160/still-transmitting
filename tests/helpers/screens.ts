@@ -641,6 +641,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
       root(fits) {
         const { state } = g.sim;
         s.cave(undefined, 'choir');
+        // Which end is on the left goes by the number of the game, and every line has a new one. With the same for all, the two lines about the second page show one on either side.
+        state.seed = 1;
         Object.assign(state.finale, { stage: 4, met: ['vale', 'warden'] });
         state.kept = [];
         state.caves.choir!.rooms = 1023;
