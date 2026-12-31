@@ -28,7 +28,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   The first radio was heard in a playtest and taken for a siren, so it is rarer now, is made of static, and says once in a game what it is (#125). **Nobody has listened to the new one.** All of it was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
   Under the ground there is only the rock, with drops, an echo and music of its own.
 - Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, by day too since #181 so much that it weakens whoever stays out in it without a coat, which is seen on them: wet, and shivering. It puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
-  Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
+  Fog hides everybody beyond 11 m from each other, and also where a noise comes from out there: it is dull, from no side and without a mark (#180). Whoever comes out of it is marked at once. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - The first steps and the cards (#36). A new game asks with short prompts for six things, from walking to a fire, and one tap on the cross ends that. Five cards stop the game once each and say what the radio, a probe, a raid, a survey flag or a low need is and what to do. They never come in a fight, in a cave or two in a row, and
@@ -171,6 +171,12 @@ In the games before #25 those that were taken got out of the cave again and live
 Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
 
+**Fog without marks (#180) changed little for the bot.** It is not told of what it could not place, so it knows as little as somebody without sound. The careful one over ten days on seeds 1 to 20, before and after: all 20 lived and had all key gear both times. Health lost to blows 133 and 152 on
+average, all but 14 and 28 of the 20 games together in caves, where there is no fog. The games go another way as soon as one animal looks up later, and the caves with them. In fog itself, 100 minutes before and 109 after, it took no blow before or after, and killed 6 animals each time.
+The bot sleeps through the nights and avoids what it sees, so this says that fog is not unfair to a careful player, and not whether it is tense.
+**The walk through the Fen to the Sump**, 17 s from its edge to the mouth, was made 80 times by a script that holds the stick and minds nothing: ten seeds, by day and at night, with nobody and with two Watchers beside the way, in clear air and in fog. It arrived each time, and boars, the only ones that hit it,
+hit it as often in fog as in clear air (16 times in 40 walks). With the Watchers there 93 noises came out of the fog in 20 walks.
+
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
 On the test map, where the Kept come by day as well, all 20 careful bots lived and 19 did everything: one did not get to sleep.
@@ -268,7 +274,8 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
 - Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Was half a minute of warning enough? Did you know why your torch went out?
 - Rain by day (#181): it now makes you slow after three quarters of a minute without a coat. Did you change your plans for it: go to the fire, find a roof, or sew the coat? And what told you first that you were getting cold?
-- Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Did the fog feel dangerous, or only grey? Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
+- Fog (#180): when something was treading or calling out there and no mark said where, what did you do: go on, go home, stand still, or go hunting? Did you ever feel hit out of nowhere?
+- Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
 - The cell: did you see how loud you were, and did you get out?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?

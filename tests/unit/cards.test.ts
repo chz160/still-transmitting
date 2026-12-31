@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
-import { CARD_IDS, CARD_RULE, CARDS, LINES, NEED_CARDS, PROMPTS, RAIN_CARD, TAKE_DOWN, type CardId } from '../../src/data/teaching.ts';
+import { CARD_IDS, CARD_RULE, CARDS, IN_FOG, LINES, NEED_CARDS, PROMPTS, RAIN_CARD, TAKE_DOWN, type CardId } from '../../src/data/teaching.ts';
 import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { keepTold, readTold } from '../../src/platform/told.ts';
@@ -9,6 +9,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
+import { setWeather } from '../../src/sim/systems/weather.ts';
 import { leaveTrace } from '../../src/sim/systems/traces.ts';
 import type { Need } from '../../src/data/needs.ts';
 import { NEED_IDS } from '../../src/sim/systems/needs.ts';
@@ -448,6 +449,44 @@ describe('a need that gets low', () => {
     expect(words(told(cards, sim, 5))).toEqual(['thirst 1']);
     cards.off = false;
     expect(told(cards, sim, 90)).toEqual([]);
+  });
+});
+
+describe('what fog does', () => {
+  const foggy = (change: (s: Sim) => void = () => {}) => calm((s) => { s.state.structures = []; setWeather(s, 'fog'); change(s); });
+
+  it('is said once in a game, also after the tab was closed, and in another game again', () => {
+    const cards = made();
+    const sim = foggy();
+    waits(cards, sim, LINES.apart + 1);
+    expect(cards.line(sim, false, 'missed')).toBe(IN_FOG);
+    expect(cards.line(sim, false, 'missed')).toBeNull();
+    const later = made();
+    waits(later, sim, LINES.apart + 1);
+    expect(later.line(sim, false, 'missed')).toBeNull();
+    const other = foggy((s) => void (s.state.seed += 1));
+    waits(later, other, LINES.apart + 1);
+    expect(later.line(other, false, 'missed')).toBe(IN_FOG);
+  });
+
+  it('waits until the fog is all there and nobody is near, and is not said in rain or with the tips turned off', () => {
+    const cards = made();
+    const thin = foggy((s) => (s.state.weather.since = s.state.tick));
+    waits(cards, thin, LINES.apart + 1);
+    expect(cards.line(thin, false, 'missed')).toBeNull();
+    const rain = calm((s) => { s.state.structures = []; setWeather(s, 'rain'); });
+    expect(cards.line(rain, false, 'missed')).toBeNull();
+    const chased = foggy((s) => { const p = s.state.player; Object.assign(spawnKept(s, 'watcher', p.x + 3, p.y), { mode: 'charge' }); });
+    expect(cards.line(chased, false, 'missed')).toBeNull();
+    expect(cards.line(foggy(), true, 'missed')).toBeNull();
+    cards.off = true;
+    expect(cards.line(foggy(), false, 'missed')).toBeNull();
+    cards.off = false;
+    expect(cards.line(foggy(), false, 'missed')).toBe(IN_FOG);
+  });
+
+  it('is short and plain', () => {
+    expect(wordsIn(IN_FOG)).toBeLessThan(12);
   });
 });
 

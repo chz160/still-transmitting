@@ -100,6 +100,8 @@ export const CARD_RULE = {
 
 /** What is said once in passing, and never within so many seconds of one another or of a card. That about pieces has nothing to do with what a card is about, so it keeps as far from one as another card (`CARD_RULE.apart`). */
 export const LINES = { apart: 12, stays: 5000 } as const;
+/** Said when somebody stands in fog for the first time: what it takes and what it gives. */
+export const IN_FOG = 'Fog hides where sounds come from. It hides you too';
 /** Said to whoever has built this many pieces and never taken one down or moved one. */
 export const TAKE_DOWN = { pieces: 3, text: 'Pieces can come down again: bag, Build' };
 /** After the scene before the first raid, which shows what is coming and not what to do. */

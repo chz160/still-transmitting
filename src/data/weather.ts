@@ -27,5 +27,9 @@ export const RAIN = {
   hides: 0.4,
 };
 
-/** How far anybody sees in it, on either side. */
-export const FOG = { sight: 11 };
+export const FOG = {
+  /** How far anybody sees in it, on either side. Whatever is farther off has no mark, and the player hears only that something is out there (`lostInFog`). */
+  sight: 11,
+  /** The part by which it dulls the steps of the player for animals that only run from them. A boar hears them as ever, because its grunt is a warning. */
+  dulls: 0.4,
+};

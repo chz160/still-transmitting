@@ -892,6 +892,19 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 
 **The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.
 
+## Fog that hides something (#180)
+
+- **In fog the marks go and the sounds stay.** This is the one exception to the rule that everything heard is also shown, which `PROMPT.md` and `CLAUDE.md` state and which holds everywhere else. chz160 asked for it in the playtest (#47) and decided on 31 December that somebody who plays without sound may know less there:
+  "If someone is playing without sound they're nerfing themselves." Taking the sounds away as well would have kept the rule, but then nobody would know that there is something to be afraid of.
+- **What is heard says nothing of where:** no side, the same loudness from 11 to 24 m, and dull. With a loudness that falls with the distance one could walk to and fro and find out.
+- **It does not say what it is either.** A deer at its food and one of the Kept are treated alike, and music steps back for both. Whoever knows the sounds can still tell some of them apart.
+- **Kept hidden by fog are heard to tread up to 17 m away,** also by day. In clear air they are heard only up to 14 m and only while something hides them. Without this one would hardly ever have heard anybody: by day the Kept that stand and watch make no other noise. 17 m is also where birds and animals fall silent for them.
+- **Fairness stands above the wish.** Whoever comes out of the fog is announced with a mark, although in clear air one that is in plain view would not be. From there they need more than two seconds, and whoever runs into them has more than one. The table is in `GAME_DESIGN.md`, section 10.
+- **No birds in fog.** They fly up on the side of the one that comes near, and that would point at it. That they are gone is also part of what makes the fog noticed.
+- **The base is not hidden.** Every blow on a wall, a theft and a trap have their marks through any fog, because losing a base without knowing is no fear but bad luck. So have the raid and the beacon.
+- **The gain is hunting.** The Kept already saw no farther than the player. Fog now also dulls steps for deer and hares, by as much as rain hides noise. Not for boars, whose grunt is the warning, nor for the ears of the Kept: they are to be no better off than before, and with the player's own steps dulled nobody would mind how they walk.
+- **The bot is not told of what it cannot place.** It would need another mind for "somewhere out there".
+
 ## Tests on a busy machine (#142)
 
 - **A test of the simulation may work for 120 seconds of processor time** (`tests/helpers/limit.ts`), not 120 seconds on the clock. Vitest's own limit cannot end a test that is at work, only call it too slow afterwards, so on a busy machine it failed tests that were fine.

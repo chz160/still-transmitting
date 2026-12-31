@@ -3,7 +3,7 @@ import type { Stage } from '../data/attention.ts';
 import type { RadioWord } from '../data/music.ts';
 import { TIME } from '../data/light.ts';
 import { LASTS, NEEDS, WARMTH, type Need } from '../data/needs.ts';
-import { CARD_IDS, CARD_RULE as RULE, CARDS, LINES, NEED_CARDS, RAIN_CARD, TAKE_DOWN, type CardId } from '../data/teaching.ts';
+import { CARD_IDS, CARD_RULE as RULE, CARDS, IN_FOG, LINES, NEED_CARDS, RAIN_CARD, TAKE_DOWN, type CardId } from '../data/teaching.ts';
 import { DT } from '../data/tuning.ts';
 import { keepTold, readTold } from '../platform/told.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -13,12 +13,14 @@ import { sees } from '../sim/systems/light.ts';
 import { chilled, NEED_IDS, needLevel } from '../sim/systems/needs.ts';
 import { isRuin } from '../sim/systems/structures.ts';
 import { dayTime } from '../sim/systems/time.ts';
+import { skyOver, strength } from '../sim/systems/weather.ts';
 import type { Input, SimEvent } from '../sim/types.ts';
 import type { RadioWords } from './radio.ts';
 
 /** What `platform/told.ts` keeps of it. */
 const kept = (c: CardId) => `card ${c}`;
 const TAKEN_DOWN = 'take down';
+const FOG = 'fog';
 /** That this need has been told once, by a card or by a message. */
 const toldOf = (n: Need) => `need ${n}`;
 
@@ -157,10 +159,16 @@ export class Cards {
     if (events.some((e) => e.type === 'relocated' || (e.type === 'pieceGone' && !e.broken))) this.keep(sim, TAKEN_DOWN);
   }
 
-  /** That pieces can come down again, at a quiet moment after the first few. */
+  /** What is said once in passing, at a quiet moment: what fog does, and that pieces can come down again after the first few. */
   line(sim: Sim, speaks: boolean, scene: Waits): string | null {
     this.open(sim);
-    if (this.off || this.told.has(TAKEN_DOWN) || speaks || this.free < RULE.hands) return null;
+    if (this.off || speaks || this.free < RULE.hands) return null;
+    // Only when it is all there, because it can still be seen to come in before.
+    if (!this.told.has(FOG) && skyOver(sim) === 'fog' && strength(sim) === 1 && this.mayTalk(sim, scene) && safe(sim)) {
+      this.keep(sim, FOG);
+      return IN_FOG;
+    }
+    if (this.told.has(TAKEN_DOWN)) return null;
     if (this.stopped < RULE.apart || sim.state.structures.filter((s) => s.done && !isRuin(s)).length < TAKE_DOWN.pieces || !this.mayTalk(sim, scene) || !safe(sim)) return null;
     // At dusk a raid may be decided on, and its card must not have to wait for this.
     const dusk = TIME.duskStarts - dayTime(sim);
