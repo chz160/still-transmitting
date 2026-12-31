@@ -444,7 +444,7 @@ test.describe('the title is there before the game', () => {
 const PROGRAM = 50;
 const MODEL_TIME = 20;
 /** What one frame may take for them: until play is possible, and after that behind a page. The limit is looked at between two, so one more fits in. */
-const AT_FIRST = 80 + PROGRAM;
+const AT_FIRST = 50 + PROGRAM;
 const LATER = 6 + MODEL_TIME;
 
 /** Opens a page in which each program and each model takes a set time to make, so that how much is done in a frame does not depend on the machine. */
@@ -678,9 +678,9 @@ for (const map of ['island', 'test'] as const) {
     test('neither before the game has its frames, nor the programs, nor the models, whoever asks for them', async ({ page }) => {
       await openSlowly(page);
       const [pieces, end] = await page.evaluate(() => [window.__pieces, window.__at] as const);
-      expect([...new Set(pieces.map((p) => p.name))]).toEqual(['engine', 'programs', 'map', 'game', 'models']);
+      expect([...new Set(pieces.map((p) => p.name))]).toEqual(['renderer', 'body', 'engine', 'programs', 'map', 'ground', 'animals', 'sounds', 'world', 'game', 'models']);
       // This clock does not know how long the map takes. The unit tests have more about its parts.
-      expect(pieces.filter((p) => p.name === 'map').length).toBeGreaterThan(map === 'island' ? 4 : 0);
+      expect(pieces.filter((p) => p.name === 'map').length).toBeGreaterThan(map === 'island' ? 12 : 0);
       expect(pieces.filter((p) => !p.painted), 'pieces that begin before the answer to a tap is on the screen').toEqual([]);
       expect(most(pieces.map((p, i) => (pieces[i + 1]?.at ?? end) - p.at))).toBeLessThanOrEqual(AT_FIRST);
       const first = await spread(page);

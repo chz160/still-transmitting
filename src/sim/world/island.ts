@@ -27,22 +27,23 @@ export function buildIsland(): Area {
 /** The same with a halt after each part that takes long, for whoever has something else to do in between. */
 export function* islandInSteps(): Generator<void, Area> {
   const a = createArea('island', N, N);
-  const letter = letters(a);
+  const letter = yield* letters(a);
   yield;
-  const h = heights(letter);
+  const h = yield* heights(letter);
   yield;
   const water = pour(h, letter);
   yield;
   const trail = cutTrails(h, raiseSites(h, letter, water));
   yield;
-  settle(a, h, letter, water, trail);
+  yield* settle(a, h, letter, water, trail);
   raisePlaces(a);
   shutMouths(a);
   a.landings = Object.values(LANDINGS).map(({ x, y }) => ({ region: regionAt(a, x, y), x: x + 0.5, y: y + 0.5 }));
   a.doors = [...a.places.flatMap((p) => p.mouth ?? []), ...a.landings.map(({ x, y }) => ({ x, y }))];
   a.spawn = { x: LANDINGS.coast.x + 0.5, y: LANDINGS.coast.y + 0.5 };
   yield;
-  plant(a, letter, trail);
+  yield* plant(a, letter, trail);
+  yield;
   shutCracks(a);
   return a;
 }
@@ -52,11 +53,15 @@ const WIDE = DRAWING.length + 8;
 const GRID = Array.from({ length: WIDE * WIDE }, (_, i) => (DRAWING[Math.floor(i / WIDE) - 4]?.[(i % WIDE) - 4] ?? ' ').trim());
 const drawn = (cx: number, cy: number) => GRID[(cy + 4) * WIDE + cx + 4] ?? '';
 
+/** So many rows are made in one go where every tile takes long. */
+const ROWS = Math.ceil(N / 3);
+
 /** Which letter of the drawing each tile belongs to, with the edges roughened. Sea is an empty string. Also fills in `region`, out to sea too. */
-function letters(a: Area): string[] {
+function* letters(a: Area): Generator<void, string[]> {
   const at = drawn;
   const out = new Array<string>(N * N);
   for (let y = 0; y < N; y++) {
+    if (y && y % ROWS === 0) yield;
     for (let x = 0; x < N; x++) {
       // How much of the surroundings is land. A coast drawn in squares comes out round.
       const fx = (x + 0.5) / CELL - 0.5;
@@ -141,7 +146,7 @@ function distances(is: (i: number) => boolean): Float32Array {
 }
 
 /** The lie of the land before anybody walked on it, in steps, not yet rounded. */
-function heights(letter: string[]): Float32Array {
+function* heights(letter: string[]): Generator<void, Float32Array> {
   const h = new Float32Array(N * N);
   const inland = distances((i) => !letter[i]);
   const out = distances((i) => !!letter[i]);
@@ -172,6 +177,7 @@ function heights(letter: string[]): Float32Array {
   };
   const widest = Math.max(...Object.values(SHORE).map((s) => s.wade));
   for (let y = 0; y < N; y++) {
+    if (y % ROWS === 0) yield;
     for (let x = 0; x < N; x++) {
       const i = y * N + x;
       const l = letter[i]!;
@@ -341,8 +347,9 @@ function raiseSites(h: Float32Array, letter: string[], water: Uint8Array): Uint8
 }
 
 /** Rounds the heights and decides what each tile is made of. */
-function settle(a: Area, h: Float32Array, letter: string[], water: Uint8Array, trail: Uint8Array): void {
+function* settle(a: Area, h: Float32Array, letter: string[], water: Uint8Array, trail: Uint8Array): Generator<void, void> {
   for (let i = 0; i < N * N; i++) {
+    if (i === (N * N) >> 1) yield;
     const v = (a.height[i] = Math.round(h[i]!));
     const l = letter[i]!;
     const [x, y] = [i % N, Math.floor(i / N)];
@@ -359,6 +366,7 @@ function settle(a: Area, h: Float32Array, letter: string[], water: Uint8Array, t
     const n = fbm(x * 0.14, y * 0.14, SEED + 6);
     a.ground[i] = !l ? G.rock : groundOf(l, LETTERS[l]!, v, n);
   }
+  yield;
   // Mud where the land meets fresh water, but not under planks.
   const wet = distances((i) => a.fresh[i] === 1);
   for (let i = 0; i < N * N; i++) if (wet[i]! > 0 && wet[i]! < 1.5 && a.height[i] === SEA && !trail[i]) a.ground[i] = G.mud;
@@ -430,10 +438,11 @@ export function toPlace(p: { x: number; y: number; half: { x: number; y: number 
   return len(Math.max(0, Math.abs(x - p.x) - p.half.x), Math.max(0, Math.abs(y - p.y) - p.half.y));
 }
 
-function plant(a: Area, letter: string[], trail: Uint8Array): void {
+function* plant(a: Area, letter: string[], trail: Uint8Array): Generator<void, void> {
   const roll = (i: number, k: number) => hash2(i % N, Math.floor(i / N), SEED + k);
   const onTrail = distances((i) => trail[i]! > 0);
   const nearWater = distances((i) => a.fresh[i] === 1);
+  yield;
   const walkable = reach(a);
   /** Tiles where nothing may stand, and those where nothing may that hides others (1) or that is in the way at all (2). */
   const free = new Uint8Array(N * N);
@@ -470,6 +479,7 @@ function plant(a: Area, letter: string[], trail: Uint8Array): void {
   };
   const put = (i: number, kind: NodeKind) => fits(i, kind) && addNode(a, kind, i % N, Math.floor(i / N), roll(i, 11), roll(i, 12), roll(i, 13));
 
+  yield;
   // By hand first, then what grows by itself around it.
   GROUPS.forEach((g, id) => {
     const spots: number[] = [];
@@ -486,7 +496,9 @@ function plant(a: Area, letter: string[], trail: Uint8Array): void {
       next = 0;
     }
   });
+  yield;
   for (let i = 0; i < N * N; i++) {
+    if (i === (N * N) >> 1) yield;
     const l = letter[i]!;
     if (!l) continue;
     const [x, y] = [i % N, Math.floor(i / N)];

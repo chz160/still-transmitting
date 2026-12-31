@@ -1,4 +1,5 @@
 import type { AreaId } from '../sim/types.ts';
+import { TRIAL } from './apart.ts';
 
 // Known before the game is there (`src/start.ts`), so import nothing here that is large.
 
@@ -18,6 +19,8 @@ function startMap(): AreaId {
 }
 
 export const startPlace = (): { map: AreaId; name: string } => {
+  // Such a page has a storage of its own already. It still hears what others write into the real one, and must not take that for its own game.
+  if (__PREVIEW__ && TRIAL) return { map: 'island', name: `${NAME}/scene` };
   const map = startMap();
   // Games on the small map are kept apart, or a look at it would put an end to the one on the island.
   return { map, name: map === 'island' ? NAME : `${NAME}/${map}` };

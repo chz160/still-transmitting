@@ -14,6 +14,9 @@
 | Save size | 400 KB JSON | `tests/sim/budget.test.ts` on both maps, everything changed, seen and found |
 | Time that a save takes out of a frame | 5 ms median on CI | `tests/sim/budget.test.ts`, a base of 60 and a raid of 7, on both maps |
 | Making the island's map | 800 ms on CI, once at the start | `tests/unit/island.test.ts` |
+| The three worst scenes in play | the same limits, every picture of the minute | `tests/e2e/trial.spec.ts`; `tests/sim/trial.test.ts` for the sim time |
+| How often a pixel is worked out in them | 1.45, 1.5 and 1.45 times | `tests/e2e/trial.spec.ts` |
+| What a round of play leaves behind | nothing | `tests/e2e/growth.spec.ts`, see "No growth" |
 | Memory for sounds | 16 MB, now 13.3 | `tests/e2e/listen.spec.ts`, all sounds and surroundings at once |
 | Sounds at once | 14 effects, 12 notes, 3 or 4 nodes each | `tests/unit/sound.test.ts`, a minute with three sounds a frame, after which no node may be left |
 | Building one piece of ground | 16 ms on CI | `tests/unit/island.test.ts`, slowest of all pieces; `tests/e2e/island.spec.ts` allows twice that for the whole frame |
@@ -38,6 +41,17 @@ That scene has the survivor who costs the most with all gear on, five decoys tha
 had already (`StructuresView.worn`): one draw call and one shadow, however many ruins are in the picture. It is only made anew when one of them changes: 3 ms for 25 pieces and 12 ms for 125 on the test machine, busy with other work.
 Ruined pieces and what lies among them are in the queue of models like everything else (`models/queue.ts`).
 Crabs and hares cast no shadow, because each shadow is one more draw call.
+
+**The three worst scenes in play** (#41), as `?scene=…` opens them on a phone (`docs/ARCHITECTURE.md`, "Measuring on a phone"). The most of any picture in the whole minute, at the highest quality, at the size of a Pixel 9 Pro, beside what the limits are:
+
+| Scene | Draw calls | Triangles | Textures | Sim tick, mean | Slowest 1% | A pixel is worked out |
+|---|---:|---:|---:|---:|---:|---|
+| Raid at night in heavy rain, seven Kept, base of 65 pieces | 113 | 123,000 | 69.9 MB | 0.30 ms | 0.58 ms | 1.19 to 1.28 times |
+| Densest part of the Pinewood, by day | 72 | 135,000 | 69.9 MB | 0.15 ms | 0.37 ms | 1.28 to 1.36 times |
+| Final fight, all three stages, all marks | 62 | 86,000 | 69.9 MB | 0.02 ms | 0.06 ms | 1.08 to 1.31 times |
+| Limit | 180 | 350,000 | 72 MB | 4 ms | 12 ms | |
+
+The first four and the last are counts, and true for any phone of that size. The times are from the test machine and say nothing about a phone. **There is no frame rate here until the phone has sent it.** The heaviest scene above, which no player will see in one picture, is still the one with 177 calls.
 
 **The scenes** (#134) have stages of their own, and nothing of the island is drawn with them. The most that any moment of the opening takes is 105 draw calls and 119,000 triangles, shadows included, and 8.1 MB of textures at the lowest pixel density (`tests/e2e/scenes.spec.ts`).
 Waking up is the game's own picture at the landing with a dozen draw calls more, on an empty beach.
@@ -117,25 +131,72 @@ Real frame rates come from the playtest phone with the on-screen readout in prev
 
 ## Start
 
-Measured for #87 on 29 December, with the four caves in both versions, in Chromium on the test machine. **All of this is emulated**: processor slowed down four times, nothing really drawn, a new player on the island, 12 runs of each kind, the two
-versions in turns. Browser tests and builds of other work ran on the same four cores the whole time (load 17 to 31), so the times are long. They compare two versions and say nothing about a phone.
-They were taken at commit e8c0a69 of the caves and the state of #87 on top of that, and not again after the last joins with the caves, the gear (#28), the new survivors (#29) and `main`, nor after the cure for scripts of others in the page.
+Measured for #41 on 31 December, in Chromium on the test machine. **All of this is emulated**: processor slowed down four times, nothing really drawn, a new player on the island, scenes and tips off, 6 runs of each kind, the two
+versions in turns. Browser tests and builds of other work ran on the same four cores the whole time (load 12 to 20), so the times are long. They compare two versions and say nothing about a phone.
 
 | From opening the page, shortest / middle / longest | Before | After |
 |---|---|---|
-| Title on the screen | 7.0 / 9.6 / 11.3 s | 0.7 / 1.1 / 1.9 s |
-| First picture of the world, nobody taps | 5.9 / 8.9 / 10.5 s | 6.2 / 8.5 / 13.1 s |
-| First picture, for a tap on Play as soon as it is there | 5.4 / 7.5 / 11.9 s | **7.5 / 10.3 / 14.8 s** |
-| World moves, for that same tap | 7.8 / 11.0 / 15.3 s | 7.8 / 10.6 / 15.2 s |
-| From a tap on Play, as soon as it is there, to its answer on the screen | 0.7 / 1.5 / 2.3 s | 0.1 / 0.2 / 0.5 s |
-| Longest piece of work, nobody taps | 3.0 / 4.6 / 5.3 s | 0.5 / 0.8 / 1.4 s |
+| Title on the screen | 0.4 / 0.5 / 0.7 s | 0.5 / 0.5 / 0.9 s |
+| First picture of the world, nobody taps | 5.0 / 5.9 / 6.3 s | 5.3 / 6.1 / 7.3 s |
+| First picture, for a tap on Play as soon as it is there | 7.7 / 8.8 / 10.8 s | 8.1 / 9.0 / 10.1 s |
+| World moves, for that same tap | 8.0 / 9.7 / 11.8 s | 8.5 / 9.3 / 10.6 s |
+| From that tap to its answer on the screen | 0.08 / 0.15 / 1.06 s | 0.13 / 0.27 / 0.28 s |
+| Longest piece of work, nobody taps | 0.39 / 0.61 / 0.64 s | 0.34 / 0.45 / 0.54 s |
+| Pieces of more than 100 ms | 25 / 29 / 31 | 15 / 22 / 30 |
 
-- **If nobody taps, the first picture comes at about the same time.** It takes a little more work: 0.40 / 0.45 s of processor time instead of 0.38 / 0.42 s (shortest / middle of 10 runs, not slowed down).
-- **For whoever taps Play at once the first picture comes later than before**, by more than two seconds in these runs. All programs are built first, behind "Starting…", and before they came in the middle of play. The world begins to move no later,
-  because it used to stand still after the tap while the picture was drawn for the first time.
+- **The work is the same, in smaller pieces.** Nothing comes sooner, and nothing is left out. Where the numbers of the two versions lie this close together, the machine makes more of a difference than the game.
+- **What takes longer than 50 ms**, from opening the page to the first step, in the same kind of run (3 runs, processor slowed down four times, the shortest of them, because that is the least disturbed):
+
+| Piece | Before | After | |
+|---|---:|---:|---|
+| Engine | 467 ms | 197 ms | The renderer (91 ms) and the player's body (75 ms) are pieces of their own now. What is left is mostly the browser, which makes the canvas anew at its size, and the flames, tins and rings that are always there. |
+| Script of the game | 215 ms in the middle | 163 ms | The browser reads and starts 1.3 MB. Not changed: the difference is chance. |
+| Game | 271 ms | 123 ms | What every game asks about the map (106 ms for the animals, 73 for the ground) and the new game itself (69 ms) are made before it. |
+| Map of the island | 6 pieces, up to 797 ms | 13 pieces, up to 404 ms | 238 and 94 ms in the middle. It comes out the same to the last byte. |
+| After the tap | 444 ms at most | 249 ms at most | The noise that all sounds are made of is worked out before, and the first sounds after the tap has been answered. |
+| Models and pieces of ground | 82 ms and more | 50 ms and more | One takes 20 to 110 ms. A frame has 50 ms for them now and not 80, so there is seldom a second one in it. |
+| A program that the browser has yet to finish | up to 410 ms | up to 604 ms | Here the processor does what is the work of the graphics chip on a phone. |
+
+- Left as they are, because nothing moves then: the heart of the root for its scene (177 ms), the damaged and overgrown pieces (100 ms), and the maps of the four caves (up to 135 ms), all made behind the title or a page, one in a frame.
+- At six times instead of four (2 runs) the order is much the same. Longest piece before the tap: 418 and 844 ms before, 372 and 411 ms after. Pieces over 100 ms: 18 and 34 before, 14 and 23 after. Longest after the tap: 325 and 532 ms before, 211 and 362 ms after.
 - What does not depend on the machine: there are 39 programs (37 before the decoys), 18 for each setting of shadows and 3 for the shadow map. The first picture waits for 9 of them.
 - The first picture of the island needs 54 models and pieces of ground, and none of them is made in the middle of it. The 255 models of `ModelQueue` take 6.1 MB, those of the Kept 0.5 MB of it. Before, those of the Kept, of damaged pieces,
   of the open gate and of the caves were made when they were first seen.
+
+## No growth
+
+`tests/e2e/growth.spec.ts` plays rounds and counts after each one, once everything is as it was before it: geometries, textures and programs as three.js counts them; buffers, textures, programs, vertex arrays and the rest at the WebGL calls; DOM nodes, listeners and
+audio nodes that the browser has not let go of; and all memory that is left after garbage collection, without the browser's own notes about code. Three tests:
+
+- **One survivor who lives on in one world.** A raid in the rain that breaks in, falls and runs; a day of fog, a hunt, felled trees; twelve kinds of pieces placed, finished and taken down; all four caves in and out; at three of the qualities.
+- **Every page, scene and message there is** (`tests/helpers/screens.ts`), with deaths, loaded games and caves, drawn as in play. Here nothing is left to chance and nothing at all may be left over.
+- **Leaks put in on purpose**, one of each kind. Each has to be found and named.
+
+CI plays four short rounds, in a job of its own. `ROUNDS=6 MINUTES=5 npx playwright test growth` is the half hour. On 31 December, after the first round and after the sixth:
+
+| | After 5 minutes | After 30 minutes |
+|---|---:|---:|
+| Geometries made in play | 24 | 23 |
+| Textures | 6 | 6 |
+| Programs | 43 | 43 |
+| Buffers / vertex arrays on the chip | 181 / 117 | 176 / 116 |
+| Listeners, while a note was sounding in the first count | 193 | 192 |
+| Audio nodes, the same | 28 | 25 |
+| DOM nodes | 1,501 | 1,524 |
+| Memory | 7.4 MB | 7.6 MB |
+
+- **Two leaks were found and mended.** Each time the scene in which one wakes on the shore was shown, the plate for the water stayed on the chip: one geometry, five buffers. And in preview builds the browser kept a note for every model that was ever made, 1.5 MB in each round through all pages.
+- The models that are made ahead are kept for good on purpose, and go to the chip when they are first seen. They are left out of the count from the start, or each round would show some that no round before had shown. The pages of the bag are kept too once they have been open, so the test opens each of them first.
+- A page keeps what it last showed until it is opened again. That is the difference in the DOM nodes. A note of the music lasts up to 5.5 s, so as long as there are more listeners or audio nodes than before, the test looks again for a while: a sound ends, and what has been left behind does not.
+- Half an hour of game time, played as fast as the machine can. What a browser on a phone does in half an hour of real time, with its own memory, is not known.
+
+**What would help more, and has not been built**, because it goes beyond the three changes that were agreed to (#85, #111 and the cap of 60). Each needs a yes first:
+
+| Proposal | What it is worth | What it costs |
+|---|---|---|
+| Make the map and the models in a worker | Takes 2.5 of the 6.1 s of work off the main thread that come before the game is ready at four times (1.3 s map, 1.2 s models), so taps would be answered sooner all through loading | A second script to load and to keep offline, everything handed over as plain arrays, and a way for browsers that refuse it. A large change, at the very start of the game |
+| Put the map ready made into the build | Saves those 1.3 s at every start | The map in two places that must not drift apart, more to load (not measured), and a step in the build |
+| Draw the shadows of what stands still only when the sun has moved a step | Shadows are 44 of 96 draw calls in the picture that the raid begins with, 28 of 58 in the wood and 28 of 55 in the final fight, in every picture | A second shadow map (up to 18 MB, for which there is no room at the highest quality) and shadows that jump a little: a change to the look |
 
 ## Automatic quality
 
