@@ -6,7 +6,7 @@ import { Hands } from '../helpers/playthrough/hands.ts';
 import { FIXTURES, SEED, type Chapter } from '../helpers/playthrough/record.ts';
 
 /**
- * The third evening of a game, played by touch alone: once behind the walls, and once by somebody who goes out to those who come, is taken, gets out, and dies. Then another survivor finds what is left.
+ * The third evening of a game, played by touch alone: once by somebody who stands by their camp, and once by somebody who goes out to those who come, is taken, gets out, and dies. Then another survivor finds what is left.
  * Both begin with the same save. It was made by `helpers/playthrough/record.ts`, which has played the days before without a browser.
  */
 
@@ -54,6 +54,7 @@ test('capture, the way out, the end, and what the next one finds', async ({ page
   await hands.picture('captured');
   await hands.leave('captured');
   expect(await hands.see(({ sim, has }) => ({ area: sim.area.id, held: sim.state.player.held, bag: sim.state.player.pack.length, fell: has('captured') }))).toEqual({ area: 'tidewell', held: true, bag: 0, fell: true });
+  await hands.frames(60);
   await hands.picture('cell');
 
   // Out by the door, with the bag that lies in the next room.
