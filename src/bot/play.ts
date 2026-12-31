@@ -1,17 +1,22 @@
 import type { EndId } from '../data/after.ts';
+import type { AnimalKind } from '../data/animals.ts';
 import type { StyleId } from '../data/bot.ts';
+import type { KeptType } from '../data/enemies.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { TIME } from '../data/light.ts';
 import type { Need } from '../data/needs.ts';
+import type { CaveId } from '../data/places.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { TICK_RATE } from '../data/tuning.ts';
+import type { Weather } from '../data/weather.ts';
 import { newGame } from '../sim/newGame.ts';
-import { cloneState, openSave, seal } from '../sim/save.ts';
+import { cloneState, hashState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
 import { isFinal } from '../sim/systems/capture.ts';
 import { dayNumber } from '../sim/systems/time.ts';
 import type { AreaId, Cause, GameState, Input } from '../sim/types.ts';
 import { Bot } from './bot.ts';
+import { Diary, type Harm, type Moment } from './diary.ts';
 import { Twin, wrongWith } from './check.ts';
 import { gearWrong } from './keygear.ts';
 import type { Snag } from './legs.ts';
@@ -28,6 +33,11 @@ export interface PlayOptions {
   ears?: readonly Ears[];
   /** What it chooses at the root, if it gets there. */
   end?: EndId;
+  /**
+   * Play the story to its end, and go on for so many days after coming back from it. `days` is then the most that all of it may take, and a game that has not come to the end by then counts as broken.
+   * Everything that was put in is played a second time without the bot, and has to lead to the same end.
+   */
+  after?: number;
   log?: (line: string) => void;
   /** Asked before every tick, for tests that want to look in. */
   each?: (sim: Sim, input: Input) => void;
@@ -46,8 +56,23 @@ export interface Result {
   /** Times that it walked into a cave and out again, what it found to look at, and what is kept in caves and it has now. */
   visits: number;
   clues: number;
-  /** How it brought the story to its end, if it did. */
+  /** How it brought the story to its end, if it did, when that was, and which of the survivors did it. */
   end: EndId | null;
+  finished: (Moment & { nth: number }) | null;
+  /** Minutes that somebody would have had to play for all of this. A night that was slept through takes no time. */
+  played: number;
+  /** Those who died for good, one after the other. */
+  deaths: (Moment & { cause: Cause; cave: CaveId | null })[];
+  /** When somebody first stood in each cave, and when they first had all that is fetched from there. */
+  caves: Partial<Record<CaveId, Moment & { cleared?: Moment }>>;
+  raids: number;
+  /** Who and what was in the picture at some time: the Kept by type, and the Warden once he is up, the animals, and the weather in the open. */
+  met: { kept: KeptType[]; animals: AnimalKind[]; weather: Weather[] };
+  /** Health lost, by what took it. */
+  harm: Partial<Record<Harm, number>>;
+  /** How often it ate or drank each thing, and hit somebody or something alive with each weapon. */
+  ate: Partial<Record<ItemId, number>>;
+  hitWith: Partial<Record<ItemId | 'hands', number>>;
   /** Key gear that it has in the end, with it or in a box. */
   gear: ItemId[];
   /** Days that the first one lived, with a decimal, and what brought them down in the end. */
@@ -129,7 +154,7 @@ class Stood extends Wrong {}
 
 /** Books with nothing in them yet. */
 export const blank = (seed: number, style: StyleId): Result => ({
-  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, end: null, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, end: null, finished: null, played: 0, deaths: [], caves: {}, raids: 0, met: { kept: [], animals: [], weather: [] }, harm: {}, ate: {}, hitWith: {}, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
 
@@ -139,7 +164,19 @@ export const gearOf = ({ player, structures }: GameState): ItemId[] => {
   return ITEM_IDS.filter((id) => ITEMS[id].required && own.has(id));
 };
 
-export function play({ seed, days = 3, area = 'island', style = 'careful', ears = [], end, log, each }: PlayOptions): Result {
+/** Days into the story, and then after its end, at which the bot goes on in a game that was loaded. */
+const LOADS = 2.5;
+/** So many inputs in a row for which no time goes by are no page that is being read any more. */
+const IDLE = 20;
+
+/** The same inputs from the beginning, without the bot and without loading anything in between. Whatever it did to the game by any other way than its inputs is missing from this one. */
+export function replay(seed: number, area: AreaId, inputs: readonly Input[]): Sim {
+  const sim = newGame({ seed, area });
+  for (const input of inputs) sim.step(input);
+  return sim;
+}
+
+export function play({ seed, days = 3, area = 'island', style = 'careful', ears = [], end, after, log, each }: PlayOptions): Result {
   let sim = newGame({ seed, area });
   const bot = new Bot({ seed, style, ears, ...(end && { end }), ...(log && { log }) });
   const out = blank(seed, style);
@@ -147,24 +184,38 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
   let twin: Twin | null = null;
   /** What it takes to finish is looked for as soon as somebody was taken, has died or has come ashore, and now and then in between. */
   let look: 'now' | 'landed' | null = 'now';
-  let loaded = false;
+  /** When it is loaded next, in ticks from the beginning of the first day. */
+  let loads = (after === undefined ? days / 2 : LOADS) * TIME.day * TICK_RATE + (seed % (TIME.day / 4)) * TICK_RATE;
+  const diary = new Diary(out, first, log);
+  const inputs: Input[] = [];
+  let idle = 0;
+  /** The second from which on it has played for long enough. */
+  let enough = Infinity;
   let ended: { days: number; cause: Cause | null } | null = null;
   let war = -Infinity;
   let still = { x: 0, y: 0, since: 0 };
   const rut = new Rut();
   try {
-    while (dayNumber(sim) - first < days) {
+    while (dayNumber(sim) - first < days && sim.seconds < enough) {
       const input = bot.think(sim);
       each?.(sim, input);
       const { layer } = bot.doing;
       out.busy[layer] = (out.busy[layer] ?? 0) + 1 / TICK_RATE;
       const was = { hp: sim.state.player.hp, tick: sim.state.tick, held: sim.state.player.held };
+      if (after !== undefined) inputs.push(input);
       sim.step(input);
       const { player: p, tick } = sim.state;
+      idle = tick > was.tick ? 0 : idle + 1;
+      if (idle > IDLE) throw new Stood(`no time goes by any more ${where(bot, sim)}`);
+      diary.write(sim, was, bot.mind.view);
 
       let blows = 0;
       for (const e of sim.events) {
-        if (e.type === 'playerHurt') {
+        if (e.type === 'returned' && after !== undefined) {
+          enough = sim.seconds + after * TIME.day;
+          still = { x: p.x, y: p.y, since: tick };
+          loads = tick + (after * TIME.day * TICK_RATE) / 2;
+        } else if (e.type === 'playerHurt') {
           blows += e.damage;
           out.hitBy++;
         } else if (e.type === 'crafted') out.made[e.item] = (out.made[e.item] ?? 0) + e.n;
@@ -211,8 +262,8 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         if (says) twin = null;
       } else if (tick % (SAVE_EVERY * TICK_RATE) === 0 && !p.defeated) twin = new Twin(sim, COMPARE * TICK_RATE);
       // Half way through, the bot itself goes on in a game that was loaded. Whoever sleeps skips many ticks at once, so this is the first one after it.
-      if (!loaded && tick >= (days * (TIME.day / 2) + (seed % (TIME.day / 4))) * TICK_RATE && !p.defeated) {
-        loaded = true;
+      if (tick >= loads && !p.defeated) {
+        loads = after !== undefined && enough === Infinity ? tick + LOADS * TIME.day * TICK_RATE : Infinity;
         const opened = openSave(seal(cloneState(sim.state), 1, 'bot', 'bot'), 'bot');
         if (!('state' in opened)) throw new Error(`the save of tick ${tick} is ${opened.problem}`);
         // What has just happened is not saved, but whoever looks in through `each` still has to hear of it.
@@ -241,6 +292,11 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
         ended ??= { days: sim.seconds / TIME.day, cause: p.cause };
         log?.(`${p.name} has died (${p.cause}), number ${p.nth}`);
       }
+    }
+    if (after !== undefined) {
+      const again = replay(seed, area, inputs);
+      if (hashState(again.state) !== hashState(sim.state)) throw new Wrong('the same inputs lead somewhere else without the bot');
+      if (enough === Infinity) throw new Stood(`did not finish the story in ${days} days, ${where(bot, sim)}`);
     }
   } catch (e) {
     out.broken = `${e instanceof Error ? e.message : String(e)} (tick ${sim.state.tick})`;

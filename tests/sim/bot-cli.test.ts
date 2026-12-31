@@ -1,5 +1,9 @@
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import type { Result } from '../../src/bot/play.ts';
 import { WAITS } from '../helpers/busy.ts';
 
 const bot = (...args: string[]) => botWith([], ...args);
@@ -58,12 +62,33 @@ it('tells what one of them does', () => {
   expect(one.out).toMatch(/^day 1 .* goals: /m);
 });
 
+it('fails if a story does not come to its end in time, and writes all of it down', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bot-'));
+  try {
+    const file = join(dir, 'story.json');
+    const { code, out, err } = bot('--story', '--seeds', '2', '--days', '1', '--jobs', '1', '--json', file);
+    expect(code).toBe(1);
+    expect(out).toContain('0 of 2 came to the end');
+    for (const seed of [1, 2]) {
+      expect(out).toMatch(new RegExp(`^\\| +${seed} \\| +NOT FINISHED \\|`, 'm'));
+      expect(err).toMatch(new RegExp(`careful: seed ${seed}: did not finish the story in 1 days`));
+    }
+    // What was seen and done until then is there all the same.
+    const all = JSON.parse(readFileSync(file, 'utf8')) as Result[];
+    expect(all.map((r) => r.seed)).toEqual([1, 2]);
+    for (const r of all) expect(r).toMatchObject({ stood: true, finished: null, deaths: [], caves: {}, met: { weather: expect.arrayContaining(['clear']) as unknown } });
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 it.each([
   [['--style', 'perfect'], 'no style perfect'], [['--map', 'moon'], 'no map moon'], [['--end', 'happily'], 'no end happily'], [['--seeds', 'many'], '--seeds has to be a whole number from 1 on, not many'],
   [['--seed', '-1'], '--seed has to be a whole number from 0 on, not -1'], [['--seed=-1'], '--seed has to be a whole number from 0 on, not -1'], [['--sed', '4'], "'--sed'"],
   [['--need', '-1'], '--need has to be a number from 0 on, not -1'], [['--from', '-3'], '--from has to be a whole number from 0 on, not -3'],
   [['--seed='], '--seed needs a value: a whole number from 0 on'], [['--from', ' ', '--seeds', '1'], '--from needs a value'],
   [['--days', '40000', '--seeds', '1'], '--days has to be a whole number from 1 to 1000, not 40000'], [['--days', '1e300'], 'from 1 to 1000, not 1e300'],
+  [['--story', '--after', 'dusk'], '--after has to be a number from 0 to 1000, not dusk'],
   [['--patience', '3000000', '--seeds', '1'], '--patience has to be a whole number from 1 to 2000000, not 3000000'],
 ])('refuses %j, says why and shows how it is done', (args, says) => {
   const { code, out, err } = bot(...args);

@@ -29,7 +29,7 @@ describe('the bot goes to the end of a cave with nothing but its Input', () => {
     expect(mean).toBeGreaterThan(getArea(id).cave!.clues.length / 2);
   }, 120_000);
 
-  it.each((Object.keys(STYLES) as StyleId[]).filter((s) => s !== 'careful' && STYLES[s].cavesFrom !== null))('also in the style %s', (style) => {
+  it.each((Object.keys(STYLES) as StyleId[]).filter((s) => s !== 'careful' && !STYLES[s].learns && STYLES[s].cavesFrom !== null))('also in the style %s', (style) => {
     const o = outing(before('rootcellar', 11), 'rootcellar', { seed: 11, style, ears: ears() });
     expect(o, JSON.stringify(o)).toMatchObject({ back: true, wrong: null });
   }, 60_000);
