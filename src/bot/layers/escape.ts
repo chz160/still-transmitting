@@ -5,6 +5,7 @@ import { ITEMS } from '../../data/items.ts';
 import { TIME } from '../../data/light.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
+import { LAST_CAVE } from '../../data/story.ts';
 import { PLACE, PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../../sim/pack.ts';
 import type { Point } from '../../sim/path.ts';
@@ -14,6 +15,7 @@ import type { Act, Layer, Mind } from '../mind.ts';
 import { unlit } from '../places.ts';
 import type { SeenKept } from '../view.ts';
 import { makeRoom } from '../work.ts';
+import { fitForHim } from './ending.ts';
 import type { Fight } from './fight.ts';
 import { treat } from './needs.ts';
 
@@ -53,7 +55,14 @@ export class Escape implements Layer {
       this.goal = null;
       return null;
     }
-    if (!this.inside) [this.since, m.fought] = [v.tick, 0];
+    if (!this.inside) {
+      [this.since, m.fought] = [v.tick, 0];
+      // It has been everywhere, perhaps as a captive who only wanted to get out, and something must still lie here. So it goes through the rooms again.
+      if (!v.me.held && CAVE_AIMS[cave.id].gear.some((item) => !m.owns(item)) && !unlit(m, [])) {
+        memory.lookAgain();
+        return { why: 'goes through the rooms again' };
+      }
+    }
     this.inside = cave.id;
     this.listen(m);
     const dodge = this.fight.dodge(m);
@@ -90,11 +99,20 @@ export class Escape implements Layer {
       const act = go('pack', pack, 1, 'goes for its pack');
       if (act) return act;
     }
+    const [theirs] = p.held ? [] : m.bags.filter((b) => b.map === cave.id && b.at);
+    if (theirs) {
+      const act = go('their bag', theirs.at!, 1, 'goes to where the last one fell');
+      if (act) return act;
+    }
     // The guards are blind, so there is no harm in a light.
     if (!p.held && !m.have('lantern') && m.have('torch') && p.weapon !== 'torch') return { why: 'lights a torch', commands: [{ type: 'equip', item: 'torch' }] };
     const spent = (v.tick - this.since) / TICK_RATE;
     const find = p.held ? null : this.finds(m, go);
     if (find) return find;
+    if (!p.held && !v.chamber && m.room && this.hasBusiness(m)) {
+      const act = go('room', m.room, 1, 'goes to the last room');
+      if (act) return act;
+    }
     // A door that is still whole is in the way of everything else.
     const door = !p.held ? undefined : [...memory.standing()].find((n) => n.kind === 'cellDoor' && !memory.avoided(`door ${n.tile}`));
     if (door && Math.hypot(door.x - p.x, door.y - p.y) < BOT.cell) {
@@ -115,9 +133,17 @@ export class Escape implements Layer {
     return (out ? go('out', spawn, 0, 'goes to the light') : null) ?? { why: 'finds no way on' };
   }
 
+  /** Whether there is something left to do in the last room, and it can do it now. */
+  private hasBusiness(m: Mind): boolean {
+    if (this.inside !== LAST_CAVE || m.decided) return false;
+    return m.won ? m.end === 'silence' || (m.end === 'transmit' && (!m.asked || m.have('modulator') > 0)) : fitForHim(m);
+  }
+
   /** Whether there is a reason to stay for somebody who came by themselves. */
   private wants(m: Mind, spent: number): boolean {
     const { gear, visit } = CAVE_AIMS[this.inside!];
+    // Somebody's bag lies somewhere in here.
+    if (m.bags.some((b) => b.map === this.inside) && spent < visit && m.view.me.hp > BOT.hurt) return true;
     return spent - m.fought < visit && m.view.me.hp > BOT.hurt && m.view.time - m.fought < TIME.duskStarts && !(gear.length ? gear.every((item) => m.have(item)) : m.through.has(this.inside!));
   }
 

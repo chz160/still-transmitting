@@ -33,6 +33,9 @@ function lives(seed: number, style: 'careful' | 'careless' | 'wakeful', every: r
   const names: string[] = [];
   const causes = ['thirst', 'hunger', 'warmth'] as const;
   let last = 0;
+  /** Ticks that were played since the last save that is being compared, and how often this one was to die and did not: nobody freezes on a warm day. */
+  let saved = 0;
+  let tries = 0;
   const r = play({
     seed, days, style,
     each(sim: Sim) {
@@ -43,11 +46,13 @@ function lives(seed: number, style: 'careful' | 'careless' | 'wakeful', every: r
         names.push(done.name);
         last = tick;
       }
-      // Not in the ten seconds after a save that is being compared with this game, or the other one would know nothing of it.
-      if (p.defeated || p.waking || tick - last < every[(p.nth * 2 + Number(p.held)) % every.length]! * TICK_RATE || (tick / TICK_RATE) % 150 < 20) return;
+      // Not in the ten seconds after a save that is being compared with this game, or the other one would know nothing of it. Not by the clock: whoever is taken in those seconds loses hours.
+      saved = tick % (150 * TICK_RATE) === 0 ? 0 : saved + 1;
+      if (p.defeated) tries = 0;
+      if (p.defeated || p.waking || tick - last < every[(p.nth * 2 + Number(p.held)) % every.length]! * TICK_RATE || saved < 20 * TICK_RATE) return;
       last = tick;
       p.hp = 0.001;
-      p.needs[causes[p.nth % 3]!] = 0;
+      p.needs[causes[(p.nth + tries++) % 3]!] = 0;
     },
   });
   expect(r.broken).toBeNull();
