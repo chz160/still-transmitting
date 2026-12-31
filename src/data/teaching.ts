@@ -72,6 +72,8 @@ export const NEED_CARDS: Record<Need, Words> = {
   warmth: { title: 'You are cold', text: 'You walk and work more slowly. Warm up at a fire, carry a torch, or find a roof.' },
   hunger: { title: 'You are hungry', text: 'You tire sooner. Eat berries from the bushes, or hunt, and cook the meat at a fire.' },
 };
+/** The one for the cold, if it comes from the rain. */
+export const RAIN_CARD: Words = { title: 'You are cold and wet', text: 'You walk and work more slowly. Go to a fire or a roof. A hide coat keeps rain off.' };
 
 /** When a card may stop the game. */
 export const CARD_RULE = {

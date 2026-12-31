@@ -3,14 +3,14 @@ import type { Stage } from '../data/attention.ts';
 import type { RadioWord } from '../data/music.ts';
 import { TIME } from '../data/light.ts';
 import { LASTS, NEEDS, WARMTH, type Need } from '../data/needs.ts';
-import { CARD_IDS, CARD_RULE as RULE, CARDS, LINES, NEED_CARDS, TAKE_DOWN, type CardId } from '../data/teaching.ts';
+import { CARD_IDS, CARD_RULE as RULE, CARDS, LINES, NEED_CARDS, RAIN_CARD, TAKE_DOWN, type CardId } from '../data/teaching.ts';
 import { DT } from '../data/tuning.ts';
 import { keepTold, readTold } from '../platform/told.ts';
 import type { Sim } from '../sim/sim.ts';
 import { isAngryMode } from '../sim/systems/animals.ts';
 import { hardPressed } from '../sim/systems/danger.ts';
 import { sees } from '../sim/systems/light.ts';
-import { NEED_IDS, needLevel } from '../sim/systems/needs.ts';
+import { chilled, NEED_IDS, needLevel } from '../sim/systems/needs.ts';
 import { isRuin } from '../sim/systems/structures.ts';
 import { dayTime } from '../sim/systems/time.ts';
 import type { Input, SimEvent } from '../sim/types.ts';
@@ -138,7 +138,9 @@ export class Cards {
 
   /** The title and the text of a card. */
   wordsOf(sim: Sim, card: CardId): { title: string; text: string } {
-    return card === 'need' ? NEED_CARDS[this.need(sim) ?? worst(sim)] : CARDS[card];
+    if (card !== 'need') return CARDS[card];
+    const need = this.need(sim) ?? worst(sim);
+    return need === 'warmth' && chilled(sim) ? RAIN_CARD : NEED_CARDS[need];
   }
 
   /** The player has read it. Not before that: whoever closes the game on a card sees it again. */

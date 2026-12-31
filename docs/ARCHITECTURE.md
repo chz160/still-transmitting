@@ -412,6 +412,8 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   player only; `figure` only thins out; `none` is left alone.
 - `render/weather.ts` dims that light under clouds and haze, and has the rain: one draw call of thin streaks that the vertex shader moves by `uTime`, so they fall equally fast at any frame rate. They keep their places in the world, and at night they
   show only where light falls. Drops on ground and water are part of those shaders (`SPLASHES`). `uClear` is the fog of the rules: beyond it everything has its colour, and what stands in front of the player there is left out, or it would be a pale shape before what is near.
+- **Wet and cold** (`PlayerView.chill`): how much they shiver follows from the warmth (`shivering`), and how wet they look from `chilled`, which is also what the thermometer and the words go by. The wetness is only for the eye and is not saved: whoever is loaded in the rain is wet at once.
+  It is a darker colour on the figure's own material, so it costs no other program. `Engine.drip` has the drops and the steam.
 - `render/environment.ts` blends sun, sky and fog colours through the day. How far one sees at night is not there: it comes from the sim.
   `SteadySun` moves the drawn sun on only while the player walks.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.

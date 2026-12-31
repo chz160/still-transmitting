@@ -27,7 +27,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   plays a figure for each stage of attention, which is drawn at the lower edge of the screen in the same moment. Sea, wind, fires and the beacon follow the player. There are three volumes.
   The first radio was heard in a playtest and taken for a siren, so it is rarer now, is made of static, and says once in a game what it is (#125). **Nobody has listened to the new one.** All of it was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
   Under the ground there is only the rock, with drops, an echo and music of its own.
-- Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
+- Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, by day too since #181 so much that it weakens whoever stays out in it without a coat, which is seen on them: wet, and shivering. It puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
   Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
@@ -266,7 +266,8 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - Vibration (Android): is it felt when you are hit, when a blow is coming and when a piece falls next to you? Is it too much, above all at each stroke of an axe?
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?
 - When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
-- Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Did you change your plans when rain or fog was announced, and was half a minute enough? Did you know why your torch went out, and that it was the rain that made you cold?
+- Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Was half a minute of warning enough? Did you know why your torch went out?
+- Rain by day (#181): it now makes you slow after three quarters of a minute without a coat. Did you change your plans for it: go to the fire, find a roof, or sew the coat? And what told you first that you were getting cold?
 - Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Did the fog feel dangerous, or only grey? Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
 - The cell: did you see how loud you were, and did you get out?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?

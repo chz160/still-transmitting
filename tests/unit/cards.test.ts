@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
-import { CARD_IDS, CARD_RULE, CARDS, LINES, NEED_CARDS, PROMPTS, TAKE_DOWN, type CardId } from '../../src/data/teaching.ts';
+import { CARD_IDS, CARD_RULE, CARDS, LINES, NEED_CARDS, PROMPTS, RAIN_CARD, TAKE_DOWN, type CardId } from '../../src/data/teaching.ts';
 import { TIME } from '../../src/data/light.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { keepTold, readTold } from '../../src/platform/told.ts';
@@ -63,12 +63,12 @@ function waits(cards: Cards, sim: Sim, seconds: number, { input = {}, busy = fal
 describe('the words', () => {
   it('are few: under 12 for a prompt, under 25 for a card with its title', () => {
     for (const { text } of Object.values(PROMPTS)) expect(wordsIn(text), text).toBeLessThan(12);
-    for (const { title, text } of [...Object.values(CARDS), ...Object.values(NEED_CARDS)]) expect(wordsIn(`${title} ${text}`), text).toBeLessThan(25);
+    for (const { title, text } of [...Object.values(CARDS), ...Object.values(NEED_CARDS), RAIN_CARD]) expect(wordsIn(`${title} ${text}`), text).toBeLessThan(25);
     expect(wordsIn(TAKE_DOWN.text)).toBeLessThan(12);
   });
 
   it('explain nothing that is for the player to find out', () => {
-    const all = JSON.stringify([PROMPTS, CARDS, NEED_CARDS, TAKE_DOWN]);
+    const all = JSON.stringify([PROMPTS, CARDS, NEED_CARDS, RAIN_CARD, TAKE_DOWN]);
     expect(all).not.toMatch(/Kept|beacon|Vale|signal|choir|clue|expedition|cave/i);
   });
 });
@@ -171,6 +171,19 @@ describe('a card', () => {
     sim.state.player.needs.warmth = 20;
     expect(waits(cards, sim, 60)?.[0]).toBe('need');
     expect(cards.wordsOf(sim, 'need').title).toBe(NEED_CARDS.warmth.title);
+  });
+
+  it('about the cold says that it is the rain, for as long as that is what makes them cold', () => {
+    const cards = made();
+    const sim = calm((s) => (s.state.player.needs.warmth = 20));
+    const title = () => cards.wordsOf(sim, 'need').title;
+    expect(title()).toBe(NEED_CARDS.warmth.title);
+    Object.assign(sim.state.weather, { now: 'rain', next: null, until: null });
+    expect(title()).toBe(RAIN_CARD.title);
+    // A torch does not help against that for long, so the card must not send anybody to one.
+    expect(RAIN_CARD.text).not.toMatch(/torch/i);
+    sim.state.player.pack.push({ item: 'hideCoat', n: 1 });
+    expect(title()).toBe(NEED_CARDS.warmth.title);
   });
 
   it('stays away with the tips turned off, and then the needs and the radio say what they always did', () => {
@@ -323,9 +336,11 @@ describe('a need that gets low', () => {
     }
     return sim;
   };
+  /** What its card is called then: in the rain it says why. */
+  const titleOf = (need: Need) => (need === 'warmth' ? RAIN_CARD : NEED_CARDS[need]).title;
   /** From the first words about it until it hurts, in seconds, and what those words were. */
   function ahead(need: Need, all: [number, string][]): [number, string] {
-    const about = all.filter(([, w]) => w === `card ${NEED_CARDS[need].title}` || w.startsWith(need));
+    const about = all.filter(([, w]) => w === `card ${titleOf(need)}` || w.startsWith(need));
     expect(words(about)).toEqual([expect.not.stringMatching(/ 2$/), `${need} 2`]);
     return [about[1]![0] - about[0]![0], about[0]![1]];
   }
@@ -335,7 +350,7 @@ describe('a need that gets low', () => {
   describe.each(NEED_IDS)('is told in time to do something about it: %s', (need) => {
     it('by its card to somebody who stands still', () => {
       const [seconds, by] = ahead(need, told(made(), falling(need), LAST[need]));
-      expect(by).toBe(`card ${NEED_CARDS[need].title}`);
+      expect(by).toBe(`card ${titleOf(need)}`);
       expect(seconds).toBeGreaterThan(TO_ACT);
     });
 
