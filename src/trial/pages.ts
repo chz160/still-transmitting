@@ -136,10 +136,11 @@ const LARGER = 1.5;
 const holds = (m: Extra) => m.fps >= m.cap * ALL;
 /** The steps that really had more to draw. */
 const larger = (more: readonly Extra[]) => more.filter((m) => m.times >= LARGER);
-const hasRoom = (more: readonly Extra[]): boolean => larger(more).slice(-1).some(holds);
+/** Whoever has room for twice the pixels at 60 could draw those of play at 120, so it is not the chip that keeps the pictures back. */
+const hasRoom = (more: readonly Extra[]): boolean => larger(more).some(holds);
 
 /**
- * What more pixels say about the graphics chip. A step that got all the pictures that the cap allows had room for its pixels, whatever came before it. One that did not shows a full chip only if all of them had come in play.
+ * What more pixels say about the graphics chip. A step that got all the pictures that the cap allows had room for its pixels, whatever came before it. One that did not shows only that there is no room for that many: a chip that is busy half of the time fails at twice the pixels, like one that is full. And it shows that only if all pictures had come in play.
  * Otherwise nobody knows what held them back, and it may be the same thing.
  */
 function room(play: Summary, more: readonly Extra[]): string {
@@ -151,7 +152,7 @@ function room(play: Summary, more: readonly Extra[]): string {
   if (held && !short) return `With ${times(held.times)} times ${at} ${held.fps} a second still came, so the graphics chip has clear room left.`;
   if (held && short) return `With ${times(held.times)} times ${at} ${held.fps} still came, with ${times(short.times)} times only ${short.fps}, so the graphics chip has some room left.`;
   if (play.fps < steps[0]!.cap * ALL) return 'Too few pictures came in play already, so more pixels do not tell what the graphics chip has left.';
-  return `With ${times(short!.times)} times ${at} only ${short!.fps} a second came, so the graphics chip has little room left.`;
+  return `With ${times(short!.times)} times ${at} only ${short!.fps} came, so there is no room for so many. How much less there is this does not tell.`;
 }
 
 /** From this part of a rate on, it is that rate: a picture is missed now and then. */

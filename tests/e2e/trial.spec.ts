@@ -398,7 +398,7 @@ for (const { name, known, sleepy, says, not } of [
     // More pixels make it slower still, sooner or later.
     await expect(numbers).toContainText(sleepy
       ? 'With 2 times the pixels of high quality 60 still came, with 3 times only 40, so the graphics chip has some room left.'
-      : 'With 2 times the pixels of high quality only 40 a second came, so the graphics chip has little room left.');
+      : 'With 2 times the pixels of high quality only 40 came, so there is no room for so many. How much less there is this does not tell.');
     await expect(numbers).toContainText(says);
     await expect(numbers).not.toContainText(not);
     await expect(numbers.locator('dl div', { hasText: 'Screen, asked in play' }).locator('dd')).toHaveText(known ? /^120, 6[01]$/ : '120, 60');
@@ -415,6 +415,25 @@ for (const { name, known, sleepy, says, not } of [
     }
   });
 }
+
+test('on a screen of 90 Hz the cap makes 45, and one stop of the phone does not pass for a full graphics chip', async ({ page }) => {
+  test.setTimeout(300_000);
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.goto('/?scene=forest');
+  await button(page, 'Start').tap();
+  await page.evaluate(() => {
+    const { trial } = window.__game;
+    let n = 0;
+    for (let i = 0; i < 9000 && trial!.part !== 'done'; i++) {
+      // The longest stop that the playtest phone has had, in the middle of the first step.
+      window.__frames(1, trial!.part === 'more' && ++n === 270 ? 284 : 1000 / 90);
+    }
+  });
+  const numbers = page.locator('.numbers');
+  await expect(numbers.locator('dl div', { hasText: 'times the pixels' }).locator('dd')).toHaveText(/^4[45], 45$/);
+  await expect(numbers).toContainText('With 3 times the pixels of high quality 45 a second still came, so the graphics chip has clear room left.');
+});
 
 test('a phone that is turned in the middle begins the minute again, and does not count half of it', async ({ page }) => {
   await countGl(page, false);

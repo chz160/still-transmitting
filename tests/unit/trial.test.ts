@@ -104,7 +104,7 @@ test('more pixels than in play tell what the graphics chip has left, whatever th
   expect(at(60, 60, 48)).toContain('With 2 times the pixels of high quality 60 still came, with 3 times only 48, so the graphics chip has some room left.');
   // What held with more pixels had room, so something else was in the way of the smaller step, or of play.
   for (const [play, two] of [[60, 41], [57, 60], [30, 30]] as const) expect(at(play, two, 60)).toContain(clear);
-  expect(at(60, 41, 30)).toContain('With 2 times the pixels of high quality only 41 a second came, so the graphics chip has little room left.');
+  expect(at(60, 41, 30)).toContain('With 2 times the pixels of high quality only 41 came, so there is no room for so many. How much less there is this does not tell.');
   // On a screen that waits for its next refresh a chip that needs 20 ms and one that needs 30 both make 30 a second.
   for (const [play, two, three] of [[30, 30, 30], [30, 30, 20], [20, 20, 20]] as const) {
     expect(at(play, two, three)).toContain('Too few pictures came in play already, so more pixels do not tell what the graphics chip has left.');
@@ -125,7 +125,12 @@ test('the page does not say in one breath that there is room and that there is n
   const s = fed(new Array<Frame>(600).fill(frame()));
   const held = (three: number) => cannot(s, s, screen(120, 120, 60), [{ times: 2, fps: 60, cap: 60 }, { times: 3, fps: three, cap: 60 }]);
   expect(held(60)).toContain('only 60 came: something other than the graphics chip was too slow for more');
-  expect(held(40)).toContain('only 60 came: the phone was too slow for more');
+  // Twice the pixels at 60 is as much as those of play at 120.
+  expect(held(40)).toContain('only 60 came: something other than the graphics chip was too slow for more');
+  const none = [{ times: 2, fps: 50, cap: 60 }, { times: 3, fps: 33, cap: 60 }];
+  expect(cannot(s, s, screen(120, 120, 60), none)).toContain('only 60 came: the phone was too slow for more');
+  // A chip that needs 10 ms has a good third of the time left, and fails at twice the pixels.
+  expect(cannot(s, fed(new Array<Frame>(1000).fill(frame({ ms: 10 }))), screen(120), none)).not.toMatch(/little/);
 });
 
 test('one long stop does not decide what is usual, a pace that is slow all the time does', () => {
