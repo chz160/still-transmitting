@@ -202,6 +202,26 @@ describe('each layer on its own', () => {
     }
   });
 
+  it('does not go from bank to bank with a bag that is full of things that it needs', () => {
+    const sim = field();
+    const p = sim.state.player;
+    const { fresh, w } = sim.area;
+    const pond = fresh.findIndex((f, i) => !!f && !fresh[i + 1] && sim.paths.open(sim.area, (i % w) + 1, Math.floor(i / w)));
+    standAt(sim, (pond % w) + 1.5, Math.floor(pond / w) + 0.5, Math.PI);
+    const go = (seconds: number) => {
+      const why: (string | null)[] = [];
+      letPlay(sim, [{ think: (m) => { const act = obtain(m, 'dirtyWater', 2, 'test'); why.push(act && act.why); return act; } } as Layer], seconds);
+      return why;
+    };
+    p.pack = Array.from({ length: 13 }, () => ({ item: 'poultice', n: 1 }));
+    expect(go(1 / TICK_RATE)).toEqual(['test: water']);
+    p.pack.push({ item: 'poultice', n: 1 });
+    expect(new Set(go(10))).toEqual(new Set([null]));
+    // What it can do without makes room for it.
+    p.pack[0] = { item: 'feather', n: 1 };
+    expect(go(1)).toEqual(expect.arrayContaining(['drops feather', 'test: water']));
+  });
+
   it('leaves the water that it has no room for in its pack in the cave, and does not turn back for it', () => {
     const sim = captive({ pack: false });
     const p = sim.state.player;

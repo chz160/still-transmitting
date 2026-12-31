@@ -181,6 +181,8 @@ const stands = (m: Mind, n: KnownNode) => m.memory.nodes.get(n.tile)?.gone === u
 /** Draws water until there are n. */
 function drawWater(m: Mind, why: string): Act | null {
   const { memory, view: v } = m;
+  // With a full bag that it can spare nothing of, it would stand at one bank after the other.
+  if (!fits(v.me, WATER.item) && spare(m) === null) return null;
   if (m.well === null || memory.avoided(`water ${m.well}`)) {
     const flood = memory.flood(v.me);
     let least = FAR;
