@@ -115,50 +115,50 @@ them do everything and live. CI runs it. `--style all` compares three ways to pl
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 **The whole story** (#35). `npm run bot -- --story --seeds 20` plays from the landing to the credits and two days on, each game in one go and with nothing but inputs, and fails if one does not get there. Odd seeds end with silence, even ones with the transmission. `--json file` writes all of the
 table and more into a file, for the balance (#40): days and minutes to each cave and to the end, deaths and causes, raids, health lost by cause, meals, hits by weapon, and who was met. CI plays 26 of these games on every merge, in four jobs of two to four and a half minutes; tables and files are on the page of the run.
-Measured on 1a4086b, on the machines of CI. **The careful bot on seeds 1 to 20: all 20 came to the end,** ten with each ending. "Minutes" are those that were played until the choice; nights that are slept through take a moment. The numbers under the caves are the days on which it first went in; here it always came out with what lies there on the same day.
+Measured on b80a323, with the rain of #181 and the mouths of #179, on the machines of CI. **The careful bot on seeds 1 to 20: all 20 came to the end,** ten with each ending. "Minutes" are those that were played until the choice; nights that are slept through take a moment. The numbers under the caves are the days on which it first went in; after a dash comes the day on which it had what lies there, if that was a later one.
 
 | seed | ending | by | on day | minutes | taken alive | deaths | tidewell | rootcellar | sump | choir | raids | health lost to | ate and drank | hits with |
 |---:|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|
 | 1 | silence | no. 1 | 9 | 41 | 0 | - | 3 | 7 | 8 | 9 | 0 | warden 96, kept 52, spores 45 | berries 49, cleanWater 14 | machete 58, spear 2 |
-| 2 | transmit | no. 1 | 11 | 49 | 0 | - | 3 | 7 | 8 | 9 | 0 | spores 100, kept 18 | berries 45, cleanWater 18, cookedMeat 4 | machete 65 |
-| 3 | silence | no. 1 | 8 | 37 | 0 | - | 3 | 6 | 7 | 8 | 0 | spores 85, kept 9 | berries 45, cleanWater 13 | machete 55, torch 2 |
-| 4 | transmit | no. 1 | 11 | 48 | 0 | - | 3 | 5 | 7 | 9 | 0 | kept 128, spores 85, warmth 17 | berries 49, cleanWater 18, cookedMeat 2 | machete 63 |
-| 5 | silence | no. 1 | 8 | 42 | 0 | - | 3 | 6 | 7 | 8 | 0 | warden 48, spores 45, kept 42 | berries 45, cleanWater 13 | machete 48, spear 4 |
-| 6 | transmit | no. 1 | 11 | 49 | 0 | - | 3 | 7 | 8 | 9 | 0 | spores 105, kept 80, warden 72 | berries 47, cleanWater 19, cookedMeat 3 | machete 60 |
-| 7 | silence | no. 1 | 10 | 46 | 0 | - | 3 | 8 | 9 | 10 | 0 | warden 96, spores 50, kept 36 | berries 47, cleanWater 16, cookedMeat 2 | machete 60 |
-| 8 | transmit | no. 1 | 10 | 44 | 0 | - | 3 | 6 | 7 | 8 | 0 | warden 120, kept 106, spores 95 | berries 52, cleanWater 15 | machete 66 |
-| 9 | silence | no. 1 | 9 | 42 | 0 | - | 3 | 7 | 8 | 9 | 0 | warden 120, spores 40, kept 23 | berries 34, cleanWater 17, cookedMeat 4 | machete 61 |
-| 10 | transmit | no. 1 | 11 | 50 | 0 | - | 3 | 7 | 8 | 9 | 0 | spores 55, warmth 25, warden 24, kept 23 | berries 48, cleanWater 18, cookedMeat 3 | machete 49, spear 1 |
-| 11 | silence | no. 1 | 8 | 43 | 0 | - | 3 | 6 | 7 | 8 | 0 | warden 96, spores 45, kept 28 | berries 45, cleanWater 14 | machete 49 |
-| 12 | transmit | no. 1 | 10 | 45 | 1 | - | 3 | 7 | 8 | 9 | 0 | kept 140, spores 123, warden 48 | berries 50, cleanWater 15 | machete 65 |
-| 13 | silence | no. 1 | 7 | 31 | 0 | - | 3 | 5 | 6 | 7 | 0 | spores 40 | berries 39, cleanWater 12 | machete 52 |
-| 14 | transmit | no. 1 | 10 | 46 | 0 | - | 3 | 5 | 7 | 8 | 0 | kept 118, spores 105, warmth 29, warden 24 | berries 38, cleanWater 17, cookedMeat 4 | machete 65, spear 1 |
-| 15 | silence | no. 1 | 8 | 38 | 0 | - | 3 | 7 | 7 | 8 | 0 | spores 65, kept 49 | berries 44, cleanWater 13 | machete 53, torch 2 |
-| 16 | transmit | no. 1 | 10 | 45 | 0 | - | 3 | 6 | 7 | 8 | 0 | spores 65, kept 56, warden 24 | berries 46, cleanWater 16, cookedMeat 2 | machete 56, hands 2 |
-| 17 | silence | no. 1 | 8 | 37 | 0 | - | 3 | 5 | 7 | 8 | 0 | spores 90, kept 43, warden 24 | berries 33, cleanWater 15, cookedMeat 3 | machete 57, torch 2, spear 1 |
-| 18 | transmit | no. 1 | 10 | 44 | 0 | - | 3 | 5 | 7 | 8 | 0 | spores 135, kept 63, warden 24 | berries 42, cleanWater 17, cookedMeat 3 | machete 71 |
-| 19 | silence | no. 1 | 8 | 44 | 0 | - | 3 | 6 | 7 | 8 | 0 | kept 69, spores 60 | berries 41, cleanWater 14, cookedMeat 1 | machete 70, torch 2 |
-| 20 | transmit | no. 1 | 11 | 49 | 0 | - | 3 | 7 | 8 | 9 | 0 | kept 90, spores 70, warden 48, warmth 25 | berries 53, cleanWater 17, cookedMeat 1 | machete 59 |
+| 2 | transmit | no. 1 | 11 | 49 | 0 | - | 3 | 6 | 8 | 9 | 0 | warden 48, spores 40, kept 23 | berries 46, cleanWater 17, cookedMeat 3 | machete 54 |
+| 3 | silence | no. 1 | 9 | 42 | 0 | - | 3 | 7 | 8 | 9 | 0 | kept 167, spores 65 | berries 46, cleanWater 15, cookedMeat 1 | machete 65 |
+| 4 | transmit | no. 1 | 10 | 44 | 0 | - | 3 | 6 | 7 | 8 | 0 | warden 72, spores 70, kept 23 | berries 46, cleanWater 16, cookedMeat 2 | machete 48, spear 1 |
+| 5 | silence | no. 1 | 10 | 49 | 0 | - | 3 | 7 | 9 | 10 | 0 | spores 50, warden 48, kept 47 | berries 50, cleanWater 17, cookedMeat 1 | machete 52 |
+| 6 | transmit | no. 1 | 10 | 45 | 0 | - | 3 | 6 | 7 | 8 | 0 | spores 70, warden 48, kept 14 | berries 43, cleanWater 16, cookedMeat 3 | machete 56 |
+| 7 | silence | no. 1 | 8 | 36 | 0 | - | 3 | 7 | 7 | 8 | 0 | spores 50, warden 24, kept 18 | berries 43, cleanWater 12 | machete 52, torch 2 |
+| 8 | transmit | no. 1 | 10 | 45 | 0 | - | 3 | 6 | 7 | 8 | 0 | spores 85, kept 68, warden 48 | berries 52, cleanWater 15 | machete 59 |
+| 9 | silence | no. 1 | 9 | 41 | 0 | - | 3 | 7 | 8 | 9 | 0 | spores 50, kept 47, warden 24 | berries 44, cleanWater 15, cookedMeat 1 | machete 55 |
+| 10 | transmit | no. 1 | 11 | 49 | 0 | - | 3 | 6 | 7 | 9 | 0 | spores 50, kept 28, warden 24 | berries 36, cleanWater 19, cookedMeat 6 | machete 57, spear 1 |
+| 11 | silence | no. 1 | 9 | 42 | 0 | - | 3 | 7 | 8 | 9 | 0 | warden 96, kept 71, spores 65, warmth 10 | berries 44, cleanWater 15, cookedMeat 1 | machete 65 |
+| 12 | transmit | no. 1 | 11 | 49 | 0 | - | 3 | 4 | 8 | 9 | 0 | spores 35, kept 32, warden 24 | berries 50, cleanWater 17, cookedMeat 2 | machete 56 |
+| 13 | silence | no. 1 | 8 | 35 | 0 | - | 3 | 6 | 7 | 8 | 0 | warden 72, spores 25, kept 14 | berries 43, cleanWater 13 | machete 50 |
+| 14 | transmit | no. 1 | 10 | 45 | 0 | - | 3 | 6 | 7 | 8 | 0 | spores 100, kept 27 | berries 49, cleanWater 16, cookedMeat 1 | machete 53, spear 1 |
+| 15 | silence | no. 1 | 10 | 45 | 0 | - | 3 | 7 | 8 | 10 | 0 | spores 75, warden 72, kept 36 | berries 53, cleanWater 15 | machete 57, torch 2 |
+| 16 | transmit | no. 1 | 10 | 45 | 0 | - | 3 | 5 | 7 | 8 | 0 | kept 125, spores 75, warden 24 | berries 52, cleanWater 16 | machete 63, hands 2 |
+| 17 | silence | no. 1 | 8 | 37 | 0 | - | 3 | 5 | 7 | 8 | 0 | spores 145 | berries 34, cleanWater 15, cookedMeat 3 | machete 61, torch 2, spear 1 |
+| 18 | transmit | no. 1 | 11 | 49 | 0 | - | 3 | 7 | 8 | 9 | 0 | spores 75, kept 42 | berries 54, cleanWater 17, cookedMeat 1 | machete 65 |
+| 19 | silence | no. 1 | 10 | 48 | 0 | - | 3 | 8 | 9 | 10 | 0 | spores 100, kept 28, warden 24 | berries 54, cleanWater 15 | machete 56 |
+| 20 | transmit | no. 1 | 11 | 54 | 0 | - | 3 | 8 | 8 | 9 | 0 | warden 96, kept 92, spores 65 | berries 55, cleanWater 18, cookedMeat 1 | machete 62, torch 2 |
 
-Kept, spores, Warden and warmth together took 182 health in a game on average, 75 of that the spores. The three days to the Tidewell are its own rule (`cavesFrom`); after that it goes as soon as it can.
+Kept, spores, Warden and warmth together took 157 health in a game on average, 67 of that the spores. The three days to the Tidewell are its own rule (`cavesFrom`); after that it goes as soon as it can.
 
 **Somebody dies for good, and the next one finishes:** the reckless bot fights everything, notices no blow and treats no wound until somebody has died of it. Nothing is done to it. All six games had a first survivor who was taken alive and later killed, and a second one who finished:
 
 | seed | ending | by | on day | minutes | taken alive | deaths | tidewell | rootcellar | sump | choir | raids | health lost to | ate and drank | hits with |
 |---:|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|
-| 1 | silence | no. 2 | 17 | 100 | 1 | day 8: boar | 10 | 15 | 16 | 17 | 0 | kept 123, spores 100, boar 82, warden 48, warmth 2 | berries 83, cleanWater 24 | machete 66, spear 41 |
-| 2 | transmit | no. 2 | 21 | 122 | 1 | day 10: boar | 12 | 13 | 18 | 19 | 0 | kept 174, warden 48, spores 35, boar 32, warmth 14 | berries 102, cleanWater 27 | machete 61, spear 50, stoneAxe 4 |
-| 3 | silence | no. 2 | 13 | 85 | 1 | day 9: kept | 11 | 11 | 12 | 13 | 0 | kept 122, spores 80, boar 48, warden 24, warmth 17 | berries 65, cleanWater 17 | machete 55, spear 46 |
-| 4 | transmit | no. 2 | 15 | 109 | 1 | day 8: kept | 10 | 10 | 12 | 13 | 0 | kept 194, warmth 155, warden 96, spores 75, boar 48 | berries 80, cleanWater 23 | machete 75, spear 64, hands 2 |
-| 5 | silence | no. 2 | 19 | 120 | 1 | day 9: kept | 11 | 18 | 18 | 19 | 0 | kept 115, boar 64, spores 40, warmth 36, warden 24 | berries 97, cleanWater 28 | machete 56, spear 47 |
-| 6 | transmit | no. 2 | 16 | 92 | 1 | day 6: boar | 8 | 13 | 13 | 14 | 0 | kept 181, warden 144, warmth 89, boar 69, spores 25 | berries 73, cleanWater 24, ration 1 | machete 64, spear 38 |
+| 1 | silence | no. 2 | 18 | 109 | 1 | day 8: boar | 10 | 16 | 17 | 18 | 0 | kept 134, boar 82, spores 55, warmth 2 | berries 89, cleanWater 25 | machete 52, spear 41 |
+| 2 | transmit | no. 2 | 21 | 118 | 1 | day 9: boar | 13 | 17 | 17 | 19 | 0 | kept 162, warden 72, warmth 45, spores 40, boar 32 | berries 101, cleanWater 28 | machete 65, spear 31, stoneAxe 2 |
+| 3 | silence | no. 2 | 17 | 113 | 1 | day 12: boar | 14-15 | 16 | 16 | 17 | 0 | kept 100, spores 90, boar 52, warden 48, warmth 33 | berries 86, cleanWater 23 | spear 75, machete 55, stoneAxe 3 |
+| 4 | transmit | no. 2 | 24 | 142 | 1 | day 10: kept | 13 | 21 | 21 | 22 | 0 | kept 177, boar 32, warmth 27 | berries 119, cleanWater 31 | machete 105, spear 60 |
+| 5 | silence | no. 2 | 16 | 96 | 1 | day 7: kept | 9-10 | 14 | 15 | 16 | 0 | kept 136, boar 48, warden 48, spores 45, warmth 28 | berries 78, cleanWater 23 | machete 52, spear 45, stoneAxe 4 |
+| 6 | transmit | no. 2 | 23 | 134 | 1 | day 11: boar | 14 | 19 | 20 | 21 | 0 | kept 142, boar 73, spores 30, warmth 18 | berries 113, cleanWater 30 | spear 55, machete 52 |
 
 **Forty more, seeds 21 to 60,** on ad1c506 and on another computer: all 40 careful ones came to the end, on day 8 to 16 and after 45 (36 to 73) minutes. One was taken alive, nobody died, and there was no raid either. What was changed after that, in the bot and by #179, altered one of the first twenty by two blows.
 
 **Not every heir gets there.** Of the reckless seeds 7 to 22, which CI does not play, 15 of 16 finished (run by hand, 7 to 17 on df285c5 and the others on 12d8b5f). Seed 20 did not in 40 days: its bag was full, and it threw things away, picked them up again and could not reach its bed for what lay around it. Its own things
 still have the button before the bed has; that is #172. Play that seed again once it is in.
 
-- **A game took the careful bot 44 minutes of play (31 to 50), and 105 (85 to 122) with a death on the way. The brief wants 3 to 5 hours for a first playthrough.** The two cannot be compared as they are: the bot is not a person. It knows all rules and recipes, never reads a page, thinks for no time, opens no menu, and leaves for the next cave the moment that it can.
+- **A game took the careful bot 45 minutes of play (35 to 54), and 116 (96 to 142) with a death on the way. The brief wants 3 to 5 hours for a first playthrough.** The two cannot be compared as they are: the bot is not a person. It knows all rules and recipes, never reads a page, thinks for no time, opens no menu, and leaves for the next cave the moment that it can.
   How long people need has to be asked and measured with people (#49, #40). What the numbers do say is that nothing in the game itself keeps anybody from finishing in ten days, where section 13 of the design expects the last cave on day 25 or later.
 - **There was no raid in any of these games.** The bot makes little noise, so attention stays low, and behind walls a sleeper is seldom woken. So the runs say nothing about whether the story can be finished under raids; see below for those that were forced.
 - **The machete does nearly all of the fighting** once it is there, and the spear before that. No game used a bow. It eats berries and drinks boiled water, and hardly any meat. That is what this bot likes and not what is best.
