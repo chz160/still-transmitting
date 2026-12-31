@@ -1045,6 +1045,8 @@ class Game {
     this.shutBag();
     this.mode = 'defeat';
     this.hud.root.hidden = true;
+    // What was said last belongs to another place and day.
+    this.hud.forget();
     this.controls.enabled = false;
     this.shade = 1;
   }
@@ -1214,6 +1216,7 @@ class Game {
     this.halt();
     this.shade = 1;
     this.leaveMap();
+    this.hud.forget();
     this.pages.open('captured', capturedPage(cause), { up: this.soon(() => this.resume()) });
     this.said = null;
   }
