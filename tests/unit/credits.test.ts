@@ -4,6 +4,7 @@ import { AFTER, ENDS, WARNING } from '../../src/data/after.ts';
 import { CREDITS, NAMED } from '../../src/data/credits.ts';
 import { endingScene, SILENCED, TRANSMITTED, type EndingFacts } from '../../src/data/endings.ts';
 import { TIME } from '../../src/data/light.ts';
+import { REMEMBERED } from '../../src/data/survivors.ts';
 import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -143,6 +144,22 @@ describe('the credits', () => {
     const many = creditsPage(over(NAMED + 3), 'Go on');
     expect(many).toContain('and 3 more');
     expect(many.match(/Nr\d/g)).toHaveLength(NAMED);
+  });
+  it('count everybody who lived before the one who decided, also those whom the game no longer remembers', () => {
+    // The game keeps the latest dozen.
+    const kept = (before: number, after = 0) => {
+      const sim = over(before + after);
+      sim.state.fallen = sim.state.fallen.slice(-REMEMBERED);
+      sim.state.finale.end!.by.nth = before + 1;
+      return creditsPage(sim, 'Go on');
+    };
+    expect(kept(REMEMBERED + 5)).toContain(`and ${REMEMBERED + 5 - NAMED} more.`);
+    expect(kept(REMEMBERED + 5).match(/Nr\d+/g)).toEqual(['Nr15', 'Nr16', 'Nr17']);
+    // So many have come since that only one, or nobody, from before is remembered.
+    expect(kept(4, REMEMBERED - 1)).toContain('Before them: Nr4, 4 days; and 3 more.');
+    expect(kept(4, REMEMBERED)).toContain('4 others lived here before them.');
+    expect(kept(1, REMEMBERED)).toContain('One other lived here before them.');
+    expect(kept(0, REMEMBERED)).toContain('Nobody lived here before them.');
   });
   it('tell nothing of a game that has none', () => {
     for (const html of [creditsPage(null, 'Back'), creditsPage(newGame({ seed: 1, area: 'island' }), 'Back')]) expect(html).not.toMatch(/Day|Notes|Before/);

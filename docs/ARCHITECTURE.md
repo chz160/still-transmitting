@@ -56,7 +56,7 @@ bot ───────────────┘                            
   health bar.
 - **Cues** (`data/cues.ts`): every sound has an entry in `SOUND_CUES`, either the look of its mark or what says the same on the screen. A sound
   without one does not compile. Those with `far` get a mark even in plain view when they are some way off. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). Those who wake a sleeper do not: `Game.start` marks them however far off they are, for 4 seconds.
-  **The one exception to "what is heard is shown" is fog:** where `lostInFog` (`systems/weather.ts`) says yes, `playAt` makes no mark and plays the sound with `dull`: without a side, as loud from anywhere, and through a filter (`DULLED`). An event that must be marked all the same goes into `THROUGH_FOG`. Nothing else may tell where somebody is out there: a new picture or a new
+  **The one exception to "what is heard is shown" is fog:** where `lostInFog` (`systems/weather.ts`) says yes, `playAt` makes no mark and plays the sound with `dull`: without a side, as loud from anywhere, and through a filter (`DULLED`). An event that must be marked all the same goes into `THROUGH_FOG`, a sound without an event asks for it by hand, as the flash of the beacon does. Nothing else may tell where somebody is out there: a new picture or a new
   sound that points at one asks `lostInFog` too. An event is taken for somebody
   else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. The marks make room for the bars, messages, buttons and the words at the outline (`TAKEN` in
   `ui/marks.ts`). Whatever moves or changes one of these sets `marks.stale`, before `Hud.update` in the same frame. A button may not grow into its place, only the
@@ -670,11 +670,12 @@ database `still-transmitting/backup`, written with strict durability. Browsers w
 - A database that does not answer is waited for once, three seconds, and only by the backup itself. Until it has been read, a copy that goes out by itself does not make localStorage the later one.
 - **The game comes first (#164).** `Backup.keep` puts the game on the disk (`Saves.firmly`) before the checksum of its copy is written down, and that before the copy leaves. A phone that knows a copy replaces it without
   asking, so it must never know one that is later than the game it may come back with. See below.
-- **A new code is only new if the database says so (#176, #182).** `Backup.start` writes the code down before the first copy leaves (`fresh`), and uses it again if the answer got lost. A phone that went off may have just that in
-  localStorage, while the backup is on and its copy is a later one. So `start` replaces whatever lies under a code only if the database held it as new when it was last read (`Backup.isNew`). It gets a new code only from the page
-  that made it, never from localStorage: an empty database may have hung in the visit in which the backup was turned on, and says nothing. Otherwise `start` replaces only what the open page has sent itself. If there is any
-  other copy, the backup is on with this code, stopped, and "Back up now" shows both games first. That never adds a wait. A phone whose database does not answer turns the backup on without a question, unless the page was
-  closed after a first try whose answer got lost: it is then asked once, also if the database answers by then.
+- **A new code says nothing about what lies under it (#176, #182, #187).** `Backup.start` writes the code down before the first copy leaves (`fresh`), and uses it again if the answer got lost. A phone that went off may have just that,
+  while the backup is on and its copy is a later one: in localStorage, or in a database that took the new code and then hung. So the checksums of the copies that were sent under the code stand beside it, and the rule is that
+  of any other copy: `start` replaces one that this phone knows, of the same game and not later. If there is any other, the backup is on with this code, stopped, and "Back up now" shows both games first. That never adds a
+  wait, needs no database, and asks nothing where nothing lies under the code. Both places may hold such a code, so an empty database does not take it for forgotten, and no second one is made.
+- A code that was made while the database was silent and localStorage was empty has the number 0. It wins over an older `{ n }` or another new code in the database, because the player may have been shown it, but never over a link.
+  At worst a code that was forgotten in the same moment in which it was made is offered once more. A new code that an older version wrote down has no checksums, so a copy under it is asked about once.
 - "Forget code" leaves `{ n }` in the database, without the code, so that an older localStorage does not bring it back. If the database fails just then, `{ n }` stays in localStorage instead.
 - It is a database of its own because one that is being written keeps others waiting, and the game's saves must not wait for this.
 
