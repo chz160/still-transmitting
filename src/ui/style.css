@@ -524,7 +524,7 @@ svg {
   visibility: hidden;
 }
 /* On a small phone its words lie where these are. */
-.hud:has(+ .layer > .card) > :is(.top, .tag, .banner, .wire) {
+.hud:has(+ .layer > :is(.card, .settings, .decide, .talk)) > :is(.top, .tag, .banner, .wire) {
   visibility: hidden;
 }
 
@@ -547,6 +547,10 @@ svg {
 }
 .bar svg {
   height: 20px;
+}
+/* Thin pale lines are lost on fog, sand and bare rock with one soft shadow, so these get a firm edge as well. */
+:is(.bar > svg, .clock > span svg, .need[data-level='0'] > svg) {
+  filter: drop-shadow(0 0 0.8px #000) drop-shadow(0 0 0.8px #000);
 }
 .bar div {
   position: relative;
@@ -2877,9 +2881,10 @@ button.tile {
     display: none;
   }
 }
-/* The settings: the three sides of the page on the left, or on the right for the left hand, and a row for each setting beside them. Darker than other pages, because it reaches over the meters. */
+/* The settings: the three sides of the page on the left, or on the right for the left hand, and a row for each setting beside them. Darker than other pages: there is much to read. */
 .page.settings {
-  grid-template-columns: 148px minmax(0, 1fr);
+  grid-template-columns: 148px minmax(0, 560px);
+  justify-content: center;
   align-items: center;
   gap: 8px 20px;
   background: #0a1214ec;
@@ -2913,7 +2918,6 @@ button.tile {
   justify-self: stretch;
   display: grid;
   gap: 10px;
-  max-width: 560px;
 }
 /* For whoever reports a problem. Under the list, in the room that the sides leave. */
 .settings .version {
@@ -2934,7 +2938,7 @@ button.tile {
   justify-content: space-between;
 }
 .lefty + .layer .settings {
-  grid-template-columns: minmax(0, 1fr) 148px;
+  grid-template-columns: minmax(0, 560px) 148px;
 }
 .lefty + .layer .settings .side {
   order: 1;

@@ -127,7 +127,7 @@ test('the first defeat: it goes dark, a page says what happened, and the player 
   expect(stats.triangles).toBeGreaterThan(5000);
 });
 
-test('a name that is still up does not come along: neither into the cell nor out of the cave', async ({ page }) => {
+test('a name or a message that is still up does not come along: neither into the cell nor out of the cave', async ({ page }) => {
   await open(page);
   await button(page, 'Play').tap();
   await frames(page, 2);
@@ -140,6 +140,8 @@ test('a name that is still up does not come along: neither into the cell nor out
   expect(await name()).toContain('You are');
   for (let i = 0; i < 40 && (await name()) !== 'Wreck Coast'; i++) await frames(page, 5);
   expect(await name()).toBe('Wreck Coast');
+  // Nor does what was said last. It would be there for ten minutes, so this does not hang on how quick the machine is.
+  await page.evaluate(() => window.__game.hud.toast('Said on the coast', false, 600_000));
   await page.evaluate(() => {
     const { state } = window.__game.sim;
     state.kept = [];
@@ -148,6 +150,7 @@ test('a name that is still up does not come along: neither into the cell nor out
   });
   for (let i = 0; i < 60 && !(await taken(page).isVisible()); i++) await frames(page, 1);
   await expect(taken(page)).toBeVisible();
+  await expect(page.locator('.toast', { hasText: 'Said on the coast' })).toHaveCount(0);
   await button(page, 'Get up').tap();
   await frames(page, 1);
   expect(await name()).toBe('The Tidewell');

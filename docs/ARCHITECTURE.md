@@ -334,7 +334,7 @@ no state in between that could be saved, so whoever closes the game at any momen
 - **World or person.** All that belongs to the person is in `state.player`, and `freshPlayer` (`sim/person.ts`) writes out the whole of it, so a new field there begins anew by itself. Everything else in the state stays, except for the few
   fields that `nextSurvivor` names. A decoy that rattles belongs to the world, too: no time passes at a landing, so it just goes on. `tests/sim/survivors.test.ts` has the list of every field with "world" or "person" (`WHOSE`, `KNOWN`, `PERSON`) and fails for one that is not on it.
 - **Where they land:** `Area.landings`, which `sim/world/island.ts` makes from the landing points on the drawing, each with its region. Give one to every region of a new map that has a shore. `nextLanding` picks by the seed and the number of the survivor.
-- **What stays within reach** (`systems/remains.ts`): `reachFrom` (`systems/required.ts`) floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. `restingPlace` finds the nearest tile of that for a heap.
+- **What stays within reach** (`systems/remains.ts`): `reachFrom` (`systems/required.ts`) floods the map from the landing, or from the mouth of a cave, over what can be walked with bare hands. It asks `sim.base.shuts` and not `blocks`, because a piece that somebody still stands in is no way to anything, and `nextSurvivor` calls `sim.regrow` first: nothing may close after it has looked. `restingPlace` finds the nearest tile of that for a heap.
   `rescue` does it for all heaps. A required thing out of reach, loose or in the box of a ruin, goes back to its source instead (`bringBack`).
   Those that are still where the cave had them from the beginning stay, because the way to them is meant to be opened.
 - **`state.fallen`** has one record for each of the last `REMEMBERED` who died (12): name, look, when and where they landed, when, where and of what they died, the camp, `deeds`, and
@@ -403,6 +403,18 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   opened. `play.ts` also ends a game when an error is thrown, or when the bot walks or works for a minute and gets nowhere. `Rut` finds the one that is
   busy for five minutes and only repeats itself: nothing new in its bag, camp and map, whether it walks to and fro or stands there. An act that is meant to be a wait says so with `rest`. The table calls
   that `STUCK` and not `BROKEN`, because the bot may be at fault as well as the game; the log of `--seed` shows which. An issue that adds state adds its rule here.
+
+### The playthrough in the browser
+
+`tests/e2e/playthrough-*.spec.ts` play the game from the title to both endings, by touch alone. Each file has a machine of its own in CI, on every pull request and every merge.
+
+- **Who plays** is the bot, with a wish of its own on top (`tests/helpers/playthrough/person.ts`): to be loud, to be taken, to hunt, to go somewhere. It runs in the page (`agent.ts`) and only says what
+  the thumbs should do. `hands.ts` does that with real touches of several fingers on the stick, the buttons and the pages, so that the page has to make the `Input` out of them, and counts the ticks in which
+  it did not. **Nothing in there may send a command, call the game or write to its state.** A new `Command` needs its taps in `Hands.command`, a new page its button in `Hands.leave`.
+- **What is stepped:** the test gives the page its frames, of one tick or two each, and nothing is drawn but for pictures.
+- **Two chapters begin with a saved game** (`tests/fixtures/playthrough`): the evening of a raid, and the mouth of the Choir. `npx tsx tests/helpers/playthrough/record.ts` plays the days before without a browser
+  and writes them anew. That is only needed if `tests/sim/playthrough-saves.test.ts` fails. They get older with the game like those on phones, and are migrated.
+- **Pictures** of every chapter, on phones of three sizes and with both hands: `PICTURES=<folder> npx playwright test playthrough --workers=1`. Look at them after a change to anything that is seen.
 
 ## Rendering
 
