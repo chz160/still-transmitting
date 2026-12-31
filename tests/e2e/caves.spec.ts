@@ -1,6 +1,7 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { CAVE_GROUND, CAVES } from '../../src/data/caves.ts';
 import { CLUES } from '../../src/data/clues.ts';
+import { SPORES } from '../../src/data/hazards.ts';
 import { ROOM_OPENS } from '../../src/data/light.ts';
 import { BARRIERS, PLACES, type Barrier } from '../../src/data/places.ts';
 import type { Saved } from '../../src/sim/save.ts';
@@ -390,20 +391,41 @@ async function told(page: Page, n: number): Promise<string[]> {
 }
 
 for (const [cave, verb, need] of [['rootcellar', 'Cut', 'machete'], ['sump', 'Break', 'steelPick'], ['choir', 'Go in', 'filterMask']] as const) {
-  test(`the mouth of the ${cave} says what it takes, and lets in whoever has it`, async ({ page }) => {
+  test(`the mouth of the ${cave} ${cave === 'choir' ? 'drives out whoever breathes there' : 'hints at what it takes'}, and lets in whoever has it`, async ({ page }) => {
     await countGl(page, false);
     await holdFrames(page);
     await toMouth(page, cave, KEYS.filter((k) => k !== need));
     const { asks } = BARRIERS[PLACES[cave].cave as Barrier];
-    // The button is dimmed, and says why to somebody who only hears it.
-    await expect(action(page)).toHaveAttribute('aria-label', `${verb}: ${asks.toLowerCase()}`);
-    await expect(action(page)).toHaveClass(/off/);
-    expect(await told(page, 40)).toEqual([asks]);
+    const player = () => page.evaluate(() => (({ hp, y }) => ({ hp, y }))(window.__game.sim.state.player));
+    const before = await player();
+    let picture = '';
+    if (asks) {
+      // The button is dimmed, and says why to somebody who only hears it.
+      await expect(action(page)).toHaveAttribute('aria-label', `${verb}: ${asks.toLowerCase()}`);
+      await expect(action(page)).toHaveClass(/off/);
+      picture = await action(page).innerHTML();
+      expect(await told(page, 40)).toEqual([asks]);
+    } else {
+      // Here it promises to go in. What comes of that is seen: no word about what it takes, but health that is gone, and somebody who stands farther off, with nothing under the thumb.
+      await expect(action(page)).toHaveAttribute('aria-label', verb);
+      await expect(action(page)).not.toHaveClass(/off/);
+      expect(await told(page, 40)).toEqual([]);
+      const after = await player();
+      expect(after.hp).toBeCloseTo(before.hp - SPORES.damage, 0);
+      expect(after.y).toBeGreaterThan(before.y + 0.5);
+      await expect(page.locator('.btn.main[data-verb=enter]')).toHaveCount(0);
+      // They get their breath back, and come up to it again.
+      await frames(page, 60);
+      await page.evaluate((y) => Object.assign(window.__game.sim.state.player, { y, prevY: y }), before.y);
+    }
     expect((await where(page)).area).toBe('island');
     // One has it now.
     await page.evaluate((need) => window.__game.sim.state.player.pack.push({ item: need, n: 1 }), need);
     await frames(page, 3);
     await expect(action(page)).not.toHaveClass(/off/);
+    await expect(action(page)).toHaveAttribute('aria-label', verb);
+    // Only now does the button show the tool. Before that its picture would have said what the words do not.
+    if (asks) expect(await action(page).innerHTML()).not.toBe(picture);
     if (cave === 'choir') expect(await page.evaluate(() => window.__game.sim.masked)).toBe(true);
     else {
       await thumb(page, true);

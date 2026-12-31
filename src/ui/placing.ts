@@ -198,7 +198,7 @@ export class Placing {
       this.swap();
     }
     // Whoever is hit out of the dark needs the dodge button too.
-    if (this.tool !== null && events.some((e) => e.type === 'playerHurt')) {
+    if (this.tool !== null && events.some((e) => e.type === 'playerHurt' || e.type === 'cough')) {
       this.calm = 0;
       this.wait();
     }

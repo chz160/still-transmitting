@@ -1641,6 +1641,14 @@ class Game {
         case 'masked':
           this.sound.play('mask');
           break;
+        case 'cough':
+          // In their own throat, so without a direction, like the mask.
+          this.sound.play('cough');
+          vibrate(e.damage ? 'hurt' : 'refused');
+          break;
+        case 'tickle':
+          this.sound.play('cough', { gain: 0.35, rate: 1.25 });
+          break;
         case 'fill':
           at('splash', e.x, e.y, 0.7);
           break;

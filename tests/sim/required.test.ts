@@ -149,7 +149,10 @@ describe('the check of what it takes to finish', () => {
     run(sim, 1, { move: { x: 0, y: 1 } });
     expect(p.y).toBeLessThan(spores.y);
     expect(gearWrong(sim)).toBeNull();
-    // And that is so: the same button gives it back.
+    // And that is so: they have been driven back, but come as near as before without going into them, and the same button gives it back.
+    run(sim, 0.1);
+    expect(until(sim, 3, () => pickTarget(sim)?.verb === 'recover', () => ({ move: { x: 0, y: 0.7 } }))).toBeGreaterThan(0);
+    expect(sim.cough).toBeNull();
     press();
     expect(place(sim, 'filterMask')).toMatchObject({ in: 'bag' });
     // Two steps farther off it would be out of reach for good.

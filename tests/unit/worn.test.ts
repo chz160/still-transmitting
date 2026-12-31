@@ -28,7 +28,7 @@ describe('what the player wears', () => {
     const view = new PlayerView(new MeshBasicMaterial());
     const { p, area } = wearing();
     const see = (masked = false) => {
-      view.sync(p, area, 1, 1 / 60, masked);
+      view.sync(p, area, 1, 1 / 60, { masked });
       return view.figure.mesh.geometry;
     };
     const bare = see();

@@ -35,3 +35,32 @@ export const BREATH = {
 
 /** From how near the mouth of the Choir, or spores in a gap, the mask is on. */
 export const MASK = { within: 3.5 };
+
+/**
+ * What spores do to somebody without the mask (GAME_DESIGN section 10). They stop a body like a wall, but nothing says so in words: whoever goes on into them coughs, loses some health and
+ * is driven back out.
+ */
+export const SPORES = {
+  /** From here on the figure clears its throat, once in so many seconds, before anything hurts. */
+  near: 2.6,
+  nearAgain: 20,
+  /** From how near the button is for going in, which is no less a try than walking. Nearer than at other caves, or somebody would choke in clean air. From the front of a mouth, or the middle of a gap. */
+  reach: 1.4,
+  /** Half as wide as the mouth of a cave. */
+  mouth: 1.5,
+  /** Seconds of leaning into them that it takes, so that whoever only reaches over them for something, or brushes past, is left alone. A dodge is no mistake and needs none. */
+  leans: 0.2,
+  /** How near counts as touching them, and what part of a step has to point into them. */
+  touch: 0.4,
+  into: 0.35,
+  /** Each time that somebody goes in, and to the last of their health: nobody is stopped from trying until it kills them. Nine tries from full health. */
+  damage: 12,
+  /** Seconds after such a loss in which they take no more. Whoever goes in again before that coughs and goes back all the same. */
+  again: 3,
+  /** Seconds that they are driven back, and how far. */
+  push: 0.5,
+  back: 1.8,
+  /** Seconds that it all lasts, and how fast the feet are in what is left of it. */
+  lasts: 1.3,
+  pace: 0.4,
+};
