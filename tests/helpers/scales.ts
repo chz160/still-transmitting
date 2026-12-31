@@ -4,6 +4,8 @@ import { ITEMS, type ItemId } from '../../src/data/items.ts';
 import { SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
 import { NODES, type NodeKind } from '../../src/data/nodes.ts';
+import { RECIPES } from '../../src/data/recipes.ts';
+import { STRUCTURES } from '../../src/data/structures.ts';
 import { HARVEST, PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { add, count } from '../../src/sim/pack.ts';
@@ -66,44 +68,68 @@ export function duel(who: KeptType[], weapon: Hand, skill: Skill, seeds: number)
   return out;
 }
 
-/** What somebody has around their fire, on the same shelf of the island. */
-export type LayoutId = 'camp' | 'wood' | 'stone' | 'spikes' | 'fires';
-export const LAYOUTS: readonly LayoutId[] = ['camp', 'wood', 'stone', 'spikes', 'fires'];
+/** What somebody has around their fire, on the same shelf of the island: which walls, and how many rows of spikes before each gate. */
+export const LAYOUTS = {
+  camp: { name: 'no walls', ring: null, rows: 0 },
+  wood: { name: 'wood', ring: 'wall', rows: 0 },
+  stone: { name: 'stone', ring: 'stoneWall', rows: 0 },
+  row: { name: 'wood, one row of spikes', ring: 'wall', rows: 1 },
+  spikes: { name: 'wood, two rows', ring: 'wall', rows: 2 },
+  stoneSpikes: { name: 'stone, two rows', ring: 'stoneWall', rows: 2 },
+  onlySpikes: { name: 'no walls, two rows', ring: null, rows: 2 },
+  fires: { name: 'wood, three fires', ring: 'wall', rows: 0, fires: 3 },
+} as const satisfies Record<string, { name: string; ring: 'wall' | 'stoneWall' | null; rows: number; fires?: number }>;
+export type LayoutId = keyof typeof LAYOUTS;
 
 export interface Siege {
   /** Blows and pieces that it took, and the seconds from their coming until it was over. */
   health: number;
   pieces: number;
   seconds: number;
+  /** Times that a trap went off. */
+  sprung: number;
   /** Whether they got the player, and whether they lost their nerve. */
   fell: boolean;
   beaten: boolean;
 }
 
+/** How far out from a gate each row is, and how far to either side it goes: where they come through, and beside it. */
+const ROWS = [1.6, 2.7];
+const BESIDE = [-2, -1, 0, 1, 2];
+
 function base(layout: LayoutId, seed: number, day: number, value: number): Sim {
-  const sim = evening('raid', { site: 1, seed, value, day, fires: layout === 'fires' ? 3 : 0 });
+  const { ring, rows, ...more } = LAYOUTS[layout];
+  const fires = 'fires' in more ? more.fires : 0;
+  const sim = evening('raid', { site: 1, seed, value, day, fires });
   const s = sim.state;
-  const ring = s.structures.filter((o) => o.kind === 'wall' || o.kind === 'gate');
-  if (layout !== 'fires') for (const o of s.structures) if (o.kind === 'campfire') o.burns = 1e9;
-  if (layout === 'camp') s.structures = s.structures.filter((o) => !ring.includes(o));
+  if (!fires) for (const o of s.structures) if (o.kind === 'campfire') o.burns = 1e9;
+  const walls = s.structures.filter((o) => o.kind === 'wall');
+  const gates = s.structures.filter((o) => o.kind === 'gate');
+  if (ring !== 'wall') s.structures = s.structures.filter((o) => !walls.includes(o) && (ring || !gates.includes(o)));
   sim.base.refresh();
-  if (layout === 'stone') {
-    const at = ring.filter((o) => o.kind === 'wall');
-    s.structures = s.structures.filter((o) => !at.includes(o));
-    sim.base.refresh();
-    for (const { x, y } of at) tryRaise(sim, 'stoneWall', x, y);
-  }
-  if (layout === 'spikes') {
-    const { x: mx, y: my } = SITES[1]!;
-    // Two steps out from the gates, where they come through, and beside them.
-    for (const g of ring.filter((o) => o.kind === 'gate')) {
-      const d = Math.hypot(g.x - mx, g.y - my);
-      const [ux, uy] = [(g.x - mx) / d, (g.y - my) / d];
-      for (const k of [-2, -1, 0, 1, 2]) for (const out of [1.6, 2.7]) tryRaise(sim, 'spikeTrap', Math.round(g.x + ux * out - uy * k), Math.round(g.y + uy * out + ux * k));
-    }
+  if (ring === 'stoneWall') for (const { x, y } of walls) tryRaise(sim, 'stoneWall', x, y);
+  const { x: mx, y: my } = SITES[1]!;
+  for (const g of gates) {
+    const d = Math.hypot(g.x - mx, g.y - my);
+    const [ux, uy] = [(g.x - mx) / d, (g.y - my) / d];
+    for (const k of BESIDE) for (const out of ROWS.slice(0, rows)) tryRaise(sim, 'spikeTrap', Math.round(g.x + ux * out - uy * k), Math.round(g.y + uy * out + ux * k));
   }
   sim.base.refresh();
   return sim;
+}
+
+/** Materials in the walls, gates and spikes of a base, with the rope in its fibre. */
+export function price(layout: LayoutId): { wood: number; stone: number; fibre: number; pieces: number } {
+  const out = { wood: 0, stone: 0, fibre: 0, pieces: 0 };
+  for (const { kind } of base(layout, 1, 4, 85).state.structures) {
+    if (!['wall', 'stoneWall', 'gate', 'spikeTrap'].includes(kind)) continue;
+    const { wood = 0, stone = 0, rope = 0 } = STRUCTURES[kind].cost;
+    out.wood += wood;
+    out.stone += stone;
+    out.fibre += rope * RECIPES.rope.needs.fibre!;
+    out.pieces++;
+  }
+  return out;
 }
 
 /** One raid that is forced on somebody at home. With `weapon` null and no `skill` they only sit there. */
@@ -115,7 +141,7 @@ export function besiege(layout: LayoutId, seed: number, { weapon = 'spear' as Ha
   add(p.pack, 14, 'lantern', 1);
   p.weapon = weapon;
   const plays = skill && armed(seed, skill);
-  const out: Siege = { health: 0, pieces: 0, seconds: 0, fell: false, beaten: false };
+  const out: Siege = { health: 0, pieces: 0, seconds: 0, sprung: 0, fell: false, beaten: false };
   let came = -1;
   for (let i = 0; i < (TIME.day - TIME.duskStarts) * TICK_RATE; i++) {
     Object.assign(p.needs, { hunger: 100, thirst: 100, warmth: 100 });
@@ -125,6 +151,7 @@ export function besiege(layout: LayoutId, seed: number, { weapon = 'spear' as Ha
     for (const e of sim.events) {
       if (e.type === 'raid') came = sim.state.tick;
       if (e.type === 'pieceGone' && e.broken) out.pieces++;
+      if (e.type === 'sprung') out.sprung++;
       if (e.type === 'keptBreak') out.beaten = true;
     }
     const { raid } = sim.state.attention;

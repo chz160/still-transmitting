@@ -14,7 +14,7 @@ import { gathering, homeNear, hushed, stepAttention, stir, turnOf } from '../../
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { canGetAt } from '../../src/sim/systems/keptErrands.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
-import { raidParty } from '../../src/sim/systems/raid.ts';
+import { endRaid, raidParty } from '../../src/sim/systems/raid.ts';
 import { sleep, stageNow } from '../../src/sim/systems/sleep.ts';
 import { tilesAround } from '../../src/sim/systems/structures.ts';
 import { closeBox, rob } from '../../src/sim/systems/theft.ts';
@@ -750,6 +750,15 @@ describe('a raid', () => {
       wait(sim, 60, () => look(sim));
       expect(sim.state.kept.filter((k) => sim.state.groups[k.group]?.raid)).toEqual([]);
       for (const d of vanished) expect(d).toBeGreaterThan(12);
+    }
+  });
+
+  it('leaves 25 behind, whatever there was before', () => {
+    for (const value of [76, 92]) {
+      const sim = untilThen(evening('raid', { value }), (s) => Boolean(s.state.attention.raid?.group));
+      endRaid(sim);
+      expect(sim.state.attention.value).toBe(25);
+      expect(sim.state.attention.raid!.over).toBe(true);
     }
   });
 

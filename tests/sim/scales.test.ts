@@ -3,7 +3,9 @@ import { ATTENTION, STAGES } from '../../src/data/attention.ts';
 import { ITEMS } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import { RACK } from '../../src/data/structures.ts';
-import { besiege, duel, type Hand, type LayoutId, type Weighed } from '../helpers/scales.ts';
+import { besiege, duel, LAYOUTS, type Hand, type LayoutId, type Weighed } from '../helpers/scales.ts';
+
+type Raids = Record<'health' | 'pieces' | 'seconds' | 'caught', number>;
 
 /** What docs/BALANCE.md says each weapon, meal and base is for. `scripts/scales.ts` prints all of it, on more seeds. */
 
@@ -53,16 +55,29 @@ describe('no meal makes the others pointless', () => {
 });
 
 describe('no base makes the others pointless', () => {
-  it('what is built is felt in a raid, and nothing saves somebody who only sits there', { meta: { seconds: 180 } }, () => {
-    const seeds = [1, 2, 3, 4, 5, 6];
-    const mean = (layout: LayoutId, weapon: Hand, skill: 'clumsy' | null, of: 'health' | 'pieces' | 'seconds') => seeds.reduce((n, seed) => n + besiege(layout, seed, { weapon, skill })[of], 0) / seeds.length;
-    const [camp, wood, stone] = (['camp', 'wood', 'stone'] as const).map((l) => mean(l, 'spear', 'clumsy', 'health'));
-    console.log(`health lost with a spear: ${camp!.toFixed(0)} in the open, ${wood!.toFixed(0)} behind wood, ${stone!.toFixed(0)} behind stone`);
-    expect(wood!).toBeLessThan(camp!);
-    expect(stone!).toBeLessThan(wood!);
-    // Spikes at the gates end it sooner.
-    expect(mean('spikes', 'spear', 'clumsy', 'seconds')).toBeLessThan(mean('wood', 'spear', 'clumsy', 'seconds') * 0.8);
-    expect(seeds.filter((seed) => besiege('stone', seed, { weapon: null, skill: null }).fell).length).toBeGreaterThan(4);
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const raids = (layout: LayoutId, weapon: Hand, skill: 'clumsy' | null) => {
+    const all = seeds.map((seed) => besiege(layout, seed, { weapon, skill }));
+    const mean = (of: 'health' | 'pieces' | 'seconds') => all.reduce((n, s) => n + s[of], 0) / all.length;
+    const r = { health: mean('health'), pieces: mean('pieces'), seconds: mean('seconds'), caught: all.filter((s) => s.fell).length };
+    console.log(`${LAYOUTS[layout].name}, ${weapon ?? 'sits there'}: ${r.health.toFixed(0)} health, ${r.pieces.toFixed(1)} pieces, ${r.seconds.toFixed(0)} s, caught ${r.caught} of ${seeds.length}`);
+    return r;
+  };
+
+  it('what is built is felt in a raid by somebody slow with a spear', { meta: { seconds: 180 } }, () => {
+    const [camp, wood, stone, spikes] = (['camp', 'wood', 'stone', 'spikes'] as const).map((l) => raids(l, 'spear', 'clumsy')) as [Raids, Raids, Raids, Raids];
+    expect(wood.health).toBeLessThan(camp.health);
+    expect(stone.health).toBeLessThan(wood.health);
+    expect(stone.pieces).toBeLessThan(wood.pieces);
+    // Spikes at the gates end it sooner, and the open is over sooner than a closed ring.
+    expect(spikes.seconds).toBeLessThan(wood.seconds * 0.8);
+    expect(camp.seconds).toBeLessThan(wood.seconds);
+  });
+
+  it('none of them stands in for somebody who defends it, not even one with spikes', { meta: { seconds: 180 } }, () => {
+    for (const layout of ['wood', 'stone', 'row'] as const) expect(raids(layout, null, null).caught, layout).toBeGreaterThan(7);
+    // Two rows before every gate cost half as much again as the ring, and are no better than a coin.
+    expect(raids('spikes', null, null).caught).toBeGreaterThan(3);
   });
 });
 

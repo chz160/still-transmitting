@@ -101,7 +101,6 @@ interface Moving {
   bump: { x: number; y: number };
   shake: number;
 }
-/** Plays on frame by frame, and says after each of them what moves in the picture and what became of the pieces. `worn` is whether broken ones are drawn: their mesh also holds the bags of the dead, and that of the player lies in the cave. */
 /**
  * The moment before a blow of a Breaker leaves a wall beside the player about to fall. The next few bring it down. When that is depends on the numbers of the balance,
  * so it is looked for: one goes on until it happens, and the other, which is the same, stops a third of a second before.
@@ -111,6 +110,7 @@ function aboutToGive(): Sim {
   const { tick } = untilThen(raid(), (s) => s.events.some((e) => e.type === 'pieceGives')).state;
   return untilThen(raid(), (s) => s.state.tick >= tick - TICK_RATE / 3);
 }
+/** Plays on frame by frame, and says after each of them what moves in the picture and what became of the pieces. `worn` is whether broken ones are drawn: their mesh also holds the bags of the dead, and that of the player lies in the cave. */
 const watch = (page: Page, n: number) => page.evaluate((n) => Array.from({ length: n }, () => {
   window.__frames(1);
   const { sim, engine } = window.__game;

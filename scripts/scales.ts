@@ -4,12 +4,14 @@ import { FISTS, ITEMS, type ItemId } from '../src/data/items.ts';
 import { LASTS } from '../src/data/needs.ts';
 import { NODES, type NodeKind } from '../src/data/nodes.ts';
 import { NOISE } from '../src/data/noise.ts';
-import { besiege, chase, duel, HANDS, LAYOUTS, round, SKILL, type Hand, type Skill } from '../tests/helpers/scales.ts';
+import { besiege, chase, duel, HANDS, LAYOUTS, price, round, SKILL, type Hand, type LayoutId, type Siege, type Skill } from '../tests/helpers/scales.ts';
 
-/** Weapons, bases and food on the scales, as tables for docs/BALANCE.md: `npx tsx scripts/scales.ts [weapons] [bases] [food]`, all three if nothing is named. It says what somebody made of a few rules gets out of them, not what is fun. */
+/** Weapons, bases and food on the scales, as tables for docs/BALANCE.md: `npx tsx scripts/scales.ts [weapons] [bases] [food] [day …]`, all three if nothing is named. The days are those of the raids on the bases, 4 if none is given. It says what somebody made of a few rules gets out of them, not what is fun. */
 
 const SEEDS = 20;
-const wanted = process.argv.slice(2);
+const args = process.argv.slice(2);
+const wanted = args.filter((a) => !Number(a));
+const days = args.map(Number).filter(Boolean);
 const on = (what: string) => !wanted.length || wanted.includes(what);
 const print = (head: string[], rows: (string | number)[][]) => console.log([`| ${head.join(' | ')} |`, `|---|${'---:|'.repeat(head.length - 1)}`, ...rows.map((r) => `| ${r.join(' | ')} |`), ''].join('\n'));
 const name = (hand: Hand) => (hand ? ITEMS[hand].name : 'Bare hands');
@@ -32,13 +34,17 @@ if (on('weapons')) {
 
 if (on('bases')) {
   const who: [string, Hand, Skill | null][] = [['spear', 'spear', 'steady'], ['spear, clumsy', 'spear', 'clumsy'], ['machete', 'machete', 'steady'], ['bow', 'bow', 'steady'], ['sits there', null, null]];
-  const n = SEEDS / 2;
-  console.log(`One forced raid of four on the fourth night, ${n} seeds: health lost, pieces lost, seconds, times that they got the player:\n`);
-  print(['Player', ...LAYOUTS], who.map(([title, weapon, skill]) => [title, ...LAYOUTS.map((layout) => {
-    const all = Array.from({ length: n }, (_, i) => besiege(layout, i + 1, { weapon, skill }));
-    const mean = (of: (s: (typeof all)[number]) => number) => all.reduce((a, s) => a + of(s), 0) / n;
-    return `${mean((s) => s.health).toFixed(0)}, ${mean((s) => s.pieces).toFixed(1)}, ${mean((s) => s.seconds).toFixed(0)} s, ${all.filter((s) => s.fell).length}`;
-  })]));
+  const layouts = Object.keys(LAYOUTS) as LayoutId[];
+  const titles = layouts.map((l) => LAYOUTS[l].name);
+  for (const day of days.length ? days : [4]) {
+    console.log(`One forced raid on night ${day}, ${SEEDS} seeds: health lost, pieces lost, seconds, times that they got the player:\n`);
+    const all = who.map(([, weapon, skill]) => layouts.map((layout) => Array.from({ length: SEEDS }, (_, i) => besiege(layout, i + 1, { weapon, skill, day }))));
+    const mean = (raids: readonly Siege[], of: (s: Siege) => number) => raids.reduce((a, s) => a + of(s), 0) / raids.length;
+    print(['Player', ...titles], who.map(([title], i) => [title, ...all[i]!.map((r) => `${mean(r, (s) => s.health).toFixed(0)}, ${mean(r, (s) => s.pieces).toFixed(1)}, ${mean(r, (s) => s.seconds).toFixed(0)} s, ${r.filter((s) => s.fell).length}`)]));
+    console.log(`Times that a trap went off: ${layouts.flatMap((l, j) => (LAYOUTS[l].rows ? `${LAYOUTS[l].name} ${mean(all.flatMap((a) => a[j]!), (s) => s.sprung).toFixed(1)}` : [])).join('; ')}\n`);
+  }
+  const costs = layouts.map(price);
+  print(['Walls, gates and spikes', ...titles], (['pieces', 'wood', 'stone', 'fibre'] as const).map((of) => [of, ...costs.map((c) => c[of])]));
 }
 
 if (on('food')) {

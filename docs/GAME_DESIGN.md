@@ -462,7 +462,7 @@ built can be taken down by hand, by whoever stands beside it, on either side. Ea
 | Stone wall | 1 | 3 wood, 6 stone | 380 | Blocks |
 | Gate | 1 | 5 wood, 1 rope | 180 | Opens for the player only |
 | Storage box | 1 | 8 wood | 100 | 16 stacks |
-| Spike trap | 1 | 4 wood, 2 rope | 60 | 35 damage to Kept, 5 uses, repairable |
+| Spike trap | 1 | 4 wood, 2 rope | 60 | 30 damage to Kept, 5 uses, repairable |
 | Snare | 1 | 2 wood, 1 rope | 30 | Catches a hare, 40% per half day, 5 times, repairable |
 | Water collector | 1 | 5 wood, 3 leaves | 60 | Fills 1 water per 60 s; 1 per 8 s in rain; holds 5 |
 | Drying rack | 1 | 5 wood, 1 rope | 60 | Dries up to 3 meat, 120 s each |

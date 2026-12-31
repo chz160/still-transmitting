@@ -17,7 +17,7 @@ import { dismantle } from '../../src/sim/systems/build.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { hurtKept, spawnKept } from '../../src/sim/systems/kept.ts';
 import { arrive, arriveTogether } from '../../src/sim/systems/keptArrive.ts';
-import { circle } from '../../src/sim/systems/keptBrain.ts';
+import { circle, isWounded } from '../../src/sim/systems/keptBrain.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
 import { canHit } from '../../src/sim/systems/keptMove.ts';
 import { gapTo, hurtStructure, middleOf, pieceById } from '../../src/sim/systems/structures.ts';
@@ -408,15 +408,15 @@ describe('a Breaker that cannot have what it wants', () => {
 describe('a trap under a Kept', () => {
   const MODES: KeptMode[] = ['watch', 'circle', 'charge', 'strike', 'recover', 'flee', 'wreck'];
 
-  it('costs it the same 35 whatever it is doing, and does not stop an arm that is up', () => {
-    expect(SPIKES.damage).toBe(35);
+  it('costs it the same 30 whatever it is doing, and does not stop an arm that is up', () => {
+    expect(SPIKES.damage).toBe(30);
     for (const mode of MODES) {
       const sim = field();
       raise(sim, 'spikeTrap', X, Y);
       const k = kept(sim, 'breaker', X + 0.5, Y + 0.5, { mode, until: 9, t: 0 });
       run(sim, 1 / 30);
-      expect(k.hp, mode).toBe(KEPT.breaker.hp - 35);
-      expect(sim.events.find((e) => e.type === 'keptHit'), mode).toMatchObject({ damage: 35, trap: true });
+      expect(k.hp, mode).toBe(KEPT.breaker.hp - 30);
+      expect(sim.events.find((e) => e.type === 'keptHit'), mode).toMatchObject({ damage: 30, trap: true });
       if (mode === 'strike') expect(k.mode).toBe('strike');
     }
     // The same blow from the player goes by what it is doing.
@@ -426,19 +426,33 @@ describe('a trap under a Kept', () => {
     expect(k.hp).toBe(KEPT.breaker.hp - 30);
   });
 
+  it('puts nobody out of a fight with a single step, or one that a Caller takes would end a raid', () => {
+    for (const type of ['watcher', 'caller', 'breaker'] as const) {
+      const sim = field();
+      raise(sim, 'spikeTrap', X, Y);
+      const k = kept(sim, type, X + 0.5, Y + 0.5, { mode: 'circle' });
+      bind(sim, [k, kept(sim, 'watcher', X + 8, Y), kept(sim, 'watcher', X + 8, Y + 1), kept(sim, 'watcher', X + 8, Y + 2)]);
+      run(sim, 1 / 30);
+      expect(k.hp, type).toBe(KEPT[type].hp - SPIKES.damage);
+      expect([k.mode === 'down', sim.state.groups[k.group]!.broken], type).toEqual([false, false]);
+      // A Caller stays out of the fight anyway. The others go on with it.
+      if (type !== 'caller') expect(isWounded(k), type).toBe(false);
+    }
+  });
+
   it('does not set a Breaker on the player, nor tell a Hollow where they are', () => {
     const sim = field();
     const wall = raise(sim, 'wall', X + 4, Y);
     raise(sim, 'spikeTrap', X, Y);
     const k = kept(sim, 'breaker', X - 1.5, Y + 0.5);
     expect(until(sim, 12, () => !whole(wall))).toBeGreaterThan(0);
-    expect([k.hp, k.grudge]).toEqual([KEPT.breaker.hp - 35, 0]);
+    expect([k.hp, k.grudge]).toEqual([KEPT.breaker.hp - 30, 0]);
 
     const dark = field();
     raise(dark, 'spikeTrap', X, Y);
     const hollow = spawnKept(dark, 'hollow', X + 0.5, Y + 0.5);
     run(dark, 0.5);
-    expect(hollow.hp).toBe(KEPT.hollow.hp - 35);
+    expect(hollow.hp).toBe(KEPT.hollow.hp - 30);
     // It does not go after its own wound either.
     expect(hollow.heard).toBeNull();
   });
