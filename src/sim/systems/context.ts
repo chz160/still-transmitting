@@ -160,10 +160,12 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
   const rescue = toRescue(sim);
   const about = all.some((c) => c.target.obstacle && aside(c) < TARGET.meant) ? RANK.behind : RANK.game;
   const onShed = all.some((c) => c.rank === RANK.shed && c.dist < PICKUP.under);
+  // In a pond there is water whichever way they turn.
+  const wades = sim.area.fresh[Math.floor(p.y) * sim.area.w + Math.floor(p.x)] === 1;
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
-    if (onShed && isLasting(c) && aside(c) >= TARGET.meant) continue;
+    if (onShed && isLasting(c) && (aside(c) >= TARGET.meant || (c.target.verb === 'fill' && wades))) continue;
     if (rescue && aside(c) >= rescue.off && (!URGENT.has(c.target.verb) || opensPack(c.target) || isShed(c.target)) && !inTheWay(sim, c, rescue.gap)) continue;
     const stray = c.rank === RANK.hunt && !means(p, c, all);
     if (stray && p.pressed?.verb === 'refused') continue;
@@ -220,10 +222,10 @@ function isWedged(sim: Sim): boolean {
 const busyThumb = (p: Player) => p.pressed !== null && !['attack', 'nothing', 'refused'].includes(p.pressed.verb);
 
 /**
- * What is there for ever, and is not waited for: a way in or out, a box, a bag out of which nothing more fits, a page that has been read. It is no work that is done some time, so what was put down right in a mouth or in the
+ * What is there for ever, and is not waited for: a way in or out, a box, water, a bag out of which nothing more fits, a page that has been read. It is no work that is done some time, so what was put down right in a mouth or in the
  * corner behind a box could never be taken up again if these always came first.
  */
-const isLasting = ({ rank, target: { verb } }: Choice): boolean => verb === 'enter' || verb === 'store' || (rank === RANK.tend && (verb === 'look' || verb === 'read' || verb === 'recover'));
+const isLasting = ({ rank, target: { verb } }: Choice): boolean => verb === 'enter' || verb === 'store' || verb === 'fill' || (rank === RANK.tend && (verb === 'look' || verb === 'read' || verb === 'recover'));
 
 /** How far off the player looks. What the button is on gets a little for free, so that a thumb that trembles or a deer that walks changes nothing. */
 const aside = (c: Choice) => c.off - (c.kept ? TARGET.steady : 0);

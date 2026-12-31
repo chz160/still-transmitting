@@ -348,7 +348,7 @@ describe('what counts as any other thing again', () => {
 
 describe('beside what is there for ever', () => {
   /** Every spot within reach of a way in or out, or of something to look at, on which a thing can lie; and whether there is one from which the button takes it. */
-  function lost(sim: Sim, at: { x: number; y: number }, reach: ReadonlySet<number>): string[] {
+  function lost(sim: Sim, at: { x: number; y: number }, reach: ReadonlySet<number>, around = 1.5): string[] {
     const a = sim.area;
     const p = sim.state.player;
     const free = (x: number, y: number, r: number) => reach.has(Math.floor(y) * a.w + Math.floor(x)) && canStand(sim, a, x, y, r, heightAt(a, Math.floor(x), Math.floor(y))) && obstacleDepth(sim, a, x, y, r) === 0;
@@ -358,7 +358,7 @@ describe('beside what is there for ever', () => {
       return out;
     };
     const bad: string[] = [];
-    for (const o of spots(at.x, at.y, 1.5, 0.5, 0.15)) {
+    for (const o of spots(at.x, at.y, around, 0.5, 0.15)) {
       const drop: Drop = { id: 901, area: a.id, ...o, item: 'machete', n: 1, delay: 0, shed: true };
       sim.state.drops = [drop];
       const got = spots(o.x, o.y, 1.8, 0.3, PLAYER.radius).some(({ x, y }) => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {
@@ -434,6 +434,51 @@ describe('beside what is there for ever', () => {
     // One that has something for them goes first, whichever way they look.
     p.pack = [];
     expect(turned(Math.PI)).toMatchObject({ verb: 'recover' });
+  });
+
+  it('can always be taken up again beside fresh water and in it, with room for more of that', () => {
+    const sim = newGame({ seed: 1, area: 'island', peaceful: true });
+    const a = sim.area;
+    const p = sim.state.player;
+    p.pack = [];
+    const all = flood(sim, a, p, new Set());
+    for (const n of a.nodes) if (!n.name) sim.nodeChange('island', n.tile).back = 1e9;
+    // Every fifth place in a pond, and the strip of land between two of them.
+    const wet = [...a.fresh.keys()].filter((t) => a.fresh[t] && all.has(t)).filter((_, i) => i % 5 === 0).map((t) => ({ x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 }));
+    expect(wet.length).toBeGreaterThan(150);
+    expect([...wet, { x: 155.5, y: 120.5 }].flatMap((at) => lost(sim, at, all, 0))).toEqual([]);
+  });
+
+  it('leaves the water to whoever looks at it from the bank, or stands in it a step away', () => {
+    const sim = newGame({ seed: 1, area: 'island', peaceful: true });
+    const a = sim.area;
+    const p = sim.state.player;
+    p.pack = [];
+    for (const n of a.nodes) if (!n.name) sim.nodeChange('island', n.tile).back = 1e9;
+    const isWet = (x: number, y: number) => a.fresh[Math.floor(y) * a.w + Math.floor(x)] === 1;
+    const stands = (x: number, y: number) => canStand(sim, a, x, y, PLAYER.radius, heightAt(a, Math.floor(x), Math.floor(y))) && obstacleDepth(sim, a, x, y, PLAYER.radius) === 0;
+    const turned = (facing: number) => ((p.facing = facing), (p.aim = null), verb(sim));
+    const put = (d: number) => (sim.state.drops = [{ id: 901, area: 'island', x: p.x + d, y: p.y, item: 'stone', n: 9, delay: 0, shed: true }]);
+    const tiles = [...a.fresh.keys()].map((t) => ({ x: (t % a.w) + 0.5, y: Math.floor(t / a.w) + 0.5 }));
+
+    // Land to the west, a pond to the east.
+    const bank = tiles.find(({ x, y }) => [-2, -1, 0].every((dx) => [-1, 0, 1].every((dy) => !isWet(x + dx, y + dy) && stands(x + dx, y + dy))) && isWet(x + 1, y))!;
+    standAt(sim, bank.x + 0.2, bank.y);
+    put(0);
+    expect([turned(0), turned(Math.PI)]).toEqual(['fill', 'pickup']);
+
+    const pond = tiles.find(({ x, y }) => [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => isWet(x + dx, y + dy) && stands(x + dx, y + dy))))!;
+    standAt(sim, pond.x, pond.y);
+    put(PICKUP.under - 0.1);
+    expect([turned(0), turned(Math.PI)]).toEqual(['pickup', 'pickup']);
+    put(PICKUP.under + 0.1);
+    expect([turned(0), turned(Math.PI)]).toEqual(['fill', 'fill']);
+    // The thumb that draws water does not go on to take them.
+    run(sim, 0.2, { action: true });
+    put(0);
+    run(sim, 3, { action: true });
+    expect(have(sim)).toBe(0);
+    expect(have(sim, 'dirtyWater')).toBeGreaterThan(0);
   });
 
   it('does not keep anybody from going in who looks that way', () => {
