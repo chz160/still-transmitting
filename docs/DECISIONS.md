@@ -907,6 +907,7 @@ is through after 52 s of play; people read, look and wander, and nobody has time
   reaches 1.9 m; and neither could one in the corner behind the chart in the Tidewell. A test goes over every spot at all mouths and clues, and `npm run ordeal` found the bag. Whoever looks at the mouth or the box still gets that.
 - **The bot remembers what it has thrown out and presses for it when it needs it.** It got that back by accident before, and without it the noise of the trees that it felled instead brought more of the Kept.
   It stands where no bush, tree, water or piece with work for the button is in reach (`standClear`), and leaves the thing alone if there is no such place. At first it walked right onto it, and stood there while the button was for the bush.
+- **What the bot has got for a goal counts as needed for as long as the goal is there.** With a full bag it threw that out, or put it into the box, on the way to where it was used. Before, it got it back by walking over it, so nobody saw that; now one game in 26 of the whole story did not come to its end.
 - **The words are over the thing and not on the button,** as with cooking: there is no room for them on it. A screen reader hears "Pick up 9 stone" at the button. With a full bag there are none: the button is dim, and a tap says why.
 
 ## Fog that hides something (#180)
