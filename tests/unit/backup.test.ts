@@ -588,6 +588,120 @@ describe('a phone that goes off without warning', () => {
     expect(server.rows()).toHaveLength(1);
   });
 
+  describe('and has only the new code left, while the backup was already on', () => {
+    /** Turned on and copied, and off again before the browser has written down more than the code. The database has it all. */
+    const crashed = async () => {
+      way = async (go) => {
+        writeDown();
+        return go();
+      };
+      const a = here();
+      expect(await a.start(at(500))).toBeNull();
+      way = null;
+      expect(JSON.stringify(written)).toContain('fresh');
+      return a.link!.code;
+    };
+    /** Turning it on has replaced nothing, and gives the page that asks: with the code, and with nothing that goes on by itself. */
+    const asked = async (b: Backup, code: string, state: GameState) => {
+      expect(await b.start(state)).toBe('other');
+      expect(await tickThere(b)).toBe(500);
+      expect(b.link!.code).toBe(code);
+      expect(b.stalled(state)).not.toBeNull();
+      // The same for a second tap.
+      expect(await b.start(state)).toBe('other');
+    };
+
+    it.each(['before it goes on with the game', 'after that'])('does not replace the later copy without asking if the database hangs, when it is turned on again %s', async (when) => {
+      const code = await crashed();
+      db.kept.way = never;
+      let b = restart();
+      await through(b);
+      expect(b.link).toBeNull();
+      if (when === 'after that') b.goOn(at(100), async () => true);
+      await asked(b, code, at(110));
+      expect(b.stalled(at(110))).toBe('strange');
+      if (when !== 'after that') b.goOn(at(110), async () => true);
+      // Played for longer than the copy, in this visit and in one in which the database answers.
+      expect(await b.now(at(600))).toBe('other');
+      db.kept.way = null;
+      b = here();
+      expect(await b.now(at(610))).toBe('other');
+      expect(await tickThere(b)).toBe(500);
+      // Once, and then no more.
+      expect(await b.now(at(620), await seenBy(b))).toBeNull();
+      expect(await here().now(at(630))).toBeNull();
+      expect(server.rows()).toHaveLength(1);
+    });
+
+    it('nor with another game, which would else not count as an earlier one', async () => {
+      const code = await crashed();
+      db.kept.way = never;
+      const b = restart();
+      b.goOn(at(5, 2), async () => true);
+      await asked(b, code, at(10, 2));
+      db.kept.way = null;
+      const c = here();
+      expect(await c.now(at(20, 2))).toBe('other');
+      expect(await tickThere(c)).toBe(500);
+    });
+
+    it('nor if the database answers in the middle of that, and the player is not told that this game has a copy', async () => {
+      const code = await crashed();
+      db.kept.way = async () => {
+        db.kept.way = null;
+        throw new DOMException('not now', 'UnknownError');
+      };
+      const b = restart();
+      await through(b);
+      await asked(b, code, at(110));
+      expect(b.stalled(at(110))).toBe('older');
+    });
+
+    it('nor if the database then says that the code was forgotten, whose copy is still there', async () => {
+      const code = await crashed();
+      await here().forget(false);
+      db.kept.way = async () => {
+        db.kept.way = null;
+        throw new DOMException('not now', 'UnknownError');
+      };
+      const b = restart();
+      await through(b);
+      await asked(b, code, at(110));
+      // Whoever turns it on means it, so an older note does not turn it off again.
+      const c = here();
+      await through(c);
+      expect(c.link!.code).toBe(code);
+    });
+  });
+
+  it('is turned on without a question if the database never answers and the answer got lost, and after a restart with one', async () => {
+    db.kept.way = never;
+    const lost: typeof way = async (go) => {
+      await go();
+      return down();
+    };
+    const b = here();
+    way = lost;
+    expect(await b.start(at(10))).toBe('away');
+    expect(await b.start(at(20))).toBe('away');
+    way = null;
+    // This page has sent what is there.
+    expect(await b.start(at(30))).toBeNull();
+    expect(server.rows()).toHaveLength(1);
+    expect(await here().now(at(40))).toBeNull();
+
+    server.db.prepare('DELETE FROM backups').run();
+    first.map.clear();
+    way = lost;
+    expect(await here().start(at(50))).toBe('away');
+    way = null;
+    const c = here();
+    expect(await c.start(at(60))).toBe('other');
+    expect(await c.now(at(60), await seenBy(c))).toBeNull();
+    expect(await here().now(at(70))).toBeNull();
+    expect(server.rows()).toHaveLength(1);
+  });
+
   it('has the code again that it lost altogether, and makes no other one', async () => {
     const a = here();
     await a.start(at(10));
@@ -1165,6 +1279,18 @@ describe('an older game than the copy', () => {
     await settle();
     expect(b.stalled(at(600))).toBe('strange');
     expect(await phone().now(at(600))).toBe('other');
+  });
+
+  it('keeps nothing else waiting for longer than a moment, if the phone never says whether another tab has the game', async () => {
+    await phone().start(at(500));
+    const b = phone();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    b.goOn(at(100), () => new Promise(() => {}));
+    const sent = b.now(at(600));
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    expect(await Promise.race([sent, new Promise((done) => setTimeout(() => done('still waiting'), 2000))])).toBe('other');
+    expect(await tickThere(b)).toBe(500);
   });
 
   it('is not forgotten to be one either if the copy came from this page, which could not keep its game', async () => {
