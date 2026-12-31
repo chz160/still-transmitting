@@ -132,7 +132,7 @@ test('nothing of it is in what players get, and all of it in a preview', { timeo
   };
   const [players, preview] = [await made('production'), await made('preview')];
   // Words of the pages, of the scenes and of the storage that stands in for the real one.
-  const words = ['Measure this phone', 'It was broken off', 'Without the cap of 60', 'Three scenes to measure', 'is still that of the game', 'EXT_disjoint_timer_query', '.trial h2'];
+  const words = ['Measure this phone', 'It was broken off', 'Without the cap', 'Three scenes to measure', 'is still that of the game', 'EXT_disjoint_timer_query', '.trial h2'];
   for (const w of words) {
     // three.js knows the name of the clock itself.
     if (w !== 'EXT_disjoint_timer_query') expect(players.text.includes(w), w).toBe(false);

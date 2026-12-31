@@ -298,7 +298,7 @@ test('how often a pixel is worked out in the three scenes', async ({ page }) => 
 /** A little more than it is now. There is no budget for it, because what it costs depends on the chip. */
 const MOST_SHADED: Record<TrialName, number> = { raid: 1.45, forest: 1.5, warden: 1.45 };
 
-test('the page of numbers fits on one screen, says what was drawn and what it cannot tell, and goes on to the next scene', async ({ page }) => {
+test('the page of numbers fits on one screen, says what was drawn and what it cannot tell, and goes on to the next scene', async ({ page }, info) => {
   test.setTimeout(300_000);
   await page.goto('/?scene');
   await countGl(page, false);
@@ -324,7 +324,7 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   await expect(value('Frames a second, average')).toHaveText('60.0');
   await expect(value('In the slowest second')).toHaveText(/^(59|60)$/);
   await expect(value('Slowest 1%, longest')).toHaveText('16.7 ms, 17');
-  await expect(value('Without the cap of 60')).toHaveText('120 a second');
+  await expect(value('Without the cap')).toHaveText('120 a second');
   await expect(value('Screen asks')).toHaveText('120 a second');
   await expect(value('Size')).toHaveText(/^915×412 at [\d.]+ of 1\.00$/);
   await expect(value('Main thread')).toHaveText(/^[\d.]+ ms, \d+%$/);
@@ -338,8 +338,14 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   for (const [width, height] of [[915, 412], [915, 340], [740, 360], [667, 375]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => window.__frames(1, 16.7));
-    expect(await numbers.evaluate((e) => e.scrollHeight - e.clientHeight), `${width}×${height}`).toBeLessThanOrEqual(0);
-    expect(await audit(page), `${width}×${height}`).toEqual([]);
+    // Some phones have a wider font than this machine.
+    for (const font of ['', '"DejaVu Sans"']) {
+      await page.evaluate((font) => (document.body.style.fontFamily = font), font);
+      await page.screenshot({ path: info.outputPath(`${width}${font && '-wide'}.png`) });
+      expect.soft(await numbers.evaluate((e) => e.scrollHeight - e.clientHeight), `${width}×${height} ${font}`).toBeLessThanOrEqual(0);
+      expect.soft(await audit(page), `${width}×${height} ${font}`).toEqual([]);
+    }
+    await page.evaluate(() => (document.body.style.fontFamily = ''));
   }
   await page.setViewportSize({ width: 915, height: 412 });
   await page.getByRole('link', { name: `Next: ${TITLES.raid}` }).tap();

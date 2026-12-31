@@ -22,6 +22,8 @@ const STYLE = `<style>
 .trial .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .trial .go { display: grid; place-items: center; min-width: 0; min-height: 48px; height: 48px; padding: 0 18px; font-size: 17px; color: inherit; text-decoration: none; }
 .trial .go:not(.quiet) { color: var(--signal-ink); }
+@media (max-width: 760px) { .trial .cols { gap: 0 14px; } .trial dl div { gap: 6px; } .trial .go { padding: 0 11px; font-size: 16px; } }
+@media (max-height: 380px) { .trial.numbers { gap: 5px; padding-top: calc(var(--st) + 4px); padding-bottom: calc(var(--sb) + 4px); } }
 .trial.card { align-content: end; justify-items: start; background: linear-gradient(75deg, #081013e8 32%, #081013bf 62%, transparent 86%); }
 .trial.card p { max-width: 58ch; }
 </style>`;
@@ -76,13 +78,13 @@ export function numbersPage({ scene, play, free, asked, screen, drawn, version, 
         ${row('In the slowest second', `${play.slowest}`)}
         ${row('Slowest 1%, longest', `${ms(play.gap.p99)}, ${Math.round(play.gap.longest)}`)}
         ${row('Late frames', `${play.late} of ${play.frames}`)}
-        ${row('Without the cap of 60', `${free.fps.toFixed(0)} a second`)}
+        ${row('Without the cap', `${free.fps.toFixed(0)} a second`)}
         ${row('Screen asks', `${asked.toFixed(0)} a second`)}
         ${row('Quality', play.levels.map(([name, s]) => `${name} ${Math.round(s)} s`).slice(-3).join(', '))}
       </dl>
       <dl>
         ${row('Main thread, of 16.7 ms', `${ms(main.mean)}, ${share(main.mean)}`)}
-        ${row('Its slowest 1%', `${ms(main.p99)}, ${share(main.p99)}`)}
+        ${row('Slowest 1% of it', `${ms(main.p99)}, ${share(main.p99)}`)}
         ${row('Of that, the game', `${ms(play.work.mean)}, ${ms(play.work.p99)}`)}
         ${row('Graphics chip', play.chip ? `${ms(play.chip.mean)}, ${ms(play.chip.p99)}` : 'browser does not say', !play.chip)}
         ${row('Draw calls, most', `${play.calls.mean.toFixed(0)}, ${play.calls.most}`)}
