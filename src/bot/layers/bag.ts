@@ -11,8 +11,11 @@ export const tidy: Layer = {
   name: 'bag',
   think(m) {
     const { me } = m.view;
+    const bound = m.stowing;
+    m.stowing = null;
     if (m.freeStacks >= BOT.spareStacks) return null;
-    const box = m.memory.pieces().find((s) => s.kind === 'storage' && s.done && s.box!.length < 14 && Math.hypot(middle(s).x - me.x, middle(s).y - me.y) < 10);
+    // The way there may lead around something. Without the wider circle it would turn round at the edge of it again and again.
+    const box = m.memory.pieces().find((s) => s.kind === 'storage' && s.done && s.box!.length < 14 && Math.hypot(middle(s).x - me.x, middle(s).y - me.y) < (bound === s.id ? 2 : 1) * BOT.boxFrom);
     // The mask is for the Choir, until it is done with that. So is the modulator, for whoever has been told so.
     const later = box ? me.pack.findIndex(({ item }) => HOARD.includes(item) && !m.needs(item) && !(item === 'filterMask' ? !m.decided && !m.through.has('choir') : item === 'modulator' && m.asked && !m.decided)) : -1;
     if (later < 0 && m.freeStacks > 0) return null;
@@ -22,6 +25,7 @@ export const tidy: Layer = {
     if (!m.memory.area.cave && [...m.memory.mouths.values()].some((o) => Math.hypot(o.x - me.x, o.y - me.y) < BOT.doorstep)) return null;
     if (box) {
       const go = goNear(m, `box ${box.id}`, middle(box), 2.8, 'takes things to the box');
+      if (go) m.stowing = box.id;
       if (go !== false) return go ?? { why: `puts ${me.pack[from]!.item} into the box`, commands: [{ type: 'stash', id: box.id, from }] };
     }
     return makeRoom(m);

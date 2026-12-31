@@ -115,6 +115,8 @@ export class Mind {
   tending = 0;
   /** The loose thing that it is going for. */
   fetching: { id: number; since: number } | null = null;
+  /** The box that it is on its way to with what it can spare. */
+  stowing: number | null = null;
   /** When it last needed each thing for a goal. Without a memory of that, two goals would throw out each other's things in turn. */
   private needed = new Map<ItemId, number>();
   /** Where it means to stand to work on a piece. */
@@ -172,7 +174,7 @@ export class Mind {
 
   /** Somebody else has come ashore. Whoever holds the phone still knows the island, but nothing that they were about to do is of any use on this side of it, and their camp is far away. */
   forget(): void {
-    this.errand = this.camp = this.outing = this.walk = this.seek = this.side = this.fetching = this.well = this.lacks = null;
+    this.errand = this.camp = this.outing = this.walk = this.seek = this.side = this.fetching = this.stowing = this.well = this.lacks = null;
     this.pause = this.nowhere = this.siteAgain = this.tending = 0;
     this.homeBound = -1;
     this.warming = false;

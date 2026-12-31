@@ -208,6 +208,8 @@ export const BOT = {
   astray: 75,
   /** It goes this far for the bag of somebody who died, and for their journal. */
   bagFrom: 14,
+  /** Takes what it can spare to a box that is as near as this, and twice as far once it is on its way there. */
+  boxFrom: 10,
   /** Sees to a piece that needs it if it comes this near to it. */
   onTheWay: 14,
   /** Free places in the bag that it wants to have when it leaves its camp. */

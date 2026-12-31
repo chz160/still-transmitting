@@ -246,3 +246,23 @@ it('feeds a fire that stands on the far side of the camp, and does not turn roun
   for (let i = 0; i < 20 * TICK_RATE && !fire.burns; i++) sim.step(bot.think(sim));
   expect(fire.burns, bot.doing.why).toBeGreaterThan(0);
 });
+
+it('does not turn round on its way to the box because that leads around something', () => {
+  const sim = bare(newGame({ seed: 1, area: 'test' }));
+  plant(sim, 'storage', FIELD.x, FIELD.y, { box: [] });
+  sim.base.refresh();
+  const p = sim.state.player;
+  p.pack = Array.from({ length: 13 }, () => ({ item: 'ration' as const, n: 1 }));
+  const to = (m: Mind, away: number) => {
+    standAt(sim, FIELD.x + 0.5 + away, FIELD.y + 0.5);
+    m.perceive(sim);
+    return tidy.think(m)?.why ?? null;
+  };
+  const m = new Mind({ seed: 1 });
+  // It sees where the box is, and is too far off to go there for that.
+  expect([to(m, 5), to(new Mind({ seed: 1 }), 11)]).toEqual(['takes things to the box', null]);
+  expect(to(m, 11)).toBe('takes things to the box');
+  // Once it has gone off to something else it begins anew.
+  m.stowing = null;
+  expect(to(m, 11)).toBeNull();
+});
