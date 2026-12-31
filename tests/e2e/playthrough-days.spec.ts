@@ -51,6 +51,7 @@ test('a new game, the first day and night, save and reload', async ({ page }, in
   await hands.play('has a fire', ({ has }) => has('placed', { kind: 'campfire' }), 180);
   await hands.play('has a roof', ({ has }) => has('worked', { kind: 'shelter', done: true }), 180);
   await hands.picture('camp by day');
+  await hands.wish({ to: 'sit by the fire' });
   await hands.play('dusk', ({ phase }) => phase === 'dusk', 330);
   await hands.picture('dusk');
   const first = await hands.see(({ sim, diary }) => ({ used: diary.filter((l) => l.type === 'used').map((l) => String(l.item)), hp: sim.state.player.hp, needs: sim.state.player.needs }));
@@ -65,6 +66,7 @@ test('a new game, the first day and night, save and reload', async ({ page }, in
     return phase === 'night' && structures.some((s) => s.kind === 'campfire' && s.burns! > tick && Math.hypot(s.x - p.x, s.y - p.y) < 5);
   }, 160);
   await hands.picture('first night');
+  await hands.wish({ to: 'live' });
   await hands.awakeAtNight(false);
   expect(await hands.play('sleeps until dawn', () => false, 200, { pages: ['woke'] })).toBe('woke');
   await expect(page.getByRole('heading', { name: 'Day 2' })).toBeVisible();

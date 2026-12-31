@@ -1,9 +1,10 @@
-import { STYLES, type Style } from '../../../src/data/bot.ts';
+import { BOT, STYLES, type Style } from '../../../src/data/bot.ts';
 import { TICK_RATE } from '../../../src/data/tuning.ts';
 import type { EndId } from '../../../src/data/after.ts';
 import { TIME } from '../../../src/data/light.ts';
 import { NODES } from '../../../src/data/nodes.ts';
 import { MAP_CELL, type PlaceId } from '../../../src/data/places.ts';
+import { FIRE } from '../../../src/data/structures.ts';
 import { AnimalSigns } from '../../../src/audio/animalSigns.ts';
 import { Signs } from '../../../src/audio/signs.ts';
 import { Bot } from '../../../src/bot/bot.ts';
@@ -12,7 +13,7 @@ import { needs } from '../../../src/bot/layers/needs.ts';
 import type { Act, Layer, Mind } from '../../../src/bot/mind.ts';
 import { middle, unlit } from '../../../src/bot/places.ts';
 import { isBeast } from '../../../src/bot/view.ts';
-import { workAt } from '../../../src/bot/work.ts';
+import { feed, goNear, obtain, workAt } from '../../../src/bot/work.ts';
 import type { Point } from '../../../src/sim/path.ts';
 import type { Sim } from '../../../src/sim/sim.ts';
 import { isSeen, mapWidth } from '../../../src/sim/systems/places.ts';
@@ -32,7 +33,9 @@ export type Wish =
   /** Walks there, over ground that it need not know yet. */
   | { to: 'go'; at: Point; near: number }
   /** Goes after crabs, hares and deer that it sees, and looks for some where there are none. */
-  | { to: 'hunt' };
+  | { to: 'hunt' }
+  /** Sees to it that there is a fire for the night, and stays beside it. The bot does without one if the day has gone into other things. */
+  | { to: 'sit by the fire' };
 
 const within = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -42,9 +45,11 @@ const YARD = 50;
 export class Person {
   readonly bot: Bot;
   wish: Wish = { to: 'live' };
+  /** Its own, because `awake` changes it on the way. */
+  private readonly style: Style = { ...STYLES.careful };
 
   constructor({ seed, end, awake = false }: { seed: number; end?: EndId | undefined; awake?: boolean }) {
-    this.bot = new Bot({ seed, style: 'careful', ears: [new Signs(), new AnimalSigns()], ...(end && { end }) });
+    this.bot = new Bot({ seed, style: this.style, ears: [new Signs(), new AnimalSigns()], ...(end && { end }) });
     this.awake = awake;
     const { mind } = this.bot;
     if (end === 'transmit') {
@@ -58,12 +63,12 @@ export class Person {
     layers[layers.indexOf(tidy)] = { name: 'bag', think: (m) => (this.wish.to === 'go' ? null : tidy.think(m)) };
     // Whoever wants to fall does not mind anything else. The rest comes after what keeps one alive.
     layers.unshift({ name: 'wish', think: (m) => (this.wish.to === 'fall' ? this.fall(m, this.wish.in) : null) });
-    layers.splice(layers.findIndex((o) => o.name === 'sleep'), 0, { name: 'wish', think: (m) => (this.wish.to === 'be loud' ? this.fell(m) : this.wish.to === 'go' ? this.go(m, this.wish) : this.wish.to === 'hunt' ? this.hunt(m) : null) });
+    layers.splice(layers.findIndex((o) => o.name === 'sleep'), 0, { name: 'wish', think: (m) => (this.wish.to === 'be loud' ? this.fell(m) : this.wish.to === 'go' ? this.go(m, this.wish) : this.wish.to === 'hunt' ? this.hunt(m) : this.wish.to === 'sit by the fire' ? this.sitDown(m) : null) });
   }
 
   /** Whether they stay up at night, or lie down as soon as they can. */
   set awake(on: boolean) {
-    (this.bot.mind as { style: Style }).style = { ...STYLES.careful, sleeps: !on };
+    this.style.sleeps = !on;
   }
 
   get doing() {
@@ -158,6 +163,16 @@ export class Person {
       }
     }
     return { why: 'waits for them', rest: true };
+  }
+
+  private sitDown(m: Mind): Act | null {
+    const { view: v } = m;
+    const fire = m.piece('campfire');
+    if (!fire || v.phase === 'dawn' || v.time < TIME.duskStarts - BOT.evening) return null;
+    const dark = v.phase === 'night';
+    if (m.burns(fire) < FIRE.burns && (m.have(FIRE.fuel) || !dark)) return feed(m, fire, 'for the night');
+    if (!dark) return obtain(m, FIRE.fuel, BOT.nightWood, 'for the night');
+    return goNear(m, 'fireside', middle(fire), 3, 'goes to the fire', true) || { why: 'sits by the fire', rest: true };
   }
 
   private hunt(m: Mind): Act | null {
