@@ -33,7 +33,7 @@ if (on('weapons')) {
 }
 
 if (on('bases')) {
-  const who: [string, Hand, Skill | null][] = [['spear', 'spear', 'steady'], ['spear, clumsy', 'spear', 'clumsy'], ['machete', 'machete', 'steady'], ['bow', 'bow', 'steady'], ['sits there', null, null]];
+  const who: [string, Hand, Skill | null][] = [['spear', 'spear', 'steady'], ['spear, clumsy', 'spear', 'clumsy'], ['machete', 'machete', 'steady'], ['bow', 'bow', 'steady'], ['bow, clumsy', 'bow', 'clumsy'], ['sits there', null, null]];
   const layouts = Object.keys(LAYOUTS) as LayoutId[];
   const titles = layouts.map((l) => LAYOUTS[l].name);
   for (const day of days.length ? days : [4]) {
