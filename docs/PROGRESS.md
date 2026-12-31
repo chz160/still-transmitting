@@ -171,6 +171,24 @@ In the games before #25 those that were taken got out of the cave again and live
 Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
 
+**Rain that matters by day (#181) made nobody die of cold.** The same seeds just before it (db6ac2c) and with it, both without #180. "Weakened" are the seconds in which warmth is below 25, "from cold" is the health that cold took. All but the first are means for a game:
+
+| three days, seeds 1 to 20 | lived | from cold | from all needs | from blows | weakened by day | weakened at night |
+|---|---:|---:|---:|---:|---:|---:|
+| careful, before / after | 20 / 20 | 0 / 0 | 0 / 0 | 3 / 3 | 0 / 10 | 0 / 0 |
+| wakeful | 20 / 20 | 0 / 0 | 0 / 0 | 1 / 3 | 0 / 16 | 43 / 47 |
+| careless | 20 / 20 | 14 / 9 | 16 / 11 | 24 / 19 | 1 / 110 | 175 / 158 |
+
+| ten days, seeds 1 to 10 | lived | from cold | from all needs | from blows | weakened by day | weakened at night |
+|---|---:|---:|---:|---:|---:|---:|
+| careful, before / after | 10 / 10 | 0 / 3 | 2 / 7 | 121 / 145 | 0 / 140 | 9 / 24 |
+| wakeful | 10 / 9: spores in a cave | 0 / 0 | 2 / 8 | 160 / 183 | 0 / 154 | 149 / 161 |
+| careless | 9 / 8: all three by boars | 61 / 41 | 65 / 49 | 177 / 181 | 2 / 445 | 744 / 604 |
+
+The careful one lost 3 health to cold in ten days, where it had lost none. Ten games are too few to say whether more blows and one or two deaths more are chance: whoever is cold is slower, so some of it may not be. The careless one lost less to cold than before, probably because it now goes to its fire in the rain by day too.
+For this the bot has learned to go to a fire within 25 m when the rain by day has weakened it, and to stay until it is warm through. Without that the careful one was weakened for 74 seconds in three days, and not for 10.
+It says nothing about the first day: each of 40 bots had its fire within 44 s, before any rain. That case is played by hand in `tests/sim/needs.test.ts`. **No phone has shown the shivering, the drops and the wet clothes yet.**
+
 **Fog without marks (#180) changed little for the bot.** It is not told of what it could not place, so it knows as little as somebody without sound. The careful one over ten days on seeds 1 to 20, before and after: all 20 lived and had all key gear both times. Health lost to blows 133 and 152 on
 average, all but 14 and 28 of the 20 games together in caves, where there is no fog. The games go another way as soon as one animal looks up later, and the caves with them. In fog itself, 100 minutes before and 109 after, it took no blow before or after, and killed 6 animals each time.
 The bot sleeps through the nights and avoids what it sees, so this says that fog is not unfair to a careful player, and not whether it is tense.
