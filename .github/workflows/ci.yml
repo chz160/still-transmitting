@@ -20,15 +20,21 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+  # Two halves, by files, and the two whole games of the automated player on their own (#35).
   simulation:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # In one of the halves the whole games begin last and keep it waiting for five minutes.
+        tests: [--exclude tests/sim/story.test.ts --shard=1/2, --exclude tests/sim/story.test.ts --shard=2/2, tests/sim/story.test.ts]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run test:sim
+      - run: npm run test:sim -- ${{ matrix.tests }}
   # The automated player lives through three days on twenty seeds. The run fails if the game breaks or fewer than 18 of them do it. The second run
   # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere. All tables
   # are on the page of the run.
@@ -46,6 +52,30 @@ jobs:
       - run: npm run bot -- --seeds 5 --from 21 --style all --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run bot -- --seeds 4 --from 5 --days 10 --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run ordeal -- --seeds 60 --heirs 24 | tee -a "$GITHUB_STEP_SUMMARY"
+  # The automated player plays the whole story, each game in one go from the landing to the credits and two days on, with its inputs alone: seeds 1 to 20 with
+  # care, and six games in which somebody dies for good first and the next one has to finish. Half of them choose the one ending and half the other. A game that does not get there fails
+  # the run, at the latest after its 40 days or after 400 seconds, about four times what most of them take. What happened in each is on the page of the run and in a file (#40). tests/unit/ci.test.ts holds the split.
+  story:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        games: [careful --from 1 --seeds 10, careful --from 11 --seeds 10, reckless --from 1 --seeds 3, reckless --from 4 --seeds 3]
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run bot -- --story --patience 400 --json story.json --style ${{ matrix.games }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: story ${{ matrix.games }}
+          path: story.json
+          retention-days: 30
   # Software drawing is slow, so the browser tests are split over several machines. Together they run every test, each of them once. The split goes by
   # the number of tests, so files that take many minutes for a few tests are kept out of it (APART) and have a machine each. tests/unit/ci.test.ts
   # checks that none of them is forgotten. The same test can take twice as long in the next run, so each part should need about half of its limit.

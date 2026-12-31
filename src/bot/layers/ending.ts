@@ -6,6 +6,12 @@ import type { Act, Layer, Mind } from '../mind.ts';
 import type { Chamber } from '../view.ts';
 import { bestWeapon } from './fight.ts';
 
+/** With something to hit him with, well and not hungry. Otherwise it comes back another time. */
+export function fitForHim(m: Mind): boolean {
+  const { hp, needs } = m.view.me;
+  return bestWeapon(m) !== null && hp >= BOT.fit && Math.min(needs.thirst, needs.hunger, needs.warmth) >= BOT.weary;
+}
+
 /**
  * The last room of the Choir: it hears Vale out, and fights the Warden once it is fit for that. It goes by the marks on the ground and by what he can be seen to do, notices them as late as any
  * raised arm, misses some, and hits him while he is open.
@@ -33,7 +39,7 @@ export class Ending implements Layer {
     }
     if (c.unheard) return this.talk(m, c);
     if (warden.beaten) return this.decide(m, c);
-    if (!this.isFit(m)) return null;
+    if (!fitForHim(m)) return null;
     const move = m.legs.toward('warden', warden, 2);
     return move && { why: 'goes to the root', move };
   }
@@ -45,7 +51,10 @@ export class Ending implements Layer {
     const lacks = end === 'transmit' && !m.have('modulator');
     if (lacks && this.sent === m.view.me.nth) return null;
     if (c.asked) {
-      if (lacks) this.sent = m.view.me.nth;
+      if (lacks) {
+        this.sent = m.view.me.nth;
+        m.asked = true;
+      }
       return { why: lacks ? 'asks where the modulator is' : `chooses to ${end}`, commands: [lacks ? { type: 'seek' } : { type: 'choose', end }] };
     }
     const t = m.view.target;
@@ -59,15 +68,9 @@ export class Ending implements Layer {
   /** Rolled out through the door. If it is still fit it goes in again. */
   private goBack(m: Mind): Act | null {
     const f = this.fought;
-    if (!f || m.won || f.map !== m.memory || m.view.tick - f.tick > BOT.returns * TICK_RATE || !this.isFit(m)) return null;
+    if (!f || m.won || f.map !== m.memory || m.view.tick - f.tick > BOT.returns * TICK_RATE || !fitForHim(m)) return null;
     const move = m.legs.toward('warden', f.at, 2);
     return move && { why: 'goes back to him', move };
-  }
-
-  /** With something to hit him with, well and not hungry. Otherwise it comes back another time. */
-  private isFit(m: Mind): boolean {
-    const { hp, needs } = m.view.me;
-    return bestWeapon(m) !== null && hp >= BOT.fit && Math.min(needs.thirst, needs.hunger, needs.warmth) >= BOT.weary;
   }
 
   private talk(m: Mind, c: Chamber): Act | null {

@@ -29,8 +29,8 @@ export const sleeping: Layer = {
     // Once it has turned back it does not think better of it because the way got shorter.
     m.homeBound = v.day;
     const at = middle(shelter);
-    // On its way round to the bed it may have to step back out of that. Without the wider circle it would turn round there again and again.
-    const go = goNear(m, 'home', at, m.errand?.key === `bed ${shelter.id}` ? 8 : 3.5, 'goes home for the night', late);
+    // On its way round to the bed, or to a fire on the far side, it may have to step back out of that. Without the wider circle it would turn round there again and again.
+    const go = goNear(m, 'home', at, /^(bed|feed) /.test(m.errand?.key ?? '') ? 8 : 3.5, 'goes home for the night', late);
     if (go === false) return null;
     if (go) return go;
     const fire = m.memory.pieces().find((s) => s.kind === 'campfire' && s.done && Math.hypot(middle(s).x - at.x, middle(s).y - at.y) < 6);

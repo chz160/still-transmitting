@@ -1,4 +1,4 @@
-import { BOT, CARRY, JUNK, OUTDONE } from '../data/bot.ts';
+import { BOT, CARRY, JUNK, LUXURY, OUTDONE } from '../data/bot.ts';
 import { GEAR } from '../data/gear.ts';
 import { ITEMS, WATER, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
@@ -7,7 +7,7 @@ import { FIRE } from '../data/structures.ts';
 import { HARVEST, PLAYER, TICK_RATE } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import { bestTool, type Target } from '../sim/systems/context.ts';
-import { drinksIn, fits, mostDrinks } from '../sim/pack.ts';
+import { drinksIn, fits, mostDrinks, secondsLeft } from '../sim/pack.ts';
 import type { Structure } from '../sim/types.ts';
 import { FAR, type Flood, type KnownNode } from './memory.ts';
 import type { Act, Mind } from './mind.ts';
@@ -38,11 +38,15 @@ function byTheWay(m: Mind, t: Target | null): boolean {
 /** The place in the bag of the stack that it misses least, or null. First what is more than it can use, however good it is, then what is easy to find again. */
 export function spare(m: Mind): number | null {
   const { pack, weapon } = m.view.me;
+  // The second axe of two, from the bag of somebody who has died: the one that will not last as long.
+  const twice = pack.findIndex((s, i) => ITEMS[s.item].stack === 1 && pack.some((o, k) => k !== i && o.item === s.item && (secondsLeft(o) > secondsLeft(s) || (secondsLeft(o) === secondsLeft(s) && k < i))));
+  if (twice >= 0) return twice;
   const smallest = (id: ItemId) => pack.reduce((best, s, i) => (s.item === id && (best < 0 || s.n < pack[best]!.n) ? i : best), -1);
   const extra = pack.find(({ item }) => item !== weapon && outdone(m, item))?.item ?? pack.find(({ item }) => CARRY[item] && m.have(item) - pack[smallest(item)]!.n >= CARRY[item])?.item;
   const junk = JUNK.filter((id) => id !== weapon && m.have(id) > 0);
+  const luxury = LUXURY.find((id) => m.have(id) > 0 && !m.needs(id));
   // If it has a use for all of it, then what it has not thought of for the longest time.
-  const item = extra ?? junk.find((id) => !m.needs(id)) ?? junk.filter((id) => m.sinceNeeded(id) > 1).sort((a, b) => m.sinceNeeded(b) - m.sinceNeeded(a))[0];
+  const item = extra ?? junk.find((id) => !m.needs(id)) ?? luxury ?? junk.filter((id) => m.sinceNeeded(id) > 1).sort((a, b) => m.sinceNeeded(b) - m.sinceNeeded(a))[0];
   return item ? smallest(item) : null;
 }
 
@@ -183,7 +187,8 @@ function fromBox(m: Mind, item: ItemId, n: number): Act | null {
   const box = m.memory.boxes().find((s) => s.box!.some((o) => o.item === item) && !m.memory.avoided(`box ${s.id}`));
   if (!box || !fits(m.view.me, item)) return null;
   const at = middle(box);
-  if (Math.hypot(at.x - m.view.me.x, at.y - m.view.me.y) > 40) return null;
+  // What it takes to finish is worth any way.
+  if (!ITEMS[item].required && Math.hypot(at.x - m.view.me.x, at.y - m.view.me.y) > 40) return null;
   const go = goNear(m, `box ${box.id}`, at, 2.8, `goes to the box for ${item}`);
   if (go === false) return null;
   return go ?? { why: `takes ${item} from the box`, commands: [{ type: 'fetch', id: box.id, from: box.box!.findIndex((o) => o.item === item), n }] };

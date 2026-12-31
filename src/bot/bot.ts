@@ -21,6 +21,8 @@ export class Bot {
   private fight = new Fight();
   readonly layers: readonly Layer[] = [new Ending(), new Escape(this.fight), this.fight, needs, tidy, sleeping, loot, goals, exploring];
   private nth = 1;
+  /** The one whom it plays is dead. */
+  private over = false;
   /** The layer that had the thumbs in the last tick, and what for. */
   doing = { layer: '', why: '', rest: false };
 
@@ -37,6 +39,8 @@ export class Bot {
     }
     const { defeated, captured } = m.view.me;
     // The page that tells of the end of this one has a single way on.
+    if (defeated && captured && !this.over) m.mourn();
+    this.over = defeated && captured;
     if (defeated && captured) return { ...m.toInput(null), commands: [{ type: 'next' }] };
     if (defeated) return m.toInput(null);
     for (const layer of this.layers) {

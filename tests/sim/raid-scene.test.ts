@@ -105,7 +105,7 @@ const SEEDS = Array.from({ length: 16 }, (_, i) => i + 1);
  * At least so many of these evenings have it, a little less than were measured. The careful bot lies down in the first second of dusk, so it sees the scene only when something has kept it from its
  * bed. In the evenings of the others without it somebody was about all the time.
  */
-const OFTEN: Record<StyleId, number> = { wakeful: 8, careful: 1, careless: 7 };
+const OFTEN: Partial<Record<StyleId, number>> = { wakeful: 8, careful: 1, careless: 7 };
 
 describe('the scene before the first raid', () => {
   it.each(Object.keys(OFTEN) as StyleId[])('comes only when nothing happens to a player who is %s, and never twice', (style) => {
@@ -123,7 +123,7 @@ describe('the scene before the first raid', () => {
     // One that did not come before the raid never comes.
     for (const e of all) if (e.raid) expect(e.stands).toBe(e.moments.length ? 'seen' : 'missed');
     expect(all.every((e) => e.same), 'the game is not changed by asking').toBe(true);
-    expect(told.length).toBeGreaterThanOrEqual(OFTEN[style]);
+    expect(told.length).toBeGreaterThanOrEqual(OFTEN[style]!);
   }, 180_000);
 
   it('shows the side from which they then really come to whoever waits for them, at every base', () => {

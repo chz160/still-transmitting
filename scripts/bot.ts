@@ -1,11 +1,12 @@
 import { fork } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { AnimalSigns } from '../src/audio/animalSigns.ts';
 import { Signs } from '../src/audio/signs.ts';
 import { blank, play, type PlayOptions, type Result } from '../src/bot/play.ts';
-import { failures, summary, table } from '../src/bot/report.ts';
+import { failures, story, summary, table } from '../src/bot/report.ts';
 import { ENDS, type EndId } from '../src/data/after.ts';
 import { STYLES, type StyleId } from '../src/data/bot.ts';
 
@@ -20,15 +21,19 @@ const HELP = `npm run bot -- [options]
   --days 3           days to live through, at most 1000
   --style careful    careful, careless, wakeful (never sleeps, to see what a night is like), or all
   --map island       island or test
-  --end              what it chooses at the root if it gets there, silence or transmit; it leaves the root alone if left out
+  --end              what it chooses at the root if it gets there: silence, transmit, or both for one after the other by seed; it leaves the root alone if left out
+  --story            plays until the story has ended and some days on, and prints what #40 wants to know; --days is then the most that it may take, 40 if left out
+  --after 2          the days that it goes on for after the end
+  --json file        writes all results there as well
   --need 0.9         part of the games in which a careful bot has to do everything and live, rounded up; 0 to look only for a broken game
   --patience         seconds after which a game that does not end is given up; 60 for each day if left out; does nothing with --seed
   --jobs             processes at once; as many as there are cores if left out
   --seed 7           one game only, with a log of all that it does`;
 
 const options = {
-  seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string', default: '3' }, style: { type: 'string', default: 'careful' },
+  seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string' }, style: { type: 'string', default: 'careful' },
   map: { type: 'string', default: 'island' }, need: { type: 'string', default: '0.9' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
+  story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' },
   seed: { type: 'string' }, help: { type: 'boolean' },
 } as const;
 
@@ -63,10 +68,10 @@ const MOST_DAYS = 1000;
 /** Seconds. Node takes no longer time for a timer than 2^31 ms, and one that is asked for more goes off at once. */
 const MOST_PATIENCE = 2_000_000;
 
-type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'style' | 'end'>;
+type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'style' | 'end' | 'after'>;
 const start = (task: Task, log?: (line: string) => void): Result => play({ ...task, ears: [new Signs(), new AnimalSigns()], ...(log && { log }) });
 
-function number(name: 'seeds' | 'from' | 'days' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true, most = Infinity): number {
+function number(name: 'seeds' | 'from' | 'days' | 'after' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true, most = Infinity): number {
   const given = values[name]!.trim();
   const range = `${whole ? 'a whole number' : 'a number'} from ${least} ${most < Infinity ? `to ${most}` : 'on'}`;
   // It would count as 0.
@@ -85,17 +90,21 @@ async function playAll(tasks: readonly Task[], jobs: number, patience: number): 
       let task: Task | undefined;
       let timer: NodeJS.Timeout | undefined;
       let late = false;
+      let since = Date.now();
       const child = fork(fileURLToPath(import.meta.url), [], { env: { ...process.env, BOT_CHILD: '1' } });
       const next = () => {
         clearTimeout(timer);
         task = todo.shift();
         if (!task) return child.disconnect();
+        since = Date.now();
         child.send(task);
         // Whatever it is busy with, it cannot refuse this one.
         timer = setTimeout(() => (late = child.kill('SIGKILL')), patience * 1000);
       };
       child.on('message', (r: Result) => {
         results.push(r);
+        // The table comes last. On the way there one can see how far it is, and what is known already if the job is stopped.
+        if (task?.after !== undefined) console.error(`seed ${r.seed}: ${r.broken ?? `${r.end} on day ${r.finished?.day}`}, after ${((Date.now() - since) / 1000).toFixed(0)} s`);
         next();
       });
       child.on('exit', (code, signal) => {
@@ -117,26 +126,35 @@ async function main(): Promise<void> {
   const styles = (values.style === 'all' ? Object.keys(STYLES) : [values.style]) as StyleId[];
   if (area !== 'island' && area !== 'test') return refuse(`there is no map ${area}`);
   if (styles.some((s) => !Object.hasOwn(STYLES, s))) return refuse(`there is no style ${values.style}`);
-  const end = values.end as EndId | undefined;
-  if (end !== undefined && !ENDS.includes(end)) return refuse(`there is no end ${end}`);
+  const end = values.end ?? (values.story ? 'both' : undefined);
+  if (end !== undefined && end !== 'both' && !ENDS.includes(end as EndId)) return refuse(`there is no end ${end}`);
+  const endFor = (seed: number): EndId | undefined => (end === 'both' ? ENDS[(seed + 1) % ENDS.length] : (end as EndId | undefined));
+  values.days ??= values.story ? '40' : '3';
   const days = number('days', 1, true, MOST_DAYS);
+  const after = values.story ? number('after', 0, false, MOST_DAYS) : undefined;
   const need = number('need', 0, false);
   const one = values.seed === undefined ? null : number('seed', 0);
   const [seeds, from] = one === null ? [number('seeds', 1), number('from', 0)] : [1, one];
   const jobs = one !== null ? 1 : Math.min(seeds, values.jobs === undefined ? availableParallelism() : number('jobs', 1));
-  const patience = values.patience === undefined ? 60 * days : number('patience', 1, true, MOST_PATIENCE);
+  const patience = values.patience === undefined ? (values.story ? 300 : 60 * days) : number('patience', 1, true, MOST_PATIENCE);
   const wrong: string[] = [];
+  const all: Result[] = [];
   for (const style of styles) {
     const began = Date.now();
-    const tasks = Array.from({ length: seeds }, (_, i): Task => ({ seed: from + i, days, area, style, ...(end && { end }) }));
+    const tasks = Array.from({ length: seeds }, (_, i): Task => {
+      const e = endFor(from + i);
+      return { seed: from + i, days, area, style, ...(e && { end: e }), ...(after !== undefined && { after }) };
+    });
     const results = one === null ? await playAll(tasks, jobs, patience) : tasks.map((task) => start(task, console.log));
-    const title = `${days} days on the ${area === 'test' ? 'test map' : 'island'}, ${style} bot, ${one === null ? `seeds ${from} to ${from + seeds - 1}` : `seed ${one}`}`;
-    console.log(`\n${table(results)}\n\n${summary(results, title)}\n- ${((Date.now() - began) / 1000).toFixed(0)} s on ${jobs} processes.`);
+    all.push(...results);
+    const title = `${after === undefined ? `${days} days` : 'The whole story'} on the ${area === 'test' ? 'test map' : 'island'}, ${style} bot, ${one === null ? `seeds ${from} to ${from + seeds - 1}` : `seed ${one}`}`;
+    console.log(`\n${after === undefined ? `${table(results)}\n\n${summary(results, title)}` : story(results, title)}\n- ${((Date.now() - began) / 1000).toFixed(0)} s on ${jobs} processes.`);
     // Only the careful one is meant to live. The others are there to be compared with.
-    wrong.push(...failures(results, style === 'careful' ? need : 0).map((w) => `${style}: ${w}`));
+    wrong.push(...failures(results, style === 'careful' && after === undefined ? need : 0).map((w) => `${style}: ${w}`));
   }
+  if (values.json) writeFileSync(values.json, `${JSON.stringify(all, null, 1)}\n`);
   if (!wrong.length) return;
-  console.error(`\nFAILED\n${wrong.map((w) => `  ${w}`).join('\n')}\nSee all that one of them did with: npm run bot -- --days ${days} --map ${area} --style ${styles.join(' or ')} --seed N`);
+  console.error(`\nFAILED\n${wrong.map((w) => `  ${w}`).join('\n')}\nSee all that one of them did with: npm run bot --${values.story ? ' --story' : ''} --days ${days} --map ${area} --style ${styles.join(' or ')} --seed N`);
   process.exitCode = 1;
 }
 
