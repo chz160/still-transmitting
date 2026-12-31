@@ -32,7 +32,7 @@ export const LEVELS: Record<Levelled, number> = {
   windup: 1.26, heave: 1.57, sweep: 1.28, gasp: 2.23, charge: 0.832, slam: 1.29, surge: 1.61, snort: 2.2, gallop: 1.47, call: 2.12, prick: 1.31, radio: 2.65, lost: 1.3,
   crack: 2.45, thud: 1.53, creak: 1.84, tones: 0.875, knock: 1.28, hit: 1.32, hurt: 1.58, alarm: 2.16, grunt: 1.7, scrape: 0.93, brush: 1.5, tread: 1.5, murmur: 2.49, snap: 1.71,
   flutter: 2.66, click: 3.53, forage: 1.85, patter: 0.921, chirp: 1.75, chop: 1.42, mine: 1.1, shoot: 1.13, splash: 1.26, swing: 1.82, dodge: 1.53, eat: 3.12,
-  rustle: 1.09, open: 2.14, step: 2.54, pickup: 1.21, warn: 1.41, fizzle: 0.647, hum: 0.627, signal: 0.647, warning: 1, ping: 0.453, tap: 1.47, defeat: 0.87, 'step/sand': 1.28,
+  rustle: 1.09, open: 2.14, step: 2.54, pickup: 1.21, warn: 1.41, fizzle: 0.647, hum: 0.627, signal: 0.647, warning: 0.907, ping: 0.453, tap: 1.47, defeat: 0.87, 'step/sand': 1.28,
   'step/shingle': 1.12, 'step/grass': 1.07, 'step/litter': 1.41, 'step/mud': 1.26, 'step/rock': 1.14, 'step/ash': 1.79, 'step/earth': 1.71, 'step/wood': 0.941,
   'step/cave': 0.973, 'step/growth': 1.29, 'step/water': 0.82, 'step/roots': 1.75, 'on/growth': 2.01, 'break/growth': 1, splinter: 2.03, rattle: 1, swell: 0.545, blow: 0.446, mask: 1.18, 'with/hands': 3.97, 'with/club': 1.9, 'with/stone': 2.06, 'with/steel': 0.79, 'with/point': 2,
   'with/arrow': 1.95, 'with/hammer': 2, 'on/wood': 1.38, 'on/dry': 1.74, 'on/rock': 1.26, 'on/planks': 1.79, 'on/boughs': 2, 'on/gear': 1.13, 'on/hide': 1.24,

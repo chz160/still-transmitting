@@ -134,7 +134,7 @@ export function richGame(act: PlayerAct['kind'] = 'work', area: (typeof MAPS)[nu
   if (area === 'island') s.known.found.push('tower');
 
   // They have been as far as the dark in the last room, and Vale has said one thing after the other.
-  s.finale = { stage: 3, met: ['vale', 'warden'], talks: ['stranger', 'again'], relays: [s.tick - 30, s.tick + 200, s.tick - 10, s.tick], seeks: true, end: { choice: 'transmit', tick: s.tick - 5, by: { nth: 1, name: 'Tomas Farrow' }, at: 'back', told: 1 } };
+  s.finale = { stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'again'], relays: [s.tick - 30, s.tick + 200, s.tick - 10, s.tick], seeks: true, end: { choice: 'silence', tick: s.tick - 5, by: { nth: 1, name: 'Tomas Farrow' }, at: 'back', told: 1 } };
 
   const rest = { t: 0.1, dur: 0.6, done: false };
   const acts: Record<string, PlayerAct> = {
