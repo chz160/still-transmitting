@@ -143,6 +143,8 @@ export function nextSurvivor(sim: Sim): void {
   p.pack = ASHORE.pack.map((o) => ({ ...o }));
   p.stamina = staminaCap(p);
   s.player = p;
+  // What the camp has kept from growing comes back now that it is a ruin. First, or a tree would shut the way to something that has just been found to lie well.
+  sim.regrow();
   rescue(sim, landArea, { x, y });
   putDown(sim, landArea, { x, y }, inland(getArea(landArea), { x, y }));
 

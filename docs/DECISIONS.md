@@ -745,6 +745,10 @@ Small choices made without asking. Newest last.
 - **What was kept at home is found by the signal (#32), and by nothing else.** The page about the death names bags only. The test for it plays somebody who gets the direction of the signal and nothing more, and stays where they are without it.
   A first version of that test let them search on their own as well, and passed with a signal that pointed the wrong way: a whole island is searched in a few minutes.
 - **A raid that takes the player is none that they have lived through,** in the journal and in what checks it.
+- **A wall that somebody still stands in counts as closed for whoever comes next** (#186). A finished piece lets everybody through until nobody is inside it. Whoever died inside the last wall that they had finished held it open for the moment in which the game looks for what the next one can get to, and it was closed a tick later,
+  with a mask or a whole bag behind it. The check of the bot sees it the same way now, so it asks for more than before.
+- **What the camp has kept from growing comes back before the game looks,** and not up to half a second later (#186). A tree did the same as that wall. Two things are left as they were, because whoever lives can fell a tree and take down a ruin: a tree that comes back days later, and one that waits for an animal beside it.
+- **Nothing is moved when a game is loaded in which such a thing lies among walls already** (#186). It is not lost: those walls can be taken down with bare hands, the signal leads there if it opens the next cave, and the next landing sends it back. The game cannot tell it from a thing that the player has walled in themselves, and that has to stay.
 
 ## Being taken alive (#135)
 
@@ -996,3 +1000,13 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Whoever may go in without the mask holds their breath** and is told why. It used to be the same button as anywhere, but next to air that hurts everybody else that would look like a mistake. The words say "something was left in there", because it may be somebody else's.
 - **The goal in the journal** names a thing only once somebody has had it in their hands, as before, but no longer says that one needs it to get to Vale. For whoever is lost the signal leads to the cave where the next thing lies, and the goal says that there is something in it.
 - **What somebody died of is what hurt them last.** Hunger in the same moment used to take the place of it.
+
+## The playthrough by touch (#42)
+- **The bot decides, and thumbs do it.** A written list of taps would break with every change to the island, and would only ever find what its writer thought of. The bot plays a different game after such a change, and still has to come to the same end.
+- **Its input is turned into touches and read back from the page.** So the stick, the slant of the picture, the buttons, the bag and its lists are all in between, and a tick in which the game has understood something else than the thumbs did is counted.
+- **The same game on every machine, tick for tick.** Otherwise a chapter that fails once in ten is nobody's fault. Three things had made it differ: a tap that a busy machine held for half a second, a list that was still gliding, and frames that ran on after the opening.
+- **Three files and not one game from end to end.** It takes eight days to the last room, about 100,000 ticks. The first three days are one game played by touch. The raid and the end go on from games that the same bot has played without a browser.
+- **The capture and the death begin with the same evening as the raid that is survived.** One goes on defending the camp and the other walks out to them, which is what decides it for a player as well.
+- **Messages do not outlive a capture, a death or an ending.** "The way to the root is open" was still there back on the coast, because messages wait behind pages.
+- **The meters are gone behind the settings, the choice and Vale's words.** They were dimmed, and shone through between the letters.
+- **The icons of the meters have a dark edge,** not only a soft shadow. In fog and on bare rock they were hardly there.

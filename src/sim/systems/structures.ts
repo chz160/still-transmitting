@@ -65,7 +65,7 @@ export const burning = (sim: Sim, s: Structure): boolean => s.done && s.burns !=
 interface Tiles {
   /** Every piece by the tiles that it covers, ghosts too. */
   at: Map<number, Structure>;
-  /** The same for those that stand. This is what paths and movement look at, thousands of times a tick. */
+  /** The same as bits, for those that are finished. This is what paths and movement look at, thousands of times a tick. */
   solid: Uint8Array;
 }
 
@@ -73,6 +73,7 @@ interface Tiles {
 const KEPT_BIT = 1;
 const PLAYER_BIT = 2;
 const TALL_BIT = 4;
+const SHUT_BIT = 8;
 
 /** Knows what is built where. Rebuilt from the state whenever that changes, so it is not saved. */
 export class StructureMap {
@@ -116,9 +117,10 @@ export class StructureMap {
       // The door of a ruin has been hanging open for years.
       const blocks = isRuin(s) && s.kind === 'gate' ? 'none' : STRUCTURES[s.kind].blocks;
       const bits = !s.solid || blocks === 'none' ? 0 : KEPT_BIT | (blocks === 'all' ? PLAYER_BIT : 0) | (tall ? TALL_BIT : 0);
+      const shut = s.done && blocks === 'all' ? SHUT_BIT : 0;
       for (const tile of tilesOf(a, coveredBy(s))) {
         t.at.set(tile, s);
-        t.solid[tile] = bits;
+        t.solid[tile] = bits | shut;
       }
       if (!s.done) continue;
       if (blocks !== 'none') sim.breakables.push(s);
@@ -143,6 +145,14 @@ export class StructureMap {
 
   blocks(a: Area, tile: number, who: Walker): boolean {
     return ((this.tiles(a)?.solid[tile] ?? 0) & (who === 'player' ? PLAYER_BIT : KEPT_BIT)) !== 0;
+  }
+
+  /**
+   * Whether the way of the player is shut there for good, also by a piece that does not stand in the way yet because somebody is inside it (`settlePiece`). For whoever asks who will get to a place
+   * later on, and not who can walk there now.
+   */
+  shuts(a: Area, tile: number): boolean {
+    return ((this.tiles(a)?.solid[tile] ?? 0) & SHUT_BIT) !== 0;
   }
 
   /** Whether something stands there that hides what is behind it and stops blows and arrows. */
