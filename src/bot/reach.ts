@@ -1,6 +1,7 @@
 import { ITEMS, type ItemId } from '../data/items.ts';
 import { NODES } from '../data/nodes.ts';
 import type { Barrier } from '../data/places.ts';
+import { STRUCTURES } from '../data/structures.ts';
 import { HARVEST, PICKUP, PLAYER } from '../data/tuning.ts';
 import type { Point } from '../sim/path.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -15,6 +16,12 @@ const OPENS = new Map((Object.keys(ITEMS) as ItemId[]).flatMap((id) => (ITEMS[id
 /** Whether somebody who has these gets past it. */
 export const opens = (keys: ReadonlySet<ItemId>, by: Barrier): boolean => keys.has(OPENS.get(by)!);
 
+/** Whether something finished shuts a tile to the player. It lets them through for as long as somebody is still inside it, but that is over in a moment and no way to anything. */
+const walled = (sim: Sim, a: Area, tile: number): boolean => {
+  const s = sim.base.at(a, tile);
+  return s !== null && s.done && STRUCTURES[s.kind].blocks === 'all';
+};
+
 /**
  * 1 for every tile that can be walked to with some key gear. A door needs none. `stands` is what somebody leaves as it is on the way: `all`, or only what has `grown` there, because what is built
  * can be taken down with bare hands, or `nothing`, because whoever has time can fell the tree as well and make a pick for the boulder.
@@ -28,7 +35,7 @@ export function reachOf(sim: Sim, a: Area, from: Point, keys: ReadonlySet<ItemId
     const x = t % a.w;
     for (const o of [x > 0 ? t - 1 : t, x < a.w - 1 ? t + 1 : t, t - a.w, t + a.w]) {
       if (o < 0 || o >= out.length || out[o] || a.ground[o] === G.wall || a.ground[o] === G.deep || a.solid[o] || Math.abs(a.height[o]! - a.height[t]!) > 1) continue;
-      if (stands === 'all' && sim.base.blocks(a, o, 'player')) continue;
+      if (stands === 'all' && walled(sim, a, o)) continue;
       const n = sim.nodeOn(a, o);
       const def = n && NODES[n.kind];
       if (def?.barrier ? !opens(keys, def.barrier) : stands !== 'nothing' && def && def.radius > 0 && def.harvest !== 'force') continue;

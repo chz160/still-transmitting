@@ -745,6 +745,10 @@ Small choices made without asking. Newest last.
 - **What was kept at home is found by the signal (#32), and by nothing else.** The page about the death names bags only. The test for it plays somebody who gets the direction of the signal and nothing more, and stays where they are without it.
   A first version of that test let them search on their own as well, and passed with a signal that pointed the wrong way: a whole island is searched in a few minutes.
 - **A raid that takes the player is none that they have lived through,** in the journal and in what checks it.
+- **A wall that somebody still stands in counts as closed for whoever comes next** (#186). A finished piece lets everybody through until nobody is inside it. Whoever died inside the last wall that they had finished held it open for the moment in which the game looks for what the next one can get to, and it was closed a tick later,
+  with a mask or a whole bag behind it. The check of the bot sees it the same way now, so it asks for more than before.
+- **What the camp has kept from growing comes back before the game looks,** and not up to half a second later (#186). A tree did the same as that wall. Two things are left as they were, because whoever lives can fell a tree and take down a ruin: a tree that comes back days later, and one that waits for an animal beside it.
+- **Nothing is moved when a game is loaded in which such a thing lies among walls already** (#186). It is not lost: those walls can be taken down with bare hands, the signal leads there if it opens the next cave, and the next landing sends it back. The game cannot tell it from a thing that the player has walled in themselves, and that has to stay.
 
 ## Being taken alive (#135)
 
