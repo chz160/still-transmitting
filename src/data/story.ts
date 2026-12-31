@@ -53,8 +53,8 @@ export const GOALS = {
   gear: 'Find Vale. There is something in {cave} that you will need, and the signal leads there.',
   gearNear: 'Find Vale. There is something in {cave} that you will need, and you are close to it.',
   here: 'Find Vale. There is something in this cave that you will need first.',
-  fetch: 'Find Vale. You need the {item} to get to her, and the signal leads to where it lies.',
-  fetchNear: 'Find Vale. You need the {item} to get to her, and you are close to it.',
+  fetch: 'Find Vale. The {item} will be of use yet, and the signal leads to where it lies.',
+  fetchNear: 'Find Vale. The {item} will be of use yet, and you are close to it.',
   out: 'Find Vale. The signal leads out of this cave.',
   outNear: 'Find Vale. You are close to the way out of this cave, so the signal is quiet.',
   /**

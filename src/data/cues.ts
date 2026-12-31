@@ -129,6 +129,8 @@ export const SOUND_CUES = {
   /** A blow that has only met bark. */
   glance: { mark: 'call' },
   mask: { told: 'a message, and the mask on the face' },
+  /** Spores in the throat. Quietly before them, and loud in them. */
+  cough: { told: 'the figure bends over with a hand at its mouth, and in them the spores fly up around it, it is driven back, and health goes' },
   eat: { told: 'the item leaves the hand and its meter fills' },
   warn: { told: 'a message and a label on the need', like: 'sign' },
   fizzle: { told: 'a message, and it gets darker' },
@@ -170,7 +172,7 @@ export const EARSHOT = {
  * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
-  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'cough', 'tickle', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
 ]);
 
 /**

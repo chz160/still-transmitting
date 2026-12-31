@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SPORES } from '../../src/data/hazards.ts';
 import { LANDINGS, SITES, TRAILS } from '../../src/data/island.ts';
 import { ITEM_IDS } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
@@ -127,7 +128,7 @@ describe('regions and landmarks', () => {
     expect(count(true)).toBeGreaterThan(0);
   });
 
-  it('says what bars each cave but the first when the player tries to go in, and stays outside', () => {
+  it('says what bars each cave but the first when the player tries to go in, or shows it with a cough, and they stay outside', () => {
     let barred = 0;
     const sim = island();
     for (const p of sim.area.places) {
@@ -151,7 +152,9 @@ describe('regions and landmarks', () => {
       }
       barred++;
       expect(t!.obstacle, p.id).toBeDefined();
-      expect(says.filter((e) => e.type === 'refused').map((e) => e.why), p.id).toEqual([t!.obstacle]);
+      // Spores say nothing. They hurt once instead (GAME_DESIGN section 10).
+      expect(says.filter((e) => e.type === 'refused').map((e) => e.why), p.id).toEqual(p.id === 'choir' ? [] : [t!.obstacle]);
+      expect(says.filter((e) => e.type === 'cough').map((e) => e.damage), p.id).toEqual(p.id === 'choir' ? [SPORES.damage] : []);
       expect(sim.state.player.area).toBe('island');
     }
     expect(barred).toBe(3);

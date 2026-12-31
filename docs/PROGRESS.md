@@ -67,7 +67,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   without needing a hand, and three notes. Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
   Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw another cave.
 - The other three caves (#25). The Rootcellar in the Pinewood, behind growth that the machete cuts, has the steel pick and roots that crack underfoot. The Sump in the Fen, behind rubble that the steel pick breaks, has the filter mask, the modulator and a basin of ice-cold water with a
-  dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four notes in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
+  dry way round. The Choir under the beacon, behind spores that only the mask gets through, and that hurt and drive back whoever tries without it (#179), has pores that the root breathes out of. Four notes in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
   capture can shut anybody out of the end.
 - The story (#32). The first signal says whom to find, also to whoever skipped the opening. Fifteen notes by ten people lie in the caves, each on something that fits it, and open on a page that stops the world. The journal in the bag keeps them for every survivor, marks what is new, and says in one sentence what to do now.
   The beacon can be heard now and then: a clean note, with a mark at the edge that no warning has, from the direction of the next cave that can be opened, or of the gear that is needed for it, wherever that lies. It is explained the first time and keeps quiet around the Kept and on the night of a raid.
@@ -278,7 +278,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - The cell: did you see how loud you were, and did you get out?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?
-- The mouths that you could not open: did the words on the button tell you what to look for? Did you remember those places when you had it, and did you find them again?
+- The mouths that are shut (#179): what did you think that each of the three needs, and when did you know? Was one of the hints too plain or no help, and was it fair how the air on Cinder Ridge sent you back?
 - One picture of each cave: could you say which it is? Was any of them too dark, too brown or too crowded to find your way?
 - The Rootcellar: did you find out that the roots crack, and that going softly helps, before or after the Hollows came? Did you ever use the noise on purpose?
 - The Sump: did you wade or go round, and why? Was the cold a price that you could judge, or a nasty surprise?

@@ -345,7 +345,7 @@ test('less shaking keeps the camera still when a barrier is struck and gives way
       const way = { x, y, dx: 1, dy: 0 };
       const all: Record<string, object> = {
         stroke: { type: 'nodeHit', node, kind: 'rubble', ...way }, cut: { type: 'nodeHit', node, kind: 'growth', ...way }, gone: { type: 'nodeGone', node, kind: 'rubble', ...way },
-        spores: { type: 'playerHurt', ...way, damage: 10, by: 'spores' }, crack: { type: 'crack', x, y },
+        spores: { type: 'playerHurt', ...way, damage: 10, by: 'spores' }, cough: { type: 'cough', ...way, damage: 12 }, crack: { type: 'crack', x, y },
       };
       return Object.fromEntries(Object.entries(all).map(([name, e]) => {
         window.__frames(60);
