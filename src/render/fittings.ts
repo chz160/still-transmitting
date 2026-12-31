@@ -1,6 +1,7 @@
 import { Group, Mesh, type BufferGeometry, type Material } from 'three';
 import { CLUES, type ClueDef, type ClueId } from '../data/clues.ts';
 import type { LightKind } from '../data/light.ts';
+import type { StationId } from '../data/puzzles.ts';
 import type { Sim } from '../sim/sim.ts';
 import { isSilent } from '../sim/systems/after.ts';
 import { inLastRoom, type Area } from '../sim/world/area.ts';
@@ -67,6 +68,11 @@ export class FittingsView {
   /** Something to look at as it is drawn, by its place in the list of the area, to put a line around it. */
   clueAt(index: number): Outlined | null {
     return this.clues[index] ?? null;
+  }
+
+  /** The same for a station of a puzzle. */
+  stationAt(_id: StationId): Outlined | null {
+    return null;
   }
 
   /** How many things stand there now. For tests. */

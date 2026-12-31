@@ -10,19 +10,21 @@ import { REGIONS } from '../data/regions.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { LOOKS } from '../data/survivors.ts';
 import { PLAYER } from '../data/tuning.ts';
+import { PART_IDS, STATION_IDS, STEP_IDS } from '../data/puzzles.ts';
 import { TALKS } from '../data/vale.ts';
 import { WEATHERS } from '../data/weather.ts';
 import { canStand, obstacleDepth } from './move.ts';
 import { Sim } from './sim.ts';
+import { sourceOf } from './systems/required.ts';
 import { makeUp } from './systems/ruins.ts';
 import { mapWidth } from './systems/places.ts';
 import { tilesUnder } from './systems/structures.ts';
-import { idleInput, type AreaId, type GameState } from './types.ts';
+import { idleInput, type AreaId, type Drop, type GameState } from './types.ts';
 import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -150,6 +152,20 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   16: (s) => {
     Object.assign(s.finale, { seeks: false, end: null });
   },
+  // #205. The puzzles of the caves. What somebody has reached stays reached: whoever has had the machete in their hands finds its cage open, whatever has become of it since, and so does everybody in
+  // a game in which the cave behind it has been opened. All else about that puzzle can still be played.
+  17: (s) => {
+    s.puzzles = {};
+    s.parts = {};
+    s.thin = null;
+    for (const f of s.fallen) f.ring = [];
+    const things = [...s.player.pack, ...s.packs.flatMap((k: OldState) => k.pack), ...s.structures.flatMap((o: OldState) => o.box ?? [])];
+    const lie = s.drops.filter((d: OldState) => d.item === 'machete');
+    const hangs = lie.some((d: OldState) => d.area === 'tidewell' && Math.hypot(d.x - 51.5, d.y - 19.5) < 0.1);
+    const had = [...things, ...lie.slice(hangs ? 1 : 0)].some((o: OldState) => o.item === 'machete') || (s.caves.tidewell?.laid.includes('machete') && !hangs);
+    const cleared = Object.values(s.nodes).some((map: OldState) => Object.values(map).some((c: OldState) => c.cleared === 'rootcellar'));
+    if (had || cleared || s.finale.end) s.puzzles.tidewell = { steps: {}, seen: [], idle: 0, day: 0, lamps: 0, open: true, by: null };
+  },
 };
 
 /** A 64-bit checksum. It is there to notice damage, not to keep anyone out. */
@@ -272,6 +288,8 @@ function isKnown(s: GameState): boolean {
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
     [p, ...s.fallen].every(({ look }) => (Object.keys(LOOKS) as (keyof typeof LOOKS)[]).every((part) => (LOOKS[part] as readonly string[]).includes(look[part]))) &&
     s.finale.talks.every((id) => Object.hasOwn(TALKS, id)) &&
+    Object.entries(s.puzzles).every(([id, o]) => isArea(id) && Object.keys(o.steps).every((step) => (STEP_IDS as string[]).includes(step)) && o.seen.every((k) => STATION_IDS.includes(k))) &&
+    [...Object.keys(s.parts), ...s.fallen.flatMap((o) => o.ring)].every((part) => (PART_IDS as string[]).includes(part)) &&
     (s.finale.end === null || ENDS.includes(s.finale.end.choice)) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
   );
@@ -325,7 +343,13 @@ function fitToMap(s: GameState, id: AreaId): void {
   for (const k of s.packs) if (k.area === id && !free(k.x, k.y, PLAYER.radius)) Object.assign(k, a.spawn);
   // The remains lie where the pack does.
   for (const o of s.fallen.flatMap((f) => [f, f.journal])) if (o.area === id && !free(o.x, o.y, PLAYER.radius)) Object.assign(o, a.spawn);
+  const home = (d: Drop) => {
+    const from = sourceOf(d.item);
+    return from?.area === d.area && Math.hypot(from.x - d.x, from.y - d.y) < 0.1;
+  };
   for (const d of s.drops) {
+    // What lies where the cave has it from the beginning is in its right place, also in a cage that was not there before.
+    if (home(d)) continue;
     const n = sim.nodeOn(a, Math.floor(d.y) * a.w + Math.floor(d.x));
     const buried = n !== null && Math.hypot(n.x - d.x, n.y - d.y) < NODES[n.kind].radius;
     if (d.area !== id || (!buried && canStand(sim, a, d.x, d.y, 0.15, heightAt(a, Math.floor(d.x), Math.floor(d.y))))) continue;

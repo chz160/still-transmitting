@@ -91,6 +91,8 @@ const WHOSE: Record<keyof GameState, Whose> = {
   story: 'changed',
   // The Warden has the health of the phase that was reached, and Vale remembers what she has said.
   finale: 'world',
+  // What has been done at a puzzle stays done. What was on the ring goes back to where it belongs (tests/sim/puzzles.test.ts).
+  puzzles: 'world', parts: 'changed', thin: 'world',
 };
 const KNOWN: Record<keyof GameState['known'], Whose> = { seen: 'world', found: 'world', clues: 'world', region: 'person' };
 const PERSON: Record<keyof Player, 'new' | 'given' | 'place'> = {

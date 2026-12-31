@@ -5,6 +5,7 @@ import { fits, keepsOut, stow } from '../pack.ts';
 import { lineClear } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Drop, Stack } from '../types.ts';
+import { isCaged } from './puzzles.ts';
 import { heightAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 
@@ -57,6 +58,7 @@ export function collect(sim: Sim, d: Drop): boolean {
 export function stepDrops(sim: Sim): void {
   const p = sim.state.player;
   for (const d of [...sim.state.drops]) {
+    if (isCaged(sim, d)) continue;
     // There has been room for it since, so if it has to stay behind again, that is worth saying again.
     if (d.left && fits(p, d.item, d.wear)) delete d.left;
     if (d.delay > 0) {

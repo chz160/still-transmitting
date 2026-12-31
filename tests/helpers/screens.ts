@@ -538,7 +538,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         const bag = { pack: 901, carried: pack.map((o) => ({ ...o })) };
         const p = state.player;
         if (of === undefined) p.lost = bag;
-        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], shore: 'coast', region: null, home: null, left: null, dwellers: [], journal: { area: 'tidewell', x, y, read: false }, deeds: p.deeds });
+        else state.fallen.push({ nth: 1, name: of, look: p.look, ashore: p.ashore, until: state.tick, cause: 'kept', area: 'tidewell', x, y, bags: [bag], shore: 'coast', region: null, home: null, left: null, dwellers: [], ring: [], journal: { area: 'tidewell', x, y, read: false }, deeds: p.deeds });
       },
       fell(more = {}) {
         const { state } = g.sim;
@@ -549,7 +549,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
         if (bag) state.packs.push({ id: 901, ...at, ...(bag !== true && bag), pack: [{ item: 'wood', n: 1 }], weapon: null, quick: null });
         const none = { since: 0, beaten: 0, hunted: 0, built: 0, nights: 0, regions: [], caves: [], read: [], opened: [], taken: null, out: false, first: { built: null, beaten: null }, raids: 0, raided: false, mended: 0, ruins: [] };
         state.fallen.push({
-          nth: 1, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: Math.round(21.4 * consts.DAY), cause: 'kept', ...at, shore: 'coast', region: cave ? null : 'pinewood', left: 'ruin', dwellers: [],
+          nth: 1, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: Math.round(21.4 * consts.DAY), cause: 'kept', ...at, shore: 'coast', region: cave ? null : 'pinewood', left: 'ruin', dwellers: [], ring: [],
           home: { area: 'island', x: at.x, y: at.y, r: 8, region: 'pinewood', kinds: ['shelter', 'campfire', 'wall', 'stoneWall'] }, bags: bag ? [{ pack: 901, carried: [] }] : [], ...rest,
           deeds: deeds === null ? none : consts.DEEDS, journal: { area: p.area, x: p.x + 1, y: p.y, read: false, ...journal },
         } as never);
@@ -661,7 +661,7 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
       },
       over(choice) {
         const { player: p, fallen, finale, known } = g.sim.state;
-        for (let nth = 1; nth <= 6; nth++) fallen.push({ nth, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: 21 * consts.DAY, cause: 'kept', area: 'island', x: p.x, y: p.y, bags: [], shore: null, region: null, home: null, left: null, dwellers: [], journal: { area: 'island', x: p.x, y: p.y, read: true }, deeds: p.deeds });
+        for (let nth = 1; nth <= 6; nth++) fallen.push({ nth, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: 21 * consts.DAY, cause: 'kept', area: 'island', x: p.x, y: p.y, bags: [], shore: null, region: null, home: null, left: null, dwellers: [], ring: [], journal: { area: 'island', x: p.x, y: p.y, read: true }, deeds: p.deeds });
         Object.assign(p, { nth: 7, name: consts.LONGEST.name });
         known.clues = [...consts.NOTES];
         finale.end = { choice, tick: 123 * consts.DAY, by: { nth: 7, name: consts.LONGEST.name }, at: 'away', told: 7 };

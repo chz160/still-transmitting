@@ -10,6 +10,7 @@ import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
 import { isAway } from './after.ts';
 import { choose, seek, stepAway } from './ending.ts';
+import { report } from './puzzles.ts';
 import { relocate } from './relocate.ts';
 import { signalIn } from './signal.ts';
 import { nextSurvivor } from './survivors.ts';
@@ -44,6 +45,9 @@ function run(sim: Sim, c: Command): void {
     case 'equip':
       if (c.item === 'torch' && p.weapon !== 'torch' && carried('torch') && tooWet(sim)) sim.emit({ type: 'refused', why: 'tooWet' });
       else if (c.item === null || (carried(c.item) && ITEMS[c.item].tool?.damage)) p.weapon = c.item;
+      break;
+    case 'report':
+      if (Array.isArray(c.count)) report(sim, c.count);
       break;
     case 'setQuick':
       if (c.item === null || (carried(c.item) && ITEMS[c.item].use)) p.quick = c.item;

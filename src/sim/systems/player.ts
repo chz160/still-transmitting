@@ -5,8 +5,9 @@ import { SLEEP } from '../../data/sleep.ts';
 import { BUILD } from '../../data/structures.ts';
 import { CHILL } from '../../data/hazards.ts';
 import { isStroke, NODES, type Harvest } from '../../data/nodes.ts';
+import { STATION, STATION_IDS, STATIONS } from '../../data/puzzles.ts';
 import { RELAY } from '../../data/warden.ts';
-import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TICK_RATE } from '../../data/tuning.ts';
+import { COMBAT, DODGE, DT, HARVEST, PLAYER, STAMINA, TARGET, TICK_RATE } from '../../data/tuning.ts';
 import { angleDiff, moveBody, turnToward } from '../move.ts';
 import { count, has, keepsOut, keyTo, stow, take } from '../pack.ts';
 import type { Point } from '../path.ts';
@@ -27,6 +28,7 @@ import { dodgeWay, isAnimal, rollStep, type Foe } from './foes.ts';
 import { hurtKept } from './kept.ts';
 import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
+import { openStations, useStation } from './puzzles.ts';
 import { openJournal } from './ruins.ts';
 import { startRelay, talkToVale } from './warden.ts';
 import { airAhead, choke, coughs, letGo, meetSpores, stepCough } from './spores.ts';
@@ -313,6 +315,14 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
     case 'start':
       p.act = { kind: 'start', t: 0, dur: RELAY.time, done: false, relay: t.index };
       break;
+    case 'station': {
+      const { seconds, press } = STATIONS[t.station];
+      // The lever is thrown once for each press. Only a cloth goes on from one thing to the next.
+      if (press) p.pressed = { verb: 'looked', id: STATION_IDS.indexOf(t.station) };
+      if (seconds) p.act = { kind: 'station', t: 0, dur: seconds, done: false, station: t.station };
+      else useStation(sim, t.station);
+      break;
+    }
     case 'enter':
       goThrough(sim, t.place);
       break;
@@ -341,6 +351,11 @@ function trackFoe(sim: Sim, p: Player, ranged: boolean): Foe | null {
 /** Returns whom a blow that has yet to land is meant for, if it has to come close. */
 function stepAct(sim: Sim, p: Player): Foe | null {
   const act = p.act!;
+  // Whoever walks away from a station has let go of it.
+  if (act.kind === 'station' && !act.done && !openStations(sim).some((s) => s.id === act.station && Math.hypot(s.x - p.x, s.y - p.y) < STATION.reach + TARGET.linger)) {
+    p.act = null;
+    return null;
+  }
   act.t += DT;
   const foe = act.kind === 'attack' && !act.done ? trackFoe(sim, p, weaponStats(act.weapon).ranged === true) : null;
   const at = act.kind === 'attack' ? COMBAT.hitAt : isStroke(act.kind) ? HARVEST.hitAt : 1;
@@ -351,6 +366,7 @@ function stepAct(sim: Sim, p: Player): Foe | null {
     else if (act.kind === 'fill') draw(sim, p);
     else if (act.kind === 'work') work(sim, act.piece, act.verb);
     else if (act.kind === 'start') startRelay(sim, act.relay);
+    else if (act.kind === 'station') useStation(sim, act.station);
     else hitNode(sim, act.node, act.kind);
   }
   if (act.t >= act.dur) p.act = null;
