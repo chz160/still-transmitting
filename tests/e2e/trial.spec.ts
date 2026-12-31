@@ -369,7 +369,11 @@ test('the pause page leads to the scenes, and the game is saved on the way', asy
   await button(page, 'Play').tap();
   await seconds(page, 2);
   await page.evaluate(() => window.__game.pause());
-  await page.getByRole('link', { name: 'Measure this phone' }).tap();
+  // What a browser sends after a tap that has opened this page, if the thumb was where the button is now.
+  await button(page, 'Measure this phone').dispatchEvent('click', { detail: 1 });
+  await seconds(page, 1);
+  expect(new URL(page.url()).search).toBe('');
+  await button(page, 'Measure this phone').tap();
   await expect(page.getByRole('heading', { name: 'Three scenes to measure this phone with' })).toBeVisible();
   // No game is built behind a list.
   expect(await page.evaluate(() => '__game' in window)).toBe(false);

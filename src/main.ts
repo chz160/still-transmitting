@@ -1172,6 +1172,8 @@ class Game {
         this.statsOn = !this.statsOn;
         this.showStats();
       },
+      // Not a link: the browser clicks once more after a tap has opened this page, and whatever link had come to lie there would lead out of the game.
+      ...(__PREVIEW__ && { measure: () => location.assign('?scene') }),
     });
     this.pages.note(note || this.pauseNote());
     this.updates.look();
