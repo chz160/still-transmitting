@@ -55,7 +55,14 @@ export class Escape implements Layer {
       this.goal = null;
       return null;
     }
-    if (!this.inside) [this.since, m.fought] = [v.tick, 0];
+    if (!this.inside) {
+      [this.since, m.fought] = [v.tick, 0];
+      // It has been everywhere, perhaps as a captive who only wanted to get out, and something must still lie here. So it goes through the rooms again.
+      if (!v.me.held && CAVE_AIMS[cave.id].gear.some((item) => !m.owns(item)) && !unlit(m, [])) {
+        memory.lookAgain();
+        return { why: 'goes through the rooms again' };
+      }
+    }
     this.inside = cave.id;
     this.listen(m);
     const dodge = this.fight.dodge(m);

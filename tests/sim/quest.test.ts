@@ -266,3 +266,15 @@ it('does not turn round on its way to the box because that leads around somethin
   m.stowing = null;
   expect(to(m, 11)).toBeNull();
 });
+
+it('goes through a cave again that it knows, if something must still lie there', () => {
+  // A captive had been in every room and left the machete where it was, and after that nobody went to look for it: 40 days.
+  const sim = before('tidewell', 11);
+  const bot = new Bot({ seed: 1 });
+  onlyThis(bot, 'tidewell');
+  expect(until(sim, bot, 0.2, () => sim.area.cave !== undefined)).toBe(true);
+  bot.mind.perceive(sim);
+  bot.mind.memory.known.fill(1);
+  const { pack } = sim.state.player;
+  expect(until(sim, bot, 0.4, () => pack.some((o) => o.item === 'machete') && pack.some((o) => o.item === 'lantern')), bot.doing.why).toBe(true);
+});
