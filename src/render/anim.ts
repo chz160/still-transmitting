@@ -30,6 +30,9 @@ export interface Pose {
   /** Radians the head turns away from the body. */
   look: number;
   holding: boolean;
+  /** 0 to 1: shivers with cold, with the arms held close. `trembles` is off for whoever wants nothing to shake: then only the arms say it. */
+  shiver: number;
+  trembles: boolean;
   /** What it does with its hands besides fighting. */
   busy: 'none' | 'call' | 'drag' | 'grope';
   /** Seconds into a cough that shakes all of it, or -1. How hard it is, from 0 to 1. */
@@ -44,12 +47,14 @@ export interface Pose {
 }
 
 export const restPose = (): Pose => ({
-  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, busy: 'none', cough: -1, choking: 1, covers: false, heavy: false, wrist: 0,
+  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, shiver: 0, trembles: true, busy: 'none', cough: -1, choking: 1, covers: false, heavy: false, wrist: 0,
 });
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** How fast they shiver, in radians a second, how long a fit of it takes and how much of that they shiver hard. */
+const SHAKES = { fast: 52, every: 1.7, hard: 0.62 };
 /** When each cough comes, as in its sound (`SOUNDS.cough`), and how long one shakes them. In seconds. */
 const COUGH = { at: [0, 0.26, 0.46], takes: 0.2 };
 
@@ -66,6 +71,7 @@ export function applyPose(f: Figure, p: Pose): void {
 
   p.wrist = 0;
   root!.rotation.set(0, 0, 0);
+  root!.position.x = 0;
   root!.position.y = f.hipHeight + Math.abs(Math.cos(p.stride)) * 0.06 * go - p.crouch * 0.1;
   body!.rotation.set(0.05 + run * 0.22 * go + p.crouch * 0.45, s * 0.1 * go, 0);
   head!.rotation.set(-run * 0.12 - p.crouch * 0.35, p.look, 0);
@@ -100,6 +106,23 @@ export function applyPose(f: Figure, p: Pose): void {
     // One hand on its side, the other hangs.
     armL!.rotation.set(lerp(armL!.rotation.x, 0.35, p.limp), 0, lerp(-0.06, 0.6, p.limp));
     armR!.rotation.x = lerp(armR!.rotation.x, -0.35 - step * 0.2, p.limp);
+  }
+  if (p.shiver > 0) {
+    // Drawn up small, with the arms round themselves. In fits, or it would look like a fault of the picture.
+    const k = p.shiver;
+    const still = 1 - go * 0.45;
+    body!.rotation.x += 0.2 * k;
+    head!.rotation.x += 0.16 * k;
+    root!.position.y -= 0.03 * k;
+    armL!.rotation.set(lerp(armL!.rotation.x, -1.05, k * still), 0, lerp(armL!.rotation.z, 0.72, k * still));
+    armR!.rotation.set(lerp(armR!.rotation.x, -0.85, k * still), 0, lerp(armR!.rotation.z, -0.72, k * still));
+    if (p.trembles) {
+      const hard = (p.time % SHAKES.every) / SHAKES.every < SHAKES.hard ? 1 : 0.25;
+      const shake = Math.sin(p.time * SHAKES.fast) * k * hard;
+      root!.position.x = shake * 0.022;
+      body!.rotation.z += shake * 0.055;
+      head!.rotation.z -= shake * 0.09;
+    }
   }
   if (p.holding) armR!.rotation.x = armR!.rotation.x * 0.45 - 0.45;
 
