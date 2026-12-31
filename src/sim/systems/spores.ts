@@ -80,9 +80,9 @@ export function choke(sim: Sim, air: Air): void {
   defeat(sim, 'spores');
 }
 
-/** Each time takes a new try: a stick that is still held as it was the last time is none, whatever has happened to them since. */
+/** Each time takes a new try: a stick that is still held as it was the last time is none, whatever has happened to them since. With the mask there is nothing left to try, and they walk on. */
 export function letGo(sim: Sim, { move }: Input): void {
-  if (sim.tried && (Math.hypot(move.x, move.y) <= PLAYER.deadZone || !pointsIn(sim.tried, move.x, move.y))) sim.tried = null;
+  if (sim.tried && (keyTo(sim.state.player.pack, 'spores') !== null || Math.hypot(move.x, move.y) <= PLAYER.deadZone || !pointsIn(sim.tried, move.x, move.y))) sim.tried = null;
 }
 
 /** After the player has moved: whether they were held up by spores that they went on into. `roll` is the dodge that carried them, if one did. */

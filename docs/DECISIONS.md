@@ -140,7 +140,7 @@ Small choices made without asking. Newest last.
 - **On the island each region keeps its own lull and its own watchers** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
   45 to 80 quiet seconds, two in the Pale Orchard after 25. What they come for goes by attention. Whoever is left 45 m behind is forgotten.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
-- **A cave mouth says what it takes, not where that is (#25).** The words name the tool and nothing else, and the page of the map says the same once the mouth has been seen. Where the tool lies would be the end of looking for it.
+- **A cave mouth says what it takes, not where that is (#25).** The words name the tool and nothing else, and the page of the map says the same once the mouth has been seen. Where the tool lies would be the end of looking for it. (Replaced by #179: the words only hint, and spores say nothing. See "The mouths of the caves are puzzles".)
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
   whoever stands there simply walks out. The same goes for a Kept or an animal, also one that lies on the ground: it is gone after 3 seconds, a Kept after 20 at most. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.

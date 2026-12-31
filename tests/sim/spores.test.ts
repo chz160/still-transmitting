@@ -14,7 +14,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { openSave, seal } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { isFinal } from '../../src/sim/systems/capture.ts';
-import { pickTarget } from '../../src/sim/systems/context.ts';
+import { intoSpores, pickTarget } from '../../src/sim/systems/context.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { hurtPlayer } from '../../src/sim/systems/player.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
@@ -257,6 +257,58 @@ describe.each(SIDES)('$name, without the mask', (s) => {
     expect(coughs(all)).toEqual([]);
     play(sim, 0.1);
     expect(coughs(play(sim, 2, go(s)))).toHaveLength(1);
+  });
+
+  it('is not tried by a thumb that was down before they came within reach', () => {
+    const sim = before(s);
+    // The ledge in front of the Choir is too shallow to be out of reach on it, except to the side.
+    if (s.area === 'island') standAt(sim, s.x + 1.9, s.y, 0);
+    else standAt(sim, s.x, s.y - s.into * 1.7, 0);
+    const held: Drive = { action: true };
+    const all = play(sim, 0.2, held);
+    expect(intoSpores(pickTarget(sim))).toBe(false);
+    // To a place right in front of it, where the button reaches it and the body does not touch it.
+    const way = () => ({ x: s.x - sim.state.player.x, y: s.y + s.into * 0.05 - sim.state.player.y });
+    const near = () => Math.hypot(way().x, way().y) < 0.05;
+    for (let i = 0; i < 6 * 30 && !near(); i++) {
+      const { x, y } = way();
+      const slow = 0.5 / Math.hypot(x, y);
+      all.push(...play(sim, 1 / 30, { ...held, move: { x: x * slow, y: y * slow } }));
+    }
+    all.push(...play(sim, 20, held));
+    expect(coughs(all)).toEqual([]);
+    expect(sim.state.player.hp).toBe(100);
+    // They have been within reach of it all the time: it takes no more than to lift the thumb and press.
+    expect(intoSpores(pickTarget(sim))).toBe(true);
+    play(sim, 0.1);
+    expect(coughs(play(sim, 0.5, held))).toMatchObject([{ damage: SPORES.damage }]);
+  });
+
+  it('is not tried anew by a button that was held through blows, which bring them back within reach', () => {
+    const sim = before(s);
+    const held: Drive = { action: true };
+    const all: SimEvent[] = [];
+    let within = 0;
+    for (let i = 0; i < 15; i++) {
+      all.push(...play(sim, 2, held));
+      expect(hurtPlayer(sim, 2, 0, s.into)).toBe(true);
+      if (intoSpores(pickTarget(sim))) within++;
+    }
+    expect(coughs(all)).toMatchObject([{ damage: SPORES.damage }]);
+    expect(within).toBeGreaterThan(5);
+    expect(sim.state.player.hp).toBe(100 - SPORES.damage - 15 * 2);
+    play(sim, 0.1);
+    expect(coughs(play(sim, 0.5, held))).toHaveLength(1);
+  });
+
+  it('lets them go on at once if the mask comes into the bag while the stick is still held', () => {
+    const sim = before(s);
+    until(sim, 3, () => sim.cough !== null, () => go(s) as Input);
+    sim.state.player.pack.push({ item: 'filterMask', n: 1 });
+    const all = play(sim, 3, go(s));
+    expect(coughs(all)).toEqual([]);
+    // At the Choir the ground of the mouth stops everybody: one goes in with the button.
+    expect(off(sim, s)).toBeLessThan(s.area === 'island' ? PLAYER.radius + 0.2 : -1);
   });
 
   it('lets them come right up to it and stand there', () => {
