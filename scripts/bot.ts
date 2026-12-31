@@ -6,6 +6,7 @@ import { AnimalSigns } from '../src/audio/animalSigns.ts';
 import { Signs } from '../src/audio/signs.ts';
 import { blank, play, type PlayOptions, type Result } from '../src/bot/play.ts';
 import { failures, summary, table } from '../src/bot/report.ts';
+import { ENDS, type EndId } from '../src/data/after.ts';
 import { STYLES, type StyleId } from '../src/data/bot.ts';
 
 /**
@@ -19,6 +20,7 @@ const HELP = `npm run bot -- [options]
   --days 3           days to live through, at most 1000
   --style careful    careful, careless, wakeful (never sleeps, to see what a night is like), or all
   --map island       island or test
+  --end              what it chooses at the root if it gets there, silence or transmit; it leaves the root alone if left out
   --need 0.9         part of the games in which a careful bot has to do everything and live, rounded up; 0 to look only for a broken game
   --patience         seconds after which a game that does not end is given up; 60 for each day if left out; does nothing with --seed
   --jobs             processes at once; as many as there are cores if left out
@@ -26,7 +28,7 @@ const HELP = `npm run bot -- [options]
 
 const options = {
   seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string', default: '3' }, style: { type: 'string', default: 'careful' },
-  map: { type: 'string', default: 'island' }, need: { type: 'string', default: '0.9' }, jobs: { type: 'string' }, patience: { type: 'string' },
+  map: { type: 'string', default: 'island' }, need: { type: 'string', default: '0.9' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
   seed: { type: 'string' }, help: { type: 'boolean' },
 } as const;
 
@@ -61,7 +63,7 @@ const MOST_DAYS = 1000;
 /** Seconds. Node takes no longer time for a timer than 2^31 ms, and one that is asked for more goes off at once. */
 const MOST_PATIENCE = 2_000_000;
 
-type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'style'>;
+type Task = Pick<PlayOptions, 'seed' | 'days' | 'area' | 'style' | 'end'>;
 const start = (task: Task, log?: (line: string) => void): Result => play({ ...task, ears: [new Signs(), new AnimalSigns()], ...(log && { log }) });
 
 function number(name: 'seeds' | 'from' | 'days' | 'need' | 'jobs' | 'patience' | 'seed', least: number, whole = true, most = Infinity): number {
@@ -115,6 +117,8 @@ async function main(): Promise<void> {
   const styles = (values.style === 'all' ? Object.keys(STYLES) : [values.style]) as StyleId[];
   if (area !== 'island' && area !== 'test') return refuse(`there is no map ${area}`);
   if (styles.some((s) => !Object.hasOwn(STYLES, s))) return refuse(`there is no style ${values.style}`);
+  const end = values.end as EndId | undefined;
+  if (end !== undefined && !ENDS.includes(end)) return refuse(`there is no end ${end}`);
   const days = number('days', 1, true, MOST_DAYS);
   const need = number('need', 0, false);
   const one = values.seed === undefined ? null : number('seed', 0);
@@ -124,7 +128,7 @@ async function main(): Promise<void> {
   const wrong: string[] = [];
   for (const style of styles) {
     const began = Date.now();
-    const tasks = Array.from({ length: seeds }, (_, i): Task => ({ seed: from + i, days, area, style }));
+    const tasks = Array.from({ length: seeds }, (_, i): Task => ({ seed: from + i, days, area, style, ...(end && { end }) }));
     const results = one === null ? await playAll(tasks, jobs, patience) : tasks.map((task) => start(task, console.log));
     const title = `${days} days on the ${area === 'test' ? 'test map' : 'island'}, ${style} bot, ${one === null ? `seeds ${from} to ${from + seeds - 1}` : `seed ${one}`}`;
     console.log(`\n${table(results)}\n\n${summary(results, title)}\n- ${((Date.now() - began) / 1000).toFixed(0)} s on ${jobs} processes.`);

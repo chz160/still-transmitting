@@ -18,6 +18,8 @@ import { GATHERING, gatheringScene } from './data/raidScene.ts';
 import { VALE_MET, valeScene } from './data/valeScene.ts';
 import { WARDEN_MET, wardenScene } from './data/wardenScene.ts';
 import type { TalkId } from './data/vale.ts';
+import { WARNING, type EndId } from './data/after.ts';
+import { endingScene, SILENCED, TRANSMITTED } from './data/endings.ts';
 import type { Blow } from './data/warden.ts';
 import type { RecipeId } from './data/recipes.ts';
 import { TAKEN } from './data/captureScene.ts';
@@ -45,6 +47,8 @@ import { CHOSEN } from './render/quality.ts';
 import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { gathering } from './sim/systems/attention.ts';
+import { isAway, isSilent } from './sim/systems/after.ts';
+import { canChoose, outside, tellWhere } from './sim/systems/ending.ts';
 import { isFinal } from './sim/systems/capture.ts';
 import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
@@ -72,6 +76,8 @@ import { dress } from './ui/dress.ts';
 import { Controls, onTap } from './ui/input.ts';
 import { Menu, type GameLink } from './ui/menu.ts';
 import { capturedPage } from './ui/captured.ts';
+import { choicePage, surelyPage } from './ui/choice.ts';
+import { afterPage, creditsPage } from './ui/credits.ts';
 import { journalPage } from './ui/journal.ts';
 import { cardPage, DAMAGED, defeatPage, lostPage, lostText, newerPage, NOT_KEPT, NOT_SAVED, OLDER, Pages, pausePage, PUT_ASIDE, silentPage, surePage, takenPage, wokePage } from './ui/pages.ts';
 import { SettingsPage } from './ui/settings.ts';
@@ -91,6 +97,9 @@ import { starting, titlePage } from './ui/title.ts';
 
 /** Time between attempts to get a new picture, in ms. The first wait leaves the browser time to bring the old one back, which is quicker. */
 const RETRY_PICTURE = 5000;
+
+/** How long a line of the beacon's warning stays, in ms. It has to be read, and nothing hangs on it. */
+const WARNED = 6000;
 
 /** Seconds that the fall is shown before the defeat page. */
 const FALL_TIME = CAPTURE.fall;
@@ -192,6 +201,7 @@ class Game {
     () => this.sound.play('tap'),
     () => this.here && (this.backup.stalled(this.here) ?? 'own'),
     () => this.settingsToBackup(),
+    () => this.settingsToCredits(),
   );
   private clock = new FixedClock();
   readonly saves = new Saves(__BUILD__, PLACE);
@@ -360,8 +370,9 @@ class Game {
     this.controls.onPause = () => {
       // The game behind that page is not the one on the phone any more.
       if (this.backupPages.loading) return;
-      // The browser gives the same key to `onBack` as well, which must not close the journal behind the note.
-      if (this.pages.name === 'clue' || this.pages.name === 'talk') return hearsBack() ? undefined : this.shutNote();
+      // The browser gives the same key to `onBack` as well, which must not close the journal behind the note or the settings behind the credits.
+      if (this.pages.name === 'credits' && this.shutCredits) return hearsBack() ? undefined : this.shutCredits();
+      if (this.pages.name === 'clue' || this.pages.name === 'talk' || this.choosing) return hearsBack() ? undefined : this.shutNote();
       return this.pages.name === 'settings' ? this.shutSettings() : this.mode === 'scene' ? (this.scenes.halted ? !isPortrait() && this.scenes.goOn() : this.pause()) : this.mode === 'paused' ? this.resume() : this.pause();
     };
     this.controls.onBag = () => (this.inMenu ? this.resume() : this.openBag());
@@ -475,6 +486,8 @@ class Game {
     // What a scene is made of is made in the dark before it (`ScenePlayer.step`), and nothing else may take time from its pictures.
     if (this.mode === 'playing' && !NO_SCENES && this.engine.prepared && this.raidScene.stands(this.sim) === 'open') this.engine.rehearse(GATHERING, 'later');
     if (this.mode === 'playing' && !NO_SCENES && this.engine.prepared && this.sim.area.cave?.later.warden) for (const s of [VALE_MET, WARDEN_MET]) if (!this.sim.state.finale.met.includes(s.id as 'vale' | 'warden')) this.engine.rehearse(s, 'later');
+    // From the moment on that one can decide.
+    if (this.mode === 'playing' && !NO_SCENES && this.engine.prepared && this.sim.area.cave?.later.warden && this.sim.state.finale.stage === 4 && !this.sim.state.finale.end) for (const s of [SILENCED, TRANSMITTED]) this.engine.rehearse(s, 'later');
     if (this.mode !== 'scene' && !this.engine.prepared) this.engine.prepare(!this.engine.ready || !this.engine.stocked ? READY.first - spent : this.mode === 'playing' ? READY.play : READY.page, this.wanted !== null);
     if (!this.wanted || !this.startable) return;
     const { go } = this.wanted;
@@ -629,7 +642,7 @@ class Game {
     } else if (this.pages.name === 'pause') this.pages.note(this.pauseNote());
     // The news of the night leaves no room for all of it.
     else if (this.pages.name === 'woke') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}. The pause page says more.` : '');
-    else if (this.pages.name === 'captured' || this.pages.name === 'defeat') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}.` : '');
+    else if (this.pages.name === 'captured' || this.pages.name === 'defeat' || this.pages.name === 'after') this.pages.note(trouble ? `${NOT_SAVED[trouble][0]}.` : '');
     else return;
     this.said = trouble;
   }
@@ -647,6 +660,7 @@ class Game {
   private embark(): void {
     if (this.engine.lost) return;
     if (isFinal(this.sim)) return this.defeat();
+    if (isAway(this.sim)) return this.sail();
     this.tell([OPENING, WAKING]);
   }
 
@@ -762,12 +776,15 @@ class Game {
     if (this.engine.lost) return;
     // Somebody has gone to the title page from the one that tells of a death.
     if (isFinal(this.sim)) return this.defeat();
+    if (isAway(this.sim)) return this.sail();
     this.hud.root.hidden = false;
     this.controls.hint();
     this.start();
   }
 
   private start(): void {
+    // The game was closed after somebody had decided and before they were back.
+    if (isAway(this.sim)) return this.sail();
     if (!this.entered) void enterFullscreen();
     this.sound.unlock();
     this.engine.finish();
@@ -948,6 +965,116 @@ class Game {
     this.autosave();
   }
 
+  /** One of the two pages of the choice is open. */
+  private get choosing(): boolean {
+    return this.pages.name === 'choice' || this.pages.name === 'surely';
+  }
+
+  /** At the root. The world stands still, and until the last button has been pressed nothing has happened: every other way out of here leads back into the room. */
+  private choose(): void {
+    if (this.mode !== 'playing' || !canChoose(this.sim, 'silence')) return;
+    this.halt();
+    this.wire.clear();
+    this.shutNote = () => this.choosing && this.resume();
+    const not = () => this.shutNote();
+    const sure = (end: EndId) => (b: HTMLElement) => {
+      const { left, width } = b.getBoundingClientRect();
+      const where = end === 'transmit' ? tellWhere(this.sim) : null;
+      this.pages.open('surely', surelyPage(end, left + width / 2 < window.innerWidth / 2 ? 'left' : 'right', where), {
+        do: () => this.decide(end),
+        lead: () => {
+          applyNow(this.sim, [{ type: 'seek' }]);
+          not();
+          this.autosave();
+        },
+        not,
+      }, true);
+    };
+    this.pages.open('choice', choicePage(this.sim.state.seed, canChoose(this.sim, 'transmit')), { silence: sure('silence'), transmit: sure('transmit'), not }, true);
+    this.sound.play('tap', { as: ['ui/open'] });
+    this.forgetBack = onBack(() => {
+      this.shutNote();
+      return !this.choosing;
+    });
+    this.autosave();
+  }
+
+  /** There is no way back from here. It is in the save before anything of it is shown. */
+  private decide(end: EndId): void {
+    if (this.engine.lost) return;
+    applyNow(this.sim, [{ type: 'choose', end }]);
+    if (!isAway(this.sim)) return;
+    this.forgetBack();
+    this.autosave(true);
+    this.copyAway();
+    this.sail();
+  }
+
+  /** From the choice to the shore: the scene, the credits, and what is different. Wherever the game was closed in between, it goes on there. */
+  private sail(): void {
+    const { finale: { end } } = this.sim.state;
+    if (!end || this.engine.lost) return;
+    if (!this.begun) this.begin();
+    if (end.at === 'away') return this.credit();
+    const arrive = () => {
+      applyNow(this.sim, [{ type: 'left' }]);
+      this.autosave(true);
+      this.credit();
+    };
+    if (scenesOff()) return arrive();
+    this.leaveMap();
+    this.stage([endingScene(end.choice, outside(this.sim))], false, 0, arrive);
+  }
+
+  private credit(): void {
+    this.stay();
+    this.pages.open('credits', creditsPage(this.sim, 'Go on'), { on: () => this.tellAfter() }, true);
+  }
+
+  private tellAfter(): void {
+    this.stay();
+    this.pages.open('after', afterPage(this.sim.state.finale.end!.choice), {
+      back: this.soon(() => this.turnBack()),
+      new: () => this.pages.open('sure', surePage(dayNumber(this.sim)), { keep: () => this.tellAfter(), over: this.soon(() => this.restart()) }),
+    }, true);
+    this.said = null;
+  }
+
+  /** On a page that is not over the game: there is nobody in it to be seen. */
+  private stay(): void {
+    this.shutBag();
+    this.mode = 'defeat';
+    this.hud.root.hidden = true;
+    this.controls.enabled = false;
+    this.shade = 1;
+  }
+
+  /** The tender puts in at the island again, and the game goes on. */
+  private turnBack(): void {
+    if (this.engine.lost) return;
+    this.react(applyNow(this.sim, [{ type: 'return' }]));
+    this.play();
+  }
+
+  /** The credits once more, from the settings. */
+  private openCredits(again: () => void): void {
+    this.forgetBack();
+    const { end } = this.sim.state.finale;
+    this.shutCredits = () => {
+      this.forgetBack();
+      this.forgetBack = () => {};
+      this.shutCredits = null;
+      if (this.pages.name === 'credits') again();
+    };
+    this.pages.open('credits', creditsPage(end && this.here ? this.sim : null, 'Back'), { on: () => this.shutCredits?.() });
+    this.forgetBack = onBack(() => {
+      this.shutCredits?.();
+      return true;
+    });
+  }
+  /** Null if the credits are not open, or if they lead on and not back. */
+  private shutCredits: (() => void) | null = null;
+
   private startPlacing(tool: Tool): void {
     this.resume();
     this.placing.start(this.sim, tool);
@@ -977,6 +1104,7 @@ class Game {
         this.settingsPage.showHome();
       });
     };
+    this.settingsToCredits = () => this.openCredits(() => this.openSettings(again));
     this.forgetBack = onBack(() => {
       this.shutSettings();
       return true;
@@ -984,6 +1112,7 @@ class Game {
   }
   private shutSettings = () => {};
   private settingsToBackup = () => {};
+  private settingsToCredits = () => {};
 
   private shutBag(): void {
     if (this.inMenu) this.sound.play('tap', { as: ['ui/close'] });
@@ -1379,7 +1508,7 @@ class Game {
 
   /** The beacon is out of the picture nearly everywhere, but at night its flashes light up the sky on that side. By day they do so where it can be heard. */
   private showBeacon(): void {
-    const mast = this.sim.area.places.find((p) => p.id === 'mast');
+    const mast = isSilent(this.sim) ? undefined : this.sim.area.places.find((p) => p.id === 'mast');
     this.glow.update(mast ? this.engine.bearing(mast.x, mast.y) : null, darkness(this.sim), this.sim.seconds);
   }
 
@@ -1633,6 +1762,21 @@ class Game {
         case 'talk':
           this.talk(e.talk);
           break;
+        case 'root':
+          this.choose();
+          break;
+        // The words are the same thing for whoever does not hear it.
+        case 'warning':
+          at('warning', e.x, e.y);
+          this.hud.toast(WARNING[e.line % WARNING.length]!, true, WARNED);
+          break;
+        case 'returned':
+          // Everything around them is another place.
+          this.leaveMap();
+          this.engine.quality.settle();
+          this.shade = 1;
+          this.autosave();
+          break;
         case 'keptCall':
           at('radio', e.x, e.y);
           break;
@@ -1784,7 +1928,7 @@ async function begin(): Promise<void> {
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
   void keepOffline((next) => game.onNewVersion(next));
-  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET }, __audio: new Lab(), __settings: settings });
+  if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED }, __audio: new Lab(), __settings: settings });
 }
 
 /**

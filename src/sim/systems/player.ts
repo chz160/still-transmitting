@@ -306,6 +306,10 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
       p.pressed = { verb: 'looked', id: 0 };
       talkToVale(sim);
       break;
+    case 'decide':
+      p.pressed = { verb: 'looked', id: 0 };
+      sim.emit({ type: 'root', x: t.x, y: t.y });
+      break;
     case 'start':
       p.act = { kind: 'start', t: 0, dur: RELAY.time, done: false, relay: t.index };
       break;

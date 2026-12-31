@@ -8,6 +8,7 @@ import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Bed } 
 import type { Weather } from '../data/weather.ts';
 import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
+import { isSilent } from '../sim/systems/after.ts';
 import { gathering } from '../sim/systems/attention.ts';
 import { isOpen } from '../sim/systems/caves.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
@@ -50,7 +51,8 @@ export class Scape {
     if (under !== this.under) this.since = FOLLOW.every;
     this.under = under;
     const own = CAVES[cave?.id ?? CAPTURE.cave].sound;
-    this.bed = own.bed;
+    // The root is what one hears in there.
+    this.bed = isSilent(sim) && own.bed === 'choir' ? 'cave' : own.bed;
     this.mood = this.under ? own.mood : phase(sim);
     const { stage, raid } = sim.state.attention;
     // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.
@@ -85,6 +87,8 @@ export class Scape {
     levels.dark.gain = BEDS.dark.gain * wind * dark;
     this.sea(sim.area, p.x, p.y, yaw, rest * swell(t, SWELL.sea));
     this.fires(sim, yaw);
+    // Neither the beacon nor the root is there any more.
+    if (isSilent(sim)) return;
     const mast = sim.area.places.find((o) => o.id === 'mast');
     if (mast) this.place('mast', mast.x - p.x, mast.y - p.y, yaw, fall(Math.hypot(mast.x - p.x, mast.y - p.y), BEDS.mast.within!) * rest);
     // The spores hum to somebody in front of them as well, and not only behind them.

@@ -14,6 +14,8 @@ import { stepPlayer } from './systems/player.ts';
 import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
 import { stepFinale } from './systems/warden.ts';
+import { isAway, stepAfter } from './systems/after.ts';
+import { stepAway } from './systems/ending.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepDecoys } from './systems/decoy.ts';
@@ -90,8 +92,10 @@ export class Sim {
 
   step(input: Input): void {
     const s = this.state;
-    s.tick++;
     this.events = [];
+    // Between the choice and the way back nobody is there for whom time could pass.
+    if (isAway(this)) return stepAway(this, input);
+    s.tick++;
     this.view = input.view ?? null;
     this.layout = input.layout ?? LAYOUT;
     for (const b of [s.player, ...s.kept, ...s.animals, ...s.arrows]) {
@@ -122,6 +126,7 @@ export class Sim {
     stepPlaces(this);
     stepSignal(this);
     stepDeeds(this);
+    stepAfter(this);
   }
 
   emit(e: SimEvent): void {

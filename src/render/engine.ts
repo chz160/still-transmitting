@@ -14,6 +14,7 @@ import type { Scene as Tale, Shot } from '../data/scenes.ts';
 import { RAIN } from '../data/weather.ts';
 import { FIRST_LOOK, type Look } from '../data/survivors.ts';
 import type { Target } from '../sim/systems/context.ts';
+import { isSilent } from '../sim/systems/after.ts';
 import { isOpen } from '../sim/systems/caves.ts';
 import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, type Lamp } from '../sim/systems/light.ts';
 import { seesPlace } from '../sim/systems/structures.ts';
@@ -832,7 +833,7 @@ export class Engine {
     this.env.ambient *= bright;
     this.env.sunPower *= bright;
     this.weather.fall(fx, this.focus.y, fz, this.camera);
-    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), sim.seconds);
+    this.landmarks.update(a, p.x, p.y, q.view, this.camera, darkness(sim), isSilent(sim) ? null : sim.seconds);
     // Near the horizon a shadow has no end, but it fades into the haze long before.
     const lean = Math.min(3, 1 / Math.tan(this.env.sunHeight));
     this.view.leanX = -Math.sin(this.env.sunTurn) * lean;
@@ -1245,7 +1246,7 @@ export class Engine {
         m.updateMatrix();
         around = m;
       }
-    } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
+    } else if (t && t.verb !== 'fill' && t.verb !== 'enter' && t.verb !== 'talk' && t.verb !== 'decide') around = t.verb === 'start' ? this.chamber.relayAt(t.index, this.sim!) : t.verb === 'recover' ? this.structures.remains.modelOf(t.lost.id) : t.verb === 'read' ? this.structures.remains.journalOf(t.of.nth) : t.verb === 'look' ? this.fittings.clueAt(t.index) : 'piece' in t ? this.structures.modelOf(t.piece.id) : this.props.modelOf(t.node);
     this.marker.place(t, around, x, t?.verb === 'fill' ? WATER_Y : groundY(this.sim!.area, x, y), y, this.time, dt);
   }
 

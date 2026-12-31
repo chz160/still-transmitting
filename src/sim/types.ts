@@ -1,3 +1,4 @@
+import type { EndId } from '../data/after.ts';
 import type { Errand, Stage, TraceKind } from '../data/attention.ts';
 import type { Layout } from '../data/controls.ts';
 import type { AnimalKind } from '../data/animals.ts';
@@ -44,7 +45,15 @@ export type Command =
   /** Goes on as the next survivor. It does something only once it is over for this one, and is the only thing that does then. */
   | { type: 'next' }
   /** The player has had the journal open. What they found before that is not new any more. */
-  | { type: 'noted' };
+  | { type: 'noted' }
+  /** The choice at the root, which is made once in a game (`ending.ts`). */
+  | { type: 'choose'; end: EndId }
+  /** They want to be led to the modulator. */
+  | { type: 'seek' }
+  /** The ending has been shown, or skipped. Then the game waits on the page after it, */
+  | { type: 'left' }
+  /** and from there they go back to the island. */
+  | { type: 'return' };
 
 /** One frame of player intent. The only way anything outside the sim can affect it. */
 export interface Input {
@@ -149,7 +158,7 @@ export type PlayerAct =
 
 /** What the context button is on. It names the thing rather than pointing at it, because it is saved. */
 export interface Aim {
-  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue' | 'journal' | 'relay' | 'vale';
+  on: 'kept' | 'animal' | 'drop' | 'node' | 'water' | 'piece' | 'place' | 'pack' | 'clue' | 'journal' | 'relay' | 'vale' | 'root';
   /** An id, the tile for a node, the number of the survivor for a journal, or the place in the list of the area's places, clues or relays. Water is all one, a cave has one way out, and there is one Vale, so these are always 0. */
   id: number;
 }
@@ -586,6 +595,21 @@ export interface Finale {
   talks: TalkId[];
   /** In the dark phase, until which tick each relay runs. Empty at any other time, when all of them do. */
   relays: number[];
+  /** They have asked to be led to the modulator. Only for this survivor. */
+  seeks: boolean;
+  /** What somebody has decided at the root, or null. It is never taken back. */
+  end: End | null;
+}
+
+export interface End {
+  choice: EndId;
+  tick: number;
+  /** Whose choice it was. By name as well, because those of long ago are forgotten. */
+  by: { nth: number; name: string };
+  /** `leaving`: the ending has not been shown to its end. `away`: it has, and nobody is on the island. In both the world stands still. `back`: the game goes on. */
+  at: 'leaving' | 'away' | 'back';
+  /** The last survivor who knows of it. */
+  told: number;
 }
 
 /**
@@ -763,6 +787,15 @@ export type SimEvent =
   /** A piece of a ruin is whole again, and theirs from now on. */
   | { type: 'reclaimed'; id: number; kind: StructureKind; x: number; y: number }
   /** Vale or the Warden has been met for the first time in this game. Their entrance is shown now. */
+  /** They stand at the root, and it is theirs to decide. */
+  | { type: 'root'; x: number; y: number }
+  | { type: 'chosen'; choice: EndId }
+  /** Back on the shore after the ending. */
+  | { type: 'returned'; x: number; y: number }
+  /** What was decided before this survivor came. */
+  | { type: 'decided'; choice: EndId; by: string }
+  /** The beacon says a line of its warning. */
+  | { type: 'warning'; x: number; y: number; line: number }
   | { type: 'met'; who: 'vale' | 'warden'; x: number; y: number }
   /** Vale says something. */
   | { type: 'talk'; talk: TalkId; x: number; y: number }

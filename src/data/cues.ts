@@ -92,6 +92,8 @@ export const SOUND_CUES = {
   knock: { mark: 'call', far: true },
   surge: { mark: 'threat', far: true },
   hum: { told: 'a glow at the edge of the picture on the side that they will come from', like: 'sign' },
+  /** The beacon says what it warns of. The words are on the screen at the same time. */
+  warning: { mark: 'beacon', far: true },
   ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },

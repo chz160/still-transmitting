@@ -71,5 +71,21 @@ export const GOALS_MET = {
   met: 'Get to Vale.',
   talk: 'Talk to Vale. She is in the last room of this cave.',
   warden: 'Get past the engineer. He keeps the root in the last room of this cave, and goes on where he was.',
-  root: 'Vale waits in the last room of this cave. The engineer has sat down, and the way to the root is open.',
+  root: 'Something is to be decided at the root, in the last room of this cave. The engineer has sat down, and the way to it is open.',
+} as const;
+
+/** For whoever has asked at the root to be led to the modulator. What is not in here is said as above, with `find` in front of it. */
+export const GOALS_SEEK = {
+  find: 'Fetch the modulator for the beacon.',
+  here: 'Fetch the modulator for the beacon. The signal leads to where it lies.',
+  close: 'Fetch the modulator for the beacon. You are close to it, so the signal is quiet.',
+  cave: 'Fetch the modulator for the beacon. It is in {cave}, and the signal leads there.',
+  caveClose: 'Fetch the modulator for the beacon. It is in {cave}, and you are close to that.',
+} as const;
+
+/** Once it is decided. Nobody has to do anything any more. */
+export const GOALS_AFTER = {
+  silence: 'The beacon is silent, and nobody will follow it here again. You are still on the island. Live.',
+  transmit: 'The beacon says what it was put up to say. No Kept goes near the mast. You are still on the island. Live.',
+  captive: 'What you carried lies in this cave, outside the cell.',
 } as const;

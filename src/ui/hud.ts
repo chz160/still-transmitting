@@ -44,7 +44,7 @@ const TAG_GAP = 4;
 
 const LABELS: Record<Target['verb'], string> = {
   attack: 'Attack', pickup: 'Pick up', chop: 'Chop', mine: 'Mine', gather: 'Gather', open: 'Open', fill: 'Take water', enter: 'Go in',
-  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it',
+  build: 'Build', repair: 'Repair', feed: 'Add wood', cook: 'Cook', hang: 'Hang up meat', take: 'Take', store: 'Open box', sleep: 'Sleep', force: 'Break the door', recover: 'Take your pack', look: 'Read', read: 'Read', cut: 'Cut', break: 'Break', pass: 'Go through', talk: 'Talk', start: 'Start it', decide: 'Decide',
 };
 
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
@@ -443,6 +443,7 @@ export class Hud {
       if (e.type === 'spilled') this.toast(events.some((o) => o.type === 'pickup') ? 'The rest is on the ground' : 'No room: it is all on the ground');
       if (e.type === 'wardenTurn') this.toast(WARDEN_SAID[e.to], false, WARDEN.said);
       if (e.type === 'keptHit' && (this.barks = e.bark ? this.barks + 1 : 0) === WARDEN.told) this.toast(BARK, false, WARDEN.said);
+      if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
       if (e.type === 'wardenBack') this.toast('He goes back to the root');
       if (e.type !== 'playerHurt' && !(e.type === 'cough' && e.damage)) continue;
       if (flashes.steady) this.struck = STRUCK;
@@ -490,6 +491,8 @@ export class Hud {
     el.className = sign ? `toast ${sign}` : once ? 'toast once' : 'toast';
     if (ms) el.style.animationDuration = `${ms}ms`;
     el.textContent = text;
+    // What is explained counts from the last time: whoever runs out of the last room and back in would read the same line twice, one above the other.
+    if (once) for (const old of [...this.toasts.children]) if (old.textContent === text) old.remove();
     if (sign) el.insertAdjacentHTML('afterbegin', icon(sign));
     this.toasts.append(el);
     this.trim();

@@ -5,6 +5,8 @@ import { CLUE_IDS, CLUES } from '../../src/data/clues.ts';
 import { TAKEN } from '../../src/data/captureScene.ts';
 import { OPENING, type Scene } from '../../src/data/scenes.ts';
 import { TALK_IDS, TALKS } from '../../src/data/vale.ts';
+import { ENDS, type EndId } from '../../src/data/after.ts';
+import { SILENCED, TRANSMITTED } from '../../src/data/endings.ts';
 import { VALE_MET } from '../../src/data/valeScene.ts';
 import { WARDEN_MET } from '../../src/data/wardenScene.ts';
 import { RADIO_SAID, type RadioWord } from '../../src/data/music.ts';
@@ -64,8 +66,11 @@ type Game = TestWindow['__game'] & {
   stage(scenes: Scene[], leads: boolean, from: number, done: () => void): void;
   scenes: object;
   defeat(): void;
+  choose(): void;
+  credit(): void;
+  tellAfter(): void;
 };
-type SceneName = 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING' | 'VALE_MET' | 'WARDEN_MET';
+type SceneName = 'OPENING' | 'WAKING' | 'TAKEN' | 'GATHERING' | 'VALE_MET' | 'WARDEN_MET' | 'SILENCED' | 'TRANSMITTED';
 export interface Stage {
   g: Game;
   /** A new game on open ground where nobody comes and no time passes, with the bag full of food and every place on the map known. */
@@ -112,6 +117,10 @@ export interface Stage {
   masked(): void;
   /** The lights of the last room are out, he is about, and the player stands at a relay. */
   dark(): void;
+  /** At the root in the last room once he sits, and the page with the choice: with the modulator, or with nothing but where it is in the longest words that there are for that. */
+  root(fits: boolean): void;
+  /** Decided, by the last of many survivors, and out at sea. */
+  over(choice: EndId): void;
   /** So many seconds into a breath of the root in the Choir. */
   breath(seconds: number): void;
   /** Draws the world from now on, or no longer. Nothing does in most tests, because it takes long. */
@@ -420,8 +429,17 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'the end of a survivor, where they fell', open: (s) => s.end(0, 1.5), sees: '.skip' },
   { name: 'the end of a survivor, days later', open: (s) => s.end(1, 4), sees: '.skip' },
   { name: 'the end of a survivor, after a call', open: (s) => (s.end(1, 3), s.g.pause()), sees: '.scene .on' },
+  { name: 'a line of the warning, and what was decided before', open: (s) => (s.on({ type: 'decided', choice: 'transmit', by: c.LONGEST.name }), s.g.hud.toast('The light is a warning. It was always meant as one.', true, 6000)), sees: '.toast.radio' },
   { name: 'before the first raid', open: (s) => s.scene('GATHERING', 1, 3), sees: '.telling' },
   ...[['VALE_MET', VALE_MET], ['WARDEN_MET', WARDEN_MET]].map(([of, scene]) => ({ name: `meeting ${(scene as Scene).id}`, open: new Function('s', `s.scene('${of as string}', 1, 3)`) as Screen['open'], sees: '.skip' })),
+  { name: 'the choice at the root', open: (s) => s.root(true), sees: '.decide button.end' },
+  { name: 'the choice at the root, without the modulator', open: (s) => s.root(false), sees: '.decide button.end' },
+  ...ENDS.map((end) => ({ name: `the choice, once more: ${end}`, open: new Function('s', `s.root(true), s.tap('[data-act=${end}]')`) as Screen['open'], sees: '.surely .do' })),
+  { name: 'where the modulator is, in the longest words', open: (s) => (s.root(false), s.tap('[data-act=transmit]')), sees: '.surely [data-act=lead]' },
+  ...[['SILENCED', SILENCED], ['TRANSMITTED', TRANSMITTED]].flatMap(([of, scene]) => (scene as Scene).shots.map((shot, i) => ({ name: `the end, ${(scene as Scene).id}, ${shot.name}`, open: new Function('s', `s.scene('${of as string}', ${i}, 2.6)`) as Screen['open'], sees: shot.words ? '.telling' : '.skip' }))),
+  { name: 'the credits of a game with many survivors', open: (s) => (s.over('transmit'), s.g.credit()), sees: '.credits .made' },
+  { name: 'the credits, opened again', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('[data-tab=picture]'), s.tap('[data-act=credits]')), sees: '.credits .made' },
+  ...ENDS.map((end) => ({ name: `what is different now: ${end}`, open: new Function('s', `s.over('${end}'), s.g.tellAfter()`) as Screen['open'], sees: '.after ul' })),
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
 
@@ -613,11 +631,35 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
       },
       dark() {
         const { state, area } = g.sim;
-        state.finale = { stage: 3, met: ['vale', 'warden'], talks: [], relays: [1, 1, 1, 1] };
+        state.finale = { stage: 3, met: ['vale', 'warden'], talks: [], relays: [1, 1, 1, 1], seeks: false, end: null };
         const { x, y } = area.cave!.relays[3]!;
         Object.assign(state.player, { x: x - 1.2, y, prevX: x - 1.2, prevY: y, facing: 0 });
         s.foe('stalk', { type: 'warden', area: 'choir', until: 1e9 });
         Object.assign(state.kept.at(-1)!, { x: x - 6, prevX: x - 6 });
+      },
+      root(fits) {
+        const { state } = g.sim;
+        s.cave(undefined, 'choir');
+        Object.assign(state.finale, { stage: 4, met: ['vale', 'warden'] });
+        state.kept = [];
+        state.caves.choir!.rooms = 1023;
+        if (fits) state.player.pack.push({ item: 'modulator', n: 1 });
+        else {
+          s.fell();
+          state.caves.sump = { ...state.caves.choir!, laid: ['modulator'] };
+          state.structures.push({ id: 902, kind: 'storage', area: 'island', x: 90, y: 200, rot: 0, hp: 60, done: true, solid: true, put: {}, box: [{ item: 'modulator', n: 1 }], ruin: 1 } as Structure);
+        }
+        const heart = g.sim.area.cave!.decor.find((d) => d.kind === 'heart')!;
+        const at = { x: heart.x + 2.3, y: heart.y };
+        Object.assign(state.player, { ...at, prevX: at.x, prevY: at.y });
+        g.choose();
+      },
+      over(choice) {
+        const { player: p, fallen, finale, known } = g.sim.state;
+        for (let nth = 1; nth <= 6; nth++) fallen.push({ nth, name: consts.LONGEST.name, look: p.look, ashore: { tick: 0, x: 1, y: 1 }, until: 21 * consts.DAY, cause: 'kept', area: 'island', x: p.x, y: p.y, bags: [], shore: null, region: null, home: null, left: null, dwellers: [], journal: { area: 'island', x: p.x, y: p.y, read: true }, deeds: p.deeds });
+        Object.assign(p, { nth: 7, name: consts.LONGEST.name });
+        known.clues = [...consts.NOTES];
+        finale.end = { choice, tick: 123 * consts.DAY, by: { nth: 7, name: consts.LONGEST.name }, at: 'away', told: 7 };
       },
       breath: (seconds) => void (g.sim.state.tick = Math.ceil(g.sim.state.tick / consts.BREATH) * consts.BREATH + Math.round(seconds * 30)),
       draw: (on) => void (renderer.render = on ? render : () => {}),

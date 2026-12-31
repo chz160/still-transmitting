@@ -5,6 +5,8 @@ import type { KeptType } from './enemies.ts';
 import { TIME, type LightKind } from './light.ts';
 import type { NodeKind } from './nodes.ts';
 import type { CaveId, PlaceId } from './places.ts';
+import { ENDING_SETS, ENDING_STANCES, SILENCED, TRANSMITTED } from './endings.ts';
+import { ISLE, lampsOf, mastLamps } from './mast.ts';
 import { GATHERING } from './raidScene.ts';
 import type { Bed } from './sounds.ts';
 import { FIRST_LOOK, type Look } from './survivors.ts';
@@ -12,7 +14,7 @@ import { VALE_MET, VALE_STANCES } from './valeScene.ts';
 import { WARDEN_MET, WARDEN_STANCES } from './wardenScene.ts';
 
 /**
- * Short scenes that are told by pictures: the opening, waking up on the shore, being taken alive (captureScene.ts) and the end of a survivor (endScene.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
+ * Short scenes that are told by pictures: the opening, waking up on the shore, being taken alive (captureScene.ts), the end of a survivor (endScene.ts) and the two endings (endings.ts). A scene is all data: what stands there, who does what, where the camera looks, what is heard and what is said. The
  * player for them (`render/scenes`, `ui/scene.ts`) knows no scene by name, so another one needs only data. "Scenes" in docs/ARCHITECTURE.md says how to add one.
  *
  * GAME_DESIGN section 1 holds the secrets of the game. Nothing of them may be in the opening, not even as a hint: `tests/unit/scenes.test.ts` looks for the words.
@@ -29,9 +31,11 @@ export type Spot = readonly [x: number, up: number, z: number];
 export type Flat = readonly [x: number, z: number];
 
 /** The models that are made for scenes alone (`render/scenes/models.ts`). */
-export type SceneModel = 'launch' | 'boat' | 'bow' | 'stern' | 'wave' | 'tent' | 'tentDown' | 'table' | 'cases' | 'case' | 'flotsam' | 'lantern';
+export type SceneModel = 'launch' | 'boat' | 'bow' | 'stern' | 'wave' | 'tent' | 'tentDown' | 'table' | 'cases' | 'case' | 'flotsam' | 'lantern' | 'tender' | 'blaze';
 /** Those, and whatever the game has already. */
-export type ModelRef = SceneModel | `place:${PlaceId}` | `node:${NodeKind}` | `light:${LightKind}`;
+export type ModelRef = SceneModel | `place:${PlaceId}` | `node:${NodeKind}` | `light:${LightKind}` | `room:${RoomModel}`;
+/** What stands in the last room of the Choir. */
+export type RoomModel = 'heart' | 'deadHeart' | 'relay' | 'relayOff' | 'valeRoot';
 
 /** Those who came to the island first. They look like nobody that the player meets later, or the opening would give something away. */
 export type CrewId = 'vale' | 'surveyor' | 'boatman' | /** Vale as the player finds her. */ 'valeNow';
@@ -76,6 +80,7 @@ export const STANCES = {
   ...CAPTURE_STANCES,
   ...VALE_STANCES,
   ...WARDEN_STANCES,
+  ...ENDING_STANCES,
   swims: { afloat: true, up: -0.12, lean: [1.1, 0, 0], head: [-0.8, 0, 0], armL: [-2.6, 0, -0.5], armR: [-2.6, 0, 0.5] },
 } as const satisfies Record<string, Stance>;
 export type StanceId = keyof typeof STANCES;
@@ -313,17 +318,13 @@ export const SETS = {
     ],
   },
   ...CAPTURE_SETS,
+  ...ENDING_SETS,
 } as const satisfies Record<string, SceneSet>;
 export type SetId = keyof typeof SETS;
 
 /** Turned a little to the side, so that shore and waves run across the picture and every block still shows two sides. */
 const ASIDE = 0.42;
 const LAMP = 0xffd79a;
-const BEACON_RED = 0xff3b30;
-/** Where the lamps of the mast are when it stands at a place in its full size: `MAST_AT` and `MAST_LAMPS` in render/models/landmarks.ts. */
-export const lampsOf = (x: number, up: number, z: number, size = 1) => [3.75, 7.25, 11].map((y) => [x - 1.5 * size, up + y * size, z - 0.5 * size] as const);
-export const mastLamps = (at: readonly Spot[], power: Light['power'], size: number, from?: number): Light[] =>
-  at.map((spot, i) => ({ id: i ? `beacon ${i}` : 'beacon', at: spot, color: BEACON_RED, size, power, ...(from !== undefined && { from }) }));
 
 /** The volunteers. Everybody of the flotilla wears its orange, and each came in a boat of their own. The first is the first survivor of every game. */
 const SECOND: Look = { skin: 'brown', hair: 'black', cut: 'curls', build: 'broad', clothes: 'navy', orange: 'jacket', own: 'none' };
@@ -417,7 +418,6 @@ const YEARS: Shot = {
   words: [{ from: 0.9, to: 6.8, text: 'The beacon went on, year after year.' }],
 };
 
-const ISLE = { x: 46, z: 25, size: 0.62 };
 /** A boat with its own light, and somebody in it. */
 const sails = (id: string, who: Look, from: Flat, to: Flat, seconds: number): { things: Thing[]; people: Person[]; lamps: Light[] } => ({
   things: [{ id, model: 'boat', at: [[0, [from[0], 0, from[1]]], [seconds, [to[0], 0, to[1]]]], floats: 0.12 }],
@@ -509,7 +509,7 @@ export const WAKING: Scene = {
   }],
 };
 
-export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET];
+export const SCENES: readonly Scene[] = [OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED];
 
 /** How the player for scenes behaves. */
 export const SCENE_RULES = {

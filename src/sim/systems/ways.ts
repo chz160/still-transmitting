@@ -88,9 +88,14 @@ export function goThrough(sim: Sim, id: PlaceId): void {
  * nobody new. If it held to that moment as well, the night would mostly be over by then, and a cave would be the way to be rid of every raid. But its signs have to be noticed first.
  */
 function comeOut(sim: Sim, mouth: { area: AreaId; x: number; y: number }): void {
+  putDown(sim, mouth.area, { x: mouth.x, y: mouth.y + OUTSIDE }, Math.PI / 2);
+  catchBreath(sim);
+}
+
+/** What has just been said, for whoever is on the open map again. */
+export function catchBreath(sim: Sim): void {
   const s = sim.state;
   const p = s.player;
-  putDown(sim, mouth.area, { x: mouth.x, y: mouth.y + OUTSIDE }, Math.PI / 2);
   if (p.held || !s.quiet || s.tick - s.quiet >= QUIET_AGAIN * TICK_RATE) {
     s.quiet = s.tick + QUIET_OUT * TICK_RATE;
     // Nobody has been waiting at the door.
