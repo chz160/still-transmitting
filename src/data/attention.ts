@@ -13,7 +13,7 @@ export const ATTENTION = {
   /** What each of these adds. `fight` is a blow that lands, whoever strikes it and whoever is hit, animals too. `kill` is for one of the Kept only. */
   gains: { chop: 0.25, treeFall: 1.5, mine: 0.3, kill: 4, fight: 0.3 },
   /** Per minute, for each campfire that burns at night. */
-  fire: 3,
+  fire: 4,
   /** Per minute, always, and what comes on top of it for a player who is this far from both the base and the last loud noise. */
   fades: 1,
   fadesAway: 2,

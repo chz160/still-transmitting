@@ -72,9 +72,9 @@ describe('noise and quiet', () => {
   const day = TIME.day / 60;
   const night = (TIME.day - TIME.nightStarts) / 60;
 
-  it('somebody who fells two trees a day, keeps a fire at night and fights can expect a raid in their third week, and in the first if they fell seven', () => {
+  it('somebody who fells two trees a day, keeps a fire at night and fights can expect a raid within two weeks, and within one if they fell seven', () => {
     const lives = (trees: number) => trees * tree + gains.kill + 6 * gains.fight + night * fire - day * fades;
-    expect(lives(2) * 20).toBeGreaterThan(STAGES.raid);
+    expect(lives(2) * 14).toBeGreaterThan(STAGES.raid);
     expect(lives(7) * 7).toBeGreaterThan(STAGES.raid);
     // After one, there is at least a night without.
     expect(afterRaid + lives(7)).toBeLessThan(STAGES.raid);

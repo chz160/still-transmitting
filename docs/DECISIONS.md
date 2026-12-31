@@ -1009,9 +1009,10 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **The icons of the meters have a dark edge,** not only a soft shadow. In fog and on bare rock they were hardly there.
 
 ## The balance (#40)
-- **All numbers and tables are in `docs/BALANCE.md`,** with what is measured and what is only assumed. Four numbers were changed. The rest got a reason to stay.
-- **Interest fades more slowly at home and not elsewhere.** Making trees and fights count for more would have hit the quiet as well. The total far from home is the same 7 a minute, so that keeping away works as it did.
-- **2.5 a minute and not 2.** With 2 the same player had raids in six of nine nights.
-- **The bow shoots less often and hits as hard.** Less damage would have spoiled the hunt, where one arrow for a hare and two for a deer are right. A shot that takes longer also leaves the bow later, by 0.17 s.
+- **All numbers and tables are in `docs/BALANCE.md`,** with what is measured and what is only assumed. What was not changed has its reason there too.
+- **The Kept remember for longer, and a fire at night counts for more than a kill.** A bot that builds a ring, hunts, fights and sits by a fire was only watched on 310 of 313 evenings. More points for trees and fights would have hit the quiet as well, who work too. Fires at night and long evenings are what the quiet do not have.
+- **A kill counts for 4 and not 9.** Otherwise each raid that was beaten brought the next one, and somebody who defends well was punished for it with a raid every second night.
+- **A raid leaves 25 behind, not 0.** 0 would be calmer, but the next survivor begins with up to 24, and a death must not be a way to get rid of them (see "One survivor after another").
+- **The bow shoots less often and hits as hard.** Less damage would have cost the hunt an arrow more for each deer. A shot that takes longer also leaves the bow later, by 0.17 s.
 - **Two new styles of the bot instead of a slower careful one.** The careful one is the yardstick of all tables since #16, and CI compares with it.
-- **The newcomer builds a ring before it looks for a cave.** Nobody knows whether people do. It is said beside each number that comes out of it, and one table shows what is left without it.
+- **The newcomer builds a ring before it looks for a cave.** Nobody knows whether people do. It is said beside each number that comes out of it.

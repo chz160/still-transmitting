@@ -230,11 +230,12 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 |---|---|---|---|
 | Chop hit / tree falls | 0.25 / 1.5 | Time | −1 per minute |
 | Mine hit | 0.3 | Over 60 m from the base and last noise | −2 per minute more |
-| Burning fire at night | 3 per minute | After a raid ends | set to 25 |
+| Burning fire at night | 4 per minute | After a raid ends | set to 25 |
 | Killing a Kept | 4 | Sleep | −4 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 
 Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one raid per night.
+Meant to come out of it: nobody comes for somebody quiet who sleeps and keeps moving, somebody who builds, fights and sits by a fire has scouts within a week and a raid now and then, and only the loudest have raids from the third night on.
 
 | Stage | Attention | What they do | How the player can tell |
 |---|---|---|---|
@@ -817,3 +818,4 @@ Not to be said by anything before the fight is over: that Vale would die with th
 First full playthrough 3–5 hours, which is about 25–45 days when most nights are slept through. Expected: first shelter night 1;
 Tidewell day 3–4; Rootcellar day 9–12; Sump day 17–22; Choir day 25+.
 Key gear, needs and night limits create the pacing. Do not pad.
+What was measured of it, and what is only assumed, is in `docs/BALANCE.md`.
