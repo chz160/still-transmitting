@@ -366,6 +366,10 @@ describe('rain (#181)', () => {
     expect([byFire(sim), chilled(sim)]).toEqual([true, false]);
     fireBy(sim, 5.1);
     expect([byFire(sim), chilled(sim)]).toEqual([false, true]);
+    // A light that gives no heat is no fire, however near.
+    const { area, x, y } = sim.state.player;
+    sim.lamps = [{ kind: 'torch', area, x, y }];
+    expect([byFire(sim), chilled(sim)]).toEqual([false, true]);
   });
 
   it('is told to every picture together with the fire, and that leaves nothing for the garbage collector', () => {

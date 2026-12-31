@@ -58,8 +58,8 @@ function warms({ kind, dist }: Surroundings['heat'][number]): number {
 /** Whether they stand near enough to a fire to be warmed by it. The picture asks with every frame, so nothing is made for the garbage collector here. */
 export function byFire({ lamps, state: { player: p } }: Sim): boolean {
   for (const l of lamps) {
-    const within = WARMTH.heat[l.kind]?.within ?? 0;
-    if (l.area === p.area && (l.x - p.x) ** 2 + (l.y - p.y) ** 2 <= within ** 2) return true;
+    const heat = WARMTH.heat[l.kind];
+    if (heat && l.area === p.area && (l.x - p.x) ** 2 + (l.y - p.y) ** 2 <= heat.within ** 2) return true;
   }
   return false;
 }

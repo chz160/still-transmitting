@@ -211,11 +211,32 @@ test('the words under the volumes say in fog as well what the marks show', async
     document.querySelector<HTMLElement>('[data-act=settings]')!.click();
     document.querySelector<HTMLElement>('.settings [data-tab=sound]')!.click();
     const said = () => document.querySelector('.volumes .dim')!.textContent;
-    const on = said();
     const quieter = document.querySelector<HTMLElement>('.volume[data-bus=effects] [data-by="-1"]')!;
-    for (let i = 0; i < 20; i++) quieter.click();
-    return { on, off: said() };
+    const louder = document.querySelector<HTMLElement>('.volume[data-bus=effects] [data-by="1"]')!;
+    const p = document.querySelector<HTMLElement>('.volumes .dim')!;
+    const top = () => quieter.getBoundingClientRect().top;
+    const lines = () => {
+      const words = document.createRange();
+      words.selectNodeContents(p.querySelector('span') ?? p);
+      return words.getClientRects().length;
+    };
+    const on = said();
+    // At every width from a small phone to a large one, some of which hold only one of the two on a line.
+    const moved: number[] = [];
+    let unlike = 0;
+    for (let w = 260; w <= 700; w += 10) {
+      p.style.width = `${w}px`;
+      for (let i = 0; i < 20; i++) louder.click();
+      const before = [top(), lines()];
+      for (let i = 0; i < 20; i++) quieter.click();
+      if (Math.abs(top() - before[0]!) > 0.1) moved.push(w);
+      if (lines() !== before[1]) unlike++;
+    }
+    return { on, off: said(), moved, unlike };
   });
+  // Turning the effects off must not move the buttons under the thumb.
+  expect(words.moved).toEqual([]);
+  expect(words.unlike).toBeGreaterThan(0);
   expect(words.on).toBe('Marks at the screen edge show what you hear, except what fog hides.');
   expect(words.off).toBe('Marks at the screen edge show what you would hear, except what fog hides.');
 });
