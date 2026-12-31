@@ -90,23 +90,54 @@ test('the page tells a screen that shows no more from a phone that is too slow f
 });
 
 test('more pixels than in play tell what the graphics chip has left, whatever the screen can show', () => {
-  const at = (play: number, ...fps: number[]) => {
-    const s = fed(new Array<Frame>(600).fill(frame({ ms: 1000 / play })));
-    return cannot(s, s, screen(60), fps.map((fps, i) => ({ times: i + 2, fps })));
+  const at = (play: number, two: number, three: number, more: { cap?: number; level?: string } = {}) => {
+    const s = fed(new Array<Frame>(600).fill(frame({ ms: 1000 / play, level: more.level ?? 'high' })));
+    return cannot(s, s, screen(60), [two, three].map((fps, i) => ({ times: i + 2, fps, cap: more.cap ?? 60 })));
   };
-  // A picture or two may be missing.
-  for (const [play, two, three] of [[60, 60, 60], [59.9, 59.8, 58.4], [45, 45, 45]] as const) expect(at(play, two, three)).toContain('With 3 times the pixels as many pictures came, so the graphics chip has clear room left.');
-  expect(at(60, 60, 47.8)).toContain('With 2 times the pixels as many came, with 3 times only 48: the graphics chip has room left, but not for that.');
-  // One that is good again after a bad one was luck.
-  for (const three of [30, 60]) expect(at(60, 41, three)).toContain('With 2 times the pixels only 41 came, so the graphics chip has little room left.');
-  expect(at(60, 57, 57)).not.toContain('clear room');
-  // It must not say in one breath that there is room and that there is none.
+  const clear = 'so the graphics chip has clear room left.';
+  // A picture may be missing.
+  expect(at(59.9, 60, 59)).toContain(`With 3 times the pixels of high quality 59 a second still came, ${clear}`);
+  // The quality is part of it: after a drop it is less than the best.
+  expect(at(60, 60, 60, { level: 'medium' })).toContain(`With 3 times the pixels of medium quality 60 a second still came, ${clear}`);
+  // The cap makes 45 of a screen of 90 Hz.
+  expect(at(45, 45, 45, { cap: 45 })).toContain(clear);
+  expect(at(60, 60, 48)).toContain('With 2 times the pixels of high quality 60 still came, with 3 times only 48, so the graphics chip has some room left.');
+  // What held with more pixels had room, so something else was in the way of the smaller step, or of play.
+  for (const [play, two] of [[60, 41], [57, 60], [30, 30]] as const) expect(at(play, two, 60)).toContain(clear);
+  expect(at(60, 41, 30)).toContain('With 2 times the pixels of high quality only 41 a second came, so the graphics chip has little room left.');
+  // On a screen that waits for its next refresh a chip that needs 20 ms and one that needs 30 both make 30 a second.
+  for (const [play, two, three] of [[30, 30, 30], [30, 30, 20], [20, 20, 20]] as const) {
+    expect(at(play, two, three)).toContain('Too few pictures came in play already, so more pixels do not tell what the graphics chip has left.');
+    expect(at(play, two, three)).not.toMatch(/room left/);
+  }
+});
+
+test('a canvas that did not get larger is no proof of room, and nothing is said of what was not looked at', () => {
   const s = fed(new Array<Frame>(600).fill(frame()));
-  const held = (three: number) => cannot(s, s, screen(120, 120, 60), [{ times: 2, fps: 60 }, { times: 3, fps: three }]);
+  const more = (...times: number[]) => cannot(s, s, screen(60), times.map((times) => ({ times, fps: 60, cap: 60 })));
+  expect(more(1, 1)).toContain('The browser gave no larger picture');
+  expect(more(1, 1)).not.toContain('room left');
+  expect(more(2, 2.4)).toContain('With 2.4 times the pixels');
+  expect(more()).not.toMatch(/pixels|undefined|NaN/);
+});
+
+test('the page does not say in one breath that there is room and that there is none', () => {
+  const s = fed(new Array<Frame>(600).fill(frame()));
+  const held = (three: number) => cannot(s, s, screen(120, 120, 60), [{ times: 2, fps: 60, cap: 60 }, { times: 3, fps: three, cap: 60 }]);
   expect(held(60)).toContain('only 60 came: something other than the graphics chip was too slow for more');
   expect(held(40)).toContain('only 60 came: the phone was too slow for more');
-  // Nothing is said of what was not looked at.
-  expect(at(60)).not.toMatch(/times the pixels|undefined|NaN/);
+});
+
+test('one long stop does not decide what is usual, a pace that is slow all the time does', () => {
+  // The longest stop that the playtest phone has had.
+  for (const at of [0, 40, 150, 299]) {
+    const s = fed(Array.from({ length: 300 }, (_, i) => frame({ ms: i === at ? 284 : 1000 / 60 })));
+    expect(s.fps).toBeLessThan(58);
+    expect(s.usual, `${at}`).toBeGreaterThanOrEqual(59);
+  }
+  expect(fed(new Array<Frame>(205).fill(frame({ ms: 1000 / 41 }))).usual).toBe(41);
+  expect(fed(new Array<Frame>(5).fill(frame())).usual).toBe(5);
+  expect(new Meter().summary().usual).toBe(0);
 });
 
 test('the rate of the screen comes from calls without a picture, whatever came late among them', () => {
@@ -128,7 +159,7 @@ test('a picture that is gone in a scene is not said to be of a game that waits',
 
 test('the page says how much of the 16.7 ms is used', () => {
   const s = fed(new Array<Frame>(600).fill(frame({ work: 6.34 })));
-  const html = numbersPage({ scene: 'raid', play: s, free: s, more: [{ times: 2, fps: 60 }, { times: 2.996, fps: 47.8 }], rate: screen(120, 120, 98), screen: { width: 915, height: 412, density: 2.625 }, drawn: { width: 1830, height: 824 }, version: 'abc1234', when: '2027-01-02 20:15' });
+  const html = numbersPage({ scene: 'raid', play: s, free: s, more: [{ times: 2, fps: 60, cap: 60 }, { times: 2.996, fps: 48, cap: 60 }], rate: screen(120, 120, 98), screen: { width: 915, height: 412, density: 2.625 }, drawn: { width: 1830, height: 824 }, version: 'abc1234', when: '2027-01-02 20:15' });
   expect(html).toContain('8.3 ms, 50%');
   expect(html).toContain('120, 98');
   expect(html).toContain('915×412 at 2.00 of 2.63');

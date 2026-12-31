@@ -547,7 +547,7 @@ pause page leads there (#41). Everything of it is in `src/trial`, which only a p
   asked of `EXT_disjoint_timer_query_webgl2`, which many browsers do not have. The page says what it cannot tell.
 - **How fast the screen is** is not how often it asks for a picture in play: a phone that is too slow for 120 Hz is asked 60 times, just like one with a screen of 60. So it is looked at in the half second with nothing to draw, and `Pace` may have learned a faster rate before. The page then says which of the two
   held the pictures back, or that it cannot know, because many screens slow down by themselves when nobody touches them.
-- **What the graphics chip has left** shows without any of that: if 60 still come with three times the pixels, there was room for them. `Run` stands between the engine and `setPixelRatio` for it, so the engine knows nothing of it.
+- **What the graphics chip has left** shows without any of that: if 60 still come with three times the pixels, there was room for them. It goes by the middle second of each step, so that one stop of the phone decides nothing. `Run` stands between the engine and `setPixelRatio` for it, so the engine knows nothing of it.
 
 ## Without a connection
 

@@ -66,7 +66,9 @@ export interface Screen {
 export interface Extra {
   /** How many times as many there really were: a browser may not make the canvas as large as it was asked to. */
   times: number;
+  /** Pictures in a usual second, and as many as the cap allows on this screen. */
   fps: number;
+  cap: number;
 }
 
 /** What the page has to say besides the times. */
@@ -102,7 +104,7 @@ export function numbersPage({ scene, play, free, more, rate, screen, drawn, vers
         ${row('Late frames', `${play.late} of ${play.frames}`)}
         ${row('Without the cap', `${free.fps.toFixed(0)} a second`)}
         ${row('Screen, asked in play', `${rate.most.toFixed(0)}, ${rate.play.toFixed(0)}`)}
-        ${row(`At ${more.map((m) => times(m.times)).join(', ')} times the pixels`, more.map((m) => m.fps.toFixed(0)).join(', '))}
+        ${row(`At ${more.map((m) => times(m.times)).join(', ')} times the pixels`, more.map((m) => m.fps).join(', '))}
         ${row('Quality', play.levels.map(([name, s]) => `${name} ${Math.round(s)} s`).slice(-3).join(', '))}
       </dl>
       <dl>
@@ -123,22 +125,33 @@ export function numbersPage({ scene, play, free, more, rate, screen, drawn, vers
 /** What these numbers do not tell, in plain words. */
 export function cannot(play: Summary, free: Summary, rate: Screen, more: readonly Extra[] = []): string {
   const chip = play.chip ? 'The time of the graphics chip is what the browser says, and rough.' : 'This browser does not tell how busy the graphics chip is.';
-  return `${[chip, room(play.fps, more), left(free.fps, rate, more.length > 0 && !tooMany(play.fps, more))].filter(Boolean).join(' ')} Not measured: heat, battery, and how it is after half an hour.`;
+  return `${[chip, room(play, more), left(free.fps, rate, hasRoom(more))].filter(Boolean).join(' ')} Not measured: heat, battery, and how it is after half an hour.`;
 }
 
-/** As many as in play, but for a picture or two. */
-const SAME = 0.97;
+/** So near to what the cap allows, all of it came but for a picture or two. */
+const ALL = 0.97;
+/** Fewer times the pixels than this are no load worth speaking of. */
+const LARGER = 1.5;
 
-/** The first step that was too much for the phone. */
-const tooMany = (fps: number, more: readonly Extra[]) => more.find((m) => m.fps < fps * SAME);
+const holds = (m: Extra) => m.fps >= m.cap * ALL;
+/** The steps that really had more to draw. */
+const larger = (more: readonly Extra[]) => more.filter((m) => m.times >= LARGER);
+const hasRoom = (more: readonly Extra[]): boolean => larger(more).slice(-1).some(holds);
 
-/** What more pixels say about the graphics chip. They cost the rest of the phone nothing, so if fewer pictures come, the chip is the reason. */
-function room(fps: number, more: readonly Extra[]): string {
-  const short = tooMany(fps, more);
-  const held = (short ? more.slice(0, more.indexOf(short)) : more).at(-1);
-  if (held && !short) return `With ${times(held.times)} times the pixels as many pictures came, so the graphics chip has clear room left.`;
-  if (held && short) return `With ${times(held.times)} times the pixels as many came, with ${times(short.times)} times only ${short.fps.toFixed(0)}: the graphics chip has room left, but not for that.`;
-  return short ? `With ${times(short.times)} times the pixels only ${short.fps.toFixed(0)} came, so the graphics chip has little room left.` : '';
+/**
+ * What more pixels say about the graphics chip. A step that got all the pictures that the cap allows had room for its pixels, whatever came before it. One that did not shows a full chip only if all of them had come in play.
+ * Otherwise nobody knows what held them back, and it may be the same thing.
+ */
+function room(play: Summary, more: readonly Extra[]): string {
+  const steps = larger(more);
+  if (!steps.length) return more.length ? 'The browser gave no larger picture, so the graphics chip could not be tried with more pixels.' : '';
+  const at = `the pixels of ${play.levels.at(-1)?.[0] ?? 'this'} quality`;
+  const best = steps.findLastIndex(holds);
+  const [held, short] = [steps[best], steps[best + 1]];
+  if (held && !short) return `With ${times(held.times)} times ${at} ${held.fps} a second still came, so the graphics chip has clear room left.`;
+  if (held && short) return `With ${times(held.times)} times ${at} ${held.fps} still came, with ${times(short.times)} times only ${short.fps}, so the graphics chip has some room left.`;
+  if (play.fps < steps[0]!.cap * ALL) return 'Too few pictures came in play already, so more pixels do not tell what the graphics chip has left.';
+  return `With ${times(short!.times)} times ${at} only ${short!.fps} a second came, so the graphics chip has little room left.`;
 }
 
 /** From this part of a rate on, it is that rate: a picture is missed now and then. */

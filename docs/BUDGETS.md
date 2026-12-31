@@ -48,7 +48,7 @@ Crabs and hares cast no shadow, because each shadow is one more draw call.
 |---|---:|---:|---:|---:|---:|---|
 | Raid at night in heavy rain, seven Kept, base of 65 pieces | 113 | 123,000 | 69.9 MB | 0.30 ms | 0.58 ms | 1.19 to 1.28 times |
 | Densest part of the Pinewood, by day | 72 | 135,000 | 69.9 MB | 0.15 ms | 0.37 ms | 1.28 to 1.36 times |
-| Final fight, all three stages, all marks | 62 | 86,000 | 69.9 MB | 0.02 ms | 0.06 ms | 1.08 to 1.31 times |
+| Final fight, all three stages, all marks | 64 | 86,000 | 69.9 MB | 0.02 ms | 0.06 ms | 1.08 to 1.31 times |
 | Limit | 180 | 350,000 | 72 MB | 4 ms | 12 ms | |
 
 The first four and the last are counts, and true for any phone of that size. The times are from the test machine and say nothing about a phone. The frame rates of a real phone are in the next table. The heaviest scene above, which no player will see in one picture, is still the one with 177 calls.

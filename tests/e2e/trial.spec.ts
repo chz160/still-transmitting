@@ -345,7 +345,9 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   await expect(value('Main thread')).toHaveText(/^[\d.]+ ms, \d+%$/);
   const { play, free } = await page.evaluate(() => ({ play: window.__game.trial!['play'].summary(), free: window.__game.trial!['free'].summary() }));
   expect(play.seconds).toBeCloseTo(PARTS.plays, 0);
-  await expect(numbers).toContainText(cannot(play, free, { most: 120, idle: 120, play: 120 }, MORE.map((times) => ({ times, fps: 60 }))));
+  // Not the second in which the canvas is made anew.
+  for (const s of await page.evaluate(() => window.__game.trial!['more'].map((m) => m.meter.seconds))) expect(s).toBeCloseTo(PARTS.more, 1);
+  await expect(numbers).toContainText(cannot(play, free, { most: 120, idle: 120, play: 120 }, MORE.map((times) => ({ times, fps: 60, cap: 60 }))));
   await expect(numbers).toContainText(play.chip ? 'rough' : 'browser does not say');
   // After it the phone is as it was.
   expect(await page.evaluate(() => [window.__game.pace.capped, window.__game.engine.settings.quality])).toEqual([true, 'auto']);
@@ -388,13 +390,15 @@ for (const { name, known, sleepy, says, not } of [
       const refresh = 1000 / 120;
       const { trial } = window.__game;
       if (known) window.__frames(240, refresh);
-      for (let i = 0; i < 6000 && trial!.part !== 'done'; i++) window.__frames(1, trial!.part === 'looks' && !sleepy ? refresh : trial!.part === 'more' ? 3 * refresh : 2 * refresh);
+      for (let i = 0; i < 6000 && trial!.part !== 'done'; i++) window.__frames(1, trial!.part === 'looks' && !sleepy ? refresh : trial!.part === 'more' && (!sleepy || trial!['more'].length > 1) ? 3 * refresh : 2 * refresh);
     }, [known, sleepy]);
     const numbers = page.locator('.numbers');
     await expect(numbers).toBeVisible();
     await expect(numbers.locator('dl div', { hasText: 'Without the cap' }).locator('dd')).toHaveText('60 a second');
-    // More pixels make it slower still.
-    await expect(numbers).toContainText('With 2 times the pixels only 40 came, so the graphics chip has little room left.');
+    // More pixels make it slower still, sooner or later.
+    await expect(numbers).toContainText(sleepy
+      ? 'With 2 times the pixels of high quality 60 still came, with 3 times only 40, so the graphics chip has some room left.'
+      : 'With 2 times the pixels of high quality only 40 a second came, so the graphics chip has little room left.');
     await expect(numbers).toContainText(says);
     await expect(numbers).not.toContainText(not);
     await expect(numbers.locator('dl div', { hasText: 'Screen, asked in play' }).locator('dd')).toHaveText(known ? /^120, 6[01]$/ : '120, 60');
@@ -429,6 +433,27 @@ test('a phone that is turned in the middle begins the minute again, and does not
   await expect(page.locator('.readout')).toBeVisible();
   expect(await page.evaluate(() => window.__game.trial!['play'].seconds)).toBeLessThan(10);
   expect(await part(page)).toBe('plays');
+});
+
+test('broken off while more pixels are drawn, the next minute has as many as always', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.goto('/?scene=forest');
+  const width = () => page.evaluate(() => (window.__game.engine.render(1, 0, null), window.__game.engine.renderer.getContext().drawingBufferWidth));
+  await button(page, 'Start').tap();
+  await seconds(page, 1);
+  const usual = await width();
+  await page.evaluate(([most, ms]) => {
+    for (let i = 0; i < most! && window.__game.trial!.part !== 'more'; i++) window.__frames(1, ms);
+  }, [Math.ceil((WHOLE * 1000) / TICK), TICK]);
+  await seconds(page, 1);
+  expect(await part(page)).toBe('more');
+  expect(await width()).toBeGreaterThan(usual * 1.3);
+  await page.evaluate(() => window.__game.pause());
+  await expect(page.getByText('It was broken off')).toBeVisible();
+  await button(page, 'Start').tap();
+  await seconds(page, 1);
+  expect([await part(page), await width()]).toEqual(['settles', usual]);
 });
 
 test('when the browser takes the graphics away in the middle, the page does not speak of a game that waits, and the minute can begin again', async ({ page }) => {

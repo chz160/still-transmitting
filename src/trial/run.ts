@@ -5,7 +5,7 @@ import type { TrialName } from '../platform/apart.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Input } from '../sim/types.ts';
 import type { Pages } from '../ui/pages.ts';
-import { ChipClock, Meter, screenRate } from './meter.ts';
+import { BUDGET, ChipClock, Meter, screenRate } from './meter.ts';
 import { MORE, numbersPage, PARTS, startCard, type Extra } from './pages.ts';
 import { player, TURNS } from './player.ts';
 import { TRIAL_SCENES, type Trial } from './scenes.ts';
@@ -50,8 +50,8 @@ export class Run {
   private at = 0;
   private play = new Meter();
   private free = new Meter();
-  /** One for each step of `MORE` that has begun, with the size of its canvas. */
-  private more: { meter: Meter; size: Size }[] = [];
+  /** One for each step of `MORE` that has begun, with the size of its canvas and as many pictures a second as the cap allows. */
+  private more: { meter: Meter; size: Size; cap: number }[] = [];
   /** The canvas in play, and how many times its pixels are drawn now. */
   private size: Size = { width: 0, height: 0 };
   private times = 1;
@@ -181,7 +181,7 @@ export class Run {
       pace.capped = true;
       this.draw(MORE[0]);
     } else if (this.part === 'more' && this.at >= PARTS.more + TURNOVER) {
-      this.more.at(-1)!.size = this.canvas();
+      Object.assign(this.more.at(-1)!, { size: this.canvas(), cap: 1000 / Math.max(pace.step, BUDGET) });
       const next = MORE[this.more.length];
       if (next) return this.draw(next);
       this.go('looks');
@@ -199,7 +199,7 @@ export class Run {
   private draw(times: number): void {
     this.times = times;
     this.host.engine.applyQuality();
-    this.more.push({ meter: new Meter(), size: this.size });
+    this.more.push({ meter: new Meter(), size: this.size, cap: 0 });
     this.go('more');
   }
 
@@ -239,7 +239,7 @@ export class Run {
     const now = new Date();
     const two = (n: number) => `${n}`.padStart(2, '0');
     const idle = screenRate(this.idle.slice(TRAILS));
-    const more = this.more.map(({ meter, size }): Extra => ({ times: (size.width * size.height) / (this.size.width * this.size.height), fps: meter.summary().fps }));
+    const more = this.more.map(({ meter, size, cap }): Extra => ({ times: (size.width * size.height) / (this.size.width * this.size.height), fps: meter.summary().usual, cap }));
     const html = numbersPage({
       scene: this.name, play: this.play.summary(), free: this.free.summary(), more, rate: { most: Math.max(this.most, idle), idle, play: this.calls.ms ? (this.calls.n * 1000) / this.calls.ms : 0 },
       screen: { width: window.innerWidth, height: window.innerHeight, density: window.devicePixelRatio || 1 }, drawn: this.size,
