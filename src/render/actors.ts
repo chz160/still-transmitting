@@ -9,7 +9,7 @@ import type { Sim } from '../sim/sim.ts';
 import { bestTool } from '../sim/systems/context.ts';
 import { isWounded } from '../sim/systems/keptBrain.ts';
 import { inSight, sees } from '../sim/systems/light.ts';
-import { byFire, chilled, shivering } from '../sim/systems/needs.ts';
+import { shivering, type Comfort } from '../sim/systems/needs.ts';
 import { strength } from '../sim/systems/weather.ts';
 import type { Body, Kept, KeptMode, Player } from '../sim/types.ts';
 import { angleDiff } from '../sim/move.ts';
@@ -223,12 +223,11 @@ export class PlayerView extends ActorView {
   }
 
   /** Wet and cold, so that it can be seen on them and not only read off the bar (GAME_DESIGN section 3). Somebody who has just been loaded in the rain is wet already. */
-  chill(sim: Sim, dt: number, still: boolean): void {
+  chill(sim: Sim, { byFire, chilled }: Comfort, dt: number, still: boolean): void {
     const p = sim.state.player;
-    const rained = chilled(sim);
-    if (!this.seen) this.wet = Number(rained);
+    if (!this.seen) this.wet = Number(chilled);
     this.seen = true;
-    const by = rained ? strength(sim) / SOAKS.wet : -1 / (byFire(sim) ? SOAKS.fire : SOAKS.air);
+    const by = chilled ? strength(sim) / SOAKS.wet : -1 / (byFire ? SOAKS.fire : SOAKS.air);
     this.wet = Math.max(0, Math.min(1, this.wet + by * dt));
     const aim = p.defeated ? 0 : shivering(p);
     this.pose.shiver += (aim - this.pose.shiver) * Math.min(1, dt * 3);

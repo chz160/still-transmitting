@@ -55,11 +55,28 @@ function warms({ kind, dist }: Surroundings['heat'][number]): number {
   return h && dist <= h.within ? h.warmth : 0;
 }
 
-/** Whether they stand near enough to a fire to be warmed by it. */
-export const byFire = (sim: Sim): boolean => heatAround(sim).some((h) => warms(h) > 0);
+/** Whether they stand near enough to a fire to be warmed by it. The picture asks with every frame, so nothing is made for the garbage collector here. */
+export function byFire({ lamps, state: { player: p } }: Sim): boolean {
+  for (const l of lamps) {
+    const heat = WARMTH.heat[l.kind];
+    if (heat && l.area === p.area && (l.x - p.x) ** 2 + (l.y - p.y) ** 2 <= heat.within ** 2) return true;
+  }
+  return false;
+}
 
 /** Whether it is the rain that takes their warmth now. Beside a fire it does not get the better of them. */
 export const chilled = (sim: Sim): boolean => rainedOn(sim) && !byFire(sim);
+
+/** Both answers. The figure, the drops, the bar and the sign beside the hour all show them, so `Game.frame` finds them once for all of these. */
+export interface Comfort {
+  byFire: boolean;
+  chilled: boolean;
+}
+export function comfort(sim: Sim, into: Comfort): Comfort {
+  into.byFire = byFire(sim);
+  into.chilled = !into.byFire && rainedOn(sim);
+  return into;
+}
 
 const heatAround = (sim: Sim): Surroundings['heat'] => {
   const p = sim.state.player;

@@ -211,8 +211,11 @@ export function tilesAround(sim: Sim, s: Structure): number[] {
 }
 
 /** A finished shelter this near to the player, or null. */
-export const shelterNear = (sim: Sim, within: number = BUILD.reach): Structure | null =>
-  sim.state.structures.find((s) => s.kind === 'shelter' && s.done && !isRuin(s) && s.area === sim.state.player.area && gapTo(s, sim.state.player) <= within) ?? null;
+export function shelterNear({ state: { structures, player } }: Sim, within: number = BUILD.reach): Structure | null {
+  // In the rain every picture asks this, so like `has` nothing is made for it but to measure how far a shelter is.
+  for (const s of structures) if (s.kind === 'shelter' && s.done && !isRuin(s) && s.area === player.area && gapTo(s, player) <= within) return s;
+  return null;
+}
 
 /** Why something cannot be put down. */
 export type PlaceProblem = 'offMap' | 'far' | 'water' | 'rock' | 'uneven' | 'overgrown' | 'taken' | 'player' | 'landmark' | 'keepFree' | 'grave' | 'underground';

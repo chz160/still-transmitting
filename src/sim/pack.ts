@@ -19,7 +19,11 @@ export function count(pack: Stack[], item: ItemId): number {
   return n;
 }
 
-export const has = (pack: Stack[], item: ItemId) => pack.some((s) => s.item === item);
+/** A plain loop, because in the rain every picture asks this: a function made for it each time would be garbage. */
+export function has(pack: Stack[], item: ItemId): boolean {
+  for (const s of pack) if (s.item === item) return true;
+  return false;
+}
 
 /** Seconds that something which burns out still lasts. One that was never lit has no wear yet. */
 export const secondsLeft = (s: Stack): number => s.wear ?? ITEMS[s.item].tool?.burns ?? Infinity;
