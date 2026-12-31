@@ -11,7 +11,7 @@ import { drinksIn, fits, mostDrinks } from '../sim/pack.ts';
 import type { Drop, Structure } from '../sim/types.ts';
 import { FAR, type Flood, type KnownNode } from './memory.ts';
 import type { Act, Mind } from './mind.ts';
-import { middle, standBeside } from './places.ts';
+import { middle, standBeside, standClear } from './places.ts';
 import { isBeast } from './view.ts';
 
 /** How the bot gets things done: walking up to something, gathering, making. Each function says what to do in this tick, or null when there is nothing left to do or no way to do it. */
@@ -145,7 +145,10 @@ function thrownOut(m: Mind, wish: Wish, flood: Flood, rate: number): Readonly<Dr
     if (!w || m.memory.avoided(`drop ${d.id}`)) continue;
     const steps = m.memory.stepsTo(flood, d.x, d.y);
     const now = steps === FAR ? 0 : (Math.min(w.most, d.n) * w.worth) / (steps / PLAYER.walkSpeed + 0.8);
-    if (now > rate) [best, rate] = [d, now];
+    if (now <= rate) continue;
+    // Right between the bushes the button is always for one of those.
+    if (standClear(m, d, [], flood)) [best, rate] = [d, now];
+    else m.memory.avoid(`drop ${d.id}`);
   }
   return best;
 }
@@ -156,7 +159,9 @@ export function gather(m: Mind, wish: Wish, why: string): Act | null {
   const names = Object.keys(wish).join(' ');
   // Several goals may look for different things in the same tick. What has not been found is not looked for again at once: the search is a long one.
   if (memory.avoided(`find ${names}`)) return null;
-  if (m.seek?.names !== names || v.tick >= m.seek.until || !('drop' in m.seek ? memory.thrown.has(m.seek.drop) : stands(m, m.seek.node))) {
+  // With a full bag that it can spare nothing of, it would fell one tree after the other and leave all the wood there.
+  if (!(Object.keys(wish) as ItemId[]).some((item) => fits(v.me, item)) && spare(m) === null) return null;
+  if (m.seek?.names !== names || v.tick >= m.seek.until || !('drop' in m.seek ? lies(m, m.seek.drop) : stands(m, m.seek.node))) {
     const flood = memory.flood(v.me);
     const { node, rate } = bestSource(m, wish, flood);
     const own = thrownOut(m, wish, flood, rate);
@@ -169,14 +174,30 @@ export function gather(m: Mind, wish: Wish, why: string): Act | null {
   }
   const { seek } = m;
   if (v.tick < m.pause) return byTheWay(m, v.target) ? m.press(v.target!, 'by the way') : { why: `${why}: looks around` };
-  const own = 'drop' in seek ? memory.thrown.get(seek.drop)! : null;
   const act = 'drop' in seek
-    ? workAt(m, `drop ${seek.drop}`, own!, (t) => t.verb === 'pickup' && t.drop.id === seek.drop, `${why}: takes back ${own!.item}`, 0)
+    ? takeBack(m, memory.thrown.get(seek.drop)!, wish, why)
     : workAt(m, `node ${seek.node.tile}`, seek.node, (t) => 'node' in t && NODES[t.kind].drops.some((d) => wish[d.item]), `${why}: ${seek.node.kind}`);
   if (!act) m.seek = null;
   return act;
 }
 const stands = (m: Mind, n: KnownNode) => m.memory.nodes.get(n.tile)?.gone === undefined || [...m.memory.standing()].includes(m.memory.nodes.get(n.tile)!);
+
+/** Whether something that it threw out is still there, as far as it knows, and has room in the bag. */
+function lies(m: Mind, id: number): boolean {
+  const d = m.memory.thrown.get(id);
+  return d !== undefined && fits(m.view.me, d.item, d.wear);
+}
+
+/** Presses for something that it has thrown out, from where nothing else has the button. Another pile of what it looks for does as well. */
+function takeBack(m: Mind, d: Readonly<Drop>, wish: Wish, why: string): Act | null {
+  const key = `drop ${d.id}`;
+  const act = fromSide(m, key, d, (tried) => standClear(m, d, tried), (t) => t.verb === 'pickup' && t.drop.shed === true && wish[t.drop.item] !== undefined, `${why}: takes back ${d.item}`);
+  if (act && (m.side!.at || !act.move)) return act;
+  // No side is left, or it took too long. On top of it the button would be for something else as well. Another time it looks for a place anew.
+  m.memory.avoid(key);
+  m.side = null;
+  return null;
+}
 
 /** Draws water until there are n. */
 function drawWater(m: Mind, why: string): Act | null {
@@ -269,33 +290,38 @@ export function toStation(m: Mind, kind: Station, why: string): Act | null {
 }
 
 /**
- * The same as `workAt` for something that was built. It stands on the side where no other piece is in reach of the hand, because the button may
- * offer that one instead, and changes sides if it does.
+ * The same as `workAt`, from a place that `find` picks because nothing else is in reach of the hand there: the button may offer that one instead. It changes sides if it does.
+ * Null from `find` means that there is no such place left.
  */
-export function workOn(m: Mind, what: string, s: Readonly<Structure>, is: Is, why: string): Act | null {
+function fromSide(m: Mind, key: string, middle: Point, find: (tried: readonly Point[]) => Point | null, mine: Is, why: string): Act | null {
   const { me: p, tick } = m.view;
-  const key = `${what} ${s.id}`;
-  if (m.side?.key !== key) m.side = { key, at: standBeside(m, s, []), since: null, tried: [] };
+  if (m.side?.key !== key) m.side = { key, at: find([]), since: null, tried: [] };
   const { side } = m;
-  if (!side.at) return workAt(m, key, middle(s), (t) => 'piece' in t && t.piece.id === s.id && is(t), why);
-  const there = Math.hypot(side.at.x - p.x, side.at.y - p.y) < 0.35;
+  if (!side.at) return workAt(m, key, middle, mine, why);
+  const there = Math.hypot(side.at.x - p.x, side.at.y - p.y) < BOT.spot;
   if (there) side.since ??= tick;
   if (side.since !== null && tick - side.since > TICK_RATE && !p.act) {
     side.tried.push(side.at);
-    side.at = standBeside(m, s, side.tried);
+    side.at = find(side.tried);
     side.since = null;
   }
-  const mine = (t: Target) => 'piece' in t && t.piece.id === s.id && is(t);
   const t = m.view.target;
   if (t && mine(t)) side.since = null;
   // On the spot it waits for what the button offers.
   else if (there && side.at && (t?.verb !== 'pickup' || t.drop.shed)) return { why };
-  return workAt(m, key, side.at ?? middle(s), mine, why, 0);
+  return workAt(m, key, side.at ?? middle, mine, why, 0);
+}
+
+/** `workAt` for something that was built. It stands on the side where no other piece is in reach of the hand. */
+export function workOn(m: Mind, what: string, s: Readonly<Structure>, is: Is, why: string): Act | null {
+  return fromSide(m, `${what} ${s.id}`, middle(s), (tried) => standBeside(m, s, tried), (t) => 'piece' in t && t.piece.id === s.id && is(t), why);
 }
 
 /** While there is something to cook, the button at a good fire is for that. Then the wood goes in from the page behind it, as a person would do it. */
 export function feed(m: Mind, fire: Readonly<Structure>, why: string): Act | null {
   const t = m.view.target;
+  // It has to know that for as long as it carries the wood there, or with a full bag it throws that out on the way and has to go back for it.
+  m.need(FIRE.fuel);
   if (t?.verb === 'cook' && t.piece.id === fire.id && m.have(FIRE.fuel) && m.burns(fire) <= FIRE.burns * (FIRE.holds - 1)) return { why: `${why}: feeds the fire`, commands: [{ type: 'feed', id: fire.id }] };
   return obtain(m, 'wood', 1, `${why}: fuel`) ?? workOn(m, 'feed', fire, (t) => t.verb === 'feed', `${why}: feeds the fire`);
 }

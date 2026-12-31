@@ -21,7 +21,7 @@ import { hardPressed, Placing, type Tool } from '../../src/ui/placing.ts';
 import { cloneState, hashState } from '../../src/sim/save.ts';
 import { Sim as Game } from '../../src/sim/sim.ts';
 import { bind } from '../../src/sim/systems/keptGroup.ts';
-import { clearLabel, moveLabel, tagFor } from '../../src/ui/tag.ts';
+import { clearLabel, moveLabel, shedLabel, tagFor } from '../../src/ui/tag.ts';
 import { bare, clear, FIELD, fill, mark, raise, standAt } from '../helpers/build.ts';
 
 const { x: X, y: Y } = FIELD;
@@ -397,9 +397,9 @@ describe('when a Kept comes', () => {
     const drop: Drop = { id: 900, area: 'test', x: p.x + 0.6, y: p.y, item: 'stone', n: 9, delay: 0, shed: true };
     sim.state.drops = [drop];
     const says = () => tagFor(sim, placing, pickTarget(sim))?.html.replace(/<[^>]*>/g, '');
-    expect(says()).toBe('Pick up 9');
+    expect([says(), shedLabel(drop)]).toEqual(['Pick up 9', 'Pick up 9 stone']);
     drop.n = 1;
-    expect(says()).toBe('Pick up ');
+    expect([says(), shedLabel(drop)]).toEqual(['Pick up ', 'Pick up stone']);
     p.pack = Array.from({ length: 14 }, () => ({ item: 'leaves', n: 30 }));
     expect(pickTarget(sim)).toMatchObject({ verb: 'pickup', obstacle: 'bagFull' });
     expect(says()).toBeUndefined();

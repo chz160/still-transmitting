@@ -245,6 +245,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- What you have put down (#172): did any of it ever get back into your bag when you did not want it? It comes only with a tap of its own when there is nothing else to do in reach, so a thumb that goes on tapping after a tree is gone and its wood is in the bag still takes it. Did that happen to you? And when you wanted something back, did you see how?
 - The choice (#34): when the page came up at the root, what did you think each of the two would do, and to whom? Did you know enough to decide, did one of them look like the one that the game wants, and did you ever fear that a tap had done it already?
 - After the ending (#34): what did you see happen, as you would tell it to somebody? When you were back on the island, was it clear how you got there, and did you notice anything different before the first raid, or did you have to remember the page?
 - The safe place at the mast (#34): a line of the warning comes there every 30 s for good. After an evening in a base at the mast, is that still good to have, or would you rather have it less often once you know all four?

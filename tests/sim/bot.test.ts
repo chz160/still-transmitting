@@ -13,13 +13,14 @@ import { sleeping } from '../../src/bot/layers/sleep.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
 import { blank, gearOf, play, Rut, type Result } from '../../src/bot/play.ts';
 import { failures, missed, passed, snags, summary, table } from '../../src/bot/report.ts';
-import { gather, obtain, spare, wants } from '../../src/bot/work.ts';
+import { feed, gather, obtain, spare, wants } from '../../src/bot/work.ts';
 import { ANIMALS } from '../../src/data/animals.ts';
 import { BOT, CARRY, SEWS, STYLES, type StyleId } from '../../src/data/bot.ts';
 import { TIME } from '../../src/data/light.ts';
-import { TICK_RATE } from '../../src/data/tuning.ts';
+import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { count } from '../../src/sim/pack.ts';
+import { heightAt } from '../../src/sim/world/area.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { canStand } from '../../src/sim/move.ts';
 import { lineClear } from '../../src/sim/path.ts';
@@ -31,7 +32,7 @@ import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { setWeather } from '../../src/sim/systems/weather.ts';
 import { sees } from '../../src/sim/systems/light.ts';
 import { idleInput, type Input } from '../../src/sim/types.ts';
-import { bare, FIELD, raise, standAt } from '../helpers/build.ts';
+import { bare, FIELD, mark, raise, standAt } from '../helpers/build.ts';
 import { captive } from '../helpers/captive.ts';
 import { bout } from '../helpers/fighter.ts';
 import { run } from '../helpers/inputs.ts';
@@ -278,6 +279,41 @@ describe('each layer on its own', () => {
     expect(pack.map((s) => s.item)).toEqual(['resin', 'spear', 'berries']);
   });
 
+  it('fells no tree if it has no room for the wood and can spare nothing', () => {
+    const sim = newGame({ seed: 1, area: 'test', peaceful: true });
+    const p = sim.state.player;
+    const m = new Mind({ seed: 1 });
+    m.perceive(sim);
+    const act = () => {
+      m.perceive(sim);
+      return gather(m, { wood: { worth: 1, most: 6 } }, 'wood');
+    };
+    p.pack = [{ item: 'stoneAxe', n: 1 }, ...Array.from({ length: 13 }, () => ({ item: 'poultice' as const, n: 1 }))];
+    expect(act()).toBeNull();
+    // Some more goes onto a stack that is there, or into the place of something that it can do without.
+    p.pack[13] = { item: 'wood', n: 1 };
+    expect(act()?.why).toMatch(/^wood: /);
+    p.pack[13] = { item: 'feather', n: 1 };
+    expect(act()?.why).toMatch(/^wood: /);
+  });
+
+  it('does not throw out the wood that it is bringing to its fire, however full the bag is', () => {
+    const sim = field();
+    standAt(sim, FIELD.x - 4.5, FIELD.y + 0.5);
+    const fire = raise(sim, 'campfire', FIELD.x + 4, FIELD.y);
+    fire.burns = 0;
+    sim.base.refresh();
+    const p = sim.state.player;
+    p.pack = [{ item: 'wood', n: 1 }, ...Array.from({ length: 13 }, () => ({ item: 'poultice' as const, n: 1 }))];
+    // It has just got that for the fire.
+    const mind = new Mind({ seed: 1 });
+    mind.perceive(sim);
+    mind.need('wood');
+    const { inputs } = letPlay(sim, [tidy, { name: 'feeds', think: (m) => feed(m, fire, 'test') }], 15, { mind, done: () => fire.burns! > 0 });
+    expect(inputs.flatMap((i) => i.commands)).toEqual([]);
+    expect(fire.burns).toBeGreaterThan(sim.state.tick);
+  });
+
   it('takes back what it has thrown out when it has a use for it, also out of its sight, and fells no tree for that', () => {
     for (const away of [4, 15]) {
       const sim = newGame({ seed: 1, area: 'test', peaceful: true });
@@ -306,6 +342,90 @@ describe('each layer on its own', () => {
       mind.perceive(sim);
       expect(mind.memory.thrown.size).toBe(0);
     }
+  });
+
+  describe('goes for a pile of its own that lies beside something else', () => {
+    /** A bot some steps away from a pile, and what it does to get wood. It has seen the whole map, so it knows of that and of all that grows. */
+    const fetch = (sim: Sim, pile: { x: number; y: number }, from: { x: number; y: number }, seconds = 25) => {
+      const p = sim.state.player;
+      sim.state.drops = [{ id: 900, area: 'test', ...pile, item: 'wood', n: 6, delay: 0, shed: true }];
+      standAt(sim, from.x, from.y, Math.atan2(pile.y - from.y, pile.x - from.x));
+      const said: string[] = [];
+      const mind = new Mind({ seed: 1, style: 'careful', log: (line) => said.push(line) });
+      mind.perceive(sim);
+      mind.memory.known.fill(1);
+      for (const n of sim.area.nodes) if (sim.nodeOn(sim.area, n.tile)) mind.memory.nodes.set(n.tile, { ...n });
+      mind.memory.lookForThrown({ ...mind.view, drops: sim.state.drops });
+      const done: string[] = [];
+      const { inputs } = letPlay(sim, [{ name: 'fetch', think: (m) => gather(m, { wood: { worth: 1, most: 6 } }, 'wood') }], seconds, {
+        mind,
+        done: () => {
+          done.push(...sim.events.map((e) => e.type).filter((type) => ['nodeHit', 'rummage', 'worked', 'fill'].includes(type)));
+          return count(p.pack, 'wood') > 0;
+        },
+      });
+      return { took: count(p.pack, 'wood'), left: sim.state.drops.length, stuck: mind.legs.stuck, done, said, seconds: inputs.length / TICK_RATE };
+    };
+    const open = (sim: Sim, x: number, y: number) => canStand(sim, sim.area, x, y, PLAYER.radius, heightAt(sim.area, Math.floor(x), Math.floor(y)));
+
+    it('from the side where a bush, a tree or a rock is out of reach', () => {
+      const kinds = new Set<string>();
+      for (const kind of ['bush', 'fern', 'pine', 'birch', 'stones', 'rock'] as const) {
+        for (const n of newGame({ seed: 1, area: 'test' }).area.nodes.filter((o) => o.kind === kind).slice(0, 6)) {
+          for (let i = 0; i < 4; i++) {
+            const sim = bare(newGame({ seed: 1, area: 'test', peaceful: true }));
+            // Only this one grows, and it has the button wherever it is in reach: it can be worked on.
+            delete sim.nodeChange('test', n.tile).back;
+            // It has enough of all that could be had there by the way.
+            sim.state.player.pack = [{ item: 'stoneAxe', n: 1 }, { item: 'stonePick', n: 1 }, ...(['fibre', 'leaves', 'berries', 'stone', 'herbs', 'resin'] as const).map((item) => ({ item, n: CARRY[item]! }))];
+            const [c, s] = [Math.cos((i * Math.PI) / 2), Math.sin((i * Math.PI) / 2)];
+            const pile = { x: n.x + c * 0.9, y: n.y + s * 0.9 };
+            // It comes past the plant, so that this has the button first.
+            const from = { x: n.x - c * 3, y: n.y - s * 3 };
+            if (!open(sim, pile.x, pile.y) || !open(sim, from.x, from.y) || !open(sim, n.x + c * 2.4, n.y + s * 2.4) || !sim.paths.find(sim.area, from, pile, { near: 0, who: 'player' })) continue;
+            kinds.add(kind);
+            const r = fetch(sim, pile, from);
+            expect(r, `${kind} at ${n.x}, ${n.y}, side ${i}: ${r.said.join('; ')}`).toMatchObject({ took: 6, left: 0, stuck: 0, done: [] });
+          }
+        }
+      }
+      expect(kinds.size).toBeGreaterThan(3);
+    });
+
+    it('and beside water', () => {
+      const { area } = newGame({ seed: 1, area: 'test' });
+      let shores = 0;
+      area.fresh.forEach((f, i) => {
+        const [x, y] = [(i % area.w) + 0.5, Math.floor(i / area.w) + 0.5];
+        const sim = bare(newGame({ seed: 1, area: 'test', peaceful: true }));
+        if (!f || area.fresh[i + 1] || ![1, 2, 3, 4].every((d) => open(sim, x + d, y))) return;
+        shores++;
+        const r = fetch(sim, { x: x + 1, y }, { x: x + 1.6, y });
+        expect(r, `at ${x}, ${y}: ${r.said.join('; ')}`).toMatchObject({ took: 6, left: 0, stuck: 0, done: [] });
+      });
+      expect(shores).toBeGreaterThan(0);
+    });
+
+    it('and leaves it there if something else has the button on every side of it, but not for what it could not work on', () => {
+      const around = [[1, 0], [-2, 0], [0, 2], [0, -2]] as const;
+      const pile = { x: FIELD.x + 0.5, y: FIELD.y + 0.5 };
+      const from = { x: pile.x + 3, y: pile.y + 3 };
+      const site = (pack: { item: 'stoneAxe' | 'rope'; n: number }[]) => {
+        const sim = bare(newGame({ seed: 1, area: 'test', peaceful: true }));
+        // Gates that are only marked out. They take rope and wood.
+        for (const [dx, dy] of around) mark(sim, 'gate', FIELD.x + dx, FIELD.y + dy);
+        const tree = sim.area.nodes.filter((n) => n.kind === 'pine' && Math.hypot(n.x - pile.x, n.y - pile.y) > 6).sort((a, b) => Math.hypot(a.x - pile.x, a.y - pile.y) - Math.hypot(b.x - pile.x, b.y - pile.y))[0]!;
+        delete sim.nodeChange('test', tree.tile).back;
+        sim.state.player.pack = pack;
+        return { sim, r: fetch(sim, pile, from, 60) };
+      };
+      const { sim, r } = site([{ item: 'stoneAxe', n: 1 }, { item: 'rope', n: 1 }]);
+      expect(sim.state.drops.map((d) => d.id), r.said.join('; ')).toContain(900);
+      expect(r, r.said.join('; ')).toMatchObject({ stuck: 0 });
+      // It has felled the tree instead.
+      expect(new Set(r.done)).toEqual(new Set(['nodeHit']));
+      expect(site([{ item: 'stoneAxe', n: 1 }]).r).toMatchObject({ took: 6, left: 0, stuck: 0, done: [] });
+    });
   });
 
   it('dodges a raised arm if it notices it, and hits back', () => {

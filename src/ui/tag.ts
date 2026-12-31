@@ -6,7 +6,7 @@ import { missing, repairNeeds, salvage } from '../sim/systems/build.ts';
 import type { Target } from '../sim/systems/context.ts';
 import type { MoveProblem, StayProblem } from '../sim/systems/relocate.ts';
 import { contents, isRuin, middleOf } from '../sim/systems/structures.ts';
-import type { Stack, Structure } from '../sim/types.ts';
+import type { Drop, Stack, Structure } from '../sim/types.ts';
 import { icon, itemIcon } from './icons.ts';
 import { haveNeed } from './materials.ts';
 import { nameOfPack, things } from './packs.ts';
@@ -96,6 +96,9 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
   const needs = target.verb === 'build' ? missing(piece) : repairNeeds(piece);
   return { ...by(piece), look: '', html: `<b>${nameOf(piece)}</b> ${haveNeed(p.pack, needs)}` };
 }
+
+/** What the button would take of what the player has put down, for a screen reader. The words over the thing have a picture instead of the name. */
+export const shedLabel = ({ item, n }: Drop): string => `Pick up ${n > 1 ? `${n} ` : ''}${ITEMS[item].name.toLowerCase()}`;
 
 /** What a press on the button for taking down does, for a screen reader. */
 export function clearLabel(sim: Sim, piece: Structure | null): string {

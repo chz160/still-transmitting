@@ -375,6 +375,7 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   The goal `tidewell` takes it there: from the third day on in the styles with `cavesFrom`, in the morning, healthy and fed. It knows only that the mouth is somewhere on the Wreck Coast and looks for it.
 - **Goals** (`layers/goals.ts`) are a list, the most important first: tools, camp, supplies, walls. A new one is an entry with a `step` that says what to do now, or null if
   it is reached or has to wait. `obtain` gets any item with all that goes into it, `workAt` and `workOn` walk up to something and hold the button, `goNear` walks.
+  `standBeside` and `standClear` (`places.ts`) say from where, because the button may be for something else that is in reach there too.
   When no goal is left and everything is seen, the bot walks about.
 - **Styles and numbers** are in `data/bot.ts`: careful, careless, and wakeful, who is careful but never sleeps.
 - **`keygear.ts` says whether the game can still be finished** (`gearWrong`). It is the only check of that, for the tests, for `npm run ordeal` and for every game of the bot: every 10 s, and at every defeat,
