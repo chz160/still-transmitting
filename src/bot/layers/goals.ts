@@ -184,6 +184,8 @@ const upkeep: Goal = {
         m.tending = s.id;
         return act;
       }
+      // As long as something hangs in it, the button is for that and not for mending. With no room in the bag it would stand there for ever.
+      if (s.kind === 'snare' && s.caught) continue;
       if (s.hp >= STRUCTURES[s.kind].hp * (s.id === first ? 1 : BOT.mendBelow)) continue;
       const mend = supply(m, s, 'mend');
       if (mend) {

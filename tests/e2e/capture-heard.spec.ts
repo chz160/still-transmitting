@@ -102,6 +102,15 @@ interface Moving {
   shake: number;
 }
 /** Plays on frame by frame, and says after each of them what moves in the picture and what became of the pieces. `worn` is whether broken ones are drawn: their mesh also holds the bags of the dead, and that of the player lies in the cave. */
+/**
+ * The moment before a blow of a Breaker leaves a wall beside the player about to fall. The next few bring it down. When that is depends on the numbers of the balance,
+ * so it is looked for: one goes on until it happens, and the other, which is the same, stops a third of a second before.
+ */
+function aboutToGive(): Sim {
+  const raid = () => evening('raid', { value: 92, fires: 1, site: 3, seed: 6 });
+  const { tick } = untilThen(raid(), (s) => s.events.some((e) => e.type === 'pieceGives')).state;
+  return untilThen(raid(), (s) => s.state.tick >= tick - TICK_RATE / 3);
+}
 const watch = (page: Page, n: number) => page.evaluate((n) => Array.from({ length: n }, () => {
   window.__frames(1);
   const { sim, engine } = window.__game;
@@ -116,8 +125,7 @@ const OF_PIECES = ['thud', 'knock', 'creak', 'crack', 'with/', 'on/', 'break/'];
 const ofPieces = async (page: Page) => (await heard(page)).map((h) => h.name).filter((n) => OF_PIECES.some((o) => n.startsWith(o)));
 
 test('a wall that raiders bring down is heard and seen until the player is taken, and nothing of it, nor of what is done to the base later, under the ground', async ({ page }) => {
-  // The moment before a blow of a Breaker leaves a wall beside the player about to fall. The next few bring it down.
-  const sim = untilThen(evening('raid', { value: 92, fires: 1, site: 3, seed: 6 }), (s) => dayTime(s) > 367.9);
+  const sim = aboutToGive();
   await openAndListen(page, plain(sim));
   const before = sim.state.structures.length;
   await playOn(page, 20);
@@ -172,7 +180,7 @@ test('a wall that raiders bring down is heard and seen until the player is taken
 });
 
 test('whoever runs into the cave from under a wall that comes down takes nothing of it along, and outside the raid gathers again at once around walls that stand still', async ({ page }) => {
-  const sim = untilThen(evening('raid', { value: 92, fires: 1, site: 3, seed: 6 }), (s) => dayTime(s) > 367.9);
+  const sim = aboutToGive();
   await openAndListen(page, plain(sim));
   const before = sim.state.structures.length;
   for (let i = 0; i < 400 && (await page.evaluate(() => window.__game.sim.state.structures.length)) === before; i++) {
