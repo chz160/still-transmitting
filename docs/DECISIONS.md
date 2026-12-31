@@ -745,6 +745,10 @@ Small choices made without asking. Newest last.
 - **What was kept at home is found by the signal (#32), and by nothing else.** The page about the death names bags only. The test for it plays somebody who gets the direction of the signal and nothing more, and stays where they are without it.
   A first version of that test let them search on their own as well, and passed with a signal that pointed the wrong way: a whole island is searched in a few minutes.
 - **A raid that takes the player is none that they have lived through,** in the journal and in what checks it.
+- **A wall that somebody still stands in counts as closed for whoever comes next** (#186). A finished piece lets everybody through until nobody is inside it. Whoever died inside the last wall that they had finished held it open for the moment in which the game looks for what the next one can get to, and it was closed a tick later,
+  with a mask or a whole bag behind it. The check of the bot sees it the same way now, so it asks for more than before.
+- **What the camp has kept from growing comes back before the game looks,** and not up to half a second later (#186). A tree did the same as that wall. Two things are left as they were, because whoever lives can fell a tree and take down a ruin: a tree that comes back days later, and one that waits for an animal beside it.
+- **Nothing is moved when a game is loaded in which such a thing lies among walls already** (#186). It is not lost: those walls can be taken down with bare hands, the signal leads there if it opens the next cave, and the next landing sends it back. The game cannot tell it from a thing that the player has walled in themselves, and that has to stay.
 
 ## Being taken alive (#135)
 
@@ -993,3 +997,24 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Whoever may go in without the mask holds their breath** and is told why. It used to be the same button as anywhere, but next to air that hurts everybody else that would look like a mistake. The words say "something was left in there", because it may be somebody else's.
 - **The goal in the journal** names a thing only once somebody has had it in their hands, as before, but no longer says that one needs it to get to Vale. For whoever is lost the signal leads to the cave where the next thing lies, and the goal says that there is something in it.
 - **What somebody died of is what hurt them last.** Hunger in the same moment used to take the place of it.
+
+## The playthrough by touch (#42)
+- **The bot decides, and thumbs do it.** A written list of taps would break with every change to the island, and would only ever find what its writer thought of. The bot plays a different game after such a change, and still has to come to the same end.
+- **Its input is turned into touches and read back from the page.** So the stick, the slant of the picture, the buttons, the bag and its lists are all in between, and a tick in which the game has understood something else than the thumbs did is counted.
+- **The same game on every machine, tick for tick.** Otherwise a chapter that fails once in ten is nobody's fault. Three things had made it differ: a tap that a busy machine held for half a second, a list that was still gliding, and frames that ran on after the opening.
+- **Three files and not one game from end to end.** It takes eight days to the last room, about 100,000 ticks. The first three days are one game played by touch. The raid and the end go on from games that the same bot has played without a browser.
+- **The capture and the death begin with the same evening as the raid that is survived.** One goes on defending the camp and the other walks out to them, which is what decides it for a player as well.
+- **Messages do not outlive a capture, a death or an ending.** "The way to the root is open" was still there back on the coast, because messages wait behind pages.
+- **The meters are gone behind the settings, the choice and Vale's words.** They were dimmed, and shone through between the letters.
+- **The icons of the meters have a dark edge,** not only a soft shadow. In fog and on bare rock they were hardly there.
+
+## Measuring on a phone, no growth, and loading in smaller pieces (#41)
+- **The page opens the scene, not the player.** Nobody can wait for a raid in the rain on a phone, and a scene that each finds for themselves cannot be compared. So an address opens it, plays it with a scripted player for a minute and ends on one page for one screenshot. Only in preview builds.
+- **It cannot reach the player's game, rather than being careful with it.** A page with a scene gets a storage of its own in place of the browser's, before anything else runs. A list of places that must not save would miss the next one.
+- **The page says what is left, because 60 pictures a second does not:** how much of 16.7 ms the main thread was busy, with what the browser does for the page as well as the game's own work, and how many pictures there are in ten seconds without the cap. On a screen that asks no more than 60 times those ten seconds tell nothing, and the page says so.
+- **The time of the graphics chip is shown only if the browser gives it.** Many do not. The page says that it does not know, and does not guess from the rest.
+- **The one place where the cap of 60 is off** is those ten seconds, in a preview build, at a quality that stays where it is. The rule for play has not changed.
+- **A raid keeps its seven.** Whoever falls is replaced and the player does not die, or the second half of the minute would be a quiet night.
+- **What is left behind is counted after each round of play, and not from one save to the next.** Models that are made ahead and kept for good are left out: they go to the chip when they are first seen, which looks like growth for the first rounds.
+- **Loading is the same work in smaller pieces.** What would make it less (a worker, a map that comes ready made) goes beyond the changes for speed that were agreed to. It is in `docs/BUDGETS.md` with its worth and its price.
+- **50 ms in a frame while loading, not 80.** It is what browsers call a long task. The game was ready no later in the runs that were compared.

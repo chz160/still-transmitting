@@ -77,7 +77,7 @@ export function reachFrom(sim: Sim, a: Area, from: Point, keys?: readonly Stack[
   const todo = [start];
   out[start] = 1;
   const shut = (tile: number): boolean => {
-    if (!keys && sim.base.blocks(a, tile, 'player')) return true;
+    if (!keys && sim.base.shuts(a, tile)) return true;
     const n = sim.nodeOn(a, tile);
     if (!n) return false;
     const { barrier, harvest, radius } = NODES[n.kind];

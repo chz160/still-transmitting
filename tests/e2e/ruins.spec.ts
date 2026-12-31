@@ -338,6 +338,8 @@ test('coming to a ruin is said, and those who live in it are heard and marked at
   await camp(page, false);
   await end(page);
   await button(page, 'Next survivor').tap();
+  // In fog there are no marks for what is out of sight, and some games have it roll in on the way (tests/e2e/fog.spec.ts is about that).
+  await page.evaluate(() => window.__game.setWeather('clear'));
   await frames(page, 4);
   await holdMessages(page);
   const steps = await page.evaluate(({ ways, ...site }) => {
@@ -375,14 +377,17 @@ test('coming to a ruin is said, and those who live in it are heard and marked at
   let shown = false;
   const said = page.getByText(/^The ruined camp of/);
   for (let i = 0; i < 120 && !(shown && (await said.count())); i++) {
-    const s = await page.evaluate(() => {
+    // After every single frame: a mark stays for a moment of real time, and on a slow machine that is over after one or two of them.
+    [heard, shown] = await page.evaluate(([heard, shown]: readonly [boolean, boolean]) => {
       const { engine, sim } = window.__game;
-      const { player: p, kept } = sim.state;
-      window.__frames(6);
-      return { marks: kept.length ? document.querySelectorAll('.cues i[data-look=sign]').length : 0, shown: kept.some((k) => engine.shows(k.id) && Math.hypot(k.x - p.x, k.y - p.y) < 9) };
-    });
-    shown ||= s.shown;
-    if (!shown) heard ||= s.marks > 0;
+      for (let k = 0; k < 6; k++) {
+        window.__frames(1);
+        const { player: p, kept } = sim.state;
+        shown ||= kept.some((k) => engine.shows(k.id) && Math.hypot(k.x - p.x, k.y - p.y) < 9);
+        if (!shown) heard ||= kept.length > 0 && document.querySelector('.cues i[data-look=sign]') !== null;
+      }
+      return [heard, shown] as const;
+    }, [heard, shown] as const);
   }
   expect(heard).toBe(true);
   expect(shown).toBe(true);

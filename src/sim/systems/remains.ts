@@ -72,8 +72,12 @@ export function rescue(sim: Sim, landArea: AreaId, landing: Point): void {
   bringBack(sim, (o) => {
     const reach = reaches.get(o.area);
     if (!reach || o.in === 'heap') return true;
+    const a = getArea(o.area);
+    const t = Math.floor(o.y) * a.w + Math.floor(o.x);
+    // Under a wall that waits for a deer to step out of it. It will be pushed out to whichever side is nearer to the player then, and that may be the wrong one.
+    if (o.in === 'loose' && sim.base.shuts(a, t) && !sim.base.blocks(a, t, 'player')) return false;
     // Behind spores as well. The mouth would let the next one in for it (`shutBy`), but it looks as closed as ever.
-    return !(getArea(o.area).cave && PLACES[o.area as PlaceId].cave === 'spores') && isAtHand(sim, reach, o);
+    return !(a.cave && PLACES[o.area as PlaceId].cave === 'spores') && isAtHand(sim, reach, o);
   });
 }
 
