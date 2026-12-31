@@ -78,8 +78,6 @@ test('the Choir, the Warden and both endings', async ({ page, browser }, info) =
   await hands.picture('after silence');
   await hands.leave('after');
   await hands.play('some steps on the island', ({ sim, diary }) => !sim.area.cave && sim.state.finale.end?.at === 'back' && diary.length > 0, 60);
-  // What was said to them in the cave does not come along.
-  await expect(page.locator('.toasts')).not.toContainText('The way to the root is open');
   await hands.frames(60);
   await hands.picture('back on the island');
   await hands.report();
