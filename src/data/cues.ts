@@ -173,6 +173,12 @@ export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
   'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
 ]);
 
+/**
+ * What is marked, and heard as clearly as ever, through fog, however far off: whatever is done to something that was built, so that nobody loses their base without knowing. The rest that must not be missed does not go by
+ * distance: the hum and the glow before a raid, its arrival, the radio in the pack, and the beacon.
+ */
+export const THROUGH_FOG: ReadonlySet<string> = new Set<SimEvent['type']>(['pieceHit', 'pieceGives', 'pieceGone', 'sprung', 'stolen']);
+
 export type SignName = 'brush' | 'tread' | 'murmur';
 
 /** The small sounds that give away someone who is near and cannot be seen. `every`: seconds until the same one is heard again. */
@@ -184,6 +190,16 @@ export const SIGNS: Record<SignName, { within: number; every: number }> = {
   /** It stands still: a breath of static. */
   murmur: { within: 11, every: 7 },
 };
+/**
+ * One of the Kept that the fog hides is heard as far off as birds would fall silent for it, and not only as far as one is heard in clear air: otherwise nobody would know that something is out there. It has
+ * no mark, and it comes from no side.
+ */
+export const IN_FOG = { within: 17, every: 5 };
+/**
+ * One that comes out of the fog is heard clearly and marked in that moment, also if it can be seen: until then nobody could know from where. So near they need more than two seconds to land a
+ * blow. At least so many seconds between two times for the same one, or somebody who walks along the edge of the fog would be announced at every step.
+ */
+export const LOOMS = { every: 5 };
 export const SIGN = {
   /** Someone who is hidden for less than this, by a trunk that they pass, is not announced. */
   after: 0.4,

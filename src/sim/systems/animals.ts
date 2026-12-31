@@ -15,7 +15,7 @@ import { canHit } from './keptMove.ts';
 import { hearFrom } from './noise.ts';
 import { hurtPlayer } from './player.ts';
 import { gapTo, isRuin } from './structures.ts';
-import { carries } from './weather.ts';
+import { carries, stepsCarry } from './weather.ts';
 
 /**
  * Crabs, hares, deer and boars. They live in the state for the whole island, and only those near the player do anything. They need no routes:
@@ -174,8 +174,8 @@ export function notices(sim: Sim, an: Animal): boolean {
   const p = sim.state.player;
   const d = dist(an, p);
   const { wary, fights } = ANIMALS[an.kind];
-  // Whoever moves is heard farther off than somebody who stands still is seen. Rain covers that part, and nobody looks through fog.
-  const reach = Math.min(sim.clearFor, wary.still + (wary[paceOf(p.noise)] - wary.still) * carries(sim));
+  // Whoever moves is heard farther off than somebody who stands still is seen. Rain and fog cover that part, and nobody looks through fog.
+  const reach = Math.min(sim.clearFor, wary.still + (wary[paceOf(p.noise)] - wary.still) * (fights ? carries : stepsCarry)(sim));
   const behind = Math.abs(angleDiff(Math.atan2(p.y - an.y, p.x - an.x), an.facing)) > AI.blind;
   if (d > reach * (behind && !fights && an.mode === 'feed' ? AI.behind : 1)) return false;
   return lineClear(sim, getArea(an.area), an, p, 'sight');

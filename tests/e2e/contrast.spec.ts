@@ -13,8 +13,11 @@ test.describe.configure({ timeout: 300_000 });
 
 const LEAST = 4.5;
 
-const half = Math.ceil(PAGE_SCREENS.length / 2);
-for (const [group, screens] of Object.entries({ play: HUD_SCREENS, caves: CAVE_SCREENS, menus: MENU_SCREENS, 'first pages': PAGE_SCREENS.slice(0, half), 'other pages': PAGE_SCREENS.slice(half) })) {
+/** The longest lists go in two halves: in one piece they needed all of their time on a slow machine. */
+const halves = <T>(all: readonly T[]): [T[], T[]] => [all.slice(0, Math.ceil(all.length / 2)), all.slice(Math.ceil(all.length / 2))];
+const [play, more] = halves(HUD_SCREENS);
+const [first, other] = halves(PAGE_SCREENS);
+for (const [group, screens] of Object.entries({ play, 'more of play': more, caves: CAVE_SCREENS, menus: MENU_SCREENS, 'first pages': first, 'other pages': other })) {
   test(`${group}: all text stands out from what is behind it, whether that is white or black`, async ({ page }) => {
     await stage(page);
     let read = 0;
