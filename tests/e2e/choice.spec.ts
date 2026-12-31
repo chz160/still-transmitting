@@ -424,6 +424,27 @@ test('the same words twice in a row take one place in the stack', async ({ page 
   await expect(toasts).toHaveCount(1);
 });
 
+test('what was said in the last room does not come along to the island', async ({ page }) => {
+  await open(page, atTheRoot());
+  // It would be there for ten minutes, so this does not hang on how quick the machine is.
+  await page.evaluate(() => window.__game.hud.toast('The way is open', false, 600_000));
+  await expect(page.locator('.toast')).toHaveCount(1);
+  await press(page);
+  await awake(page);
+  await card(page, 'silence').tap();
+  await awake(page);
+  await surely(page).locator('[data-act=do]').tap();
+  await until(page, SCENES.silence.shots[1]!.name, 1);
+  await button(page, 'Skip').tap();
+  await expect(page.getByRole('dialog', { name: 'Credits' })).toBeVisible();
+  await awake(page);
+  await button(page, 'Go on').tap();
+  await awake(page);
+  await button(page, 'Back to the island').tap();
+  await expect.poll(async () => (await frames(page, 2), mode(page))).toBe('playing');
+  await expect(page.locator('.toast', { hasText: 'The way is open' })).toHaveCount(0);
+});
+
 test.describe('on the list of all screens', () => {
   test.use(ON_ISLAND);
   for (const [width, height, inset, font] of [[568, 260, NOTCH, WIDE], [568, 260, NO_INSET, ''], [640, 300, NOTCH, WIDE], [915, 412, NOTCH, '']] as const) {
