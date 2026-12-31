@@ -53,6 +53,9 @@ export class Person {
       mind.needs = (item) => item === 'modulator' || needed(item);
     }
     const layers = this.bot.layers as Layer[];
+    // On the way somewhere a full bag is no matter. With it the bot would stop at every bush, to throw away what comes back into its hand a moment later (#172).
+    const tidy = layers.find((o) => o.name === 'bag')!;
+    layers[layers.indexOf(tidy)] = { name: 'bag', think: (m) => (this.wish.to === 'go' ? null : tidy.think(m)) };
     // Whoever wants to fall does not mind anything else. The rest comes after what keeps one alive.
     layers.unshift({ name: 'wish', think: (m) => (this.wish.to === 'fall' ? this.fall(m, this.wish.in) : null) });
     layers.splice(layers.findIndex((o) => o.name === 'sleep'), 0, { name: 'wish', think: (m) => (this.wish.to === 'be loud' ? this.fell(m) : this.wish.to === 'go' ? this.go(m, this.wish) : this.wish.to === 'hunt' ? this.hunt(m) : null) });
@@ -177,7 +180,8 @@ export class Person {
     let to = at;
     const { tick } = m.view;
     if (this.step && tick < this.step.until && within(p, this.step.to) > 1.5) to = this.step.to;
-    else if (!memory.isKnown(at.x, at.y)) {
+    // Somebody who comes ashore elsewhere may know the place from before, but no way from here to there.
+    else if (!memory.isKnown(at.x, at.y) || memory.avoided('way there')) {
       // Along the edge of what it knows, wherever that is nearest to the goal.
       const flood = memory.flood(p);
       let least = Infinity;
@@ -192,6 +196,10 @@ export class Person {
       this.step = { to, until: tick + 2 * TICK_RATE };
     }
     const move = m.legs.toward(`go ${Math.floor(to.x)},${Math.floor(to.y)}`, to, 1);
-    return move && { why: 'goes there', move };
+    if (move) return { why: 'goes there', move };
+    // Not that way, then. Without this they would stand there, or do something else, until they think of the same way again.
+    memory.avoid(to === at ? 'way there' : `way ${Math.floor(to.y) * memory.area.w + Math.floor(to.x)}`, to === at ? 10 : 120);
+    this.step = null;
+    return null;
   }
 }
