@@ -27,6 +27,8 @@ export interface Summary {
   fps: number;
   /** The fewest pictures in any whole second. */
   slowest: number;
+  /** The pictures in the middle one of its seconds. One stop of the phone, however long, does not change it. */
+  usual: number;
   /** Of the times between two pictures. */
   gap: Spread & { longest: number };
   /** Pictures that came half a step or more after their time. */
@@ -63,8 +65,8 @@ export function screenRate(gaps: readonly number[]): number {
   return (near.length * 1000) / near.reduce((a, b) => a + b, 0);
 }
 
-/** The fewest pictures in any second that is whole. A picture belongs to the second in which it came. */
-export function slowestSecond(gaps: ArrayLike<number>): number {
+/** The pictures in each second that is whole. A picture belongs to the second in which it came. */
+function perSecond(gaps: ArrayLike<number>): number[] {
   const seconds: number[] = [];
   let at = 0;
   for (let i = 0; i < gaps.length; i++) {
@@ -75,8 +77,20 @@ export function slowestSecond(gaps: ArrayLike<number>): number {
   }
   // The last one was cut off.
   const whole = seconds.slice(0, Math.floor(at / 1000 + 1e-6));
-  return whole.length ? Math.min(...whole) : seconds[0] ?? 0;
+  return whole.length ? whole : seconds.slice(0, 1);
 }
+
+/** The fewest in any of them. */
+export const slowestSecond = (gaps: ArrayLike<number>): number => {
+  const all = perSecond(gaps);
+  return all.length ? Math.min(...all) : 0;
+};
+
+/** The middle one of them. */
+export const usualSecond = (gaps: ArrayLike<number>): number => {
+  const all = perSecond(gaps).sort((a, b) => a - b);
+  return all[all.length >> 1] ?? 0;
+};
 
 export class Meter {
   private gaps = new Float32Array(MOST);
@@ -134,6 +148,7 @@ export class Meter {
       seconds: this.seconds,
       fps: this.time ? (n * 1000) / this.time : 0,
       slowest: slowestSecond(gaps),
+      usual: usualSecond(gaps),
       gap: { ...spread(gaps), longest: gaps.reduce((a, b) => Math.max(a, b), 0) },
       late: this.late,
       work: spread(this.works.subarray(0, n)),
