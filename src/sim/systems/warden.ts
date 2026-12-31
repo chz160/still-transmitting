@@ -9,9 +9,10 @@ import type { Kept, WardenMode } from '../types.ts';
 import type { Area, Cave } from '../world/area.ts';
 import { spawnKept } from './keptArrive.ts';
 import { enter, isWounded, type Mode, type Senses } from './keptBrain.ts';
-import { canWalk, fits, follow, go, setOut, still } from './keptMove.ts';
+import { canWalk, go, still } from './keptMove.ts';
 import { relayRuns, sees } from './light.ts';
 import { hearFrom } from './noise.ts';
+import { isSilent } from './after.ts';
 import { hurtPlayer } from './player.ts';
 
 /**
@@ -54,7 +55,7 @@ export function stepFinale(sim: Sim): void {
   });
   const { vale } = room.later;
   const p = sim.state.player;
-  if (finale.met.includes('vale') || isUp(k) || !inChamber(sim) || Math.hypot(vale.x - p.x, vale.y - p.y) > VALE.meets || !sees(sim, vale)) return;
+  if (isSilent(sim) || finale.met.includes('vale') || isUp(k) || !inChamber(sim) || Math.hypot(vale.x - p.x, vale.y - p.y) > VALE.meets || !sees(sim, vale)) return;
   finale.met.push('vale');
   sim.emit({ type: 'met', who: 'vale', ...vale });
 }
@@ -116,23 +117,8 @@ export function depthIn(sim: Sim, k: Kept, at: Point): number {
 /** Speed for `go` and `chase`, which let the wounded limp. He does not. */
 const pace = (k: Kept, part: number): number => (SPEED * part) / (isWounded(k) ? AI.limp : 1);
 
-/** So many metres round are better than a tile that he does not fit into the middle of. */
-const TIGHT = 50;
-
-/** Walks to a place, round the few things that stand in the room. They are small and far apart, so he need not know a way: he keeps to one side until he is past. */
+/** Walks to a place, round the few things that stand in the room. They are small and far apart, so he need not know a way: he keeps to one side until he is past. That also leads him back in through the door from anywhere that a fight can lead him to. */
 function walk(sim: Sim, k: Kept, to: Point, part: number): void {
-  if (!inChamber(sim, k) && inChamber(sim, to)) {
-    // From out there it is round a corner, so he does need to know the way, and he is too wide to keep close to a wall.
-    const from = { x: k.x, y: k.y };
-    if (k.plan <= 0 || !k.route.length) {
-      k.plan = AI.replan;
-      const cost = (x: number, y: number) => (fits(sim, sim.area, { x: x + 0.5, y: y + 0.5 }, BODY) ? 0 : TIGHT);
-      setOut(sim, k, sim.paths.find(sim.area, k, to, { cost }) ?? [], [k]);
-    }
-    if (!follow(sim, k, pace(k, part))) still(k);
-    return step(sim, k, Math.hypot(k.x - from.x, k.y - from.y));
-  }
-  if (k.route.length) k.route = [];
   const want = Math.atan2(to.y - k.y, to.x - k.x);
   const ahead = Math.min(1.4, Math.hypot(to.x - k.x, to.y - k.y));
   let ang: number | null = null;
@@ -430,16 +416,18 @@ export function startRelay(sim: Sim, index: number): void {
 
 /** What Vale says to somebody who talks to her now. What was said last is not said again at once if there is something else. */
 export function talkNow(sim: Sim): TalkId {
-  const { finale: { stage, talks }, known } = sim.state;
+  const { finale: { end, stage, talks }, known } = sim.state;
   const knows = known.clues.length >= VALE_KNOWS;
-  if (stage === 4) return knows ? 'afterKnown' : 'after';
+  if (end) return 'stays';
+  const after = knows ? 'afterKnown' : 'after';
+  if (stage === 4) return talks.includes(after) ? 'ends' : after;
   const first = knows ? 'known' : 'stranger';
   return stage > 0 && talks.length > 0 && talks.at(-1) !== 'again' && (talks.includes('known') || !knows) ? 'again' : first;
 }
 
-/** Where she is, if she would talk to somebody now. */
+/** Where she is, if she would talk to somebody now. She has died with the root. */
 export function valeAt(sim: Sim): Point | null {
-  const room = roomOf(sim.area);
+  const room = isSilent(sim) ? null : roomOf(sim.area);
   return room && !isUp(wardenOf(sim)) ? room.later.vale : null;
 }
 

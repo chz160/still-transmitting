@@ -1,3 +1,4 @@
+import { ENDS } from '../data/after.ts';
 import { STAGES, TRACES } from '../data/attention.ts';
 import { CLUES } from '../data/clues.ts';
 import { ANIMALS } from '../data/animals.ts';
@@ -21,7 +22,7 @@ import { heightAt, type Area } from './world/area.ts';
 import { getArea, isArea } from './world/world.ts';
 
 /** Goes up by one with every change to the shape of `GameState`. "Saves" in docs/ARCHITECTURE.md says what else belongs to that. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 /** A state of an older version. Its types are gone, so nothing here is checked. The stored saves in `tests/fixtures/saves` are what tests it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -142,7 +143,12 @@ const MIGRATIONS: Record<number, (s: OldState) => void> = {
   },
   // #33. Whoever has been to the end of the Choir before found nobody there.
   15: (s) => {
-    s.finale = { stage: 0, met: [], talks: [], relays: [] };
+    // What later versions have in it is put there by them.
+    s.finale = { stage: 0, met: [], talks: [], relays: [] } as unknown as GameState['finale'];
+  },
+  // #34. Whoever had beaten the engineer before still has everything to decide.
+  16: (s) => {
+    Object.assign(s.finale, { seeks: false, end: null });
   },
 };
 
@@ -266,6 +272,7 @@ function isKnown(s: GameState): boolean {
     (s.known.region === null || Object.hasOwn(REGIONS, s.known.region)) &&
     [p, ...s.fallen].every(({ look }) => (Object.keys(LOOKS) as (keyof typeof LOOKS)[]).every((part) => (LOOKS[part] as readonly string[]).includes(look[part]))) &&
     s.finale.talks.every((id) => Object.hasOwn(TALKS, id)) &&
+    (s.finale.end === null || ENDS.includes(s.finale.end.choice)) &&
     [s.tick, s.nextId, p.x, p.y, p.hp].every(Number.isFinite)
   );
 }

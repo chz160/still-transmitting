@@ -1,3 +1,4 @@
+import { ROOT } from '../../data/after.ts';
 import { ANIMALS } from '../../data/animals.ts';
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
@@ -18,6 +19,7 @@ import { staysThere } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
+import { rootAt } from './ending.ts';
 import { canStart, valeAt } from './warden.ts';
 import { gapTo, isRuin, middleOf, nearestPoint } from './structures.ts';
 import { leftInside, shutBy } from './ways.ts';
@@ -36,7 +38,7 @@ export type Target = Common &
     | { verb: WorkVerb | 'cook'; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
     | { verb: 'recover'; lost: LostPack } | { verb: 'look'; clue: ClueId; index: number }
     | { verb: 'read'; of: Fallen }
-    | { verb: 'talk' } | { verb: 'start'; index: number }
+    | { verb: 'talk' } | { verb: 'start'; index: number } | { verb: 'decide' }
   );
 
 /**
@@ -57,7 +59,7 @@ export const opensPack = (t: Target | null): boolean => t?.verb === 'recover' &&
 
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
 /** Does nothing to anybody. The Warden on his root or on his way there is one of them: from across the room a bow would be on him before Vale could be talked to. */
 const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted' || foe.mode === 'back';
 
@@ -80,7 +82,7 @@ interface Choice {
 }
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals, vale, relays];
+const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals, vale, relays, root];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -114,6 +116,7 @@ export function aimAt(t: Target | null): Aim | null {
   if (t.verb === 'look') return { on: 'clue', id: t.index };
   if (t.verb === 'read') return { on: 'journal', id: t.of.nth };
   if (t.verb === 'talk') return { on: 'vale', id: 0 };
+  if (t.verb === 'decide') return { on: 'root', id: 0 };
   if (t.verb === 'start') return { on: 'relay', id: t.index };
   if (t.verb === 'recover') return { on: 'pack', id: t.lost.id };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
@@ -439,6 +442,15 @@ function relays(sim: Sim, offer: Offer): void {
     const d = Math.hypot(x - p.x, y - p.y);
     if (d < RELAY.reach + TARGET.linger && canStart(sim, index) && inArmsWay(sim, sim.area, p, { x, y })) offer(RANK.job, d, d - RELAY.reach, { verb: 'start', x, y, index });
   });
+}
+
+/** The root in the last room, once the Warden sits, until somebody has decided. */
+function root(sim: Sim, offer: Offer): void {
+  const at = rootAt(sim);
+  if (!at) return;
+  const p = sim.state.player;
+  const d = Math.hypot(at.x - p.x, at.y - p.y);
+  if (d < ROOT.reach + TARGET.linger) offer(RANK.story, d, d - ROOT.reach, { verb: 'decide', ...at });
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */

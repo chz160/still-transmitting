@@ -7,6 +7,7 @@ import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
 import type { Animal, Kept, Night, Structure } from '../types.ts';
 import { isAngryMode, passNight } from './animals.ts';
+import { isHaven, muster } from './after.ts';
 import { fade, stir, turnStage } from './attention.ts';
 import { arriveTogether, sendOff } from './keptArrive.ts';
 import { runDown } from './decoy.ts';
@@ -30,10 +31,10 @@ export function sleepProblem(sim: Sim): 'tooEarly' | 'enemyNear' | 'onTheirWay' 
   return raid?.left && !raid.over ? 'onTheirWay' : null;
 }
 
-/** How interested the Kept are now. Where nobody comes by themselves, nobody comes to a sleeper either. After a raid has been beaten the night is quiet. */
+/** How interested the Kept are now. Where nobody comes by themselves or goes near, nobody comes to a sleeper either. After a raid has been beaten the night is quiet. */
 export function stageNow(sim: Sim): Stage {
   const { attention, visits } = sim.state;
-  return !visits || attention.raid?.over ? 'watch' : attention.stage;
+  return !visits || attention.raid?.over || isHaven(sim, sim.state.player) ? 'watch' : attention.stage;
 }
 
 export const attackChance = (stage: Stage, enclosed: boolean): number => NIGHT_ATTACK[stage].chance * (enclosed ? SLEEP.enclosed : 1);
@@ -98,7 +99,7 @@ export function sleep(sim: Sim, shelter: Structure, stage = stageNow(sim)): void
     const need = passNeeds(sim, ticks / TICK_RATE, true);
     if (p.hp <= enough) hurts = need;
     if (s.tick !== attack) continue;
-    const all = arriveTogether(sim, NIGHT_ATTACK[stage].who, stage === 'raid');
+    const all = arriveTogether(sim, muster(sim, NIGHT_ATTACK[stage].who), stage === 'raid');
     // They have not come to watch. This is also the time that the player has to get ready: the way here, and then the wait before the first charge.
     if (stage === 'raid' && all.length) comeFor(sim, all);
     else for (const k of all) circle(sim, k, KEPT_AI.waitFirst);

@@ -9,6 +9,7 @@ import type { Sim } from '../sim.ts';
 import type { AreaId, Player, Stack } from '../types.ts';
 import { heightAt } from '../world/area.ts';
 import { isOpen } from './caves.ts';
+import { isSilent } from './after.ts';
 import { darkness } from './time.ts';
 import { inTheRain } from './weather.ts';
 
@@ -60,10 +61,10 @@ export function stepLight(sim: Sim): void {
   sim.emit({ type: 'burnedOut', item: 'torch', next: p.weapon });
 }
 
-/** Whether a relay of the beacon runs. In the dark phase of the last fight they fail, and can be started again for a while. */
+/** Whether a relay of the beacon runs. In the dark phase of the last fight they fail, and can be started again for a while. Once the beacon is cut none does. */
 export const relayRuns = (sim: Sim, index: number): boolean => {
   const { finale: { relays }, tick } = sim.state;
-  return !relays.length || tick < relays[index]!;
+  return !isSilent(sim) && (!relays.length || tick < relays[index]!);
 };
 
 /** The lights that stand in the cave that the player is in and are on. In that phase the root in the last room goes dark as well. */
@@ -71,6 +72,7 @@ export function caveLamps(sim: Sim): readonly Lamp[] {
   const { cave } = sim.area;
   if (!cave) return NONE;
   // This is asked for every tile that the player looks at, so there is a list for each of the usual cases.
+  if (isSilent(sim) && cave.relays.length) return cave.farOff;
   if (!sim.state.finale.relays.length) return cave.relays.length ? cave.allOn : cave.lamps;
   return [...cave.farOff, ...cave.relays.filter((_, i) => relayRuns(sim, i))];
 }

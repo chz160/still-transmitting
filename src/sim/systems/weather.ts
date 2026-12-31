@@ -83,9 +83,9 @@ export function comingUp(sim: Sim): { what: Weather; near: number } | null {
 }
 
 /** How much of it is there: it grows from 0 to 1, and fades again before something else comes. */
-export function strength(sim: Sim): number {
+export function strength(sim: Sim, area?: AreaId): number {
   const { tick, weather: { now, since, until, next } } = sim.state;
-  if (skyOver(sim) === 'clear') return 0;
+  if (skyOver(sim, area) === 'clear') return 0;
   const goes = until !== null && next !== null && next !== now ? (until - tick) / ticks(SPELL.swells) : 1;
   return Math.max(0, Math.min(1, (tick - since) / ticks(SPELL.swells), goes));
 }

@@ -1,4 +1,5 @@
 import { BOT, SCREEN, STYLES, type Style, type StyleId } from '../data/bot.ts';
+import type { EndId } from '../data/after.ts';
 import type { ItemId } from '../data/items.ts';
 import type { CaveId } from '../data/places.ts';
 import { TICK_RATE } from '../data/tuning.ts';
@@ -39,6 +40,8 @@ export interface BotOptions {
   seed: number;
   style?: StyleId | Style;
   ears?: readonly Ears[];
+  /** What it chooses at the root. Without it, it leaves the root alone and goes on living there. */
+  end?: EndId;
   /** Told about every decision, for debugging. */
   log?: (line: string) => void;
 }
@@ -56,6 +59,8 @@ export interface Errand {
 export class Mind {
   readonly style: Style;
   readonly rng: Rng;
+  /** What it means to choose at the root, or null. */
+  readonly end: EndId | null;
   readonly legs: Legs;
   view!: View;
   /** Of the map that it is on. What it knows of the others is kept, or it would come out of a cave as a stranger. */
@@ -106,7 +111,8 @@ export class Mind {
   private said = '';
 
   constructor(private options: BotOptions) {
-    const { style = 'careful', seed, ears = [] } = options;
+    const { style = 'careful', seed, ears = [], end = null } = options;
+    this.end = end;
     this.style = typeof style === 'string' ? STYLES[style] : style;
     // Not the seed of the game itself, or the two would draw the same numbers.
     this.rng = Rng.seeded(Math.imul(seed + 1, 0x5bd1e995));
@@ -188,7 +194,7 @@ export class Mind {
 
   /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
   press(t: Target, why: string): Act {
-    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || t.verb === 'talk';
+    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide';
     const { act } = this.view.me;
     // What takes a press of its own happens by itself after that.
     if (own && act?.kind === 'work') return { why };
