@@ -33,6 +33,7 @@ function kindOf(e: SimEvent): keyof typeof NOISE | null {
     case 'shoot':
     case 'rummage':
     case 'crack':
+    case 'cough':
       return e.type;
     case 'nodeHit':
       return HITS[NODES[e.kind].harvest] ?? null;

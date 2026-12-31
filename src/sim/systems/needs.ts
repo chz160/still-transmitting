@@ -114,6 +114,8 @@ export function surroundings(sim: Sim): Surroundings {
 
 /** Runs the needs down, and lets them hurt or the player heal. */
 export function stepNeeds(sim: Sim): void {
+  // Something else was the end of them a moment ago, and that is what they died of.
+  if (sim.state.player.defeated) return;
   passNeeds(sim, DT);
 }
 

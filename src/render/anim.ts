@@ -35,6 +35,11 @@ export interface Pose {
   trembles: boolean;
   /** What it does with its hands besides fighting. */
   busy: 'none' | 'call' | 'drag' | 'grope';
+  /** Seconds into a cough that shakes all of it, or -1. How hard it is, from 0 to 1. */
+  cough: number;
+  choking: number;
+  /** An arm over nose and mouth. */
+  covers: boolean;
   /** Something heavy is in its hands: it goes up slowly and with both arms. */
   heavy: boolean;
   /** Set by `applyPose`: how far the hand tips a held tool toward the line of the arm, in radians. */
@@ -42,7 +47,7 @@ export interface Pose {
 }
 
 export const restPose = (): Pose => ({
-  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, shiver: 0, trembles: true, busy: 'none', heavy: false, wrist: 0,
+  speed: 0, stride: 0, time: 0, swing: -1, swingKind: 'slash', windup: -1, low: false, limp: 0, dodge: -1, hurt: 9, down: 0, stirs: false, crouch: 0, kept: false, look: 0, holding: false, shiver: 0, trembles: true, busy: 'none', cough: -1, choking: 1, covers: false, heavy: false, wrist: 0,
 });
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -50,6 +55,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** How fast they shiver, in radians a second, how long a fit of it takes and how much of that they shiver hard. */
 const SHAKES = { fast: 52, every: 1.7, hard: 0.62 };
+/** When each cough comes, as in its sound (`SOUNDS.cough`), and how long one shakes them. In seconds. */
+const COUGH = { at: [0, 0.26, 0.46], takes: 0.2 };
 
 /** How far the body winds up to the side for a sweep, in radians. */
 const SWEEP = { back: 1.25 };
@@ -235,6 +242,20 @@ export function applyPose(f: Figure, p: Pose): void {
         head!.rotation.x = 0.15 + Math.sin(p.time * 18) * 0.05;
         break;
     }
+  }
+  if (p.covers) {
+    armL!.rotation.set(-2.05, 0, 0.75);
+    head!.rotation.x += 0.12;
+  }
+  if (p.cough >= 0 && p.down <= 0) {
+    // Bent over with a fist at the mouth. Each cough throws the head and the back forward once, and after the last they hang there and get their breath back.
+    const k = p.choking * ease(Math.min(1, p.cough / 0.12));
+    const hack = Math.max(...COUGH.at.map((at) => Math.sin(Math.max(0, Math.min(1, (p.cough - at) / COUGH.takes)) * Math.PI)));
+    body!.rotation.x += (0.5 + 0.28 * hack) * k;
+    head!.rotation.x += (0.12 + 0.3 * hack) * k;
+    armL!.rotation.set(lerp(armL!.rotation.x, -1.75, k), 0, lerp(armL!.rotation.z, 0.7, k));
+    armR!.rotation.set(lerp(armR!.rotation.x, -0.55, p.choking * k), 0, lerp(armR!.rotation.z, -0.3, p.choking * k));
+    root!.position.y -= 0.07 * k;
   }
   if (p.dodge >= 0) {
     // A tucked roll. The middle of the ball is up and forward of the hips, so the hips have to swing around it, or the head would go

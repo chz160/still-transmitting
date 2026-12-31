@@ -348,7 +348,7 @@ describe('rain', () => {
       swing: { type: 'swing', ...at }, shoot: { type: 'shoot', ...at, left: 0 }, rummage: { type: 'rummage', node: 1, kind: 'bush', ...at, dx: 1, dy: 0 },
       chop: node('nodeHit', 'pine'), treeFall: node('nodeGone', 'pine'), mine: node('nodeHit', 'boulder'), rockBreak: node('nodeGone', 'boulder'),
       fight: hit, trap: { ...hit, trap: true }, build: { type: 'worked', verb: 'build', ...piece, done: false },
-      force: node('nodeHit', 'cellDoor'), cut: node('nodeHit', 'growth'), crack: { type: 'crack', ...at },
+      force: node('nodeHit', 'cellDoor'), cut: node('nodeHit', 'growth'), crack: { type: 'crack', ...at }, cough: { type: 'cough', ...at, dx: 0, dy: 1, damage: 12 },
       wreck: { type: 'pieceHit', ...piece, dx: 1, dy: 0, damage: 5 }, collapse: { type: 'pieceGone', ...piece, broken: true },
       // Heard for as long as it lies there and not because of the event.
       rattle: { type: 'rattle', id: 97, ...at },

@@ -142,7 +142,7 @@ describe('where the signal leads', () => {
     const bag = { id: 901, area: 'island' as const, ...at, pack: [{ item: 'filterMask' as const, n: 1 }], weapon: null, quick: null };
     sim.state.packs = [bag];
     expect(heardFrom(sim)).toEqual(at);
-    expect(goalOf(sim)).toBe('Find Vale. You need the filter mask to get to her, and the signal leads to where it lies.');
+    expect(goalOf(sim)).toBe('Find Vale. The filter mask will be of use yet, and the signal leads to where it lies.');
 
     // In the cell: first to the mouth, and then to the bag.
     Object.assign(bag, { area: 'tidewell', x: 34.5, y: 21.5 });
@@ -380,9 +380,9 @@ describe('the goal in the journal', () => {
     const p = sim.state.player;
     const lies = { id: 950, area: 'island' as const, x: p.x + SIGNAL.near.land + 9, y: p.y, item: 'machete' as const, n: 1, delay: 0 };
     sim.state.drops.push(lies);
-    asks(sim, 'You need the machete to get to her, and the signal leads to where it lies.');
+    asks(sim, 'The machete will be of use yet, and the signal leads to where it lies.');
     lies.x = p.x + 5;
-    asks(sim, 'You need the machete to get to her, and you are close to it.');
+    asks(sim, 'The machete will be of use yet, and you are close to it.');
     // In the cave again. At its mouth they are not close to the thing itself.
     Object.assign(lies, { area: 'tidewell', x: 34.5, y: 21.5 });
     close();

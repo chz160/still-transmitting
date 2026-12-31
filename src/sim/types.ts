@@ -772,6 +772,12 @@ export type SimEvent =
   | { type: 'hazard'; what: HazardId; x: number; y: number }
   /** The mask has gone on, by itself. */
   | { type: 'masked' }
+  /** They have gone into spores without the mask, and are driven back in the direction `dx`, `dy`. `damage` may be 0: see `SPORES`. */
+  | { type: 'cough'; x: number; y: number; dx: number; dy: number; damage: number }
+  /** They clear their throat, because there are spores ahead. */
+  | { type: 'tickle'; x: number; y: number }
+  /** They come to spores without the mask and may go through, because something of theirs is behind them. */
+  | { type: 'holdsBreath' }
   /** `first`: nobody had looked at this before. */
   | { type: 'looked'; clue: ClueId; first: boolean; x: number; y: number }
   /** A journal has been opened: that of the survivor with this number. `first`: nobody had read it before. */

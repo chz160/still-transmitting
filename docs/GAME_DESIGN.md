@@ -137,7 +137,7 @@ What the sea left lies on the nearest level spot, stays there until the player h
   fire (+80 within 5 m), torch (+15), hide coat (+30), wading (−15). Warmth moves toward the target at 1.2/s when
   cooling and 5/s when warming.
 - **Rain is a reason to go to a fire, not a way to die** (#181). By day it takes somebody from well to weak in three quarters of a minute, which is half of the shortest spell, and no farther than 20, or 10 on the ridge: rain alone never hurts by day. Together with the half minute's warning that is time to finish something and go home.
-  At night, and for the evening that leads to it, nothing is harder than it was. A roof, a fire and a coat each take away all that the rain does. The cold of the night itself is still there under a roof.
+  At night the rain takes what it always took. Whoever was out in it all afternoon goes into the evening colder, so there the cold hurts a few seconds sooner. A roof, a fire and a coat each take away all that the rain does. The cold of the night itself is still there under a roof.
   **On the first day, as long as no fire has been built, rain takes only 25,** which weakens nobody: whoever has just come ashore has nothing to go to yet. The first night is a night like any other.
 
   Seconds in the rain until somebody who was warm (80) is weakened, and until the cold takes health. A dash is never:
@@ -586,7 +586,7 @@ hall, with the cell and the captive's pack off it, and a passage leads east to t
 two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
 a small nook behind a boulder, which takes a pick and holds only salvage.
 
-**Barriers** stand in the mouths of the other three, and inside two of them. One can see each from outside, and what it says is what to look for, never where: "You need a machete to cut this".
+**Barriers** stand in the mouths of the other three, and inside two of them. One can see each from outside. What gets past them is for the player to find out: nothing names the tool before they have it.
 
 | Barrier | Opened by | Strokes | Heard within | After that |
 |---|---|---|---|---|
@@ -594,9 +594,23 @@ a small nook behind a boulder, which takes a pick and holds only salvage.
 | Rubble | steel pick | 6, in a mouth 7 | 14 m, the last one 18 m | gone for good |
 | Spores | filter mask | none | | they stay, and so does the need for the mask |
 
-- The key gear only has to be in the bag. Without it the button is dimmed and says what is needed, and nothing gets past: no walk, dodge, throw or building. What is cleared, in part as well, belongs to the world, so it stays that way for every survivor.
+- **Growth and rubble hint** (`BARRIERS` in `src/data/places.ts`): "Tough as cable. It wants a proper edge", and "Jammed tight. It wants more than stone". They say what the stuff is like and what will not do. The button is dimmed and shows the barrier, not the tool. The map says the same for as long as a mouth is shut.
+  A hint is true inside a cave as well, says that it can be got past, and sends nobody to look among the recipes. With the tool in the bag the button is bright, shows it, and says "Cut" or "Break".
+- **Spores say nothing.** They show what they do: see below.
+- The key gear only has to be in the bag. Without it nothing gets past: no walk, dodge, throw or building. What is cleared, in part as well, belongs to the world, so it stays that way for every survivor.
 - **The mask has to be in the bag and goes on by itself** near spores and in the whole Choir. In a box at home it does nothing. That makes it the last key to be packed and not a thing that is found and forgotten.
-- One exception, for rule 8 of section 7: whoever has left a pack in a cave can always get back in through its mouth.
+- One exception, for rule 8 of section 7: whoever has left a pack in a cave can always get back in through its mouth. The same goes for a bag that somebody else has left there, and for a required thing. At the Choir they are told "Something was left in there: hold your breath", hold an arm over their face, and are not hurt or pushed.
+
+**Spores without the mask** (`SPORES` in `src/data/hazards.ts`), at the mouth of the Choir and on both sides of the gap in the Sump:
+
+1. **Before:** yellow flakes drift out and are seen from 16 m, and the hum of the Choir is heard. From 2.6 m on the figure clears its throat, bent over a little, at most once in 20 s. Nothing hurts yet, and one can walk up to them and stand there.
+2. **Going in** is a push of the stick into them for 0.2 s, a dodge into them, or the button, which says "Go in" or "Go through" as if nothing were the matter. It takes 12 health. The figure coughs three times, bent over, in a cloud of flakes, and the edge of the screen turns red as with a blow. The Kept hear it within 6 m. No words.
+3. **Back out:** they are driven back for half a second, up to 1.8 m and straight away from the spores, facing them. That is a walk like any other: it goes round what stands there, and stops at walls, water and the edge of a drop. They get their breath back until 1.3 s are over, at less than half their speed.
+   They can dodge out of it at any time, and a blow ends it. It gives no protection against anybody.
+4. **Again** takes a new try: the stick has to have pointed somewhere else or been let go, and the button has to come up. Whoever goes on holding either stands there in front of it and loses nothing more, however long that is. A button that was already down when they came within reach is no try at all. For 3 s after a loss another try only costs breath: they cough and go back.
+5. **It can kill.** There is no health at which it stops. From full health that is nine tries. Whoever falls there has died of spores, or is taken alive the first time, by the same rules as for any other cause. Their things lie where the next one gets to them with bare hands.
+
+With the mask on its way through is free at once: it is on the face from 3.5 m on, one breath through it is heard, and it says "Filter mask on: you can breathe".
 
 **Each cave asks for something else.** The Tidewell teaches going softly past the blind. The other three have one hazard each, which lies on the ground in its own shape as well as its own colour, is told in a few words the first time that it is within 3 m, makes a sound, and has an answer:
 
