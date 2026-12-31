@@ -19,7 +19,7 @@ import type { CaveId, PlaceId } from '../../src/data/places.ts';
 import type { Input, SimEvent, Structure } from '../../src/sim/types.ts';
 import type { PageName } from '../../src/ui/pages.ts';
 import type { SettingsTab } from '../../src/ui/settings.ts';
-import { CARD_IDS, NEED_CARDS, PROMPTS, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
+import { CARD_IDS, IN_FOG, NEED_CARDS, PROMPTS, TAKE_DOWN, type CardId, type PromptId } from '../../src/data/teaching.ts';
 import { HEARD_YOU, type Loudness } from '../../src/ui/loudness.ts';
 import { holdFrames, type TestWindow } from './page.ts';
 
@@ -151,7 +151,7 @@ const DEEDS = {
   since: 0, beaten: 14, hunted: 23, built: 40, nights: 8, regions: ['coast', 'pinewood', 'fen', 'orchard', 'ridge'], caves: ['tidewell', 'rootcellar', 'sump', 'choir'], read: ['logbook'], opened: ['island rootcellar'], taken: 5 * DAY, out: true,
   first: { built: { kind: 'standingTorch', tick: 500 }, beaten: 9000 }, raids: 3, raided: false, mended: 12, ruins: [LONGEST.name],
 };
-const consts = { TAKE_DOWN: TAKE_DOWN.text, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
+const consts = { TAKE_DOWN: TAKE_DOWN.text, IN_FOG, BLIND: { type: 'hollow', area: 'tidewell', until: 1e9 }, HEARD_YOU, RADIO_SAID, NOTES: CLUE_IDS, LONG_NOTE, DAY, DEEDS, EATING, LONGEST, LINK, IN, CAVE: IN.tidewell, BREATH: BREATH.every * TICK_RATE };
 type Consts = typeof consts;
 declare const c: Consts;
 declare const middle: (at: { x: number; y: number }) => { x: number; y: number };
@@ -223,6 +223,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'first steps, with needs getting low and a message', open: (s) => (s.pack(), s.needs(20), s.ask('build'), s.say('+12 Driftwood')), sees: '.prompt' },
   { name: 'first steps, with more messages than there is room for', open: (s) => (s.needs(20), s.ask('find'), s.say('+12 Driftwood', 'Your bag is full', 'Your hide coat keeps you warm')), sees: '.toast' },
   { name: 'first steps, beside the words about a place', open: (s) => (s.g.placing.start(s.g.sim, 'campfire'), (s.g.placing.settle = 0), s.piece('campfire', { x: s.g.placing.spot!.x, y: s.g.placing.spot!.y }), s.g.placing.aim(s.g.sim), s.ask('free')), sees: '.tag' },
+  { name: 'what fog does', open: (s) => (s.g.setWeather('fog'), s.g.hud.toast(c.IN_FOG, false, 5000)), sees: '.toast.once' },
   { name: 'that pieces can come down again', open: (s) => s.g.hud.toast(c.TAKE_DOWN, false, 5000), sees: '.toast.once' },
 ];
 
