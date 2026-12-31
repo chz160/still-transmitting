@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Kept, SimEvent } from '../../src/sim/types.ts';
 import { IN_FOG } from '../../src/data/teaching.ts';
 import { FOG, type Weather } from '../../src/data/weather.ts';
-import { holdFrames, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
 
 /** What fog takes from the edge of the screen, and how what it hides is heard: dull and from no side. The rule itself, and that nobody is hit unwarned, are in `tests/sim/fog.test.ts`. */
 
@@ -22,6 +22,8 @@ declare const window: Window & TestWindow & {
 const NOON = 150;
 
 async function open(page: Page): Promise<void> {
+  // Nobody looks at the pictures here. Thousands of them would keep the browser busy long after the test, and the next one could not begin.
+  await countGl(page, false);
   await holdFrames(page);
   await page.goto('/');
   await page.evaluate((noon) => {
