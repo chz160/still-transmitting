@@ -1,5 +1,6 @@
 import { ROOT, type EndId } from '../../data/after.ts';
 import { DECOR } from '../../data/caves.ts';
+import type { EndingFacts } from '../../data/endings.ts';
 import type { ItemId } from '../../data/items.ts';
 import { PLACES, type CaveId } from '../../data/places.ts';
 import { REGIONS } from '../../data/regions.ts';
@@ -13,8 +14,10 @@ import { getArea, mouthOf } from '../world/world.ts';
 import { whereabouts, type Whereabouts } from './required.ts';
 import { signalIn } from './signal.ts';
 import { pieceById } from './structures.ts';
+import { darkAt, dayTime } from './time.ts';
 import { inChamber } from './warden.ts';
 import { catchBreath, putDown } from './ways.ts';
+import { skyOver, strength } from './weather.ts';
 
 /**
  * The choice at the root, what comes after it, and what is different on the island from then on (GAME_DESIGN section 1). All of it hangs on `state.finale.end`: null until somebody has decided, and never
@@ -135,4 +138,10 @@ export function tellWhere(sim: Sim, item: ItemId = FITS): string | null {
     default:
       return `It lies on the ground ${where}.`;
   }
+}
+
+/** What the scene of an ending has to know so as not to lie. The survivor is under rock while it begins, and it ends under the sky of the island. */
+export function outside(sim: Sim): EndingFacts {
+  const [hour, sky, much] = [dayTime(sim), skyOver(sim, 'island'), strength(sim, 'island')];
+  return { hour, dark: darkAt(hour), rain: sky === 'rain' ? much : 0, clouds: much };
 }

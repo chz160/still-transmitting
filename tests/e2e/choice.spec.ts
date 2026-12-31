@@ -5,6 +5,7 @@ import { SILENCED, TRANSMITTED } from '../../src/data/endings.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { cloneState } from '../../src/sim/save.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
+import { setWeather } from '../../src/sim/systems/weather.ts';
 import { tellWhere } from '../../src/sim/systems/ending.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import type { GameState } from '../../src/sim/types.ts';
@@ -171,6 +172,25 @@ test('a tap that began before the page was there does not count, and a second on
   await awake(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(choice(page)).toBeVisible();
+  await expect(surely(page)).toHaveCount(0);
+  // Where the button of the second page will be.
+  await card(page, 'silence').tap();
+  await awake(page);
+  const yes = (await surely(page).locator('[data-act=do]').boundingBox())!;
+  await button(page, 'Not yet').tap();
+  /** A tap of its own that comes before the page could be seen, there. */
+  const early = async (at: typeof box) => {
+    await finger(page, at.x + at.width / 2, at.y + at.height / 2, 1);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+  };
+  await page.evaluate(() => (window.__game as unknown as { choose(): void }).choose());
+  await early(box);
+  await expect(surely(page)).toHaveCount(0);
+  await awake(page);
+  await card(page, 'silence').tap();
+  await early(yes);
+  await expect(surely(page)).toBeVisible();
+  expect(await end(page)).toBeNull();
   // The world stands still behind it.
   const was = await state(page);
   await frames(page, 60);
@@ -245,7 +265,14 @@ test('without the modulator both are there, the page says where it is and leads 
 
 for (const of of ENDS) {
   test(`${of}: it is saved before the ending begins, and the ending, the credits and the way back come one after the other, also after closing the game`, async ({ page }) => {
-    await open(page, atTheRoot());
+    // The phone does not say when it throws a page away, so nothing may be saved only because it does.
+    await page.addInitScript(() => {
+      for (const type of ['pagehide', 'beforeunload', 'blur', 'visibilitychange']) window.addEventListener(type, (e) => e.stopImmediatePropagation(), true);
+    });
+    // One of the two in the rain, which has materials of its own.
+    const sim = atTheRoot();
+    if (of === 'transmit') setWeather(sim, 'rain');
+    await open(page, sim);
     await press(page);
     await awake(page);
     await card(page, of).tap();

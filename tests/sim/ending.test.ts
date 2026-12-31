@@ -15,7 +15,7 @@ import { isAway, isHaven } from '../../src/sim/systems/after.ts';
 import { turnOf } from '../../src/sim/systems/attention.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
-import { canChoose, FITS, rootAt, tellWhere } from '../../src/sim/systems/ending.ts';
+import { canChoose, FITS, outside, rootAt, tellWhere } from '../../src/sim/systems/ending.ts';
 import { blows, breathAt } from '../../src/sim/systems/hazards.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { arriveTogether, reinforce } from '../../src/sim/systems/keptArrive.ts';
@@ -27,6 +27,7 @@ import { sleep } from '../../src/sim/systems/sleep.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
 import { talkNow, valeAt } from '../../src/sim/systems/warden.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
+import { setWeather } from '../../src/sim/systems/weather.ts';
 import { idleInput, type AreaId, type Command, type SimEvent } from '../../src/sim/types.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { settle, standAt } from '../helpers/build.ts';
@@ -158,6 +159,20 @@ describe('the choice at the root', () => {
     expect(send(sim, { type: 'return' })).toMatchObject([{ type: 'returned' }]);
     expect(isAway(sim)).toBe(false);
   });
+});
+
+it('the endings are told by the hour and the weather on the island, although it begins under rock', () => {
+  const sim = inTheRoom({ stage: 4 });
+  const at = (seconds: number) => (sim.state.tick = (3 * TIME.day + seconds - TIME.start) * TICK_RATE);
+  at(150);
+  setWeather(sim, 'clear');
+  expect(outside(sim)).toEqual({ hour: 150, dark: 0, rain: 0, clouds: 0 });
+  setWeather(sim, 'rain');
+  expect(outside(sim)).toEqual({ hour: 150, dark: 0, rain: 1, clouds: 1 });
+  setWeather(sim, 'fog');
+  expect(outside(sim)).toMatchObject({ rain: 0, clouds: 1 });
+  at(400);
+  expect(outside(sim)).toMatchObject({ hour: 400, dark: 1 });
 });
 
 describe('without the modulator', () => {

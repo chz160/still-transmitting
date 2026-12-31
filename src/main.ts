@@ -48,7 +48,7 @@ import { FixedClock } from './sim/clock.ts';
 import { newGame } from './sim/newGame.ts';
 import { gathering } from './sim/systems/attention.ts';
 import { isAway, isSilent } from './sim/systems/after.ts';
-import { canChoose, tellWhere } from './sim/systems/ending.ts';
+import { canChoose, outside, tellWhere } from './sim/systems/ending.ts';
 import { isFinal } from './sim/systems/capture.ts';
 import { endingOf } from './sim/systems/survivors.ts';
 import { applyNow } from './sim/systems/commands.ts';
@@ -58,7 +58,7 @@ import { incoming } from './sim/systems/foes.ts';
 import { signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
-import { darkAt, darkness, dayNumber, dayTime, phase } from './sim/systems/time.ts';
+import { darkness, dayNumber, phase } from './sim/systems/time.ts';
 import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
 import type { Cause, GameState, Input, SimEvent, Loot, WorkVerb } from './sim/types.ts';
@@ -1023,9 +1023,7 @@ class Game {
     };
     if (scenesOff()) return arrive();
     this.leaveMap();
-    const { sim } = this;
-    const [sky, much] = [skyOver(sim), strength(sim)];
-    this.stage([endingScene(end.choice, { hour: dayTime(sim), dark: darkAt(dayTime(sim)), rain: sky === 'rain' ? much : 0, clouds: sky === 'clear' ? 0 : much })], false, 0, arrive);
+    this.stage([endingScene(end.choice, outside(this.sim))], false, 0, arrive);
   }
 
   private credit(): void {
