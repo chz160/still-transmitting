@@ -282,11 +282,11 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 
 ## Known limits
 - The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave, and to the modulator for whoever has asked for it at the root: nothing points to a lantern in such a place.
-- On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
-  Emulated numbers say nothing about a phone.
+- On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. **They are what #41 still waits for:** three addresses open the three worst scenes on the phone, play each for a minute and show one page of numbers for a
+  screenshot (`?scene=raid`, `?scene=forest`, `?scene=warden` on the preview, or "Measure this phone" on the pause page). Counts, sizes, growth and loading are measured in `docs/BUDGETS.md`. Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
-- While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are a part of the island's map and the engine ("Start" in `docs/BUDGETS.md`). How long
+- While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are the engine, the first sight of the script and a part of the island's map ("Start" in `docs/BUDGETS.md`, which also has what would help more and was not built). How long
   they take on a phone is not known.
 - With the widest test font, which is meant to be wider than that of any phone, the line above a list in the bag ends in dots on small phones, and at 568 px with a notch only one of two messages about a full bag stays: "The rest is on the ground".
 - Birds are heard and marked, but only a few specks are seen when they fly up.

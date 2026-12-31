@@ -1,3 +1,5 @@
+// First of all, before anything is read: see there.
+import { TRIAL, type TrialName } from './platform/apart.ts';
 import { Vector3 } from 'three';
 import { Omens } from './audio/omens.ts';
 import { AnimalSigns } from './audio/animalSigns.ts';
@@ -6,6 +8,7 @@ import { partsOf, swingRate } from './audio/parts.ts';
 import { Scape } from './audio/scape.ts';
 import { Score } from './audio/score.ts';
 import { Signs, type Brushed } from './audio/signs.ts';
+import { prepareSounds } from './audio/clips.ts';
 import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { CAPTURE } from './data/caves.ts';
@@ -40,7 +43,7 @@ import { settings, tipsOff, type Quality } from './platform/settings.ts';
 import { groundY } from './render/actors.ts';
 import { HEAD_ROOM } from './render/animals.ts';
 import { WARDEN_HEAD } from './render/warden.ts';
-import { Engine } from './render/engine.ts';
+import { Engine, makeBody, makeRenderer, type Parts } from './render/engine.ts';
 import { flashes } from './render/flashes.ts';
 import { Pace } from './render/pace.ts';
 import { CHOSEN } from './render/quality.ts';
@@ -63,8 +66,11 @@ import { lostInFog, setWeather, skyOver, strength } from './sim/systems/weather.
 import { Sim } from './sim/sim.ts';
 import type { Cause, GameState, Input, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { isWater } from './sim/world/area.ts';
-import { areaInSteps } from './sim/world/world.ts';
+import { prepareAnimals } from './sim/systems/animals.ts';
+import { prepareGround } from './sim/path.ts';
+import { areaInSteps, getArea } from './sim/world/world.ts';
 import type { Early } from './start.ts';
+import type { Run } from './trial/run.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
 import { BeaconGlow } from './ui/beacon.ts';
@@ -113,7 +119,7 @@ const firstGame = () => newGame({ seed: randomWord(), area: MAP });
  * Time in a frame for getting things ready, in ms: until the game can be played, after that behind a page, and in play.
  * One step is always made, however long it takes. A thumb gets its answer between two frames.
  */
-const READY = { first: 80, page: 6, play: 0 };
+const READY = { first: 50, page: 6, play: 0 };
 
 /** The voices of animals, as a pitch. */
 const PITCH: Record<AnimalKind, number> = { crab: 1.8, hare: 1.4, deer: 1, boar: 0.6 };
@@ -139,7 +145,7 @@ const NO_TIPS = tipsOff();
 type Mode = 'title' | 'playing' | 'paused' | 'defeat' | 'scene';
 
 class Game {
-  sim = firstGame();
+  sim: Sim;
   readonly hud = new Hud();
   private at: Mode = 'title';
   private banner = new Banner();
@@ -259,6 +265,8 @@ class Game {
   private wanted: { page: HTMLElement | null; b: HTMLElement; go: () => void } | null = null;
   /** The tap has asked for full screen already, and nothing but a tap may. */
   private entered = false;
+  /** Plays a scene by itself to measure the phone (`src/trial`), in the place of a game that anybody keeps. Only ever there in preview builds. */
+  private trial: Run | null = null;
 
   get mode(): Mode {
     return this.at;
@@ -269,7 +277,8 @@ class Game {
     this.hud.still(to !== 'playing');
   }
 
-  constructor(early: Early, canvas: HTMLCanvasElement, readonly engine: Engine) {
+  constructor(early: Early, canvas: HTMLCanvasElement, readonly engine: Engine, sim: Sim, trial?: typeof Run) {
+    this.sim = sim;
     this.mode = 'title';
     this.pages = new Pages(early.layer);
     this.updates = new Updates({
@@ -416,10 +425,29 @@ class Game {
     this.saves.onTrouble = (t) => this.onTrouble(t);
     settings.onChange = () => this.obey();
     this.obey();
+    if (__PREVIEW__ && TRIAL && TRIAL !== 'list' && trial) this.trial = this.measured(TRIAL, trial);
     this.takeTitle(early);
-    void this.look();
+    // There is no game to look for, and nothing that is played here is ever kept.
+    if (!TRIAL) void this.look();
     this.layout();
     requestAnimationFrame(this.frame);
+  }
+
+  /** Hands a scene that is to be measured what it needs of the game. */
+  private measured(name: TrialName, trial: typeof Run): Run {
+    this.begun = true;
+    return new trial(name, {
+      engine: this.engine, pace: this.pace, pages: this.pages,
+      show: (sim) => this.show(sim),
+      play: () => {
+        this.statsOn = true;
+        this.play();
+        this.showStats();
+      },
+      halt: () => this.halt(),
+      soon: (go) => this.soon(go),
+      turn: () => this.controls.onRotate(1),
+    });
   }
 
   private showTitle(wait = false, note = ''): void {
@@ -659,6 +687,7 @@ class Game {
   /** The way into a game that has just begun. */
   private embark(): void {
     if (this.engine.lost) return;
+    if (__PREVIEW__ && this.trial) return this.trial.begin();
     if (isFinal(this.sim)) return this.defeat();
     if (isAway(this.sim)) return this.sail();
     this.tell([OPENING, WAKING]);
@@ -829,6 +858,7 @@ class Game {
 
   /** `last` if the page may be gone at any moment. */
   pause(last = false): void {
+    if (__PREVIEW__ && this.trial) return this.trial.stop();
     // Whatever stops the game also ends a press in the bag that is held down.
     this.menu.release();
     this.scenes.halt();
@@ -870,7 +900,7 @@ class Game {
   }
 
   private openMenu(name: 'bag' | 'box', page: HTMLElement, fill: () => void): void {
-    if (this.mode !== 'playing' || this.sim.state.player.defeated) return;
+    if (this.mode !== 'playing' || this.sim.state.player.defeated || (__PREVIEW__ && this.trial)) return;
     this.halt();
     this.pages.show(name, page);
     this.sound.play('tap', { as: ['ui/open'] });
@@ -1154,6 +1184,7 @@ class Game {
   }
 
   resume(): void {
+    if (__PREVIEW__ && this.trial) return;
     // Not from the keyboard while a new version is about to open.
     if (this.mode === 'paused' && this.pages.name !== 'update' && !this.engine.lost && !isPortrait()) {
       const { rest } = this;
@@ -1260,6 +1291,7 @@ class Game {
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
     if (this.mode === 'playing') this.asked++;
+    if (__PREVIEW__ && this.trial) this.trial.asked(now);
     // Nothing else happens in a call without a picture. What the player does arrives as events and waits, and the time counts toward the next one.
     if (!this.pace.draws(now)) return;
     const ms = Math.max(0, now - this.last);
@@ -1280,7 +1312,7 @@ class Game {
         const command = this.placing.step(this.sim, this.controls.thumb('place'));
         if (command) this.controls.send(command);
         const busy = this.placing.tool !== null || this.controls.busy;
-        const input = this.controls.take(this.engine.cameraYaw);
+        const input = __PREVIEW__ && this.trial ? { ...this.trial.input(this.sim), view: this.engine.cameraYaw, layout: this.controls.layout } : this.controls.take(this.engine.cameraYaw);
         if (!NO_SCENES && this.raidScene.due(this.sim, input, busy, this.engine.has(GATHERING))) {
           this.tellRaid();
           break;
@@ -1293,6 +1325,7 @@ class Game {
         this.stepping = true;
         this.sim.step(input);
         this.stepping = false;
+        if (__PREVIEW__ && this.trial) this.trial.stepped(this.sim);
         const heard = this.loudness.step(this.sim);
         if (heard) {
           this.hud.heard(heard);
@@ -1351,6 +1384,7 @@ class Game {
     // The first picture is only seen when this frame ends, so nothing more goes into it.
     if (drawn || !this.engine.drawn) this.getReady(performance.now() - start);
     if (!between) this.measure(ms, performance.now() - start);
+    if (__PREVIEW__ && this.trial && !between) this.trial.drawn(ms, performance.now() - start, start);
   };
 
   /** What a new player can do next, after each tick. Not while there is anything else to look at. */
@@ -1925,15 +1959,32 @@ async function begin(): Promise<void> {
   };
   // Before the map, so that the browser can build the graphics programs meanwhile.
   const canvas = make('<canvas id="view"></canvas>') as HTMLCanvasElement;
-  const engine = await piece('engine', () => new Engine(canvas, levelOf(settings.now.quality)));
+  let renderer: Parts['renderer'];
+  try {
+    const made = await piece('renderer', () => makeRenderer(canvas));
+    renderer = () => made;
+  } catch (e) {
+    // The engine can do without for a while, and says so.
+    renderer = () => {
+      throw e;
+    };
+  }
+  const body = await piece('body', makeBody);
+  const engine = await piece('engine', () => new Engine(canvas, levelOf(settings.now.quality), { renderer, body }));
   const prepare = () => engine.prepare(READY.first, window.early.tapped?.dataset.act === 'play');
   while (!engine.waiting) await piece('programs', prepare);
   const map = areaInSteps(MAP);
   while (!(await piece('map', () => map.next())).done);
-  const game = await piece('game', () => new Game(window.early, canvas, engine));
+  const trial = __PREVIEW__ && TRIAL ? (await import('./trial/run.ts')).Run : undefined;
+  // Every game asks for these about its map, and they are the same for all of them.
+  await piece('ground', () => prepareGround(getArea(MAP)));
+  await piece('animals', () => prepareAnimals(getArea(MAP)));
+  await piece('sounds', prepareSounds);
+  const sim = await piece('world', firstGame);
+  const game = await piece('game', () => new Game(window.early, canvas, engine, sim, trial));
   // The frames do this as well, but each of them waits for the screen first. If one has made the last of them meanwhile, the picture comes before anything else.
   while (!engine.stocked && !engine.lost) await piece('models', () => engine.stocked || prepare());
-  void keepOffline((next) => game.onNewVersion(next));
+  if (!TRIAL) void keepOffline((next) => game.onNewVersion(next));
   if (__PREVIEW__) Object.assign(window, { __game: Object.assign(game, { setWeather: (what: Weather, soon = false) => setWeather(game.sim, what, soon) }), __scenes: { OPENING, WAKING, TAKEN, GATHERING, VALE_MET, WARDEN_MET, SILENCED, TRANSMITTED }, __audio: new Lab(), __settings: settings });
 }
 
@@ -1969,8 +2020,8 @@ for (const type of ['pointerdown', 'pointerup', 'click']) window.addEventListene
 window.early.arrived = true;
 // First of all, because the page may finish loading before the game is there.
 hearBrowser();
-// If the style sheet is missing, the title has said so.
-if (!window.early.failed)
+// If the style sheet is missing, the title has said so. A list of links needs no game.
+if (!window.early.failed && TRIAL !== 'list')
   begin().catch((e: unknown) => {
     window.early.fail(true);
     // For whoever looks for the reason

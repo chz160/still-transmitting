@@ -1,0 +1,104 @@
+import { TRIALS, type TrialName } from '../platform/apart.ts';
+import { BUDGET, type Summary } from './meter.ts';
+
+// The pages of the measured scenes. `start.ts` shows the first one before the game is there, so import nothing large here. Preview builds only: what players get has none of this, not even its styles.
+
+export const TITLES: Record<TrialName, string> = { raid: 'A raid at night in heavy rain', forest: 'The thickest wood', warden: 'The last fight' };
+
+/** Seconds: left out while the phone settles, played as always, and drawn as fast as the screen asks. */
+export const PARTS = { settles: 3, plays: 50, free: 10 } as const;
+
+const STYLE = `<style>
+.trial { justify-items: stretch; align-content: safe center; gap: 8px; padding-top: calc(var(--st) + 8px); padding-bottom: calc(var(--sb) + 8px); font-size: 16px; line-height: 1.3; }
+.trial h2 { font-size: 21px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.trial h2 small { color: var(--dim); font-size: 16px; font-weight: 400; }
+.trial p { max-width: none; line-height: 1.3; text-align: left; }
+.trial .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+.trial dl { margin: 0; }
+.trial dl div { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; border-bottom: 1px solid #ffffff1f; }
+.trial dt { text-align: left; color: var(--dim); }
+.trial dd { margin: 0; text-align: right; font-weight: 650; }
+.trial dd.told { font-weight: 400; }
+.trial .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.trial .go { display: grid; place-items: center; min-width: 0; min-height: 48px; height: 48px; padding: 0 18px; font-size: 17px; color: inherit; text-decoration: none; }
+.trial .go:not(.quiet) { color: var(--signal-ink); }
+.trial.card { align-content: end; justify-items: start; background: linear-gradient(75deg, #081013e8 32%, #081013bf 62%, transparent 86%); }
+.trial.card p { max-width: 58ch; }
+</style>`;
+
+const link = (to: TrialName, words = TITLES[to]) => `<a class="go quiet" href="?scene=${to}">${words}</a>`;
+const HOME = '<a class="go quiet" href="/">To the game</a>';
+
+/** `note` if a run has just been broken off. */
+export function startCard(what: TrialName | 'list', note = ''): string {
+  if (what === 'list') {
+    return `<section class="page title trial card">${STYLE}
+      <h2>Three scenes to measure this phone with</h2>
+      <p>Each plays by itself for a minute and ends with one page of numbers. Your own game, its settings and its backup are not touched.</p>
+      <div class="row">${TRIALS.map((t) => link(t)).join('')}${HOME}</div>
+    </section>`;
+  }
+  return `<section class="page title trial card">${STYLE}
+    <h2>${TITLES[what]}</h2>
+    ${note ? `<p class="note">${note}</p>` : ''}
+    <p>This plays by itself for about a minute. Leave the phone lying there, then take a picture of the page of numbers that comes after it.</p>
+    <p>It is no part of your own game: that, its settings and its backup are not touched.</p>
+    <div class="row"><button class="go" data-act="play">Start</button>${HOME}</div>
+  </section>`;
+}
+
+/** What the page has to say besides the times. */
+export interface Circumstances {
+  scene: TrialName;
+  play: Summary;
+  free: Summary;
+  /** How often a second the screen asked for a picture. */
+  asked: number;
+  screen: { width: number; height: number; density: number };
+  drawn: { width: number; height: number };
+  version: string;
+  when: string;
+}
+
+const ms = (n: number) => `${n.toFixed(1)} ms`;
+const row = (name: string, value: string, told = false) => `<div><dt>${name}</dt><dd${told ? ' class="told"' : ''}>${value}</dd></div>`;
+
+/** Everything on one screen, so that one screenshot of it is enough. */
+export function numbersPage({ scene, play, free, asked, screen, drawn, version, when }: Circumstances): string {
+  const main = play.whole ?? play.work;
+  const share = (n: number) => `${Math.round((100 * n) / BUDGET)}%`;
+  const next = TRIALS[(TRIALS.indexOf(scene) + 1) % TRIALS.length]!;
+  return `<section class="page solid trial numbers">${STYLE}
+    <h2>${TITLES[scene]} <small>${when}, version ${version}</small></h2>
+    <div class="cols">
+      <dl>
+        ${row('Frames a second, average', play.fps.toFixed(1))}
+        ${row('In the slowest second', `${play.slowest}`)}
+        ${row('Slowest 1%, longest', `${ms(play.gap.p99)}, ${Math.round(play.gap.longest)}`)}
+        ${row('Late frames', `${play.late} of ${play.frames}`)}
+        ${row('Without the cap of 60', `${free.fps.toFixed(0)} a second`)}
+        ${row('Screen asks', `${asked.toFixed(0)} a second`)}
+        ${row('Quality', play.levels.map(([name, s]) => `${name} ${Math.round(s)} s`).slice(-3).join(', '))}
+      </dl>
+      <dl>
+        ${row('Main thread, of 16.7 ms', `${ms(main.mean)}, ${share(main.mean)}`)}
+        ${row('Its slowest 1%', `${ms(main.p99)}, ${share(main.p99)}`)}
+        ${row('Of that, the game', `${ms(play.work.mean)}, ${ms(play.work.p99)}`)}
+        ${row('Graphics chip', play.chip ? `${ms(play.chip.mean)}, ${ms(play.chip.p99)}` : 'browser does not say', !play.chip)}
+        ${row('Draw calls, most', `${play.calls.mean.toFixed(0)}, ${play.calls.most}`)}
+        ${row('Triangles, most', `${Math.round(play.triangles / 1000)}k`)}
+        ${row('Size', `${screen.width}×${screen.height} at ${(drawn.width / screen.width).toFixed(2)} of ${screen.density.toFixed(2)}`)}
+      </dl>
+    </div>
+    <p class="dim">${cannot(play, free, asked)}</p>
+    <div class="row"><button class="go" data-act="again">Once more</button>${link(next, `Next: ${TITLES[next]}`)}${HOME}</div>
+  </section>`;
+}
+
+/** What these numbers do not tell, in plain words. */
+export function cannot(play: Summary, free: Summary, asked: number): string {
+  const chip = play.chip ? 'The time of the graphics chip is what the browser says, and rough.' : 'This browser does not tell how busy the graphics chip is.';
+  // A screen that asks no more than 60 times a second hides whatever is left.
+  const more = asked < 66 ? 'This screen shows no more than 60, so the frames without the cap tell nothing either.' : `Only the ${free.fps.toFixed(0)} without the cap of 60 tell what it has left.`;
+  return `${chip} ${more} Not measured: heat, battery, and how it is after half an hour.`;
+}

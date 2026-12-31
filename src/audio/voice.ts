@@ -29,15 +29,19 @@ export function dice(seed: number): () => number {
 /** Works without a page or a sound device, so it can be made for any rate. */
 export function noiseFor(ctx: BaseAudioContext): AudioBuffer {
   const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * NOISE_SECONDS), ctx.sampleRate);
-  let d = made.get(b.length);
-  if (!d) {
-    const next = dice(20);
-    made.set(b.length, (d = Float32Array.from({ length: b.length }, () => next() * 2 - 1)));
-  }
-  b.copyToChannel(d, 0);
+  b.copyToChannel(makeNoise(ctx.sampleRate), 0);
   return b;
 }
-/** The same for every batch, so that it takes its few milliseconds only once. */
+/** The same for every batch, so that it takes its few milliseconds only once: while the game is loading, or else with the first tap. */
+export function makeNoise(rate: number): Float32Array<ArrayBuffer> {
+  const length = Math.round(rate * NOISE_SECONDS);
+  let d = made.get(length);
+  if (!d) {
+    const next = dice(20);
+    made.set(length, (d = Float32Array.from({ length }, () => next() * 2 - 1)));
+  }
+  return d;
+}
 const made = new Map<number, Float32Array<ArrayBuffer>>();
 
 /** Makes a sound out of WebAudio nodes, in the game or in a rendering ahead of time. */

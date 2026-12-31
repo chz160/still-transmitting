@@ -1,6 +1,6 @@
 import {
   BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, SkinnedMesh,
-  Vector3, WebGLRenderer, type Object3D, type RenderTarget, type Texture,
+  Vector3, WebGLRenderer, type Object3D, type RenderTarget, type Texture, type BufferGeometry
 } from 'three';
 import { ANIMALS } from '../data/animals.ts';
 import { GLIMPSE, SWAY } from '../data/cues.ts';
@@ -30,7 +30,7 @@ import { RegionAir } from './air.ts';
 import { AnimalView } from './animals.ts';
 import { ActorView, groundY, keptGeometry, KeptView, PlayerView } from './actors.ts';
 import { DecoysView } from './decoys.ts';
-import { outfitFor } from './models/people.ts';
+import { outfitFor, personGeometry, PLAYER_OUTFIT } from './models/people.ts';
 import { COVER_REACH, coveredFromCamera } from './cover.ts';
 import { ELEVATION, Swing, worldToScreen } from './direction.ts';
 import { EarshotView } from './earshot.ts';
@@ -130,6 +130,17 @@ export function acrossFrom(turn: number, camera: number): number {
 }
 const ACROSS = { least: 1.2, most: 1.9 };
 
+/** What takes the longest of all that an engine consists of. Whoever makes these before it leaves the page free in between. */
+export interface Parts {
+  /** Throws what the browser said if it refused. */
+  renderer: () => WebGLRenderer;
+  /** What the player looks like at first. It belongs to the engine from then on. */
+  body: BufferGeometry;
+}
+/** Throws if the browser refuses a context. */
+export const makeRenderer = (canvas: HTMLCanvasElement) => new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+export const makeBody = () => personGeometry(PLAYER_OUTFIT);
+
 export class Engine {
   /** Missing only while `lost` is true because the browser has refused a picture from the start. */
   renderer!: WebGLRenderer;
@@ -176,7 +187,7 @@ export class Engine {
   readonly chamber = new ChamberView(this.mat, this.plain);
   readonly traces = new TracesView(this.plain);
   private particles = new Particles(this.plain);
-  private player = new PlayerView(this.plain);
+  private player: PlayerView;
   /** Whose body that is. */
   private look = JSON.stringify(FIRST_LOOK);
   private kept = new Map<number, KeptView>();
@@ -226,7 +237,8 @@ export class Engine {
   };
 
   /** `quality` as it will be in the first picture, because its programs depend on that. */
-  constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'] = 'auto') {
+  constructor(private canvas: HTMLCanvasElement, quality: EngineSettings['quality'], { renderer, body }: Parts) {
+    this.player = new PlayerView(this.plain, PLAYER_OUTFIT, body);
     this.settings = { quality, shake: 1 };
     this.scene.add(
       this.terrain.group, this.props.group, this.landmarks.group, this.structures.group, this.fittings.group, this.caverns.group, this.chamber.group, this.traces.group, this.actors, this.decoys.group, this.marker.group, this.ghost.group, this.glints.group, this.earshot.mesh,
@@ -243,7 +255,9 @@ export class Engine {
     this.stage = new Stage({ blocks: this.plain, ...this.terrain.paints, bits: this.particles, lantern: () => this.landmarks.lantern() });
     this.programs = new Programs(this.scene, this.camera, this.sun, this.looks());
     try {
-      this.renderer = this.open(canvas);
+      this.renderer = this.open(canvas, renderer());
+      // It may have been lost again before anybody here was listening.
+      if (this.renderer.getContext().isContextLost()) throw new Error('the graphics context is gone already');
       this.readSamples();
     } catch (e) {
       // Shown to the player as a missing picture, so a mistake in the code would otherwise go unnoticed.
@@ -325,9 +339,7 @@ export class Engine {
     while (this.models.short) this.models.step();
   }
 
-  /** Throws if the browser refuses a context. */
-  private open(canvas: HTMLCanvasElement): WebGLRenderer {
-    const renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
+  private open(canvas: HTMLCanvasElement, renderer: WebGLRenderer): WebGLRenderer {
     renderer.info.autoReset = false;
     // three.js asks for the context back and rebuilds its own objects on these events. Its listeners were added first, so it is ready again
     // when ours run. A canvas that has been replaced no longer matters.
@@ -367,7 +379,7 @@ export class Engine {
     const canvas = this.canvas.cloneNode() as HTMLCanvasElement;
     let next: WebGLRenderer;
     try {
-      next = this.open(canvas);
+      next = this.open(canvas, makeRenderer(canvas));
     } catch {
       return false;
     }

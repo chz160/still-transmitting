@@ -10,6 +10,7 @@ import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { clear, standAt, tryRaise } from '../helpers/build.ts';
 import { captive } from '../helpers/captive.ts';
 import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
+import { countShades } from '../helpers/shades.ts';
 
 /**
  * The ground is drawn after everything solid that stands on it, so that nothing is worked out for the parts of it that trees and walls cover.
@@ -225,30 +226,7 @@ test('the picture is the same as with the ground drawn first', async ({ page }) 
 });
 
 test('far less of the picture is worked out for nothing', async ({ page }) => {
-  // Every shader adds one step of brightness instead of a colour, so the picture tells how often each pixel was worked out.
-  await page.addInitScript(() => {
-    const P = WebGL2RenderingContext.prototype;
-    const { enable, disable, blendFunc, clearColor, shaderSource } = P;
-    const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, o?: object) {
-      const gl = real.call(this, kind, kind === 'webgl2' ? { ...o, antialias: false } : o);
-      if (gl instanceof WebGL2RenderingContext) {
-        enable.call(gl, gl.BLEND);
-        blendFunc.call(gl, gl.ONE, gl.ONE);
-      }
-      return gl;
-    } as typeof HTMLCanvasElement.prototype.getContext;
-    P.disable = function (what) {
-      if (what !== this.BLEND) disable.call(this, what);
-    };
-    P.blendFunc = P.blendFuncSeparate = P.blendEquation = P.blendEquationSeparate = () => {};
-    P.clearColor = function () {
-      clearColor.call(this, 0, 0, 0, 0);
-    };
-    P.shaderSource = function (shader, source) {
-      shaderSource.call(this, shader, source.includes('pc_fragColor') ? source.replace(/\}\s*$/, 'pc_fragColor = vec4(1.0 / 255.0);\n}') : source);
-    };
-  });
+  await countShades(page);
   await open(page);
   const shades = (sim: Sim) => page.evaluate((state) => (window.pose(state, 0), window.both().shaded[1]!), plain(sim));
   const wet = at(...WOOD, 120);

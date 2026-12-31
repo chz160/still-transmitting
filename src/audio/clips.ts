@@ -3,7 +3,7 @@ import { LEVELS } from '../data/levels.ts';
 import type { Figure, Instrument } from '../data/music.ts';
 import { BEDS, BED_NAMES, type Bed, type Part } from '../data/sounds.ts';
 import { BED_SOUNDS, FIGURE_SOUNDS, PART_SOUNDS, SOUNDS, TUNED } from './recipes.ts';
-import { dice, lengthOf, noiseFor, Voice, type Recipe } from './voice.ts';
+import { dice, lengthOf, makeNoise, noiseFor, Voice, type Recipe } from './voice.ts';
 
 export type ClipName = SoundName | Part | `play/${Instrument}` | `figure/${Figure}`;
 
@@ -30,6 +30,8 @@ export interface Clip {
 /** Nothing here is higher than half of these, and half the samples are half the memory. */
 const RATE = 32000;
 const BED_RATE = 24000;
+/** The one thing that all of them need. It takes no sound device, so it can be there before the first tap. */
+export const prepareSounds = (): void => void makeNoise(RATE);
 /** So many sounds are made in one go. More would hold up a frame of the game. */
 const BATCH = 4;
 const GAP = 0.02;
@@ -94,6 +96,8 @@ export class Bank {
   private work(): Promise<void> {
     return (this.busy ??= (async () => {
       try {
+        // This may have begun with the tap that starts the game, which is to be answered first.
+        await new Promise((done) => setTimeout(done));
         for (let next; (next = this.wanted.shift()); ) await next();
       } catch {
         // A browser that cannot do this builds every sound as it is played, and has no music.

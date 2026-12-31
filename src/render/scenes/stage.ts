@@ -199,6 +199,8 @@ export class Stage {
     }
     this.cast = null;
     this.wash?.mesh.removeFromParent();
+    // The plate is made for each wash, and does not go with it by itself.
+    this.wash?.mesh.geometry.dispose();
     this.wash?.mesh.dispose();
     this.wash = null;
   }
