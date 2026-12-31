@@ -13,8 +13,8 @@ export const tidy: Layer = {
     const { me } = m.view;
     if (m.freeStacks >= BOT.spareStacks) return null;
     const box = m.memory.pieces().find((s) => s.kind === 'storage' && s.done && s.box!.length < 14 && Math.hypot(middle(s).x - me.x, middle(s).y - me.y) < 10);
-    // The mask is for the Choir, and it has been there.
-    const later = box ? me.pack.findIndex(({ item }) => HOARD.includes(item) && !m.needs(item) && (item !== 'filterMask' || m.through.has('choir'))) : -1;
+    // The mask is for the Choir, until it is done with that. So is the modulator, for whoever has been told so.
+    const later = box ? me.pack.findIndex(({ item }) => HOARD.includes(item) && !m.needs(item) && !(item === 'filterMask' ? !m.decided && !m.through.has('choir') : item === 'modulator' && m.asked && !m.decided)) : -1;
     if (later < 0 && m.freeStacks > 0) return null;
     const from = later >= 0 ? later : spare(m);
     if (from === null) return null;

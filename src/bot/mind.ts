@@ -1,10 +1,11 @@
 import { BOT, SCREEN, STYLES, type Style, type StyleId } from '../data/bot.ts';
 import type { EndId } from '../data/after.ts';
-import type { ItemId } from '../data/items.ts';
+import { ITEMS, type ItemId } from '../data/items.ts';
 import type { CaveId } from '../data/places.ts';
 import { TICK_RATE } from '../data/tuning.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { count, packSize } from '../sim/pack.ts';
+import { staysThere } from '../sim/systems/capture.ts';
 import { lineClear, type Point } from '../sim/path.ts';
 import { Rng } from '../sim/rng.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -12,7 +13,7 @@ import type { Target } from '../sim/systems/context.ts';
 import { recipeState, type RecipeState } from '../sim/systems/crafting.ts';
 import { quickItem } from '../sim/systems/player.ts';
 import { canPlace, type PlaceProblem } from '../sim/systems/structures.ts';
-import type { Command, Input, Structure, Turn } from '../sim/types.ts';
+import type { AreaId, Command, Input, Structure, Turn } from '../sim/types.ts';
 import type { RecipeId } from '../data/recipes.ts';
 import { Legs, straight } from './legs.ts';
 import { Memory, type KnownNode } from './memory.ts';
@@ -55,9 +56,12 @@ export interface Errand {
   at: Point;
 }
 
+/** Where those are brought who are taken alive. */
+const CELLS: CaveId = 'tidewell';
+
 /** What all layers share: the present moment, the memory, the legs, and the questions about the game that the screens ask too. */
 export class Mind {
-  readonly style: Style;
+  private readonly manner: Style;
   readonly rng: Rng;
   /** What it means to choose at the root, or null. */
   readonly end: EndId | null;
@@ -89,6 +93,17 @@ export class Mind {
   won = false;
   /** Seconds that this visit to a cave has gone into the fight with him. They are not held against it when it looks at the clock. */
   fought = 0;
+  /** Where the last room is, once it has been there. */
+  room: Point | null = null;
+  /** It has asked at the root for what has to be fitted there. And: it has been decided what becomes of the beacon. */
+  asked = false;
+  decided = false;
+  /** Key gear that somebody has had in this game. It is no more where it came from. */
+  readonly had = new Set<ItemId>();
+  /** Where bags of the dead lie, as far as one remembers where they fell. Without a place it is somewhere on that map. */
+  bags: { map: AreaId; at: Point | null }[] = [];
+  /** From where the signal was heard since the last landing, and which way it was. */
+  signals: (Point & { way: number })[] = [];
   /** The day on which it last went home for the night. */
   homeBound = -1;
   /** It has gone to the fire because of the cold, and stays there until it is warm. */
@@ -113,11 +128,17 @@ export class Mind {
   constructor(private options: BotOptions) {
     const { style = 'careful', seed, ears = [], end = null } = options;
     this.end = end;
-    this.style = typeof style === 'string' ? STYLES[style] : style;
+    this.manner = typeof style === 'string' ? STYLES[style] : style;
     // Not the seed of the game itself, or the two would draw the same numbers.
     this.rng = Rng.seeded(Math.imul(seed + 1, 0x5bd1e995));
     this.senses = new Senses(ears);
     this.legs = new Legs(this);
+  }
+
+  /** Whoever has lost somebody for good may have learned from it. */
+  get style(): Style {
+    const { learns } = this.manner;
+    return learns && this.view?.me.nth > 1 ? STYLES[learns] : this.manner;
   }
 
   /** Takes in the present moment. */
@@ -128,6 +149,25 @@ export class Mind {
     this.view = this.senses.look(sim);
     this.memory.look();
     this.memory.lookForBoars(this.view);
+    const { me, chamber, away, signal, packs } = this.view;
+    for (const { item } of me.pack) if (ITEMS[item].required) this.had.add(item);
+    if (chamber) this.room = chamber.vale;
+    if (away) this.decided = true;
+    if (signal !== null) this.signals = [...this.signals, { x: me.x, y: me.y, way: signal }].slice(-BOT.bearings);
+    const theirs = packs.filter((k) => !staysThere(me, k));
+    for (const b of this.bags) if (b.map === me.area) b.at ??= theirs[0] ?? null;
+    // It has come to the place, and there is nothing there that it could take.
+    this.bags = this.bags.filter((b) => b.map !== me.area || !b.at || Math.hypot(b.at.x - me.x, b.at.y - me.y) > BOT.fell || theirs.length > 0);
+  }
+
+  /** The end of this one: everybody sees where they fall, and is told where the rest of their things lies if they never got them back out of the cave. */
+  mourn(): void {
+    const { me } = this.view;
+    if (me.pack.length) this.bags.unshift({ map: me.area, at: { x: me.x, y: me.y } });
+    if (me.lost && !this.bags.some((b) => b.map === CELLS)) this.bags.push({ map: CELLS, at: null });
+  }
+  hasBeen(id: CaveId): boolean {
+    return this.maps.has(id);
   }
 
   /** Somebody else has come ashore. Whoever holds the phone still knows the island, but nothing that they were about to do is of any use on this side of it, and their camp is far away. */
@@ -136,6 +176,7 @@ export class Mind {
     this.pause = this.nowhere = this.siteAgain = this.tending = 0;
     this.homeBound = -1;
     this.warming = false;
+    this.signals = [];
     this.filling.clear();
     this.needed.clear();
   }

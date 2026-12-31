@@ -1,6 +1,8 @@
-import { STYLES } from '../data/bot.ts';
+import { ENDS } from '../data/after.ts';
+import { CAVE_AIMS, STYLES } from '../data/bot.ts';
 import { CLUE_COUNT } from '../data/clues.ts';
 import { ITEM_IDS, TOOL_IDS } from '../data/items.ts';
+import type { CaveId } from '../data/places.ts';
 import { NEED_IDS } from '../sim/systems/needs.ts';
 import type { Result } from './play.ts';
 
@@ -44,11 +46,47 @@ const COLUMNS: readonly [string, (r: Result) => string | number][] = [
   ['missed', (r) => missed(r).join(' ') || '-'],
 ];
 
-export function table(results: readonly Result[]): string {
-  const rows = [COLUMNS.map(([name]) => name), ...results.map((r) => COLUMNS.map(([, of]) => String(of(r))))];
-  const wide = COLUMNS.map((_, i) => Math.max(...rows.map((row) => row[i]!.length)));
+export const table = (results: readonly Result[]): string => grid(COLUMNS, results);
+
+function grid(columns: typeof COLUMNS, results: readonly Result[]): string {
+  const rows = [columns.map(([name]) => name), ...results.map((r) => columns.map(([, of]) => String(of(r))))];
+  const wide = columns.map((_, i) => Math.max(...rows.map((row) => row[i]!.length)));
   const line = (row: string[]) => `| ${row.map((cell, i) => cell.padStart(wide[i]!)).join(' | ')} |`;
   return [line(rows[0]!), `|${wide.map((n) => `${'-'.repeat(n + 1)}:`).join('|')}|`, ...rows.slice(1).map(line)].join('\n');
+}
+
+const list = (o: Partial<Record<string, number>>, most = 9): string => Object.entries(o).filter(([, n]) => Math.round(n!) > 0).sort(([, a], [, b]) => b! - a!).slice(0, most).map(([k, n]) => `${k} ${Math.round(n!)}`).join(', ') || '-';
+
+const STORY: readonly [string, (r: Result) => string | number][] = [
+  ['seed', (r) => r.seed],
+  ['ending', (r) => (r.broken ? (r.stood ? 'NOT FINISHED' : 'BROKEN') : (r.end ?? '-'))],
+  ['by', (r) => (r.finished ? `no. ${r.finished.nth}` : '-')],
+  ['on day', (r) => r.finished?.day ?? '-'],
+  ['minutes', (r) => (r.finished ? Math.round(r.finished.minute) : '-')],
+  ['taken alive', (r) => r.captured],
+  ['deaths', (r) => r.deaths.map((d) => `day ${d.day}: ${d.cause}${d.cave ? ` (${d.cave})` : ''}`).join(', ') || '-'],
+  ...(Object.keys(CAVE_AIMS) as CaveId[]).map((id): [string, (r: Result) => string] => [id, (r) => {
+    const at = r.caves[id];
+    return at ? `${at.day}${at.cleared ? (at.cleared.day === at.day ? '' : `-${at.cleared.day}`) : ' ?'}` : '-';
+  }]),
+  ['raids', (r) => r.raids],
+  ['health lost to', (r) => list(r.harm)],
+  ['ate and drank', (r) => list(r.ate, 4)],
+  ['hits with', (r) => list(r.hitWith)],
+];
+
+/** The whole games of #35, and what #40 wants to know of them. */
+export function story(results: readonly Result[], title: string): string {
+  const done = results.filter((r) => r.finished && !r.broken);
+  const spread = (of: (r: Result) => number) => (done.length ? `${middle(done.map(of)).toFixed(0)} (${Math.min(...done.map(of)).toFixed(0)} to ${Math.max(...done.map(of)).toFixed(0)})` : '-');
+  return [
+    `**${title}: ${done.length} of ${results.length} came to the end**, ${ENDS.map((end) => `${done.filter((r) => r.end === end).length} with ${end}`).join(' and ')}, ${done.filter((r) => r.finished!.nth > 1).length} of them by somebody who came after a death.`,
+    '',
+    grid(STORY, results),
+    '',
+    `- A cave has the day on which somebody first went in, and after a dash the day on which they had what lies there, or in the Choir the day on which the Warden sat down. A question mark: never.`,
+    `- To the end, middle of all that got there: day ${spread((r) => r.finished!.day)}, ${spread((r) => r.finished!.minute)} minutes of play, nights that were slept through not counted. That is a bot that knows what to do and reads nothing. A person needs longer.`,
+  ].join('\n');
 }
 
 /** Places where more than one of them got stuck, or one for long, the worst first. */

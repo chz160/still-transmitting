@@ -183,7 +183,8 @@ function fromBox(m: Mind, item: ItemId, n: number): Act | null {
   const box = m.memory.boxes().find((s) => s.box!.some((o) => o.item === item) && !m.memory.avoided(`box ${s.id}`));
   if (!box || !fits(m.view.me, item)) return null;
   const at = middle(box);
-  if (Math.hypot(at.x - m.view.me.x, at.y - m.view.me.y) > 40) return null;
+  // What it takes to finish is worth any way.
+  if (!ITEMS[item].required && Math.hypot(at.x - m.view.me.x, at.y - m.view.me.y) > 40) return null;
   const go = goNear(m, `box ${box.id}`, at, 2.8, `goes to the box for ${item}`);
   if (go === false) return null;
   return go ?? { why: `takes ${item} from the box`, commands: [{ type: 'fetch', id: box.id, from: box.box!.findIndex((o) => o.item === item), n }] };

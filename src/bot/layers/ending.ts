@@ -45,7 +45,10 @@ export class Ending implements Layer {
     const lacks = end === 'transmit' && !m.have('modulator');
     if (lacks && this.sent === m.view.me.nth) return null;
     if (c.asked) {
-      if (lacks) this.sent = m.view.me.nth;
+      if (lacks) {
+        this.sent = m.view.me.nth;
+        m.asked = true;
+      }
       return { why: lacks ? 'asks where the modulator is' : `chooses to ${end}`, commands: [lacks ? { type: 'seek' } : { type: 'choose', end }] };
     }
     const t = m.view.target;
@@ -65,7 +68,7 @@ export class Ending implements Layer {
   }
 
   /** With something to hit him with, well and not hungry. Otherwise it comes back another time. */
-  private isFit(m: Mind): boolean {
+  isFit(m: Mind): boolean {
     const { hp, needs } = m.view.me;
     return bestWeapon(m) !== null && hp >= BOT.fit && Math.min(needs.thirst, needs.hunger, needs.warmth) >= BOT.weary;
   }
