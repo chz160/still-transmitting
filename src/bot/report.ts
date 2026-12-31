@@ -1,8 +1,11 @@
 import { ENDS } from '../data/after.ts';
 import { CAVE_AIMS, STYLES } from '../data/bot.ts';
+import { ANIMALS } from '../data/animals.ts';
 import { CLUE_COUNT } from '../data/clues.ts';
+import { KEPT } from '../data/enemies.ts';
 import { ITEM_IDS, TOOL_IDS } from '../data/items.ts';
 import type { CaveId } from '../data/places.ts';
+import { WEATHERS } from '../data/weather.ts';
 import { NEED_IDS } from '../sim/systems/needs.ts';
 import type { Result } from './play.ts';
 
@@ -57,6 +60,14 @@ function grid(columns: typeof COLUMNS, results: readonly Result[]): string {
 
 const list = (o: Partial<Record<string, number>>, most = 9): string => Object.entries(o).filter(([, n]) => Math.round(n!) > 0).sort(([, a], [, b]) => b! - a!).slice(0, most).map(([k, n]) => `${k} ${Math.round(n!)}`).join(', ') || '-';
 
+/** What there is to meet in the game, and in how many of these games it was met. */
+const MEETS: readonly [string, readonly string[], (r: Result) => readonly string[]][] = [
+  ['Caves entered', Object.keys(CAVE_AIMS), (r) => Object.keys(r.caves)],
+  ['Kept seen', Object.keys(KEPT), (r) => r.met.kept],
+  ['Animals seen', Object.keys(ANIMALS), (r) => r.met.animals],
+  ['Weather', WEATHERS, (r) => r.met.weather],
+];
+
 const STORY: readonly [string, (r: Result) => string | number][] = [
   ['seed', (r) => r.seed],
   ['ending', (r) => (r.broken ? (r.stood ? 'NOT FINISHED' : 'BROKEN') : (r.end ?? '-'))],
@@ -86,6 +97,7 @@ export function story(results: readonly Result[], title: string): string {
     '',
     `- A cave has the day on which somebody first went in, and after a dash the day on which they had what lies there, or in the Choir the day on which the Warden sat down. A question mark: never.`,
     `- To the end, middle of all that got there: day ${spread((r) => r.finished!.day)}, ${spread((r) => r.finished!.minute)} minutes of play, nights that were slept through not counted. That is a bot that knows what to do and reads nothing. A person needs longer.`,
+    `- ${MEETS.map(([what, all, of]) => `${what}: ${all.map((id) => `${id} ${results.filter((r) => of(r).includes(id)).length}`).join(', ')}`).join('. ')}.`,
   ].join('\n');
 }
 

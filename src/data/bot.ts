@@ -72,6 +72,8 @@ export const CARRY: Partial<Record<ItemId, number>> = {
 
 /** What goes first when the bag is full. */
 export const JUNK: readonly ItemId[] = ['club', 'scrap', 'feather', 'herbs', 'dirtyWater', 'resin', 'leaves', 'fibre', 'stone', 'wood'];
+/** What goes instead if it has a use for all of that right now. The bag of somebody who has died is full of good things, and with those alone in it nobody builds a new camp. */
+export const LUXURY: readonly ItemId[] = ['rawMeat', 'hide', 'decoy', 'rope', 'ration', 'driedMeat', 'poultice'];
 /** What stays in the box at home when places in the bag are short: it has a use only much later, or there is better. */
 export const HOARD: readonly ItemId[] = ['modulator', 'filterMask', 'ration', 'driedMeat'];
 /** What is of no more use to somebody who has found the better one. A bag has few places. */

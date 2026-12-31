@@ -2,7 +2,7 @@ import { BOT, CAMP, CAVE_AIMS, SEWS } from '../../data/bot.ts';
 import { TIME } from '../../data/light.ts';
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import type { RecipeId } from '../../data/recipes.ts';
-import { PLACES, type CaveId } from '../../data/places.ts';
+import type { CaveId } from '../../data/places.ts';
 import { STRUCTURES, type StructureKind } from '../../data/structures.ts';
 import type { Act, Layer, Mind } from '../mind.ts';
 import { fits, mostDrinks } from '../../sim/pack.ts';
@@ -12,7 +12,6 @@ import type { Structure } from '../../sim/types.ts';
 import { campSite, middle, roomy } from '../places.ts';
 import { fetchPart, goInto, inherit, keyInHand, setsOut } from './quest.ts';
 import { goNear, obtain, workAt, workOn, outdone } from '../work.ts';
-import { regionAt } from '../../sim/world/area.ts';
 import { explore } from './explore.ts';
 import { findFood, foodCarried } from './needs.ts';
 
@@ -207,10 +206,7 @@ const camp = (kind: StructureKind): Goal => {
   return build(kind, from, to);
 };
 
-/**
- * What lies in a cave, for whoever has settled in. Everybody has read that the Tidewell is at the west end of the Wreck Coast. The mouths of the others it knows once it has walked past
- * them, and it goes back to one when it has what opens it.
- */
+/** What lies in a cave, for whoever has settled in. It goes to one as soon as it has what opens it. */
 const cave = (id: CaveId): Goal => ({
   name: id,
   step(m) {
@@ -219,15 +215,9 @@ const cave = (id: CaveId): Goal => ({
     if (style.cavesFrom === null || v.day < style.cavesFrom || memory.avoided(id) || !setsOut(m)) return null;
     // Where there is nothing to fetch it goes for the sake of the last room, and to see everything if it is not going to decide anything.
     if (gear.length ? gear.every((item) => m.owns(item) || m.had.has(item)) : m.end ? m.decided : m.through.has(id) && m.won) return null;
-    const { cave: barrier, region } = PLACES[id];
     const key = keyInHand(m, id);
     if (key !== null) return key || null;
-    const part = gear.length ? null : fetchPart(m);
-    if (part) return part;
-    if (memory.mouths.has(id)) return goInto(m, id);
-    if (barrier !== 'open') return explore(m, 'looks for a way under the ground');
-    // Along the beach, and rather to the west.
-    return explore(m, 'looks for the cave on the Wreck Coast', (x, y) => (regionAt(memory.area, x, y) === region ? 0 : 80) + x);
+    return (gear.length ? null : fetchPart(m)) ?? goInto(m, id);
   },
 });
 

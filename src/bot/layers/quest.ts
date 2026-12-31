@@ -2,6 +2,7 @@ import { BOT, CAVE_AIMS, JUNK } from '../../data/bot.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../../data/items.ts';
 import { PLACES, type Barrier, type CaveId } from '../../data/places.ts';
 import { keyTo } from '../../sim/pack.ts';
+import { regionAt } from '../../sim/world/area.ts';
 import type { Act, Mind } from '../mind.ts';
 import { middle } from '../places.ts';
 import { goNear, obtain, workAt } from '../work.ts';
@@ -22,10 +23,17 @@ export function setsOut(m: Mind): boolean {
   return m.view.time <= BOT.setsOut && hp >= BOT.fit && Math.min(needs.thirst, needs.hunger, needs.warmth) >= BOT.fed;
 }
 
-/** Into a cave whose mouth it knows. What stands in the way is cleared with what the bag has for that. */
+/**
+ * Into a cave. What stands in the way is cleared with what the bag has for that. Everybody has read that the Tidewell is at the west end of the Wreck Coast. The mouths of the others it knows once it has walked
+ * past them.
+ */
 export function goInto(m: Mind, id: CaveId): Act | null {
-  const mouth = m.memory.mouths.get(id);
-  if (!mouth) return null;
+  const { memory } = m;
+  const mouth = memory.mouths.get(id);
+  const { cave: barrier, region } = PLACES[id];
+  if (!mouth && barrier !== 'open') return explore(m, 'looks for a way under the ground');
+  // Along the beach, and rather to the west.
+  if (!mouth) return explore(m, 'looks for the cave on the Wreck Coast', (x, y) => (regionAt(memory.area, x, y) === region ? 0 : 80) + x);
   const { verb } = m.view.target ?? {};
   const act = workAt(m, `mouth ${id}`, mouth, (t) => (t.verb === 'enter' && t.place === id) || t.verb === 'cut' || t.verb === 'break', `goes into ${PLACES[id].name}`);
   // It opens with a press of its own.

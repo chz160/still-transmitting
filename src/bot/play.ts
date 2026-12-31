@@ -1,11 +1,14 @@
 import type { EndId } from '../data/after.ts';
+import type { AnimalKind } from '../data/animals.ts';
 import type { StyleId } from '../data/bot.ts';
+import type { KeptType } from '../data/enemies.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../data/items.ts';
 import { TIME } from '../data/light.ts';
 import type { Need } from '../data/needs.ts';
 import type { CaveId } from '../data/places.ts';
 import type { StructureKind } from '../data/structures.ts';
 import { TICK_RATE } from '../data/tuning.ts';
+import type { Weather } from '../data/weather.ts';
 import { newGame } from '../sim/newGame.ts';
 import { cloneState, hashState, openSave, seal } from '../sim/save.ts';
 import { Sim } from '../sim/sim.ts';
@@ -63,6 +66,8 @@ export interface Result {
   /** When somebody first stood in each cave, and when they first had all that is fetched from there. */
   caves: Partial<Record<CaveId, Moment & { cleared?: Moment }>>;
   raids: number;
+  /** Who and what was in the picture at some time: the Kept by type, and the Warden once he is up, the animals, and the weather in the open. */
+  met: { kept: KeptType[]; animals: AnimalKind[]; weather: Weather[] };
   /** Health lost, by what took it. */
   harm: Partial<Record<Harm, number>>;
   /** How often it ate or drank each thing, and hit somebody or something alive with each weapon. */
@@ -146,11 +151,10 @@ const where = (bot: Bot, { state: { player: p } }: Sim): string => `at ${p.x.toF
 /** Found by a check, so there is nothing to learn from where it was thrown. */
 class Wrong extends Error {}
 class Stood extends Wrong {}
-class Unfinished extends Stood {}
 
 /** Books with nothing in them yet. */
 export const blank = (seed: number, style: StyleId): Result => ({
-  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, end: null, finished: null, played: 0, deaths: [], caves: {}, raids: 0, harm: {}, ate: {}, hitWith: {}, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
+  seed, style, survived: false, survivors: 1, captured: 0, escaped: 0, visits: 0, clues: 0, end: null, finished: null, played: 0, deaths: [], caves: {}, raids: 0, met: { kept: [], animals: [], weather: [] }, harm: {}, ate: {}, hitWith: {}, gear: [], days: 0, cause: null, hurt: { kept: 0, other: 0 }, lowest: { thirst: 100, warmth: 100, hunger: 100 }, made: {}, built: {}, eaten: 0, drunk: 0,
   nights: 0, asleep: 0, stuck: 0, snags: [], fights: 0, hitBy: 0, beaten: 0, charged: 0, gored: 0, hunted: 0, busy: {}, broken: null, stood: false,
 });
 
@@ -203,7 +207,7 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       const { player: p, tick } = sim.state;
       idle = tick > was.tick ? 0 : idle + 1;
       if (idle > IDLE) throw new Stood(`no time goes by any more ${where(bot, sim)}`);
-      diary.write(sim, was);
+      diary.write(sim, was, bot.mind.view);
 
       let blows = 0;
       for (const e of sim.events) {
@@ -290,9 +294,9 @@ export function play({ seed, days = 3, area = 'island', style = 'careful', ears 
       }
     }
     if (after !== undefined) {
-      if (enough === Infinity) throw new Unfinished(`did not finish the story in ${days} days, ${where(bot, sim)}`);
       const again = replay(seed, area, inputs);
       if (hashState(again.state) !== hashState(sim.state)) throw new Wrong('the same inputs lead somewhere else without the bot');
+      if (enough === Infinity) throw new Stood(`did not finish the story in ${days} days, ${where(bot, sim)}`);
     }
   } catch (e) {
     out.broken = `${e instanceof Error ? e.message : String(e)} (tick ${sim.state.tick})`;

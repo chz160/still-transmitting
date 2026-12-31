@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { STYLES } from '../../src/data/bot.ts';
 
 // Files that are kept out of the even split and then not run on their own would never run again, and nobody would see it.
 test('every file of browser tests runs in one part of CI', () => {
@@ -19,4 +20,23 @@ test('every file of browser tests runs in one part of CI', () => {
   const files = readdirSync('tests/e2e').filter((f) => f.endsWith('.spec.ts'));
   // Each takes out its own file and no other whose name ends alike.
   for (const name of apart) expect(files.filter((f) => f.includes(`${name}.spec`))).toEqual([`${name}.spec.ts`]);
+});
+
+// The same for the games that are played through (#35): twenty in a row, and some in which somebody dies, on every merge.
+test('the whole story is played on seeds 1 to 20 and after a death, whenever something is merged', () => {
+  const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
+  expect(yml).toMatch(/^on:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n/m);
+  const job = /^ {2}story:\n([\s\S]*?)(?=^ {2}(?:#|\w))/m.exec(yml)![1]!;
+  const games = /games: \[(.*)\]/.exec(job)![1]!.split(', ').map((g) => /^(\w+) --from (\d+) --seeds (\d+)$/.exec(g)!.slice(1));
+  const seeds = (style: string) => games.filter(([s]) => s === style).flatMap(([, from, n]) => Array.from({ length: Number(n) }, (_, i) => Number(from) + i));
+  expect(seeds('careful')).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  expect(STYLES.reckless.learns).toBe('careful');
+  expect(seeds('reckless').length).toBeGreaterThanOrEqual(4);
+  // The table goes through a pipe, and without this shell the job would be green whatever comes before it.
+  expect(job).toContain('run: { shell: bash }');
+  expect(job).toMatch(/- run: npm run bot -- --story --patience 180 --json story\.json --style \$\{\{ matrix\.games \}\} \| tee -a "\$GITHUB_STEP_SUMMARY"\n/);
+  expect(job.match(/continue-on-error|\bif: (?!always\(\)\n)/)).toBeNull();
+  // Ten games on four processes, each of them ended after its patience: that has to fit into the job, or it would be stopped without a table.
+  const most = Math.max(...games.map(([, , n]) => Math.ceil(Number(n) / 4))) * 180;
+  expect(Number(/timeout-minutes: (\d+)/.exec(job)![1]) * 60).toBeGreaterThan(most + 60);
 });
