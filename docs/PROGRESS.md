@@ -189,6 +189,19 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   beside a dead fire. People may feel the same squeeze: ask.
 - What lies on the ground, and a storage box, get the button before plants do. So a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
   What the bot or a player has put down themselves is not in the way any more: it comes after all work and stays there until somebody presses for it (#172). Noah had run into that.
+- **What was put down stays down (#172), and what that did to the bot.** It used to throw things out 720 times in ten days and to get most of them back by walking over them. Now it goes for them and presses, if it needs them and that is quicker than a new plant or tree. The same seeds before and after:
+
+  | | lived | health lost to blows | stuck, s |
+  |---|---:|---:|---:|
+  | 3 days, 20 games, careful | 20 → 20 | 3 → 6 (± 3) | 2 → 1 |
+  | 3 days, 20 games, wakeful | 20 → 20 | 1 → 5 (± 2) | 2 → 2 |
+  | 3 days, 20 games, careless | 20 → 20 | 24 → 26 (± 6) | 4 → 6 |
+  | 10 days, 40 games, careful | 38 → 39 | 161 → 162 (± 15) | 10 → 10 |
+  | 10 days, 10 games, wakeful | 10 → 10 | 162 → 127 (± 30) | 8 → 7 |
+  | 10 days, 80 games, careless | 68 → 61 | 165 → 182 (± 7) | 35 → 44 |
+
+  In brackets is the standard error of the difference. **The careless one is a little worse off over ten days**, and that is more than chance for the blows; for the lives it may be chance (17 games ended worse, 10 better). Part of the reason was that it felled two thirds more trees beside its own wood, and the noise brings the Kept.
+  It does not do that any more, but it still fells a few more than before. The rest is not explained. A person who wants their things back presses for them.
 
 - **With the survivors (#29) both tables are the same as with the gear alone,** measured again after the two had been joined, all three ways to play over three and over ten days. Nobody dies for good in these games: the one who is taken gets out and lives.
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.

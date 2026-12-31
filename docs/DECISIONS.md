@@ -901,6 +901,7 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 - **It stays marked for the next survivor.** The one at the phone is the same. In a bag, a box or a thief's hands a thing has no mark, so what comes out of those is like any other.
 - **Whoever stands on it with their back to a way in, a box, a bag that nothing more fits out of or something that they have read gets it.** The issue says that it comes only when nothing else has work for the button. Taken to the letter, a thing right in a mouth could never be had again, because a mouth is offered from 2.4 m and a hand
   reaches 1.9 m; and neither could one in the corner behind the chart in the Tidewell. A test goes over every spot at all mouths and clues, and `npm run ordeal` found the bag. Whoever looks at the mouth or the box still gets that.
+- **The bot remembers what it has thrown out and presses for it when it needs it.** It got that back by accident before, and without it the noise of the trees that it felled instead brought more of the Kept.
 - **The words are over the thing and not on the button,** as with cooking: there is no room for them on it. A screen reader hears "Pick up 9 stone" at the button. With a full bag there are none: the button is dim, and a tap says why.
 
 ## Tests on a busy machine (#142)
