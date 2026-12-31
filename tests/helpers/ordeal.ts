@@ -6,7 +6,8 @@ import { ITEM_IDS, ITEMS, type ItemId } from '../../src/data/items.ts';
 import { SITES } from '../../src/data/island.ts';
 import type { CaveId } from '../../src/data/places.ts';
 import { STRUCTURES } from '../../src/data/structures.ts';
-import { TICK_RATE } from '../../src/data/tuning.ts';
+import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
+import { canStand, obstacleDepth } from '../../src/sim/move.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { openSave, seal, sumOf } from '../../src/sim/save.ts';
@@ -18,6 +19,7 @@ import { whereabouts } from '../../src/sim/systems/required.ts';
 import { hurtStructure, middleOf } from '../../src/sim/systems/structures.ts';
 import { rob } from '../../src/sim/systems/theft.ts';
 import type { AreaId, Command, Stack, Structure } from '../../src/sim/types.ts';
+import { heightAt } from '../../src/sim/world/area.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { clear, standAt, tryRaise } from './build.ts';
 import { untilCell } from './captive.ts';
@@ -106,6 +108,26 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
     return true;
   };
 
+  /**
+   * Stands beside something and looks at it. What somebody has put down has the button after a box or a journal that is just as near (#172), so if it is not on it there, they step onto it and
+   * turn until it is, as a player would. If there is still something to do there, they do that first.
+   */
+  const turnTo = (item: ItemId, at: { x: number; y: number }, it: { x: number; y: number }) => {
+    const a = sim.area;
+    const facing = Math.atan2(it.y - at.y, it.x - at.x);
+    const h = heightAt(a, Math.floor(at.x), Math.floor(at.y));
+    let work = facing;
+    for (const [part, turn] of [0, 0.4, 0.7, 1].flatMap((o) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [o, i] as const))) {
+      const [x, y] = [at.x + (it.x - at.x) * part, at.y + (it.y - at.y) * part];
+      if (part && (!canStand(sim, a, x, y, PLAYER.radius, h) || obstacleDepth(sim, a, x, y, PLAYER.radius) > 0)) continue;
+      standAt(sim, x, y, facing + (turn * Math.PI) / 4);
+      const t = pickTarget(sim);
+      if (t?.verb === 'pickup' && t.drop.item === item) return;
+      if (!part && t && !t.obstacle && t.verb !== 'store') work = facing + (turn * Math.PI) / 4;
+    }
+    standAt(sim, at.x, at.y, work);
+  };
+
   /** Goes for one of the things that it takes, wherever that is, with the button or from the page of the box. */
   const gather = (what?: ItemId) => {
     const missing = KEY_GEAR.filter((item) => !bag().has(item));
@@ -130,11 +152,13 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
         standAt(sim, at.x, at.y);
         send({ type: 'dismantle', id: over.id });
       }
-      // From another side if the button is for something else here. Whoever has just put it down gets it by walking over it again, and for that they have to have gone away from it.
-      for (const o of [...places, ...places]) {
-        at = o;
-        standAt(sim, at.x, at.y, Math.atan2(now.y - at.y, now.x - at.x));
-        if (until(sim, 3, () => bag().has(item), tapping) >= 0) break;
+      // From another side if the button is for something else here. Whatever there is to do there comes first: a journal to read, a tree to fell, water to draw.
+      for (let i = 0; i < 12 && !bag().has(item); i++) {
+        at = places[i % places.length]!;
+        // The thumb comes up first.
+        run(sim, 0.4);
+        turnTo(item, at, now);
+        until(sim, 3, () => bag().has(item), tapping);
       }
     }
     if (bag().has(item)) return note('gather', `${item} (${now.in}, ${now.area})`);

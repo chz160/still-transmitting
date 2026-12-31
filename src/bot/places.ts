@@ -1,6 +1,12 @@
 import { BOT } from '../data/bot.ts';
-import { STRUCTURES } from '../data/structures.ts';
+import { WATER } from '../data/items.ts';
+import { NODES } from '../data/nodes.ts';
+import { BUILD, STRUCTURES } from '../data/structures.ts';
+import { HARVEST, TARGET } from '../data/tuning.ts';
+import { fits } from '../sim/pack.ts';
 import type { Point } from '../sim/path.ts';
+import { missing, repairNeeds } from '../sim/systems/build.ts';
+import { bestTool } from '../sim/systems/context.ts';
 import { footprint, gapTo, middleOf } from '../sim/systems/structures.ts';
 import type { Structure } from '../sim/types.ts';
 import { FAR } from './memory.ts';
@@ -133,6 +139,56 @@ export function standBeside(m: Mind, s: Readonly<Structure>, tried: readonly Poi
       if (!beside || flood.dist[y * w + x] === FAR || tried.some((o) => o.x === at.x && o.y === at.y)) continue;
       const room = Math.min(3, ...others.map((o) => gapTo(o as Structure, at)));
       const score = room * 4 - flood.dist[y * w + x]! * 0.2;
+      if (score > most) [most, best] = [score, at];
+    }
+  }
+  return best;
+}
+
+/** What the button has no use for as long as it is whole. Every other piece may want something, or have something in it. */
+const IDLE: ReadonlySet<Structure['kind']> = new Set<Structure['kind']>(['wall', 'stoneWall', 'gate', 'workbench', 'spikeTrap']);
+
+/** Whether the button may be for a piece. One that lacks what is not in the bag comes after everything else. */
+function wantsHand(m: Mind, s: Structure): boolean {
+  if (s.done && !IDLE.has(s.kind)) return true;
+  return (s.done ? repairNeeds(s) : missing(s)).some(({ item }) => m.have(item) > 0);
+}
+
+/** How far the hand would be, at a place, from the nearest thing that the bot knows of and that has work for the button. Below 0 it is in reach. */
+function elbowRoom(m: Mind, at: Point): number {
+  const { memory, view: { me } } = m;
+  const { w, fresh } = memory.area;
+  const mines = bestTool(me, 'mine').power > 0;
+  const draws = fits(me, WATER.item);
+  let room = Infinity;
+  for (let y = Math.floor(at.y) - 2; y <= at.y + 2; y++) {
+    for (let x = Math.floor(at.x) - 2; x <= at.x + 2; x++) {
+      const n = memory.nodes.get(y * w + x);
+      if (n && n.gone === undefined && !NODES[n.kind].barrier && (NODES[n.kind].harvest !== 'mine' || mines)) room = Math.min(room, Math.hypot(n.x - at.x, n.y - at.y) - NODES[n.kind].radius - HARVEST.reach);
+      if (draws && fresh[y * w + x]) room = Math.min(room, Math.hypot(Math.max(x - at.x, 0, at.x - x - 1), Math.max(y - at.y, 0, at.y - y - 1)) - WATER.reach);
+    }
+  }
+  for (const s of memory.everything()) if (wantsHand(m, s as Structure)) room = Math.min(room, gapTo(s as Structure, at) - BUILD.reach);
+  return room;
+}
+
+/**
+ * Where to stand to press for something that it has put down. The button is for that only where nothing else in reach has work for it, so this is a place from which the hand
+ * gets to it and not to the bush beside it. Null if it knows of none that was not tried.
+ */
+export function standClear(m: Mind, it: Point, tried: readonly Point[], flood = m.memory.flood(m.view.me, BOT.farthest)): Point | null {
+  const { memory, view: { me } } = m;
+  let best: Point | null = null;
+  let most = -Infinity;
+  for (const r of BOT.stoops) {
+    for (let i = 0; i < (r ? 8 : 1); i++) {
+      const at = { x: it.x + Math.cos((i * Math.PI) / 4) * r, y: it.y + Math.sin((i * Math.PI) / 4) * r };
+      const steps = flood.dist[Math.floor(at.y) * memory.area.w + Math.floor(at.x)] ?? FAR;
+      if (steps === FAR || tried.some((o) => Math.hypot(o.x - at.x, o.y - at.y) < 0.1) || !m.lineClear(at, it)) continue;
+      const room = elbowRoom(m, at);
+      if (room <= 0) continue;
+      // The button lets go of what it is on only a little out of reach, and the bot stops a little short. So much room it wants, even if it has to go around for that.
+      const score = Math.min(room, TARGET.linger + BOT.spot) * 20 - (steps > 3 ? steps : Math.hypot(at.x - me.x, at.y - me.y));
       if (score > most) [most, best] = [score, at];
     }
   }

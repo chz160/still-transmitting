@@ -30,12 +30,15 @@ export function spill(sim: Sim, area: AreaId, x: number, y: number, item: ItemId
 /** How far ahead of the player something lands that they put down. */
 const SHED = 1.2;
 
-/** Puts stacks from the bag down in front of the player, but never on the far side of something that the player could not get past. They stay there until the player comes back for them or presses the button. */
-export function shed(sim: Sim, stacks: Stack[]): void {
+/**
+ * Puts stacks from the bag down in front of the player, but never on the far side of something that the player could not get past. What was put down on purpose stays there until the
+ * button is pressed for it. What only fell out, because the bag got smaller, is a loose item like any other.
+ */
+export function shed(sim: Sim, stacks: Stack[], onPurpose = true): void {
   const p = sim.state.player;
   for (const s of stacks) {
     spill(sim, p.area, p.x + Math.cos(p.facing) * SHED, p.y + Math.sin(p.facing) * SHED, s.item, s.n, PICKUP.delay, s.wear, (x, y) => lineClear(sim, sim.area, p, { x, y }, 'walk'));
-    sim.state.drops.at(-1)!.shed = true;
+    if (onPurpose) sim.state.drops.at(-1)!.shed = true;
   }
 }
 
@@ -50,7 +53,7 @@ export function collect(sim: Sim, d: Drop): boolean {
   return true;
 }
 
-/** Walking over a loose item picks it up, and so does a press while it was still in the air, wherever the player has gone since. */
+/** Walking over a loose item picks it up, unless the player has put it down there themselves, and so does a press while it was still in the air, wherever the player has gone since. */
 export function stepDrops(sim: Sim): void {
   const p = sim.state.player;
   for (const d of [...sim.state.drops]) {
@@ -61,7 +64,6 @@ export function stepDrops(sim: Sim): void {
       if (d.delay > 0 || !d.wanted) continue;
       delete d.wanted;
       if (d.area === p.area && !collect(sim, d)) sim.emit({ type: 'refused', why: keepsOut(p, d.item, d.wear)! });
-    } else if (d.area !== p.area || Math.hypot(d.x - p.x, d.y - p.y) >= PICKUP.autoRadius) delete d.shed;
-    else if (!d.shed) collect(sim, d);
+    } else if (!d.shed && d.area === p.area && Math.hypot(d.x - p.x, d.y - p.y) < PICKUP.autoRadius) collect(sim, d);
   }
 }

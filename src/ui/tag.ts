@@ -6,7 +6,7 @@ import { missing, repairNeeds, salvage } from '../sim/systems/build.ts';
 import type { Target } from '../sim/systems/context.ts';
 import type { MoveProblem, StayProblem } from '../sim/systems/relocate.ts';
 import { contents, isRuin, middleOf } from '../sim/systems/structures.ts';
-import type { Stack, Structure } from '../sim/types.ts';
+import type { Drop, Stack, Structure } from '../sim/types.ts';
 import { icon, itemIcon } from './icons.ts';
 import { haveNeed } from './materials.ts';
 import { nameOfPack, things } from './packs.ts';
@@ -80,6 +80,11 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
   }
   // The button has only a picture. Whoever has never cooked learns here what it means.
   if (target?.verb === 'cook' && target.item && !hardPressed(sim)) return { ...by(target.piece), look: '', html: `<b>Cook</b> <span>${itemIcon(target.item)}</span>` };
+  // What the player has put down is taken up again by nothing but the button, so it says what it is on.
+  if (target?.verb === 'pickup' && target.drop.shed && !target.obstacle && !hardPressed(sim)) {
+    const { drop } = target;
+    return { x: drop.x, y: drop.y, half: 0.3, id: null, look: '', html: `<b>Pick up</b> <span>${itemIcon(drop.item)}${drop.n > 1 ? drop.n : ''}</span>` };
+  }
   if (target?.verb === 'read' && !hardPressed(sim)) return { x: target.x, y: target.y, half: 0.45, id: null, look: '', html: `Journal of <b>${target.of.name}</b>` };
   // Without it nobody would know by the button alone that something has been taken already, and that this is what did not fit.
   if (target?.verb === 'recover' && (target.lost.opened || target.obstacle) && !hardPressed(sim)) {
@@ -91,6 +96,9 @@ export function tagFor(sim: Sim, placing: Placing, target: Target | null): Tag |
   const needs = target.verb === 'build' ? missing(piece) : repairNeeds(piece);
   return { ...by(piece), look: '', html: `<b>${nameOf(piece)}</b> ${haveNeed(p.pack, needs)}` };
 }
+
+/** What the button would take of what the player has put down, for a screen reader. The words over the thing have a picture instead of the name. */
+export const shedLabel = ({ item, n }: Drop): string => `Pick up ${n > 1 ? `${n} ` : ''}${ITEMS[item].name.toLowerCase()}`;
 
 /** What a press on the button for taking down does, for a screen reader. */
 export function clearLabel(sim: Sim, piece: Structure | null): string {

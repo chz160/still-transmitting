@@ -80,7 +80,7 @@ export class Mind {
   /** Where it walks to when there is nothing else to do. */
   walk: Point | null = null;
   /** The source that it has picked for what it needs, and until when it sticks to it. */
-  seek: { names: string; node: KnownNode; until: number } | null = null;
+  seek: ({ names: string; until: number } & ({ node: KnownNode } | { drop: number })) | null = null;
   /** The tile where it draws water. */
   well: number | null = null;
   /** Looks around until then. */
@@ -151,6 +151,7 @@ export class Mind {
     this.view = this.senses.look(sim);
     this.memory.look();
     this.memory.lookForBoars(this.view);
+    this.memory.lookForThrown(this.view);
     const { me, chamber, away, signal, packs } = this.view;
     for (const { item } of me.pack) if (ITEMS[item].required) this.had.add(item);
     if (chamber) this.room = chamber.vale;
@@ -237,7 +238,7 @@ export class Mind {
 
   /** The button on what it shows. Some things need a press of their own, so the thumb comes up first. */
   press(t: Target, why: string): Act {
-    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide';
+    const own = t.verb === 'feed' || t.verb === 'cook' || t.verb === 'hang' || t.verb === 'store' || t.verb === 'sleep' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || (t.verb === 'pickup' && t.drop.shed);
     const { act, pressed } = this.view.me;
     // It has come through the mouth of a cave with the thumb down. Nothing happens here before that has come up.
     if (pressed?.verb === 'moved') return { why };
