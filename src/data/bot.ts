@@ -43,11 +43,13 @@ export interface Style {
   dawdle: number;
   /** Goes to its fire at this much warmth in the rain, which chills to nothing at night. */
   wetBelow: number;
+  /** The same by day, when rain weakens but does not harm, and only if the fire is near (`BOT.fireNear`). */
+  wetByDay: number;
 }
 
 export type StyleId = 'careful' | 'careless' | 'wakeful';
 const CAREFUL: Style = {
-  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4, wetBelow: 25,
+  react: 0.3, slips: 0.1, eatBelow: 80, drinkBelow: 75, healBelow: 60, leaveBelow: 35, chases: true, shunsBoars: true, boils: true, homeEarly: 15, sleeps: true, food: 6, water: 4, bandages: 2, cavesFrom: 3, dawdle: 0.4, wetBelow: 25, wetByDay: 25,
 };
 export const STYLES: Record<StyleId, Style> = {
   careful: CAREFUL,
@@ -55,7 +57,7 @@ export const STYLES: Record<StyleId, Style> = {
   wakeful: { ...CAREFUL, sleeps: false },
   /** Notices half of the blows, eats when the game warns, drinks from the pond, ignores whoever stares, runs into boars, and lets the night come. */
   careless: {
-    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, cavesFrom: null, dawdle: 1.2, wetBelow: 8,
+    react: 0.4, slips: 0.5, eatBelow: 25, drinkBelow: 25, healBelow: 25, leaveBelow: 0, chases: false, shunsBoars: false, boils: false, homeEarly: null, sleeps: true, food: 2, water: 1, bandages: 0, cavesFrom: null, dawdle: 1.2, wetBelow: 8, wetByDay: 8,
   },
 };
 
@@ -87,6 +89,9 @@ export const BOT = {
   coldBelow: 8,
   warmAt: 60,
   warmInRain: 40,
+  /** By day it goes no farther than this to warm up in the rain, and then stays until it is warm through, or it would be on its way back at once. */
+  fireNear: 25,
+  warmThrough: 95,
   /** Seconds between two looks around. */
   look: 1 / 6,
   /** Seconds for which it keeps what a goal had need of. */

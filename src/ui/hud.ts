@@ -9,13 +9,13 @@ import { PROMPTS, type PromptId } from '../data/teaching.ts';
 import { PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { WARDEN } from '../data/warden.ts';
-import { opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
+import { isStopped, opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
 import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { isOpenWarden } from '../sim/systems/warden.ts';
-import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
+import { chilled, NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
 import { canDodge, quickItem } from '../sim/systems/player.ts';
 import { dayNumber, dayTime, phase, type Phase } from '../sim/systems/time.ts';
-import { comingUp, rainedOn, skyOver } from '../sim/systems/weather.ts';
+import { comingUp, skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
 import { count } from '../sim/pack.ts';
 import type { Obstacle, Player, SimEvent } from '../sim/types.ts';
@@ -50,15 +50,15 @@ const LABELS: Record<Target['verb'], string> = {
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
-/** What a press says when the thing cannot be done. */
-const REFUSALS: Record<Obstacle, string> = {
+/** What a press says when the thing cannot be done. Spores say nothing: see `intoSpores`. */
+const REFUSALS: Record<Exclude<Obstacle, 'spores'>, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'Your waterskin is full', noWaterskin: 'No more without a waterskin', noMaterial: 'You need more material', rackFull: 'The rack is full',
   tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
-  growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks, spores: BARRIERS.spores.asks,
+  growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks,
 };
 /** The same for what stays in a lost pack, after how many things were taken out of it. It has to fit on a small phone with that. */
 const STAYS: Partial<Record<Obstacle, string>> = { bagFull: 'your bag is full', enoughWater: 'your waterskin is full', noWaterskin: 'you have no waterskin' };
-export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
+export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : why === 'spores' ? '' : REFUSALS[why]);
 
 /**
  * Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. In a wide font about
@@ -69,6 +69,8 @@ const NEED_TEXT: Record<Need, { meter: string; word: string; said: [string, stri
   warmth: { meter: 'Warmth', word: 'Cold', said: ['Cold and slow: light a torch', 'The cold is hurting you'] },
   hunger: { meter: 'Food', word: 'Hungry', said: ['Hungry: you tire sooner', 'Hunger is hurting you'] },
 };
+/** The first of those for the cold, if it is the rain: no torch burns in that for long. */
+const COLD_AND_WET = 'Cold and wet: go to a fire';
 /** What is said on coming near a hazard, before it does anything. */
 const HAZARD_SAID: Record<HazardId, string> = { roots: 'Dry roots: step softly', chill: 'Ice-cold water, deep and slow', pores: 'It breathes: cross when it rests' };
 /** As the Warden goes on to each of his phases: what is different now, and what one does about it. */
@@ -129,6 +131,8 @@ export class Hud {
   private health = this.q('.health');
   /** Seconds that the bar goes on to say that there was a hit, for those who see no flash. */
   private struck = 0;
+  /** The rain is cooling them. */
+  private rained = false;
   private main = this.button('action');
   private dodge = this.button('dodge');
   private quick = this.button('quick');
@@ -184,7 +188,10 @@ export class Hud {
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
     // At a pack that nothing fits out of it does something: it opens the page to swap things on.
     const opens = opensPack(target);
-    const dim = target?.obstacle && !opens ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    // And at spores it goes into them.
+    const dim = target?.obstacle && isStopped(target) ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    // The picture of a cut or a stroke shows the tool. Whoever does not have it sees what is in the way instead.
+    const shut = target?.obstacle === 'growth' || target?.obstacle === 'rubble' ? target.obstacle : null;
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
@@ -194,7 +201,7 @@ export class Hud {
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
-      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : weapon || verb) as IconName);
+      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : shut ?? (weapon || verb)) as IconName);
       if (left) this.main.insertAdjacentHTML('beforeend', `<b>${left}</b>`);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}${left && `, ${left} ${left === '1' ? 'arrow' : 'arrows'} left`}`);
       this.main.setAttribute('aria-label', label + (dim && `: ${dim}`));
@@ -206,7 +213,7 @@ export class Hud {
       // The part just lost lingers in white; CSS shrinks it.
       if (i === 0) this.lost.style.transform = this.bars[0]!.style.transform;
     });
-    this.showNeeds(p);
+    this.showNeeds(sim);
     this.showTime(sim);
     this.showSky(sim);
     this.showQuick(p);
@@ -229,8 +236,18 @@ export class Hud {
   }
 
   /** Small and quiet while all is well. A low need turns into a label with a word on it, so that it is not told by colour or movement alone. */
-  private showNeeds(p: Player): void {
+  private showNeeds(sim: Sim): void {
+    const p = sim.state.player;
     this.closed.style.width = `${(1 - staminaCap(p) / PLAYER.maxStamina) * 100}%`;
+    const rained = chilled(sim);
+    if (rained !== this.rained) {
+      this.rained = rained;
+      const { el } = this.needs.find((n) => n.need === 'warmth')!;
+      el.classList.toggle('rained', rained);
+      el.querySelector('svg')!.outerHTML = icon(rained ? 'warmthRained' : 'warmth');
+      // So that it is said again below.
+      this.needs.find((n) => n.need === 'warmth')!.value = -1;
+    }
     for (const n of this.needs) {
       const value = p.needs[n.need];
       const level = needLevel(p, n.need);
@@ -246,7 +263,7 @@ export class Hud {
       // On a label the line shows only what is left until the need starts to hurt.
       n.el.style.setProperty('--left', (value / (level ? NEEDS.weakBelow : NEEDS.full)).toFixed(3));
       n.el.setAttribute('aria-valuenow', value.toFixed(0));
-      n.el.setAttribute('aria-valuetext', `${Math.ceil(value)}%${level ? `, ${word.toLowerCase()}` : ''}`);
+      n.el.setAttribute('aria-valuetext', `${Math.ceil(value)}%${level ? `, ${word.toLowerCase()}` : ''}${rained && n.need === 'warmth' ? ', from the rain' : ''}`);
     }
   }
 
@@ -288,7 +305,7 @@ export class Hud {
   private showSky(sim: Sim): void {
     const now = skyOver(sim);
     const next = comingUp(sim)?.what ?? '';
-    const text = next === 'clear' ? 'Clearing' : next ? `${NAMES[next]} soon` : now === 'clear' ? '' : NAMES[now] + (rainedOn(sim) ? ': cold' : '');
+    const text = next === 'clear' ? 'Clearing' : next ? `${NAMES[next]} soon` : now === 'clear' ? '' : NAMES[now] + (chilled(sim) ? ': cold' : '');
     const { of } = this.skyNow;
     // Somebody who has just opened the game sees the sign. The words are for what is news.
     if (next && next !== 'clear' && next !== this.skyNow.next && of === sim) this.toast(SKY_SAID[next]);
@@ -427,11 +444,12 @@ export class Hud {
       if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
       if (e.type === 'reclaimed') this.toast(`This ${STRUCTURES[e.kind].name.toLowerCase()} is yours now`);
-      if (e.type === 'masked') this.toast('Filter mask on');
+      if (e.type === 'masked') this.toast('Filter mask on: you can breathe');
+      if (e.type === 'holdsBreath') this.toast('Something was left in there: hold your breath');
       if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
-      if (e.type === 'need') this.toast(NEED_TEXT[e.need].said[e.level - 1]!);
+      if (e.type === 'need') this.toast(e.need === 'warmth' && e.level === 1 && this.rained ? COLD_AND_WET : NEED_TEXT[e.need].said[e.level - 1]!);
       if (e.type === 'fooled') this.toast('They go and look');
       if (e.type === 'unmoved') this.toast('They are not fooled');
       if (e.type === 'shoot' && e.left === 0) this.toast('That was your last arrow');
@@ -441,7 +459,7 @@ export class Hud {
       if (e.type === 'keptHit' && (this.barks = e.bark ? this.barks + 1 : 0) === WARDEN.told) this.toast(BARK, false, WARDEN.said);
       if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
       if (e.type === 'wardenBack') this.toast('He goes back to the root');
-      if (e.type !== 'playerHurt') continue;
+      if (e.type !== 'playerHurt' && !(e.type === 'cough' && e.damage)) continue;
       if (flashes.steady) this.struck = STRUCK;
       else this.hurtLevel = 1;
     }

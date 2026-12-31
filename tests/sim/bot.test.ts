@@ -253,6 +253,22 @@ describe('each layer on its own', () => {
     expect(warmth('rain', 'careless')).toBeLessThan(warmth('clear'));
   });
 
+  it('goes to a fire that is near when the rain weakens it by day, and stays until it is warm through (#181)', () => {
+    const left = (style: StyleId, away: number, warm = 22) => {
+      const sim = field(150);
+      setWeather(sim, 'rain');
+      raise(sim, 'campfire', FIELD.x + away, FIELD.y);
+      const p = sim.state.player;
+      p.needs.warmth = warm;
+      letPlay(sim, [needs], 25, { style });
+      return p.needs.warmth;
+    };
+    expect(left('careful', 8)).toBeGreaterThan(BOT.warmThrough);
+    // One that is only wet goes on with its work, and so does one that takes no care.
+    expect(left('careful', 8, 70)).toBeLessThan(60);
+    expect(left('careless', 8)).toBeLessThan(25);
+  });
+
   it('throws out what it can spare, and does not pick it up again', () => {
     const sim = field();
     const m = new Mind({ seed: 1 });

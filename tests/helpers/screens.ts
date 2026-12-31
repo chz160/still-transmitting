@@ -161,6 +161,7 @@ export const HUD_SCREENS: Screen[] = [
   { name: 'at the start', open: (s) => s.g.controls.hint() },
   { name: 'at night', open: (s) => void (s.g.sim.state.tick = 420 * 30) },
   { name: 'rain, and what it does to the needs', open: (s) => (s.g.setWeather('rain'), s.needs(12)), sees: '.sky' },
+  { name: 'cold from the rain, with what is said', open: (s) => (s.g.setWeather('rain'), s.needs(20), s.play(1), s.hush(), s.on({ type: 'need', need: 'warmth', level: 1 })), sees: '.need.rained' },
   { name: 'fog on its way', open: (s) => (s.g.setWeather('clear'), s.g.setWeather('fog', true)), sees: '.sky.soon' },
   { name: 'fog', open: (s) => (s.g.setWeather('fog'), s.g.sim.state.tick += 9 * 480 * 30), sees: '.sky' },
   { name: 'joystick out, at a run', open: (s) => s.g.hud.stick.setAttribute('class', 'stick hint on run') },
@@ -239,10 +240,12 @@ export const CAVE_SCREENS: Screen[] = [
   { name: 'rubble that can be broken', open: (s) => (s.pack(['steelPick', 1]), s.mouth('sump')), sees: '.btn.main[data-verb=break]:not(.off)' },
   { name: 'rubble, being broken', open: (s) => (s.pack(['steelPick', 1]), s.mouth('sump'), s.play(50, true)), sees: '.btn.main[data-verb=break]:not(.off)' },
   { name: 'a mouth that has been cleared', open: (s) => (s.pack(['machete', 1]), s.mouth('rootcellar'), s.play(200, true), s.play(1)), sees: '.btn.main[data-verb=enter]:not(.off)' },
-  { name: 'a cave that is barred by its air', open: (s) => s.mouth('choir'), sees: '.btn.main.off[data-verb=enter]' },
-  { name: 'a cave that is barred by its air, and why', open: (s) => (s.mouth('choir'), s.play(2, true)), sees: '.toast' },
+  { name: 'a cave that is barred by its air, which says nothing', open: (s) => s.mouth('choir'), sees: '.btn.main[data-verb=enter]:not(.off)' },
+  { name: 'driven back out by that air', open: (s) => (s.mouth('choir'), s.play(9, true)), sees: '.health.struck, .hurt:not([style*="opacity: 0;"])' },
+  { name: 'at that air, with their pack behind it', open: (s) => (s.mouth('choir'), s.lost(1, 1), Object.assign(s.g.sim.state.packs[0]!, { area: 'choir' }), s.hush(), (s.g.sim.told = {}), s.play(3)), sees: '.toast' },
   { name: 'at the mouth with the air, and the mask goes on', open: (s) => (s.pack(['filterMask', 1]), s.mouth('choir'), s.hush(), s.masked()), sees: '.toast' },
-  { name: 'spores in a gap, without the mask', open: (s) => (s.cave('S', 'sump'), s.play(2, true)), sees: '.btn.main.off[data-verb=pass]' },
+  { name: 'spores in a gap, without the mask', open: (s) => s.cave('S', 'sump'), sees: '.btn.main[data-verb=pass]:not(.off)' },
+  { name: 'driven back from spores in a gap', open: (s) => (s.cave('S', 'sump'), s.play(9, true)), sees: '.health.struck, .hurt:not([style*="opacity: 0;"])' },
   { name: 'spores in a gap, with the mask', open: (s) => (s.cave('S', 'sump'), s.g.sim.state.player.pack.push({ item: 'filterMask', n: 1 }), s.play(3)), sees: '.toast' },
   { name: 'growth in a gap, without the machete', open: (s) => (s.cave('G', 'rootcellar'), s.play(2, true)), sees: '.btn.main.off[data-verb=cut]' },
   { name: 'rubble in a gap, being broken', open: (s) => (s.cave('R', 'rootcellar'), s.g.sim.state.player.pack.push({ item: 'steelPick', n: 1 }), s.play(40, true)), sees: '.btn.main[data-verb=break]:not(.off)' },
@@ -367,6 +370,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'title, about to open itself again', open: (s) => (s.g.showTitle(), s.g.pages.restarting(true)), sees: '[data-was]' },
   ...CARD_IDS.filter((id) => id !== 'need').map((id) => ({ name: `the card about ${id}`, open: new Function('s', `s.g.explain('${id}')`) as Screen['open'], sees: '.card .go' })),
   ...Object.keys(NEED_CARDS).map((need) => ({ name: `the card about ${need}`, open: new Function('s', `s.g.sim.state.player.needs.${need} = 10, s.g.explain('need')`) as Screen['open'], sees: '.card .go' })),
+  { name: 'the card about warmth, in the rain', open: (s) => (s.g.setWeather('rain'), (s.g.sim.state.player.needs.warmth = 10), s.g.explain('need')), sees: '.card .go' },
   { name: 'settings, controls', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=controls]')) },
   { name: 'settings, picture', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=picture]')) },
   { name: 'settings, sound', open: (s) => (s.g.pause(), window.__settings.set({ volumes: { effects: 0, music: 4, ambience: 10 } }), s.tap('[data-act=settings]'), s.tap('.settings [data-tab=sound]')) },
@@ -639,6 +643,8 @@ export async function stage(page: Page, width = 740, height = 360, inset = { lef
       root(fits) {
         const { state } = g.sim;
         s.cave(undefined, 'choir');
+        // Which end is on the left goes by the number of the game, and every line has a new one. With the same for all, the two lines about the second page show one on either side.
+        state.seed = 1;
         Object.assign(state.finale, { stage: 4, met: ['vale', 'warden'] });
         state.kept = [];
         state.caves.choir!.rooms = 1023;

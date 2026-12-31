@@ -20,6 +20,7 @@ import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, 
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { darkAt, darkness, dayTime } from '../sim/systems/time.ts';
+import { byFire } from '../sim/systems/needs.ts';
 import { skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Animal, AreaId, Player, SimEvent } from '../sim/types.ts';
@@ -116,6 +117,11 @@ const targetBytes = (t: RenderTarget) => {
 
 /** Seconds between two flakes from the same spores, and from how far away they are drawn. */
 const SMOKE = { every: 0.16, within: 16 };
+/** How wet somebody has to be to drip, and the seconds between two drops, or two wisps of steam beside a fire. */
+const DRIPS = { from: 0.4, every: 0.11, steams: 0.16 };
+const WATER = [0xcfe6f5, 0xa9cbe2, 0xe6f3fb];
+const STEAM = [0xe3e9ea, 0xcdd6d8];
+const SPORE_COLORS = [0xffd27a, 0xffe7b0, 0xd9a53a];
 
 /** Somebody who lies with their head or their feet right toward the camera looks as if they stood there. They are turned until they lie across the picture. */
 export function acrossFrom(turn: number, camera: number): number {
@@ -194,6 +200,7 @@ export class Engine {
   private unfit = true;
   private refillAt = 0;
   private time = 0;
+  private dripping = 0;
   private smoking: { area: string; at: { x: number; y: number; wide: number }[]; wait: number } = { area: '', at: [], wait: 0 };
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
@@ -421,6 +428,7 @@ export class Engine {
     this.steady.reset();
     this.air.reset();
     this.weather.reset();
+    this.player.forget();
     this.dirty = this.stale = true;
     const p = sim.state.player;
     this.focus.set(p.x, groundY(sim.area, p.x, p.y), p.y);
@@ -659,6 +667,14 @@ export class Engine {
           this.nudge(e.dx, e.dy, 0.34);
           this.shake = Math.max(this.shake, 0.22);
           break;
+        case 'cough':
+          // What they have breathed in, and what the breath blows up around them. No red on the figure: nobody has struck it.
+          this.particles.burst(e.x - e.dx * 0.4, y(e.x, e.y) + 1.2, e.y - e.dy * 0.4, { n: 26, speed: 1.5, up: 1.1, gravity: 0.5, life: 1.3, size: 0.11, drag: 1.2, colors: SPORE_COLORS });
+          this.nudge(e.dx, e.dy, 0.3);
+          break;
+        case 'tickle':
+          this.player.clearThroat();
+          break;
         case 'dodge':
         case 'step':
           if (e.type === 'dodge' || e.loud >= 8) this.particles.burst(e.x, y(e.x, e.y) + 0.1, e.y, { n: e.type === 'dodge' ? 7 : 2, speed: 0.9, up: 0.8, gravity: 3, life: 0.45, size: 0.1, colors: [0xc9b78a, 0xa79c7e] });
@@ -744,8 +760,22 @@ export class Engine {
     const p = sim.state.player;
     for (const o of this.smoking.at) {
       if (Math.hypot(o.x - p.x, o.y - p.y) > SMOKE.within || !isOpen(sim, o.x, o.y)) continue;
-      this.particles.burst(o.x + (Math.random() - 0.5) * 2 * o.wide, groundY(a, o.x, o.y) + 0.5 + Math.random() * 0.7, o.y, { n: 1, speed: 0.35, up: 0.5, gravity: 0.1, life: 2.4, size: 0.11, drag: 0.2, colors: [0xffd27a, 0xffe7b0, 0xd9a53a] });
+      this.particles.burst(o.x + (Math.random() - 0.5) * 2 * o.wide, groundY(a, o.x, o.y) + 0.5 + Math.random() * 0.7, o.y, { n: 1, speed: 0.35, up: 0.5, gravity: 0.1, life: 2.4, size: 0.11, drag: 0.2, colors: SPORE_COLORS });
     }
+  }
+
+  /** Water runs off whoever stands in the rain, and beside a fire they steam until they are dry. */
+  private drip(sim: Sim, dt: number): void {
+    const { wet } = this.player;
+    this.dripping -= dt;
+    if (wet < DRIPS.from || this.dripping > 0 || dt <= 0) return;
+    const { x, y, z } = this.player.group.position;
+    const steams = byFire(sim);
+    this.dripping = steams ? DRIPS.steams : DRIPS.every / wet;
+    const off = () => (Math.random() - 0.5) * 0.45;
+    this.particles.burst(x + off(), y + (steams ? 1.3 : 0.6 + Math.random() * 0.7), z + off(), steams
+      ? { n: 1, speed: 0.12, up: 0.55, gravity: -0.2, life: 1.1, size: 0.13, drag: 0.3, colors: STEAM }
+      : { n: 1, speed: 0.15, up: 0.1, gravity: 9, life: 0.45, size: 0.075, colors: WATER });
   }
 
   private nudge(dx: number, dy: number, by: number): void {
@@ -769,7 +799,9 @@ export class Engine {
     const { shot } = this;
     // They lie there by now, however few pictures there were of the fall.
     if (shot?.shot.alone && p.defeated) this.player.pose.down = 1;
-    this.player.sync(p, a, alpha, dt, sim.masked);
+    this.player.chill(sim, dt, this.settings.shake === 0);
+    this.drip(sim, dt);
+    this.player.sync(p, a, alpha, dt, sim);
     // Whoever lies there.
     if (shot?.shot.alone) this.player.group.rotation.y = acrossFrom(this.player.group.rotation.y, this.yaw);
     const alone = shot?.shot.alone === true;

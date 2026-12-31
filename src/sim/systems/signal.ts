@@ -145,7 +145,7 @@ export function goalOf(sim: Sim): string {
 function wayToFit(sim: Sim): string {
   const lead = leadOf(sim);
   const at = heardFrom(sim, lead);
-  if (lead.item !== FITS || withoutRadio(sim)) return wayTo(sim).replace(GOALS_MET.find, GOALS_SEEK.find).replace(' to get to her', ' to get to it');
+  if (lead.item !== FITS || withoutRadio(sim)) return wayTo(sim).replace(GOALS_MET.find, GOALS_SEEK.find);
   const near = at !== null && closeTo(sim, at);
   if (lead.area === sim.state.player.area) return GOALS_SEEK[near ? 'close' : 'here'];
   const inside = getArea(lead.area).cave;

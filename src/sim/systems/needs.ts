@@ -1,5 +1,5 @@
 import type { LightKind } from '../../data/light.ts';
-import { DRAIN, HEALING, LASTS, NEEDS, WARMTH, WEAK, type Need, type Region } from '../../data/needs.ts';
+import { DRAIN, HEALING, LASTS, NEEDS, SHIVER, WARMTH, WEAK, type Need, type Region } from '../../data/needs.ts';
 import { SLEEP } from '../../data/sleep.ts';
 import { DT, PLAYER } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
@@ -7,8 +7,8 @@ import type { Sim } from '../sim.ts';
 import type { Cause, Player } from '../types.ts';
 import { G, groundAt, isWater, regionAt } from '../world/area.ts';
 import { burningTorch } from './light.ts';
-import { darkness } from './time.ts';
-import { raining, underRoof } from './weather.ts';
+import { darkness, dayNumber } from './time.ts';
+import { rainedOn, raining, underRoof } from './weather.ts';
 
 /** In the order that the HUD shows them. */
 export const NEED_IDS: readonly Need[] = ['thirst', 'warmth', 'hunger'];
@@ -38,6 +38,8 @@ export interface Surroundings {
   /** In the black water of the Sump, up to the chest. */
   chill?: boolean;
   rain: boolean;
+  /** On the first day, with no fire built yet. */
+  first?: boolean;
   /** Under a roof. */
   covered: boolean;
   coat: boolean;
@@ -47,41 +49,73 @@ export interface Surroundings {
   heat: readonly { kind: LightKind; dist: number }[];
 }
 
+/** What a fire gives to somebody so far from it. */
+function warms({ kind, dist }: Surroundings['heat'][number]): number {
+  const h = WARMTH.heat[kind];
+  return h && dist <= h.within ? h.warmth : 0;
+}
+
+/** Whether they stand near enough to a fire to be warmed by it. */
+export const byFire = (sim: Sim): boolean => heatAround(sim).some((h) => warms(h) > 0);
+
+/** Whether it is the rain that takes their warmth now. Beside a fire it does not get the better of them. */
+export const chilled = (sim: Sim): boolean => rainedOn(sim) && !byFire(sim);
+
+const heatAround = (sim: Sim): Surroundings['heat'] => {
+  const p = sim.state.player;
+  return sim.lamps.filter((l) => l.area === p.area).map((l) => ({ kind: l.kind, dist: Math.hypot(l.x - p.x, l.y - p.y) }));
+};
+
 /** The warmth that the player would settle at if nothing changed, 0 to 100. */
 export function warmthTarget(s: Surroundings): number {
   let t = s.cave ? WARMTH.cave : WARMTH.day + (WARMTH.night - WARMTH.day) * s.dark + WARMTH.region[s.region];
-  if (s.rain && !s.covered && !s.coat) t += WARMTH.rain;
+  if (s.rain && !s.covered && !s.coat) t = inRain(t, s);
   if (s.wet) t += WARMTH.wading;
   if (s.torch) t += WARMTH.torch;
   if (s.coat) t += WARMTH.coat;
   // Only the warmest counts: a ring of fires is not a furnace.
-  t += Math.max(0, ...s.heat.map(({ kind, dist }) => {
-    const h = WARMTH.heat[kind];
-    return h && dist <= h.within ? h.warmth : 0;
-  }));
+  t += Math.max(0, ...s.heat.map(warms));
   if (s.chill) t += WARMTH.chill;
   return Math.max(0, Math.min(NEEDS.full, t));
 }
 
+/** What the rain leaves of a warmth. */
+function inRain(t: number, { dark, first }: Surroundings): number {
+  const { day, night, least } = WARMTH.rain;
+  const takes = first ? WARMTH.firstRain : day;
+  // Whoever is colder than that without it does not get warmer by it.
+  return Math.max(t + takes + (night - takes) * dark, Math.min(t, least * (1 - dark)));
+}
+
+/** Nobody has built a fire on this island yet, and it is still the day of the landing. */
+const isFirst = (sim: Sim): boolean => dayNumber(sim) === 1 && !sim.state.structures.some((s) => s.kind === 'campfire' && s.done);
+
+/** 0 to 1: how much they shiver. */
+export const shivering = (p: Player): number => Math.max(0, Math.min(1, (SHIVER.from - p.needs.warmth) / (SHIVER.from - SHIVER.most)));
+
 export function surroundings(sim: Sim): Surroundings {
   const p = sim.state.player;
   const ground = groundAt(sim.area, p.x, p.y);
+  const rain = raining(sim);
   return {
     dark: darkness(sim),
     wet: isWater(ground),
     ...(ground === G.chill && { chill: true }),
     coat: has(p.pack, 'hideCoat'),
     torch: burningTorch(p) !== null,
-    heat: sim.lamps.filter((l) => l.area === p.area).map((l) => ({ kind: l.kind, dist: Math.hypot(l.x - p.x, l.y - p.y) })),
+    heat: heatAround(sim),
     region: regionAt(sim.area, p.x, p.y),
     ...(sim.area.cave && { cave: true }),
     covered: underRoof(sim),
-    rain: raining(sim),
+    rain,
+    ...(rain && isFirst(sim) && { first: true }),
   };
 }
 
 /** Runs the needs down, and lets them hurt or the player heal. */
 export function stepNeeds(sim: Sim): void {
+  // Something else was the end of them a moment ago, and that is what they died of.
+  if (sim.state.player.defeated) return;
   passNeeds(sim, DT);
 }
 

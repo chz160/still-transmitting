@@ -63,6 +63,7 @@ const NIGHT = TIME.day - 60;
 const DUSK = TIME.duskStarts - TIME.start + 1;
 /** Everything that lights up or darkens the whole screen for a moment, how long to look at it, what happens one picture later, what to tap half way through, and what flashes when that is allowed. */
 const MOMENTS: (Screen & { seconds: number; next?: Screen['open']; then?: string; flashes: string[] })[] = [
+  { name: 'spores in the throat', seconds: 2, flashes: ['layer hurt', 'layer hurt, there at once'], open: (s) => s.on({ type: 'cough', x: 0, y: 0, dx: 0, dy: 1, damage: 12 }) },
   { name: 'a hit', seconds: 2, flashes: ['layer hurt', 'layer hurt, there at once'], open: (s) => s.on({ type: 'playerHurt', x: 0, y: 0, damage: 20 }) },
   { name: 'close to defeat, and red until something is done', seconds: 5, flashes: ['layer hurt, there at once'], open: (s) => void (s.g.sim.state.player.hp = 20) },
   { name: 'the beacon at night', seconds: 7, flashes: ['beacon'], open: (s) => {
