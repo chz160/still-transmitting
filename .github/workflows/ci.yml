@@ -53,10 +53,10 @@ jobs:
       - run: npm run ordeal -- --seeds 60 --heirs 24 | tee -a "$GITHUB_STEP_SUMMARY"
   # The automated player plays the whole story, each game in one go from the landing to the credits and two days on, with its inputs alone: seeds 1 to 20 with
   # care, and six games in which somebody dies for good first and the next one has to finish. Half of them choose the one ending and half the other. A game that does not get there fails
-  # the run, at the latest after its 40 days or after 4 minutes. What happened in each is on the page of the run and in a file (#40). tests/unit/ci.test.ts holds the split.
+  # the run, at the latest after its 40 days or after 400 seconds, about four times what most of them take. What happened in each is on the page of the run and in a file (#40). tests/unit/ci.test.ts holds the split.
   story:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 22
     strategy:
       fail-fast: false
       matrix:
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run bot -- --story --patience 240 --json story.json --style ${{ matrix.games }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm run bot -- --story --patience 400 --json story.json --style ${{ matrix.games }} | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

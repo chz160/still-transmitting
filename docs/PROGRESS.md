@@ -114,8 +114,8 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
 **The whole story** (#35). `npm run bot -- --story --seeds 20` plays from the landing to the credits and two days on, each game in one go and with nothing but inputs, and fails if one does not get there. Odd seeds end with silence, even ones with the transmission. `--json file` writes all of the
-table and more into a file, for the balance (#40): days and minutes to each cave and to the end, deaths and causes, raids, health lost by cause, meals, hits by weapon, and who was met. CI plays 26 of these games on every merge, in four jobs of about two to three minutes; tables and files are on the page of the run.
-Measured on 12d8b5f, on the machines of CI. **The careful bot on seeds 1 to 20: all 20 came to the end,** ten with each ending. "Minutes" are those that were played until the choice; nights that are slept through take a moment. The numbers under the caves are the days on which it first went in; here it always came out with what lies there on the same day.
+table and more into a file, for the balance (#40): days and minutes to each cave and to the end, deaths and causes, raids, health lost by cause, meals, hits by weapon, and who was met. CI plays 26 of these games on every merge, in four jobs of two to four and a half minutes; tables and files are on the page of the run.
+Measured on 1a4086b, on the machines of CI. **The careful bot on seeds 1 to 20: all 20 came to the end,** ten with each ending. "Minutes" are those that were played until the choice; nights that are slept through take a moment. The numbers under the caves are the days on which it first went in; here it always came out with what lies there on the same day.
 
 | seed | ending | by | on day | minutes | taken alive | deaths | tidewell | rootcellar | sump | choir | raids | health lost to | ate and drank | hits with |
 |---:|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|---|
@@ -130,7 +130,7 @@ Measured on 12d8b5f, on the machines of CI. **The careful bot on seeds 1 to 20: 
 | 9 | silence | no. 1 | 9 | 42 | 0 | - | 3 | 7 | 8 | 9 | 0 | warden 120, spores 40, kept 23 | berries 34, cleanWater 17, cookedMeat 4 | machete 61 |
 | 10 | transmit | no. 1 | 11 | 50 | 0 | - | 3 | 7 | 8 | 9 | 0 | spores 55, warmth 25, warden 24, kept 23 | berries 48, cleanWater 18, cookedMeat 3 | machete 49, spear 1 |
 | 11 | silence | no. 1 | 8 | 43 | 0 | - | 3 | 6 | 7 | 8 | 0 | warden 96, spores 45, kept 28 | berries 45, cleanWater 14 | machete 49 |
-| 12 | transmit | no. 1 | 10 | 45 | 1 | - | 3 | 7 | 8 | 9 | 0 | kept 140, spores 123, warden 48 | berries 50, cleanWater 15 | machete 63 |
+| 12 | transmit | no. 1 | 10 | 45 | 1 | - | 3 | 7 | 8 | 9 | 0 | kept 140, spores 123, warden 48 | berries 50, cleanWater 15 | machete 65 |
 | 13 | silence | no. 1 | 7 | 31 | 0 | - | 3 | 5 | 6 | 7 | 0 | spores 40 | berries 39, cleanWater 12 | machete 52 |
 | 14 | transmit | no. 1 | 10 | 46 | 0 | - | 3 | 5 | 7 | 8 | 0 | kept 118, spores 105, warmth 29, warden 24 | berries 38, cleanWater 17, cookedMeat 4 | machete 65, spear 1 |
 | 15 | silence | no. 1 | 8 | 38 | 0 | - | 3 | 7 | 7 | 8 | 0 | spores 65, kept 49 | berries 44, cleanWater 13 | machete 53, torch 2 |
@@ -153,7 +153,7 @@ Kept, spores, Warden and warmth together took 182 health in a game on average, 7
 | 5 | silence | no. 2 | 19 | 120 | 1 | day 9: kept | 11 | 18 | 18 | 19 | 0 | kept 115, boar 64, spores 40, warmth 36, warden 24 | berries 97, cleanWater 28 | machete 56, spear 47 |
 | 6 | transmit | no. 2 | 16 | 92 | 1 | day 6: boar | 8 | 13 | 13 | 14 | 0 | kept 181, warden 144, warmth 89, boar 69, spores 25 | berries 73, cleanWater 24, ration 1 | machete 64, spear 38 |
 
-**Forty more, seeds 21 to 60,** on ad1c506 and on another computer: all 40 careful ones came to the end, on day 8 to 16 and after 45 (36 to 73) minutes. One was taken alive, nobody died, and there was no raid either. Two small changes to the bot after that altered none of the first twenty.
+**Forty more, seeds 21 to 60,** on ad1c506 and on another computer: all 40 careful ones came to the end, on day 8 to 16 and after 45 (36 to 73) minutes. One was taken alive, nobody died, and there was no raid either. What was changed after that, in the bot and by #179, altered one of the first twenty by two blows.
 
 **Not every heir gets there.** Of the reckless seeds 7 to 22, which CI does not play, 15 of 16 finished (run by hand, 7 to 17 on df285c5 and the others on 12d8b5f). Seed 20 did not in 40 days: its bag was full, and it threw things away, picked them up again and could not reach its bed for what lay around it. Its own things
 still have the button before the bed has; that is #172. Play that seed again once it is in.
