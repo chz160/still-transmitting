@@ -84,8 +84,8 @@ class Phone {
   way: Way = 'arrives';
   /** Copies that have come to the end of their way. */
   sent = 0;
-  /** The browser's databases do not even open. */
-  hung = false;
+  /** The browser's databases do not even open, or only the one with the notes about the backup does not. */
+  hung: boolean | 'notes' = false;
   /** What the browser has written down of localStorage about the backup, if it is not the latest. It does so when it likes, so a test that needs one certain state has to say which. */
   stored: [key: string, value: string] | null = null;
   private readonly dir = mkdtempSync(join(tmpdir(), 'st-phone-'));
@@ -101,7 +101,14 @@ class Phone {
     await countGl(page, false);
     await holdFrames(page);
     await watched(page);
-    if (this.hung) await page.addInitScript(() => void (indexedDB.open = (() => ({})) as unknown as typeof indexedDB.open));
+    if (this.hung) {
+      await page.addInitScript((all) => {
+        const { open } = IDBFactory.prototype;
+        IDBFactory.prototype.open = function (name, version) {
+          return all || name.endsWith('/backup') ? ({} as IDBOpenDBRequest) : open.call(this, name, version);
+        };
+      }, this.hung === true);
+    }
     if (this.stored) await page.addInitScript(([key, value]) => localStorage.setItem(key, value), this.stored);
     await page.route('**/api/backup', async (route) => {
       const q = route.request();
@@ -437,14 +444,17 @@ test.describe('a copy of a game that is not on the disk', () => {
     const page = await phone.on();
     await play(page, 'Continue');
     await expect.poll(async () => phone.sent === 2 && (await page.evaluate(() => window.__game.backup.link!.sum)) === phone.server.rows()[0]!.sum).toBe(true);
+    // Comes after everything that has to do with that copy, and changes nothing.
+    await page.evaluate(() => window.__game.backup.fetch(window.__game.backup.link!.code));
+    await page.evaluate(() => void (window.__log.length = 0));
     await button(page, 'Resume').tap();
     await page.evaluate(() => window.__frames(5));
     await page.evaluate(() => window.__game.pause());
-    // An ordinary save, as quick as ever.
-    await expect.poll(() => log(page)).toContain('game: default');
-    await expect.poll(() => page.evaluate(() => window.__game.saves.trouble)).toBeNull();
-    await page.evaluate(() => void (window.__log.length = 0));
+    // An ordinary save, as quick as ever. All of it is over before the copy is asked for, or it could be taken for a part of that.
+    await expect.poll(async () => (await log(page)).filter((o) => o.startsWith('game'))).toEqual(['game: default', 'game: written']);
     await button(page, 'Backup').tap();
+    await expect(button(page, 'Back up now')).toBeVisible();
+    await page.evaluate(() => void (window.__log.length = 0));
     await button(page, 'Back up now').tap();
     await expect(said(page)).toHaveText('Your game has been copied.');
     const all = await log(page);
@@ -619,5 +629,43 @@ test.describe('a copy of a game that is not on the disk', () => {
     await expect(said(page)).toHaveText('Your game has been copied.', { timeout: 30_000 });
     expect(phone.server.rows()).toHaveLength(1);
     expect(phone.server.rows()[0]!.sum).not.toBe(sum);
+  });
+
+  test('is not replaced without asking by another game when the backup is turned on again, because the database with the notes only answers in the next visit and is empty', async () => {
+    phone.hung = 'notes';
+    let page = await phone.on();
+    await play(page, 'Play');
+    phone.way = 'arrives, but the answer is lost';
+    await button(page, 'Backup').tap();
+    await button(page, 'Turn on').tap();
+    await expect.poll(() => phone.sent, { timeout: 30_000 }).toBe(1);
+    const early = await page.evaluate(() => Object.entries(localStorage as unknown as Record<string, string>).find(([key]) => key.endsWith('/backup'))!);
+    const { fresh, code: none } = JSON.parse(early[1]) as { fresh: string; code?: string };
+    expect(none).toBeUndefined();
+    phone.way = 'arrives';
+    await button(page, 'Turn on').tap();
+    const code = (await page.locator('.code').textContent({ timeout: 30_000 }))!;
+    expect(await page.evaluate(() => window.__game.backup.link!.code)).toBe(fresh);
+    const { sum } = phone.server.rows()[0]!;
+    await phone.off();
+
+    phone.hung = false;
+    phone.stored = early;
+    page = await phone.on();
+    await button(page, 'New game').tap();
+    await button(page, 'Start over').tap();
+    await page.evaluate(() => Object.assign(window.__game.sim.state, { kept: [], visits: null }));
+    await page.evaluate(() => window.__frames(5));
+    await page.evaluate(() => window.__game.pause());
+    await button(page, 'Backup').tap();
+    await button(page, 'Turn on').tap();
+    // The code that the player may have written down, and no claim that this game is safe there.
+    await expect(page.locator('.code')).toHaveText(code, { timeout: 30_000 });
+    await expect(said(page)).toHaveText('This phone does not know the copy, so it no longer renews it. Back up now shows both games first.');
+    expect(phone.server.rows()[0]!.sum).toBe(sum);
+    await button(page, 'Back up now').tap();
+    await expect(page.getByRole('heading', { name: 'Replace the copy?' })).toBeVisible();
+    expect(phone.server.rows()).toHaveLength(1);
+    expect(phone.server.rows()[0]!.sum).toBe(sum);
   });
 });
