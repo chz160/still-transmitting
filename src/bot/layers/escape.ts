@@ -15,6 +15,7 @@ import type { Act, Layer, Mind } from '../mind.ts';
 import { unlit } from '../places.ts';
 import type { SeenKept } from '../view.ts';
 import { makeRoom } from '../work.ts';
+import { fitForHim } from './ending.ts';
 import type { Fight } from './fight.ts';
 import { treat } from './needs.ts';
 
@@ -101,7 +102,7 @@ export class Escape implements Layer {
     const spent = (v.tick - this.since) / TICK_RATE;
     const find = p.held ? null : this.finds(m, go);
     if (find) return find;
-    if (!p.held && m.room && this.hasBusiness(m)) {
+    if (!p.held && !v.chamber && m.room && this.hasBusiness(m)) {
       const act = go('room', m.room, 1, 'goes to the last room');
       if (act) return act;
     }
@@ -128,7 +129,7 @@ export class Escape implements Layer {
   /** Whether there is something left to do in the last room, and it can do it now. */
   private hasBusiness(m: Mind): boolean {
     if (this.inside !== LAST_CAVE || m.decided) return false;
-    return m.won ? m.end === 'silence' || (m.end === 'transmit' && (!m.asked || m.have('modulator') > 0)) : m.view.me.hp >= BOT.fit;
+    return m.won ? m.end === 'silence' || (m.end === 'transmit' && (!m.asked || m.have('modulator') > 0)) : fitForHim(m);
   }
 
   /** Whether there is a reason to stay for somebody who came by themselves. */

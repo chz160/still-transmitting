@@ -5,7 +5,7 @@ import { HEARING, MARKS, SIGNS, SOUND_CUES, type MarkLook, type SignName, type S
 import { LEVELS, LOUD, type Levelled } from '../../src/data/levels.ts';
 import { FIGURE_SECONDS, FIGURES as FIGURES_OF, FIRST, MOODS, STAGE_SOUNDS, type Figure, type Mood } from '../../src/data/music.ts';
 import { SIGNAL } from '../../src/data/signal.ts';
-import { BED_NAMES, GROUND_STEPS, VOLUME, type Bed, type Part } from '../../src/data/sounds.ts';
+import { BED_NAMES, GROUND_STEPS, VOLUME, WEATHER, type Bed, type Part } from '../../src/data/sounds.ts';
 import type { ClipName } from '../../src/audio/clips.ts';
 import { holdFrames } from '../helpers/page.ts';
 import { above, apart, BANDS, bands, db, differ, evenBeat, heldNote, loudest, manner, overall, peak, unpack } from '../helpers/audio.ts';
@@ -254,13 +254,13 @@ for (const hour of ['night', 'day'] as const) {
 const from = (away: number) => (1 - away / HEARING.earshot) ** 1.5;
 
 /** By how many dB each of these stands out of the rest in its best band while it lasts, and by how many the rest has stepped back for it. The phone is set as it comes. */
-async function standOut(scene: Pick<Take, 'music' | 'beds'>, cues: readonly { name: SoundName; gain: number }[], gap: number): Promise<{ name: SoundName; by: number; back: number }[]> {
+async function standOut(scene: Pick<Take, 'music' | 'beds'>, cues: readonly { name: SoundName; gain: number; dull?: boolean }[], gap: number): Promise<{ name: SoundName; by: number; back: number }[]> {
   let end = 2;
-  const effects = cues.map(({ name, gain }) => {
+  const effects = cues.map(({ name, gain, dull }) => {
     // On a step of the lab, or the measured time would begin before the sound does.
     const at = Math.ceil((end + gap) * 20) / 20;
     end = at + clips[name].length / RATE;
-    return { at, name, options: { gain, pan: 0 } };
+    return { at, name, options: { gain, pan: 0, dull } };
   });
   const seconds = end + 0.5;
   const [rest] = await take({ seconds, ...scene, effects, only: 'rest' });
@@ -308,6 +308,32 @@ for (const [mood, stage] of [['day', 'watch'], ['night', 'raid'], ['dawn', 'watc
     expect(mean(list.flatMap(([, g]) => g.back))).toBeGreaterThan(10);
   });
 }
+
+test('what the fog hides is heard over the fog, a fire and the sea on a phone, by day and by night, and it is dull and on neither side', async () => {
+  test.slow();
+  const names = ['tread', 'murmur', 'forage', 'grunt', 'call', 'radio', 'hit'] as const;
+  const dull = names.map((name) => ({ name, gain: 1, dull: true }));
+  for (const mood of ['day', 'night'] as const) {
+    // The rest of the surroundings is as much as fog lets through.
+    const beds = { fog: { gain: 1, pan: 0 }, fire: { gain: 1, pan: 0 }, sea: { gain: WEATHER.fog.rest, pan: 0 } };
+    const got = await standOut({ music: { mood, stage: 'watch', seed: 3 }, beds }, dull, 3);
+    const line = `${mood}: ${got.map((g) => `${g.name} ${g.by.toFixed(1)}`).join(', ')} dB`;
+    console.log(line);
+    expect(Math.min(...got.map((g) => g.by)), line).toBeGreaterThan(5);
+  }
+  /** The share of it that is above 2 kHz. */
+  const high = (d: Float32Array) => ((all) => all.filter((_, k) => BANDS[k]! >= 2000).reduce((n, v) => n + v, 0) / all.reduce((n, v) => n + v, 0))(BANDS.map((_, k) => bands(d, RATE).reduce((n, b) => n + b[k]!, 0)));
+  for (const name of names) {
+    const [[l, r], [plain]] = [await take({ seconds: 2, effects: [{ at: 0.5, name, options: { pan: 1, dull: true } }] }), await take({ seconds: 2, effects: [{ at: 0.5, name, options: { pan: 0 } }] })];
+    expect(l, name).toEqual(r);
+    const phone = (d: Float32Array) => loudest([d], RATE, true);
+    console.log(`${name}: ${phone(l).toFixed(1)} LUFS dull on a phone, ${phone(plain).toFixed(1)} plain`);
+    // Softer than the same beside the player, and still something.
+    expect(phone(l), name).toBeLessThan(phone(plain) - 3);
+    expect(high(l), name).toBeLessThan(high(plain) * 0.6);
+    expect(phone(l), name).toBeGreaterThan(-50);
+  }
+});
 
 test('the hum before a raid is heard over all else from dusk on, and louder until they come', async () => {
   test.slow();

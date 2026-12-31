@@ -14,7 +14,7 @@ import { blowOf, depthIn, inChamber, isUp, talkNow, wardenOf } from '../sim/syst
 import { breathAt } from '../sim/systems/hazards.ts';
 import { inSight, relayRuns, sees } from '../sim/systems/light.ts';
 import { goalOf } from '../sim/systems/signal.ts';
-import { rainedOn } from '../sim/systems/weather.ts';
+import { lostInFog, rainedOn } from '../sim/systems/weather.ts';
 import { dayNumber, dayTime, darkness, phase, type Phase } from '../sim/systems/time.ts';
 import type { AnimalMode, Body, Drop, KeptMode, LostPack, Player, Structure } from '../sim/types.ts';
 
@@ -147,14 +147,15 @@ export class Senses {
     const away = (at: Point) => Math.hypot(at.x - p.x, at.y - p.y);
     const shown = (b: Body) => b.area === p.area && exposed(sim, b);
     this.heard = this.heard.filter((h) => state.tick - h.at < BOT.hears * TICK_RATE && h.at <= state.tick);
+    // What the fog hides comes from no side, so there is nothing that it could do about it.
     for (const e of sim.events) {
       const what = e.type === 'animalAlert' && isBeast(e.kind) ? 'grunt' : EVENTS[e.type];
-      if (what && 'x' in e && away(e) < HEARING.earshot) this.heard.push({ what, x: e.x, y: e.y, at: state.tick });
+      if (what && 'x' in e && away(e) < HEARING.earshot && !lostInFog(sim, e)) this.heard.push({ what, x: e.x, y: e.y, at: state.tick });
     }
     for (const ears of this.ears) {
       const sign = ears.step(sim, () => {});
       // Of the peaceful animals only a boar matters. The others do nobody any harm.
-      if (sign && sign.sound !== 'forage') this.heard.push({ what: sign.sound === 'grunt' ? 'grunt' : 'sign', x: sign.x, y: sign.y, at: state.tick });
+      if (sign && sign.sound !== 'forage' && !lostInFog(sim, sign)) this.heard.push({ what: sign.sound === 'grunt' ? 'grunt' : 'sign', x: sign.x, y: sign.y, at: state.tick });
     }
     return {
       tick: state.tick, seconds: sim.seconds, day: dayNumber(sim), time: dayTime(sim), phase: phase(sim), dark: darkness(sim), wet: rainedOn(sim), me: p, target: pickTarget(sim), lit: incoming(sim, true) !== null,

@@ -1,6 +1,7 @@
 import { OMENS } from '../data/attention.ts';
 import type { SoundName } from '../data/cues.ts';
 import type { NodeKind } from '../data/nodes.ts';
+import { DAY_SIGHT } from '../data/light.ts';
 import { DT } from '../data/tuning.ts';
 import type { Sim } from '../sim/sim.ts';
 import { gathering, hushed } from '../sim/systems/attention.ts';
@@ -18,7 +19,7 @@ const PERCHES: ReadonlySet<NodeKind> = new Set(['pine', 'birch', 'paleTree', 'de
 
 /**
  * Birds, and the hum before a raid. Birds sing by day until one of the Kept comes near: then they fly up from a tree on that side, and it is quiet.
- * Before a raid they are gone from dusk on, and the hum takes their place. This is only sound and picture, so it is worked out here and never saved.
+ * They are silent in fog. Before a raid they are gone from dusk on, and the hum takes their place. This is only sound and picture, so it is worked out here and never saved.
  */
 export class Omens {
   /** Seconds until the next bird, and until the next swell of the hum. */
@@ -36,6 +37,9 @@ export class Omens {
     }
     this.hum -= DT;
     this.bird -= DT;
+    // None sings in fog, and then none flies up either: that would show on which side somebody is whom the fog hides.
+    const fog = sim.clearFor < DAY_SIGHT;
+    if (fog) Object.assign(this, { singing: false, bird: Math.max(this.bird, OMENS.calm) });
     const near = gathering(sim);
     if (near) {
       if (this.singing) return this.fly(sim, near.from);
