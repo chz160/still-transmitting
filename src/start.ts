@@ -1,7 +1,10 @@
+// First of all, before the settings are read: see there.
+import { TRIAL } from './platform/apart.ts';
 import { startPlace, wasPlayed } from './platform/place.ts';
 import { openingSeen } from './platform/scenes.ts';
 import { canTurnScreen, enterFullscreen, isPortrait, onLeaveFullscreen } from './platform/screen.ts';
 import { settings } from './platform/settings.ts';
+import { startCard } from './trial/pages.ts';
 import { dress } from './ui/dress.ts';
 import { closeHomeGuide } from './ui/homeGuide.ts';
 import { make } from './ui/make.ts';
@@ -46,7 +49,7 @@ declare global {
 // Before anything is on the screen that could move or be small.
 dress(settings.now);
 
-const title = make(titlePage(wasPlayed(startPlace().name) !== false, '', true, openingSeen()));
+const title = make(__PREVIEW__ && TRIAL ? startCard(TRIAL) : titlePage(wasPlayed(startPlace().name) !== false, '', true, openingSeen()));
 const layer = make('<div class="layer"></div>');
 layer.append(title);
 

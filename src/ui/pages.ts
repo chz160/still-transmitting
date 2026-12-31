@@ -149,7 +149,7 @@ export const pausePage = (day = '', name = '') => `
     <h2>Paused${name && `<small>${name}</small>`}</h2>
     ${day && `<p>${day}</p>`}
     <div class="row"><button class="go" data-act="resume">${day ? 'Continue' : 'Resume'}</button>${NEW_GAME}<button class="go quiet" data-act="backup">Backup</button><button class="go quiet" data-act="settings">Settings</button></div>
-    ${__PREVIEW__ ? '<div class="row"><button class="go quiet" data-act="stats">Performance readout</button></div>' : ''}
+    ${__PREVIEW__ ? '<div class="row"><button class="go quiet" data-act="stats">Performance readout</button><button class="go quiet" data-act="measure">Measure this phone</button></div>' : ''}
     <button class="go quiet update" data-act="update" hidden>Update now</button>
   </section>`;
 

@@ -507,7 +507,8 @@ Three things take long on a phone: building the game, building graphics programs
 - **What the browser says only once must be heard before the first piece.** The page has loaded long before the game is there. So `hearBrowser` (`platform/offline.ts`) listens at the top of `main.ts` for the offer to install, `keepOffline`
   asks for a new version that has taken over meanwhile, `start.ts` stops the zooming and does what the settings say (`ui/dress.ts`), and a tap on Play makes the `AudioContext` that `Sound` takes over (`early.audio`). A listener that is new in `Game` or in
   `keepOffline` needs the question what happens to an event before that. Storing the game and looking for a new version wait until the game is there: they would compete with it.
-- `begin` in `main.ts` builds the game in pieces: the engine, the programs that it hands to the browser, the map in several parts (`areaInSteps`), the `Game`, and the models of its first picture. Between two
+- `begin` in `main.ts` builds the game in pieces: the renderer, the player's body, the engine with both (`Parts`), the programs that it hands to the browser, the map in a dozen parts and more (`areaInSteps`), what every game asks about its map
+  (`prepareGround`, `prepareAnimals`), the noise of all sounds, a new game, the `Game`, and the models of its first picture. Between two
   pieces taps come through, and after one the next piece waits until the page has been painted (`shown`). A pause alone does not do that, so the answer would only show after the next piece. The pauses are messages and not timers, which come once a second in a tab in the background. After that
   every frame has a share of what is left (`READY`).
 - **Graphics programs** (`render/prepare.ts`): `Programs` builds all of them, with the lights and shadows of the game, once with shadows and once without, a few in each frame, and again with every new
@@ -531,6 +532,21 @@ Three things take long on a phone: building the game, building graphics programs
     the source with the prepared ones and plays through all that is in the tables, `tests/unit/queue.test.ts` does it for the models. In preview builds `toGeometry` leaves a mark `model` in the timeline of the browser's tools, and `begin` one for each piece. By these a
     test sees models that are made in the middle of the first picture. Put new things that a save can hold into the game that it opens.
 - **In tests** `holdFrames` and `waitForGame` (`tests/helpers/page.ts`) make opening a page wait until the game is ready, with the first picture if the frames are held. `__game.play()` builds what is missing at once.
+
+## Measuring on a phone
+
+In preview builds `?scene=raid`, `?scene=forest` and `?scene=warden` open a game that stands ready in one of the three worst scenes, plays it for a minute and shows one page of numbers. `?scene` lists them, and "Measure this phone" on the
+pause page leads there (#41). Everything of it is in `src/trial`, which only a preview build has: `TRIAL` is null in any other, so the build leaves the rest out, and `tests/unit/trial.test.ts` builds both and looks.
+
+- **Nothing of the player's is touched.** `platform/apart.ts` is the first import of `start.ts` and of `main.ts`. In a scene it puts storage of its own, which forgets everything with the page, in the place of `localStorage` and `sessionStorage`, and there is no
+  `indexedDB` and no `caches`. If a browser does not allow that, no scene opens. So no part of the game needs to know about scenes, and a new part that stores something is held off as well. The scene does not install the service worker, and takes a name of its own (`startPlace`), so another tab
+  with the game does not think that it has been opened twice. `tests/e2e/trial.spec.ts` compares every byte.
+- **The scenes** are made in `trial/scenes.ts` with the rules of the game (`place`, `work`, `arrive`), and `trial/player.ts` plays them through `Input` like everybody. `hold` keeps a scene as heavy as it is meant to be: whoever falls comes back, and the player does not die.
+- **The minute** (`trial/run.ts`): three seconds to settle, 50 s of play as anybody has it, 10 s without the cap of 60 at the quality that it had come to, and half a second with nothing to draw. Turning the phone or leaving the page ends it, and half a minute is never shown as a whole one.
+- **The numbers** (`trial/meter.ts`, `trial/pages.ts`). The work of the game is timed as in the readout. The whole main thread is timed from the beginning of a frame to a message that comes after the browser has done its own part. The time of the graphics chip is
+  asked of `EXT_disjoint_timer_query_webgl2`, which many browsers do not have. The page says what it cannot tell.
+- **How fast the screen is** is not how often it asks for a picture in play: a phone that is too slow for 120 Hz is asked 60 times, just like one with a screen of 60. So it is looked at in the half second with nothing to draw, and `Pace` may have learned a faster rate before. The page then says which of the two
+  held the pictures back, or that it cannot know, because many screens slow down by themselves when nobody touches them.
 
 ## Without a connection
 

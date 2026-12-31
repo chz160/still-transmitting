@@ -2408,6 +2408,10 @@ button.tile {
 }
 /* A small old iPhone under the browser's bar. */
 @media (max-height: 300px) {
+  /* Beside the readout there is room for one in the corner, and `?scene` in the address leads there as well. */
+  .page [data-act='measure'] {
+    display: none;
+  }
   .title:has(.home) .gear {
     width: 48px;
     height: 48px;

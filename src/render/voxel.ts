@@ -295,7 +295,11 @@ export interface Ranges {
 
 export function toGeometry(m: MeshData, skinned = false): BufferGeometry {
   // For the timeline of a browser's tools, and for the tests: they count here what is really made, whoever asked for it.
-  if (__PREVIEW__) performance.mark('model');
+  if (__PREVIEW__) {
+    performance.mark('model');
+    // The browser would keep each of them for as long as the page is open.
+    performance.clearMarks('model');
+  }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(m.pos), 3));
   g.setAttribute('normal', new BufferAttribute(new Int8Array(m.nor.map((n) => Math.round(n * 127))), 3, true));

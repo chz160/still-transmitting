@@ -1026,3 +1026,14 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 - **Messages do not outlive a capture, a death or an ending.** "The way to the root is open" was still there back on the coast, because messages wait behind pages.
 - **The meters are gone behind the settings, the choice and Vale's words.** They were dimmed, and shone through between the letters.
 - **The icons of the meters have a dark edge,** not only a soft shadow. In fog and on bare rock they were hardly there.
+
+## Measuring on a phone, no growth, and loading in smaller pieces (#41)
+- **The page opens the scene, not the player.** Nobody can wait for a raid in the rain on a phone, and a scene that each finds for themselves cannot be compared. So an address opens it, plays it with a scripted player for a minute and ends on one page for one screenshot. Only in preview builds.
+- **It cannot reach the player's game, rather than being careful with it.** A page with a scene gets a storage of its own in place of the browser's, before anything else runs. A list of places that must not save would miss the next one.
+- **The page says what is left, because 60 pictures a second does not:** how much of 16.7 ms the main thread was busy, with what the browser does for the page as well as the game's own work, and how many pictures there are in ten seconds without the cap. On a screen that shows no more than 60 those ten seconds tell nothing, and the page says so. How fast the screen is, is looked at with nothing to draw: by the calls in play, a phone that is too slow for 120 Hz would pass for one with a screen of 60, and the page would say "tells nothing" exactly when nothing is left.
+- **The time of the graphics chip is shown only if the browser gives it.** Many do not. The page says that it does not know, and does not guess from the rest.
+- **The one place where the cap of 60 is off** is those ten seconds, in a preview build, at a quality that stays where it is. The rule for play has not changed.
+- **A raid keeps its seven.** Whoever falls is replaced and the player does not die, or the second half of the minute would be a quiet night.
+- **What is left behind is counted after each round of play, and not from one save to the next.** Models that are made ahead and kept for good are left out: they go to the chip when they are first seen, which looks like growth for the first rounds.
+- **Loading is the same work in smaller pieces.** What would make it less (a worker, a map that comes ready made) goes beyond the changes for speed that were agreed to. It is in `docs/BUDGETS.md` with its worth and its price.
+- **50 ms in a frame while loading, not 80.** It is what browsers call a long task. The game was ready no later in the runs that were compared.

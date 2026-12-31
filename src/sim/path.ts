@@ -46,6 +46,9 @@ function wild(a: Area): { empty: Int32Array; grown: Int32Array } {
   return known;
 }
 
+/** Works that out, while a game is loading. */
+export const prepareGround = (a: Area): void => void wild(a);
+
 /** How far from the goal, in tiles, `accept` may still say yes. */
 const ACCEPT_WITHIN = 4;
 

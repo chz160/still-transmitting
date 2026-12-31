@@ -11,7 +11,8 @@ it('the island is made in parts, so that the title can answer in between, and on
     last = performance.now();
   }
   longest = Math.max(longest, performance.now() - last);
-  expect(halts).toBeGreaterThan(3);
+  // Nothing on a slow phone takes longer than a thumb would notice (#41).
+  expect(halts).toBeGreaterThan(12);
   // About a third. A slow machine is slow for all of them.
   expect(longest / (performance.now() - start)).toBeLessThan(0.6);
 

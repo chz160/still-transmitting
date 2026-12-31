@@ -183,8 +183,8 @@ export class PlayerView extends ActorView {
   private readonly on = new Set<ItemId>();
   private masked = false;
 
-  constructor(material: Material, private readonly outfit = PLAYER_OUTFIT) {
-    const body = personGeometry(outfit);
+  /** The body can be made ahead, because it takes long. It belongs to this view from then on. */
+  constructor(material: Material, private readonly outfit = PLAYER_OUTFIT, body = personGeometry(outfit)) {
     super(new Figure(body, material, outfit), material);
     this.body = body;
   }
