@@ -4,7 +4,7 @@ Read this first in a fresh session, then the open `v1` issues. GitHub Issues is 
 
 **Milestone:** 1 (Feel) is done, and Noah has played it: see #44 for the answers and #67 for what follows from them. 2 (Survive), 3 (Fear), 4 (Island) and 5 (Legacy) are built. Of 6 (Story) the notes, the journal and the signal (#32) are there, and of 7 (Release) the settings (#37).
 What is due is under "What comes next", and only there.
-**Preview:** https://still-transmitting-preview.chz160.workers.dev
+**Preview:** https://stilltransmitting.com, the one address for players. The same build is at https://still-transmitting-preview.chz160.workers.dev, which has saves of its own.
 **Production:** not deployed. That is #43, at the end.
 
 ## What works
@@ -283,7 +283,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 ## Known limits
 - The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave, and to the modulator for whoever has asked for it at the root: nothing points to a lantern in such a place.
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. **They are what #41 still waits for:** three addresses open the three worst scenes on the phone, play each for a minute and show one page of numbers for a
-  screenshot (`?scene=raid`, `?scene=forest`, `?scene=warden` on the preview, or "Measure this phone" on the pause page). Counts, sizes, growth and loading are measured in `docs/BUDGETS.md`. Emulated numbers say nothing about a phone.
+  screenshot: https://stilltransmitting.com/?scene=raid, `?scene=forest` and `?scene=warden` there, or "Measure this phone" on the pause page. A phone that has the game from before may show the ordinary title the first time: close the page and open the address again. Counts, sizes, growth and loading are measured in `docs/BUDGETS.md`. Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
 - Saving has only been tried in Chromium on a computer. Safari on an iPhone and a real phone call are for the playtest.
 - While the game is built behind the title, a tap has its answer after the piece of work that is just being done. The longest ones are the engine, the first sight of the script and a part of the island's map ("Start" in `docs/BUDGETS.md`, which also has what would help more and was not built). How long

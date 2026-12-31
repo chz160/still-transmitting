@@ -5,7 +5,7 @@ import type { TrialName } from '../platform/apart.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Input } from '../sim/types.ts';
 import type { Pages } from '../ui/pages.ts';
-import { ChipClock, Meter } from './meter.ts';
+import { ChipClock, Meter, screenRate } from './meter.ts';
 import { numbersPage, PARTS, startCard } from './pages.ts';
 import { player, TURNS } from './player.ts';
 import { TRIAL_SCENES, type Trial } from './scenes.ts';
@@ -30,8 +30,10 @@ export interface Host {
 const ASKS_CHIP = 5;
 /** Seconds without the cap that are not counted, until the pictures come at their new pace. */
 const TURNOVER = 1;
+/** Calls after the last picture that still had to wait for it. */
+const TRAILS = 3;
 
-type Part = 'waits' | 'settles' | 'plays' | 'free' | 'done';
+type Part = 'waits' | 'settles' | 'plays' | 'free' | 'looks' | 'done';
 
 /** Plays one of the three scenes by itself for a minute, and then shows one page with what this phone made of it (#41). */
 export class Run {
@@ -47,6 +49,10 @@ export class Run {
   private world = 0;
   private pictures = 0;
   private calls = { n: 0, ms: 0, last: 0 };
+  /** The fastest that the screen has been seen to refresh, in Hz. */
+  private most = 0;
+  /** Times between the calls while nothing is drawn. */
+  private idle: number[] = [];
   private began = 0;
   private lock: { release(): Promise<void> } | null = null;
 
@@ -64,7 +70,7 @@ export class Run {
   }
 
   get on(): boolean {
-    return this.part !== 'waits' && this.part !== 'done';
+    return this.part === 'settles' || this.part === 'plays' || this.part === 'free';
   }
 
   /** The scene from its beginning, standing still. */
@@ -80,6 +86,7 @@ export class Run {
     this.play = new Meter();
     this.free = new Meter();
     this.calls = { n: 0, ms: 0, last: 0 };
+    this.idle.length = 0;
     this.pictures = this.at = this.world = 0;
     this.part = 'settles';
     this.chip = new ChipClock(host.engine.renderer.getContext() as WebGL2RenderingContext, (ms) => this.play.chip(ms));
@@ -112,13 +119,19 @@ export class Run {
 
   /** Every call of the screen, also those without a picture. */
   asked(now: number): void {
-    if (this.part !== 'plays') return;
-    const { calls } = this;
-    if (calls.last) {
-      calls.n++;
-      calls.ms += now - calls.last;
-    }
+    const { calls, idle } = this;
+    const ms = now - calls.last;
     calls.last = now;
+    this.most = Math.max(this.most, this.host.pace.rate);
+    if (this.part === 'plays') {
+      calls.n++;
+      calls.ms += ms;
+    } else if (this.part === 'looks') {
+      idle.push(ms);
+      this.at += ms / 1000;
+      // On a phone that is busy with something else these are few.
+      if (this.at >= PARTS.looks && idle.length >= TRAILS + 8) this.finish();
+    }
   }
 
   /** After each picture: the time since the last one, and what this one took so far. `since` is when it began. */
@@ -148,7 +161,10 @@ export class Run {
       // Only the cap goes. The quality stays what it was.
       pace.capped = false;
       engine.settings.quality = LEVELS.indexOf(engine.level);
-    } else if (this.part === 'free' && this.at >= PARTS.free + TURNOVER) this.finish();
+    } else if (this.part === 'free' && this.at >= PARTS.free + TURNOVER) {
+      this.go('looks');
+      this.rest();
+    }
   }
 
   private go(part: Part): void {
@@ -169,6 +185,8 @@ export class Run {
 
   /** A call, a turned phone, the back gesture: half a minute of it says nothing, so it begins again. */
   stop(): void {
+    // All pictures are counted by then.
+    if (this.part === 'looks') return this.finish();
     if (!this.on) return;
     this.part = 'waits';
     this.rest();
@@ -181,12 +199,12 @@ export class Run {
     const { canvas } = this.host.engine.renderer.getContext();
     const now = new Date();
     const two = (n: number) => `${n}`.padStart(2, '0');
+    const idle = screenRate(this.idle.slice(TRAILS));
     const html = numbersPage({
-      scene: this.name, play: this.play.summary(), free: this.free.summary(), asked: this.calls.ms ? (this.calls.n * 1000) / this.calls.ms : 0,
+      scene: this.name, play: this.play.summary(), free: this.free.summary(), rate: { most: Math.max(this.most, idle), idle, play: this.calls.ms ? (this.calls.n * 1000) / this.calls.ms : 0 },
       screen: { width: window.innerWidth, height: window.innerHeight, density: window.devicePixelRatio || 1 }, drawn: { width: canvas.width, height: canvas.height },
       version: __COMMIT__ || 'unknown', when: `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`,
     });
-    this.rest();
     this.open(html);
   }
 

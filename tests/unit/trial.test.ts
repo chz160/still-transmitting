@@ -1,11 +1,12 @@
 import { build } from 'vite';
 import { expect, test } from 'vitest';
-import { ChipClock, Meter, slowestSecond, spread, type Frame } from '../../src/trial/meter.ts';
-import { cannot, numbersPage, startCard } from '../../src/trial/pages.ts';
+import { ChipClock, Meter, screenRate, slowestSecond, spread, type Frame } from '../../src/trial/meter.ts';
+import { cannot, lostInScene, numbersPage, startCard, type Screen } from '../../src/trial/pages.ts';
 
 /** What a phone made of a scene (#41), in made-up frames. */
 
 const frame = (more: Partial<Frame> = {}): Frame => ({ ms: 1000 / 60, work: 5, world: 0.5, calls: 100, triangles: 90_000, level: 'medium', ...more });
+const screen = (most: number, idle = most, play = most): Screen => ({ most, idle, play });
 const fed = (frames: Frame[], step = 0) => {
   const m = new Meter();
   for (const f of frames) m.whole(m.frame(f, step), f.work + 2);
@@ -61,17 +62,55 @@ test('what the browser does not tell is not made up', () => {
   const s = m.summary();
   expect(s.whole).toBeNull();
   expect(s.chip).toBeNull();
-  expect(cannot(s, s, 120)).toContain('does not tell how busy the graphics chip is');
-  expect(cannot(s, s, 60)).toContain('no more than 60');
+  expect(cannot(s, s, screen(120))).toContain('does not tell how busy the graphics chip is');
   for (let i = 0; i < 10; i++) m.chip(4);
   expect(m.summary().chip).toEqual({ mean: 4, p99: 4, n: 13 });
-  expect(cannot(m.summary(), s, 120)).toContain('rough');
+  expect(cannot(m.summary(), s, screen(120))).toContain('rough');
+});
+
+test('the page tells a screen that shows no more from a phone that is too slow for it', () => {
+  const at = (fps: number, rate: Screen) => {
+    const s = fed(new Array<Frame>(600).fill(frame({ ms: 1000 / fps })));
+    return cannot(s, s, rate);
+  };
+  const nothing = 'tell nothing either';
+  const slow = 'the phone was too slow for more, so little or nothing is left';
+  // The screen is the limit.
+  for (const hz of [59.9, 60, 61]) expect(at(60, screen(hz))).toContain(`This screen shows no more than ${hz.toFixed(0)}, so the frames without the cap ${nothing}`);
+  expect(at(119, screen(120))).toContain('The 119 without the cap are all that this screen shows, so there may be more left');
+  // The phone is.
+  expect(at(60, screen(120, 120, 60))).toContain(`This screen can show 120, but without the cap only 60 came: ${slow}`);
+  expect(at(41, screen(60, 60, 41))).toContain(`This screen can show 60, but without the cap only 41 came: ${slow}`);
+  expect(at(60, screen(120, 0, 60))).toContain(slow);
+  expect(at(92, screen(120))).toContain('Only the 92 without the cap of 60 tell what it has left');
+  // It could be either.
+  expect(at(60, screen(120, 60, 60))).toContain('at the end it asked for only 60, even with nothing to draw. So the frames without the cap do not tell');
+  expect(at(30, screen(60, 30, 30))).toContain('This screen can show 60, but at the end it asked for only 30');
+  for (const [fps, rate] of [[60, screen(120, 120, 60)], [60, screen(120, 60, 60)], [60, screen(90)], [41, screen(60)], [92, screen(120)]] as const) expect(at(fps, rate)).not.toContain(nothing);
+});
+
+test('the rate of the screen comes from calls without a picture, whatever came late among them', () => {
+  const steady = (hz: number, n = 40) => new Array<number>(n).fill(1000 / hz);
+  for (const hz of [30, 60, 90, 120]) expect(screenRate(steady(hz))).toBeCloseTo(hz, 5);
+  expect(screenRate([...steady(120), 40, 16.7, 25, ...steady(120)])).toBeCloseTo(120, 5);
+  // Some browsers give a time that is late and then early.
+  expect(screenRate(Array.from({ length: 41 }, (_, i) => (i % 2 ? 13.3 : 20)))).toBeCloseTo(60, 0);
+  expect(screenRate(steady(120, 7))).toBe(0);
+});
+
+test('a picture that is gone in a scene is not said to be of a game that waits', () => {
+  for (const tries of [0, 1, 3]) {
+    expect(lostInScene(tries)).not.toMatch(/your game/i);
+    expect(lostInScene(tries)).toContain('has to be started again');
+  }
+  expect(lostInScene(1)).toContain('after 1 try.');
 });
 
 test('the page says how much of the 16.7 ms is used', () => {
   const s = fed(new Array<Frame>(600).fill(frame({ work: 6.34 })));
-  const html = numbersPage({ scene: 'raid', play: s, free: s, asked: 120, screen: { width: 915, height: 412, density: 2.625 }, drawn: { width: 1830, height: 824 }, version: 'abc1234', when: '2027-01-02 20:15' });
+  const html = numbersPage({ scene: 'raid', play: s, free: s, rate: screen(120, 120, 98), screen: { width: 915, height: 412, density: 2.625 }, drawn: { width: 1830, height: 824 }, version: 'abc1234', when: '2027-01-02 20:15' });
   expect(html).toContain('8.3 ms, 50%');
+  expect(html).toContain('120, 98');
   expect(html).toContain('915×412 at 2.00 of 2.63');
   expect(html).toContain('version abc1234');
   expect(startCard('raid')).toContain('data-act="play"');
@@ -132,7 +171,7 @@ test('nothing of it is in what players get, and all of it in a preview', { timeo
   };
   const [players, preview] = [await made('production'), await made('preview')];
   // Words of the pages, of the scenes and of the storage that stands in for the real one.
-  const words = ['Measure this phone', 'It was broken off', 'Without the cap', 'Three scenes to measure', 'is still that of the game', 'EXT_disjoint_timer_query', '.trial h2'];
+  const words = ['Measure this phone', 'It was broken off', 'has to be started again', 'Without the cap', 'Three scenes to measure', 'is still that of the game', 'EXT_disjoint_timer_query', '.trial h2'];
   for (const w of words) {
     // three.js knows the name of the clock itself.
     if (w !== 'EXT_disjoint_timer_query') expect(players.text.includes(w), w).toBe(false);

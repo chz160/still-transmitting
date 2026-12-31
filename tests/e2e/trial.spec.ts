@@ -9,21 +9,21 @@ import { cannot, PARTS, TITLES } from '../../src/trial/pages.ts';
 import type { Run } from '../../src/trial/run.ts';
 import { audit } from '../helpers/audit.ts';
 import { backupServer } from '../helpers/backupServer.ts';
-import { countGl, gameReady, holdFrames, withoutScenes, type TestWindow } from '../helpers/page.ts';
+import { countGl, gameReady, holdFrames, pictureBack, withoutScenes, type TestWindow } from '../helpers/page.ts';
 import { countShades } from '../helpers/shades.ts';
 
 /** The scenes that a player opens to measure the phone (#41): `/?scene=raid`, `/?scene=forest`, `/?scene=warden`, and `/?scene` that lists them. */
 
 const budgets = JSON.parse(readFileSync('docs/budgets.json', 'utf8')) as Record<'drawCalls' | 'triangles' | 'textureBytes', number>;
 
-declare const window: Window & TestWindow & { __game: { trial: Run | null; pace: { capped: boolean } }; __settings: PhoneSettings; __touched: string[] };
+declare const window: Window & TestWindow & { __game: { trial: Run | null; pace: { capped: boolean } }; __settings: PhoneSettings; __touched: string[]; __loss: WEBGL_lose_context };
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const part = (page: Page) => page.evaluate(() => window.__game.trial!.part);
 /** A picture at 30 a second, which is one tick, and none that comes too early for the cap. */
 const TICK = 1000 / 30 + 0.01;
 const seconds = (page: Page, s: number, ms = TICK) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [Math.ceil((s * 1000) / ms), ms]);
-const WHOLE = PARTS.settles + PARTS.plays + PARTS.free + 2;
+const WHOLE = PARTS.settles + PARTS.plays + PARTS.free + PARTS.looks + 2;
 
 test.describe('beside a game of somebody', () => {
   /** Everything that this address has in the browser, byte by byte, seen from a page that has none of the game in it. */
@@ -254,7 +254,7 @@ for (const name of TRIALS) {
     expect(most.calls).toBeGreaterThan({ raid: 90, forest: 45, warden: 50 }[name]);
     if (name !== 'forest') expect(most.seen).toBeGreaterThanOrEqual(name === 'raid' ? 4 : 1);
     // And the page has the same numbers.
-    await expect(page.locator('.numbers')).toContainText(`, ${await page.evaluate(() => window.__game.trial!['play'].summary().calls.most)}`);
+    await expect(page.locator('.numbers')).toContainText(`Draw calls, most${await page.evaluate(() => window.__game.trial!['play'].summary().calls.most)}`);
     expect(await page.evaluate(() => window.__game.trial!['play'].summary().calls.most)).toBeLessThanOrEqual(most.calls);
     await context.close();
   });
@@ -317,7 +317,7 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   expect(await part(page)).toBe('free');
   // Now every call of the screen gets a picture, and the quality stands still.
   expect(await page.evaluate(() => [window.__game.pace.capped, typeof window.__game.engine.settings.quality])).toEqual([false, 'number']);
-  await seconds(page, PARTS.free + 2, fast);
+  await seconds(page, PARTS.free + PARTS.looks + 2, fast);
   const numbers = page.locator('.numbers');
   await expect(numbers).toBeVisible();
   const value = (label: string) => numbers.locator('dl div', { hasText: label }).locator('dd');
@@ -325,12 +325,12 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   await expect(value('In the slowest second')).toHaveText(/^(59|60)$/);
   await expect(value('Slowest 1%, longest')).toHaveText('16.7 ms, 17');
   await expect(value('Without the cap')).toHaveText('120 a second');
-  await expect(value('Screen asks')).toHaveText('120 a second');
+  await expect(value('Screen, asked in play')).toHaveText('120, 120');
   await expect(value('Size')).toHaveText(/^915×412 at [\d.]+ of 1\.00$/);
   await expect(value('Main thread')).toHaveText(/^[\d.]+ ms, \d+%$/);
   const { play, free } = await page.evaluate(() => ({ play: window.__game.trial!['play'].summary(), free: window.__game.trial!['free'].summary() }));
   expect(play.seconds).toBeCloseTo(PARTS.plays, 0);
-  await expect(numbers).toContainText(cannot(play, free, 120));
+  await expect(numbers).toContainText(cannot(play, free, { most: 120, idle: 120, play: 120 }));
   await expect(numbers).toContainText(play.chip ? 'rough' : 'browser does not say');
   // After it the phone is as it was.
   expect(await page.evaluate(() => [window.__game.pace.capped, window.__game.engine.settings.quality])).toEqual([true, 'auto']);
@@ -352,6 +352,47 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   await expect(page.getByRole('heading', { name: TITLES.raid })).toBeVisible();
 });
 
+/**
+ * A phone with a screen of 120 Hz on which every picture misses one refresh, so that the screen asks 60 times a second while there is something to draw. `known` if it was fast enough in the
+ * first seconds for the pace to learn the real rate, and `sleepy` if the screen itself has gone down to 60 by the end.
+ */
+for (const { name, known, sleepy, says, not } of [
+  { name: 'after a quick start', known: true, sleepy: false, says: 'This screen can show 120, but without the cap only 60 came: the phone was too slow for more, so little or nothing is left.', not: /tell nothing|do not tell/ },
+  { name: 'from the first picture on', known: false, sleepy: false, says: 'This screen can show 120, but without the cap only 60 came: the phone was too slow for more, so little or nothing is left.', not: /tell nothing|do not tell/ },
+  { name: 'and the screen may have slowed down too', known: true, sleepy: true, says: 'This screen can show 120, but at the end it asked for only 60, even with nothing to draw.', not: /tell nothing|too slow for more, so/ },
+]) {
+  test(`too slow for a screen of 120 Hz, ${name}: the page does not pass it off as a screen of 60`, async ({ page }, info) => {
+    test.setTimeout(300_000);
+    await countGl(page, false);
+    await holdFrames(page);
+    await page.goto('/?scene=warden');
+    await button(page, 'Start').tap();
+    await page.evaluate(([known, sleepy]) => {
+      const refresh = 1000 / 120;
+      const { trial } = window.__game;
+      if (known) window.__frames(240, refresh);
+      for (let i = 0; i < 6000 && trial!.part !== 'done'; i++) window.__frames(1, trial!.part === 'looks' && !sleepy ? refresh : 2 * refresh);
+    }, [known, sleepy]);
+    const numbers = page.locator('.numbers');
+    await expect(numbers).toBeVisible();
+    await expect(numbers.locator('dl div', { hasText: 'Without the cap' }).locator('dd')).toHaveText('60 a second');
+    await expect(numbers).toContainText(says);
+    await expect(numbers).not.toContainText(not);
+    await expect(numbers.locator('dl div', { hasText: 'Screen, asked in play' }).locator('dd')).toHaveText(known ? /^120, 6[01]$/ : '120, 60');
+    // These are the longest words that it can have.
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    for (const [width, height] of [[915, 412], [915, 340], [740, 360], [667, 375]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.__frames(1, 16.7));
+      for (const font of ['', '"DejaVu Sans"']) {
+        await page.evaluate((font) => (document.body.style.fontFamily = font), font);
+        await page.screenshot({ path: info.outputPath(`${width}${font && '-wide'}.png`) });
+        expect.soft(await numbers.evaluate((e) => e.scrollHeight - e.clientHeight), `${width}×${height} ${font}`).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+}
+
 test('a phone that is turned in the middle begins the minute again, and does not count half of it', async ({ page }) => {
   await countGl(page, false);
   await holdFrames(page);
@@ -362,9 +403,33 @@ test('a phone that is turned in the middle begins the minute again, and does not
   await page.evaluate(() => window.__game.pause());
   await expect(page.getByText('It was broken off')).toBeVisible();
   expect(await page.evaluate(() => [window.__game.pace.capped, window.__game.mode === 'playing'])).toEqual([true, false]);
+  // Nothing of the game shines through the card.
+  for (const of of ['.hud', '.readout']) await expect(page.locator(of)).toBeHidden();
   await button(page, 'Start').tap();
   await seconds(page, 10);
+  await expect(page.locator('.readout')).toBeVisible();
   expect(await page.evaluate(() => window.__game.trial!['play'].seconds)).toBeLessThan(10);
+  expect(await part(page)).toBe('plays');
+});
+
+test('when the browser takes the graphics away in the middle, the page does not speak of a game that waits, and the minute can begin again', async ({ page }) => {
+  await countGl(page, false);
+  await holdFrames(page);
+  await page.goto('/?scene=forest');
+  await button(page, 'Start').tap();
+  await seconds(page, 9);
+  await page.evaluate(() => {
+    window.__loss = window.__game.engine.renderer.getContext().getExtension('WEBGL_lose_context')!;
+    window.__loss.loseContext();
+  });
+  const gone = page.locator('.page:not([hidden])', { hasText: 'The picture is gone' });
+  await expect(gone).toContainText('A minute that was not over has to be started again.');
+  await expect(gone).not.toContainText('Your game');
+  await page.evaluate(() => window.__loss.restoreContext());
+  await pictureBack(page);
+  await expect(page.getByText('It was broken off')).toBeVisible();
+  await button(page, 'Start').tap();
+  await seconds(page, 5);
   expect(await part(page)).toBe('plays');
 });
 

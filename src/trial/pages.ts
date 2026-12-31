@@ -5,8 +5,8 @@ import { BUDGET, type Summary } from './meter.ts';
 
 export const TITLES: Record<TrialName, string> = { raid: 'A raid at night in heavy rain', forest: 'The thickest wood', warden: 'The last fight' };
 
-/** Seconds: left out while the phone settles, played as always, and drawn as fast as the screen asks. */
-export const PARTS = { settles: 3, plays: 50, free: 10 } as const;
+/** Seconds: left out while the phone settles, played as always, drawn as fast as the screen asks, and with nothing to draw, to see how fast the screen itself is. */
+export const PARTS = { settles: 3, plays: 50, free: 10, looks: 0.5 } as const;
 
 const STYLE = `<style>
 .trial { justify-items: stretch; align-content: safe center; gap: 8px; padding-top: calc(var(--st) + 8px); padding-bottom: calc(var(--sb) + 8px); font-size: 16px; line-height: 1.3; }
@@ -49,13 +49,22 @@ export function startCard(what: TrialName | 'list', note = ''): string {
   </section>`;
 }
 
+/** How often a second the screen calls for a picture. A phone that is too slow for its screen is called less often, so the calls in play alone do not tell which of the two is slow. */
+export interface Screen {
+  /** The fastest that was ever seen. */
+  most: number;
+  /** Right after the last picture, with nothing to draw. Zero if it was not seen. */
+  idle: number;
+  /** In the measured part. */
+  play: number;
+}
+
 /** What the page has to say besides the times. */
 export interface Circumstances {
   scene: TrialName;
   play: Summary;
   free: Summary;
-  /** How often a second the screen asked for a picture. */
-  asked: number;
+  rate: Screen;
   screen: { width: number; height: number; density: number };
   drawn: { width: number; height: number };
   version: string;
@@ -66,7 +75,7 @@ const ms = (n: number) => `${n.toFixed(1)} ms`;
 const row = (name: string, value: string, told = false) => `<div><dt>${name}</dt><dd${told ? ' class="told"' : ''}>${value}</dd></div>`;
 
 /** Everything on one screen, so that one screenshot of it is enough. */
-export function numbersPage({ scene, play, free, asked, screen, drawn, version, when }: Circumstances): string {
+export function numbersPage({ scene, play, free, rate, screen, drawn, version, when }: Circumstances): string {
   const main = play.whole ?? play.work;
   const share = (n: number) => `${Math.round((100 * n) / BUDGET)}%`;
   const next = TRIALS[(TRIALS.indexOf(scene) + 1) % TRIALS.length]!;
@@ -79,7 +88,7 @@ export function numbersPage({ scene, play, free, asked, screen, drawn, version, 
         ${row('Slowest 1%, longest', `${ms(play.gap.p99)}, ${Math.round(play.gap.longest)}`)}
         ${row('Late frames', `${play.late} of ${play.frames}`)}
         ${row('Without the cap', `${free.fps.toFixed(0)} a second`)}
-        ${row('Screen asks', `${asked.toFixed(0)} a second`)}
+        ${row('Screen, asked in play', `${rate.most.toFixed(0)}, ${rate.play.toFixed(0)}`)}
         ${row('Quality', play.levels.map(([name, s]) => `${name} ${Math.round(s)} s`).slice(-3).join(', '))}
       </dl>
       <dl>
@@ -87,20 +96,44 @@ export function numbersPage({ scene, play, free, asked, screen, drawn, version, 
         ${row('Slowest 1% of it', `${ms(main.p99)}, ${share(main.p99)}`)}
         ${row('Of that, the game', `${ms(play.work.mean)}, ${ms(play.work.p99)}`)}
         ${row('Graphics chip', play.chip ? `${ms(play.chip.mean)}, ${ms(play.chip.p99)}` : 'browser does not say', !play.chip)}
-        ${row('Draw calls, most', `${play.calls.mean.toFixed(0)}, ${play.calls.most}`)}
+        ${row('Draw calls, most', `${play.calls.most}`)}
         ${row('Triangles, most', `${Math.round(play.triangles / 1000)}k`)}
         ${row('Size', `${screen.width}×${screen.height} at ${(drawn.width / screen.width).toFixed(2)} of ${screen.density.toFixed(2)}`)}
       </dl>
     </div>
-    <p class="dim">${cannot(play, free, asked)}</p>
+    <p class="dim">${cannot(play, free, rate)}</p>
     <div class="row"><button class="go" data-act="again">Once more</button>${link(next, `Next: ${TITLES[next]}`)}${HOME}</div>
   </section>`;
 }
 
 /** What these numbers do not tell, in plain words. */
-export function cannot(play: Summary, free: Summary, asked: number): string {
+export function cannot(play: Summary, free: Summary, rate: Screen): string {
   const chip = play.chip ? 'The time of the graphics chip is what the browser says, and rough.' : 'This browser does not tell how busy the graphics chip is.';
-  // A screen that asks no more than 60 times a second hides whatever is left.
-  const more = asked < 66 ? 'This screen shows no more than 60, so the frames without the cap tell nothing either.' : `Only the ${free.fps.toFixed(0)} without the cap of 60 tell what it has left.`;
-  return `${chip} ${more} Not measured: heat, battery, and how it is after half an hour.`;
+  return `${chip} ${left(free.fps, rate)} Not measured: heat, battery, and how it is after half an hour.`;
+}
+
+/** From this part of a rate on, it is that rate: a picture is missed now and then. */
+const NEAR = 0.92;
+/** Pictures a second from which on there were surely more than the cap allows. */
+const OVER_CAP = 66;
+
+/** What the pictures without the cap say about what is left. They can be held back by the screen or by the phone, and only the first may pass for "tells nothing". */
+function left(fps: number, { most, idle }: Screen): string {
+  if (!most) return 'How fast this screen is could not be seen, so the frames without the cap tell nothing.';
+  const [came, can] = [fps.toFixed(0), most.toFixed(0)];
+  if (fps >= most * NEAR) {
+    return most < OVER_CAP
+      ? `This screen shows no more than ${can}, so the frames without the cap tell nothing either.`
+      : `The ${came} without the cap are all that this screen shows, so there may be more left than that.`;
+  }
+  if (fps >= OVER_CAP) return `Only the ${came} without the cap of 60 tell what it has left.`;
+  // Many screens slow down by themselves when nobody touches them.
+  if (idle && fps >= idle * NEAR) return `This screen can show ${can}, but at the end it asked for only ${idle.toFixed(0)}, even with nothing to draw. So the frames without the cap do not tell whether the screen or the phone was slow.`;
+  return `This screen can show ${can}, but without the cap only ${came} came: the phone was too slow for more, so little or nothing is left.`;
+}
+
+/** In the place of the words about a game that waits, when the browser has taken the graphics away. */
+export function lostInScene(tries: number): string {
+  const how = tries ? `Still no picture after ${tries} ${tries === 1 ? 'try' : 'tries'}. The page keeps trying, and closing other apps may help.` : 'The browser has taken the graphics away. This is usually short.';
+  return `${how} A minute that was not over has to be started again.`;
 }

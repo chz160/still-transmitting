@@ -87,6 +87,11 @@ export class Pace {
     return this.capped && this.every > 1 ? this.every * this.refresh : 0;
   }
 
+  /** How often a second the screen refreshes, as far as is known. Zero until then. */
+  get rate(): number {
+    return this.refresh && 1000 / this.refresh;
+  }
+
   private learn(ms: number): void {
     if (!(ms > RULES.blink && ms < RULES.gap)) return;
     this.recent[this.count++ % RULES.recent] = ms;

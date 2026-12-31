@@ -55,6 +55,14 @@ export function spread(times: ArrayLike<number>): Spread {
   return { mean: all.reduce((a, b) => a + b, 0) / all.length, p99: all[Math.min(all.length - 1, Math.floor(all.length * 0.99))]! };
 }
 
+/** How often a second the screen calls, from the times between calls for which nothing was done. A call that was left out does not count as a slow screen. Zero if there are too few. */
+export function screenRate(gaps: readonly number[]): number {
+  if (gaps.length < 8) return 0;
+  const middle = [...gaps].sort((a, b) => a - b)[gaps.length >> 1]!;
+  const near = gaps.filter((ms) => ms < middle * 1.7);
+  return (near.length * 1000) / near.reduce((a, b) => a + b, 0);
+}
+
 /** The fewest pictures in any second that is whole. A picture belongs to the second in which it came. */
 export function slowestSecond(gaps: ArrayLike<number>): number {
   const seconds: number[] = [];

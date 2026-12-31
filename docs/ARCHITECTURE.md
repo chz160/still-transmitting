@@ -541,9 +541,11 @@ pause page leads there (#41). Everything of it is in `src/trial`, which only a p
   `indexedDB` and no `caches`. If a browser does not allow that, no scene opens. So no part of the game needs to know about scenes, and a new part that stores something is held off as well. The scene does not install the service worker, and takes a name of its own (`startPlace`), so another tab
   with the game does not think that it has been opened twice. `tests/e2e/trial.spec.ts` compares every byte.
 - **The scenes** are made in `trial/scenes.ts` with the rules of the game (`place`, `work`, `arrive`), and `trial/player.ts` plays them through `Input` like everybody. `hold` keeps a scene as heavy as it is meant to be: whoever falls comes back, and the player does not die.
-- **The minute** (`trial/run.ts`): three seconds to settle, 50 s of play as anybody has it, and 10 s without the cap of 60 at the quality that it had come to. Turning the phone or leaving the page ends it, and half a minute is never shown as a whole one.
+- **The minute** (`trial/run.ts`): three seconds to settle, 50 s of play as anybody has it, 10 s without the cap of 60 at the quality that it had come to, and half a second with nothing to draw. Turning the phone or leaving the page ends it, and half a minute is never shown as a whole one.
 - **The numbers** (`trial/meter.ts`, `trial/pages.ts`). The work of the game is timed as in the readout. The whole main thread is timed from the beginning of a frame to a message that comes after the browser has done its own part. The time of the graphics chip is
   asked of `EXT_disjoint_timer_query_webgl2`, which many browsers do not have. The page says what it cannot tell.
+- **How fast the screen is** is not how often it asks for a picture in play: a phone that is too slow for 120 Hz is asked 60 times, just like one with a screen of 60. So it is looked at in the half second with nothing to draw, and `Pace` may have learned a faster rate before. The page then says which of the two
+  held the pictures back, or that it cannot know, because many screens slow down by themselves when nobody touches them.
 
 ## Without a connection
 

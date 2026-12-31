@@ -71,6 +71,7 @@ import { prepareAnimals } from './sim/systems/animals.ts';
 import { prepareGround } from './sim/path.ts';
 import { areaInSteps, getArea } from './sim/world/world.ts';
 import type { Early } from './start.ts';
+import { lostInScene } from './trial/pages.ts';
 import type { Run } from './trial/run.ts';
 import { BackupPages } from './ui/backup.ts';
 import { Banner } from './ui/banner.ts';
@@ -447,7 +448,11 @@ class Game {
         this.play();
         this.showStats();
       },
-      halt: () => this.halt(),
+      halt: () => {
+        this.halt();
+        // The page that follows is no page over a game.
+        this.hud.root.hidden = true;
+      },
       soon: (go) => this.soon(go),
       turn: () => this.controls.onRotate(1),
     });
@@ -1204,7 +1209,7 @@ class Game {
     this.dark.hidden = !this.engine.lost;
     const [title, text] = lostText(this.tries, this.seen);
     this.dark.querySelector('h2')!.textContent = title;
-    this.dark.querySelector('p')!.textContent = text;
+    this.dark.querySelector('p')!.textContent = __PREVIEW__ && this.trial && this.seen ? lostInScene(this.tries) : text;
     // A picture that was there comes back quickest if the browser is left alone for a moment.
     this.dark.querySelector('button')!.hidden = this.seen && !this.tries;
   }
