@@ -23,7 +23,7 @@ jobs:
   # Two halves, by files. Two whole games of the automated player are in there, which take a machine some minutes by themselves (#35).
   simulation:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

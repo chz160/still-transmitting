@@ -153,9 +153,9 @@ Kept, spores, Warden and warmth together took 157 health in a game on average, 6
 | 5 | silence | no. 2 | 16 | 96 | 1 | day 7: kept | 9-10 | 14 | 15 | 16 | 0 | kept 136, boar 48, warden 48, spores 45, warmth 28 | berries 78, cleanWater 23 | machete 52, spear 45, stoneAxe 4 |
 | 6 | transmit | no. 2 | 23 | 134 | 1 | day 11: boar | 14 | 19 | 20 | 21 | 0 | kept 142, boar 73, spores 30, warmth 18 | berries 113, cleanWater 30 | spear 55, machete 52 |
 
-**Forty more, seeds 21 to 60,** on ad1c506 and on another computer: all 40 careful ones came to the end, on day 8 to 16 and after 45 (36 to 73) minutes. One was taken alive, nobody died, and there was no raid either. What was changed after that, in the bot and by #179, altered one of the first twenty by two blows.
+**Forty more, seeds 21 to 60,** on the same version and on another computer: all 40 careful ones came to the end, on day 8 to 13 and after 48 (37 to 58) minutes. Three were taken alive, nobody died, and there was no raid either.
 
-**Not every heir gets there.** Of the reckless seeds 7 to 22, which CI does not play, 15 of 16 finished (run by hand, 7 to 17 on df285c5 and the others on 12d8b5f). Seed 20 did not in 40 days: its bag was full, and it threw things away, picked them up again and could not reach its bed for what lay around it. Its own things
+**Not every heir gets there.** Of the reckless seeds 7 to 22, which CI does not play, 15 of 16 finished (run by hand before #179 and #181 were joined, 7 to 17 on df285c5 and the others on 12d8b5f). Seed 20 did not in 40 days: its bag was full, and it threw things away, picked them up again and could not reach its bed for what lay around it. Its own things
 still have the button before the bed has; that is #172. Play that seed again once it is in.
 
 - **A game took the careful bot 45 minutes of play (35 to 54), and 116 (96 to 142) with a death on the way. The brief wants 3 to 5 hours for a first playthrough.** The two cannot be compared as they are: the bot is not a person. It knows all rules and recipes, never reads a page, thinks for no time, opens no menu, and leaves for the next cave the moment that it can.
