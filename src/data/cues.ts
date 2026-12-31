@@ -32,7 +32,7 @@ export const MARKS = {
   bird: { ms: 900, size: 18 },
   /** An animal that does no harm. Smaller than any that may be a danger, so that nobody takes it for one of the Kept. */
   beast: { ms: 1000, size: 22 },
-  /** The beacon, from where it leads. Nobody has to hurry, and it is no animal and none of the Kept, so it is no drop at all: a point with waves around it. */
+  /** The beacon, from where it leads. Nobody has to hurry, and it is no animal and none of the Kept, so it is no drop at all: an arrow with waves behind it, because it is there to be followed. */
   beacon: { ms: 3000, size: 38 },
   /** Somebody is there. */
   sign: { ms: 1000, size: 24 },

@@ -1,6 +1,7 @@
 import type { MarkLook } from '../data/cues.ts';
 import type { HazardId } from '../data/hazards.ts';
 import { ITEMS, type ItemId } from '../data/items.ts';
+import { GOALS_MET } from '../data/story.ts';
 import { STRUCTURES } from '../data/structures.ts';
 import { NEEDS, type Need } from '../data/needs.ts';
 import { BARRIERS } from '../data/places.ts';
@@ -435,7 +436,8 @@ export class Hud {
     this.showPrompt(null);
   }
 
-  onEvents(events: readonly SimEvent[]): void {
+  /** `find` is what the player is here to do now, in front of what is said about the signal. */
+  onEvents(events: readonly SimEvent[], find: string = GOALS_MET.find): void {
     this.sayPicked(events);
     for (const e of events) {
       if (e.type === 'crafted') this.toast(`Made ${e.n > 1 ? `${e.n} × ` : ''}${ITEMS[e.item].name.toLowerCase()}`);
@@ -444,7 +446,7 @@ export class Hud {
         else this.toast(e.of === undefined ? 'You have your pack again' : `You have what ${e.of ? `${firstOf(e.of)} left` : 'was left here'}`);
       }
       if (e.type === 'entered' && e.left) this.toast(e.of === undefined ? 'Your pack is still in there' : `${e.of ? `${firstOf(e.of)}’s` : 'A'} bag is still in there`);
-      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
+      if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS.replace(GOALS_MET.find, find), false, SIGNAL.explained);
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
       if (e.type === 'reclaimed') this.toast(`This ${STRUCTURES[e.kind].name.toLowerCase()} is yours now`);
       if (e.type === 'masked') this.toast('Filter mask on: you can breathe');

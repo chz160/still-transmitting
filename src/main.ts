@@ -58,7 +58,7 @@ import { applyNow } from './sim/systems/commands.ts';
 import { pickTarget, type Target } from './sim/systems/context.ts';
 import { hardPressed } from './sim/systems/danger.ts';
 import { incoming } from './sim/systems/foes.ts';
-import { signalHour } from './sim/systems/signal.ts';
+import { findOf, signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
@@ -95,6 +95,7 @@ import { Updates } from './ui/updates.ts';
 import { Loudness } from './ui/loudness.ts';
 import { Wire } from './ui/wire.ts';
 import { RadioWords } from './ui/radio.ts';
+import { SignalWords } from './ui/signalWords.ts';
 import { Cards } from './ui/cards.ts';
 import { FirstSteps } from './ui/firstSteps.ts';
 import { RaidScene } from './ui/raidScene.ts';
@@ -187,6 +188,8 @@ class Game {
   /** What a new player can do next, and the cards that explain a warning. */
   readonly steps = new FirstSteps();
   readonly cards = new Cards(this.radio);
+  /** Which signals are explained. */
+  readonly signalWords = new SignalWords();
   /** The one that is open. */
   private card: CardId | null = null;
   /** How far the blind hear the player. */
@@ -543,7 +546,7 @@ class Game {
     // The Kept learn where the controls are.
     this.controls.layout = { left, buttons };
     flashes.steady = lessFlash;
-    this.cards.off = this.steps.off = !tips || NO_TIPS;
+    this.cards.off = this.steps.off = this.signalWords.off = !tips || NO_TIPS;
     this.engine.settings.shake = lessShake ? 0 : 1;
     const level = levelOf(quality);
     if (level !== this.engine.settings.quality) {
@@ -1237,6 +1240,7 @@ class Game {
     this.omens = new Omens();
     this.score = new Score();
     this.radio.begin();
+    this.signalWords.begin();
     this.placing.stop();
     this.falling = null;
     this.foe.left = this.shade = this.unsaved = 0;
@@ -1348,8 +1352,9 @@ class Game {
         this.placing.aim(this.sim);
         this.engine.onEvents(this.sim.events);
         // A low need may wait for its card, and its sound with it.
-        const told = this.cards.tell(this.sim, this.waits);
-        this.hud.onEvents(told);
+        // One thing to read at a time goes for the words about the signal as well. The first ones ask for no more than that, for nobody should have to wait for them.
+        const told = this.signalWords.tell(this.sim, this.cards.tell(this.sim, this.waits), (again) => !this.hud.instructs && (!again || this.cards.mayTalk(this.sim, this.waits)));
+        this.hud.onEvents(told, findOf(this.sim));
         if (this.hud.explains) this.cards.spoke();
         this.banner.onEvents(this.sim.events);
         this.react(told);
@@ -1544,7 +1549,7 @@ class Game {
     // Without effects there is no hum to wait for.
     const hums = this.scape.hums && settings.now.volumes.effects > 0;
     if (playing || setting || this.inMenu) this.score.step(this.scape.mood, this.scape.stage, dt, this.players, hums, !playing);
-    if (playing && this.cards.mayTalk(this.sim, this.waits)) this.sayRadio(this.radio.look(this.sim));
+    if (playing && !this.hud.explains && this.cards.mayTalk(this.sim, this.waits)) this.sayRadio(this.radio.look(this.sim));
     if (this.mode === 'scene') return this.sound.step(this.scenes.levels, this.scenes.running ? 1 : 0, dt);
     this.sound.step(this.scape.levels, playing || setting ? 1 : this.inMenu ? QUIET.bag : 0, dt);
   }

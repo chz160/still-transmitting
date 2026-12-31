@@ -7,7 +7,7 @@ export const SIGNAL = {
   every: { day: 100, night: 180, cave: 180 },
   /** How loud it is then. At night it must not cover anything. */
   gain: { day: 1, night: 0.65, cave: 0.65 },
-  /** After a landing. The first one then has a few words of its own. */
+  /** After a landing. That one has a few words of its own. */
   ashore: 30,
   /** After the way in or out of a cave, and after a night or half a day has passed at once. */
   moved: 15,
@@ -19,9 +19,21 @@ export const SIGNAL = {
   near: { land: 14, cave: 5 },
   /** How far to one side it is heard, from 0 to 1. With a phone on its side the other ear must not go without. */
   aside: 0.6,
-  /** Milliseconds that the first one stays, mark and words: there are two lines to read, and then to look which way that is. After that it is as `MARKS` says. */
+  /** Milliseconds that one with words stays, mark and words: there are two lines to read, and then to look which way that is. Every other is as `MARKS` says. */
   explained: 5000,
 } as const;
 
-/** What is said at the first of them in a game. It also says what the player is here for, because whoever skipped the opening has only read of a beacon. */
-export const SIGNAL_WORDS = 'Find Vale. Your radio picks up her beacon, clearest that way.';
+/** Who gets `SIGNAL_WORDS`, and what counts as following the signal. A player who missed them among all that is new took it for a sound of the place (#200). */
+export const SIGNAL_TOLD = {
+  /** To one survivor at most, with one signal each, as long as nobody in this game has followed it. Once somebody has, or without tips, every survivor is told once. */
+  times: 3,
+  /**
+   * Followed: heard from at least so many metres away, and within so many seconds they are so close to where it leads that it keeps quiet (`near`). To have come some way nearer says little: of 24 players
+   * who only wandered about for seven minutes, 21 had come 25 m nearer at some time, and 8 had got there.
+   */
+  from: 25,
+  within: 60,
+} as const;
+
+/** What it is there for. It also says what the player is here for, because whoever skipped the opening has only read of a beacon. It does not say what is there. */
+export const SIGNAL_WORDS = 'Find Vale. Your radio picks up her signal. Follow the arrow.';

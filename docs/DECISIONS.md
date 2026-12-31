@@ -675,6 +675,9 @@ Small choices made without asking. Newest last.
 - **"Marks on the wall" stays in the store, and its words changed (#155).** Somebody who walks in by the mouth never has to go into the cell, and would miss it there. So Joss writes it after getting out, looking back.
 - **It never leads to a clue.** None is needed to finish, and a pointer to each would make a chore of them.
 - **Every 100 s by day, 180 s at night and in caves.** That is two or three times in a day of light: enough to turn round by, and too rare to follow step by step. Whoever wants it now reads the goal.
+- **The words say that it can be followed, and come again (#200).** The only player so far had seen the mark and not known that it was there to be followed. Whether it was followed goes by getting there, not by coming nearer: of 24 simulated players who wandered about for seven minutes 21 came 25 m nearer at some time, but only 8 got there, and who is taken for a follower by mistake is never told again.
+  What was said is in `platform/told.ts` and not in the save, as with all else that is explained. So a game from before is told in the new words, and a game that goes on on another phone may be told again. `story.heard` in the save now only says whether anybody has heard it.
+- **The mark is an arrow (#200).** It was a dot with three arcs, the sign for a radio network, and that points nowhere. The waves behind the arrow bend the way it points: the other way round it looked like a loudspeaker, turned to the wrong side.
 - **It is silent for all of a raid night and while one of the Kept is within hearing on the island,** because the only player so far took the warning of a raid for a clue. In caves, where keepers are always near, only one that comes for the player silences it.
 - **The goal says "a place that you have not seen yet"** for a cave that was never seen. The name would be the first that a player hears of it.
 - **The machete is no secret of the Tidewell:** the goal speaks of "something that you will need" until somebody has had it in their hands.
@@ -859,7 +862,7 @@ The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.t
 |---|---|---|---|
 | "It heard you. Creep aside, then stand still" (#132) | At once, in the cave | Message with an ear | Once a survivor, once more after being taken |
 | The page after being taken (#22) | Waking in the cell | Page | Every first defeat |
-| "Find Vale. Your radio picks up her beacon …" (#32) | The first signal, about 30 s in | Message | Once a game, in the saved game |
+| "Find Vale. Your radio picks up her signal …" (#32, #200) | The first signal of a survivor, about 30 s in | Message | Once a survivor, up to three times while nobody has followed it |
 | Seven lines about the radio (#125) | With a figure of the radio | Message with a radio | Once a game |
 | The opening (#134), the scene before the first raid (#137) | The start; a quiet moment at dusk | Scene | Once a game |
 | **Five cards** | The first scouts, probe, raid, flag, low need | Page | Once a game |
@@ -869,7 +872,7 @@ The words are in `src/data/teaching.ts`, the first steps in `src/ui/firstSteps.t
 
 **One order.** From first to last: what saves somebody now (the ear), the signal, which the game itself times, a card, the lines about the radio, the line about pieces, a prompt.
 
-- Nothing that explains comes within 12 s of anything else that did, and no card within 60 s of another card or of a scene. The line about pieces has nothing to do with what a card is about, so it keeps 60 s away from cards and scenes as well, before and after them (#162). It also does not come in the last minute before dusk: a raid may be decided on then, and its card must not wait. Two cards that are due in the same second come one after the other, in this order: raid, need, probe, scouts, flag. Only the ear, the signal and the line right after the scene of the raid do not ask.
+- Nothing that explains comes within 12 s of anything else that did, and no card within 60 s of another card or of a scene. The line about pieces has nothing to do with what a card is about, so it keeps 60 s away from cards and scenes as well, before and after them (#162). It also does not come in the last minute before dusk: a raid may be decided on then, and its card must not wait. Two cards that are due in the same second come one after the other, in this order: raid, need, probe, scouts, flag. Only the ear, the first words of a survivor about the signal and the line right after the scene of the raid do not ask.
 - While a card is on its way, and while the scene before the first raid may still come this evening, the radio and the line about pieces keep quiet. A prompt makes room for everything, its ring with it, and both are back as soon as there is room again. No message goes to make room for a prompt.
 - A card that is no longer true does not come. It is asked of the game each time, so nothing waits in a line.
 

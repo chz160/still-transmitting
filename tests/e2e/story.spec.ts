@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CLUE_COUNT, CLUE_IDS, CLUES, type ClueId } from '../../src/data/clues.ts';
 import { RADIO_SAID } from '../../src/data/music.ts';
-import { SIGNAL_WORDS } from '../../src/data/signal.ts';
+import { SIGNAL_TOLD, SIGNAL_WORDS } from '../../src/data/signal.ts';
 import { stored } from '../helpers/address.ts';
 import { audit, NO_INSET, NOTCH } from '../helpers/audit.ts';
 import { countGl, holdFrames, holdMessages, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
@@ -61,7 +61,7 @@ test.describe('with the scenes', () => {
   test.use({ storageState: stored({}) });
   const scene = (page: Page) => page.evaluate(() => (window.__game as unknown as { scenes: { at: { scene: string } | null } }).scenes.at?.scene ?? null);
 
-  test('whoever skips the opening with one tap still hears whom to find and where to look, and the next survivor has neither again', async ({ page }) => {
+  test('whoever skips the opening with one tap still hears whom to find and what to follow, and the next survivor hears that again, but sees no opening', async ({ page }) => {
     await open(page);
     await button(page, 'Play').tap();
     await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('opening');
@@ -100,9 +100,66 @@ test.describe('with the scenes', () => {
       Object.assign(state, { kept: [], animals: [], visits: null });
       state.story.next = state.tick + 1;
       window.__frames(6);
-      return { marks: document.querySelectorAll('.cues [data-look=beacon]').length, said: [...document.querySelectorAll('.toast.once')].length };
+      return { marks: document.querySelectorAll('.cues [data-look=beacon]').length, said: [...document.querySelectorAll('.toast.once')].map((e) => e.textContent) };
     });
-    expect(heard).toEqual({ marks: 1, said: 0 });
+    expect(heard).toEqual({ marks: 1, said: [SIGNAL_WORDS] });
+  });
+
+  /** The next signal, once `radio` has been said about the talk of the Kept. What there is to read then, and how long the mark stays. */
+  const signal = (page: Page, radio = '') => page.evaluate((radio) => {
+    const g = window.__game as unknown as TestWindow['__game'] & { cards: { quiet: number }; hud: { toast(text: string, radio?: boolean): void } };
+    document.querySelectorAll('.toast').forEach((e) => e.remove());
+    g.hud.marks.clear();
+    // It is long since anything else was explained.
+    g.cards.quiet = 99;
+    if (radio) g.hud.toast(radio, true);
+    Object.assign(g.sim.state, { kept: [], animals: [], visits: null });
+    Object.assign(g.sim.state.player.needs, { thirst: 100, warmth: 100, hunger: 100 });
+    g.sim.state.story.next = g.sim.state.tick + 1;
+    window.__frames(3);
+    const mark = document.querySelector('.cues [data-look=beacon]')!;
+    return { said: [...document.querySelectorAll('.toast')].map((e) => e.textContent), stays: Number.parseFloat(getComputedStyle(mark).animationDuration) };
+  }, radio);
+  /** A game that has begun, with all that is told to a new player. */
+  async function ashore(page: Page): Promise<void> {
+    await open(page);
+    await button(page, 'Play').tap();
+    await expect.poll(async () => (await frames(page, 1), scene(page))).toBe('opening');
+    await button(page, 'Skip').tap();
+    await expect.poll(async () => (await frames(page, 1), (await state(page)).mode)).toBe('playing');
+    await holdMessages(page);
+    await frames(page, 5);
+  }
+  const EXPLAINED = { said: [SIGNAL_WORDS], stays: 5 };
+  const ALONE = { said: [], stays: 3 };
+
+  test('whoever does not follow the signal is told a few times that it can be followed, also after a reload, and never together with words about the talk of the Kept', async ({ page }) => {
+    await ashore(page);
+    expect(await signal(page, RADIO_SAID.scout)).toEqual({ said: [RADIO_SAID.scout], stays: 3 });
+    expect(await signal(page)).toEqual(EXPLAINED);
+    expect(await signal(page, RADIO_SAID.scout)).toEqual({ said: [RADIO_SAID.scout], stays: 3 });
+    await close(page);
+    await button(page, 'Continue').tap();
+    await expect.poll(async () => (await frames(page, 1), (await state(page)).mode)).toBe('playing');
+    await holdMessages(page);
+    for (let n = 1; n < SIGNAL_TOLD.times; n++) expect(await signal(page), `time ${n + 1}`).toEqual(EXPLAINED);
+    for (let n = 0; n < 2; n++) expect(await signal(page)).toEqual(ALONE);
+  });
+
+  test('whoever has followed it is not told again', async ({ page }) => {
+    await ashore(page);
+    expect(await signal(page)).toEqual(EXPLAINED);
+    // They walk there.
+    await page.evaluate(() => {
+      const g = window.__game;
+      const { player: p } = g.sim.state;
+      const { x, y } = g.sim.area.places.find((o) => o.id === 'tidewell')!.mouth!;
+      const at = { x: x + 9, y: y + 9 };
+      Object.assign(p, at, { prevX: at.x, prevY: at.y });
+      window.__frames(3);
+      Object.assign(p, { x: 106.5, y: 176.5, prevX: 106.5, prevY: 176.5 });
+    });
+    expect(await signal(page)).toEqual(ALONE);
   });
 });
 
@@ -289,7 +346,7 @@ test('a dot in the bag leads to a new note, wherever the bag was left', async ({
   await expect(tab).not.toHaveClass(/news/);
 });
 
-test('the signal is seen as well as heard, points to where it leads, and is explained the first time and not again', async ({ page }) => {
+test('the signal is seen as well as heard, points to where it leads, and without the tips is explained the first time and not again', async ({ page }) => {
   await begin(page);
   await holdMessages(page);
   const next = (more: object = {}) => page.evaluate((more) => {

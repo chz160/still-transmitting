@@ -60,6 +60,8 @@ async function open(page: Page): Promise<void> {
 }
 /** Goes on with a game that was made ready outside the browser. `said` is what this phone has explained in it before. */
 async function goOnWith(page: Page, state: GameState, said: string[] = []): Promise<void> {
+  // Where the signal has long been explained and followed, this phone knows that too.
+  const known = state.story.heard ? [...said, 'signal followed', `signal ${state.player.nth} 1`] : said;
   await page.evaluate(([s, said]) => {
     const g = window.__game;
     if (said.length) localStorage.setItem('still-transmitting/told', JSON.stringify({ seed: s.seed, said }));
@@ -67,7 +69,7 @@ async function goOnWith(page: Page, state: GameState, said: string[] = []): Prom
     g.show(new Own(s));
     g.play();
     window.__frames(2);
-  }, [state, said] as const);
+  }, [state, known] as const);
 }
 /**
  * For `goOnWith`, where a test is about something else. That line comes by itself in the home of `afternoon`, at a quiet moment, and has a test of its own. It goes by the clock on the wall, and cards and radio
