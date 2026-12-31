@@ -51,6 +51,8 @@ export interface Link {
 type Moment = Pick<GameState, 'seed' | 'tick'>;
 /** Copies by their checksums, as in a link. */
 type Copies = Pick<Link, 'sum' | 'sent' | 'of'>;
+/** The same in any note: there may be none. */
+type Some = Partial<Copies>;
 const isBehind = (game: Moment, link: Link) => game.seed === link.seed && link.tick !== undefined && game.tick < link.tick;
 
 /** Why the copy is not renewed. */
@@ -63,16 +65,16 @@ export type Stalled =
 
 /**
  * What is written down, in two places: a link, or without one only `n`, which says that the code was forgotten. It then keeps an older link in the other place from
- * coming back. `fresh` is a code that was made and has no copy yet, as far as that place knows. It is kept for the next try, because the first one may have arrived. The other place only gets it from
- * the page that has made it: localStorage may be behind, and a code that it alone has as new may have a copy since.
+ * coming back. `fresh` is a code that was made and has no copy yet, as far as that place knows. It is kept for the next try, because the first one may have arrived. With it stand the checksums of
+ * the copies that were sent under it (`sent`, `of`), as in a link: the place may be behind, and there may be a later copy under this code that it never heard of.
  *
  * How the two places come together (`Backup.secure`), and what this phone may replace without asking:
  * - `n`: the higher one is the later note, and wins. What the player chooses always gets a higher one.
+ *   Except that a new code from a visit in which this phone knew of nothing (`n` is 0) is not undone by an older note without a backup: the player may have been shown it.
  * - The checksums (`sum`, `sent`) of both are put together if both have the same code. Knowing one means that this copy may go without a question.
  * - `from`: except those in a note whose `n` is not higher than this. The player went back to an earlier game, loaded a copy, or turned the backup on where there was a copy that nobody here knew.
  * - `went`: when each game was, by its seed, as the player went on with it while the other place did not answer. That place may know of a later copy of the game, which then no longer counts, and nothing
  *   here would show that. So this is applied to its note before anything else.
- * - `Backup.isNew`: whatever lies under a code that the other place holds as new.
  * - `Backup.loose` is in neither place: copies that only the open page may replace.
  */
 type Note = { n: number; fresh?: string; went?: Record<string, number> } & Partial<Link>;
@@ -102,9 +104,11 @@ const isLink = (o: Partial<Link>): o is Link => isCode(o.code ?? '') && Array.is
 /** Whatever lies there may be damaged, or from a version that did not count yet. */
 function noteIn(o: unknown): Note {
   const { n, fresh, went, ...link } = (o ?? {}) as Partial<Note>;
-  return { n: Number.isFinite(n) ? n! : 0, ...(went && { went }), ...(isLink(link) ? link : isCode(fresh ?? '') && { fresh }) };
+  const { sent, of, from } = link;
+  return { n: Number.isFinite(n) ? n! : 0, ...(went && { went }), ...(isLink(link) ? link : isCode(fresh ?? '') && { fresh, sent: Array.isArray(sent) ? sent : [], ...(of && { of }), ...(from !== undefined && { from }) }) };
 }
-const isEmpty = (o: Note) => !isLink(o) && !o.fresh;
+const codeOf = (o: Omit<Note, 'n'>) => o.code ?? o.fresh;
+const isEmpty = (o: Omit<Note, 'n'>) => !codeOf(o);
 /** What comes of it within a moment, or false. Timers that ran out while the page was asleep say nothing, so it then gets another moment. */
 async function soon(work: Promise<boolean>): Promise<boolean> {
   for (;;) {
@@ -117,8 +121,8 @@ async function soon(work: Promise<boolean>): Promise<boolean> {
   }
 }
 /** Every copy that any of them knows, the latest at the end. */
-function known(...links: Copies[]): Pick<Link, 'sent' | 'of'> {
-  const sent = [...new Set(links.flatMap((l) => [...l.sent, l.sum]))].filter(Boolean).slice(-KNOWN);
+function known(...links: Some[]): Pick<Link, 'sent' | 'of'> {
+  const sent = [...new Set(links.flatMap((l) => [...(l.sent ?? []), l.sum ?? '']))].filter(Boolean).slice(-KNOWN);
   const of = Object.entries(Object.assign({}, ...links.map((l) => l.of)) as Record<string, Moment>).filter(([sum]) => sent.includes(sum));
   return { sent, of: Object.fromEntries(of) };
 }
@@ -126,8 +130,8 @@ const copyOf = (sum: string, { seed, tick }: Moment): Copies => ({ sum, sent: []
 const isLater = (copy: Moment, game: Moment) => copy.seed === game.seed && copy.tick > game.tick;
 /** What a phone may still count as its own when the player goes on with this game: no copy that is later. The same note if that takes nothing away. */
 function goneBack(note: Note, game: Moment): Note {
-  if (!isLink(note)) return note;
-  const behind = isBehind(game, note);
+  if (!note.sent) return note;
+  const behind = isLink(note) && isBehind(game, note);
   // Of those that an older version sent it is not known when they were made.
   const sent = note.sent.filter((sum) => (note.of?.[sum] ? !isLater(note.of[sum], game) : !behind));
   if (behind ? !note.sum && note.failed === 'other' && sent.length === note.sent.length : sent.length === note.sent.length) return note;
@@ -150,8 +154,6 @@ export class Backup {
   private loose: Copies[] = [];
   /** A code that this page has made and that has no copy yet. It may be written down nowhere, for the same reason. */
   private made: string | null = null;
-  /** The code that the other place held as new when it was last read. An empty one says nothing about a code that is here: it may never have heard of the backup. */
-  private isNew: string | undefined;
   /**
    * Puts the game on the disk to stay, and says whether that has worked: only then can this phone not come back with an older one. The checksum of a copy is written down after that and not
    * before, because a phone that knows a copy replaces it without asking.
@@ -208,7 +210,7 @@ export class Backup {
     const n = later ? Math.max(Date.now(), this.here.n + 1) : this.here.n;
     // The other place may have answered since the note was read, and has then left its mark here.
     const { went, from } = this.here;
-    this.here = { ...note, n, went, ...(isLink(note) && { from: anew ? n : from }) };
+    this.here = { ...note, n, went, ...(!isEmpty(note) && { from: anew ? n : from }) };
     return this.secure(later);
   }
 
@@ -217,21 +219,20 @@ export class Backup {
     const done = this.vault.change((there) => {
       this.met = true;
       const [{ went = {}, ...a }, old] = [this.here, noteIn(there)];
-      this.isNew = old.fresh;
       const b = Object.entries(went).reduce((o, [seed, tick]) => goneBack(o, { seed: Number(seed), tick }), old);
       const cut = b !== old;
-      const wins = mine || a.n >= b.n;
+      // Between two of the same age the one that knows of a code wins: one from a visit in which this phone knew of nothing has no number.
+      const wins = mine || (isEmpty(a) ? a.n > b.n : a.n >= b.n || (!!a.fresh && !a.n && !isLink(b)));
       // Most phones have no backup, and nothing to write down.
       if (!a.n && !b.n && isEmpty(a) && isEmpty(b)) return undefined;
-      const note: Note = wins ? { ...a, n: mine || cut ? Math.max(a.n, b.n + 1) : a.n } : { ...b, n: cut ? b.n + 1 : b.n };
+      const note: Note = wins ? { ...a, n: mine || cut || a.n < b.n ? Math.max(a.n, b.n + 1) : a.n } : { ...b, n: cut ? b.n + 1 : b.n };
       const counts = (wins ? b : a).n > (note.from ?? -1);
-      if (isLink(a) && isLink(b) && a.code === b.code && counts) Object.assign(note, wins ? known(b, a) : known(a, b));
+      if (codeOf(a) && codeOf(a) === codeOf(b) && counts) Object.assign(note, wins ? known(b, a) : known(a, b));
       // If this does not get there in the end, what is there now must not count the next time.
       if (cut || (wins && a.from !== undefined && a.from === a.n)) note.from = note.n;
       delete note.went;
       this.here = note;
-      const { fresh, ...rest } = note;
-      return fresh === old.fresh || fresh === this.made ? note : rest;
+      return note;
     }).then(() => {
       this.slow = false;
       // Forgotten for good, and not even that is left here.
@@ -316,13 +317,15 @@ export class Backup {
       if (this.link) return there();
       const code = this.here.fresh ?? (this.made ??= makeCode());
       const sure = await soon(safe);
-      // Whatever lies under this code may be replaced without a question the next time, so the rule is the same as for a checksum.
-      if (sure) await this.write({ fresh: code }, false);
+      // Before it is sent, as in `now`: if the answer never comes, or the phone forgets that it did, this is what it still knows its copy by.
+      if (sure) await this.write({ fresh: code, ...known(this.here, ...this.loose, copy) }, false);
       if (this.link) return there();
-      const link: Link = { code, sum: '', sent: [], seed, at: null, tried: 0, failed: null };
+      // The code alone says nothing about what lies under it: a phone that went off may have forgotten that there is a backup already. So only what it has sent may go, and that only for the same game.
       this.loose.push(copy);
-      // Only the other place can say that a code is new: a phone that went off may have forgotten that there is a backup already. Without that, only what this page has sent may go.
-      const failed = await this.put(link, saved, { seed, tick }, sure, this.isNew === code || undefined);
+      const { fresh, sent = [], of = {} } = this.here;
+      const own = fresh === code ? sent.filter((sum) => of[sum]?.seed === seed && !isLater(of[sum], { seed, tick })) : [];
+      const link: Link = { code, sum: '', ...known({ sent: own, of }), seed, at: null, tried: 0, failed: null };
+      const failed = await this.put(link, saved, { seed, tick }, sure);
       if (failed && failed !== 'other') return failed;
       if (this.link) return there();
       this.made = null;
@@ -379,16 +382,16 @@ export class Backup {
     void this.now(state).catch(() => {});
   }
 
-  /** `over` as in `now`, or true for whatever is there: under a code that is certain to be new (`isNew`), so that nobody has been shown it yet. */
-  private async put(link: Link, saved: Saved, { seed, tick }: Moment, sure: boolean, over?: string | true): Promise<Failure | null> {
+  /** `over` as in `now`. */
+  private async put(link: Link, saved: Saved, { seed, tick }: Moment, sure: boolean, over?: string): Promise<Failure | null> {
     const body = await pack(JSON.stringify(saved));
     if (body.length > MOST_PACKED) return 'refused';
     const send = (over: string) => this.call('PUT', link.code, { 'content-type': PACKED_TYPE, ...(over && { 'x-replaces': over }) }, body);
     const { sent, of = {} } = known(link, ...this.loose);
-    // Not one that is later than this game, which can be if its answer got lost.
-    const own = sent.filter((sum) => !of[sum] || !isLater(of[sum], { seed, tick }));
-    let r = await send(typeof over === 'string' ? over : link.sum);
-    if ('failed' in r && r.failed === 'other' && r.sum && (over === true || (over === undefined && own.includes(r.sum)))) r = await send(r.sum);
+    // Not one that is later than this game, nor one of another game, which can be if the answer got lost.
+    const own = sent.filter((sum) => !of[sum] || (of[sum].seed === seed && !isLater(of[sum], { seed, tick })));
+    let r = await send(over ?? link.sum);
+    if ('failed' in r && r.failed === 'other' && r.sum && over === undefined && own.includes(r.sum)) r = await send(r.sum);
     this.inTheWay = ('failed' in r && r.sum) || '';
     if ('failed' in r) return r.failed;
     Object.assign(link, { sum: sure ? saved.sum : '', seed, tick, at: Date.now() });

@@ -12,13 +12,18 @@ const row = (b: Bus) => `
     <button data-by="1" aria-label="${NAMES[b]} louder"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
   </div>`;
 
+/** Said where it matters: that nothing is lost, but for what fog takes (GAME_DESIGN section 10). */
+const marks = (heard: boolean) => `Marks at the screen edge show what you ${heard ? '' : 'would '}hear, except what fog hides.`;
+
 /** The three volumes, for the page with the settings. A thumb can tap the ends or pull along the bar. */
 export class VolumeRows {
-  readonly root = make(`<div class="volumes">${BUSES.map(row).join('')}<p class="dim"></p></div>`);
+  readonly root = make(`<div class="volumes">${BUSES.map(row).join('')}<p class="dim"><span></span></p></div>`);
   private now: Volumes = { ...VOLUME.first };
 
   /** `changed` after every step, so that it can be heard. */
   constructor(private changed: (v: Volumes, bus: Bus) => void) {
+    // Keeps room for the longer words, or the rows would move under the thumb that has just turned the effects off.
+    this.root.querySelector<HTMLElement>('.dim')!.dataset.longest = marks(false);
     for (const track of this.root.querySelectorAll<HTMLElement>('.pull')) {
       const bus = track.closest<HTMLElement>('.volume')!.dataset.bus as Bus;
       let finger = -1;
@@ -72,7 +77,6 @@ export class VolumeRows {
       [...track.children].forEach((bar, i) => bar.classList.toggle('on', i < n));
       el.classList.toggle('mute', !n);
     }
-    // Said where it matters: that nothing is lost.
-    this.root.querySelector('.dim')!.textContent = this.now.effects ? 'Marks at the edge of the screen show what you hear.' : 'Marks at the edge of the screen show what you would hear, but not in fog.';
+    this.root.querySelector('.dim span')!.textContent = marks(this.now.effects > 0);
   }
 }

@@ -136,7 +136,9 @@ What the sea left lies on the nearest level spot, stays there until the player h
 - Warmth target is 80 by day and 15 at night (between the two at dusk and dawn), plus region (Cinder Ridge −25), rain (−60 by day, −25 at night, nothing with a coat or under a roof),
   fire (+80 within 5 m), torch (+15), hide coat (+30), wading (−15). Warmth moves toward the target at 1.2/s when
   cooling and 5/s when warming.
-- **Rain is a reason to go to a fire, not a way to die** (#181). By day it takes somebody from well to weak in three quarters of a minute, which is half of the shortest spell, and no farther than 20, or 10 on the ridge: rain alone never hurts by day. Together with the half minute's warning that is time to finish something and go home.
+- **Rain is a reason to go to a fire, not a way to die** (#181). By day it takes somebody from well to weak in three quarters of a minute, which is half of the shortest spell, and no farther than 20, or 10 on the ridge: on land rain never hurts by day. Together with the half minute's warning that is time to finish something and go home.
+  **The one exception is wading in it on the ridge:** there it goes down to nothing. By day it weakens somebody who was warm (80) after 46 s, as on land, and takes health from 67 s on, 0.4 a second, until they step out of the water. Then they are back at 10 within two seconds.
+  In the water anywhere else rain leaves 5 by day, on the first day on the ridge 15, and with a coat 70: none of these hurts.
   At night the rain takes what it always took. Whoever was out in it all afternoon goes into the evening colder, so there the cold hurts a few seconds sooner. A roof, a fire and a coat each take away all that the rain does. The cold of the night itself is still there under a roof.
   **On the first day, as long as no fire has been built, rain takes only 25,** which weakens nobody: whoever has just come ashore has nothing to go to yet. The first night is a night like any other.
 
@@ -681,8 +683,8 @@ after 40 s, fills collectors, hides noise by 40% and chills, also by day (sectio
   | Breaker | 3.2 m/s | 3.7 | 0.87 | 1.9 | 0.87 |
   | Boar | 5.2 m/s, 9 in a charge | 2.4 | 1.5 | 1.4 | 0.93 |
 
-- **What is marked through fog all the same,** and heard as ever: whatever is done to something that is built, by raiders, thieves or at a trap; the hum and the glow before a raid, and its arrival; the signal and the flashes of the beacon. The radio in the pack comes from no side in any weather. What the player
-  does is no different, but an arrow that hits something in the fog is only heard. In caves there is no fog, and all noises there have their marks.
+- **What is marked through fog all the same,** and heard as ever: whatever is done to something that is built, by raiders, thieves or at a trap; the hum and the glow before a raid, and its arrival; the signal, the flashes and the warning of the beacon; and the rattle of a decoy, because the player has put it there and knows where it is. The radio in the pack comes from no side in any weather. What the player
+  does is no different, but an arrow that hits something in the fog is only heard, and so is a blow on the decoy: that somebody is at it is what the fog hides. In caves there is no fog, and all noises there have their marks.
 - **What fog is bad for:** going far, and being out when somebody is about, because one learns late from where they come. **What it is good for:** the Kept see 18 m by day and 11 m in it, so one can go past them; and it dulls steps by 40% for deer and hares, so a hunter who walks gets nearer: a deer notices them from 7 m and not from 10.
   A boar hears them as ever, because its grunt is a warning. It is a time to stay near the base and work, or to go hunting.
 - **It is said once in a game,** when somebody stands in full fog for the first time and nobody is near: "Fog hides where sounds come from. It hides you too".
