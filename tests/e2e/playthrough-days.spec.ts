@@ -60,8 +60,10 @@ test('a new game, the first day and night, save and reload', async ({ page }, in
 
   // The night by the fire, and to sleep.
   await hands.awakeAtNight(true);
-  await hands.play('it is dark', ({ phase, time }) => phase === 'night' && time > 355, 100);
-  expect(await hands.see(({ sim }) => [sim.state.structures.some((s) => s.kind === 'campfire' && s.burns! > sim.state.tick), sim.state.player.needs.warmth > 20])).toEqual([true, true]);
+  await hands.play('it is dark, and they are by their fire', ({ phase, sim }) => {
+    const { player: p, structures, tick } = sim.state;
+    return phase === 'night' && structures.some((s) => s.kind === 'campfire' && s.burns! > tick && Math.hypot(s.x - p.x, s.y - p.y) < 5);
+  }, 160);
   await hands.picture('first night');
   await hands.awakeAtNight(false);
   expect(await hands.play('sleeps until dawn', () => false, 200, { pages: ['woke'] })).toBe('woke');

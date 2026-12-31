@@ -549,7 +549,7 @@ svg {
   height: 20px;
 }
 /* Thin pale lines are lost on fog, sand and bare rock with one soft shadow, so these get a firm edge as well. */
-:is(.bar > svg, .clock > span svg, .need > svg) {
+:is(.bar > svg, .clock > span svg, .need[data-level='0'] > svg) {
   filter: drop-shadow(0 0 0.8px #000) drop-shadow(0 0 0.8px #000);
 }
 .bar div {
