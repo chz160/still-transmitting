@@ -6,7 +6,7 @@ import type { Sim } from '../sim/sim.ts';
 import type { Input } from '../sim/types.ts';
 import type { Pages } from '../ui/pages.ts';
 import { ChipClock, Meter, screenRate } from './meter.ts';
-import { numbersPage, PARTS, startCard } from './pages.ts';
+import { MORE, numbersPage, PARTS, startCard, type Extra } from './pages.ts';
 import { player, TURNS } from './player.ts';
 import { TRIAL_SCENES, type Trial } from './scenes.ts';
 
@@ -28,12 +28,17 @@ export interface Host {
 
 /** One picture in so many has the graphics chip timed, because to ask costs a little too. */
 const ASKS_CHIP = 5;
-/** Seconds without the cap that are not counted, until the pictures come at their new pace. */
+/** Seconds at the beginning of a part with other pictures that are not counted, until they come at their new pace. */
 const TURNOVER = 1;
 /** Calls after the last picture that still had to wait for it. */
 const TRAILS = 3;
 
-type Part = 'waits' | 'settles' | 'plays' | 'free' | 'looks' | 'done';
+interface Size {
+  width: number;
+  height: number;
+}
+
+type Part = 'waits' | 'settles' | 'plays' | 'free' | 'more' | 'looks' | 'done';
 
 /** Plays one of the three scenes by itself for a minute, and then shows one page with what this phone made of it (#41). */
 export class Run {
@@ -45,6 +50,11 @@ export class Run {
   private at = 0;
   private play = new Meter();
   private free = new Meter();
+  /** One for each step of `MORE` that has begun, with the size of its canvas. */
+  private more: { meter: Meter; size: Size }[] = [];
+  /** The canvas in play, and how many times its pixels are drawn now. */
+  private size: Size = { width: 0, height: 0 };
+  private times = 1;
   private chip: ChipClock | null = null;
   private world = 0;
   private pictures = 0;
@@ -67,10 +77,14 @@ export class Run {
       draw(...a);
       if (asks) this.chip?.end();
     };
+    // So do the pixels. The engine asks for as many as the quality has, whenever it fits its canvas.
+    const { renderer } = engine;
+    const dense = renderer.setPixelRatio.bind(renderer);
+    renderer.setPixelRatio = (ratio) => dense(ratio * Math.sqrt(this.times));
   }
 
   get on(): boolean {
-    return this.part === 'settles' || this.part === 'plays' || this.part === 'free';
+    return this.part === 'settles' || this.part === 'plays' || this.part === 'free' || this.part === 'more';
   }
 
   /** The scene from its beginning, standing still. */
@@ -85,6 +99,7 @@ export class Run {
     const { host } = this;
     this.play = new Meter();
     this.free = new Meter();
+    this.more = [];
     this.calls = { n: 0, ms: 0, last: 0 };
     this.idle.length = 0;
     this.pictures = this.at = this.world = 0;
@@ -143,7 +158,7 @@ export class Run {
     this.at += ms / 1000;
     this.pictures++;
     this.chip?.look();
-    const meter = this.part === 'plays' ? this.play : this.part === 'free' && this.at > TURNOVER ? this.free : null;
+    const meter = this.part === 'plays' ? this.play : this.at <= TURNOVER ? null : this.part === 'free' ? this.free : this.part === 'more' ? this.more.at(-1)!.meter : null;
     const n = meter?.frame({ ms, work, world, calls, triangles, level: engine.level.name }, pace.step);
     // This message is only read when the browser is done with the page for this picture as well.
     if (meter && n !== undefined) {
@@ -162,9 +177,30 @@ export class Run {
       pace.capped = false;
       engine.settings.quality = LEVELS.indexOf(engine.level);
     } else if (this.part === 'free' && this.at >= PARTS.free + TURNOVER) {
+      this.size = this.canvas();
+      pace.capped = true;
+      this.draw(MORE[0]);
+    } else if (this.part === 'more' && this.at >= PARTS.more + TURNOVER) {
+      this.more.at(-1)!.size = this.canvas();
+      const next = MORE[this.more.length];
+      if (next) return this.draw(next);
       this.go('looks');
       this.rest();
     }
+  }
+
+  /** What the browser really made of the canvas, which may be less than it was asked for. */
+  private canvas(): Size {
+    const gl = this.host.engine.renderer.getContext();
+    return { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
+  }
+
+  /** So many times the pixels from the next picture on. */
+  private draw(times: number): void {
+    this.times = times;
+    this.host.engine.applyQuality();
+    this.more.push({ meter: new Meter(), size: this.size });
+    this.go('more');
   }
 
   private go(part: Part): void {
@@ -178,6 +214,10 @@ export class Run {
     this.chip = null;
     this.host.pace.capped = true;
     this.host.engine.settings.quality = 'auto';
+    if (this.times !== 1) {
+      this.times = 1;
+      this.host.engine.applyQuality();
+    }
     void this.lock?.release().catch(() => {});
     this.lock = null;
     this.host.halt();
@@ -196,13 +236,13 @@ export class Run {
 
   private finish(): void {
     this.part = 'done';
-    const { canvas } = this.host.engine.renderer.getContext();
     const now = new Date();
     const two = (n: number) => `${n}`.padStart(2, '0');
     const idle = screenRate(this.idle.slice(TRAILS));
+    const more = this.more.map(({ meter, size }): Extra => ({ times: (size.width * size.height) / (this.size.width * this.size.height), fps: meter.summary().fps }));
     const html = numbersPage({
-      scene: this.name, play: this.play.summary(), free: this.free.summary(), rate: { most: Math.max(this.most, idle), idle, play: this.calls.ms ? (this.calls.n * 1000) / this.calls.ms : 0 },
-      screen: { width: window.innerWidth, height: window.innerHeight, density: window.devicePixelRatio || 1 }, drawn: { width: canvas.width, height: canvas.height },
+      scene: this.name, play: this.play.summary(), free: this.free.summary(), more, rate: { most: Math.max(this.most, idle), idle, play: this.calls.ms ? (this.calls.n * 1000) / this.calls.ms : 0 },
+      screen: { width: window.innerWidth, height: window.innerHeight, density: window.devicePixelRatio || 1 }, drawn: this.size,
       version: __COMMIT__ || 'unknown', when: `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`,
     });
     this.open(html);

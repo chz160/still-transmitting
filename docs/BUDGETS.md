@@ -51,7 +51,20 @@ Crabs and hares cast no shadow, because each shadow is one more draw call.
 | Final fight, all three stages, all marks | 62 | 86,000 | 69.9 MB | 0.02 ms | 0.06 ms | 1.08 to 1.31 times |
 | Limit | 180 | 350,000 | 72 MB | 4 ms | 12 ms | |
 
-The first four and the last are counts, and true for any phone of that size. The times are from the test machine and say nothing about a phone. **There is no frame rate here until the phone has sent it.** The heaviest scene above, which no player will see in one picture, is still the one with 177 calls.
+The first four and the last are counts, and true for any phone of that size. The times are from the test machine and say nothing about a phone. The frame rates of a real phone are in the next table. The heaviest scene above, which no player will see in one picture, is still the one with 177 calls.
+
+**From a phone:** a Pixel 9, version 2f3efc0, 31 December 2026, 50 seconds of each scene, always at the highest quality after the first six seconds unless it says otherwise:
+
+| | Raid | Pinewood | Last fight, 1st run | 2nd | 3rd |
+|---|---:|---:|---:|---:|---:|
+| Frames a second, average | 59.9 | 60.0 | 57.8 | 60.0 | 59.9 |
+| In the slowest second | 58 | 60 | 31 | 59 | 59 |
+| Late frames | 5 of 2998 | 0 of 3003 | 52 of 2889 | 1 of 3002 | 2 of 2997 |
+| Longest, ms | 33 | 17 | 284 | 33 | 25 |
+| Main thread of 16.7 ms, mean and slowest 1% | 40%, 71% | 29%, 59% | 29%, 68% | 29%, 47% | 30%, 53% |
+
+The first run of the last fight was at medium quality for 27 of its 50 seconds. It did not happen again in the same scene with the same moves, so it was probably something else on the phone, but what is not known. How much the graphics chip has left is not known yet either: the page can show it since then, by drawing more pixels.
+Heat, battery and long play have not been measured.
 
 **The scenes** (#134) have stages of their own, and nothing of the island is drawn with them. The most that any moment of the opening takes is 105 draw calls and 119,000 triangles, shadows included, and 8.1 MB of textures at the lowest pixel density (`tests/e2e/scenes.spec.ts`).
 Waking up is the game's own picture at the landing with a dozen draw calls more, on an empty beach.

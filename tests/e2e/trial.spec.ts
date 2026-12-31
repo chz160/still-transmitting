@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { TRIALS, type TrialName } from '../../src/platform/apart.ts';
 import type { PhoneSettings } from '../../src/platform/settings.ts';
-import { cannot, PARTS, TITLES } from '../../src/trial/pages.ts';
+import { cannot, MORE, PARTS, TITLES } from '../../src/trial/pages.ts';
 import type { Run } from '../../src/trial/run.ts';
 import { audit } from '../helpers/audit.ts';
 import { backupServer } from '../helpers/backupServer.ts';
@@ -23,7 +23,7 @@ const part = (page: Page) => page.evaluate(() => window.__game.trial!.part);
 /** A picture at 30 a second, which is one tick, and none that comes too early for the cap. */
 const TICK = 1000 / 30 + 0.01;
 const seconds = (page: Page, s: number, ms = TICK) => page.evaluate(([n, ms]) => window.__frames(n!, ms), [Math.ceil((s * 1000) / ms), ms]);
-const WHOLE = PARTS.settles + PARTS.plays + PARTS.free + PARTS.looks + 2;
+const WHOLE = PARTS.settles + PARTS.plays + PARTS.free + MORE.length * (PARTS.more + 1) + PARTS.looks + 2;
 
 test.describe('beside a game of somebody', () => {
   /** Everything that this address has in the browser, byte by byte, seen from a page that has none of the game in it. */
@@ -237,7 +237,8 @@ for (const name of TRIALS) {
         window.__frames(1, ms);
         most.calls = Math.max(most.calls, gl.calls);
         most.triangles = Math.max(most.triangles, gl.triangles);
-        most.bytes = Math.max(most.bytes, gl.bytes() + canvas);
+        // At the end more pixels are drawn on purpose than the game ever does.
+        if (g.trial!.part !== 'more') most.bytes = Math.max(most.bytes, gl.bytes() + canvas);
         most.seen = Math.max(most.seen, g.sim.state.kept.filter((k) => engine.shows(k.id)).length);
         most.turns.add(Math.round(engine.cameraYaw * 10));
       }
@@ -317,7 +318,20 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   expect(await part(page)).toBe('free');
   // Now every call of the screen gets a picture, and the quality stands still.
   expect(await page.evaluate(() => [window.__game.pace.capped, typeof window.__game.engine.settings.quality])).toEqual([false, 'number']);
-  await seconds(page, PARTS.free + PARTS.looks + 2, fast);
+  const canvas = () => page.evaluate(() => {
+    const gl = window.__game.engine.renderer.getContext();
+    return gl.drawingBufferWidth * gl.drawingBufferHeight;
+  });
+  const usual = await canvas();
+  await seconds(page, PARTS.free + 1, fast);
+  // Then with the cap, and more pixels in each step.
+  for (const times of MORE) {
+    await seconds(page, 2, fast);
+    expect([await part(page), await page.evaluate(() => window.__game.pace.capped)]).toEqual(['more', true]);
+    expect((await canvas()) / usual).toBeCloseTo(times, 1);
+    await seconds(page, PARTS.more - 1, fast);
+  }
+  await seconds(page, PARTS.looks + 2, fast);
   const numbers = page.locator('.numbers');
   await expect(numbers).toBeVisible();
   const value = (label: string) => numbers.locator('dl div', { hasText: label }).locator('dd');
@@ -326,14 +340,17 @@ test('the page of numbers fits on one screen, says what was drawn and what it ca
   await expect(value('Slowest 1%, longest')).toHaveText('16.7 ms, 17');
   await expect(value('Without the cap')).toHaveText('120 a second');
   await expect(value('Screen, asked in play')).toHaveText('120, 120');
+  await expect(value('At 2, 3 times the pixels')).toHaveText('60, 60');
   await expect(value('Size')).toHaveText(/^915×412 at [\d.]+ of 1\.00$/);
   await expect(value('Main thread')).toHaveText(/^[\d.]+ ms, \d+%$/);
   const { play, free } = await page.evaluate(() => ({ play: window.__game.trial!['play'].summary(), free: window.__game.trial!['free'].summary() }));
   expect(play.seconds).toBeCloseTo(PARTS.plays, 0);
-  await expect(numbers).toContainText(cannot(play, free, { most: 120, idle: 120, play: 120 }));
+  await expect(numbers).toContainText(cannot(play, free, { most: 120, idle: 120, play: 120 }, MORE.map((times) => ({ times, fps: 60 }))));
   await expect(numbers).toContainText(play.chip ? 'rough' : 'browser does not say');
   // After it the phone is as it was.
   expect(await page.evaluate(() => [window.__game.pace.capped, window.__game.engine.settings.quality])).toEqual([true, 'auto']);
+  await page.evaluate(() => window.__game.engine.render(1, 0, null));
+  expect(await canvas()).toBeLessThanOrEqual(usual);
   await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
   for (const [width, height] of [[915, 412], [915, 340], [740, 360], [667, 375]] as const) {
     await page.setViewportSize({ width, height });
@@ -371,11 +388,13 @@ for (const { name, known, sleepy, says, not } of [
       const refresh = 1000 / 120;
       const { trial } = window.__game;
       if (known) window.__frames(240, refresh);
-      for (let i = 0; i < 6000 && trial!.part !== 'done'; i++) window.__frames(1, trial!.part === 'looks' && !sleepy ? refresh : 2 * refresh);
+      for (let i = 0; i < 6000 && trial!.part !== 'done'; i++) window.__frames(1, trial!.part === 'looks' && !sleepy ? refresh : trial!.part === 'more' ? 3 * refresh : 2 * refresh);
     }, [known, sleepy]);
     const numbers = page.locator('.numbers');
     await expect(numbers).toBeVisible();
     await expect(numbers.locator('dl div', { hasText: 'Without the cap' }).locator('dd')).toHaveText('60 a second');
+    // More pixels make it slower still.
+    await expect(numbers).toContainText('With 2 times the pixels only 40 came, so the graphics chip has little room left.');
     await expect(numbers).toContainText(says);
     await expect(numbers).not.toContainText(not);
     await expect(numbers.locator('dl div', { hasText: 'Screen, asked in play' }).locator('dd')).toHaveText(known ? /^120, 6[01]$/ : '120, 60');

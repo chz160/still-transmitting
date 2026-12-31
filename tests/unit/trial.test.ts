@@ -89,6 +89,26 @@ test('the page tells a screen that shows no more from a phone that is too slow f
   for (const [fps, rate] of [[60, screen(120, 120, 60)], [60, screen(120, 60, 60)], [60, screen(90)], [41, screen(60)], [92, screen(120)]] as const) expect(at(fps, rate)).not.toContain(nothing);
 });
 
+test('more pixels than in play tell what the graphics chip has left, whatever the screen can show', () => {
+  const at = (play: number, ...fps: number[]) => {
+    const s = fed(new Array<Frame>(600).fill(frame({ ms: 1000 / play })));
+    return cannot(s, s, screen(60), fps.map((fps, i) => ({ times: i + 2, fps })));
+  };
+  // A picture or two may be missing.
+  for (const [play, two, three] of [[60, 60, 60], [59.9, 59.8, 58.4], [45, 45, 45]] as const) expect(at(play, two, three)).toContain('With 3 times the pixels as many pictures came, so the graphics chip has clear room left.');
+  expect(at(60, 60, 47.8)).toContain('With 2 times the pixels as many came, with 3 times only 48: the graphics chip has room left, but not for that.');
+  // One that is good again after a bad one was luck.
+  for (const three of [30, 60]) expect(at(60, 41, three)).toContain('With 2 times the pixels only 41 came, so the graphics chip has little room left.');
+  expect(at(60, 57, 57)).not.toContain('clear room');
+  // It must not say in one breath that there is room and that there is none.
+  const s = fed(new Array<Frame>(600).fill(frame()));
+  const held = (three: number) => cannot(s, s, screen(120, 120, 60), [{ times: 2, fps: 60 }, { times: 3, fps: three }]);
+  expect(held(60)).toContain('only 60 came: something other than the graphics chip was too slow for more');
+  expect(held(40)).toContain('only 60 came: the phone was too slow for more');
+  // Nothing is said of what was not looked at.
+  expect(at(60)).not.toMatch(/times the pixels|undefined|NaN/);
+});
+
 test('the rate of the screen comes from calls without a picture, whatever came late among them', () => {
   const steady = (hz: number, n = 40) => new Array<number>(n).fill(1000 / hz);
   for (const hz of [30, 60, 90, 120]) expect(screenRate(steady(hz))).toBeCloseTo(hz, 5);
@@ -108,11 +128,12 @@ test('a picture that is gone in a scene is not said to be of a game that waits',
 
 test('the page says how much of the 16.7 ms is used', () => {
   const s = fed(new Array<Frame>(600).fill(frame({ work: 6.34 })));
-  const html = numbersPage({ scene: 'raid', play: s, free: s, rate: screen(120, 120, 98), screen: { width: 915, height: 412, density: 2.625 }, drawn: { width: 1830, height: 824 }, version: 'abc1234', when: '2027-01-02 20:15' });
+  const html = numbersPage({ scene: 'raid', play: s, free: s, more: [{ times: 2, fps: 60 }, { times: 2.996, fps: 47.8 }], rate: screen(120, 120, 98), screen: { width: 915, height: 412, density: 2.625 }, drawn: { width: 1830, height: 824 }, version: 'abc1234', when: '2027-01-02 20:15' });
   expect(html).toContain('8.3 ms, 50%');
   expect(html).toContain('120, 98');
   expect(html).toContain('915×412 at 2.00 of 2.63');
   expect(html).toContain('version abc1234');
+  expect(html).toContain('<dt>At 2, 3 times the pixels</dt><dd>60, 48</dd>');
   expect(startCard('raid')).toContain('data-act="play"');
 });
 

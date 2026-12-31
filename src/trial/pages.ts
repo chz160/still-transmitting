@@ -5,8 +5,11 @@ import { BUDGET, type Summary } from './meter.ts';
 
 export const TITLES: Record<TrialName, string> = { raid: 'A raid at night in heavy rain', forest: 'The thickest wood', warden: 'The last fight' };
 
-/** Seconds: left out while the phone settles, played as always, drawn as fast as the screen asks, and with nothing to draw, to see how fast the screen itself is. */
-export const PARTS = { settles: 3, plays: 50, free: 10, looks: 0.5 } as const;
+/** Seconds: left out while the phone settles, played as always, drawn as fast as the screen asks, each step of `MORE`, and with nothing to draw, to see how fast the screen itself is. */
+export const PARTS = { settles: 3, plays: 50, free: 10, more: 5, looks: 0.5 } as const;
+
+/** How many times the pixels of play are drawn, one step after the other. The cap is on again, so what this tells does not depend on how fast the screen is. */
+export const MORE = [2, 3] as const;
 
 const STYLE = `<style>
 .trial { justify-items: stretch; align-content: safe center; gap: 8px; padding-top: calc(var(--st) + 8px); padding-bottom: calc(var(--sb) + 8px); font-size: 16px; line-height: 1.3; }
@@ -23,7 +26,7 @@ const STYLE = `<style>
 .trial .go { display: grid; place-items: center; min-width: 0; min-height: 48px; height: 48px; padding: 0 18px; font-size: 17px; color: inherit; text-decoration: none; }
 .trial .go:not(.quiet) { color: var(--signal-ink); }
 @media (max-width: 760px) { .trial .cols { gap: 0 14px; } .trial dl div { gap: 6px; } .trial .go { padding: 0 11px; font-size: 16px; } }
-@media (max-height: 380px) { .trial.numbers { gap: 5px; padding-top: calc(var(--st) + 4px); padding-bottom: calc(var(--sb) + 4px); } }
+@media (max-height: 380px) { .trial.numbers { gap: 4px; padding-top: calc(var(--st) + 2px); padding-bottom: calc(var(--sb) + 2px); } .trial.numbers p { line-height: 1.2; } .trial.numbers dl div { padding: 0; line-height: 1.2; } }
 .trial.card { align-content: end; justify-items: start; background: linear-gradient(75deg, #081013e8 32%, #081013bf 62%, transparent 86%); }
 .trial.card p { max-width: 58ch; }
 </style>`;
@@ -59,23 +62,33 @@ export interface Screen {
   play: number;
 }
 
+/** What came of drawing more pixels than in play. */
+export interface Extra {
+  /** How many times as many there really were: a browser may not make the canvas as large as it was asked to. */
+  times: number;
+  fps: number;
+}
+
 /** What the page has to say besides the times. */
 export interface Circumstances {
   scene: TrialName;
   play: Summary;
   free: Summary;
+  more: readonly Extra[];
   rate: Screen;
   screen: { width: number; height: number; density: number };
+  /** The canvas in play. */
   drawn: { width: number; height: number };
   version: string;
   when: string;
 }
 
 const ms = (n: number) => `${n.toFixed(1)} ms`;
+const times = (n: number) => `${Math.round(n * 10) / 10}`;
 const row = (name: string, value: string, told = false) => `<div><dt>${name}</dt><dd${told ? ' class="told"' : ''}>${value}</dd></div>`;
 
 /** Everything on one screen, so that one screenshot of it is enough. */
-export function numbersPage({ scene, play, free, rate, screen, drawn, version, when }: Circumstances): string {
+export function numbersPage({ scene, play, free, more, rate, screen, drawn, version, when }: Circumstances): string {
   const main = play.whole ?? play.work;
   const share = (n: number) => `${Math.round((100 * n) / BUDGET)}%`;
   const next = TRIALS[(TRIALS.indexOf(scene) + 1) % TRIALS.length]!;
@@ -89,6 +102,7 @@ export function numbersPage({ scene, play, free, rate, screen, drawn, version, w
         ${row('Late frames', `${play.late} of ${play.frames}`)}
         ${row('Without the cap', `${free.fps.toFixed(0)} a second`)}
         ${row('Screen, asked in play', `${rate.most.toFixed(0)}, ${rate.play.toFixed(0)}`)}
+        ${row(`At ${more.map((m) => times(m.times)).join(', ')} times the pixels`, more.map((m) => m.fps.toFixed(0)).join(', '))}
         ${row('Quality', play.levels.map(([name, s]) => `${name} ${Math.round(s)} s`).slice(-3).join(', '))}
       </dl>
       <dl>
@@ -101,15 +115,30 @@ export function numbersPage({ scene, play, free, rate, screen, drawn, version, w
         ${row('Size', `${screen.width}×${screen.height} at ${(drawn.width / screen.width).toFixed(2)} of ${screen.density.toFixed(2)}`)}
       </dl>
     </div>
-    <p class="dim">${cannot(play, free, rate)}</p>
+    <p class="dim">${cannot(play, free, rate, more)}</p>
     <div class="row"><button class="go" data-act="again">Once more</button>${link(next, `Next: ${TITLES[next]}`)}${HOME}</div>
   </section>`;
 }
 
 /** What these numbers do not tell, in plain words. */
-export function cannot(play: Summary, free: Summary, rate: Screen): string {
+export function cannot(play: Summary, free: Summary, rate: Screen, more: readonly Extra[] = []): string {
   const chip = play.chip ? 'The time of the graphics chip is what the browser says, and rough.' : 'This browser does not tell how busy the graphics chip is.';
-  return `${chip} ${left(free.fps, rate)} Not measured: heat, battery, and how it is after half an hour.`;
+  return `${[chip, room(play.fps, more), left(free.fps, rate, more.length > 0 && !tooMany(play.fps, more))].filter(Boolean).join(' ')} Not measured: heat, battery, and how it is after half an hour.`;
+}
+
+/** As many as in play, but for a picture or two. */
+const SAME = 0.97;
+
+/** The first step that was too much for the phone. */
+const tooMany = (fps: number, more: readonly Extra[]) => more.find((m) => m.fps < fps * SAME);
+
+/** What more pixels say about the graphics chip. They cost the rest of the phone nothing, so if fewer pictures come, the chip is the reason. */
+function room(fps: number, more: readonly Extra[]): string {
+  const short = tooMany(fps, more);
+  const held = (short ? more.slice(0, more.indexOf(short)) : more).at(-1);
+  if (held && !short) return `With ${times(held.times)} times the pixels as many pictures came, so the graphics chip has clear room left.`;
+  if (held && short) return `With ${times(held.times)} times the pixels as many came, with ${times(short.times)} times only ${short.fps.toFixed(0)}: the graphics chip has room left, but not for that.`;
+  return short ? `With ${times(short.times)} times the pixels only ${short.fps.toFixed(0)} came, so the graphics chip has little room left.` : '';
 }
 
 /** From this part of a rate on, it is that rate: a picture is missed now and then. */
@@ -118,7 +147,7 @@ const NEAR = 0.92;
 const OVER_CAP = 66;
 
 /** What the pictures without the cap say about what is left. They can be held back by the screen or by the phone, and only the first may pass for "tells nothing". */
-function left(fps: number, { most, idle }: Screen): string {
+function left(fps: number, { most, idle }: Screen, chipHasRoom: boolean): string {
   if (!most) return 'How fast this screen is could not be seen, so the frames without the cap tell nothing.';
   const [came, can] = [fps.toFixed(0), most.toFixed(0)];
   if (fps >= most * NEAR) {
@@ -129,7 +158,7 @@ function left(fps: number, { most, idle }: Screen): string {
   if (fps >= OVER_CAP) return `Only the ${came} without the cap of 60 tell what it has left.`;
   // Many screens slow down by themselves when nobody touches them.
   if (idle && fps >= idle * NEAR) return `This screen can show ${can}, but at the end it asked for only ${idle.toFixed(0)}, even with nothing to draw. So the frames without the cap do not tell whether the screen or the phone was slow.`;
-  return `This screen can show ${can}, but without the cap only ${came} came: the phone was too slow for more, so little or nothing is left.`;
+  return `This screen can show ${can}, but without the cap only ${came} came: ${chipHasRoom ? 'something other than the graphics chip' : 'the phone'} was too slow for more, so little or nothing is left.`;
 }
 
 /** In the place of the words about a game that waits, when the browser has taken the graphics away. */
