@@ -99,6 +99,11 @@ describe('noise and quiet', () => {
     expect(3 * tree).toBeLessThan(day * fades + sleep);
   });
 
+  // The first numbers of the balance pass had them scouted on half of their evenings and probed on every fifth. 12 of 26 careless bots were lost in ten days, and 3 before.
+  it('somebody who fells four trees and fights by day, but sleeps at night, is not what draws them', () => {
+    expect(4 * tree + 2 * gains.kill + 12 * gains.fight).toBeLessThan(day * fades + sleep);
+  });
+
   it('a day far from home and a night asleep take back a whole stage', () => {
     expect((fades + fadesAway) * day + sleep).toBeGreaterThan(STAGES.probe - STAGES.scout);
   });

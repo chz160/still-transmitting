@@ -44,6 +44,12 @@ it('exits with an error if the only game was not good enough, however it was ask
     expect(r.code).toBe(1);
   }
   expect(botWith(fasting, '--seed', '17', '--days', '1', '--need', '0').code).toBe(0);
+  // The other styles are only there to be compared with, unless somebody asks for more.
+  const careless = ['--seed', '17', '--days', '1', '--style', 'careless'];
+  expect(botWith(fasting, ...careless).code).toBe(0);
+  const asked = botWith(fasting, ...careless, '--need', '0.6');
+  expect(asked.err).toContain('careless: only 0 of 1 did everything and lived; 1 are needed');
+  expect(asked.code).toBe(1);
 });
 
 it('counts a process that dies or never ends as a broken game, and plays the rest', () => {

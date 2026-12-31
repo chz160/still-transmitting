@@ -25,14 +25,14 @@ const HELP = `npm run bot -- [options]
   --story            plays until the story has ended and some days on, and prints what #40 wants to know; --days is then the most that it may take, 40 if left out
   --after 2          the days that it goes on for after the end
   --json file        writes all results there as well
-  --need 0.9         part of the games in which a careful bot has to do everything and live, rounded up; 0 to look only for a broken game
+  --need 0.9         part of the games in which the bot has to do everything and live, rounded up; 0 to look only for a broken game. Left out, only the careful one has to, in 0.9 of them
   --patience         seconds after which a game that does not end is given up; 60 for each day if left out; does nothing with --seed
   --jobs             processes at once; as many as there are cores if left out
   --seed 7           one game only, with a log of all that it does`;
 
 const options = {
   seeds: { type: 'string', default: '20' }, from: { type: 'string', default: '1' }, days: { type: 'string' }, style: { type: 'string', default: 'careful' },
-  map: { type: 'string', default: 'island' }, need: { type: 'string', default: '0.9' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
+  map: { type: 'string', default: 'island' }, need: { type: 'string' }, jobs: { type: 'string' }, patience: { type: 'string' }, end: { type: 'string' },
   story: { type: 'boolean' }, after: { type: 'string', default: '2' }, json: { type: 'string' },
   seed: { type: 'string' }, help: { type: 'boolean' },
 } as const;
@@ -132,7 +132,7 @@ async function main(): Promise<void> {
   values.days ??= values.story ? '40' : '3';
   const days = number('days', 1, true, MOST_DAYS);
   const after = values.story ? number('after', 0, false, MOST_DAYS) : undefined;
-  const need = number('need', 0, false);
+  const asked = values.need === undefined ? undefined : number('need', 0, false);
   const one = values.seed === undefined ? null : number('seed', 0);
   const [seeds, from] = one === null ? [number('seeds', 1), number('from', 0)] : [1, one];
   const jobs = one !== null ? 1 : Math.min(seeds, values.jobs === undefined ? availableParallelism() : number('jobs', 1));
@@ -149,8 +149,9 @@ async function main(): Promise<void> {
     all.push(...results);
     const title = `${after === undefined ? `${days} days` : 'The whole story'} on the ${area === 'test' ? 'test map' : 'island'}, ${style} bot, ${one === null ? `seeds ${from} to ${from + seeds - 1}` : `seed ${one}`}`;
     console.log(`\n${after === undefined ? `${table(results)}\n\n${summary(results, title)}` : story(results, title)}\n- ${((Date.now() - began) / 1000).toFixed(0)} s on ${jobs} processes.`);
-    // Only the careful one is meant to live. The others are there to be compared with.
-    wrong.push(...failures(results, style === 'careful' && after === undefined ? need : 0).map((w) => `${style}: ${w}`));
+    // Only the careful one is meant to live. The others are there to be compared with, unless somebody asks for more.
+    const need = after === undefined ? (asked ?? (style === 'careful' ? 0.9 : 0)) : 0;
+    wrong.push(...failures(results, need).map((w) => `${style}: ${w}`));
   }
   if (values.json) writeFileSync(values.json, `${JSON.stringify(all, null, 1)}\n`);
   if (!wrong.length) return;

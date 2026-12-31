@@ -1,6 +1,7 @@
 import { SITES } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
 import { NODES } from '../../src/data/nodes.ts';
+import { TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import type { Point } from '../../src/sim/path.ts';
 import type { Sim } from '../../src/sim/sim.ts';
@@ -58,6 +59,7 @@ export function live(seed: number, habits: Habits, days = 6, each: (sim: Sim) =>
   let today = 0;
   let turned = sim.state.attention.turned;
   let since = 0;
+  let dark: boolean | null = null;
 
   const toward = (to: Point): Partial<Input> => {
     while (route.length && Math.hypot(route[0]!.x - p.x, route[0]!.y - p.y) < 0.3) route.shift();
@@ -112,8 +114,13 @@ export function live(seed: number, habits: Habits, days = 6, each: (sim: Sim) =>
     p.pack.length = Math.min(p.pack.length, 2);
     for (const s of p.pack) delete s.wear;
     const night = phase(sim) === 'night';
-    let lit = 0;
-    for (const s of sim.state.structures) if (s.kind === 'campfire') s.burns = night && lit++ < habits.fires ? sim.state.tick + 60 : 0;
+    if (night !== dark) {
+      dark = night;
+      let lit = 0;
+      for (const s of sim.state.structures) if (s.kind === 'campfire') s.burns = night && lit++ < habits.fires ? sim.state.tick + TIME.day * TICK_RATE : 0;
+      // Lit by hand, so the game has to be told, or nobody sees that they burn.
+      sim.base.refresh();
+    }
     sim.step({ ...idleInput(), ...choose() });
     each(sim);
     if (sim.events.some((e) => e.type === 'raid')) out.raids.push(dayNumber(sim));

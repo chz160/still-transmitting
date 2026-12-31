@@ -91,7 +91,7 @@ const signs = (sim: Sim) => ({
 const UNSEEN = PROBE.damage * PROBE.unseen;
 
 describe('attention in the half day until the player wakes', () => {
-  it('falls with the time, three times as fast because they are far from the base and from every noise', () => {
+  it('falls with the time, twice as fast because they are far from the base and from every noise', () => {
     for (const sim of [based(4, 60, 'probe', 60), at(4, 60, 'probe', 60)]) {
       sim.state.attention.loud = { area: 'island', x: sim.state.player.x, y: sim.state.player.y };
       fall(sim);
@@ -100,7 +100,7 @@ describe('attention in the half day until the player wakes', () => {
       // And goes on like that in the cell.
       const before = sim.state.attention.value;
       wait(sim, 30);
-      expect(sim.state.attention.value - before).toBeCloseTo(-1.5, 3);
+      expect(sim.state.attention.value - before).toBeCloseTo(-2, 3);
     }
   });
 
@@ -112,7 +112,7 @@ describe('attention in the half day until the player wakes', () => {
     expect(fires).toBeGreaterThan(0);
     fall(sim);
     const night = (TIME.day - TIME.nightStarts) / 60;
-    expect(sim.state.attention.value).toBeCloseTo(60 - 3 * 4 + fires * ATTENTION.fire * night, 1);
+    expect(sim.state.attention.value).toBeCloseTo(60 - 4 * 4 + fires * ATTENTION.fire * night, 1);
   });
 
   it('decides on the stage at the dusk and at the dawn that fall into it, each of them once', () => {
@@ -154,7 +154,7 @@ describe('a raid that gets the player', () => {
     fall(sim);
     expect(dayNumber(sim)).toBe(night + 1);
     expect(sim.state.attention).toMatchObject({ raid: null, came: false, stage: 'watch' });
-    expect(sim.state.attention.value).toBeCloseTo(ATTENTION.afterRaid - 12, 1);
+    expect(sim.state.attention.value).toBeCloseTo(ATTENTION.afterRaid - 16, 1);
     expect(sim.state.groups).toEqual({});
     out(sim);
     const events = wait(sim, 100);
@@ -691,7 +691,7 @@ describe('what happens in the cave', () => {
     }
     expect(events.filter((e) => e.type === 'nodeGone')).toHaveLength(1);
     expect(events.some((e) => e.type === 'keptHit') || k.dead).toBe(true);
-    expect(sim.state.attention.value).toBeCloseTo(before.value - (3 * 300) / 30 / 60, 3);
+    expect(sim.state.attention.value).toBeCloseTo(before.value - (4 * 300) / 30 / 60, 3);
     expect(sim.state.attention.loud).toEqual(before.loud);
   });
 });

@@ -8,6 +8,7 @@ import { GOALS, goals } from '../../src/bot/layers/goals.ts';
 import { exploring } from '../../src/bot/layers/explore.ts';
 import { Escape } from '../../src/bot/layers/escape.ts';
 import { Fight } from '../../src/bot/layers/fight.ts';
+import { Hunt } from '../../src/bot/layers/hunt.ts';
 import { needs, remedy } from '../../src/bot/layers/needs.ts';
 import { sleeping } from '../../src/bot/layers/sleep.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
@@ -19,7 +20,7 @@ import { BOT, CARRY, SEWS, STYLES, type StyleId } from '../../src/data/bot.ts';
 import { TIME } from '../../src/data/light.ts';
 import { PLAYER, TICK_RATE } from '../../src/data/tuning.ts';
 import { newGame } from '../../src/sim/newGame.ts';
-import { count } from '../../src/sim/pack.ts';
+import { count, PACK_STACKS } from '../../src/sim/pack.ts';
 import { heightAt } from '../../src/sim/world/area.ts';
 import { getArea } from '../../src/sim/world/world.ts';
 import { canStand } from '../../src/sim/move.ts';
@@ -31,7 +32,7 @@ import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { setWeather } from '../../src/sim/systems/weather.ts';
 import { sees } from '../../src/sim/systems/light.ts';
-import { idleInput, type Input } from '../../src/sim/types.ts';
+import { idleInput, type Input, type Stack } from '../../src/sim/types.ts';
 import { bare, FIELD, mark, raise, standAt } from '../helpers/build.ts';
 import { captive } from '../helpers/captive.ts';
 import { bout } from '../helpers/fighter.ts';
@@ -604,6 +605,73 @@ describe('each layer on its own', () => {
       // As much as it means to have for the night, and it does not stand there and try.
       expect((fire.burns! - sim.state.tick) / TICK_RATE).toBeGreaterThan(200);
     }
+  });
+
+  it('does not go to the workbench for something that its bag has no place for, or it would turn round there for ever', () => {
+    const step = (room: boolean) => {
+      const sim = field();
+      const bench = raise(sim, 'workbench', FIELD.x + 6, FIELD.y);
+      const { player: p } = sim.state;
+      // More herbs than the poultice takes, so that it frees no place.
+const spears: Stack[] = Array.from({ length: PACK_STACKS }, () => ({ item: 'spear', n: 1 }));
+      p.pack = [{ item: 'herbs', n: 7 } as Stack, { item: 'resin', n: 3 } as Stack, { item: 'leaves', n: 5 } as Stack, ...spears].slice(0, PACK_STACKS - (room ? 1 : 0));
+      const m = new Mind({ seed: 1 });
+      m.perceive(sim);
+      expect(m.piece('workbench')?.id).toBe(bench.id);
+      return obtain(m, 'poultice', 1, 'test');
+    };
+    expect(step(true)?.why).toContain('goes to the workbench');
+    expect(step(false)).toBeNull();
+  });
+
+  it('hunts what gives hide if that is its style, as long as it has a use for hides, and only by day', () => {
+    const hunt = (seed: number, kind: 'deer' | 'boar' | 'hare', { style = 'newcomer' as StyleId, hides = 0, time = TIME.start + 60 } = {}) => {
+      const sim = field(time);
+      for (let i = 0; i < seed; i++) sim.rng.next();
+      raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
+      sim.state.player.pack = [{ item: 'spear', n: 1 }, ...(hides ? [{ item: 'hide', n: hides } as const] : [])];
+      const prey = spawnAnimal(sim, kind, FIELD.x + 6.5, FIELD.y + 0.5);
+      const before = { x: sim.state.player.x, y: sim.state.player.y };
+      const { inputs } = letPlay(sim, [new Fight(), new Hunt()], 30, { style, mind: new Mind({ seed, style, ears: EARS() }), done: () => prey.mode === 'down' });
+      const went = Math.hypot(sim.state.player.x - before.x, sim.state.player.y - before.y);
+      return { hit: prey.hp < ANIMALS[kind].hp, down: prey.mode === 'down', still: went < 0.1 && inputs.every((i) => !i.action) };
+    };
+    const seeds = [1, 2, 3, 4, 5, 6];
+    // A deer mostly gets away from a spear, but not without a scratch every time.
+    expect(seeds.filter((s) => hunt(s, 'deer').hit).length).toBeGreaterThanOrEqual(3);
+    expect(seeds.filter((s) => hunt(s, 'boar').down).length).toBeGreaterThanOrEqual(5);
+    for (const [kind, how] of [['deer', { style: 'careful' }], ['deer', { hides: 5 }], ['deer', { time: TIME.duskStarts + 5 }]] as const) expect(hunt(1, kind, how).still, `${kind} ${JSON.stringify(how)}`).toBe(true);
+    // A hare gives nothing to wear. It looks on for something that does.
+    expect(seeds.filter((s) => hunt(s, 'hare').hit)).toEqual([]);
+  });
+
+  it('puts up the ring before it goes into a cave if it wants to settle, of what it wants it to be', () => {
+    for (const [style, first] of [['careful', null], ['newcomer', 'gate'], ['settler', 'gate']] as const) {
+      const sim = field(TIME.start + 60);
+      raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
+      const m = new Mind({ seed: 1, style });
+      m.camp = { x: FIELD.x, y: FIELD.y };
+      sim.state.player.pack = [{ item: 'wood', n: 20 }, { item: 'wood', n: 20 }, { item: 'stone', n: 20 }, { item: 'stone', n: 20 }, { item: 'fibre', n: 20 }];
+      const tidewell = GOALS.find((g) => g.name === 'tidewell')!;
+      const built = () => new Set(sim.state.structures.map((s) => s.kind).filter((kind) => kind !== 'shelter'));
+      letPlay(sim, [{ name: 'goals', think: (mind) => tidewell.step(mind) }], 120, { mind: m, done: () => built().size > 1 });
+      expect([...built()][0] ?? null, style).toBe(first);
+      if (first) expect([...built()], style).toContain(STYLES[style].settles);
+    }
+  });
+
+  it('sits by the fire for a while after dark before it goes to bed, if that is its style', () => {
+    const bed = (style: StyleId) => {
+      const sim = field(TIME.duskStarts);
+      raise(sim, 'shelter', FIELD.x, FIELD.y - 3);
+      raise(sim, 'campfire', FIELD.x + 3, FIELD.y - 2);
+      sim.state.player.pack = [{ item: 'wood', n: 6 }];
+      const { inputs } = letPlay(sim, [sleeping], 200, { style, done: () => sim.events.some((e) => e.type === 'woke') });
+      return inputs.length / TICK_RATE + TIME.duskStarts - TIME.nightStarts;
+    };
+    expect(bed('careful')).toBeLessThan(5);
+    expect(bed('newcomer')).toBeGreaterThan(STYLES.newcomer.sitsUp!);
+    expect(bed('newcomer')).toBeLessThan(STYLES.newcomer.sitsUp! + 5);
   });
 
   it('goes where it has not been', () => {

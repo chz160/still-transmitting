@@ -110,7 +110,7 @@ describe('what raises and lowers it', () => {
       all.push(...sim.events);
     }
     expect(count(all, 'nodeGone')).toBe(1);
-    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (1 * ticks) / 30 / 60, 5);
+    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (2 * ticks) / 30 / 60, 5);
   });
 
   it('finishing one that is down costs as much as a kill, and being dragged off costs nothing', () => {
@@ -147,12 +147,12 @@ describe('what raises and lowers it', () => {
       wait(sim, 6);
       return Math.round((value(sim) - before) * 10 * 100) / 100;
     };
-    expect(minute(() => {})).toBe(-1);
+    expect(minute(() => {})).toBe(-2);
     const far = [...LAND(sim)].find((o) => Math.hypot(o.x - home.x, o.y - home.y) > 70)!;
-    expect(minute(() => standAt(sim, far.x, far.y))).toBe(-3);
+    expect(minute(() => standAt(sim, far.x, far.y))).toBe(-4);
     // Somebody who chops there is not hiding.
     sim.state.attention.loud = { area: 'island', x: p.x + 5, y: p.y };
-    expect(minute(() => {})).toBe(-1);
+    expect(minute(() => {})).toBe(-2);
   });
 
   it('a noise that carries is remembered, a quiet step is not', () => {
@@ -178,13 +178,13 @@ describe('what raises and lowers it', () => {
       wait(sim, 3);
       return Math.round((value(sim) - before) * 20 * 100) / 100;
     };
-    expect(change(345, 0)).toBe(-1);
-    expect(change(345, 1)).toBe(3);
-    expect(change(345, 2)).toBe(7);
-    expect(change(150, 1)).toBe(-1);
+    expect(change(345, 0)).toBe(-2);
+    expect(change(345, 1)).toBe(6);
+    expect(change(345, 2)).toBe(14);
+    expect(change(150, 1)).toBe(-2);
   });
 
-  it('a night slept through takes 4 more', () => {
+  it('a night slept through takes 8 more', () => {
     const after = (sleeps: boolean) => {
       const { sim, home } = based(4, TIME.nightStarts + 1);
       for (const s of home) if (s.burns !== undefined) s.burns = 0;
@@ -198,7 +198,7 @@ describe('what raises and lowers it', () => {
       expect(dayNumber(sim)).toBe(5);
       return value(sim);
     };
-    expect(after(false) - after(true)).toBeCloseTo(4, 1);
+    expect(after(false) - after(true)).toBeCloseTo(8, 1);
     expect(ATTENTION.decoy).toBe(6);
   });
 
@@ -663,8 +663,9 @@ describe('a raid', () => {
       return raidParty(sim);
     };
     expect(n(3, 75)).toHaveLength(3);
-    expect(n(3, 99).length).toBeGreaterThan(3);
-    expect(n(9, 75).length).toBeGreaterThan(3);
+    // One more for every 9 points, and for every three days.
+    expect([83, 84, 92, 93].map((v) => n(3, v).length)).toEqual([3, 4, 4, 5]);
+    expect([5, 6, 8, 9].map((day) => n(day, 75).length)).toEqual([3, 4, 4, 5]);
     expect(n(30, 100)).toHaveLength(7);
     for (let day = 3; day < 20; day++) for (let v = 75; v <= 100; v += 5) expect(n(day, v)).toContain('breaker');
     expect([RAID.least, RAID.most]).toEqual([3, 7]);
@@ -1027,10 +1028,15 @@ describe('six days', () => {
     }
   });
 
-  // Before the balance pass (#40) this person was at 5, 20, 10, 13 and 15 at dusk, and nobody ever came nearer.
-  it('do not go unnoticed for somebody who builds, keeps a fire and fights', { meta: { seconds: 200 } }, () => {
-    const l = live(1, { fells: 7, fires: 1, fights: true }, 5);
-    console.log(`ordinary: raids on days [${l.raids.join(', ')}], ${l.nights.join(' ')}, ${l.values.map((v) => v.toFixed(0)).join(' ')}`);
-    expect(l.nights.filter((s) => s !== 'watch').length).toBeGreaterThanOrEqual(2);
+  // It is the fire that they come for. Before the balance pass (#40) the first of these was at 1, 7, 0, 9 and 12 at dusk, and nobody ever came nearer. In the first round of it the
+  // second was at 11, 17, 30, 43 and 57: whoever only worked and fought by day was scouted and probed as well, and many more careless players died of that.
+  it('do not go unnoticed for somebody who works, fights and sits by a fire at night, and do for the same without the fire', { meta: { seconds: 200 } }, () => {
+    const [lit, dark] = [1, 0].map((fires) => {
+      const l = live(2, { fells: 7, fires, fights: true }, 5);
+      console.log(`${fires} fires: raids on days [${l.raids.join(', ')}], ${l.nights.join(' ')}, ${l.values.map((v) => v.toFixed(0)).join(' ')}`);
+      return l;
+    });
+    expect(lit!.nights.filter((s) => s !== 'watch').length).toBeGreaterThanOrEqual(3);
+    expect(dark!.nights).toEqual(Array(5).fill('watch'));
   });
 });

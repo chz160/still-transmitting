@@ -36,8 +36,8 @@ jobs:
       - run: npm ci
       - run: npm run test:sim -- ${{ matrix.tests }}
   # The automated player lives through three days on twenty seeds. The run fails if the game breaks or fewer than 18 of them do it. The second run
-  # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere. All tables
-  # are on the page of the run.
+  # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere. The fourth
+  # holds how dangerous the island is for somebody careless (docs/BALANCE.md): by the first ten days there about one in eight is lost. All tables are on the page of the run.
   bot:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -51,6 +51,7 @@ jobs:
       - run: npm run bot -- --seeds 20 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run bot -- --seeds 5 --from 21 --style all --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run bot -- --seeds 4 --from 5 --days 10 --need 0 | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm run bot -- --seeds 20 --from 21 --days 10 --style careless --need 0.65 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run ordeal -- --seeds 60 --heirs 24 | tee -a "$GITHUB_STEP_SUMMARY"
   # The automated player plays the whole story, each game in one go from the landing to the credits and two days on, with its inputs alone: seeds 1 to 20 with
   # care, and six games in which somebody dies for good first and the next one has to finish. Half of them choose the one ending and half the other. A game that does not get there fails

@@ -12,10 +12,13 @@ export const ATTENTION = {
   most: 100,
   /** What each of these adds. `fight` is a blow that lands, whoever strikes it and whoever is hit, animals too. `kill` is for one of the Kept only. */
   gains: { chop: 0.25, treeFall: 1.5, mine: 0.3, kill: 4, fight: 0.3 },
-  /** Per minute, for each campfire that burns at night. */
-  fire: 4,
+  /**
+   * Per minute, for each campfire that burns at night. This and `sleep` tell those who sit up in the light from those who only work and fight by day. With less from the fire and
+   * less that fades, the clumsy pay for the raids of others (`docs/BALANCE.md`, "Raids").
+   */
+  fire: 8,
   /** Per minute, always, and what comes on top of it for a player who is this far from both the base and the last loud noise. */
-  fades: 1,
+  fades: 2,
   fadesAway: 2,
   away: 60,
   /** Sounds that carry this far are the ones that leave a trail to a place. */
@@ -23,7 +26,7 @@ export const ATTENTION = {
   /** What a raid leaves behind. More than what the next survivor begins with (`ASHORE`), or a death would be a way to get rid of them. */
   afterRaid: 25,
   /** Taken off for a night that was slept through. */
-  sleep: 4,
+  sleep: 8,
   /** Taken off per minute while a decoy rattles on the island, however many there are. */
   decoy: 6,
   /** The most that there can be on the first days. */
