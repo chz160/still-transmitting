@@ -216,8 +216,8 @@ test('the words under the volumes say in fog as well what the marks show', async
     for (let i = 0; i < 20; i++) quieter.click();
     return { on, off: said() };
   });
-  expect(words.on).toBe('Marks at the edge of the screen show what you hear, except what fog hides.');
-  expect(words.off).toBe('Marks at the edge of the screen show what you would hear, except what fog hides.');
+  expect(words.on).toBe('Marks at the screen edge show what you hear, except what fog hides.');
+  expect(words.off).toBe('Marks at the screen edge show what you would hear, except what fog hides.');
 });
 
 test('one of the Kept that comes out of the fog is heard and marked in that moment, although it can be seen', async ({ page }) => {
