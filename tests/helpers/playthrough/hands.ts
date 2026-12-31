@@ -193,15 +193,24 @@ export class Hands {
       }, selector);
       if (found.at) return this.tapAt(found.at);
       if (!found.push || i > 12) throw new Error(found.why);
-      await this.push(found.push, found.push.by);
+      await this.push(selector, found.push, found.push.by);
     }
   }
 
-  private async push(from: Point, by: number): Promise<void> {
+  /** Pushes a list and waits until it stands still. While it glides, whatever was seen under the finger is the row beside it a moment later. */
+  private async push(selector: string, from: Point, by: number): Promise<void> {
     await this.send('touchStart', [['tap', from]]);
     for (let i = 1; i <= 5; i++) await this.send('touchMove', [['tap', { x: from.x, y: from.y + (by * i) / 5 }]]);
+    // The finger rests before it goes, so that the list is not thrown.
+    await this.page.waitForTimeout(120);
     await this.send('touchEnd', []);
-    await this.page.waitForTimeout(60);
+    const y = () => this.page.evaluate((s) => [...document.querySelectorAll<HTMLElement>(s)].find((o) => o.getClientRects().length)?.getBoundingClientRect().top ?? 0, selector);
+    for (let last = NaN, still = 0; still < 4; ) {
+      await this.page.waitForTimeout(40);
+      const now = await y();
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
   }
 
   /* The game */
@@ -368,7 +377,10 @@ export class Hands {
         await this.frames(1);
         continue;
       }
-      await this.frames(10, 100);
+      // Not one frame more than the scene has, or play would begin a little later in one run than in the next.
+      await this.page.evaluate(() => {
+        for (let i = 0; i < 10 && window.__game.mode === 'scene'; i++) window.__frames(1, 100);
+      });
       t += 1;
     }
     return t;
