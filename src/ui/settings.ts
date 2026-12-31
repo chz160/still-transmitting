@@ -34,7 +34,8 @@ const TABS = {
     ${flip('smooth', 'Smoother picture,<br>uses more battery')}
     ${flip('lessShake', 'Less shaking')}
     ${flip('lessFlash', 'Less flashing')}
-    ${needsHome() ? '<button class="switch" data-act="home"><span>Play in full screen</span><b aria-hidden="true">›</b></button>' : ''}`,
+    ${needsHome() ? '<button class="switch" data-act="home"><span>Play in full screen</span><b aria-hidden="true">›</b></button>' : ''}
+    <button class="switch" data-act="credits"><span>Credits</span><b aria-hidden="true">›</b></button>`,
   sound: () => '',
 };
 export type SettingsTab = keyof typeof TABS;
@@ -60,8 +61,8 @@ export class SettingsPage {
   private list = this.root.querySelector<HTMLElement>('.list')!;
   private volumes: VolumeRows;
 
-  /** `louder` when one of the volumes was changed. `takes` and `backup` are for whoever takes a game to the home screen; without one it is null. */
-  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void, private takes: () => Takes | null, backup: () => void) {
+  /** `louder` when one of the volumes was changed. `takes` and `backup` are for whoever takes a game to the home screen; without one it is null. `credits` opens a page of its own. */
+  constructor(louder: (bus: Bus) => void, back: () => void, tapped: () => void, private takes: () => Takes | null, backup: () => void, credits: () => void) {
     this.volumes = new VolumeRows((volumes, bus) => {
       settings.set({ volumes });
       louder(bus);
@@ -72,6 +73,7 @@ export class SettingsPage {
       if (b.dataset.by) return this.volumes.press(b);
       tapped();
       if (act === 'home') return this.showHome();
+      if (act === 'credits') return credits();
       if (act) return act === 'backup' ? backup() : back();
       if (tab) return this.open(tab as SettingsTab);
       if (flip) settings.set({ [flip]: !settings.now[flip as Switch] });

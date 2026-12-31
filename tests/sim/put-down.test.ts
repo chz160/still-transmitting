@@ -10,6 +10,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
+import { rootAt } from '../../src/sim/systems/ending.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { hurtStructure } from '../../src/sim/systems/structures.ts';
 import { dropLoot, rob } from '../../src/sim/systems/theft.ts';
@@ -380,6 +381,7 @@ describe('beside what is there for ever', () => {
     for (const id of CAVE_IDS) sim.state.known.clues.push(...getArea(id).cave!.clues.map((c) => c.id));
     const keys = new Set(p.pack.map((o) => o.item));
     const all = flood(sim, island, p, keys);
+    sim.state.finale.stage = 4;
     const bad: string[] = [];
     for (const { mouth } of island.places) if (mouth) {
       for (const n of island.nodes) if (!n.name && Math.hypot(n.x - mouth.x, n.y - mouth.y) < 5) sim.nodeChange('island', n.tile).back = 1e9;
@@ -390,15 +392,20 @@ describe('beside what is there for ever', () => {
       for (const n of a.nodes) if (!n.name) sim.nodeChange(id, n.tile).back = 1e9;
       p.area = id;
       const inside = flood(sim, a, a.spawn, keys);
-      // She has something to say to whoever comes near, as often as they like.
-      for (const at of [a.spawn, ...a.cave!.clues, ...(a.cave!.later.vale ? [a.cave!.later.vale] : [])]) bad.push(...lost(sim, at, inside));
+      // Vale has something to say to whoever comes near, as often as they like, and at the root they can choose, or not.
+      for (const at of [a.spawn, ...a.cave!.clues, ...Object.values(a.cave!.later)]) bad.push(...lost(sim, at, inside));
     }
-    // The last place was looked at with her there.
+    // These places were looked at with her and the root there.
     const { vale } = getArea('choir').cave!.later;
     p.area = 'choir';
     sim.state.drops = [];
     standAt(sim, vale!.x, vale!.y + 1);
     expect(verb(sim)).toBe('talk');
+    const root = rootAt(sim)!;
+    standAt(sim, root.x, root.y);
+    expect(verb(sim)).toBe('decide');
+    const choir = getArea('choir');
+    for (const [dx, dy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]] as const) bad.push(...lost(sim, { x: root.x + dx, y: root.y + dy }, flood(sim, choir, choir.spawn, keys)));
     expect(bad).toEqual([]);
   });
 

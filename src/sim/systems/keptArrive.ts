@@ -1,10 +1,12 @@
 import { KEPT, VISIT_CROWD, VISIT_LULL, VISITORS_LEAVE, VISITS, type KeptType } from '../../data/enemies.ts';
 import { CALLER, DT, HOLLOW, KEPT_AI as AI, PACK, TICK_RATE } from '../../data/tuning.ts';
+import { AFTER } from '../../data/after.ts';
 import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Kept } from '../types.ts';
 import { groundAt, isWater, type Area } from '../world/area.ts';
 import { circle } from './keptBrain.ts';
+import { isHaven, isSilent } from './after.ts';
 import { bind, join } from './keptGroup.ts';
 import { fireAt, fits } from './keptMove.ts';
 import { dayTime } from './time.ts';
@@ -34,7 +36,7 @@ export function sendOff(sim: Sim, area: AreaId, who: (k: Kept) => boolean = () =
 export function room(sim: Sim, x: number, y: number, radius: number, a: Area = sim.area): Point | null {
   const at = { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
   // At its edge, a cliff or trunk beside it may leave the body no room.
-  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && !isWater(groundAt(a, at.x, at.y)) && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
+  return sim.paths.open(a, Math.floor(at.x), Math.floor(at.y)) && !isWater(groundAt(a, at.x, at.y)) && !isHaven(sim, at, a.id, AFTER.transmit.edge) && !sim.base.at(a, Math.floor(at.y) * a.w + Math.floor(at.x)) && !fireAt(sim, at) && fits(sim, a, at, radius) ? at : null;
 }
 
 /** The direction that somebody comes from, in radians, and how far to either side of it. */
@@ -82,7 +84,10 @@ export function arriveTogether(sim: Sim, types: readonly KeptType[], raid = fals
 
 /** Brings in one more, called by a Caller. It is out of sight at first and comes straight to the fight. */
 export function reinforce(sim: Sim, caller: Kept): void {
-  if (sim.state.kept.filter((k) => k.area === caller.area && k.mode !== 'down').length >= PACK.most) return;
+  const about = sim.state.kept.filter((k) => k.area === caller.area && k.mode !== 'down');
+  if (about.length >= PACK.most) return;
+  // Nor to a raid that nobody leads.
+  if (isSilent(sim) && sim.state.groups[caller.group]?.raid) return;
   const k = arrive(sim, 'watcher');
   if (!k) return;
   if (!caller.group) bind(sim, [caller]);

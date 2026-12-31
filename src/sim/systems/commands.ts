@@ -8,6 +8,8 @@ import { dismantle, isKind, mend, place, stoke, transfer } from './build.ts';
 import { isFinal, swap } from './capture.ts';
 import { craft } from './crafting.ts';
 import { shed } from './drops.ts';
+import { isAway } from './after.ts';
+import { choose, seek, stepAway } from './ending.ts';
 import { relocate } from './relocate.ts';
 import { signalIn } from './signal.ts';
 import { nextSurvivor } from './survivors.ts';
@@ -19,6 +21,7 @@ export function runCommands(sim: Sim, input: Pick<Input, 'commands'>): void {
     if (isFinal(sim) && input.commands.some((c) => c?.type === 'next')) nextSurvivor(sim);
     return;
   }
+  if (isAway(sim)) return stepAway(sim, input);
   for (const c of input.commands as (Command | null | undefined)[]) if (c) run(sim, c);
   settle(sim);
 }
@@ -83,6 +86,12 @@ function run(sim: Sim, c: Command): void {
       sim.state.story.noted = sim.state.known.clues.length;
       // They have read the goal, which says that the signal leads there. Now it does.
       signalIn(sim, SIGNAL.asked);
+      break;
+    case 'choose':
+      choose(sim, c.end);
+      break;
+    case 'seek':
+      seek(sim);
       break;
   }
 }

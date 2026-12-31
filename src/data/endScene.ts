@@ -1,5 +1,6 @@
 import { TIME } from './light.ts';
-import { lampsOf, mastLamps, type Flat, type Heard, type Scene, type Shot } from './scenes.ts';
+import { lampsOf, mastLamps } from './mast.ts';
+import type { Flat, Heard, Scene, Shot } from './scenes.ts';
 import type { Bed } from './sounds.ts';
 
 /**

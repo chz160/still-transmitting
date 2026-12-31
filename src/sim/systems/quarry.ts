@@ -4,6 +4,7 @@ import { BREAKER, TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept, Structure } from '../types.ts';
 import { getArea } from '../world/world.ts';
+import { isHaven } from './after.ts';
 import type { Senses } from './keptBrain.ts';
 import { canHit, fearsLight, fireAt } from './keptMove.ts';
 import { gapTo, isRuin, middleOf, tilesAround } from './structures.ts';
@@ -17,7 +18,7 @@ export const wreckRange = (k: Pick<Kept, 'type'>) => KEPT[k.type].reach * 0.8;
 export const inTheLight = (sim: Sim, k: Kept) => fearsLight(sim, k) && fireAt(sim, k) !== null;
 
 /** One that may be hit now. Whatever stands in the light of a fire is safe at night, like whoever sits there, unless this is a raid. */
-export const isPrey = (sim: Sim, k: Kept, s: Structure) => s.area === k.area && !k.spared?.some((o) => o.id === s.id && o.until > sim.state.tick) && !(fearsLight(sim, k) && fireAt(sim, middleOf(s)));
+export const isPrey = (sim: Sim, k: Kept, s: Structure) => s.area === k.area && !k.spared?.some((o) => o.id === s.id && o.until > sim.state.tick) && !isHaven(sim, middleOf(s), s.area) && !(fearsLight(sim, k) && fireAt(sim, middleOf(s)));
 
 /** The blows that one of them needs to break a piece. */
 const blowsFor = (k: Kept, s: Structure) => Math.ceil(s.hp / KEPT[k.type].damage);

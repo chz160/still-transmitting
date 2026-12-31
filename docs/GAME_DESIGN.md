@@ -19,7 +19,7 @@ the beacon on for eleven years. It was never a call for help. Her voice was once
 but the modulator failed in the second winter and only the carrier was left. To everyone else a
 bare carrier is a distress beacon. Her warning is what lured the flotilla, and the player, here.
 
-**Final choice**, in the Choir chamber:
+**Final choice**, at the root in the Choir chamber, once the engineer sits:
 
 - **Silence it.** Cut the beacon and burn the root. The Choir dies and Vale, who is half Choir by
   now, dies with it. Nobody will be drawn here again. Afterwards, on the island: the Kept are
@@ -29,10 +29,60 @@ bare carrier is a distress beacon. Her warning is what lured the flotilla, and t
   the beacon mast area is a safe zone and Vale's warning repeats there as on-screen text over a generated signal tone (no speech).
 
 Either way the player leaves by the flotilla tender moored in the sea cave behind the chamber, credits roll,
-and they may then keep surviving on the same island.
+and they may then keep surviving on the same island. "The choice" and "Afterwards" below say how.
 
 Tone: spare, damp, lonely, a little dry. The Kept are colleagues who did not get to leave.
 Never tribal: no masks, bones, totems, face paint, chanting villages, spears or huts.
+
+### The choice
+
+**Where.** The button in front of the root says "Decide" once the engineer sits, and always needs a press of its own. It opens a page, and the world stands still. Vale can be asked first, and as often as one likes.
+
+**The page** says what each choice does, in three short sentences each (the second page says it in full), on two cards of the same size, colour and distance from the thumbs. Nothing is chosen beforehand. Which of the two is on the left goes by the game, so half of all players find them the other way round, and the place says nothing about which is right.
+"Not yet" is on every page of it, always in the same place. It leads back to the room, and nothing has happened.
+
+**Two steps.** A tap on a card only opens the second page. That one says the same once more in full, that it cannot be undone, and has the button that does it: in the row below, and on the other side of the screen from the card that was tapped, so away from that finger. "Not yet" stays between the thumbs. Both ends have the same button in the same
+colour. After each page has been drawn it does nothing for 0.35 s, and a finger that was down before does not count, so neither a double tap nor a held button can go through. A game that is closed on either page has chosen nothing.
+
+**Without the modulator** both cards are there all the same. The second page of "Keep transmitting" then says where the modulator is instead of asking: in the Sump, in a box and whose, in the bag of somebody who fell, on the ground, or with one of the Kept, and in which part of the island or which cave. "Lead me there" lets the signal
+and the goal in the journal lead to it, over whatever gear that takes, until it is in the bag, and then back to the root. The choice waits. Fitting it uses it up.
+
+**It is saved before anything is shown.** The tap on the last button changes the world and writes the save, and only then the scene begins. Whoever closes the game in the scene sees that scene again from its beginning; whoever closes it on a page after it finds that page.
+
+### The two endings
+
+Made of what is true in this game (`src/data/endings.ts`): the survivor as they look, the hour and the weather outside. Neither shows blood or a body. One tap on "Skip" leads to the credits.
+
+| Shot | s | Silence it | Keep transmitting |
+|---|---|---|---|
+| 1 Root | 5 | The survivor at the root. The four relays fail one after another, each with its sound, and it gets dark. Then a fire comes up at the root | The relays run, as they were left, but dimly. The survivor bends over the root with the modulator. Then they get brighter, one after another, and all of them beat together |
+| 2 Vale | 5 | By the light of the fire Vale, who could not leave her place for eleven years, comes to where Tobias sits, and sits down beside him. The survivor stands there, and then goes | Vale stands in her tangle as before. She looks up at her own words, the first line of the warning over the signal, and raises a hand as the survivor goes |
+| 3 Boat | 4 | The way out: a narrow basin among the rocks, open to the sea, and a small orange tender. The light of the fire in the mouth of the cave goes out while the survivor casts off | The same. The cold light of the relays beats in the mouth |
+| 4 Sea | 5 | The island from the sea, at the hour and in the weather of the game. The mast is dark, and there is no sound but water and wind. The tender goes away from it | The same, with the lamps of the mast beating, and the next line of the warning over the signal |
+
+19 s each. Less flashing: the relays go out and come on slowly, and the lamps shine steadily.
+
+**The warning** is text, over a tone that is made by code. Nobody speaks. On the island it is the same few lines, which are in `src/data/after.ts`.
+
+**The credits** are one page: the day, who decided what, the last three survivors who came before and how long they lived, the notes found, what the game is made with and under which licence. One tap ends them. They can be read again from the settings, under Picture, without the numbers of the game for whoever has not finished it.
+
+### Afterwards
+
+After the credits a page says once what is different now, and offers to go on on the island. **How they come to be there again:** the tender holds one person and a little fuel, and beyond the rocks there is only open sea. They turn it round. They come ashore at the landing that is nearest to their base, or at the first one of the game without a base.
+No time has passed, all that they had is with them, and all that they have built stands. The first minute is quiet, as after coming out of a cave.
+
+| | Silence it | Keep transmitting |
+|---|---|---|
+| The mast | Dark and silent for good. No glow, no signal in the radio | Its lamps beat as before. Within 14 m of it is a **safe zone** |
+| The Kept | Nobody leads them. Whatever adds to their attention counts half. A raid is at most 3 strong, and a Caller calls nobody to it. The rest is as before | As before, but none of them goes into the safe zone. Whoever is after a player who goes in there gives up and goes away. If a raid comes for somebody who is in there, it is over for that night. What is built in there is left alone, also when nobody is there to see |
+| The last room | The root is dead: no light in it, nor in what grows on the walls of this room, no breath, no spores from its pores. In the rooms before it some of that still shines. Vale is gone. The engineer sits | The relays are bright. Vale is there and talks. The engineer sits |
+| Heard at the mast | Nothing | The warning, one line every 30 s, as text over its tone, with a mark towards the mast |
+| The journal | Says what was decided, and that nobody will come after this light again | Says what was decided, and that the mast is safe |
+
+- **The spores before the mouth** of the last cave stay in both, and so does what grows in the others: that takes longer to go than anybody will be there.
+- **Decided once.** The next survivor finds the world as it is, is told in one message after coming ashore what was decided and by whom, and nothing asks again. The root has no button any more.
+- **Permanent death** changes nothing about any of this. If somebody falls in the fight, or between the fight and the choice, the next one finds the last room as it was left (section 11), and the modulator by its place (section 7, rule 8).
+- Being taken alive, the cell, ruins and records go on by the same rules as before. There is no more to find out, only days to be lived. A new game can be started from the page after the credits and from the pause page as always.
 
 ### The opening
 
@@ -434,7 +484,7 @@ stays the same. Who has more than that, because the waterskin is gone or from an
 | Lantern | Tidewell cave | 0 | **Key gear.** Light 8.5 m, no fuel. In the bag is enough: it hangs from the off hand, beside any weapon or tool |
 | Filter mask | Sump cave | 0 | **Key gear.** Lets one through spores. In the bag is enough: it goes on by itself where there are any |
 
-Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. The modulator does nothing yet and cannot be lost, like key gear. Weapons are taken in hand by the player. The attack button shows
+Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. The modulator is used up when it is fitted at the root (section 1, "The choice"). Until then it cannot be lost, like key gear. Weapons are taken in hand by the player. The attack button shows
 what the blow will come from; a bow without arrows is fists.
 
 **What each thing does.** What is worn or hung on works for as long as it is in the bag, and shows on the figure.
@@ -612,7 +662,10 @@ The button in front of her says "Talk". Her words come on a page of their own, a
 | After somebody has fought him and he hangs on the root again | That he goes on where he was, that he runs without looking, and that in the dark he goes by his ears. In turn with one of the first two |
 | After the fight | That he is not dead, only off duty, and that the way to the root is open. With 10 notes in other words |
 
-She says nothing of what happens to her if the root dies, and that there is something to decide, but not between what. That is for the choice itself (#34).
+| After that, and again whenever she is asked | What is lost with either end: with the one the root, the long note, all that is left of her people's company, and herself; with the other the Kept go on, and so does she. That she does not know it all: not whether the Kept would wake, and not who listens out there. She does not say which she would take. And that a boat lies in the cave behind her |
+| After the modulator is fitted | That the beacon says what she meant it to say. That she has work |
+
+Until the fight is over she says nothing of what happens to her if the root dies, and that there is something to decide, but not between what.
 
 ### The Warden
 
@@ -645,7 +698,7 @@ If the fight has led him through the door and the player goes back in past him, 
 
 **The other Kept** do not come into this room. As long as the player is in it, those who were after them go back to their posts, and whoever had been called goes away.
 
-**Beaten** he sits down at the root, alive. The root lets go of him, and the lights come on again. He stays there, and the room is open: to Vale, to the root, and to what comes next (#34).
+**Beaten** he sits down at the root, alive. The root lets go of him, and the lights come on again. He stays there, and the room is open: to Vale, and to the root, where the choice is made (section 1).
 
 ### The two entrances
 
@@ -692,7 +745,7 @@ what it does to whoever sleeps near it. The Sump says what the beacon is for, an
 
 Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is.
 
-Not to be said by anything before the end: that Vale would die with the root (#34), and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
+Not to be said by anything before the fight is over: that Vale would die with the root, and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
 
 **The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
 
@@ -707,6 +760,7 @@ Not to be said by anything before the end: that Vale would die with the root (#3
   the goal says so. If some of it does not fit into the bag any more, the rest is enough. Whoever gets out without it hears the signal again. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
 - **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
 - **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the first signal is being explained, so that nobody has to read about both at once.
+- **After the choice** it is over: there is nowhere left to lead to. While somebody looks for the modulator (section 1, "The choice") it leads to that.
 - **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way, unless they are close already.
 
 ## 13. Pacing target

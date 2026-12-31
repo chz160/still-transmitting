@@ -159,6 +159,8 @@ describe('Vale', () => {
     expect(talks(sim)).toEqual(['after']);
     sim.state.known.clues = CLUE_IDS.slice(0, 10);
     expect(talks(sim)).toEqual(['afterKnown']);
+    // And whoever asks once more hears of the two ends.
+    expect([talks(sim), talks(sim)].flat()).toEqual(['ends', 'ends']);
   });
 
   it('cannot be hurt, and does not talk while he is up', () => {
@@ -478,6 +480,20 @@ describe('what has been reached stays', () => {
     }
   });
 
+  it('on his way back he gets up again for whoever comes near him, long before he is at the root, and for nobody farther off', () => {
+    for (const stage of [1, 2, 3] as const) for (const [d, wakes] of [[WARDEN.wakes - 0.3, true], [WARDEN.wakes + 1.5, false]] as const) {
+      const sim = woken({ stage });
+      // At the eastern wall.
+      const at = { x: W.x + 4.5, y: W.y - 2 };
+      const player = { x: at.x + d, y: at.y };
+      standAt(sim, player.x, player.y);
+      Object.assign(him(sim), { ...at, mode: 'back', t: 0, vx: 0, vy: 0 });
+      const all = during(sim, 0.2);
+      expect(Math.hypot(player.x - W.x, player.y - W.y), 'the root is far off').toBeGreaterThan(WARDEN.wakes + 2);
+      expect([him(sim).mode, all.some((e) => e.type === 'wardenTurn')], `phase ${stage}, ${d}`).toEqual(wakes ? ['wake', true] : ['back', false]);
+    }
+  });
+
   it('if the fight has led him out of the room he finds the way in again, from wherever he can stand', () => {
     for (const stage of [1, 2, 3] as const) {
       const sim = woken({ stage });
@@ -546,7 +562,7 @@ describe('the automated player', () => {
 it.each([1, 2])('the bot goes in at the mouth of the Choir, hears Vale, beats him, hears her again and comes out, seed %i', (seed) => {
   const sim = before('choir', seed);
   expect(outing(sim, 'choir', { seed, limit: 600 })).toMatchObject({ back: true, taken: false, wrong: null });
-  expect(sim.state.finale).toMatchObject({ stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'after'] });
+  expect(sim.state.finale).toMatchObject({ stage: 4, met: ['vale', 'warden'], talks: ['stranger', 'after', 'ends'], end: null });
 });
 
 /** Towards a place, by the shortest way. */

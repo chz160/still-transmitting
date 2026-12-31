@@ -68,10 +68,10 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw another cave.
 - The other three caves (#25). The Rootcellar in the Pinewood, behind growth that the machete cuts, has the steel pick and roots that crack underfoot. The Sump in the Fen, behind rubble that the steel pick breaks, has the filter mask, the modulator and a basin of ice-cold water with a
   dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four notes in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
-  capture can shut anybody out of the end. The modulator has no use yet, and the way out to the sea is not there: both come with #34.
+  capture can shut anybody out of the end.
 - The story (#32). The first signal says whom to find, also to whoever skipped the opening. Fifteen notes by ten people lie in the caves, each on something that fits it, and open on a page that stops the world. The journal in the bag keeps them for every survivor, marks what is new, and says in one sentence what to do now.
   The beacon can be heard now and then: a clean note, with a mark at the edge that no warning has, from the direction of the next cave that can be opened, or of the gear that is needed for it, wherever that lies. It is explained the first time and keeps quiet around the Kept and on the night of a raid.
-  The course of events behind the notes is in section 12 of `docs/GAME_DESIGN.md`. Vale's words (#33) and the end (#34) have to fit it.
+  The course of events behind the notes is in section 12 of `docs/GAME_DESIGN.md`. Vale's words (#33) and both ends (#34) fit it.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -103,7 +103,9 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The scene before the first raid (#137): once in a game, at dusk and at home, under 6 s, they are seen as they come together in the trees on the side that they will come from. It comes only when nobody is about and the hands are free, and otherwise not at all. **Whether that moment feels right on a
   phone is not known.**
 - The last room of the Choir (#33): Vale, who can be talked to and says something else to whoever has found ten notes, and the Warden, with three phases and four blows, each told by a pose, a mark and a sound. Both have a short entrance, once in a game. A phase that has been reached stays, for the next survivor too.
-  After the fight he sits, and the way to the root is open; there is nothing to do there yet (#34). "The last room" in `docs/ARCHITECTURE.md` says where #34 goes on. **Nobody has fought him with a thumb yet.**
+  After the fight he sits, and the way to the root is open. **Nobody has fought him with a thumb yet.**
+- The choice, both endings and what comes after (#34). At the root one decides in two steps between silencing the beacon and fitting the modulator. Whoever does not have it is told where it is, whether in the Sump, in a box, in somebody's bag, on the ground or with one of the Kept, and the signal leads there if they want. Each choice has four shots, 19 s, that end with the tender
+  leaving, then the credits, then one page that says what is different. After that the same survivor goes on on the same island: with a dark mast, half the attention and raids of three at most, or with a mast that warns and 14 m around it into which none of the Kept goes. It is saved before anything is shown, and the next survivor finds what was decided. **No phone has shown the endings yet, and nobody has decided there who did not know what comes.**
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -111,16 +113,18 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
-**The last fight** (#33), 20 seeds each, in the room itself, from the first time he gets up until he sits:
+**The last fight** (#33), 20 seeds each, measured again with #34. The bot begins inside the room, 5 m south of him and 1 m to the east, a few steps from the door by which one comes in, with full health and nothing said by Vale yet. The time is from the moment he gets up until he sits:
 
 | | careful: won | seconds | health left | careless: won |
 |---|---:|---:|---:|---:|
-| spear, vest, 2 bandages | 20 | 77 (57 to 110) | 73 | 8 |
-| bow with 40 arrows, spear, 2 bandages | 18 | 114 (83 to 167) | 62 | 1 |
-| stone axe, 2 bandages | 20 | 102 (59 to 138) | 54 | 1 |
-| machete, vest, 2 poultices | 20 | 53 (30 to 79) | 82 | 16 |
+| spear, vest, 2 bandages | 20 | 70 (54 to 102) | 72 | 10 |
+| bow with 40 arrows, spear, 2 bandages | 20 | 70 (49 to 111) | 76 | 1 |
+| stone axe, 2 bandages | 19 | 92 (64 to 129) | 73 | 2 |
+| machete, vest, 2 poultices | 20 | 49 (32 to 69) | 86 | 16 |
 
-From the mouth of the cave, with a machete and no vest, the careful one heard Vale, beat him and came out again in 19 of 20 games; the other time it came out without having tried. Whoever stands still and holds the button, or walks after him and holds it, never got past the first phase, with any of the four, in 20 games each.
+From before the mouth of the cave, with a machete and no vest, the careful one heard Vale, beat him, heard her again and came out in 19 of 20 games; the other time it was hurt on the way, heard Vale and came out without having tried. `--end silence` or `--end transmit` lets it choose at the root as well, by its input alone (#34).
+
+What follows is from #33 and was not measured again. Whoever stands still and holds the button, or walks after him and holds it, never got past the first phase, with any of the four, in 20 games each.
 
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
 On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29), their ruins (#30), the notes (#32), and lost packs and key gear (#141, #31), measured on 89d28a2. The numbers are about the bot and say nothing about fun. All but the first are means:
@@ -208,14 +212,14 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 1. **Playtests that are due:** #47 (milestone 4) and #48 (milestone 5). Noah is on it and answers in the session or on the issue. More questions are at the end of this page.
-2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. Next are the two endings (#34), then the bot that finishes the story (#35), then its playtest (#49). All of them have what they need from the caves.
+2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. So are the choice and both endings (#34). Next is the bot that finishes the story (#35), then its playtest (#49).
 3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
 4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160), a captive without the mask (#173).
 
 That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
 
 ## Known limits
-- The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave: nothing points to a lantern or a modulator in such a place. That matters for #34, which has to say where the modulator is.
+- The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave, and to the modulator for whoever has asked for it at the root: nothing points to a lantern in such a place.
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
@@ -235,6 +239,9 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The choice (#34): when the page came up at the root, what did you think each of the two would do, and to whom? Did you know enough to decide, did one of them look like the one that the game wants, and did you ever fear that a tap had done it already?
+- After the ending (#34): what did you see happen, as you would tell it to somebody? When you were back on the island, was it clear how you got there, and did you notice anything different before the first raid, or did you have to remember the page?
+- The safe place at the mast (#34): a line of the warning comes there every 30 s for good. After an evening in a base at the mast, is that still good to have, or would you rather have it less often once you know all four?
 - The Warden (#33): did you see what each of his blows would hit, and get out of it in time, also in the dark and with the sound off? When did you find out when he can be hurt, and was it too hard, too long or too easy? With which weapon?
 - Vale (#33): did you talk to her before you went to the root, and did you read all that she said? Who is she, as you would tell it to somebody, and what do you think is to be decided there?
 - The first minutes and the cards (#36): start a new game and do only what the yellow prompts say. Was there one that you did not understand, or that asked for something you had done or could not find? And later, when a card stopped the game: did it come at a bad moment, and did you know afterwards what the clicking of the radio is and what to do?

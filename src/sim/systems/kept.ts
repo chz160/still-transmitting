@@ -1,3 +1,4 @@
+import { AFTER } from '../../data/after.ts';
 import { RAID } from '../../data/attention.ts';
 import { KEPT } from '../../data/enemies.ts';
 import { BREAKER, CALLER, COMBAT, DT, GUARD, HOLLOW, KEPT_AI as AI, PACK, PLAYER } from '../../data/tuning.ts';
@@ -7,6 +8,7 @@ import type { Sim } from '../sim.ts';
 import type { Kept, KeptMode, WardenMode } from '../types.ts';
 import { getArea } from '../world/world.ts';
 import { spawnKept, stepVisits, vacate } from './keptArrive.ts';
+import { isHaven } from './after.ts';
 import { stepIslandVisits } from './islandVisits.ts';
 import { circle, cornered, enter, evade, flee, isWounded, mayAttack, mayLand, readsSwing, rejoin, seesFor, sense, watchAgain, windUp, type Mode, type Senses } from './keptBrain.ts';
 import { beatDecoy, fallsFor, LURED_MODES } from './decoy.ts';
@@ -314,6 +316,7 @@ export function stepKept(sim: Sim): void {
     const s = sense(sim, k);
     if (k.type === 'warden') stepWarden(sim, k, s);
     else if (his && k.mode !== 'down') keepOut(sim, k, s);
+    else if (turnsAway(sim, k, s)) continue;
     else if (!fallsFor(sim, k, s)) MODES[k.mode as keyof typeof MODES](sim, k, s);
   }
   separate(sim);
@@ -343,6 +346,29 @@ function keepOut(sim: Sim, k: Kept, s: Senses): void {
   Object.assign(k, { group: 0, bold: 0, heard: null, quiet: 99 });
   if (Math.hypot(k.post.x - k.x, k.post.y - k.y) > GUARD.near) chase(sim, k, k.post, s.def.speed * GUARD.pace, GUARD.near);
   else still(k);
+}
+
+/**
+ * None of them goes near the mast once the beacon says what it is for. One that comes too near turns round, and so does everybody who was after a player who has gone in there. That is the end of what
+ * they came for, also for a raid. They run from the mast and not from the player, or somebody outside would drive them through it. Nobody is struck by one that does this.
+ */
+function turnsAway(sim: Sim, k: Kept, s: Senses): boolean {
+  if (k.mode === 'down') return false;
+  const { player: p, groups } = sim.state;
+  const near = isHaven(sim, k, k.area, AFTER.transmit.edge);
+  // Those who keep a ruin outside have not come for anybody.
+  if (!near && (k.mode === 'guard' || !isHaven(sim, p))) return false;
+  if (k.mode !== 'flee') {
+    if (groups[k.group]) groups[k.group]!.broken = true;
+    flee(sim, k);
+  }
+  const speed = s.def.speed * AI.fleeSpeed;
+  const mast = sim.area.places.find((o) => o.id === 'mast')!;
+  if (near) go(sim, k, Math.atan2(k.y - mast.y, k.x - mast.x), speed);
+  else escape(sim, k, 12, speed);
+  // Where a cliff stops it nobody has to see it stand there for long.
+  if (s.d > AI.goneAt || (k.t > AI.goneAfter && !s.see)) leave(sim, k);
+  return true;
 }
 
 function leave(sim: Sim, k: Kept): void {

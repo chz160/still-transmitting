@@ -90,7 +90,7 @@ export interface Cave {
   /** For whoever asks which lights are on: all of the lamps and relays, and the lamps outside of the room with the relays. */
   allOn: Lamp[];
   farOff: Lamp[];
-  /** Where Vale and the Warden are, and where the way out will be (#34). */
+  /** Where Vale and the Warden are, and where the way out is, which only the endings show. */
   later: Partial<Record<LaterId, { x: number; y: number }>>;
   /** What lies there from the beginning. */
   gear: { item: ItemId; x: number; y: number }[];
@@ -173,6 +173,12 @@ export function solidGround(a: Area, tx: number, ty: number): boolean {
 /** Ground that cannot be seen or shot over from the same height. */
 export function blindGround(a: Area, tile: number): boolean {
   return a.ground[tile] === G.wall || a.solid[tile] === 2;
+}
+
+/** Whether a point lies in the room with the relays, which goes dark as one. */
+export function inLastRoom(a: Area, at: { x: number; y: number }): boolean {
+  const room = (o: { x: number; y: number }) => a.cave!.rooms[Math.floor(o.y) * a.w + Math.floor(o.x)];
+  return a.cave?.relays.some((r) => room(r) === room(at)) ?? false;
 }
 
 export function regionAt(a: Area, x: number, y: number): Region {

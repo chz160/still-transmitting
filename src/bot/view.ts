@@ -7,6 +7,8 @@ import type { Blow } from '../data/warden.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Point } from '../sim/path.ts';
 import { pickTarget, type Target } from '../sim/systems/context.ts';
+import { isAway } from '../sim/systems/after.ts';
+import { rootAt } from '../sim/systems/ending.ts';
 import { incoming } from '../sim/systems/foes.ts';
 import { blowOf, depthIn, inChamber, isUp, talkNow, wardenOf } from '../sim/systems/warden.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
@@ -47,6 +49,8 @@ export interface View {
   clues: Point[];
   /** The last room of the Choir, for whoever is in it. */
   chamber: Chamber | null;
+  /** On the way out in the tender: the scene is on, or the pages after it. Null on the island. */
+  away: 'leaving' | 'away' | null;
   /** Seconds since the root last began to swell with light, or null where it does not reach. */
   breath: number | null;
 }
@@ -73,6 +77,9 @@ export interface Chamber {
   /** The mark of a blow that is on its way, since when, whether the player stands in it, and which way it is out of there. */
   mark: { blow: Blow; since: number; inside: boolean; out: number } | null;
   relays: (Point & { index: number; on: boolean })[];
+  /** The root, once one can go to it, until it has been decided. And whether the page with the choice has just come up. */
+  root: Point | null;
+  asked: boolean;
 }
 
 /** An animal in plain view, in the same way. */
@@ -152,6 +159,7 @@ export class Senses {
       journals: state.fallen.filter(({ journal: j }) => !j.read && j.area === p.area && visible(sim, j.x, j.y)).map(({ nth, journal: { x, y } }) => ({ nth, x, y })).sort((a, b) => away(a) - away(b)),
       clues: (sim.area.cave?.clues ?? []).filter((c) => !state.known.clues.includes(c.id) && visible(sim, c.x, c.y)),
       chamber: this.chamber(sim),
+      away: isAway(sim) ? (sim.state.finale.end!.at as 'leaving' | 'away') : null,
       breath: sim.area.cave?.hazard?.id === 'pores' ? breathAt(sim) : null,
     };
   }
@@ -169,6 +177,7 @@ export class Senses {
       warden: { ...this.tread, d: Math.hypot(this.tread.x - p.x, this.tread.y - p.y), doing: k.mode, up: isUp(k), beaten: finale.stage === 4 },
       mark: blow && { blow, since: tick - Math.round(k.t * TICK_RATE), inside: depthIn(sim, k, p) > 0, out: (incoming(sim) ?? k.facing) + Math.PI },
       relays: cave.relays.map(({ x, y }, index) => ({ index, x, y, on: relayRuns(sim, index) })),
+      root: rootAt(sim), asked: sim.events.some((e) => e.type === 'root'),
     };
   }
 }

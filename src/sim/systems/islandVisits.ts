@@ -6,6 +6,7 @@ import { DT, TICK_RATE } from '../../data/tuning.ts';
 import type { Sim } from '../sim.ts';
 import type { Kept } from '../types.ts';
 import { regionAt } from '../world/area.ts';
+import { isHaven } from './after.ts';
 import { homeHere } from './attention.ts';
 import { arriveTogether } from './keptArrive.ts';
 import { giveErrand } from './keptErrands.ts';
@@ -38,7 +39,9 @@ export function stepIslandVisits(sim: Sim): void {
   };
   // Those who only watch come at any hour. The others keep to their plan for the night, and from dusk until then nobody is there: that is a sign too.
   const planned = attention.stage !== 'watch' && dayTime(sim) >= TIME.duskStarts;
-  visits.lull = about || planned ? 0 : visits.lull + DT;
+  // Nobody comes to where the beacon tells them to stay away.
+  const haven = isHaven(sim, p);
+  visits.lull = about || planned || haven ? 0 : visits.lull + DT;
   if (visits.lull >= lull && sim.seconds > QUIET_START && tick >= quiet) {
     come(BY_DAY[attention.stage] ?? { who: group });
     // Also if there was no place for them, so that the search is not repeated in every tick.
@@ -51,6 +54,6 @@ export function stepIslandVisits(sim: Sim): void {
   const waits = (at: number) => at < calm && at >= calm - QUIET_OUT * TICK_RATE;
   const passes = (at: number) => clock === (waits(at * TICK_RATE) ? calm : at * TICK_RATE);
   if (clock === VISITORS_LEAVE * TICK_RATE) for (const g of Object.values(groups)) g.broken = true;
-  if (phase(sim) === 'night') for (const v of BY_NIGHT[attention.stage]) if (passes(v.at) && about < NIGHT_CROWD) come(v);
+  if (phase(sim) === 'night' && !haven) for (const v of BY_NIGHT[attention.stage]) if (passes(v.at) && about < NIGHT_CROWD) come(v);
   stepRaid(sim);
 }
