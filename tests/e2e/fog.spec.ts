@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Kept, SimEvent } from '../../src/sim/types.ts';
+import { AFTER } from '../../src/data/after.ts';
+import { BEACON } from '../../src/data/beacon.ts';
 import { IN_FOG } from '../../src/data/teaching.ts';
 import { FOG, type Weather } from '../../src/data/weather.ts';
-import { countGl, holdFrames, type TestWindow } from '../helpers/page.ts';
+import { countGl, holdFrames, ON_ISLAND, type TestWindow } from '../helpers/page.ts';
 
 /** What fog takes from the edge of the screen, and how what it hides is heard: dull and from no side. The rule itself, and that nobody is hit unwarned, are in `tests/sim/fog.test.ts`. */
 
@@ -135,6 +137,87 @@ test('what is done to a base is heard and marked through fog, and so are a raid 
   expect(got.raid.sounds).toContain('surge');
   expect(got.raid.marks).toContain('threat');
   expect(got.signal.marks).toContain('beacon');
+});
+
+test('a decoy of the player is heard and marked through fog as ever, and a blow on it is only heard', async ({ page }) => {
+  await open(page);
+  const got = await page.evaluate(() => {
+    const at = (what: Weather, d: number, type: string) => window.hear(what, d, ({ x, y }) => window.tell({ type, id: 900, x, y, broken: false }));
+    return { clear: at('clear', 16, 'rattle'), fog: at('fog', 16, 'rattle'), blow: at('fog', 16, 'decoyHit'), near: at('fog', 3, 'rattle') };
+  });
+  const [clear, fog, near] = [got.clear, got.fog, got.near].map((o) => o.plays.find((h) => h.name === 'rattle')!);
+  expect(fog!.dull ?? false).toBe(false);
+  expect(fog!.gain).toBe(clear!.gain);
+  expect(fog!.gain).toBeLessThan(near!.gain!);
+  expect(got.fog.marks).toEqual(['call']);
+  // That somebody is at it is what the fog hides.
+  expect(got.blow.plays.find((h) => h.name === 'hit')).toMatchObject({ dull: true });
+  expect(got.blow.marks).toEqual([]);
+});
+
+test.describe('the beacon', () => {
+  test.use(ON_ISLAND);
+
+  test('is heard through fog at each flash and with each line of its warning: clearly, and from its side', async ({ page }) => {
+    await open(page);
+    const film = await page.evaluate(({ every, flash }) => {
+      const g = window.__game;
+      const { sim } = g;
+      const mast = sim.area.places.find((o) => o.id === 'mast')!;
+      const p = sim.state.player;
+      window.hear('fog', 1, () => {});
+      // To the side of it in the picture, and farther off than one sees in fog.
+      const yaw = g.engine.cameraYaw;
+      const stand = () => Object.assign(p, { x: mast.x - Math.cos(yaw) * 14, y: mast.y + Math.sin(yaw) * 14, vx: 0, vy: 0 });
+      const during = (seconds: number) => {
+        g.hud.marks.clear();
+        window.heard.length = 0;
+        const marks = new Set<string>();
+        for (let i = 0; i < seconds * 30; i++) {
+          Object.assign(sim.state, { kept: [], animals: [], visits: null });
+          stand();
+          window.__frames(1);
+          for (const el of document.querySelectorAll<HTMLElement>('.cues > *')) marks.add(el.dataset.look!);
+        }
+        return { plays: [...window.heard], marks: [...marks] };
+      };
+      stand();
+      window.__frames(3);
+      const flashes = during(flash * 2 + 1);
+      sim.state.finale.end = { choice: 'transmit', tick: sim.state.tick, by: { nth: p.nth, name: p.name }, at: 'back', told: p.nth };
+      sim.state.tick = Math.ceil(sim.state.tick / (every * 30)) * every * 30 - 10;
+      return { flashes, warning: during(1), clear: sim.clearFor };
+    }, { every: AFTER.transmit.every, flash: BEACON.every });
+    expect(film.clear).toBe(FOG.sight);
+    const pings = film.flashes.plays.filter((h) => h.name === 'ping');
+    expect(pings.length).toBeGreaterThanOrEqual(2);
+    const warnings = film.warning.plays.filter((h) => h.name === 'warning');
+    expect(warnings).toHaveLength(1);
+    for (const h of [...pings, ...warnings]) {
+      expect(h.dull ?? false, h.name).toBe(false);
+      expect(h.gain, h.name).toBeGreaterThan(0);
+      expect(h.pan, h.name).toBeGreaterThan(0.9);
+    }
+    // The lamps show the flash. The line of the warning has its mark, too.
+    expect(film.warning.marks).toContain('beacon');
+  });
+});
+
+test('the words under the volumes say in fog as well what the marks show', async ({ page }) => {
+  await open(page);
+  const words = await page.evaluate(() => {
+    const g = window.__game;
+    g.pause();
+    document.querySelector<HTMLElement>('[data-act=settings]')!.click();
+    document.querySelector<HTMLElement>('.settings [data-tab=sound]')!.click();
+    const said = () => document.querySelector('.volumes .dim')!.textContent;
+    const on = said();
+    const quieter = document.querySelector<HTMLElement>('.volume[data-bus=effects] [data-by="-1"]')!;
+    for (let i = 0; i < 20; i++) quieter.click();
+    return { on, off: said() };
+  });
+  expect(words.on).toBe('Marks at the edge of the screen show what you hear, except what fog hides.');
+  expect(words.off).toBe('Marks at the edge of the screen show what you would hear, except what fog hides.');
 });
 
 test('one of the Kept that comes out of the fog is heard and marked in that moment, although it can be seen', async ({ page }) => {

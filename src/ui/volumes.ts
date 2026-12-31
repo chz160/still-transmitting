@@ -72,7 +72,7 @@ export class VolumeRows {
       [...track.children].forEach((bar, i) => bar.classList.toggle('on', i < n));
       el.classList.toggle('mute', !n);
     }
-    // Said where it matters: that nothing is lost.
-    this.root.querySelector('.dim')!.textContent = this.now.effects ? 'Marks at the edge of the screen show what you hear.' : 'Marks at the edge of the screen show what you would hear, but not in fog.';
+    // Said where it matters: that nothing is lost, but for what fog takes (GAME_DESIGN section 10).
+    this.root.querySelector('.dim')!.textContent = `Marks at the edge of the screen show what you ${this.now.effects ? '' : 'would '}hear, except what fog hides.`;
   }
 }

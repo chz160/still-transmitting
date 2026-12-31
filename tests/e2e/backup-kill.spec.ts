@@ -584,7 +584,8 @@ test.describe('a copy of a game that is not on the disk', () => {
     await button(page, 'Turn on').tap();
     await expect.poll(() => phone.sent).toBe(1);
     const early = await page.evaluate(() => Object.entries(localStorage as unknown as Record<string, string>).find(([key]) => key.endsWith('/backup'))!);
-    expect(Object.keys(JSON.parse(early[1]) as object).sort()).toEqual(['fresh', 'n']);
+    // No backup yet, only a new code and the checksum of the one copy that was sent under it.
+    expect(JSON.parse(early[1])).toEqual({ n: expect.any(Number), fresh: expect.any(String), sent: [expect.any(String)], of: expect.any(Object) });
     await phone.off();
 
     phone.way = 'arrives';

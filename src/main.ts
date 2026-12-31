@@ -59,6 +59,7 @@ import { signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
+import { comfort, type Comfort } from './sim/systems/needs.ts';
 import { lostInFog, setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
 import type { Cause, GameState, Input, SimEvent, Loot, WorkVerb } from './sim/types.ts';
@@ -183,6 +184,8 @@ class Game {
   private card: CardId | null = null;
   /** How far the blind hear the player. */
   readonly loudness = new Loudness();
+  /** What the rain and a fire do to the player, found once for each picture. */
+  private comfort: Comfort = { byFire: false, chilled: false };
   private players = {
     note: (...n: Parameters<Sound['note']>) => this.sound.note(...n),
     // Seen and heard in the same moment.
@@ -1331,7 +1334,8 @@ class Game {
     if (this.mode === 'scene') this.scenes.step(ms / 1000);
     // A scene may just have come to its end.
     const due = this.mode !== 'scene' && ((this.mode !== 'paused' && this.engine.ready) || this.engine.stale);
-    if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.marked(target));
+    const felt = comfort(this.sim, this.comfort);
+    if (due && this.engine.stocked) this.engine.render(this.mode === 'playing' ? this.clock.alpha : 1, this.mode === 'paused' ? 0 : dt, this.marked(target), felt);
     this.sayTrouble();
     this.teach();
     // Before the marks, which make room for it in the same frame. The name of another map already stands in the dark before it.
@@ -1341,7 +1345,7 @@ class Game {
       this.showTag(target);
       if (this.controls.hush(this.loudness.on)) this.hud.marks.stale = true;
       // Last, because the marks make room for all of the above.
-      this.hud.update(this.sim, target, dt);
+      this.hud.update(this.sim, target, dt, felt);
       this.warn(dt);
       this.showBeacon();
       this.showGathering();

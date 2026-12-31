@@ -20,7 +20,7 @@ import { burningTorch, inSight, inTheOpen, lightsAround, ownLight, sightRadius, 
 import { seesPlace } from '../sim/systems/structures.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
 import { darkAt, darkness, dayTime } from '../sim/systems/time.ts';
-import { byFire } from '../sim/systems/needs.ts';
+import { comfort, type Comfort } from '../sim/systems/needs.ts';
 import { skyOver } from '../sim/systems/weather.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Animal, AreaId, Player, SimEvent } from '../sim/types.ts';
@@ -121,6 +121,10 @@ const SMOKE = { every: 0.16, within: 16 };
 const DRIPS = { from: 0.4, every: 0.11, steams: 0.16 };
 const WATER = [0xcfe6f5, 0xa9cbe2, 0xe6f3fb];
 const STEAM = [0xe3e9ea, 0xcdd6d8];
+const DROP = { n: 1, speed: 0.15, up: 0.1, gravity: 9, life: 0.45, size: 0.075, colors: WATER };
+const WISP = { n: 1, speed: 0.12, up: 0.55, gravity: -0.2, life: 1.1, size: 0.13, drag: 0.3, colors: STEAM };
+/** Somewhere on their clothes, in metres from the middle. */
+const aside = () => (Math.random() - 0.5) * 0.45;
 const SPORE_COLORS = [0xffd27a, 0xffe7b0, 0xd9a53a];
 
 /** Somebody who lies with their head or their feet right toward the camera looks as if they stood there. They are turned until they lie across the picture. */
@@ -201,6 +205,7 @@ export class Engine {
   private refillAt = 0;
   private time = 0;
   private dripping = 0;
+  private comfort: Comfort = { byFire: false, chilled: false };
   private smoking: { area: string; at: { x: number; y: number; wide: number }[]; wait: number } = { area: '', at: [], wait: 0 };
   /** Reused every frame, so that drawing leaves nothing for the garbage collector. */
   private view: View = { x: 0, y: 0, z: 0, yaw: 0, halfW: 1, halfH: 1, leanX: 0, leanZ: 0 };
@@ -765,17 +770,13 @@ export class Engine {
   }
 
   /** Water runs off whoever stands in the rain, and beside a fire they steam until they are dry. */
-  private drip(sim: Sim, dt: number): void {
+  private drip(steams: boolean, dt: number): void {
     const { wet } = this.player;
     this.dripping -= dt;
     if (wet < DRIPS.from || this.dripping > 0 || dt <= 0) return;
     const { x, y, z } = this.player.group.position;
-    const steams = byFire(sim);
     this.dripping = steams ? DRIPS.steams : DRIPS.every / wet;
-    const off = () => (Math.random() - 0.5) * 0.45;
-    this.particles.burst(x + off(), y + (steams ? 1.3 : 0.6 + Math.random() * 0.7), z + off(), steams
-      ? { n: 1, speed: 0.12, up: 0.55, gravity: -0.2, life: 1.1, size: 0.13, drag: 0.3, colors: STEAM }
-      : { n: 1, speed: 0.15, up: 0.1, gravity: 9, life: 0.45, size: 0.075, colors: WATER });
+    this.particles.burst(x + aside(), y + (steams ? 1.3 : 0.6 + Math.random() * 0.7), z + aside(), steams ? WISP : DROP);
   }
 
   private nudge(dx: number, dy: number, by: number): void {
@@ -783,8 +784,8 @@ export class Engine {
     this.bump.y += dy * by * this.settings.shake;
   }
 
-  /** Draws one frame. `alpha` is how far to blend from the last tick to this one. */
-  render(alpha: number, dt: number, target: Target | null): void {
+  /** Draws one frame. `alpha` is how far to blend from the last tick to this one. `felt` is what the rain and a fire do to the player, for whoever has found that already. */
+  render(alpha: number, dt: number, target: Target | null, felt?: Comfort): void {
     const sim = this.sim;
     if (!sim || this.lost) return;
     if (this.unfit) this.fit();
@@ -799,8 +800,9 @@ export class Engine {
     const { shot } = this;
     // They lie there by now, however few pictures there were of the fall.
     if (shot?.shot.alone && p.defeated) this.player.pose.down = 1;
-    this.player.chill(sim, dt, this.settings.shake === 0);
-    this.drip(sim, dt);
+    const how = felt ?? comfort(sim, this.comfort);
+    this.player.chill(sim, how, dt, this.settings.shake === 0);
+    this.drip(how.byFire, dt);
     this.player.sync(p, a, alpha, dt, sim);
     // Whoever lies there.
     if (shot?.shot.alone) this.player.group.rotation.y = acrossFrom(this.player.group.rotation.y, this.yaw);

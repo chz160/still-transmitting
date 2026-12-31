@@ -1,11 +1,14 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { LANDINGS } from '../../src/data/island.ts';
 import { TIME } from '../../src/data/light.ts';
 import { NEEDS, SHIVER, WARMTH, type Region } from '../../src/data/needs.ts';
+import { REGION_IDS } from '../../src/data/regions.ts';
 import { SPELL, type Weather } from '../../src/data/weather.ts';
 import { newGame } from '../../src/sim/newGame.ts';
 import { cloneState } from '../../src/sim/save.ts';
-import { byFire, chilled, shivering, surroundings, warmthTarget, type Surroundings } from '../../src/sim/systems/needs.ts';
+import { byFire, chilled, comfort, shivering, surroundings, warmthTarget, type Surroundings } from '../../src/sim/systems/needs.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { hurtPlayer } from '../../src/sim/systems/player.ts';
 import { dayNumber, dayTime, skipTime } from '../../src/sim/systems/time.ts';
@@ -363,6 +366,50 @@ describe('rain (#181)', () => {
     expect([byFire(sim), chilled(sim)]).toEqual([true, false]);
     fireBy(sim, 5.1);
     expect([byFire(sim), chilled(sim)]).toEqual([false, true]);
+  });
+
+  it('is told to every picture together with the fire, and that leaves nothing for the garbage collector', () => {
+    const into = { byFire: false, chilled: false };
+    const dry = rained({ sky: 'clear' });
+    const sims = [rained(), dry, rained({ pack: coat }), fireBy(rained(), 5), fireBy(rained(), 5.1), fireBy(rained({ sky: 'clear' }))];
+    for (const sim of sims) {
+      expect(comfort(sim, into)).toBe(into);
+      expect(into).toEqual({ byFire: byFire(sim), chilled: chilled(sim) });
+    }
+    // A long way to an answer: a yard with walls and fires that are all too far off, and a bag without a coat.
+    const sim = rained({ pack: [{ item: 'wood', n: 5 }, { item: 'stone', n: 5 }] });
+    for (let i = 0; i < 4; i++) raise(sim, 'wall', FIELD.x - 2 + i, FIELD.y - 5);
+    sim.lamps = Array.from({ length: 6 }, (_, i) => ({ kind: 'campfire', area: sim.state.player.area, x: FIELD.x + 9, y: FIELD.y + i }));
+    setFlagsFromString('--expose-gc');
+    const collect = runInNewContext('gc') as () => void;
+    const garbage = () => {
+      collect();
+      const before = process.memoryUsage().heapUsed;
+      for (let i = 0; i < 100_000; i++) comfort(sim, into);
+      return (process.memoryUsage().heapUsed - before) / 100_000;
+    };
+    // The first times pay for compiling it.
+    const bytes = Math.min(...Array.from({ length: 5 }, garbage));
+    expect(into).toEqual({ byFire: false, chilled: true });
+    expect(bytes).toBeLessThan(4);
+  });
+
+  it('wading in it on the ridge is the one thing that hurts by day, and not before a good minute has passed', () => {
+    const sim = rained({ from: 40, ridge: true });
+    const a = sim.area;
+    const tile = a.ground.findIndex((g, i) => g === G.shallow && a.fresh[i] === 1 && a.nodeAt[i]! < 0 && REGION_IDS[a.region[i]!] === 'ridge');
+    Object.assign(sim.state.player, { x: (tile % a.w) + 0.5, y: Math.floor(tile / a.w) + 0.5 });
+    expect(surroundings(sim)).toMatchObject({ region: 'ridge', wet: true, rain: true, dark: 0 });
+    const { weak, hurt } = feels(sim, 100);
+    expect(weak).toBeCloseTo(55 / 1.2, 0);
+    expect(hurt).toBeCloseTo(80 / 1.2, 0);
+    const at = { ...calm, region: 'ridge' as const, wet: true, rain: true };
+    // Out of the water it is 10 at once, a coat keeps more than half, and dry it is no worse than cool.
+    expect([warmthTarget(at), warmthTarget({ ...at, wet: false }), warmthTarget({ ...at, coat: true }), warmthTarget({ ...at, rain: false })]).toEqual([0, 10, 70, 40]);
+    // Wading in the rain anywhere else only weakens.
+    expect(warmthTarget({ ...at, region: 'coast' })).toBe(5);
+    // Nor does it hurt on the first day, before there has been a fire.
+    expect(warmthTarget({ ...at, first: true })).toBe(15);
   });
 
   it('they shiver from the cold alone, most from where it weakens them, and nobody does in a cave or by day', () => {
