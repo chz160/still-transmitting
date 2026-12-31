@@ -272,10 +272,10 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
   | | lived | health lost to blows | stuck, s | looks around, s |
   |---|---:|---:|---:|---:|
-  | 27 games, careless | 22 → 22 | 174 → 195 (± 10) | 30 → 27 (± 3) | 202 → 399 (± 33) |
+  | 31 games, careless | 25 → 26 | 171 → 198 (± 9) | 30 → 27 (± 2) | 202 → 395 (± 29) |
   | 10 games, careful | 10 → 9 | 158 → 154 (± 36) | 8 → 9 (± 2) | 431 → 519 (± 58) |
 
-  In brackets is the standard error of the difference. **The careless one still loses more health to blows, about two standard errors.** On an older `main`, with 59 games, it was 173 → 182 (± 9), and 52 → 45 lived. Whether that is good enough is for Noah to say.
+  In brackets is the standard error of the difference. **The careless one still loses more health to blows, and that is more than chance.** On an older `main`, with 59 games, it was 173 → 182 (± 9), and 52 → 45 lived. Whether that is good enough is for Noah to say.
   Three faults of the bot that this brought to light are mended. They cost it time and trees, but mending them did not bring the blows down: it stood on its own pile while the button was for the bush beside it, it felled trees whose wood had no room in the bag, and with a full bag it threw out or put away what it had just fetched for a goal, again and again.
   What is left goes with this: it loses less time to picking things up, is done with its work sooner and spends twice as long looking around the island. That is an observation and no proof. A person who wants their things back presses for them.
 
