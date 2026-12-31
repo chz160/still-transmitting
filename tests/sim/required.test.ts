@@ -17,6 +17,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { PACK_STACKS } from '../../src/sim/pack.ts';
 import { openSave, seal, sumOf } from '../../src/sim/save.ts';
 import { Sim } from '../../src/sim/sim.ts';
+import { spawnAnimal } from '../../src/sim/systems/animals.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { spill } from '../../src/sim/systems/drops.ts';
@@ -24,13 +25,15 @@ import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
 import { whereabouts, type Whereabouts } from '../../src/sim/systems/required.ts';
 import { goalOf, heardFrom, leadOf } from '../../src/sim/systems/signal.ts';
+import { canPlace, hurtStructure } from '../../src/sim/systems/structures.ts';
 import { endingOf } from '../../src/sim/systems/survivors.ts';
+import { rob } from '../../src/sim/systems/theft.ts';
 import { goThrough } from '../../src/sim/systems/ways.ts';
 import type { AreaId, GameState, LostPack, Structure } from '../../src/sim/types.ts';
 import { G } from '../../src/sim/world/area.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { atStage } from '../helpers/attention.ts';
-import { clear, settle, standAt } from '../helpers/build.ts';
+import { clear, fill, mark, settle, standAt } from '../helpers/build.ts';
 import { untilCell } from '../helpers/captive.ts';
 import { found, heir, STEPS, store, toldBy } from '../helpers/heir.ts';
 import { run, until } from '../helpers/inputs.ts';
@@ -219,6 +222,34 @@ describe('the check of what it takes to finish', () => {
     expect(gearWrong(sim, { landed: true })).toBeNull();
   });
 
+  it('takes a wall for closed that somebody is still inside, and nothing that lets them through for good', () => {
+    const sim = found(1);
+    without(sim, 'machete');
+    clear(sim, PINES.x, PINES.y, 5);
+    sim.state.drops.push({ id: sim.id(), area: 'island', x: PINES.x + 0.5, y: PINES.y + 0.5, item: 'machete', n: 1, delay: 0 });
+    put(sim, 'island', { x: PINES.x + 0.5, y: PINES.y + 4.5 });
+    around(sim, PINES, SIDES.slice(1));
+    expect(gearWrong(sim, { landed: true })).toBeNull();
+    const says = /^the machete is out of reach of bare hands, at drops\.0/;
+    const ghost = mark(sim, 'wall', PINES.x + 1, PINES.y);
+    expect(gearWrong(sim, { landed: true })).toBeNull();
+    const deer = spawnAnimal(sim, 'deer', PINES.x + 1.5, PINES.y + 0.5);
+    fill(sim, ghost);
+    expect(ghost).toMatchObject({ done: true, solid: false });
+    expect(gearWrong(sim, { landed: true })).toMatch(says);
+    // Whoever has built that can take it down.
+    expect(gearWrong(sim)).toBeNull();
+    sim.state.animals = sim.state.animals.filter((o) => o !== deer);
+    run(sim, 0.1);
+    expect(ghost.solid).toBe(true);
+    expect(gearWrong(sim, { landed: true })).toMatch(says);
+    for (const kind of ['gate', 'snare', 'spikeTrap'] as const) {
+      ghost.kind = kind;
+      sim.base.refresh();
+      expect(gearWrong(sim, { landed: true }), kind).toBeNull();
+    }
+  });
+
   it('ends a game of the bot, which makes the whole run fail', () => {
     const r = play({
       seed: 1, days: 1, area: 'test',
@@ -336,6 +367,207 @@ describe('what it takes to finish', () => {
       }
     }
     expect(moved).toBeGreaterThan(0);
+  });
+
+  /**
+   * Somebody dies with a thing among walls of which the last one is only finished and does not stand in the way yet. This was seed 511 of `npm run ordeal`: they had built that with their own feet in it, and died
+   * before they had left it. The game took it for an open way, and it was closed a tick after the next one had landed.
+   */
+  describe('and lies among walls of which somebody still holds the last one open', () => {
+    const lay = (sim: Sim, at: { x: number; y: number }): void => {
+      without(sim, 'filterMask');
+      sim.state.drops.push({ id: sim.id(), area: 'island', x: at.x + 0.5, y: at.y + 0.5, item: 'filterMask', n: 1, delay: 0 });
+    };
+    /** Finished by hand, as in the game, with somebody in it. */
+    const last = (sim: Sim): Structure => {
+      const wall = mark(sim, 'stoneWall', FEN.x + 1, FEN.y);
+      fill(sim, wall);
+      return wall;
+    };
+    const deer = (sim: Sim) => spawnAnimal(sim, 'deer', FEN.x + 1.5, FEN.y + 0.5);
+    const start = (seed: number) => {
+      const sim = found(seed);
+      clear(sim, FEN.x, FEN.y, 9);
+      return sim;
+    };
+    /** Whatever was in there leaves, and the wall closes. */
+    const leaves = (sim: Sim): void => {
+      sim.state.animals = [];
+      run(sim, 0.1);
+      expect(sim.state.structures.every((o) => o.solid)).toBe(true);
+      expect(gearWrong(sim, { landed: true })).toBeNull();
+    };
+
+    it.each<[string, (sim: Sim) => void]>([
+      ['their own feet', (sim) => {
+        lay(sim, FEN);
+        around(sim, FEN, SIDES.slice(1));
+        put(sim, 'island', { x: FEN.x + 1.5, y: FEN.y + 0.5 });
+        expect(last(sim).solid).toBe(false);
+      }],
+      ['a deer', (sim) => {
+        lay(sim, FEN);
+        around(sim, FEN, SIDES.slice(1));
+        deer(sim);
+        put(sim, 'island', { x: FEN.x + 0.5, y: FEN.y + 6.5 });
+        expect(last(sim).solid).toBe(false);
+      }],
+      ['a dead deer, with the mask under it', (sim) => {
+        lay(sim, { x: FEN.x + 1, y: FEN.y });
+        around(sim, FEN, SIDES.slice(1));
+        deer(sim).mode = 'down';
+        put(sim, 'island', { x: FEN.x + 0.5, y: FEN.y + 6.5 });
+        expect(last(sim).solid).toBe(false);
+      }],
+    ])('is back at its source: %s', (_, build) => {
+      const seen = { source: 0, loose: 0 };
+      for (let seed = 1; seed <= 40; seed++) {
+        const sim = start(seed);
+        build(sim);
+        die(sim);
+        lands(sim, `seed ${seed}`);
+        const stand = sim.state.structures.length;
+        leaves(sim);
+        const now = place(sim, 'filterMask').in as keyof typeof seen;
+        seen[now]++;
+        if (stand === 4) expect(now, `seed ${seed}`).toBe('source');
+      }
+      // Nearly half of the walls fall, and then it often lies as well as before.
+      expect(seen.source).toBeGreaterThan(0);
+      expect(seen.loose).toBeGreaterThan(0);
+    });
+
+    it('is in the bag of the dead, and that does not come to lie inside', () => {
+      let stood = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const sim = start(seed);
+        around(sim, FEN, RING.filter(([dx, dy]) => dx !== 1 || dy !== 0));
+        // Nearer to the inside than to the open.
+        put(sim, 'island', { x: FEN.x + 1.1, y: FEN.y + 0.5 });
+        expect(last(sim).solid).toBe(false);
+        die(sim);
+        lands(sim, `seed ${seed}`);
+        leaves(sim);
+        const at = place(sim, 'filterMask');
+        expect(at).toMatchObject({ in: 'heap' });
+        // Whether or not a hand gets in through a gap at a corner.
+        stood += Number(SIDES.every(([dx, dy]) => sim.state.structures.some((o) => o.x === FEN.x + dx && o.y === FEN.y + dy)));
+      }
+      expect(stood).toBeGreaterThan(0);
+    });
+  });
+
+  it('can be had after its box was broken, or a wall was built on it, at the edge of a cliff or of the water', { timeout: 60_000 }, () => {
+    const a = getArea('island');
+    const sim = found(1);
+    const p = sim.state.player;
+    const walked = reachOf(sim, a, a.spawn, new Set(), 'nothing');
+    const steep = (t: number) => [t - 1, t + 1, t - a.w, t + a.w].some((o) => Math.abs(a.height[o]! - a.height[t]!) > 1);
+    const wet = (t: number) => [t - 1, t + 1, t - a.w, t + a.w].some((o) => a.ground[o] === G.deep || a.ground[o] === G.shallow);
+    p.pack = [];
+    const wrong: string[] = [];
+    const tried = { cliff: 0, water: 0 };
+    for (let t = 0; t < walked.length; t++) {
+      const kind = steep(t) ? 'cliff' : wet(t) ? 'water' : null;
+      const [x, y] = [t % a.w, Math.floor(t / a.w)];
+      // Every so many of them, all over the island.
+      if (!kind || !walked[t] || (x * 7 + y * 13) % 23) continue;
+      const beside = [t - 1, t + 1, t - a.w, t + a.w].find((o) => walked[o] && sim.paths.open(a, o % a.w, Math.floor(o / a.w), 'player') && Math.abs(a.height[o]! - a.height[t]!) <= 1);
+      if (beside === undefined) continue;
+      standAt(sim, (beside % a.w) + 0.5, Math.floor(beside / a.w) + 0.5);
+      if (canPlace(sim, 'storage', x, y, 0)) continue;
+      tried[kind]++;
+      for (const away of [false, true]) {
+        const box = plant(sim, 'storage', x, y, { box: KEY_GEAR.map((item) => ({ item, n: 1 })) });
+        sim.base.refresh();
+        // Broken by raiders while the owner is under the ground, or beside them.
+        if (away) put(sim, 'tidewell', getArea('tidewell').spawn);
+        hurtStructure(sim, box, 1e6);
+        if (away) put(sim, 'island', { x: (beside % a.w) + 0.5, y: Math.floor(beside / a.w) + 0.5 });
+        const now = gearWrong(sim, { landed: true });
+        if (now) wrong.push(`broken${away ? ' while they were away' : ''}, ${kind}: ${now}`);
+        // One of them lies right where the wall comes.
+        Object.assign(sim.state.drops[0]!, { x: x + 0.5, y: y + 0.5 });
+        const wall = mark(sim, 'stoneWall', x, y);
+        fill(sim, wall);
+        const then = wall.solid ? gearWrong(sim, { landed: true }) : 'the wall does not stand';
+        if (then) wrong.push(`pushed out, ${kind}: ${then}`);
+        sim.state.structures = [];
+        sim.state.drops = [];
+        sim.base.refresh();
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(tried.cliff).toBeGreaterThan(20);
+    expect(tried.water).toBeGreaterThan(20);
+  });
+
+  it('is never in the hands of the Kept, however much of it a box has, so none of them can let it fall anywhere', () => {
+    const sim = found(1);
+    const box = plant(sim, 'storage', PINES.x, PINES.y, { box: KEY_GEAR.map((item) => ({ item, n: 30 })) });
+    sim.base.refresh();
+    expect(rob(sim, box)).toBeNull();
+    box.box!.push({ item: 'wood', n: 9 });
+    expect(rob(sim, box)).toMatchObject({ item: 'wood' });
+    expect(box.box!.slice(0, KEY_GEAR.length)).toEqual(KEY_GEAR.map((item) => ({ item, n: 30 })));
+  });
+
+  it('can still be had in a game that was saved while it lay among the walls of a ruin, and the next landing sends it back', () => {
+    for (const again of [false, true]) {
+      let sim = found(1);
+      clear(sim, PINES.x, PINES.y, 9);
+      without(sim, 'filterMask');
+      sim.state.drops.push({ id: sim.id(), area: 'island', x: PINES.x + 0.5, y: PINES.y + 0.5, item: 'filterMask', n: 1, delay: 0 });
+      const walls = around(sim, PINES, SIDES);
+      for (const o of walls) o.ruin = 1;
+      put(sim, 'island', { x: PINES.x + 2.5, y: PINES.y + 0.5 });
+      sim = reload(sim);
+      expect(gearWrong(sim, { landed: true })).toMatch(/^the filterMask is out of reach of bare hands/);
+      // Nothing is lost, because whoever is alive can take such a wall down with bare hands.
+      expect(gearWrong(sim)).toBeNull();
+      if (again) {
+        die(sim);
+        // Those are a ruin already, so none of them falls now.
+        lands(sim);
+        expect(sim.state.structures).toHaveLength(walls.length);
+        expect(place(sim, 'filterMask')).toMatchObject({ in: 'source' });
+        continue;
+      }
+      applyNow(sim, [{ type: 'dismantle', id: walls[0]!.id }]);
+      standAt(sim, PINES.x + 1.5, PINES.y + 0.5, Math.PI);
+      until(sim, 3, () => sim.state.player.pack.some((o) => o.item === 'filterMask'), () => ({ action: sim.state.tick % 10 < 5 }));
+      expect(place(sim, 'filterMask')).toMatchObject({ in: 'bag' });
+    }
+  });
+
+  it('is back at its source if a tree that was felled for the camp comes back beside it in the ruin', () => {
+    const a = getArea('island');
+    const level = (t: number) => a.height[t] === a.height[t + 1] && [t - 1, t + 1, t + 2, t + 1 - a.w, t + 1 + a.w].every((o) => a.height[o] === a.height[t] && !a.solid[o] && a.ground[o] !== G.deep && a.ground[o] !== G.shallow);
+    const tree = a.nodes.find((n) => NODES[n.kind].harvest === 'chop' && Math.hypot(n.x - PINES.x, n.y - PINES.y) < 25 && level(n.tile))!;
+    const at = { x: (tree.tile % a.w) + 1, y: Math.floor(tree.tile / a.w) };
+    let closed = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const sim = found(seed);
+      clear(sim, at.x, at.y, 3);
+      clear(sim, RIDGE.x, RIDGE.y, 6);
+      // Long due. It has only waited for the camp to be gone.
+      sim.nodeChange('island', tree.tile).back = 0;
+      without(sim, 'filterMask');
+      sim.state.drops.push({ id: sim.id(), area: 'island', x: at.x + 0.5, y: at.y + 0.5, item: 'filterMask', n: 1, delay: 0 });
+      around(sim, at, SIDES.filter(([dx]) => dx !== -1));
+      // Their journal lies where they lived. Nothing grows around that.
+      plant(sim, 'shelter', RIDGE.x, RIDGE.y);
+      put(sim, 'island', { x: RIDGE.x + 0.5, y: RIDGE.y + 4.5 });
+      run(sim, 1);
+      expect(sim.nodeOn(a, tree.tile)).toBeNull();
+      die(sim);
+      lands(sim, `seed ${seed}`);
+      run(sim, 1);
+      expect(sim.nodeOn(a, tree.tile)).not.toBeNull();
+      expect(gearWrong(sim, { landed: true }), `seed ${seed}, a second later`).toBeNull();
+      closed += Number(sim.state.structures.filter((o) => o.kind === 'stoneWall').length === 3);
+    }
+    expect(closed).toBeGreaterThan(0);
   });
 
   it('can be fetched again by whoever has put the mask down in the Choir and gone out, for as long as it lies there', () => {
@@ -843,6 +1075,11 @@ describe('whoever comes next', () => {
 
   it.each([87, 137, 189, 270, 303, 1140, 2718])('finds nothing wrong in game %i, where only the check itself used to fail', { timeout: 60_000 }, (seed) => {
     expect(() => ordeal(seed, 60)).not.toThrow();
+  });
+
+  // #186. Something was wrong with this one: a wall that somebody still stood in when they died. "among walls of which somebody still holds the last one open" has that case by itself, whatever this game becomes.
+  it('finds nothing wrong in game 511, in which the mask lay among three walls and the fourth was held open by somebody who died', () => {
+    expect(() => ordeal(511, 60)).not.toThrow();
   });
 
   it('is never without a way to finish, in games in which everything happens in any order', { timeout: 240_000 }, () => {
