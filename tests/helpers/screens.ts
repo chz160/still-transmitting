@@ -436,7 +436,7 @@ export const PAGE_SCREENS: Screen[] = [
   { name: 'where the modulator is, in the longest words', open: (s) => (s.root(false), s.tap('[data-act=transmit]')), sees: '.surely [data-act=lead]' },
   ...[['SILENCED', SILENCED], ['TRANSMITTED', TRANSMITTED]].flatMap(([of, scene]) => (scene as Scene).shots.map((shot, i) => ({ name: `the end, ${(scene as Scene).id}, ${shot.name}`, open: new Function('s', `s.scene('${of as string}', ${i}, 2.6)`) as Screen['open'], sees: shot.words ? '.telling' : '.skip' }))),
   { name: 'the credits of a game with many survivors', open: (s) => (s.over('transmit'), s.g.credit()), sees: '.credits .made' },
-  { name: 'the credits from the settings', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('[data-tab=picture]'), s.tap('[data-act=credits]')), sees: '.credits .made' },
+  { name: 'the credits, opened again', open: (s) => (s.g.pause(), s.tap('[data-act=settings]'), s.tap('[data-tab=picture]'), s.tap('[data-act=credits]')), sees: '.credits .made' },
   ...ENDS.map((end) => ({ name: `what is different now: ${end}`, open: new Function('s', `s.over('${end}'), s.g.tellAfter()`) as Screen['open'], sees: '.after ul' })),
   { name: 'no picture', open: (s) => ((s.g.engine.lost = true), (s.g as unknown as { showDark(): void }).showDark()) },
 ];
