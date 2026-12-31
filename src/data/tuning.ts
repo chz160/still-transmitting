@@ -95,6 +95,8 @@ export const PICKUP = {
   autoRadius: 0.95,
   buttonRadius: 1.9,
   delay: 0.35,
+  /** Whoever is this near to something that they put down stands on it. With their back to what is there for ever (a way in or out, a box, water, a bag that nothing more fits out of, a page that they have read) they get it, where otherwise that would always come first. In the middle of a pond they need not turn. */
+  under: 0.6,
   /** Milliseconds that it is said for how much of a pack was taken, how much is left, and why. That is three things to read, and other messages are one. */
   told: 4000,
 };

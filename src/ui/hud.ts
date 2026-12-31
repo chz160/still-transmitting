@@ -28,7 +28,7 @@ import { make } from './make.ts';
 import { Marks } from './marks.ts';
 import type { Placing } from './placing.ts';
 import { firstOf, packLabel, things } from './packs.ts';
-import { clearLabel, moveLabel, type Tag } from './tag.ts';
+import { clearLabel, moveLabel, shedLabel, type Tag } from './tag.ts';
 
 /** How far a hint in the same words is held back, in ms. The last one is still on the screen for that long. */
 const REPEAT = 1500;
@@ -197,7 +197,7 @@ export class Hud {
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
-    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : LABELS[target.verb];
+    const label = !target ? 'Nothing nearby' : verb === 'enter' && sim.area.cave ? 'Go out' : target.verb === 'recover' ? packLabel(sim, target.lost, opens) : target.verb === 'pickup' && target.drop.shed ? shedLabel(target.drop) : LABELS[target.verb];
     if (label + weapon + dim + left !== this.face) {
       this.face = label + weapon + dim + left;
       this.main.dataset.verb = verb;

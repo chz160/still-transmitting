@@ -66,7 +66,8 @@ it('keeps the wear of a dropped torch', () => {
   p.pack.push({ item: 'torch', n: 1, wear: 10 });
   run(sim, 1 / 30, { commands: [{ type: 'drop', item: 'torch', count: 1 }] });
   expect(p.pack).toHaveLength(0);
-  run(sim, 2, { action: true });
+  run(sim, 0.5);
+  run(sim, 1 / 30, { action: true });
   expect(p.pack[0]).toEqual({ item: 'torch', n: 1, wear: 10 });
   p.pack.push({ item: 'torch', n: 1, wear: 50 });
   run(sim, 1 / 30, { commands: [{ type: 'drop', item: 'torch', count: 2 }] });

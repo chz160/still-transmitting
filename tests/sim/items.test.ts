@@ -235,9 +235,16 @@ describe('the bag', () => {
     for (const d of sim.state.drops) Object.assign(d, { x: p.x, y: p.y });
     run(sim, 4);
     expect(p.pack).toEqual([]);
-    // Coming back for it picks it up, and so does the button.
+    // Coming back over it does not either (#172). A press does, one for each.
     run(sim, 0.6, { move: { x: -0.9, y: 0 } });
     run(sim, 1, { move: { x: 0.9, y: 0 } });
+    expect(p.pack).toEqual([]);
+    for (const d of sim.state.drops) Object.assign(d, { x: p.x, y: p.y });
+    for (let left = sim.state.drops.length - 1; left >= 0; left--) {
+      run(sim, 1, { action: true });
+      expect(sim.state.drops).toHaveLength(left);
+      run(sim, 1 / 30);
+    }
     expect(count(p.pack, 'wood')).toBe(40);
     send(sim, { type: 'drop', item: 'wood', count: 5 });
     run(sim, 1);

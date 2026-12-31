@@ -17,7 +17,7 @@ import { blindGround, heightAt, type Area } from '../world/area.ts';
 import { canMend, jobAt } from './build.ts';
 import { isKnownClue } from './caves.ts';
 import { staysThere } from './capture.ts';
-import { isAngry, isAnimal, type Foe } from './foes.ts';
+import { inFight, isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
 import { rootAt } from './ending.ts';
@@ -47,13 +47,14 @@ export type Target = Common &
  * here before they exist. `landing` is a loose item that cannot be taken for another moment: it holds the button, or a thumb that stays down
  * after a tree falls would be on the next tree before the wood is there. `noted` is one that has been pressed for already, so that the next
  * press is for the next one. `finish` is a Kept that is down but alive: it comes after all loose items. Water comes after everything that can be
- * used up, because it never is: before the reeds beside it, a held thumb would never get to them. Things that cannot be done come last. `tend`
+ * used up, because it never is: before the reeds beside it, a held thumb would never get to them. `shed` is what the player has put down: it lies there because they do not want it, so
+ * everything that there is to do comes first. Things that cannot be done come last, and of those what they have put down and have no room for (`spurned`). `tend`
  * is what can wait: cooking, and more wood for a fire that burns well. `hunt` is an animal that means no harm and that the player means (`means`). One
  * that only happens to be about is `game`: after everything in reach, also water, or nobody with a bow in hand could drink with a deer in view.
  * It is `behind` even what cannot be done, if the player looks at that: a tap there asks why, and must not shoot at something at their back.
  * A thumb that stays down after such an answer leaves it alone altogether, because a fire or a shelter is no longer on offer then (`isDeliberate`).
  */
-const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, game: 13, obstacle: 14, behind: 15 };
+const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hunt: 6, finish: 7, open: 8, build: 9, harvest: 10, tend: 11, water: 12, shed: 13, game: 14, obstacle: 15, spurned: 16, behind: 17 };
 
 /** Nothing of a heap fits into the bag. A press then opens the page on which things can be swapped, so this is no obstacle like any other. */
 export const opensPack = (t: Target | null): boolean => t?.verb === 'recover' && t.obstacle !== undefined;
@@ -64,16 +65,19 @@ export const intoSpores = (t: Target | null): boolean => t?.obstacle === 'spores
 /** A press would only say why not. The button and the mark on the ground are dimmed. Not at spores, or both would tell beforehand what comes of it. */
 export const isStopped = (t: Target | null): boolean => t?.obstacle !== undefined && !opensPack(t) && !intoSpores(t);
 
-/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
+/** Something that the player has put down on purpose. */
+const isShed = (t: Target): boolean => t.verb === 'pickup' && t.drop.shed === true;
+
+/** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, finish off a Kept, or take back what was just put down. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || isShed(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
 /** Does nothing to anybody. The Warden on his root or on his way there is one of them: from across the room a bow would be on him before Vale could be talked to. */
 const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted' || foe.mode === 'back';
 
 /** These share a rank, so that the nearest one that the player faces goes first. A new fire must not take the wood for the wall in front of them. */
 const SIDE_BY_SIDE: ReadonlySet<Target['verb']> = new Set<WorkVerb>(['build', 'repair', 'feed', 'sleep']);
 
-/** What does not have to wait while raiders are at a wall: the fight, what lies about, and the walls themselves. */
+/** What does not have to wait while raiders are at a wall: the fight, what lies about unless it was put there, and the walls themselves. */
 const URGENT: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['attack', 'pickup', 'recover', 'enter', 'build', 'repair', 'start']);
 
 /** Offers something at a distance from the player. `past` is how far out of reach it is, or below 0 when it is within reach. */
@@ -149,16 +153,20 @@ export function pickTarget(sim: Sim, job = jobOf(sim.state.player), bank = -1): 
     if (p.striking && (rank > RANK.hunt || target.verb === 'start')) return;
     if (p.pressed && isDeliberate(target) && (p.pressed.verb !== target.verb || p.pressed.id !== now.id)) return;
     if (rank === RANK.hunt && busyThumb(p)) return;
-    const first = target.obstacle && !opensPack(target) ? RANK.obstacle : now.on === 'node' && now.id === job ? RANK.job : rank;
+    const first = target.obstacle && !opensPack(target) ? (isShed(target) ? RANK.spurned : RANK.obstacle) : now.on === 'node' && now.id === job ? RANK.job : rank;
     all.push({ rank: first, dist, off: Math.abs(angleDiff(Math.atan2(target.y - p.y, target.x - p.x), p.facing)), kept, target });
   };
   for (const source of SOURCES) source(sim, offer, bank);
   const rescue = toRescue(sim);
   const about = all.some((c) => c.target.obstacle && aside(c) < TARGET.meant) ? RANK.behind : RANK.game;
+  const onShed = all.some((c) => c.rank === RANK.shed && c.dist < PICKUP.under);
+  // In a pond there is water whichever way they turn.
+  const wades = sim.area.fresh[Math.floor(p.y) * sim.area.w + Math.floor(p.x)] === 1;
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const c of all) {
-    if (rescue && aside(c) >= rescue.off && (!URGENT.has(c.target.verb) || opensPack(c.target)) && !inTheWay(sim, c, rescue.gap)) continue;
+    if (onShed && isLasting(c) && (aside(c) >= TARGET.meant || (c.target.verb === 'fill' && wades))) continue;
+    if (rescue && aside(c) >= rescue.off && (!URGENT.has(c.target.verb) || opensPack(c.target) || isShed(c.target)) && !inTheWay(sim, c, rescue.gap)) continue;
     const stray = c.rank === RANK.hunt && !means(p, c, all);
     if (stray && p.pressed?.verb === 'refused') continue;
     const rank = stray ? about : c.rank;
@@ -212,6 +220,12 @@ function isWedged(sim: Sim): boolean {
 
 /** Whether the thumb went down for some work and is still there. It does not go on to shoot at an animal that the player never meant. */
 const busyThumb = (p: Player) => p.pressed !== null && !['attack', 'nothing', 'refused'].includes(p.pressed.verb);
+
+/**
+ * What is there for ever, and is not waited for: a way in or out, a box, water, a bag out of which nothing more fits, a page that has been read. It is no work that is done some time, so what was put down right in a mouth or in the
+ * corner behind a box could never be taken up again if these always came first.
+ */
+const isLasting = ({ rank, target: { verb } }: Choice): boolean => verb === 'enter' || verb === 'store' || verb === 'fill' || (rank === RANK.tend && (verb === 'look' || verb === 'read' || verb === 'recover'));
 
 /** How far off the player looks. What the button is on gets a little for free, so that a thumb that trembles or a deer that walks changes nothing. */
 const aside = (c: Choice) => c.off - (c.kept ? TARGET.steady : 0);
@@ -293,15 +307,17 @@ function looseItems(sim: Sim, offer: Offer): void {
   for (const drop of sim.state.drops) {
     const d = Math.hypot(drop.x - p.x, drop.y - p.y);
     if (drop.area !== p.area || d > PICKUP.buttonRadius + TARGET.linger || !inArmsWay(sim, sim.area, p, drop)) continue;
+    // A thumb that comes down while it is still falling, or in a fight between two blows, was not meant for it.
+    if (drop.shed && !drop.wanted && (drop.delay > 0 || inFight(sim))) continue;
     const why = keepsOut(p, drop.item, drop.wear);
-    offer(drop.wanted ? RANK.noted : drop.delay > 0 ? RANK.landing : RANK.pickup, d, d - PICKUP.buttonRadius, {
+    offer(drop.wanted ? RANK.noted : drop.shed ? RANK.shed : drop.delay > 0 ? RANK.landing : RANK.pickup, d, d - PICKUP.buttonRadius, {
       verb: 'pickup', x: drop.x, y: drop.y, drop, ...(why ? { obstacle: why } : drop.wanted && { noted: true }),
     });
   }
 }
 
-/** What lies in reach and has to stay there, because there is no room for it. */
-export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => d.area === sim.area.id && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
+/** What lies in reach and has to stay there, because there is no room for it. Nobody has to be told that of what they have put down themselves. */
+export const leftLying = (sim: Sim): Drop[] => sim.state.drops.filter((d) => !d.shed && d.area === sim.area.id && !fits(sim.state.player, d.item, d.wear) && atHand(sim, d.x, d.y));
 
 function nodes(sim: Sim, offer: Offer): void {
   const p = sim.state.player;
