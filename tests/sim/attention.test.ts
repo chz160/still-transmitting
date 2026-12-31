@@ -757,8 +757,12 @@ describe('a raid', () => {
     let beaten = -1;
     let later = 0;
     let broke = false;
+    // The fires of the camp go on drawing them, and nothing else does.
+    let most = ATTENTION.afterRaid;
     const { sim, events } = raid({
       each: (s) => {
+        if (beaten > 0) most += (s.lamps.filter((l) => l.kind === 'campfire').length * ATTENTION.fire) / 60 / TICK_RATE;
+        if (beaten > 0 && dayTime(s) > beaten + 1 && dayTime(s) < TIME.day - 1) expect(s.state.attention.value).toBeLessThanOrEqual(most);
         const all = s.state.kept.filter((k) => s.state.groups[k.group]?.raid && k.mode !== 'down');
         if (beaten < 0 && all.length && s.state.attention.raid?.group && all.some((k) => ['charge', 'wreck', 'strike', 'sweep'].includes(k.mode))) {
           for (const k of all.slice(0, Math.ceil(all.length * 0.6))) hurtKept(s, k, 999, 1, 0);
@@ -769,7 +773,6 @@ describe('a raid', () => {
         }
         if (beaten > 0 && dayTime(s) > beaten + 1 && dayTime(s) < beaten + 2) {
           expect(s.state.attention.raid?.over).toBe(true);
-          expect(s.state.attention.value).toBeLessThanOrEqual(ATTENTION.afterRaid);
           expect(stageNow(s)).toBe('watch');
         }
       },
@@ -778,7 +781,7 @@ describe('a raid', () => {
     expect(broke).toBe(true);
     expect(count(events, 'raid')).toBe(1);
     expect(later).toBe(0);
-    expect(sim.state.attention.value).toBeLessThan(ATTENTION.afterRaid + 1);
+    expect(sim.state.attention.value).toBeLessThanOrEqual(most);
   });
 
   /** A raid that came and was beaten to the last of them before it did any harm, and the shelter. */

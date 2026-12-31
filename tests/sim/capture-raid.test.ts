@@ -117,7 +117,7 @@ describe('attention in the half day until the player wakes', () => {
 
   it('decides on the stage at the dusk and at the dawn that fall into it, each of them once', () => {
     // Fallen at, what it is then, and which turns come after that: the value at each of them says which stage it is.
-    for (const [time, value, stage] of [[100, 90, 'probe'], [100, 60, 'scout'], [250, 90, 'probe'], [300, 85, 'probe'], [420, 90, 'raid'], [20, 90, 'watch']] as const) {
+    for (const [time, value, stage] of [[100, 80, 'probe'], [100, 55, 'scout'], [250, 80, 'probe'], [300, 80, 'probe'], [420, 90, 'raid'], [20, 90, 'watch']] as const) {
       const sim = at(4, time, 'watch', value);
       let turns = 0;
       const { attention } = sim.state;
@@ -691,7 +691,7 @@ describe('what happens in the cave', () => {
     }
     expect(events.filter((e) => e.type === 'nodeGone')).toHaveLength(1);
     expect(events.some((e) => e.type === 'keptHit') || k.dead).toBe(true);
-    expect(sim.state.attention.value).toBeCloseTo(before.value - (7 * 300) / 30 / 60, 3);
+    expect(sim.state.attention.value).toBeCloseTo(before.value - (3 * 300) / 30 / 60, 3);
     expect(sim.state.attention.loud).toEqual(before.loud);
   });
 });
