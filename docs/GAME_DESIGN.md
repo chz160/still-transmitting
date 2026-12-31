@@ -234,14 +234,14 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 
 | Raises | | Lowers | |
 |---|---|---|---|
-| Chop hit / tree falls | 0.25 / 1.5 | Time | −1 per minute |
+| Chop hit / tree falls | 0.25 / 1.5 | Time | −2 per minute |
 | Mine hit | 0.3 | Over 60 m from the base and last noise | −2 per minute more |
-| Burning fire at night | 4 per minute | After a raid ends | set to 25 |
-| Killing a Kept | 4 | Sleep | −4 |
+| Burning fire at night | 8 per minute | After a raid ends | set to 25 |
+| Killing a Kept | 4 | Sleep | −8 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
 
 Day grace: day 1 caps at 30, day 2 at 55. No raid before night 3. At most one raid per night.
-Meant to come out of it: nobody comes for somebody quiet who sleeps and keeps moving, somebody who builds, fights and sits by a fire has scouts within a week and a raid now and then, and only the loudest have raids from the third night on.
+Meant to come out of it: it is the fire at night that draws them. Whoever sleeps at night is mostly only watched, also if they work and fight by day. Somebody who sits up by a fire has scouts within a week and a raid now and then, and only the loudest have raids from the third night on.
 
 | Stage | Attention | What they do | How the player can tell |
 |---|---|---|---|
@@ -369,7 +369,7 @@ Words and numbers are in `src/data/teaching.ts`, the reasons in `docs/DECISIONS.
    40 health and needs at 60 or more. Break the door (hold the context button), pick up the pack from the pile in the next room, sneak
    past two Hollows, leave. Half a day passes. This is so for any cause: blows, a boar, thirst, hunger and cold. Everything that was carried is
    in the pack, nothing is left where the survivor fell. The door takes about four seconds, with or without a tool, and does not wake the guards.
-   - **The camp** goes on through the half day: fires burn down, collectors fill. Attention falls as for somebody far away (−12), and the stage turns at each dusk and dawn that lies in it.
+   - **The camp** goes on through the half day: fires burn down, collectors fill. Attention falls as for somebody far away (−16), and the stage turns at each dusk and dawn that lies in it.
    - **A raid that gets the player has what it came for.** It is over, and attention is 25 as after any raid. What they had taken from a box stays gone, and the box says so. At dawn the camp has the signs of a night that nobody saw
      on top of what they had already done: tracks, flags and at most two blows' damage, which never break a piece. If the raid was beaten before the player fell, nothing more happens. No second raid comes that night.
    - **Any other night** that lies in the half day leaves the signs of its stage at the camp, as section 5 says. None is left twice.
