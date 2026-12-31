@@ -263,7 +263,7 @@ Small choices made without asking. Newest last.
   due while the player was in the cave is not refused: nobody has met it yet, and it is in for the luck of the night like that of anybody who goes to bed at dusk.
 - **A raid that has been beaten stays beaten until dawn**, whatever wakes the player, and nobody is at the walls or the box behind their back afterwards. The signs of a night that was not seen
   (`unseen.ts`) stand in for visitors, so there are none if somebody really came.
-- **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to 30.
+- **An attack on a sleeper in the raid stage is that night's raid.** It ends in the same way, and sets attention to what every raid leaves (`ATTENTION.afterRaid`).
 - **By night fires draw attention, but standing torches do not**, as the table in GAME_DESIGN says "fire". A torch in the hand does not count either.
 - **Hunting counts as fight noise and no more.** The table has 0.3 for a hit, and a blow at a boar is as loud as one at a Kept. The 9 points are for killing a Kept. An arrow into a deer therefore costs 0.3.
 - **An alarm of the animals stays by day and is missing on the night of a raid.** Running deer are how a player learns that a Kept is near, so a Kept nearby does not silence them. In a raid everybody
@@ -467,7 +467,7 @@ Small choices made without asking. Newest last.
 - **The Kept do not come out after somebody who leaves,** and the ones in the cave are new each time that somebody is brought in.
 - **A raid ends when it takes the player,** and attention is 30 afterwards. They came for the survivor and have one. If it went on without them, the base would lose five or so pieces that nobody could defend; if it left without a trace, falling
   would be the best way to save a base. So the base gets what a night leaves that the player slept through or spent elsewhere: tracks, flags, at most two blows and perhaps a robbed box, on top of what the raid had done already. It is the same code (`unseen.ts`).
-- **The half day counts as time far from the base for attention** (−28), without the 8 points off for sleep: nobody has rested. With the raid's own 30 that means about two calm nights after a defeat.
+- **The half day counts as time far from the base for attention** (−12), without the 4 points off for sleep: nobody has rested. With the raid's own 25 that leaves about 13, so the night after a defeat is a calm one.
 - **Nothing that happens in a cave raises attention on the island.** Rock is above it, the Hollows in there belong to no group outside, and the only door is one that a captive has to break. That stays so for
   those who walk in (#24): the noise in there already has its price, because the Hollows hunt by it.
 - **A raid that finds nobody because the player lies in the cell** is over for the night, attention stays as it is, and the base has the signs of an unseen night.

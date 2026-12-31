@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTENTION } from '../../src/data/attention.ts';
+import { ATTENTION, STAGES } from '../../src/data/attention.ts';
 import { ITEMS } from '../../src/data/items.ts';
 import { TIME } from '../../src/data/light.ts';
 import { RACK } from '../../src/data/structures.ts';
@@ -67,18 +67,24 @@ describe('no base makes the others pointless', () => {
 });
 
 describe('noise and quiet', () => {
-  const { gains, fire, fades, fadesAway } = ATTENTION;
+  const { gains, fire, fades, fadesAway, sleep, afterRaid } = ATTENTION;
   const tree = 5 * gains.chop + gains.treeFall;
   const day = TIME.day / 60;
   const night = (TIME.day - TIME.nightStarts) / 60;
 
-  it('somebody who builds at home, keeps a fire and kills one of them a day can expect a raid within a week, and somebody quiet cannot', () => {
-    const builds = 7 * tree + gains.kill + 6 * gains.fight + night * fire;
-    expect((builds - day * fades) * 7).toBeGreaterThan(75);
-    expect(3 * tree).toBeLessThan(day * fades / 2);
+  it('somebody who fells two trees a day, keeps a fire at night and fights can expect a raid in their third week, and in the first if they fell seven', () => {
+    const lives = (trees: number) => trees * tree + gains.kill + 6 * gains.fight + night * fire - day * fades;
+    expect(lives(2) * 20).toBeGreaterThan(STAGES.raid);
+    expect(lives(7) * 7).toBeGreaterThan(STAGES.raid);
+    // After one, there is at least a night without.
+    expect(afterRaid + lives(7)).toBeLessThan(STAGES.raid);
   });
 
-  it('distance loses them quickly: a quarter of an hour far from home takes off all that there can be', () => {
-    expect((fades + fadesAway) * 15).toBeGreaterThanOrEqual(ATTENTION.most);
+  it('somebody who fells a few trees, lights no fire and sleeps is forgotten', () => {
+    expect(3 * tree).toBeLessThan(day * fades + sleep);
+  });
+
+  it('a day far from home and a night asleep take back a whole stage', () => {
+    expect((fades + fadesAway) * day + sleep).toBeGreaterThan(STAGES.probe - STAGES.scout);
   });
 });

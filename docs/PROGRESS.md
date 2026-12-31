@@ -252,7 +252,7 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 - **The bot hardly ever gets the Kept interested, so it meets no raid.** In six careful games of ten days attention at dusk was mostly 0 and never above 22, so every night was in the
   watch stage. In the twenty games of three days, 2 of 60 nights were in the scout stage.
-  These games are from before #40, when a day without work took 28 points off; it is 20 now. The bot fells few trees once it has built everything. How loud people are is a question for the playtest; what louder ones meet is in `docs/BALANCE.md`.
+  These games are from before #40, when a day without work took 28 points off; it is 8 now. The bot fells few trees once it has built everything. How loud people are is a question for the playtest; what louder ones meet is in `docs/BALANCE.md`.
 - **Raids do not kill the bot.** To see that, attention was set to 90 at every dusk from the third day on, for five days on seeds 1 to 10. The careful one met 20 raids, all of them by being woken, and the wakeful one 30.
   All 20 lived and lost 5 and 19 health to blows on average in the five days, 50 at most. Their bases of about 45 pieces lost 6 and 10 each. Without #21 that was 6 and 11 pieces, and 9 and 23 health, which is no clear difference. The bot does not repair during an attack.
   The same trial with the Tidewell, where both fetch the machete on the third day: 22 and 30 raids, all 20 lived, and they lost 12 and 25 health to blows, 46 at most. In the raids 2 and 4 pieces of each base fell.

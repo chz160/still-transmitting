@@ -87,7 +87,7 @@ describe('what raises and lowers it', () => {
     expect(gain(node('nodeHit', rock))).toBe(0.3);
     expect(gain(node('nodeGone', rock))).toBe(0);
     expect(gain(hit(false))).toBe(0.3);
-    expect(gain(hit(true))).toBe(9.3);
+    expect(gain(hit(true))).toBe(4.3);
     expect(gain({ type: 'playerHurt', x: 0, y: 0, dx: 1, dy: 0, damage: 1 })).toBe(0.3);
     // An animal that is hit sounds like a fight. That it dies is worth nothing more: the table has only the Kept.
     for (const dead of [false, true]) expect(gain({ type: 'animalHit', id: 1, kind: 'boar', x: 0, y: 0, dx: 1, dy: 0, damage: 1, dead })).toBe(0.3);
@@ -110,7 +110,7 @@ describe('what raises and lowers it', () => {
       all.push(...sim.events);
     }
     expect(count(all, 'nodeGone')).toBe(1);
-    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (2.5 * ticks) / 30 / 60, 5);
+    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (1 * ticks) / 30 / 60, 5);
   });
 
   it('finishing one that is down costs as much as a kill, and being dragged off costs nothing', () => {
@@ -132,7 +132,7 @@ describe('what raises and lowers it', () => {
     const { sim, one } = downed();
     hurtKept(sim, one, 10, 1, 0);
     stepAttention(sim);
-    expect(value(sim)).toBeCloseTo(49.3, 1);
+    expect(value(sim)).toBeCloseTo(44.3, 1);
   });
 
   it('time, more of it far from the base and from the last noise', () => {
@@ -147,12 +147,12 @@ describe('what raises and lowers it', () => {
       wait(sim, 6);
       return Math.round((value(sim) - before) * 10 * 100) / 100;
     };
-    expect(minute(() => {})).toBe(-2.5);
+    expect(minute(() => {})).toBe(-1);
     const far = [...LAND(sim)].find((o) => Math.hypot(o.x - home.x, o.y - home.y) > 70)!;
-    expect(minute(() => standAt(sim, far.x, far.y))).toBe(-7);
+    expect(minute(() => standAt(sim, far.x, far.y))).toBe(-3);
     // Somebody who chops there is not hiding.
     sim.state.attention.loud = { area: 'island', x: p.x + 5, y: p.y };
-    expect(minute(() => {})).toBe(-2.5);
+    expect(minute(() => {})).toBe(-1);
   });
 
   it('a noise that carries is remembered, a quiet step is not', () => {
@@ -178,13 +178,13 @@ describe('what raises and lowers it', () => {
       wait(sim, 3);
       return Math.round((value(sim) - before) * 20 * 100) / 100;
     };
-    expect(change(345, 0)).toBe(-2.5);
-    expect(change(345, 1)).toBe(-0.5);
-    expect(change(345, 2)).toBe(1.5);
-    expect(change(150, 1)).toBe(-2.5);
+    expect(change(345, 0)).toBe(-1);
+    expect(change(345, 1)).toBe(2);
+    expect(change(345, 2)).toBe(5);
+    expect(change(150, 1)).toBe(-1);
   });
 
-  it('a night slept through takes 8 more', () => {
+  it('a night slept through takes 4 more', () => {
     const after = (sleeps: boolean) => {
       const { sim, home } = based(4, TIME.nightStarts + 1);
       for (const s of home) if (s.burns !== undefined) s.burns = 0;
@@ -198,7 +198,7 @@ describe('what raises and lowers it', () => {
       expect(dayNumber(sim)).toBe(5);
       return value(sim);
     };
-    expect(after(false) - after(true)).toBeCloseTo(8, 1);
+    expect(after(false) - after(true)).toBeCloseTo(4, 1);
     expect(ATTENTION.decoy).toBe(6);
   });
 
