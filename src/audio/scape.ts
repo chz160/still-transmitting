@@ -85,7 +85,7 @@ export class Scape {
     const wind = WINDY[region] * swell(t, SWELL.wind) * rest;
     levels.breeze.gain = BEDS.breeze.gain * wind * (1 - dark);
     levels.dark.gain = BEDS.dark.gain * wind * dark;
-    this.sea(sim.area, p.x, p.y, yaw, rest * swell(t, SWELL.sea));
+    this.sea(sim.area, p.x, p.y, yaw, rest * swell(t, SWELL.sea), sim.clearFor);
     this.fires(sim, yaw);
     // Neither the beacon nor the root is there any more.
     if (isSilent(sim)) return;
@@ -105,7 +105,7 @@ export class Scape {
   }
 
   /** The sea is on the side where most of it is near. Only salt water: a pond lies still. */
-  private sea(a: Area, px: number, py: number, yaw: number, share: number): void {
+  private sea(a: Area, px: number, py: number, yaw: number, share: number, clear: number): void {
     const within = BEDS.sea.within!;
     let nearest = Infinity;
     let [dx, dy, all] = [0, 0, 0];
@@ -125,6 +125,8 @@ export class Scape {
     }
     if (nearest >= within) return;
     this.place('sea', (dx / all) * within, (dy / all) * within, yaw, fall(nearest, within) * share);
+    // In fog it is somewhere, like everything that is too far off to be seen.
+    if (nearest > clear) this.levels.sea.pan = 0;
   }
 
   /** All fires in reach are one, from the middle of them. A louder one pulls it to its side, so nothing jumps when another becomes the nearest. */

@@ -292,7 +292,7 @@ There is one for every captive who gets out. Others have one again only when the
 - Night light radius 4 m bare, 7 m torch, 8.5 m lantern, 8 m campfire, 6 m standing torch. Beyond: near black with fog.
 - Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
-  **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
+  **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette. The one exception is what fog hides: it is heard dull and from no side, and has no mark (section 10).
 - Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
   a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
@@ -308,7 +308,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 
 ### Sound
 
-- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
+- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`). Only in fog somebody who hears knows more: that something is out there, though not where (section 10).
 - **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
 - **In caves** everything echoes, the player's own steps less than the rest, and they are quieter than outside, so that they stand out no more than on grass or sand. That is only what the player hears: the Kept hear a step as far as anywhere else.
 - **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
@@ -638,7 +638,7 @@ within 5 m or hurt). Numbers in `src/data/animals.ts`:
 - **New ones** never come within 30 m of the player or 9 m of anything built, in water, or where they could not leave.
 
 **Weather:** clear 60%, rain 25%, fog 15%, lasting 90–240 s. The Fen has twice the fog. Rain puts out torches held in the open
-after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m.
+after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m, and takes the marks of all that is farther off.
 
 - **The spells:** a new game begins clear. Every spell is drawn on its own, so the same can come twice in a row, and then goes on without a break. In the Fen fog is 30%, and rain and clear keep their
   proportion. What counts is where the player is when the next spell is decided. The weather is one for the whole island, and there is none under ground.
@@ -647,6 +647,25 @@ after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 1
   Fires, standing torches and the lantern go on burning.
 - **Noise in rain** carries 60% as far and adds 60% as much to attention. A kill counts in full. Animals hear somebody who moves from less far, but see somebody who stands still as before.
 - **Fog is the same for everybody:** beyond 11 m the player sees nobody, not even beside a fire or as a dark shape that calls, and no Kept and no animal sees the player.
+- **In fog one does not know what is out there.** Whatever makes a noise beyond 11 m has no mark. It is heard dull, from no side, and as loud wherever it is, up to 24 m: something is out there, and one does not know where, nor whether it is one of the Kept or a deer.
+  So that this is noticed, a Kept that is hidden by fog is heard to tread or stand up to 17 m away, about every five seconds, also by day. The reason is the wish of a player: while a mark pointed at everybody whom the fog hid, nothing was lost by it. Whoever plays without
+  sound knows less than others in fog, and only there. The fog closes and opens over 10 s, and the marks go with the sight.
+- **What fog sounds like:** a soft hiss close to the ear. The wind is nearly gone, the sea has no side until one sees it, and no bird sings. Animals at their food fall silent for a Kept within 17 m, as always: that says that one is there, and not where.
+- **Nobody is hit out of the fog unwarned.** A Kept that comes out of it is heard clearly and marked in that moment, also if it can be seen, at most every 5 s each. Everything within 11 m is seen, heard and marked as in clear weather: the raised arm, its sound, the red mark, the lit Dodge button.
+  No blow, no leap and no charge of a boar begins beyond 11 m. The shortest times in seconds, measured from 11 m for one that comes at a run and does nothing else, from behind, by day and at night, over 16 runs each (`tests/sim/fog.test.ts`):
+
+  | | speed | the player stands still: until the blow lands | of these with the arm up or the head down | the player runs right at it: until the blow | of these with the arm up or the head down |
+  |---|---:|---:|---:|---:|---:|
+  | Watcher | 5.0 m/s | 2.5 | 0.57 | 1.5 | 0.57 |
+  | Caller | 4.4 m/s | 2.8 | 0.57 | 1.6 | 0.57 |
+  | Breaker | 3.2 m/s | 3.7 | 0.87 | 1.9 | 0.87 |
+  | Boar | 5.2 m/s, 9 in a charge | 2.4 | 1.5 | 1.4 | 0.93 |
+
+- **What is marked through fog all the same,** and heard as ever: whatever is done to something that is built, by raiders, thieves or at a trap; the hum and the glow before a raid, and its arrival; the signal and the flashes of the beacon. The radio in the pack comes from no side in any weather. What the player
+  does is no different, but an arrow that hits something in the fog is only heard. In caves there is no fog, and all noises there have their marks.
+- **What fog is bad for:** going far, and being out when somebody is about, because one learns late from where they come. **What it is good for:** the Kept see 18 m by day and 11 m in it, so one can go past them; and it dulls steps by 40% for deer and hares, so a hunter who walks gets nearer: a deer notices them from 7 m and not from 10.
+  A boar hears them as ever, because its grunt is a warning. It is a time to stay near the base and work, or to go hunting.
+- **It is said once in a game,** when somebody stands in full fog for the first time and nobody is near: "Fog hides where sounds come from. It hides you too".
 
 **Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day,
 wreckage 3 days, boulders 6 days, crates 8 days.

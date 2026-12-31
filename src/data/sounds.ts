@@ -128,5 +128,11 @@ export const SWELL = { sea: [7.3, 11.9, 0.55], wind: [13.7, 21.1, 0.5] } as cons
 export const WINDY = { coast: 0.8, pinewood: 1, fen: 0.6, orchard: 0.75, ridge: 1.3 };
 export const TORCH_FIRE = 0.35;
 
+/**
+ * What comes out of the fog from farther off than one sees: as loud wherever it is, from no side, and without what is above so many Hz. So one hears that something is out there and not where. A phone
+ * gives nothing much below 500 Hz, so it may not be any duller than this.
+ */
+export const DULLED = { gain: 0.6, above: 1000 };
+
 /** How much each weather lets through of the rest, and which bed it brings. */
-export const WEATHER: Record<Weather, { bed: Bed | null; rest: number }> = { clear: { bed: null, rest: 1 }, rain: { bed: 'rain', rest: 0.5 }, fog: { bed: 'fog', rest: 0.45 } };
+export const WEATHER: Record<Weather, { bed: Bed | null; rest: number }> = { clear: { bed: null, rest: 1 }, rain: { bed: 'rain', rest: 0.5 }, fog: { bed: 'fog', rest: 0.2 } };

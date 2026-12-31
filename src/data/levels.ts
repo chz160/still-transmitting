@@ -22,7 +22,7 @@ export const LOUD: Record<Levelled, number> = {
   'take/stones': -28, 'take/metal': -28, 'take/crate': -28, 'break/rock': -21, 'break/planks': -22, 'break/apart': -25, 'get/wood': -32, 'get/stone': -32,
   'get/metal': -32, 'get/soft': -32, 'get/food': -32, 'fire/light': -25, 'fire/feed': -28, 'water/fill': -28, 'use/drink': -28, 'use/bind': -28, 'use/make': -28,
   'ui/open': -35, 'ui/close': -35, 'ui/no': -35, 'play/warm': -23, 'play/dark': -28, 'play/pluck': -23, 'play/glass': -23.5, 'play/breath': -24.5, 'figure/ticks': -21.5,
-  'figure/answer': -21.5, 'figure/crowd': -21.5, 'bed/sea': -29, 'bed/fire': -29, 'bed/rain': -31, 'bed/breeze': -35, 'bed/dark': -36, 'bed/fog': -36, 'bed/cave': -36, 'bed/drip': -36, 'bed/choir': -36,
+  'figure/answer': -21.5, 'figure/crowd': -21.5, 'bed/sea': -29, 'bed/fire': -29, 'bed/rain': -31, 'bed/breeze': -35, 'bed/dark': -36, 'bed/fog': -33, 'bed/cave': -36, 'bed/drip': -36, 'bed/choir': -36,
   'bed/mast': -35,
 };
 
@@ -40,5 +40,5 @@ export const LEVELS: Record<Levelled, number> = {
   'break/planks': 1.87, 'break/apart': 3.62, 'get/wood': 1.31, 'get/stone': 1.61, 'get/metal': 1.27, 'get/soft': 1.73, 'get/food': 1.09, 'fire/light': 0.806,
   'fire/feed': 1.16, 'water/fill': 1.17, 'use/drink': 0.99, 'use/bind': 1.5, 'use/make': 1.73, 'ui/open': 1.87, 'ui/close': 1.38, 'ui/no': 0.894, 'play/warm': 0.627,
   'play/dark': 0.84, 'play/pluck': 1.49, 'play/glass': 0.9, 'play/breath': 2.43, 'figure/ticks': 2.59, 'figure/answer': 1.2, 'figure/crowd': 1.21, 'bed/sea': 0.602,
-  'bed/fire': 1.4, 'bed/rain': 0.345, 'bed/breeze': 0.428, 'bed/dark': 0.672, 'bed/fog': 0.579, 'bed/cave': 0.834, 'bed/drip': 0.633, 'bed/choir': 0.467, 'bed/mast': 0.564,
+  'bed/fire': 1.4, 'bed/rain': 0.345, 'bed/breeze': 0.428, 'bed/dark': 0.672, 'bed/fog': 0.818, 'bed/cave': 0.834, 'bed/drip': 0.633, 'bed/choir': 0.467, 'bed/mast': 0.564,
 };
