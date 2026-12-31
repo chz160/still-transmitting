@@ -14,6 +14,10 @@ export function bare(sim: Sim): Sim {
 
 export function standAt(sim: Sim, x: number, y: number, facing = 0): void {
   Object.assign(sim.state.player, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, facing, act: null, aim: null, dodge: null });
+  // Nor do they go on coughing there, and be driven off.
+  sim.cough = null;
+  sim.tried = null;
+  sim.leans = 0;
 }
 
 /** Marks a piece out, wherever the player is. */

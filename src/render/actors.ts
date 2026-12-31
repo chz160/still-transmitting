@@ -165,6 +165,9 @@ export class ActorView {
   }
 }
 
+/** Seconds that a small cough takes. */
+const CLEARS = 0.7;
+
 export class PlayerView extends ActorView {
   private readonly body: BufferGeometry;
   private readonly on = new Set<ItemId>();
@@ -202,8 +205,15 @@ export class PlayerView extends ActorView {
     mesh.geometry = worn ? dress(this.body, worn) : this.body;
   }
 
-  sync(p: Player, a: Area, alpha: number, dt: number, masked = false): void {
+  /** Seconds of a small cough that are left, before spores that they are not in yet. */
+  private clears = 0;
+  clearThroat(): void {
+    this.clears = CLEARS;
+  }
+
+  sync(p: Player, a: Area, alpha: number, dt: number, { masked = false, cough = null, holdsBreath = false }: Partial<Pick<Sim, 'masked' | 'cough' | 'holdsBreath'>> = {}): void {
     this.place(a, p, alpha, dt);
+    this.clears = Math.max(0, this.clears - dt);
     this.wear(p, masked);
     const act = p.act;
     const o = this.pose;
@@ -241,6 +251,10 @@ export class PlayerView extends ActorView {
     if (p.defeated) item = null;
     this.hold(item);
     o.holding = item !== null;
+    o.covers = holdsBreath;
+    // Whoever still leans on the stick stands there bent over.
+    o.cough = cough && !p.defeated ? cough.t : this.clears > 0 ? CLEARS - this.clears : -1;
+    o.choking = cough ? 1 : 0.45;
     o.dodge = p.dodge ? Math.min(1, (p.dodge.t + alpha / 30) / DODGE.time) : -1;
     if (p.dodge) this.group.rotation.y = Math.atan2(p.dodge.dx, p.dodge.dy);
     o.down = p.defeated ? Math.min(1, o.down + dt * 1.6) : 0;

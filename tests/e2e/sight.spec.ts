@@ -261,6 +261,9 @@ for (const who of ['Kept', 'boar'] as const) {
 /** One of every event there is. The type check fails when a new one is missing here. */
 const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x' | 'y'> } = {
   step: { type: 'step', ground: 4, loud: 8 },
+  cough: { type: 'cough', dx: 0, dy: 1, damage: 12 },
+  tickle: { type: 'tickle' },
+  holdsBreath: { type: 'holdsBreath' },
   swing: { type: 'swing' },
   rummage: { type: 'rummage', node: -1, kind: 'bush', dx: 1, dy: 0 },
   nodeHit: { type: 'nodeHit', node: -1, kind: 'pine', dx: 1, dy: 0, weak: false },
@@ -350,9 +353,9 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
  * These make no sound: a message, a page that opens, a miss, the name of a place, somebody who comes ashore, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment. That the Warden goes back is a message to somebody who has left the room.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'looked'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);

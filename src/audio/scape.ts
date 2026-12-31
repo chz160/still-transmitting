@@ -9,6 +9,7 @@ import type { Weather } from '../data/weather.ts';
 import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
 import { gathering } from '../sim/systems/attention.ts';
+import { isOpen } from '../sim/systems/caves.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
 import { G, type Area } from '../sim/world/area.ts';
 import { silence, type Levels } from './mixer.ts';
@@ -87,7 +88,7 @@ export class Scape {
     const mast = sim.area.places.find((o) => o.id === 'mast');
     if (mast) this.place('mast', mast.x - p.x, mast.y - p.y, yaw, fall(Math.hypot(mast.x - p.x, mast.y - p.y), BEDS.mast.within!) * rest);
     // The spores hum to somebody in front of them as well, and not only behind them.
-    const mouth = sim.area.places.find((o) => o.mouth && PLACES[o.id].cave === 'spores')?.mouth;
+    const mouth = sim.area.places.find((o) => o.mouth && PLACES[o.id].cave === 'spores')?.mouth ?? sim.area.nodes.find((n) => n.kind === 'spores' && isOpen(sim, n.x, n.y));
     if (mouth) this.place('choir', mouth.x - p.x, mouth.y - p.y, yaw, fall(Math.hypot(mouth.x - p.x, mouth.y - p.y), BEDS.choir.within!));
   }
 

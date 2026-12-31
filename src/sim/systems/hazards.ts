@@ -1,4 +1,4 @@
-import { BREATH, HAZARDS, MASK, ROOTS, type HazardId } from '../../data/hazards.ts';
+import { BREATH, HAZARDS, MASK, ROOTS, SPORES, type HazardId } from '../../data/hazards.ts';
 import { PLACES } from '../../data/places.ts';
 import { DT, PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
@@ -6,6 +6,8 @@ import type { Sim } from '../sim.ts';
 import { G, groundAt } from '../world/area.ts';
 import { isOpen } from './caves.ts';
 import { hurtPlayer } from './player.ts';
+import { airAhead } from './spores.ts';
+import { barredBy } from './ways.ts';
 
 /** The hazards of the caves: roots that crack, and the root that breathes. The cold of the black water is a need like any other cold (`needs.ts`). */
 
@@ -35,6 +37,7 @@ export function stepHazards(sim: Sim): void {
   if (on && !sim.masked && isNews(sim, 'mask')) sim.emit({ type: 'masked' });
   sim.masked = on;
   if (on) sim.told.mask = sim.state.tick;
+  sniff(sim);
   const hazard = sim.area.cave?.hazard;
   if (!hazard) return;
   tell(sim, hazard.id, hazard.at);
@@ -43,7 +46,21 @@ export function stepHazards(sim: Sim): void {
 }
 
 /** Whether it is long enough since the player was last near this to speak of it again. */
-const isNews = (sim: Sim, id: keyof Sim['told']): boolean => sim.state.tick - (sim.told[id] ?? -Infinity) > HAZARDS.again * TICK_RATE;
+const isNews = (sim: Sim, id: keyof Sim['told'], again = HAZARDS.again): boolean => sim.state.tick - (sim.told[id] ?? -Infinity) > again * TICK_RATE;
+
+/** Somebody without the mask comes to spores. Those that would keep them out tickle in the throat before they hurt. Before the others they hold their breath, or it would look as if the air did nothing. */
+function sniff(sim: Sim): void {
+  const { area, state: { player: p, tick } } = sim;
+  const air = airAhead(sim);
+  if (air && air.gap < SPORES.near && isOpen(sim, air.x, air.y)) {
+    if (!sim.cough && isNews(sim, 'spores', SPORES.nearAgain)) sim.emit({ type: 'tickle', x: p.x, y: p.y });
+    sim.told.spores = tick;
+  }
+  sim.holdsBreath = !sim.masked && area.places.some(({ id, mouth }) => mouth && PLACES[id].cave === 'spores' && Math.hypot(mouth.x - p.x, mouth.y - p.y) < MASK.within && barredBy(sim, id) === null);
+  if (!sim.holdsBreath) return;
+  if (isNews(sim, 'breath')) sim.emit({ type: 'holdsBreath' });
+  sim.told.breath = tick;
+}
 
 /** Says what a hazard is before the player gets to it. */
 function tell(sim: Sim, id: HazardId, at: readonly { x: number; y: number }[]): void {

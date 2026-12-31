@@ -16,7 +16,7 @@ import { G, groundAt, isWater } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
 import { hurtAnimal } from './animals.ts';
 import { work } from './build.ts';
-import { aimAt, atHand, bestTool, jobOf, lands, leftLying, opensPack, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
+import { aimAt, atHand, bestTool, intoSpores, jobOf, lands, leftLying, opensPack, pickTarget, readyWeapon, stride, weaponStats, type Target } from './context.ts';
 import { takeBack } from './capture.ts';
 import { lookAt } from './caves.ts';
 import { cookFirst } from './crafting.ts';
@@ -29,6 +29,7 @@ import { canHit } from './keptMove.ts';
 import { defeat, pace, staminaCap, staminaRegen, swingTime } from './needs.ts';
 import { openJournal } from './ruins.ts';
 import { startRelay, talkToVale } from './warden.ts';
+import { airAhead, choke, coughs, letGo, meetSpores, stepCough } from './spores.ts';
 import { goThrough } from './ways.ts';
 
 export function stepPlayer(sim: Sim, input: Input): void {
@@ -43,14 +44,20 @@ export function stepPlayer(sim: Sim, input: Input): void {
   if (input.dodge) startDodge(sim, input);
   // Not during a meal: a second tap by mistake would cost a second bandage.
   if (input.quick && p.act?.kind !== 'use') p.wants = quickItem(p);
-  if (p.wants && !p.dodge) startUse(p, p.wants);
+  if (p.wants && !p.dodge && !coughs(sim)) startUse(p, p.wants);
   if (!input.action) {
     p.striking = false;
     p.pressed = null;
   }
-  if (p.dodge) {
+  letGo(sim, input);
+  const roll = p.dodge;
+  const hobble = roll ? null : stepCough(sim, input.action && !p.pressed && pickTarget(sim) !== null);
+  if (roll) {
     if (input.action) grab(sim, pickTarget(sim));
     stepDodge(sim, p);
+  } else if (hobble !== null) {
+    if (input.action) grab(sim, pickTarget(sim));
+    walk(sim, p, input, hobble);
   } else {
     const job = jobOf(p);
     let foe: Foe | null = null;
@@ -66,6 +73,7 @@ export function stepPlayer(sim: Sim, input: Input): void {
     walk(sim, p, input);
     if (foe) stepIn(sim, p, foe, from);
   }
+  if (hobble === null) meetSpores(sim, roll);
   // A blow that has yet to land stays with the foe that it was begun for. An arrow goes wherever the bow points in the end.
   if (p.act?.kind !== 'attack' || p.act.done || weaponStats(p.act.weapon).ranged) p.aim = aimAt(pickTarget(sim));
 }
@@ -94,6 +102,7 @@ function startDodge(sim: Sim, input: Input): void {
   const dx = own === null ? input.move.x / len : Math.cos(own);
   const dy = own === null ? input.move.y / len : Math.sin(own);
   p.act = null;
+  sim.cough = null;
   p.dodge = { t: 0, dx, dy };
   p.dodgeCd = DODGE.cooldown;
   p.stamina = Math.max(0, p.stamina - STAMINA.dodge);
@@ -113,9 +122,10 @@ function stepDodge(sim: Sim, p: Player): void {
   }
 }
 
-function walk(sim: Sim, p: Player, input: Input): void {
+/** `part`: how fast they are, if something else holds them up. At 0 the stick does nothing. */
+function walk(sim: Sim, p: Player, input: Input, part = 1): void {
   const a = getArea(p.area);
-  const tilt = Math.min(1, Math.hypot(input.move.x, input.move.y));
+  const tilt = part ? Math.min(1, Math.hypot(input.move.x, input.move.y)) : 0;
   let speed = 0;
   let noise = PLAYER.noise.still;
   if (tilt > PLAYER.deadZone) {
@@ -133,7 +143,7 @@ function walk(sim: Sim, p: Player, input: Input): void {
   }
   const ground = groundAt(a, p.x, p.y);
   if (isWater(ground)) speed *= ground === G.chill ? CHILL.wade : PLAYER.wadeFactor;
-  speed *= pace(p);
+  speed *= pace(p) * part;
   // Swinging slows the feet but never roots them: being stuck in place feels bad on a joystick.
   if (p.act) speed *= p.act.kind === 'attack' ? 0.45 : p.act.kind === 'use' && ITEMS[p.act.item].kind === 'gadget' ? 1 : 0.2;
   const ux = tilt > 0 ? input.move.x / Math.hypot(input.move.x, input.move.y) : 0;
@@ -205,12 +215,19 @@ function startAct(sim: Sim, t: Target | null): Foe | null {
   const p = sim.state.player;
   // The thumb was still down when they came to another place. Whatever there is here needs a press of its own.
   if (p.pressed?.verb === 'moved') return null;
+  const anew = !p.pressed;
   heed(p, t);
   if (!t) return null;
   if (t.verb === 'recover' && opensPack(t)) {
     // Holding on must not open the page again once it is closed.
     p.pressed = { verb: 'opened', id: t.lost.id };
     sim.emit({ type: 'openPack', id: t.lost.id });
+    return null;
+  }
+  if (intoSpores(t)) {
+    const air = airAhead(sim);
+    // Once for each press, or a thumb that stays down would go in again and again.
+    if (anew && air) choke(sim, air);
     return null;
   }
   if (t.obstacle) {
@@ -484,6 +501,7 @@ export function hurtPlayer(sim: Sim, damage: number, dx: number, dy: number, by:
   p.grace = COMBAT.hurtGrace;
   p.sinceHurt = 0;
   p.act = null;
+  sim.cough = null;
   moveBody(sim, getArea(p.area), p, dx * COMBAT.playerKnock, dy * COMBAT.playerKnock, PLAYER.radius);
   sim.emit({ type: 'playerHurt', x: p.x, y: p.y, dx, dy, damage: dealt });
   if (p.hp <= 0) defeat(sim, by);

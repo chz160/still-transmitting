@@ -2,7 +2,7 @@ import {
   AlwaysStencilFunc, BoxGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, Vector2,
   type BufferGeometry, type Object3D,
 } from 'three';
-import { opensPack, type Target } from '../sim/systems/context.ts';
+import { isStopped, type Target } from '../sim/systems/context.ts';
 
 /** Light inside dark, so that one of the two stands out on any ground: dark trees, pale sand, foam. */
 const DARK = 0x14201c;
@@ -107,7 +107,7 @@ export class TargetMarker {
     if (!t) return;
     const grown = Math.min(1, this.age / GROW);
     if (!around) {
-      ink.setHex(t.verb === 'attack' ? THREAT : t.obstacle && !opensPack(t) ? IDLE : LIGHT);
+      ink.setHex(t.verb === 'attack' ? THREAT : isStopped(t) ? IDLE : LIGHT);
       for (let i = 8; i < 16; i++) this.brackets.setColorAt(i, ink);
       this.brackets.instanceColor!.needsUpdate = true;
       this.brackets.position.set(x, y + 0.06, z);
@@ -117,7 +117,7 @@ export class TargetMarker {
     const { uPixel, uWide, uLight } = this.uniforms;
     uPixel.value.set(2 / window.innerWidth, 2 / window.innerHeight);
     uWide.value.set(INNER, OUTER).multiplyScalar(grown);
-    uLight.value.setHex(t.obstacle && !opensPack(t) ? IDLE : LIGHT);
+    uLight.value.setHex(isStopped(t) ? IDLE : LIGHT);
     for (const m of [this.inside, this.line] as (Object3D & { geometry: BufferGeometry })[]) m.geometry = around.geometry;
     this.inside.matrix.copy(around.matrix);
     for (let i = 0; i < COPIES * 2; i++) this.line.setMatrixAt(i, around.matrix);

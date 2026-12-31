@@ -367,6 +367,14 @@ export const SOUNDS: Record<SoundName, Recipe> = {
     v.tone('triangle', 1650, 1600, 0.04, 0.16, 0.13, 0.002);
     v.noise('bandpass', 900, 1500, 3, 0.45, 0.6, 0.25, 0.2);
   },
+  /** Three hard puffs of air, each shorter than the last, and the breath that is drawn in after them. Only air, no voice. */
+  cough: (v) => {
+    for (const [at, k] of [[0, 1], [0.26, 0.85], [0.46, 0.7]] as const) {
+      v.noise('bandpass', 1150 * k, 620, 1.6, 0.13, 1.1 * k, at, 0.004, 0.02);
+      v.noise('bandpass', 2300 * k, 1500, 2.2, 0.08, 0.5 * k, at, 0.003);
+    }
+    v.noise('bandpass', 1300, 2100, 2.5, 0.34, 0.3, 0.74, 0.18, 0.05);
+  },
   tap: (v) => v.tone('triangle', 640, 520, 0.05, 0.14),
   defeat: (v) => {
     v.tone('sine', 220, 55, 1.6, 0.25, 0, 0.05);

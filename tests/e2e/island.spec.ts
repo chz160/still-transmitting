@@ -244,12 +244,14 @@ test('a ruined base far away costs nothing to draw', async ({ page }) => {
   expect(await drawn()).toEqual(without);
 });
 
-test('a cave mouth offers to go in, and one that cannot be entered yet says what bars the way', async ({ page }) => {
+test('a cave mouth offers to go in, and one that cannot be entered yet says what bars the way or shows it', async ({ page }) => {
   await start(page);
-  const asks = Object.values(BARRIERS).map((o) => o.asks);
+  const asks: string[] = Object.values(BARRIERS).flatMap((o) => o.asks ?? []);
   const OTHER = 'Rain soon: cold, no torches';
   for (const id of ['rootcellar', 'sump', 'choir', 'tidewell'] as const) {
     const mouth = await page.evaluate((id) => window.__game.sim.area.places.find((p) => p.id === id)!.mouth!, id);
+    // They have their breath back from the last one.
+    await page.evaluate(() => window.__frames(60));
     await visit(page, mouth.x, mouth.y + 1.2);
     // What closes it has to be cut or broken first. Spores are only walked through.
     const action = page.getByRole('button', { name: { rootcellar: /^Cut/, sump: /^Break/, choir: /^Go in/, tidewell: /^Go in/ }[id] });
@@ -264,12 +266,13 @@ test('a cave mouth offers to go in, and one that cannot be entered yet says what
       return [...document.querySelectorAll('.toast')].map((t) => t.textContent);
     }, OTHER);
     expect(said, id).toContain(OTHER);
-    // What bars the way, once and nothing else of the kind. The first of them is open.
+    // What bars the way, once and nothing else of the kind. The first of them is open, and in the air of the last nobody has breath for words.
     const by = PLACES[id].cave!;
-    expect(said.filter((t) => asks.includes(t!)), id).toEqual(by === 'open' ? [] : [BARRIERS[by].asks]);
+    expect(said.filter((t) => asks.includes(t!)), id).toEqual(by === 'open' ? [] : [BARRIERS[by].asks].filter(Boolean));
+    expect(await page.evaluate(() => window.__game.sim.cough !== null), id).toBe(by === 'spores');
     expect(await page.evaluate(() => window.__game.sim.state.player.area), id).toBe(id === 'tidewell' ? 'tidewell' : 'island');
   }
-  expect(new Set(asks).size).toBe(3);
+  expect(new Set(asks).size).toBe(2);
   for (const s of asks) expect(s.length).toBeLessThan(48);
 });
 
