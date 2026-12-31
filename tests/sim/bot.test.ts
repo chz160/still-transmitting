@@ -214,9 +214,9 @@ describe('each layer on its own', () => {
       letPlay(sim, [{ think: (m) => { const act = obtain(m, 'dirtyWater', 2, 'test'); why.push(act && act.why); return act; } } as Layer], seconds);
       return why;
     };
-    p.pack = Array.from({ length: 13 }, () => ({ item: 'poultice', n: 1 }));
+    p.pack = Array.from({ length: 13 }, () => ({ item: 'arrow', n: 30 }));
     expect(go(1 / TICK_RATE)).toEqual(['test: water']);
-    p.pack.push({ item: 'poultice', n: 1 });
+    p.pack.push({ item: 'arrow', n: 30 });
     expect(new Set(go(10))).toEqual(new Set([null]));
     // What it can do without makes room for it.
     p.pack[0] = { item: 'feather', n: 1 };
@@ -304,7 +304,7 @@ describe('each layer on its own', () => {
       m.perceive(sim);
       return gather(m, { wood: { worth: 1, most: 6 } }, 'wood');
     };
-    p.pack = [{ item: 'stoneAxe', n: 1 }, ...Array.from({ length: 13 }, () => ({ item: 'poultice' as const, n: 1 }))];
+    p.pack = [{ item: 'stoneAxe', n: 1 }, ...Array.from({ length: 13 }, () => ({ item: 'arrow' as const, n: 30 }))];
     expect(act()).toBeNull();
     // Some more goes onto a stack that is there, or into the place of something that it can do without.
     p.pack[13] = { item: 'wood', n: 1 };
@@ -320,7 +320,7 @@ describe('each layer on its own', () => {
     fire.burns = 0;
     sim.base.refresh();
     const p = sim.state.player;
-    p.pack = [{ item: 'wood', n: 1 }, ...Array.from({ length: 13 }, () => ({ item: 'poultice' as const, n: 1 }))];
+    p.pack = [{ item: 'wood', n: 1 }, ...Array.from({ length: 13 }, () => ({ item: 'arrow' as const, n: 30 }))];
     // It has just got that for the fire.
     const mind = new Mind({ seed: 1 });
     mind.perceive(sim);

@@ -970,6 +970,15 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 - **The search for a way out of `walk` of the Warden is gone.** It was for a fight that has led him out of his room. From every place that he can get to he comes in again without it, as before within about ten seconds; a test tries them.
 - **The same words do not stand twice in the messages** if they are said again while they are still there.
 
+## The automated player finishes the story (#35)
+- **A finished game is played a second time from its inputs alone.** Nothing else shows as well that the bot did nothing in another way, whatever somebody writes into it later: a step that nobody took or a thing that nobody picked up is missing the second time. It costs a tenth of the time of a run.
+- **What the bot may know is tested by taking the rest away.** Two bots play the same game, and one of them is given it with everything moved that is out of sight. They have to press the same.
+- **The one who dies is reckless, and not unlucky by decree.** No health is taken from it and nobody is sent after it. It fights whatever comes, notices no blow, and treats no wound, and that is enough for the first ten days. The next one plays carefully: a person learns from a death too, and two reckless ones in a row show nothing more.
+- **Whoever comes next knows what the player at the phone knows:** the map, and where the last one fell. What was in a box it learns by looking. If gear is in neither, it goes by the journal and the signal.
+- **The job runs on pull requests too and not only on main.** It takes about three minutes beside others that take longer, and a game that cannot be finished is found before it is merged.
+- **Content is counted by what stood in the picture** in two whole games, and not by what is in the lists. A kind of Kept that no game ever meets would not be there for a player either.
+- **A minute that was played is one in which the clock went at its normal pace.** Nights that are slept through take a moment, so they count for next to nothing, and so does time on pages, which the bot does not read.
+
 ## Rain that matters (#181)
 Asked for by chz160: rain never changed any plans, and staying near the fire or wearing a coat should be more important in it.
 - **Only the numbers of the day have changed, and no wet clothes are kept in the game.** Clothes that get wet and have to dry again were the other way. But warmth already is something that runs down over three quarters of a minute in the rain and comes back beside a fire, and it has a bar. A second thing of that kind

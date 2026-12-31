@@ -162,6 +162,11 @@ export class Memory {
     return (this.bad.get(what) ?? -1) > this.sim.state.tick;
   }
 
+  /** Takes nothing here for seen any more, but still knows what it has marked: plants, doors, mouths. */
+  lookAgain(): void {
+    this.known.fill(0);
+    this.last = -Infinity;
+  }
   isKnown(x: number, y: number): boolean {
     return this.known[Math.floor(y) * this.area.w + Math.floor(x)] === 1;
   }
