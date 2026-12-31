@@ -338,6 +338,8 @@ test('coming to a ruin is said, and those who live in it are heard and marked at
   await camp(page, false);
   await end(page);
   await button(page, 'Next survivor').tap();
+  // In fog there are no marks for what is out of sight, and some games have it roll in on the way (tests/e2e/fog.spec.ts is about that).
+  await page.evaluate(() => window.__game.setWeather('clear'));
   await frames(page, 4);
   await holdMessages(page);
   const steps = await page.evaluate(({ ways, ...site }) => {
