@@ -156,7 +156,7 @@ Kept, spores, Warden and warmth together took 157 health in a game on average, 6
 **Forty more, seeds 21 to 60,** on the same version and on another computer: all 40 careful ones came to the end, on day 8 to 13 and after 48 (37 to 58) minutes. Three were taken alive, nobody died, and there was no raid either.
 
 **Not every heir gets there.** Of the reckless seeds 7 to 22, which CI does not play, 15 of 16 finished (run by hand before #179 and #181 were joined, 7 to 17 on df285c5 and the others on 12d8b5f). Seed 20 did not in 40 days: its bag was full, and it threw things away, picked them up again and could not reach its bed for what lay around it. Its own things
-still have the button before the bed has; that is #172. Play that seed again once it is in.
+had the button before the bed. With #172 they do not any more, and seed 20 comes to the end: transmit, by no. 2, on day 18 after 110 minutes, one death (day 10, boar).
 
 - **A game took the careful bot 45 minutes of play (35 to 54), and 116 (96 to 142) with a death on the way. The brief wants 3 to 5 hours for a first playthrough.** The two cannot be compared as they are: the bot is not a person. It knows all rules and recipes, never reads a page, thinks for no time, opens no menu, and leaves for the next cave the moment that it can.
   `docs/BALANCE.md` takes a person's time apart: about 2.8 hours, a little less than the brief asks for, and most of it is not measured with people. How long people need has to be asked and measured with people (#49). What the numbers do say is that nothing in the game itself keeps anybody from finishing in ten days, where section 13 of the design expects the last cave on day 25 or later.
@@ -266,8 +266,30 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
   never got one together in four days, because it did not think of leaving things in the box.
 - Machete and lantern take two more places, for good. So once it has them it leaves the spear and the torch behind (`OUTDONE` in `src/data/bot.ts`). Before it did, its bag was so full that it threw out and picked up the same wood for days and slept
   beside a dead fire. People may feel the same squeeze: ask.
-- What lies on the ground, and a storage box, get the button before plants do. Whatever is thrown out of a full bag beside a tree is then in the way of chopping
-  it, and a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
+- What lies on the ground, and a storage box, get the button before plants do. So a fern beside the box can only be reached from the far side. The bot walks around. See whether people mind.
+  What the bot or a player has put down themselves is not in the way any more: it comes after all work and stays there until somebody presses for it (#172). Noah had run into that.
+- **What was put down stays down (#172), and what that did to the bot.** It used to throw things out 730 times in ten days and to get most of them back by walking over them. Now it goes for them and presses, if it needs them and that is quicker than a new plant or tree. The same seeds over ten days, `main` (b905d34) and with this:
+
+  | | lived | health lost to blows | stuck, s | looks around, s |
+  |---|---:|---:|---:|---:|
+  | 31 games, careless | 25 → 26 | 171 → 198 (± 9) | 30 → 27 (± 2) | 202 → 395 (± 29) |
+  | 10 games, careful | 10 → 9 | 158 → 154 (± 36) | 8 → 9 (± 2) | 431 → 519 (± 58) |
+
+  In brackets is the standard error of the difference. **The careless one may lose a little more health to blows. How much, or whether at all, is not settled.** Four of those 31 seeds (205, 206, 212, 214) had been picked because this version did badly on them.
+  So it was played on 51 more that nobody had chosen by their result, against 81f79c4:
+
+  | careless, ten days, the same seeds | games | lived | health lost to blows |
+  |---|---:|---:|---:|
+  | 401 to 408 | 8 | 6 → 6 | 180 → 201 (± 22) |
+  | 501 to 519 | 19 | 15 → 14 | 186 → 168 (± 15) |
+  | 520 to 543, fixed before the first of them was played | 24 | 16 → 21 | 176 → 199 (± 17) |
+  | these 51 | 51 | 37 → 41 | 180 → 188 (± 11) |
+  | these 51 and the seeds 1 to 27 from above | 78 | 59 → 63 | 178 → 190 (± 8) |
+  | the four that were picked | 4 | 3 → 4 | 153 → 218 (± 19) |
+
+  So the best guess is 12 more in ten days, with anything from nothing to 27 possible. Whether that is good enough is for Noah to say. From one seed to the next the difference scatters by about 70 either way, so it takes some 50 pairs to see one of 20. An earlier version of the bot, on an older `main`, came to 173 → 182 (± 9) in 59 games, and 52 → 45 lived.
+  Three faults of the bot that this brought to light are mended. They cost it time and trees, but mending them did not bring the blows down: it stood on its own pile while the button was for the bush beside it, it felled trees whose wood had no room in the bag, and with a full bag it threw out or put away what it had just fetched for a goal, again and again.
+  It loses less time to picking things up, is done with its work sooner and looks around the island for longer, which is where many blows fall. Whether that is the cause is open: when both versions stayed at home instead, the difference in 16 games was +22 (± 19), so neither gone nor there. A person who wants their things back presses for them.
 
 - **With the survivors (#29) both tables are the same as with the gear alone,** measured again after the two had been joined, all three ways to play over three and over ten days. Nobody dies for good in these games: the one who is taken gets out and lives.
   To see it go on, `tests/sim/bot-survivors.test.ts` brings it down again and again.
@@ -303,6 +325,7 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 ## To ask at the next playtest
 - How long it takes (#40): on which day of the game did you get to each cave and to the end, and did you sleep most nights? A day with a night slept is about 7 minutes, so the day alone tells the hours. `docs/BALANCE.md` guesses at 2.8 hours, between 1.8 and 5.2. If people finish before day 20, the way from the Rootcellar to the Choir wants something to prepare for on the island, or the brief wants another number. **That is for chz160 to decide.**
 - Raids (#40): on which nights did one come, and how much had you felled and fought before? Did they come too seldom, too often, or two nights in a row?
+- What you have put down (#172): did any of it ever get back into your bag when you did not want it? It comes only with a tap of its own when there is nothing else to do in reach, so a thumb that goes on tapping after a tree is gone and its wood is in the bag still takes it. Did that happen to you? And when you wanted something back, did you see how?
 - The choice (#34): when the page came up at the root, what did you think each of the two would do, and to whom? Did you know enough to decide, did one of them look like the one that the game wants, and did you ever fear that a tap had done it already?
 - After the ending (#34): what did you see happen, as you would tell it to somebody? When you were back on the island, was it clear how you got there, and did you notice anything different before the first raid, or did you have to remember the page?
 - The safe place at the mast (#34): a line of the warning comes there every 30 s for good. After an evening in a base at the mast, is that still good to have, or would you rather have it less often once you know all four?

@@ -896,6 +896,22 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 
 **The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.
 
+## What was put down stays down (#172)
+
+- **No time after which it can be taken again.** The fault would only come later: whoever goes on working beside it would have it back after that time.
+- **It is not offered while it falls.** A thumb that comes down right after the bag has closed is meant for something else. That is a third of a second, and the next press takes it.
+- **It is not offered in a fight** (`inFight`, as with cooking). Somebody who taps fast would take the stones back between two blows. Everything else on the ground is, because it may be an arrow.
+- **What falls out of a bag that got smaller is not marked.** The player put the satchel down and not the rest. Take the satchel up again, and the rest comes along by walking.
+- **It stays marked for the next survivor.** The one at the phone is the same. In a bag, a box or a thief's hands a thing has no mark, so what comes out of those is like any other.
+- **Whoever stands on it with their back to a way in, a box, a bag that nothing more fits out of or something that they have read gets it.** The issue says that it comes only when nothing else has work for the button. Taken to the letter, a thing right in a mouth could never be had again, because a mouth is offered from 2.4 m and a hand
+  reaches 1.9 m; and neither could one in the corner behind the chart in the Tidewell. A test goes over every spot at all mouths and clues, and `npm run ordeal` found the bag. Whoever looks at the mouth or the box still gets that.
+- **Water counts as one of those,** although a full bag would let go of it too: nobody guesses that they have to fill up first. While it did not, a thing that lay in a pond could not be had from more than half of all places there, nor from the strip of land between two ponds. Whoever wades has water before them whichever way they turn,
+  so in a pond standing on the thing is enough. A step off it the button draws water again.
+- **The bot remembers what it has thrown out and presses for it when it needs it.** It got that back by accident before, and without it the noise of the trees that it felled instead brought more of the Kept.
+  It stands where no bush, tree, water or piece with work for the button is in reach (`standClear`), and leaves the thing alone if there is no such place. At first it walked right onto it, and stood there while the button was for the bush.
+- **What the bot has got for a goal counts as needed for as long as the goal is there.** With a full bag it threw that out, or put it into the box, on the way to where it was used. Before, it got it back by walking over it, so nobody saw that; now one game in 26 of the whole story did not come to its end.
+- **The words are over the thing and not on the button,** as with cooking: there is no room for them on it. A screen reader hears "Pick up 9 stone" at the button. With a full bag there are none: the button is dim, and a tap says why.
+
 ## Fog that hides something (#180)
 
 - **In fog the marks go and the sounds stay.** This is the one exception to the rule that everything heard is also shown, which `PROMPT.md` and `CLAUDE.md` state and which holds everywhere else. chz160 asked for it in the playtest (#47) and decided on 31 December that somebody who plays without sound may know less there:

@@ -169,7 +169,7 @@ What the sea left lies on the nearest level spot, stays there until the player h
 - Terrain height is in 0.5 m steps. One step up or down is walkable; more is a cliff. Water one step deep is
   wading (60% speed); deeper is blocked.
 - **Context button** picks one target by priority: threat in reach → rescue/story → pickup → an animal that the player looks at → finish a Kept
-  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → what can wait (cook, more wood for a good fire) → water → an animal that is only about → nothing. Then nearest, weighted
+  that is down → use/open → needs materials (build, repair, feed a fire that burns low) → harvest → what can wait (cook, more wood for a good fire) → water → what the player has put down themselves → an animal that is only about → nothing. Then nearest, weighted
   toward facing. In a raid it waits for a damaged piece that the player looks at and can repair, up to a metre out of reach, before it is for use, cooking, harvest or water,
   also while raiders whom the player has slipped away from are on their way back. Only what stands right in the way of that piece stays available, because one has to get past it, and so does what the player touches when they cannot get any farther, as between two trunks. In a cave none of this counts.
   An animal that means no harm waits while the player looks about as squarely at something nearer that they can reach and use
@@ -177,9 +177,13 @@ What the sea left lies on the nearest level spot, stays there until the player h
   straight behind that thing: then both are in front, whichever way the player looks. If the thing cannot be done (all the water one can carry, a fire without
   wood, a rock without a pick), a tap at it says why, and an animal that the player does not look at is left alone,
   however long the thumb stays down.
-  Holding repeats, but finishing off a Kept, feeding a fire, cooking, hanging up meat and opening a box always need a press of their own:
+  Holding repeats, but finishing off a Kept, feeding a fire, cooking, hanging up meat, opening a box and taking back what one has put down always need a press of their own:
   a thumb that went down for anything else goes on with harmless things and stops short of these. One that went down for work does not go on to shoot
   at an animal either.
+- **Put down stays down** (#172): what the player puts down out of the bag on purpose never goes back into it by walking, however far they have been away, also after a reload. Only the button takes it, with a press of its own,
+  and only when nothing else in reach has work for it; then a few words over the thing say what a press takes ("Pick up", its picture, how many). A thumb that came down while it was still falling, on nothing, or for a tree never takes it. In a fight it is not offered,
+  and in a raid it is in the way of no wall. What is there for ever and is not work that gets done (a way in or out, a box, fresh water, a bag out of which nothing more fits, a clue or a journal that has been read) would keep it from the button for good, so whoever stands right on the thing and turns away from that gets the thing. In a pond there is water on every side, so there it is enough to stand on it.
+  Everything else on the ground is taken up by walking: what falls from trees, animals and boxes, what a thief lets fall, and what falls out of a bag that got smaller, also if it was put down once before.
 - **Cook or wood:** at a campfire the button offers the first of these that is possible. (1) Add wood, if the fire is out or has 90 s or less left. (2) Repair, if it is damaged.
   (3) Cook, if it burns and something can be made at it right now. (4) Add wood, until it holds five. Without wood, a low fire can still be cooked at. Cook opens the craft list with one recipe
   chosen: the one that gives most for the worse of thirst and hunger, or else for the other. That page has an "Add wood" button too, so more wood takes two presses and no step; it goes to the fire that was pressed. A thumb that adds wood goes

@@ -157,6 +157,10 @@ export const BOT = {
   fumbles: 4,
   /** And for the whole errand. */
   errand: 120,
+  /** How far it stands from something that it takes back, so that nothing else is in reach of the hand there. The hand reaches 1.9 m. */
+  stoops: [0, 0.8, 1.5] as const,
+  /** It has got to where it means to stand when it is this near. */
+  spot: 0.35,
 
   /* Fighting */
   /** An arm that goes up farther away than this is not meant for it. */

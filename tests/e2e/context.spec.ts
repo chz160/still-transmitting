@@ -587,3 +587,76 @@ test('says once why nothing happens, however long the thumb stays down', async (
   await again();
 });
 
+
+test('what was put down out of the bag stays there under a thumb that fells the tree beside it and under the feet, and a press takes it back (#172)', async ({ page }) => {
+  await start(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await page.evaluate(() => {
+    window.__beside('pine');
+    window.__game.engine.render = () => {};
+    Object.assign(window.__game.sim.state.player, { pack: [{ item: 'stoneAxe', n: 1 }, { item: 'stone', n: 9 }], weapon: null });
+    window.__tick(2);
+  });
+  const now = () => page.evaluate(() => {
+    const { player, drops } = window.__game.sim.state;
+    const n = (item: string) => player.pack.reduce((all, s) => all + (s.item === item ? s.n : 0), 0);
+    return { stone: n('stone'), wood: n('wood'), lies: drops.some((d) => d.item === 'stone') };
+  });
+  await page.locator('[data-b=bag]').tap();
+  await page.locator('.tile[data-item=stone]').tap();
+  await page.locator('.menu [data-do=drop]').tap();
+  await page.locator('.menu [data-do=close]').tap();
+  expect(await now()).toEqual({ stone: 0, wood: 0, lies: true });
+  await page.evaluate(() => window.__tick(15));
+  // The tree has the button, however near the stones lie, and the thumb stays on it until long after the tree is down.
+  expect(await face(page)).toMatchObject({ verb: 'chop', label: 'Chop' });
+  const up = await press(page);
+  await page.evaluate(() => window.__tick(300));
+  await up();
+  const felled = await now();
+  expect(felled).toMatchObject({ stone: 0, lies: true });
+  expect(felled.wood).toBeGreaterThan(0);
+
+  // Straight over them with the stick, to where they are a good step behind.
+  const way = await page.evaluate(() => {
+    const { sim, engine } = window.__game;
+    const p = sim.state.player;
+    const d = sim.state.drops.find((o) => o.item === 'stone')!;
+    // From where there is room on both sides, which is along the way that the player has come.
+    Object.assign(p, { x: d.x - 1.2 * Math.cos(p.facing), y: d.y - 1.2 * Math.sin(p.facing), vx: 0, vy: 0 });
+    const { right, up } = engine.bearing(d.x, d.y);
+    return { x: right / Math.hypot(right, up), y: -up / Math.hypot(right, up) };
+  });
+  await touch('touchStart', 160, 280);
+  await touch('touchMove', 160 + way.x * 60, 280 + way.y * 60);
+  let least = Infinity;
+  for (let i = 0; i < 12; i++) {
+    least = Math.min(least, await page.evaluate(() => {
+      window.__tick(2);
+      const { player: p, drops } = window.__game.sim.state;
+      const d = drops.find((o) => o.item === 'stone');
+      return d ? Math.hypot(d.x - p.x, d.y - p.y) : Infinity;
+    }));
+  }
+  await touch('touchEnd');
+  await page.evaluate(() => window.__tick(10));
+  expect(least).toBeLessThan(0.5);
+  expect(await now()).toMatchObject({ stone: 0, lies: true });
+
+  // Beside them, with nothing else to do, the button says what it would take.
+  await page.evaluate(() => {
+    const { player: p, drops } = window.__game.sim.state;
+    const d = drops.find((o) => o.item === 'stone')!;
+    Object.assign(p, { x: d.x - 0.8 * Math.cos(p.facing), y: d.y - 0.8 * Math.sin(p.facing), vx: 0, vy: 0 });
+    window.__tick(2);
+  });
+  expect(await face(page)).toMatchObject({ verb: 'pickup', label: 'Pick up 9 stone', off: false });
+  await expect(page.locator('.tag')).toHaveText('Pick up 9');
+  const again = await press(page);
+  await page.evaluate(() => window.__tick(2));
+  await again();
+  expect(await now()).toMatchObject({ stone: 9, lies: false });
+  await page.evaluate(() => window.__tick(1));
+  await expect(page.locator('.tag')).toBeHidden();
+});
