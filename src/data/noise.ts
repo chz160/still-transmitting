@@ -10,6 +10,8 @@ export const NOISE = {
   /** Dry roots under a foot that does not go softly. The whole cellar hears it. */
   crack: 13,
   rummage: 3,
+  /** Somebody who has breathed in spores. More than a step, less than a run. */
+  cough: 6,
   /** Rotten planks give way with a groan. Low, or a captive would wake the guards before they could do anything about them. */
   force: 3.5,
   shoot: 4,

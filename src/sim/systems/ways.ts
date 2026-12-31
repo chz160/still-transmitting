@@ -29,6 +29,9 @@ export function putDown(sim: Sim, area: AreaId, at: { x: number; y: number }, fa
   const p = s.player;
   s.arrows = s.arrows.filter((a) => a.area === area);
   s.noises = [];
+  sim.cough = null;
+  sim.tried = null;
+  sim.leans = 0;
   Object.assign(p, { area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, vx: 0, vy: 0, facing, act: null, aim: null, dodge: null, striking: false, noise: 0, pressed: { verb: 'moved', id: 0 } });
   // There is no fog in a cave, and whoever comes out into it is in it at once.
   sim.clearFor = clearFor(sim);
@@ -62,6 +65,9 @@ export function shutBy(sim: Sim, id: PlaceId): Barrier | null {
   const { shut } = outside.places.find((o) => o.id === id)!;
   return (shut === undefined ? keyTo(sim.state.player.pack, cave) === null && !holdsGear(sim, id) : sim.nodeOn(outside, shut) !== null) ? cave : null;
 }
+
+/** The same for somebody who may have left a bag in there: whoever has goes in for it. */
+export const barredBy = (sim: Sim, id: PlaceId): Barrier | null => (leftInside(sim, id) ? null : shutBy(sim, id));
 
 /** Through the mouth of a cave, in or out. */
 export function goThrough(sim: Sim, id: PlaceId): void {

@@ -244,12 +244,14 @@ test('a ruined base far away costs nothing to draw', async ({ page }) => {
   expect(await drawn()).toEqual(without);
 });
 
-test('a cave mouth offers to go in, and one that cannot be entered yet says what bars the way', async ({ page }) => {
+test('a cave mouth offers to go in, and one that cannot be entered yet says what bars the way or shows it', async ({ page }) => {
   await start(page);
-  const asks = Object.values(BARRIERS).map((o) => o.asks);
+  const asks: string[] = Object.values(BARRIERS).flatMap((o) => o.asks ?? []);
   const OTHER = 'Rain soon: cold, no torches';
   for (const id of ['rootcellar', 'sump', 'choir', 'tidewell'] as const) {
     const mouth = await page.evaluate((id) => window.__game.sim.area.places.find((p) => p.id === id)!.mouth!, id);
+    // They have their breath back from the last one.
+    await page.evaluate(() => window.__frames(60));
     await visit(page, mouth.x, mouth.y + 1.2);
     // What closes it has to be cut or broken first. Spores are only walked through.
     const action = page.getByRole('button', { name: { rootcellar: /^Cut/, sump: /^Break/, choir: /^Go in/, tidewell: /^Go in/ }[id] });
@@ -264,12 +266,13 @@ test('a cave mouth offers to go in, and one that cannot be entered yet says what
       return [...document.querySelectorAll('.toast')].map((t) => t.textContent);
     }, OTHER);
     expect(said, id).toContain(OTHER);
-    // What bars the way, once and nothing else of the kind. The first of them is open.
+    // What bars the way, once and nothing else of the kind. The first of them is open, and in the air of the last nobody has breath for words.
     const by = PLACES[id].cave!;
-    expect(said.filter((t) => asks.includes(t!)), id).toEqual(by === 'open' ? [] : [BARRIERS[by].asks]);
+    expect(said.filter((t) => asks.includes(t!)), id).toEqual(by === 'open' ? [] : [BARRIERS[by].asks].filter(Boolean));
+    expect(await page.evaluate(() => window.__game.sim.cough !== null), id).toBe(by === 'spores');
     expect(await page.evaluate(() => window.__game.sim.state.player.area), id).toBe(id === 'tidewell' ? 'tidewell' : 'island');
   }
-  expect(new Set(asks).size).toBe(3);
+  expect(new Set(asks).size).toBe(2);
   for (const s of asks) expect(s.length).toBeLessThan(48);
 });
 
@@ -450,6 +453,26 @@ test.describe('the map page', () => {
     // The other way round it is on.
     await page.getByRole('button', { name: 'Place before' }).tap();
     await expect(page.getByRole('heading', { name: PLACES.cabin.name })).toBeVisible();
+  });
+
+  test('a cave that is shut has the same hint there as at its mouth, for as long as it is shut', async ({ page }) => {
+    await start(page);
+    for (const id of ['rootcellar', 'sump', 'choir'] as const) await visit(page, PLACES[id].x, PLACES[id].y + 5);
+    for (const id of ['rootcellar', 'sump', 'choir'] as const) {
+      await open(page);
+      await page.getByRole('button', { name: PLACES[id].name }).tap();
+      await expect(page.locator('.about')).toContainText(BARRIERS[PLACES[id].cave as keyof typeof BARRIERS].shut);
+      await shut(page);
+    }
+    // Once the way is free nothing is said of it any more.
+    await page.evaluate(() => {
+      const { sim } = window.__game;
+      sim.nodeChange('island', sim.area.places.find((p) => p.id === 'sump')!.shut!).cleared = 'sump';
+    });
+    await open(page);
+    await page.getByRole('button', { name: PLACES.sump.name }).tap();
+    await expect(page.locator('.about')).toContainText(PLACES.sump.about);
+    await expect(page.locator('.about')).not.toContainText(BARRIERS.rubble.shut);
   });
 
   test('opens at where the player is, whatever was looked at the last time', async ({ page }) => {

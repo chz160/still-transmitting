@@ -9,7 +9,7 @@ import { PROMPTS, type PromptId } from '../data/teaching.ts';
 import { PICKUP, PLAYER } from '../data/tuning.ts';
 import { TIME } from '../data/light.ts';
 import { WARDEN } from '../data/warden.ts';
-import { opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
+import { isStopped, opensPack, readyWeapon, type Target } from '../sim/systems/context.ts';
 import { incoming, mustDodge } from '../sim/systems/foes.ts';
 import { isOpenWarden } from '../sim/systems/warden.ts';
 import { NEED_IDS, needLevel, staminaCap } from '../sim/systems/needs.ts';
@@ -50,15 +50,15 @@ const LABELS: Record<Target['verb'], string> = {
 export const PHASES: Record<Phase, string> = { dawn: 'dawn', day: 'daytime', dusk: 'dusk', night: 'night' };
 /** Places on the strip that shows the day, in percent. */
 const share = (seconds: number) => `${((seconds / TIME.day) * 100).toFixed(1)}%`;
-/** What a press says when the thing cannot be done. */
-const REFUSALS: Record<Obstacle, string> = {
+/** What a press says when the thing cannot be done. Spores say nothing: see `intoSpores`. */
+const REFUSALS: Record<Exclude<Obstacle, 'spores'>, string> = {
   bagFull: 'Your bag is full', noPick: 'You need a pick', enoughWater: 'Your waterskin is full', noWaterskin: 'No more without a waterskin', noMaterial: 'You need more material', rackFull: 'The rack is full',
   tooEarly: 'You can sleep from dusk on', enemyNear: 'Not with one of them this close', onTheirWay: 'They are on their way back', tooWet: 'Too wet: find a roof',
-  growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks, spores: BARRIERS.spores.asks,
+  growth: BARRIERS.growth.asks, rubble: BARRIERS.rubble.asks,
 };
 /** The same for what stays in a lost pack, after how many things were taken out of it. It has to fit on a small phone with that. */
 const STAYS: Partial<Record<Obstacle, string>> = { bagFull: 'your bag is full', enoughWater: 'your waterskin is full', noWaterskin: 'you have no waterskin' };
-export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : REFUSALS[why]);
+export const refusal = (why: Obstacle, item?: ItemId) => (why === 'noMaterial' && item ? `You need ${ITEMS[item].name.toLowerCase()}` : why === 'spores' ? '' : REFUSALS[why]);
 
 /**
  * Each need by the name of its meter, the word shown while it is low, and what is said when it gets low and when it is empty. In a wide font about
@@ -184,7 +184,10 @@ export class Hud {
     // Dimmed when another press would do nothing: either it cannot be done, or it is already on its way.
     // At a pack that nothing fits out of it does something: it opens the page to swap things on.
     const opens = opensPack(target);
-    const dim = target?.obstacle && !opens ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    // And at spores it goes into them.
+    const dim = target?.obstacle && isStopped(target) ? refusal(target.obstacle, 'item' in target ? target.item : undefined).toLowerCase() : target?.noted ? 'as soon as it lands' : '';
+    // The picture of a cut or a stroke shows the tool. Whoever does not have it sees what is in the way instead.
+    const shut = target?.obstacle === 'growth' || target?.obstacle === 'rubble' ? target.obstacle : null;
     // An attack shows what the blow will come from, because a new weapon stays in the bag until it is taken in hand.
     const weapon = verb === 'attack' ? readyWeapon(p) ?? 'fist' : '';
     const left = weapon === 'bow' ? `${count(p.pack, 'arrow')}` : '';
@@ -194,7 +197,7 @@ export class Hud {
       this.main.dataset.verb = verb;
       this.main.classList.toggle('off', dim !== '');
       this.main.dataset.weapon = weapon;
-      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : weapon || verb) as IconName);
+      this.main.innerHTML = weapon && weapon !== 'fist' ? itemIcon(weapon) : icon((opens ? 'openPack' : shut ?? (weapon || verb)) as IconName);
       if (left) this.main.insertAdjacentHTML('beforeend', `<b>${left}</b>`);
       this.main.setAttribute('aria-description', weapon && `With your ${weapon === 'fist' ? 'fists' : ITEMS[weapon].name.toLowerCase()}${left && `, ${left} ${left === '1' ? 'arrow' : 'arrows'} left`}`);
       this.main.setAttribute('aria-label', label + (dim && `: ${dim}`));
@@ -427,7 +430,8 @@ export class Hud {
       if (e.type === 'signal' && e.first) this.toast(SIGNAL_WORDS, false, SIGNAL.explained);
       if (e.type === 'ruin') this.toast(`The ruined camp of ${e.name}`);
       if (e.type === 'reclaimed') this.toast(`This ${STRUCTURES[e.kind].name.toLowerCase()} is yours now`);
-      if (e.type === 'masked') this.toast('Filter mask on');
+      if (e.type === 'masked') this.toast('Filter mask on: you can breathe');
+      if (e.type === 'holdsBreath') this.toast('Something was left in there: hold your breath');
       if (e.type === 'hazard') this.toast(HAZARD_SAID[e.what]);
       if (e.type === 'burnedOut') this.toast(`Your ${ITEMS[e.item].name.toLowerCase()} burned out${e.next === e.item ? '. Next one lit' : e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
       if (e.type === 'doused') this.toast(`The rain put out your torch${e.next ? `. ${ITEMS[e.next].name} in hand` : ''}`);
@@ -441,7 +445,7 @@ export class Hud {
       if (e.type === 'keptHit' && (this.barks = e.bark ? this.barks + 1 : 0) === WARDEN.told) this.toast(BARK, false, WARDEN.said);
       if (e.type === 'decided') this.toast(`${e.by} ${e.choice === 'silence' ? 'silenced the beacon. The mast is dark for good' : 'gave the beacon a voice. The mast is safe'}`, false, WARDEN.said);
       if (e.type === 'wardenBack') this.toast('He goes back to the root');
-      if (e.type !== 'playerHurt') continue;
+      if (e.type !== 'playerHurt' && !(e.type === 'cough' && e.damage)) continue;
       if (flashes.steady) this.struck = STRUCK;
       else this.hurtLevel = 1;
     }
