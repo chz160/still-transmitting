@@ -20,20 +20,21 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-  # Two halves, by files. Two whole games of the automated player are in there, which take a machine some minutes by themselves (#35).
+  # Two halves, by files, and the two whole games of the automated player on their own (#35).
   simulation:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        # In one of the halves the whole games begin last and keep it waiting for five minutes.
+        tests: [--exclude tests/sim/story.test.ts --shard=1/2, --exclude tests/sim/story.test.ts --shard=2/2, tests/sim/story.test.ts]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run test:sim -- --shard=${{ matrix.half }}/2
+      - run: npm run test:sim -- ${{ matrix.tests }}
   # The automated player lives through three days on twenty seeds. The run fails if the game breaks or fewer than 18 of them do it. The second run
   # plays differently and the third goes on after everything is built and seen, both only to look for a broken game or a bot that gets nowhere. All tables
   # are on the page of the run.

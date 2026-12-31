@@ -22,10 +22,12 @@ test('every file of browser tests runs in one part of CI', () => {
   for (const name of apart) expect(files.filter((f) => f.includes(`${name}.spec`))).toEqual([`${name}.spec.ts`]);
 });
 
-test('both halves of the simulation tests run', () => {
+test('both halves of the simulation tests run, and the file that is kept out of them', () => {
   const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
-  expect(yml).toContain('        half: [1, 2]\n');
-  expect(yml).toContain('      - run: npm run test:sim -- --shard=${{ matrix.half }}/2\n');
+  const apart = 'tests/sim/story.test.ts';
+  expect(yml).toContain(`        tests: [--exclude ${apart} --shard=1/2, --exclude ${apart} --shard=2/2, ${apart}]\n`);
+  expect(yml).toContain('      - run: npm run test:sim -- ${{ matrix.tests }}\n');
+  expect(readdirSync('tests/sim')).toContain('story.test.ts');
 });
 
 // The same for the games that are played through (#35): twenty in a row, and some in which somebody dies, on every merge.
