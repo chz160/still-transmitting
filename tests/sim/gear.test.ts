@@ -147,7 +147,10 @@ const PROMISES: Record<ItemId, [string, () => void]> = {
   berries: ['A mouthful of sour.', () => expect(used('berries')).toMatchObject({ hunger: 10, thirst: 5, hp: 0 })],
   rawMeat: ['Cook it first. It hurts raw.', () => expect(used('rawMeat')).toMatchObject({ hunger: 12, hp: -12 })],
   cookedMeat: ['A proper meal.', () => expect(used('cookedMeat')).toMatchObject({ hunger: 38, hp: 0 })],
-  driedMeat: ['Salty. Makes you a little thirsty.', () => expect(used('driedMeat')).toMatchObject({ hunger: 30, thirst: -5 })],
+  driedMeat: ['Filling, but salty. Makes you a little thirsty.', () => {
+    expect(used('driedMeat')).toMatchObject({ hunger: 50, thirst: -5 });
+    expect(ITEMS.driedMeat.use!.hunger!).toBeGreaterThan(ITEMS.cookedMeat.use!.hunger!);
+  }],
   dirtyWater: ['Boil it if you can.', () => expect(used('dirtyWater')).toMatchObject({ thirst: 25, hp: -8 })],
   cleanWater: ['Safe to drink.', () => expect(used('cleanWater')).toMatchObject({ thirst: 40, hp: 0 })],
   herbTea: ['Warms you and gives you your breath back.', () => {
