@@ -588,6 +588,22 @@ describe('a phone that goes off without warning', () => {
     expect(server.rows()).toHaveLength(1);
   });
 
+  it('tells the database at the next try that the code is new, if that did not work at the first one', async () => {
+    way = async (go) => {
+      await go();
+      return down();
+    };
+    db.kept.way = never;
+    const b = here();
+    expect(await b.start(at(10))).toBe('away');
+    db.kept.way = null;
+    expect(await b.start(at(20))).toBe('away');
+    way = null;
+    writeDown();
+    expect(await restart().start(at(30))).toBeNull();
+    expect(server.rows()).toHaveLength(1);
+  });
+
   describe('and has only the new code left, while the backup was already on', () => {
     /** Turned on and copied, and off again before the browser has written down more than the code. The database has it all. */
     const crashed = async () => {
@@ -671,6 +687,60 @@ describe('a phone that goes off without warning', () => {
       const c = here();
       await through(c);
       expect(c.link!.code).toBe(code);
+    });
+
+    describe('and the database answered nothing all that time, so it is empty', () => {
+      const crashedWithout = async () => {
+        db.kept.way = never;
+        const code = await crashed();
+        db.kept.way = null;
+        expect(db.kept.there).toBeUndefined();
+        return code;
+      };
+
+      it.each([['the older game', at(110)], ['another game', at(10, 2)]])('does not replace the later copy with %s without asking', async (_, state) => {
+        const code = await crashedWithout();
+        const b = restart();
+        await through(b);
+        expect(b.link).toBeNull();
+        await asked(b, code, state);
+        const later = { ...state, tick: 600 };
+        expect(await here().now(later)).toBe('other');
+        // Once, and then no more.
+        const c = here();
+        expect(await c.now(later, await seenBy(c))).toBeNull();
+        expect(await here().now({ ...state, tick: 610 })).toBeNull();
+        expect(server.rows()).toHaveLength(1);
+      });
+
+      it('nor in a later visit, because the database does not take the word of localStorage for it', async () => {
+        const code = await crashedWithout();
+        await through(restart());
+        writeDown();
+        // A try that gets nowhere writes the code down as well.
+        const b = restart();
+        way = down;
+        expect(await b.start(at(100))).toBe('away');
+        way = null;
+        writeDown();
+        await asked(restart(), code, at(110));
+      });
+
+      it('and uses the code without a question if nothing lies under it', async () => {
+        way = async () => {
+          writeDown();
+          return down();
+        };
+        db.kept.way = never;
+        expect(await here().start(at(10))).toBe('away');
+        way = null;
+        db.kept.way = null;
+        const { fresh } = JSON.parse(new Map(written).get('still-transmitting/backup')!) as { fresh: string };
+        const b = restart();
+        expect(await b.start(at(20))).toBeNull();
+        expect(b.link!.code).toBe(fresh);
+        expect(b.stalled(at(20))).toBeNull();
+      });
     });
   });
 

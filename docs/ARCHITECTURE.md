@@ -417,6 +417,8 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
   player only; `figure` only thins out; `none` is left alone.
 - `render/weather.ts` dims that light under clouds and haze, and has the rain: one draw call of thin streaks that the vertex shader moves by `uTime`, so they fall equally fast at any frame rate. They keep their places in the world, and at night they
   show only where light falls. Drops on ground and water are part of those shaders (`SPLASHES`). `uClear` is the fog of the rules: beyond it everything has its colour, and what stands in front of the player there is left out, or it would be a pale shape before what is near.
+- **Wet and cold** (`PlayerView.chill`): how much they shiver follows from the warmth (`shivering`), and how wet they look from `chilled`, which is also what the thermometer and the words go by. The wetness is only for the eye and is not saved: whoever is loaded in the rain is wet at once.
+  It is a darker colour on the figure's own material, so it costs no other program. `Engine.drip` has the drops and the steam.
 - `render/environment.ts` blends sun, sky and fog colours through the day. How far one sees at night is not there: it comes from the sim.
   `SteadySun` moves the drawn sun on only while the player walks.
 - `Swing` (`render/direction.ts`) turns the camera. Its angle is never wrapped, so quick taps add up instead of taking the short way back.
@@ -647,10 +649,11 @@ database `still-transmitting/backup`, written with strict durability. Browsers w
 - A database that does not answer is waited for once, three seconds, and only by the backup itself. Until it has been read, a copy that goes out by itself does not make localStorage the later one.
 - **The game comes first (#164).** `Backup.keep` puts the game on the disk (`Saves.firmly`) before the checksum of its copy is written down, and that before the copy leaves. A phone that knows a copy replaces it without
   asking, so it must never know one that is later than the game it may come back with. See below.
-- **A new code is only new if the database says so too (#176).** `Backup.start` writes the code down before the first copy leaves (`fresh`), and uses it again if the answer got lost. A phone that went off may have just that in
-  localStorage, while the backup is on and its copy is a later one. So `start` replaces whatever lies under a stored code only once the database has been read in this visit. Until then it replaces only what the open page
-  has sent itself. If there is any other copy, the backup is on with this code, stopped, and "Back up now" shows both games first. That never adds a wait. A phone whose database never answers turns the backup on without a
-  question, unless the page was closed after a first try whose answer got lost: it is then asked once.
+- **A new code is only new if the database says so (#176, #182).** `Backup.start` writes the code down before the first copy leaves (`fresh`), and uses it again if the answer got lost. A phone that went off may have just that in
+  localStorage, while the backup is on and its copy is a later one. So `start` replaces whatever lies under a code only if the database held it as new when it was last read (`Backup.isNew`). It gets a new code only from the page
+  that made it, never from localStorage: an empty database may have hung in the visit in which the backup was turned on, and says nothing. Otherwise `start` replaces only what the open page has sent itself. If there is any
+  other copy, the backup is on with this code, stopped, and "Back up now" shows both games first. That never adds a wait. A phone whose database does not answer turns the backup on without a question, unless the page was
+  closed after a first try whose answer got lost: it is then asked once, also if the database answers by then.
 - "Forget code" leaves `{ n }` in the database, without the code, so that an older localStorage does not bring it back. If the database fails just then, `{ n }` stays in localStorage instead.
 - It is a database of its own because one that is being written keeps others waiting, and the game's saves must not wait for this.
 

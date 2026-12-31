@@ -63,17 +63,17 @@ export type Stalled =
 
 /**
  * What is written down, in two places: a link, or without one only `n`, which says that the code was forgotten. It then keeps an older link in the other place from
- * coming back. `fresh` is a code that was made and has no copy yet. It is kept for the next try, because the first one may have arrived.
+ * coming back. `fresh` is a code that was made and has no copy yet, as far as that place knows. It is kept for the next try, because the first one may have arrived. The other place only gets it from
+ * the page that has made it: localStorage may be behind, and a code that it alone has as new may have a copy since.
  *
  * How the two places come together (`Backup.secure`), and what this phone may replace without asking:
  * - `n`: the higher one is the later note, and wins. What the player chooses always gets a higher one.
  * - The checksums (`sum`, `sent`) of both are put together if both have the same code. Knowing one means that this copy may go without a question.
  * - `from`: except those in a note whose `n` is not higher than this. The player went back to an earlier game, loaded a copy, or turned the backup on where there was a copy that nobody here knew.
- * - `went`: what the other place could not be told yet. It is applied to its note before anything else.
+ * - `went`: when each game was, by its seed, as the player went on with it while the other place did not answer. That place may know of a later copy of the game, which then no longer counts, and nothing
+ *   here would show that. So this is applied to its note before anything else.
+ * - `Backup.isNew`: whatever lies under a code that the other place holds as new.
  * - `Backup.loose` is in neither place: copies that only the open page may replace.
- *
- * `went` is for the time in which the other place does not answer: when each game was, by its seed, as the player went on with it. The other place may know of a later copy of that game, which then no
- * longer counts, and nothing here would show that.
  */
 type Note = { n: number; fresh?: string; went?: Record<string, number> } & Partial<Link>;
 
@@ -148,8 +148,10 @@ export class Backup {
    * written down: a phone that goes off may come back with an older game, and must then ask.
    */
   private loose: Copies[] = [];
-  /** A code without a copy that could not be written down for the same reason. */
-  private fresh: string | null = null;
+  /** A code that this page has made and that has no copy yet. It may be written down nowhere, for the same reason. */
+  private made: string | null = null;
+  /** The code that the other place held as new when it was last read. An empty one says nothing about a code that is here: it may never have heard of the backup. */
+  private isNew: string | undefined;
   /**
    * Puts the game on the disk to stay, and says whether that has worked: only then can this phone not come back with an older one. The checksum of a copy is written down after that and not
    * before, because a phone that knows a copy replaces it without asking.
@@ -215,6 +217,7 @@ export class Backup {
     const done = this.vault.change((there) => {
       this.met = true;
       const [{ went = {}, ...a }, old] = [this.here, noteIn(there)];
+      this.isNew = old.fresh;
       const b = Object.entries(went).reduce((o, [seed, tick]) => goneBack(o, { seed: Number(seed), tick }), old);
       const cut = b !== old;
       const wins = mine || a.n >= b.n;
@@ -226,7 +229,9 @@ export class Backup {
       // If this does not get there in the end, what is there now must not count the next time.
       if (cut || (wins && a.from !== undefined && a.from === a.n)) note.from = note.n;
       delete note.went;
-      return (this.here = note);
+      this.here = note;
+      const { fresh, ...rest } = note;
+      return fresh === old.fresh || fresh === this.made ? note : rest;
     }).then(() => {
       this.slow = false;
       // Forgotten for good, and not even that is left here.
@@ -309,20 +314,18 @@ export class Backup {
       // The player may have been shown that code already, so nothing may take its place. It came from another tap, another tab or the other place.
       const there = () => (this.stalled({ seed, tick }) ? 'other' : null);
       if (this.link) return there();
-      const code = this.here.fresh ?? this.fresh ?? makeCode();
-      this.fresh = code;
+      const code = this.here.fresh ?? (this.made ??= makeCode());
       const sure = await soon(safe);
       // Whatever lies under this code may be replaced without a question the next time, so the rule is the same as for a checksum.
       if (sure) await this.write({ fresh: code }, false);
       if (this.link) return there();
       const link: Link = { code, sum: '', sent: [], seed, at: null, tried: 0, failed: null };
       this.loose.push(copy);
-      // A stored code is only new if the other place says so too: a phone that went off may have forgotten that there is a backup already. Without that, only what this page has sent may go.
-      const isNew = this.met && this.here.fresh === code;
-      const failed = await this.put(link, saved, { seed, tick }, sure, isNew || undefined);
+      // Only the other place can say that a code is new: a phone that went off may have forgotten that there is a backup already. Without that, only what this page has sent may go.
+      const failed = await this.put(link, saved, { seed, tick }, sure, this.isNew === code || undefined);
       if (failed && failed !== 'other') return failed;
       if (this.link) return there();
-      this.fresh = null;
+      this.made = null;
       // If there is a copy that this phone does not know, it stays that way, whatever the other place says later: the player is about to be asked.
       await this.write({ ...link, failed, ...(sure && known(link, ...this.loose.splice(0))) }, true, failed !== null);
       if (!sure) this.follow(code, saved.sum, safe);
@@ -376,7 +379,7 @@ export class Backup {
     void this.now(state).catch(() => {});
   }
 
-  /** `over` as in `now`, or true for whatever is there: under a code that is certain to be new, so that nobody has been shown it yet. */
+  /** `over` as in `now`, or true for whatever is there: under a code that is certain to be new (`isNew`), so that nobody has been shown it yet. */
   private async put(link: Link, saved: Saved, { seed, tick }: Moment, sure: boolean, over?: string | true): Promise<Failure | null> {
     const body = await pack(JSON.stringify(saved));
     if (body.length > MOST_PACKED) return 'refused';

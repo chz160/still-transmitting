@@ -285,7 +285,7 @@ describe('rain', () => {
     expect(p.weapon).toBe('torch');
   });
 
-  it('chills by 25 in the open, and not under a roof or in a coat', () => {
+  it('chills by 25 in the open on the first day, before there is a fire, and not under a roof or in a coat', () => {
     const settled = (sim: Sim) => {
       const p = sim.state.player;
       run(sim, 200, () => (Object.assign(p.needs, { thirst: 100, hunger: 100 }), {}));
