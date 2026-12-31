@@ -6,7 +6,7 @@ import { lengthOf } from '../../src/audio/voice.ts';
 import { STAGES, type Stage } from '../../src/data/attention.ts';
 import { SOUND_CUES, type SoundName } from '../../src/data/cues.ts';
 import { FIGURE_SECONDS, type Figure } from '../../src/data/music.ts';
-import { BEDS, BED_NAMES, DUCK, ECHO, FEET_UNDER, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
+import { BEDS, BED_NAMES, DUCK, DULLED, ECHO, FEET_UNDER, FOLLOW, VOICES, VOLUME } from '../../src/data/sounds.ts';
 import { keepVolumes, readVolumes } from '../../src/platform/volumes.ts';
 import { FakeContext, fullBank } from '../helpers/fakeAudio.ts';
 
@@ -31,7 +31,7 @@ describe('the mixer', () => {
     let most = 0;
     for (let i = 0; i < 30 * 60; i++) {
       beds.sea.pan = Math.sin(i / 40);
-      for (let k = 0; k < 3; k++) mix.play(names[(i * 3 + k) % names.length]!, { gain: 0.1 + ((i * 7 + k) % 10) / 11, as: k ? ['with/steel', 'on/gear'] : undefined });
+      for (let k = 0; k < 3; k++) mix.play(names[(i * 3 + k) % names.length]!, { gain: 0.1 + ((i * 7 + k) % 10) / 11, as: k ? ['with/steel', 'on/gear'] : undefined, dull: k === 2 });
       if (i % 20 === 0) mix.note('warm', i % 12, 0.5, 0);
       mix.step(beds, FRAME);
       ctx.pass(FRAME);
@@ -40,7 +40,7 @@ describe('the mixer', () => {
       expect(mix.counts.music).toBeLessThanOrEqual(VOICES.music);
     }
     expect(mix.counts.beds).toBe(3);
-    // Two sources, a gain and a panner for each, those that are just being faded out, and three beds.
+    // Two sources, a gain and a panner for each, for some a filter, those that are just being faded out, and three beds.
     expect(most).toBeLessThan((VOICES.effects + VOICES.music) * 4 * 2);
     for (let i = 0; i < 30 * 10; i++) {
       mix.step(silence(), FRAME);
@@ -49,6 +49,23 @@ describe('the mixer', () => {
     expect(mix.counts).toEqual({ effects: 0, music: 0, beds: 0 });
     expect(ctx.sources.size).toBe(0);
     expect(ctx.nodes.size).toBe(fixed);
+  });
+
+  it('plays what comes out of the fog dull, softer and from the middle, whatever it is told about the side, and lets the rest step back for it', () => {
+    const heard = (o: object) => {
+      const { ctx, mix, fixed } = mixer();
+      mix.play('forage', { gain: 0.8, pan: 0.7, ...o });
+      const [gain, ...rest] = [...ctx.nodes].slice(fixed).filter((n) => ['gain', 'filter', 'panner'].includes(n.kind));
+      return { gain: gain!.gain.value, kinds: rest.map((n) => n.kind).sort(), pan: rest.find((n) => n.kind === 'panner')!.pan.value };
+    };
+    expect(heard({})).toMatchObject({ gain: 0.8, kinds: ['panner'], pan: 0.7 });
+    expect(heard({ dull: true })).toMatchObject({ gain: 0.8 * DULLED.gain, kinds: ['filter', 'panner'], pan: 0 });
+    const stepsBack = (o: object) => {
+      const { ctx, mix } = mixer();
+      mix.play('forage', o);
+      return [...ctx.nodes].some((n) => n.kind === 'gain' && n.gain.value === DUCK.ambience);
+    };
+    expect([stepsBack({}), stepsBack({ dull: true }), stepsBack({ dull: true, own: true })]).toEqual([false, true, false]);
   });
 
   it('lets a blow that is coming through when there is no room, and none of the small ones', () => {

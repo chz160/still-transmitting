@@ -28,7 +28,7 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   The first radio was heard in a playtest and taken for a siren, so it is rarer now, is made of static, and says once in a game what it is (#125). **Nobody has listened to the new one.** All of it was measured in the browser (`tests/e2e/listen.spec.ts`): loudness on a phone's speaker, clicks, clipping, how different the cues are, and what is left of the music under a cue.
   Under the ground there is only the rock, with drops, an echo and music of its own.
 - Weather (#27): clear, rain and fog, told half a minute ahead by the light, a sign beside the hour and a message. Rain chills, puts out the torch in the hand, fills collectors, whose water can be seen, and lets noise carry less far.
-  Fog hides everybody beyond 11 m from each other. Fires and standing torches go on burning.
+  Fog hides everybody beyond 11 m from each other, and also where a noise comes from out there: it is dull, from no side and without a mark (#180). Whoever comes out of it is marked at once. Fires and standing torches go on burning.
 - Crabs, hares, deer and boars (#26), each in its region. They notice noise, the player and the Kept, and run from them; a boar charges. They give raw meat and hide, and come
   back after a day or two. They are heard and marked like the Kept when they cannot be seen, with marks of their own.
 - The first steps and the cards (#36). A new game asks with short prompts for six things, from walking to a fire, and one tap on the cross ends that. Five cards stop the game once each and say what the radio, a probe, a raid, a survey flag or a low need is and what to do. They never come in a fight, in a cave or two in a row, and
@@ -67,11 +67,11 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
   without needing a hand, and three notes. Neither of the two finds can be lost. A captive and a visitor are in the same cave, and bare hands get out of it whatever was opened or taken before.
   Slipping in there does not end a raid: it is back 20 s after coming out. "Under the ground" in `docs/ARCHITECTURE.md` says how to draw another cave.
 - The other three caves (#25). The Rootcellar in the Pinewood, behind growth that the machete cuts, has the steel pick and roots that crack underfoot. The Sump in the Fen, behind rubble that the steel pick breaks, has the filter mask, the modulator and a basin of ice-cold water with a
-  dry way round. The Choir under the beacon, behind spores that only the mask gets through, has pores that the root breathes out of. Four notes in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
-  capture can shut anybody out of the end. The modulator has no use yet, and the way out to the sea is not there: both come with #34.
+  dry way round. The Choir under the beacon, behind spores that only the mask gets through, and that hurt and drive back whoever tries without it (#179), has pores that the root breathes out of. Four notes in each. From the Rootcellar on some of the guards can see. What is opened stays open; no order of opening, dropping, storing, theft or
+  capture can shut anybody out of the end.
 - The story (#32). The first signal says whom to find, also to whoever skipped the opening. Fifteen notes by ten people lie in the caves, each on something that fits it, and open on a page that stops the world. The journal in the bag keeps them for every survivor, marks what is new, and says in one sentence what to do now.
   The beacon can be heard now and then: a clean note, with a mark at the edge that no warning has, from the direction of the next cave that can be opened, or of the gear that is needed for it, wherever that lies. It is explained the first time and keeps quiet around the Kept and on the night of a raid.
-  The course of events behind the notes is in section 12 of `docs/GAME_DESIGN.md`. Vale's words (#33) and the end (#34) have to fit it.
+  The course of events behind the notes is in section 12 of `docs/GAME_DESIGN.md`. Vale's words (#33) and both ends (#34) fit it.
 - Darkness and sight: a Kept is drawn only where there is light and nothing in the way. A hidden one is heard: treading, brushing through leaves, or
   a murmur of static while it stands still. Every sound that comes from somewhere has a mark that points there, and one that makes up its mind in the
   dark shows as a shape for a moment. This holds in every region of the island: landmarks hide what is behind them, and a Kept that one of them
@@ -103,7 +103,9 @@ Milestone 2 is complete: one can live on the island, day and night. The automate
 - The scene before the first raid (#137): once in a game, at dusk and at home, under 6 s, they are seen as they come together in the trees on the side that they will come from. It comes only when nobody is about and the hands are free, and otherwise not at all. **Whether that moment feels right on a
   phone is not known.**
 - The last room of the Choir (#33): Vale, who can be talked to and says something else to whoever has found ten notes, and the Warden, with three phases and four blows, each told by a pose, a mark and a sound. Both have a short entrance, once in a game. A phase that has been reached stays, for the next survivor too.
-  After the fight he sits, and the way to the root is open; there is nothing to do there yet (#34). "The last room" in `docs/ARCHITECTURE.md` says where #34 goes on. **Nobody has fought him with a thumb yet.**
+  After the fight he sits, and the way to the root is open. **Nobody has fought him with a thumb yet.**
+- The choice, both endings and what comes after (#34). At the root one decides in two steps between silencing the beacon and fitting the modulator. Whoever does not have it is told where it is, whether in the Sump, in a box, in somebody's bag, on the ground or with one of the Kept, and the signal leads there if they want. Each choice has four shots, 19 s, that end with the tender
+  leaving, then the credits, then one page that says what is different. After that the same survivor goes on on the same island: with a dark mast, half the attention and raids of three at most, or with a mast that warns and 14 m around it into which none of the Kept goes. It is saved before anything is shown, and the next survivor finds what was decided. **No phone has shown the endings yet, and nobody has decided there who did not know what comes.**
 
 On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 
@@ -111,16 +113,18 @@ On Cinder Ridge the cold wakes whoever sleeps without a fire close by.
 `npm run bot -- --seeds 20` plays three days on twenty seeds with the inputs of a person, prints a table, and fails if the game breaks or fewer than 18 of
 them do everything and live. CI runs it. `--style all` compares three ways to play, `--map test` uses the small map, and `--seed 7` tells what one of them does.
 If a survivor dies, it goes on with the next one and the table says how many it took. "Lived", the days and the cause are about the first one, as before, so the tables can be compared. All other numbers are about all of them.
-**The last fight** (#33), 20 seeds each, in the room itself, from the first time he gets up until he sits:
+**The last fight** (#33), 20 seeds each, measured again with #34. The bot begins inside the room, 5 m south of him and 1 m to the east, a few steps from the door by which one comes in, with full health and nothing said by Vale yet. The time is from the moment he gets up until he sits:
 
 | | careful: won | seconds | health left | careless: won |
 |---|---:|---:|---:|---:|
-| spear, vest, 2 bandages | 20 | 77 (57 to 110) | 73 | 8 |
-| bow with 40 arrows, spear, 2 bandages | 18 | 114 (83 to 167) | 62 | 1 |
-| stone axe, 2 bandages | 20 | 102 (59 to 138) | 54 | 1 |
-| machete, vest, 2 poultices | 20 | 53 (30 to 79) | 82 | 16 |
+| spear, vest, 2 bandages | 20 | 70 (54 to 102) | 72 | 10 |
+| bow with 40 arrows, spear, 2 bandages | 20 | 70 (49 to 111) | 76 | 1 |
+| stone axe, 2 bandages | 19 | 92 (64 to 129) | 73 | 2 |
+| machete, vest, 2 poultices | 20 | 49 (32 to 69) | 86 | 16 |
 
-From the mouth of the cave, with a machete and no vest, the careful one heard Vale, beat him and came out again in 19 of 20 games; the other time it came out without having tried. Whoever stands still and holds the button, or walks after him and holds it, never got past the first phase, with any of the four, in 20 games each.
+From before the mouth of the cave, with a machete and no vest, the careful one heard Vale, beat him, heard her again and came out in 19 of 20 games; the other time it was hurt on the way, heard Vale and came out without having tried. `--end silence` or `--end transmit` lets it choose at the root as well, by its input alone (#34).
+
+What follows is from #33 and was not measured again. Whoever stands still and holds the button, or walks after him and holds it, never got past the first phase, with any of the four, in 20 games each.
 
 Longer games work too, with `--days 10`. After about a week the bot has built and seen everything, and walks about.
 On the island, three days on seeds 1 to 20, with attention (#18), the animals (#26), raids on a base (#21), weather (#27) the caves (#24, #25), the gear (#28), the survivors (#29), their ruins (#30), the notes (#32), and lost packs and key gear (#141, #31), measured on 89d28a2. The numbers are about the bot and say nothing about fun. All but the first are means:
@@ -167,6 +171,12 @@ In the games before #25 those that were taken got out of the cave again and live
 Before the weather 9 of the careless ones lived ten days, and over three days next to nobody lost health to needs. **What is new is the cold of a wet night.** Rain takes the warmth of the night from 15 to 0, and the careless bot goes to
 its fire only when next to nothing is left. The careful ones go sooner and are home before dark. Whether people are caught like that is a question below, and the numbers are for the balance (#40).
 
+**Fog without marks (#180) changed little for the bot.** It is not told of what it could not place, so it knows as little as somebody without sound. The careful one over ten days on seeds 1 to 20, before and after: all 20 lived and had all key gear both times. Health lost to blows 133 and 152 on
+average, all but 14 and 28 of the 20 games together in caves, where there is no fog. The games go another way as soon as one animal looks up later, and the caves with them. In fog itself, 100 minutes before and 109 after, it took no blow before or after, and killed 6 animals each time.
+The bot sleeps through the nights and avoids what it sees, so this says that fog is not unfair to a careful player, and not whether it is tense.
+**The walk through the Fen to the Sump**, 17 s from its edge to the mouth, was made 80 times by a script that holds the stick and minds nothing: ten seeds, by day and at night, with nobody and with two Watchers beside the way, in clear air and in fog. It arrived each time, and boars, the only ones that hit it,
+hit it as often in fog as in clear air (16 times in 40 walks). With the Watchers there 93 noises came out of the fog in 20 walks.
+
 An earlier run had a game that was stopped (careful, seed 34, day 3), because a wall had been finished on top of a crab that lay there beaten. Since #94 a wall waits for a beaten animal too.
 
 On the test map, where the Kept come by day as well, all 20 careful bots lived and 19 did everything: one did not get to sleep.
@@ -195,14 +205,14 @@ On the test map, where the Kept come by day as well, all 20 careful bots lived a
 
 ## What comes next
 1. **Playtests that are due:** #47 (milestone 4) and #48 (milestone 5). Noah is on it and answers in the session or on the issue. More questions are at the end of this page.
-2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. Next are the two endings (#34), then the bot that finishes the story (#35), then its playtest (#49). All of them have what they need from the caves.
+2. **Milestone 6 (Story):** Vale and the Warden (#33) are there. So are the choice and both endings (#34). Next is the bot that finishes the story (#35), then its playtest (#49).
 3. **Milestone 7 (Release):** the first minutes and the cards for warnings (#36), then balance (#40), performance and memory (#41), a playthrough in the browser (#42) and the release (#43).
 4. **Bugs:** loading a copy (#150), tests that fail on a busy machine (#142), small gaps where the end of a survivor, lost packs and key gear meet (#160), a captive without the mask (#173).
 
 That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in every game of the bot and the tests, and `npm run ordeal` looks for ways to break it. That is no proof: most of the holes were found by reading, and not by random play.
 
 ## Known limits
-- The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave: nothing points to a lantern or a modulator in such a place. That matters for #34, which has to say where the modulator is.
+- The page about a death names the place of a bag, and the map marks it. What lies in the box of a ruin or loose is not on either. The signal and the goal in the journal lead there, but only for the gear that opens the next cave, and to the modulator for whoever has asked for it at the root: nothing points to a lantern in such a place.
 - On Noah's phone the first milestone ran well and stayed cool, but there are no numbers yet. The pause menu can show them; ask at #41 at the latest.
   Emulated numbers say nothing about a phone.
 - Any change to the shape of the state now needs a version, a migration and a fixture: "Saves" in `docs/ARCHITECTURE.md` has the steps, and a test fails without them.
@@ -222,6 +232,9 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
   a person has to be known to `sees` and to `engine.covered` (`docs/ARCHITECTURE.md`).
 
 ## To ask at the next playtest
+- The choice (#34): when the page came up at the root, what did you think each of the two would do, and to whom? Did you know enough to decide, did one of them look like the one that the game wants, and did you ever fear that a tap had done it already?
+- After the ending (#34): what did you see happen, as you would tell it to somebody? When you were back on the island, was it clear how you got there, and did you notice anything different before the first raid, or did you have to remember the page?
+- The safe place at the mast (#34): a line of the warning comes there every 30 s for good. After an evening in a base at the mast, is that still good to have, or would you rather have it less often once you know all four?
 - The Warden (#33): did you see what each of his blows would hit, and get out of it in time, also in the dark and with the sound off? When did you find out when he can be hurt, and was it too hard, too long or too easy? With which weapon?
 - Vale (#33): did you talk to her before you went to the root, and did you read all that she said? Who is she, as you would tell it to somebody, and what do you think is to be decided there?
 - The first minutes and the cards (#36): start a new game and do only what the yellow prompts say. Was there one that you did not understand, or that asked for something you had done or could not find? And later, when a card stopped the game: did it come at a bad moment, and did you know afterwards what the clicking of the radio is and what to do?
@@ -260,11 +273,12 @@ That no game becomes unwinnable (#31) is checked by `src/bot/keygear.ts` in ever
 - "Less flashing" and "Less shaking": please try both for ten minutes. Did you miss a hit or a warning with them on?
 - When raiders struck at your walls, could you see and hear which piece was about to fall? Did you repair during the attack, and did that feel like saving the base?
 - Weather: the same can follow itself, so about one rain in four lasts longer than the 240 s of the design, and one in twenty-five longer than a day. Should a spell of rain or fog always end after 240 s? Did you change your plans when rain or fog was announced, and was half a minute enough? Did you know why your torch went out, and that it was the rain that made you cold?
-- Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Did the fog feel dangerous, or only grey? Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
+- Fog (#180): when something was treading or calling out there and no mark said where, what did you do: go on, go home, stand still, or go hunting? Did you ever feel hit out of nowhere?
+- Is a wet night too hard without a roof or a fire? The careless automated player runs down to no warmth in it. Is the rain pleasant to look at and to listen to for four minutes, and does the phone get warmer in it?
 - The cell: did you see how loud you were, and did you get out?
 - Did you find the door, the pack and the way out without being told? Is the cave too dark on your phone, also outdoors?
 - Did you find the Tidewell, and what is in it? Were you ever lost in there, and for how long? Could you tell a doorway to a black room from rock?
-- The mouths that you could not open: did the words on the button tell you what to look for? Did you remember those places when you had it, and did you find them again?
+- The mouths that are shut (#179): what did you think that each of the three needs, and when did you know? Was one of the hints too plain or no help, and was it fair how the air on Cinder Ridge sent you back?
 - One picture of each cave: could you say which it is? Was any of them too dark, too brown or too crowded to find your way?
 - The Rootcellar: did you find out that the roots crack, and that going softly helps, before or after the Hollows came? Did you ever use the noise on purpose?
 - The Sump: did you wade or go round, and why? Was the cold a price that you could judge, or a nasty surprise?

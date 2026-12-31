@@ -5,6 +5,7 @@ import type { Point } from '../path.ts';
 import type { Sim } from '../sim.ts';
 import type { AreaId, Structure } from '../types.ts';
 import type { Area } from '../world/area.ts';
+import { isHaven } from './after.ts';
 import { canGetAt, outside, spotAt } from './keptErrands.ts';
 import { gapTo, hurtStructure, isRuin, middleOf } from './structures.ts';
 import { rob } from './theft.ts';
@@ -42,7 +43,7 @@ function track(sim: Sim, a: Area, from: Point, to: Point | Structure, most: numb
 /** Wherever the player is by then, also under the ground. Those who only watch leave nothing. Scouts leave tracks and flags. Those who probe have been at a wall as well, and at a box that they could get to. */
 export function nightVisit(sim: Sim, stage: Stage): void {
   const { home } = sim;
-  if (stage === 'watch' || home?.area !== 'island') return;
+  if (stage === 'watch' || home?.area !== 'island' || isHaven(sim, home, home.area)) return;
   const a = sim.areaOf(home.area);
   let from: Point | null = null;
   for (let i = 0; i < TRAIL.flags; i++) {
@@ -62,7 +63,7 @@ export function nightVisit(sim: Sim, stage: Stage): void {
   }
   if (stage === 'scout') return;
   const canReach = (s: Structure) => canGetAt(sim, a, { ...here, ...NOBODY }, s);
-  const near = sim.breakables.filter((s) => KNOCKS.has(s.kind) && !isRuin(s) && s.area === a.id && Math.hypot(s.x - home.x, s.y - home.y) <= home.r + 1 && !wasLit(sim, a.id, middleOf(s))).sort((p, q) => gapTo(p, here) - gapTo(q, here));
+  const near = sim.breakables.filter((s) => KNOCKS.has(s.kind) && !isRuin(s) && s.area === a.id && !isHaven(sim, middleOf(s), a.id) && Math.hypot(s.x - home.x, s.y - home.y) <= home.r + 1 && !wasLit(sim, a.id, middleOf(s))).sort((p, q) => gapTo(p, here) - gapTo(q, here));
   const box = near.find((s) => s.kind === 'storage' && canReach(s) && rob(sim, s));
   if (box) track(sim, a, here, box, TRAIL.prints);
   const wall = near.find((s) => s.kind !== 'storage' && s.hp > PROBE.damage * PROBE.unseen * 2 && canReach(s));

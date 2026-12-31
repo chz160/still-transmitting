@@ -73,7 +73,7 @@ describe('a barrier', () => {
     for (const b of BARRED) expect(b.from.length, b.name).toBe(b.area === 'island' ? 1 : 2);
   });
 
-  it.each(BARRED)('$name says what it takes and lets nobody past without that: not walking, running, pressing, dodging, nor after a reload, and nothing thrown', (b) => {
+  it.each(BARRED)('$name answers whoever tries and lets nobody past without that: not walking, running, pressing, dodging, nor after a reload, and nothing thrown', (b) => {
     for (const side of b.from) {
       // Everything but the one thing. Tools for the same kind of work do not do.
       const rest = [...KEY_GEAR, 'stoneAxe', 'stonePick', 'spear', 'torch'].filter((id) => id !== KEY[b.barrier]) as ItemId[];
@@ -89,13 +89,17 @@ describe('a barrier', () => {
         if (i === 450) sim = reload(sim);
         const turn = rng.range(-0.7, 0.7);
         const move = { x: go.x * Math.cos(turn) - go.y * Math.sin(turn), y: go.x * Math.sin(turn) + go.y * Math.cos(turn) };
+        // Spores would be the end of whoever tries for so long, and this is about where they get to.
+        sim.state.player.hp = 100;
         run(sim, 1 / 30, { move, action: i % 40 < 20, dodge: i % 35 === 0 });
         said.push(...sim.events);
         if (past(sim, b, side) >= -0.3) expect.fail(`got to ${past(sim, b, side)} at tick ${i}`);
         // Around the side of it neither.
         if (i % 90 === 0) standAt(sim, side.x, side.y, Math.atan2(-side.dy, -side.dx));
       }
-      expect(said.some((e) => e.type === 'refused' && e.why === b.barrier)).toBe(true);
+      // Growth and rubble say something, spores are felt instead.
+      expect(said.some((e) => e.type === 'refused' && e.why === b.barrier)).toBe(b.barrier !== 'spores');
+      expect(said.some((e) => e.type === 'cough' && e.damage > 0)).toBe(b.barrier === 'spores');
       expect(said.some((e) => e.type === 'nodeHit' || e.type === 'entered')).toBe(false);
       expect(sim.nodeOn(sim.area, b.node.tile)).not.toBeNull();
       // What is put down stays on this side, or it could be something that is needed to get to the other.
@@ -192,8 +196,12 @@ describe('a barrier', () => {
     const { x, y } = mouthOf('choir');
     const sim = game('machete', 'steelPick');
     put(sim, 'island', x, y + 1, -Math.PI / 2);
+    expect(pickTarget(sim)).toMatchObject({ verb: 'enter', obstacle: 'spores' });
     run(sim, 1, press);
     expect(sim.state.player.area).toBe('island');
+    // The air has driven them back, and they come again.
+    expect(sim.state.player.y).toBeGreaterThan(y + 1.5);
+    put(sim, 'island', x, y + 1, -Math.PI / 2);
     expect(pickTarget(sim)).toMatchObject({ verb: 'enter', obstacle: 'spores' });
     sim.state.player.pack.push({ item: 'filterMask', n: 1 });
     run(sim, 0.2);

@@ -8,7 +8,9 @@ import { BEDS, BED_NAMES, FOLLOW, SWELL, TORCH_FIRE, WEATHER, WINDY, type Bed } 
 import type { Weather } from '../data/weather.ts';
 import { worldToScreen } from '../render/direction.ts';
 import type { Sim } from '../sim/sim.ts';
+import { isSilent } from '../sim/systems/after.ts';
 import { gathering } from '../sim/systems/attention.ts';
+import { isOpen } from '../sim/systems/caves.ts';
 import { darkness, phase } from '../sim/systems/time.ts';
 import { G, type Area } from '../sim/world/area.ts';
 import { silence, type Levels } from './mixer.ts';
@@ -49,7 +51,8 @@ export class Scape {
     if (under !== this.under) this.since = FOLLOW.every;
     this.under = under;
     const own = CAVES[cave?.id ?? CAPTURE.cave].sound;
-    this.bed = own.bed;
+    // The root is what one hears in there.
+    this.bed = isSilent(sim) && own.bed === 'choir' ? 'cave' : own.bed;
     this.mood = this.under ? own.mood : phase(sim);
     const { stage, raid } = sim.state.attention;
     // Once a raid has had enough nobody else comes, and what is over is not to be heard any longer. Under ground there is only the rock.
@@ -82,12 +85,14 @@ export class Scape {
     const wind = WINDY[region] * swell(t, SWELL.wind) * rest;
     levels.breeze.gain = BEDS.breeze.gain * wind * (1 - dark);
     levels.dark.gain = BEDS.dark.gain * wind * dark;
-    this.sea(sim.area, p.x, p.y, yaw, rest * swell(t, SWELL.sea));
+    this.sea(sim.area, p.x, p.y, yaw, rest * swell(t, SWELL.sea), sim.clearFor);
     this.fires(sim, yaw);
+    // Neither the beacon nor the root is there any more.
+    if (isSilent(sim)) return;
     const mast = sim.area.places.find((o) => o.id === 'mast');
     if (mast) this.place('mast', mast.x - p.x, mast.y - p.y, yaw, fall(Math.hypot(mast.x - p.x, mast.y - p.y), BEDS.mast.within!) * rest);
     // The spores hum to somebody in front of them as well, and not only behind them.
-    const mouth = sim.area.places.find((o) => o.mouth && PLACES[o.id].cave === 'spores')?.mouth;
+    const mouth = sim.area.places.find((o) => o.mouth && PLACES[o.id].cave === 'spores')?.mouth ?? sim.area.nodes.find((n) => n.kind === 'spores' && isOpen(sim, n.x, n.y));
     if (mouth) this.place('choir', mouth.x - p.x, mouth.y - p.y, yaw, fall(Math.hypot(mouth.x - p.x, mouth.y - p.y), BEDS.choir.within!));
   }
 
@@ -100,7 +105,7 @@ export class Scape {
   }
 
   /** The sea is on the side where most of it is near. Only salt water: a pond lies still. */
-  private sea(a: Area, px: number, py: number, yaw: number, share: number): void {
+  private sea(a: Area, px: number, py: number, yaw: number, share: number, clear: number): void {
     const within = BEDS.sea.within!;
     let nearest = Infinity;
     let [dx, dy, all] = [0, 0, 0];
@@ -120,6 +125,8 @@ export class Scape {
     }
     if (nearest >= within) return;
     this.place('sea', (dx / all) * within, (dy / all) * within, yaw, fall(nearest, within) * share);
+    // In fog it is somewhere, like everything that is too far off to be seen.
+    if (nearest > clear) this.levels.sea.pan = 0;
   }
 
   /** All fires in reach are one, from the middle of them. A louder one pulls it to its side, so nothing jumps when another becomes the nearest. */

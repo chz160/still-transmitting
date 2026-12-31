@@ -140,7 +140,7 @@ Small choices made without asking. Newest last.
 - **On the island each region keeps its own lull and its own watchers** (`data/regions.ts`): nobody in the first four minutes, then a Watcher after
   45 to 80 quiet seconds, two in the Pale Orchard after 25. What they come for goes by attention. Whoever is left 45 m behind is forgotten.
 - **A Kept that finds no way to the player in six tries stays away.** Looking on would cost time in one tick, and only somebody who is shut off is that hard to reach.
-- **A cave mouth says what it takes, not where that is (#25).** The words name the tool and nothing else, and the page of the map says the same once the mouth has been seen. Where the tool lies would be the end of looking for it.
+- **A cave mouth says what it takes, not where that is (#25).** The words name the tool and nothing else, and the page of the map says the same once the mouth has been seen. Where the tool lies would be the end of looking for it. (Replaced by #179: the words only hint, and spores say nothing. See "The mouths of the caves are puzzles".)
 - **A finished piece only gets in the way once nobody is inside it.** Until then it works but can be walked through, so nobody is pushed, shut in or stuck, and
   whoever stands there simply walks out. The same goes for a Kept or an animal, also one that lies on the ground: it is gone after 3 seconds, a Kept after 20 at most. Loose items under it move beside it. Nobody who is pushed,
   dragged or on their way in ends up inside a piece either.
@@ -495,7 +495,7 @@ Small choices made without asking. Newest last.
 - **Roots crack for whoever does not go softly, and not under everybody.** They are never the only way, and the great cellar can be crossed without touching one. They do not hurt: what they cost is who comes. That makes them a tool as well, for calling the blind away from where one wants to go.
 - **The black water is a price and not a danger.** Crossing costs a third of a full warmth and no health. It costs an empty warmth about 17 health, which is what the word about the cold is for. A warmth that is low already, or standing about in it, is what hurts, some time after the warning about the cold. It never freezes anybody who goes on.
 - **The breath of the root hurts through the mask too.** If the mask took it away, there would be nothing left to do in the Choir but walk; and nobody gets in there without a mask. Ten health for one blow is less than one from the weakest of the Kept.
-- **The mask has to be in the bag (#25).** Worn from a box it would be a flag and not a thing. It goes on by itself, because one more button on a phone for something that nobody would ever decide against is one too many. "Filter mask on" and the mask on the face say so; the words only once in a while, as with the hazards, and the face always.
+- **The mask has to be in the bag (#25).** Worn from a box it would be a flag and not a thing. It goes on by itself, because one more button on a phone for something that nobody would ever decide against is one too many. "Filter mask on: you can breathe" and the mask on the face say so; the words only once in a while, as with the hazards, and the face always.
 - **Whoever a Caller brings into a cave is gone once the player has left (#25).** They have no post to go back to. Left where they were, they stood at the mouth and hit whoever came in again, days later. Giving them a post would fill the cave with every visit.
 - **Spores stay for good,** also for later survivors: they are the one barrier whose key has to be carried and not only found. Whoever left a pack in the Choir gets in through the mouth without it, or the mask itself could lie where nobody can fetch it.
 - **Growth and rubble inside a cave close a store or a shorter way, never the only way on.** The one exception are the spores in the Sump, right behind the place where the mask lies.
@@ -892,6 +892,19 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 
 **The little phone in the settings** that shows the size of the buttons is gone on screens under 400 px of height: a fourth switch needs its room. On larger screens it is still there.
 
+## Fog that hides something (#180)
+
+- **In fog the marks go and the sounds stay.** This is the one exception to the rule that everything heard is also shown, which `PROMPT.md` and `CLAUDE.md` state and which holds everywhere else. chz160 asked for it in the playtest (#47) and decided on 31 December that somebody who plays without sound may know less there:
+  "If someone is playing without sound they're nerfing themselves." Taking the sounds away as well would have kept the rule, but then nobody would know that there is something to be afraid of.
+- **What is heard says nothing of where:** no side, the same loudness from 11 to 24 m, and dull. With a loudness that falls with the distance one could walk to and fro and find out.
+- **It does not say what it is either.** A deer at its food and one of the Kept are treated alike, and music steps back for both. Whoever knows the sounds can still tell some of them apart.
+- **Kept hidden by fog are heard to tread up to 17 m away,** also by day. In clear air they are heard only up to 14 m and only while something hides them. Without this one would hardly ever have heard anybody: by day the Kept that stand and watch make no other noise. 17 m is also where birds and animals fall silent for them.
+- **Fairness stands above the wish.** Whoever comes out of the fog is announced with a mark, although in clear air one that is in plain view would not be. From there they need more than two seconds, and whoever runs into them has more than one. The table is in `GAME_DESIGN.md`, section 10.
+- **No birds in fog.** They fly up on the side of the one that comes near, and that would point at it. That they are gone is also part of what makes the fog noticed.
+- **The base is not hidden.** Every blow on a wall, a theft and a trap have their marks through any fog, because losing a base without knowing is no fear but bad luck. So have the raid and the beacon.
+- **The gain is hunting.** The Kept already saw no farther than the player. Fog now also dulls steps for deer and hares, by as much as rain hides noise. Not for boars, whose grunt is the warning, nor for the ears of the Kept: they are to be no better off than before, and with the player's own steps dulled nobody would mind how they walk.
+- **The bot is not told of what it cannot place.** It would need another mind for "somewhere out there".
+
 ## Tests on a busy machine (#142)
 
 - **A test of the simulation may work for 120 seconds of processor time** (`tests/helpers/limit.ts`), not 120 seconds on the clock. Vitest's own limit cannot end a test that is at work, only call it too slow afterwards, so on a busy machine it failed tests that were fine.
@@ -920,5 +933,42 @@ is through after 52 s of play; people read, look and wander, and nobody has time
 - **They say nothing.** She introduces herself, and for each phase there is one line that says what to do in it. So whoever skips a scene, or plays without them, misses nothing.
 - **Nobody else of the Kept comes in there.** Two kinds of blows at once could not be told apart, and he is enough.
 - **He is not killed.** He sits down, and she says that he is off duty. He was a colleague who was told to look after something.
-- **She does not say what there is to choose, nor what would become of her.** With ten notes she says that something is to be decided and that she would sooner not do it alone. Everything else is for #34.
+- **She does not say what there is to choose, nor what would become of her, before he sits.** With ten notes she says that something is to be decided and that she would sooner not do it alone. Everything else comes after the fight.
 - **How hard it is** was set with the bot: a careful one, which notices a blow after about a third of a second and misses some, should win about nine in ten in one to two minutes, with half of its health or more, with any of the four sets of gear in `docs/PROGRESS.md`. A careless one should mostly lose. With a machete it does not: it wins 16 of 20. That is left so, because the machete lies in the first cave and is what the caves pay with. With nothing but a club the careful one wins 10 of 20. Whether that is right for people is asked at the playtest.
+
+## The choice and both endings (#34)
+- **The choice is at the root and not in Vale's words.** She is somebody who loses her life by one of the two, so a button in her mouth would be a plea. She says what is lost with either if she is asked, and what she does not know, and leaves it there.
+- **Which card is on the left goes by the number of the game.** Left or first reads as the usual one, and the right side is nearer to most thumbs. Half of all games have it the other way round, and in one game it is always the same, so that nobody who looks again finds them changed.
+- **The button of the second page is on the other side than the card that was tapped.** A page that does nothing for a moment stops a double tap, but not somebody who taps on while reading. That finger now finds nothing under it. Both ends have the same button in the same colour, because the usual one of the game means "go on" and both do.
+- **What the second page says about a modulator that is not there is the place that it is in at this moment.** "Lead me there" is a tap of its own and not the default, because somebody may not want an arrow. The signal then leads over whatever is in the way, first to gear that opens a cave.
+- **The next survivor has to ask again.** That their predecessor was looking for something is in nobody's journal.
+- **Saved before the scene, and the scene again after a closed game.** The other way round a phone call at the wrong moment would have given a second try, and that is a choice that can be undone.
+- **They come back because the tender does not get anywhere.** One person, a little fuel, open sea. That is true to a game that never had another land in it, costs no scene, and takes nothing away from the ending: they left, and they turned round. That the choice is offered after the credits and not made for them is the wish of the brief: "may keep surviving".
+- **They land at the landing nearest to their base and not at the last room.** Coming up from there would be the way home through three rooms and spores for nothing.
+- **Silent: half the attention and at most three in a raid,** and the raids do not stop. Without them nothing on the island would be asked of anybody any more, and the walls would be for nothing.
+- **Transmitting: a safe place of 14 m and not a safe island.** It is worth walking to and building in, and everything else stays as it was. Those who chase somebody turn round a metre before it, or they would stand on the line and wait. A raid for somebody in there is over for that night, or one could wait there for the end of each.
+- **The Kept keep away because the warning tells them to.** Vale wrote it for everybody, and the Kept do what they are told by the light.
+- **In silence Vale is simply not there any more.** The ending has shown her sit down beside Tobias. A body would be the one thing in this game that is there to shock.
+- **Both endings have the same four pictures.** So neither is the short one or the bad one. Vale is not at the boat in either: she says herself that she cannot leave her place, and in the one ending in which she does it is because the root lets go of her.
+- **The boat lies in a basin that is only in the endings.** A way out that can be walked would need a cave of its own, and a boat that one could take without having decided.
+- **The credits name nobody.** No name of a person is in the repository. What stands there of the game itself, who lived how long and who decided, is worth more than a list. A test holds the page to `CREDITS.md`, to `package.json` and to the licence in the package.
+- **They are under Picture in the settings.** The column beside has no room on the lowest phone, and the title should not have one more button for something that is read once.
+- **The warning has a sound of its own** and not that of the signal: seven uneven notes on a steady one. It must not be taken for the clean note that leads somewhere, and not for a voice.
+- **The search for a way out of `walk` of the Warden is gone.** It was for a fight that has led him out of his room. From every place that he can get to he comes in again without it, as before within about ten seconds; a test tries them.
+- **The same words do not stand twice in the messages** if they are said again while they are still there.
+
+## The mouths of the caves are puzzles (#179)
+
+- **Wished for in the playtest (#47):** no name of a tool at a cave that is shut, and spores that hurt and drive back in place of words. "Let the player solve the puzzle of entry to the caves if they're blocked."
+- **"Tough as cable. It wants a proper edge" and "Jammed tight. It wants more than stone".** Each says what the stuff is like, that something would do it, and what will not. Every edge and pick that can be made is of stone, so neither sends anybody into the recipes. Whoever holds a machete or a steel pick thinks of it at once.
+  Not taken: "Stone only bruises it" says nothing about cutting. "It takes steel" names half of the pick, and would send somebody with a machete to the rubble. "You need the right tool" is true of every door and helps nobody.
+- **The button shows the barrier and not the tool.** The words only hint, but the picture was a machete and a pick. With the tool in the bag it is there, and that is the moment in which it should be.
+- **The button at spores is not dimmed and names nothing.** It says "Go in", and that is what it does. A dimmed one would tell that something is missing before anybody has breathed it.
+- **They may kill** (Noah: "that's ok. They were being stupid"). So there is no floor of health, not even for somebody who has only a little left and tries for the first time: they have seen the flakes, heard the figure cough, and see how much health they have.
+- **But never by a thumb that only stays where it is.** Somebody who is pushed back and does not let go would otherwise go in again every two seconds, and that is no decision. The try counts by the direction of the stick and not by the cough, or every blow from one of the Kept would have made a new one of it.
+- **Three seconds without a loss** after each, by a clock of its own. By the time since the last harm of any kind, spores would have done nothing to somebody who starves, who loses health all the time.
+- **They stand still until they let go,** instead of walking on the spot in front of it. It looks like getting one's breath back, and tells that the stick is not the way in.
+- **It does not go by the vest or by any other gear,** and gives no moment of safety from the Kept, or it would be a way to stand in a fight.
+- **Whoever may go in without the mask holds their breath** and is told why. It used to be the same button as anywhere, but next to air that hurts everybody else that would look like a mistake. The words say "something was left in there", because it may be somebody else's.
+- **The goal in the journal** names a thing only once somebody has had it in their hands, as before, but no longer says that one needs it to get to Vale. For whoever is lost the signal leads to the cave where the next thing lies, and the goal says that there is something in it.
+- **What somebody died of is what hurt them last.** Hunger in the same moment used to take the place of it.

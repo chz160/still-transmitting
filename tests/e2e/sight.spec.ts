@@ -261,6 +261,9 @@ for (const who of ['Kept', 'boar'] as const) {
 /** One of every event there is. The type check fails when a new one is missing here. */
 const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x' | 'y'> } = {
   step: { type: 'step', ground: 4, loud: 8 },
+  cough: { type: 'cough', dx: 0, dy: 1, damage: 12 },
+  tickle: { type: 'tickle' },
+  holdsBreath: { type: 'holdsBreath' },
   swing: { type: 'swing' },
   rummage: { type: 'rummage', node: -1, kind: 'bush', dx: 1, dy: 0 },
   nodeHit: { type: 'nodeHit', node: -1, kind: 'pine', dx: 1, dy: 0, weak: false },
@@ -295,6 +298,10 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   wardenStrike: { type: 'wardenStrike', id: 900, blow: 'swing', hit: false },
   wardenCrash: { type: 'wardenCrash', id: 900, relay: 0 },
   relay: { type: 'relay', index: 0, on: true },
+  chosen: { type: 'chosen', choice: 'silence' },
+  returned: { type: 'returned' },
+  decided: { type: 'decided', choice: 'silence', by: 'Tomas Farrow' },
+  warning: { type: 'warning', line: 0 },
   keptHear: { type: 'keptHear', id: 900 },
   keptDown: { type: 'keptDown', id: 900 },
   keptDrag: { type: 'keptDrag', id: 900 },
@@ -342,17 +349,19 @@ const EVENTS: { [T in SimEvent['type']]: Omit<Extract<SimEvent, { type: T }>, 'x
   looked: { type: 'looked', clue: 'marks', first: true },
   met: { type: 'met', who: 'vale' },
   talk: { type: 'talk', talk: 'stranger' },
-  // The last two, because they stop the game until the player gets up.
+  // The last three, because each opens something that the world stands still for.
   captured: { type: 'captured', cause: 'kept' },
   woke: { type: 'woke', by: 'dawn', night: { fires: 0, water: 0, meat: 0, hares: 0 }, sky: 'clear' },
+  root: { type: 'root' },
 };
 /**
  * These make no sound: a message, a page that opens, a miss, the name of a place, somebody who comes ashore, and a fall that the blow before it is heard for. That something had to stay on the ground
  * is only a word about what the player has just done, and that is heard in the same moment. That the Warden goes back is a message to somebody who has left the room.
+ * The root opens a page, what was chosen is told by a scene, and what somebody before them has chosen by a message.
  */
-const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack'];
+const SILENT: SimEvent['type'][] = ['refused', 'spilled', 'openBox', 'openPack', 'openCook', 'keptDown', 'dodged', 'region', 'found', 'hazard', 'holdsBreath', 'landed', 'captured', 'woke', 'fooled', 'unmoved', 'read', 'ruin', 'reclaimed', 'met', 'talk', 'wardenBack', 'root', 'chosen', 'returned', 'decided'];
 /** These are heard in the player's own head, without a direction. */
-const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'looked'];
+const TOLD: SimEvent['type'][] = ['used', 'crafted', 'burnedOut', 'doused', 'need', 'defeat', 'entered', 'masked', 'cough', 'tickle', 'looked'];
 
 test('every event that is heard from somewhere gets a mark there, every sound has its look, and there is no mark without a sound', async ({ page }) => {
   await hold(page, false);

@@ -5,6 +5,7 @@ import { FOG, RAIN, SPELL, type Weather } from '../../data/weather.ts';
 import { has } from '../pack.ts';
 import { Rng } from '../rng.ts';
 import type { Sim } from '../sim.ts';
+import type { Point } from '../path.ts';
 import type { AreaId, Sky } from '../types.ts';
 import { regionAt } from '../world/area.ts';
 import { getArea } from '../world/world.ts';
@@ -82,15 +83,27 @@ export function comingUp(sim: Sim): { what: Weather; near: number } | null {
 }
 
 /** How much of it is there: it grows from 0 to 1, and fades again before something else comes. */
-export function strength(sim: Sim): number {
+export function strength(sim: Sim, area?: AreaId): number {
   const { tick, weather: { now, since, until, next } } = sim.state;
-  if (skyOver(sim) === 'clear') return 0;
+  if (skyOver(sim, area) === 'clear') return 0;
   const goes = until !== null && next !== null && next !== now ? (until - tick) / ticks(SPELL.swells) : 1;
   return Math.max(0, Math.min(1, (tick - since) / ticks(SPELL.swells), goes));
 }
 
 /** How far one sees by day, or toward a light at night. For the player's eyes and for everybody else's. */
 export const clearFor = (sim: Sim): number => (skyOver(sim) === 'fog' ? DAY_SIGHT + (FOG.sight - DAY_SIGHT) * strength(sim) : DAY_SIGHT);
+
+/**
+ * Whether the fog hides where something happens: it is too far off to be seen, and so it has no mark and is heard dull, from no side (`DULLED` in `data/sounds.ts`). The one answer for sounds, marks
+ * and the ears of the bot. It closes in and opens again with the sight. What is heard and marked through it all the same is `THROUGH_FOG` in `data/cues.ts`.
+ */
+export const lostInFog = (sim: Sim, at: Point): boolean => {
+  const p = sim.state.player;
+  return sim.clearFor < DAY_SIGHT && Math.hypot(at.x - p.x, at.y - p.y) >= sim.clearFor;
+};
+
+/** The part of the player's steps that is left for animals which only run from them. */
+export const stepsCarry = (sim: Sim): number => (skyOver(sim) === 'fog' ? 1 - FOG.dulls * strength(sim) : carries(sim));
 
 /** Whether a torch cannot be lit: the rain has only just put it out, and nothing has dried since. */
 export const tooWet = (sim: Sim): boolean => sim.state.player.soaked >= RAIN.douses;

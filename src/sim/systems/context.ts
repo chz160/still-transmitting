@@ -1,6 +1,8 @@
+import { ROOT } from '../../data/after.ts';
 import { ANIMALS } from '../../data/animals.ts';
 import { FISTS, ITEMS, WATER, WEAPON_IDS, type ItemId, type ToolStats } from '../../data/items.ts';
 import { NODES, type Harvest, type NodeKind } from '../../data/nodes.ts';
+import { SPORES } from '../../data/hazards.ts';
 import { BUILD, STRUCTURES } from '../../data/structures.ts';
 import { RELAY, VALE } from '../../data/warden.ts';
 import { COMBAT, DT, HARVEST, PICKUP, PLACE, PLAYER, TARGET } from '../../data/tuning.ts';
@@ -18,9 +20,10 @@ import { staysThere } from './capture.ts';
 import { isAngry, isAnimal, type Foe } from './foes.ts';
 import { canHit } from './keptMove.ts';
 import { sees } from './light.ts';
+import { rootAt } from './ending.ts';
 import { canStart, valeAt } from './warden.ts';
 import { gapTo, isRuin, middleOf, nearestPoint } from './structures.ts';
-import { leftInside, shutBy } from './ways.ts';
+import { barredBy } from './ways.ts';
 
 interface Common {
   x: number;
@@ -36,7 +39,7 @@ export type Target = Common &
     | { verb: WorkVerb | 'cook'; piece: Structure; item?: ItemId } | { verb: 'enter'; place: PlaceId; index: number }
     | { verb: 'recover'; lost: LostPack } | { verb: 'look'; clue: ClueId; index: number }
     | { verb: 'read'; of: Fallen }
-    | { verb: 'talk' } | { verb: 'start'; index: number }
+    | { verb: 'talk' } | { verb: 'start'; index: number } | { verb: 'decide' }
   );
 
 /**
@@ -55,9 +58,15 @@ const RANK = { attack: 0, job: 1, story: 2, pickup: 3, landing: 4, noted: 5, hun
 /** Nothing of a heap fits into the bag. A press then opens the page on which things can be swapped, so this is no obstacle like any other. */
 export const opensPack = (t: Target | null): boolean => t?.verb === 'recover' && t.obstacle !== undefined;
 
+/** Spores do not say what they are: a press goes into them, and `choke` is the answer. */
+export const intoSpores = (t: Target | null): boolean => t?.obstacle === 'spores';
+
+/** A press would only say why not. The button and the mark on the ground are dimmed. Not at spores, or both would tell beforehand what comes of it. */
+export const isStopped = (t: Target | null): boolean => t?.obstacle !== undefined && !opensPack(t) && !intoSpores(t);
+
 /** These need a press of their own. Otherwise a thumb held down while chopping would throw the wood into the nearest fire, open a page, or finish off a Kept. */
 const DELIBERATE: ReadonlySet<Target['verb']> = new Set<Target['verb']>(['feed', 'cook', 'hang', 'store', 'sleep']);
-const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
+const isDeliberate = (t: Target) => DELIBERATE.has(t.verb) || opensPack(t) || t.verb === 'look' || t.verb === 'read' || t.verb === 'talk' || t.verb === 'decide' || ('piece' in t && isRuin(t.piece)) || (t.verb === 'enter' && !t.obstacle) || (t.verb === 'attack' && lies(t.foe));
 /** Does nothing to anybody. The Warden on his root or on his way there is one of them: from across the room a bow would be on him before Vale could be talked to. */
 const lies = (foe: Foe): boolean => foe.mode === 'down' || foe.mode === 'rooted' || foe.mode === 'back';
 
@@ -80,7 +89,7 @@ interface Choice {
 }
 
 /** Everything that the button can be for. A new kind of target (door, companion) is one more function in this list. */
-const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals, vale, relays];
+const SOURCES: ((sim: Sim, offer: Offer, bank: number) => void)[] = [threats, game, looseItems, lostPacks, pieces, nodes, water, mouths, clues, journals, vale, relays, root];
 
 export function weaponStats(weapon: ItemId | null) {
   return weapon ? ITEMS[weapon].tool! : FISTS;
@@ -114,6 +123,7 @@ export function aimAt(t: Target | null): Aim | null {
   if (t.verb === 'look') return { on: 'clue', id: t.index };
   if (t.verb === 'read') return { on: 'journal', id: t.of.nth };
   if (t.verb === 'talk') return { on: 'vale', id: 0 };
+  if (t.verb === 'decide') return { on: 'root', id: 0 };
   if (t.verb === 'start') return { on: 'relay', id: t.index };
   if (t.verb === 'recover') return { on: 'pack', id: t.lost.id };
   if ('piece' in t) return { on: 'piece', id: t.piece.id };
@@ -305,7 +315,7 @@ function nodes(sim: Sim, offer: Offer): void {
       const def = NODES[n.kind];
       const d = Math.hypot(n.x - p.x, n.y - p.y) - def.radius;
       // What it takes for a barrier is said from a little farther off, because a figure that stands right in front of it covers it.
-      const reach = def.barrier ? PLACE.barrierReach : HARVEST.reach;
+      const reach = def.harvest === 'pass' ? SPORES.reach - def.radius : def.barrier ? PLACE.barrierReach : HARVEST.reach;
       if (d > reach + TARGET.linger || !inArmsWay(sim, a, p, n)) continue;
       const key = def.barrier && keyTo(p.pack, def.barrier);
       if (key && def.harvest === 'pass') continue;
@@ -395,11 +405,11 @@ function mouths(sim: Sim, offer: Offer): void {
   }
   sim.area.places.forEach(({ id, mouth, shut }, index) => {
     if (!mouth) return;
-    const by = leftInside(sim, id) ? null : shutBy(sim, id);
+    const by = barredBy(sim, id);
     // What stands in the way is something to work on itself.
     if (by && shut !== undefined) return;
     const d = Math.hypot(mouth.x - p.x, mouth.y - p.y);
-    offer(RANK.story, d, d - PLACE.enterReach, { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, ...(by && { obstacle: by }) });
+    offer(RANK.story, d, d - (by === 'spores' ? SPORES.reach : PLACE.enterReach), { verb: 'enter', x: mouth.x, y: mouth.y, place: id, index, ...(by && { obstacle: by }) });
   });
 }
 
@@ -439,6 +449,15 @@ function relays(sim: Sim, offer: Offer): void {
     const d = Math.hypot(x - p.x, y - p.y);
     if (d < RELAY.reach + TARGET.linger && canStart(sim, index) && inArmsWay(sim, sim.area, p, { x, y })) offer(RANK.job, d, d - RELAY.reach, { verb: 'start', x, y, index });
   });
+}
+
+/** The root in the last room, once the Warden sits, until somebody has decided. */
+function root(sim: Sim, offer: Offer): void {
+  const at = rootAt(sim);
+  if (!at) return;
+  const p = sim.state.player;
+  const d = Math.hypot(at.x - p.x, at.y - p.y);
+  if (d < ROOT.reach + TARGET.linger) offer(RANK.story, d, d - ROOT.reach, { verb: 'decide', ...at });
 }
 
 /** Walks a straight line in short steps. False as soon as one of them is refused. */

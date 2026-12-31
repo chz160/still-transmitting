@@ -55,10 +55,12 @@ bot ───────────────┘                            
   The lines of a piece that is only marked out are too low to count, and one that is begun counts as far up as it has come. Dead trees and reeds are left out, because one sees a body through them. `engine.buried` asks about the ground alone, for the
   health bar.
 - **Cues** (`data/cues.ts`): every sound has an entry in `SOUND_CUES`, either the look of its mark or what says the same on the screen. A sound
-  without one does not compile. Those with `far` get a mark even in plain view when they are some way off. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). The one exception are those who wake a sleeper: `Game.start` marks them however far off they are, for 4 seconds. An event is taken for somebody
+  without one does not compile. Those with `far` get a mark even in plain view when they are some way off. Whatever has a direction is played through `Game.playAt`, which also makes the mark (`ui/marks.ts`). Those who wake a sleeper do not: `Game.start` marks them however far off they are, for 4 seconds.
+  **The one exception to "what is heard is shown" is fog:** where `lostInFog` (`systems/weather.ts`) says yes, `playAt` makes no mark and plays the sound with `dull`: without a side, as loud from anywhere, and through a filter (`DULLED`). An event that must be marked all the same goes into `THROUGH_FOG`. Nothing else may tell where somebody is out there: a new picture or a new
+  sound that points at one asks `lostInFog` too. An event is taken for somebody
   else's doing, and so marked at any distance when unseen, unless it is in `OWN_EVENTS`. The marks make room for the bars, messages, buttons and the words at the outline (`TAKEN` in
   `ui/marks.ts`). Whatever moves or changes one of these sets `marks.stale`, before `Hud.update` in the same frame. A button may not grow into its place, only the
-  picture on it: the marks measure it as soon as it is there. `audio/signs.ts` finds the small sounds of Kept that are near and hidden, and the plants that they brush through. It reads the state and is never saved.
+  picture on it: the marks measure it as soon as it is there. `audio/signs.ts` finds the small sounds of Kept that are near and hidden, or in the fog (`IN_FOG`), those who come out of it (`LOOMS`), and the plants that they brush through. It reads the state and is never saved.
 - **Sound** (`src/audio`, numbers in `data/sounds.ts`, `data/music.ts` and `data/levels.ts`). A sound is a recipe of tones and noise (`recipes.ts`). After the first tap the `Bank` (`clips.ts`) renders
   all of them into memory, a few at a time and off the main thread, and the `Mixer` only plays pieces of that: 3 or 4 nodes for each sound, gone when it is over. What is not ready yet is built on the spot.
   - `Sound` (`sound.ts`) decides whether there is any sound at all: not before a tap, not while the page is hidden, not on a page that was left open. Whatever is played meanwhile is dropped. `log` has the names in any case.
@@ -161,7 +163,7 @@ bot ───────────────┘                            
   Decoys on the ground are drawn by `render/decoys.ts`: tins, their shadows and their rings, one draw call each however many there are.
 - **Weather** (`systems/weather.ts`, numbers in `data/weather.ts`): `state.weather` has what there is now, the ticks at which it began and ends, what comes next once that is decided, and the number of the spell.
   Each spell has dice of its own, by the seed and that number, so weather never shifts anything that `sim.rng` decides. `stepWeather` comes first in a step and goes by the clock, over as many spells as have passed: it is right after sleep, after
-  `skipTime` and after a load. `until: null` means that it stays, as in `peaceful` games and on the test map. Rules ask `raining`, `inTheRain`, `rainedOn` (chilled, too), `carries` (noise) and `sim.clearFor`; pictures and sounds ask `strength` and `comingUp`.
+  `skipTime` and after a load. `until: null` means that it stays, as in `peaceful` games and on the test map. Rules ask `raining`, `inTheRain`, `rainedOn` (chilled, too), `carries` (noise), `stepsCarry` (steps, for animals that run) and `sim.clearFor`; pictures and sounds ask `strength` and `comingUp`.
   An area with a `cave` has no sky (`skyOver`). The weather goes on outside, and whatever puts the player on another map sets `sim.clearFor` anew (`putDown`).
   Whatever fills at a rate that depends on the weather must be brought up to date before it changes, as `fillCollectors` does. In preview builds `__game.setWeather(what, soon?)` sets it for good, or only announces it.
 - **Attention** (`systems/attention.ts`, every number in `data/attention.ts`): `state.attention` has the hidden value and the stage. `stepAttention` comes after the
@@ -262,14 +264,17 @@ different hangs on one field, `area.cave`: whoever asks "are we in a cave?" asks
   belongs in `leaveMap` too. `tests/e2e/capture-heard.spec.ts` listens and looks all the way from the fall to the coast.
 - **Barriers** are nodes with a `barrier` (`data/nodes.ts`): `G`, `R` and `S` in a plan, and `MOUTH_NODES` for the mouth of a cave whose place has `cave: 'growth'` or `'rubble'` (`shutMouths` in `world/island.ts`). `keyTo(pack, barrier)` (`sim/pack.ts`) is the only place that says
   what opens one, by `tool.clears` in `data/items.ts`. Each stroke is one `hp`. At none, the node change is `{ cleared: name }` for good. The name is the id of the cave for a mouth, and the digits of the two rooms for one inside (`4-5`), so a saved game finds it again when a map has changed (`fitToMap`).
-  Spores are never cleared: `passes` (`sim/move.ts`) lets a body with the mask through, and the search for a way asks the same function. `shutBy` (`systems/ways.ts`) says what bars a mouth, and lets in whoever has a pack in there (`leftInside`). `sim.masked` is worked out in each tick and not saved. A thing that is thrown down
+  Spores are never cleared: `passes` (`sim/move.ts`) lets a body with the mask through, and the search for a way asks the same function. `shutBy` (`systems/ways.ts`) says what bars a mouth, and lets in whoever has a pack in there (`leftInside`). `barredBy` asks for both. `sim.masked` is worked out in each tick and not saved. A thing that is thrown down
   (`shed`) only lands where nothing is in between, or a key could end up behind what it opens.
+- **Spores without the mask** (`systems/spores.ts`, GAME_DESIGN section 10). Nobody gets past them, because they are solid. This is only what happens to whoever tries: `meetSpores` sees somebody who leans or dodges into them, a press on a target that is `intoSpores` is the same, and `choke` hurts, starts `sim.cough` and may end in `defeat`. `stepCough` drives them back with `moveBody`.
+  `sim.tried` is the direction of the last try for as long as the stick still points there, and keeps a held stick from being another one, also after a blow or another action. `sim.choked` is the tick of the last loss. None of it is saved: whoever opens the game again stands on their side of the spores and has lost what it cost. `isStopped` (`context.ts`) says whether a press would do nothing: the button and the mark on the ground are dimmed by it.
+  What is said and shown of growth and rubble is in `BARRIERS`. The icons `growth` and `rubble` stand on the button in place of those of the tools.
 - **Hazards** are ground: `CAVE_HAZARDS` has the letters, `HAZARD_GROUND` the kinds of ground, `data/hazards.ts` the numbers, `systems/hazards.ts` the rules, `render/caverns.ts` the looks. A cave has one kind at most. `tell` emits `hazard` before anybody gets there, and `ui/hud.ts` has the words. The breath of the
   root goes by the clock of the world (`breathAt`), so it needs no state, and the picture, the sound and the rule read the same number.
 - **Things that only stand there** (`CAVE_DECOR`: trunk, pump, heart of the root) are solid tiles with a model in `render/models/underground.ts`.
 - **The last room of the Choir** (room 5) has three places in its plan: `V` for Vale, `K` for the Warden, `Z` for the way out to the sea cave. They are in `area.cave.later` under `vale`, `warden` and `wayOut`. See "The last room" below.
 - **Guards who see** (mode `guard`) stand at their post, turn, and believe what they see after `GUARD.believes`. `heard` sends them to a place and back.
-- **Not there yet:** more than one way out of a cave (#34).
+- **Not there:** more than one way out of a cave. The one behind the last room is only in the endings.
 
 ### The last room: Vale and the Warden
 
@@ -287,16 +292,16 @@ What is in it and why is in GAME_DESIGN section 11. The numbers are in `data/war
 - **The picture** is `render/chamber.ts` (her, the relays that go out, the roots that hold him, the root itself), `render/warden.ts` (his figure) and `render/blows.ts` (the mark: one draw call). Its models are in `render/models/chamber.ts` and wait in the queue.
 - **The entrances** are `data/valeScene.ts` and `data/wardenScene.ts`. `Game.meet` plays them on the event `met`, which the sim emits whether anybody shows a scene or not. `Game.interlude` is for any scene that comes in the middle of play and goes back to it; that before the first raid uses it too. A shot `without` somebody of the room leaves out the real one, because the scene has them itself.
 - **Her pages** are `ui/talk.ts`. `Game.talk` opens them on the event `talk`, and they go on, close and go back like a note.
-- **The bot** (`layers/ending.ts`) hears her out, fights when it is fit, and goes home once he sits (`Mind.won`).
+- **The bot** (`layers/ending.ts`) hears her out, fights when it is fit, and goes home once he sits (`Mind.won`), or decides first if it was told what.
 
-**For #34, the choice:**
+**The choice** (#34) hangs on `state.finale.end`, which is null until somebody has decided and never again after that. `systems/ending.ts` has everything up to the shore, `systems/after.ts` what is different from then on, `data/after.ts` the numbers.
 
-1. The room is open when `state.finale.stage` is 4. He sits at the root, the lights are on, nobody else comes in, and Vale talks (`after`, or `afterKnown` with ten notes). Both end with that nothing is decided yet. A choice at the root, or in her words, starts from there.
-2. The heart (`Q` in the plan, the kind `heart` in `CAVE_DECOR`) is solid and has no target of its own yet. One more function in `SOURCES` of `systems/context.ts` gives it one, as `vale` and `relays` do there.
-3. A further talk is an entry in `TALKS` and a line in `talkNow`. `talkPage` has two buttons, "Go on" and "Leave"; a page with a choice should be one of its own, so that a tap that leads on can never choose.
-4. `area.cave.later.wayOut` is floor in the north of the room on which nothing stands, for the way to the sea cave.
-5. What has been chosen needs a field in `state.finale`, and so a version of the save. `GOALS_MET.root` in `data/story.ts` is what the journal says until then.
-6. No words of hers or of the game say yet what there is to choose, or that she would die with the root. `tests/unit/vale.test.ts` checks that, and has to change with it.
+1. `rootAt` gives the heart its target (`decide` in `systems/context.ts`) once `finale.stage` is 4. The action only emits `root`. `Game.choose` opens the first page (`ui/choice.ts`), and the page sends `choose` or `seek` as a command; `canChoose` is asked again by the sim. While the page is open the world stands still.
+2. `end.at` says how far they are: `leaving` (the scene is due), `away` (it has been shown) and `back`. As long as it is not `back`, `isAway` is true and `Sim.step` runs nothing but `stepAway`, which takes `left` and `return`. No tick is counted. `Game.sail` goes on wherever the game was closed: every way into play asks `isAway` first.
+3. `endingScene(end, facts)` in `data/endings.ts` makes the scene. `SILENCED` and `TRANSMITTED` are one of each, for the queue and the tests; the models are the same at every hour. They are rehearsed when the player is in that cave and nothing has been decided.
+4. **Whoever adds something that the Kept do, that adds to their attention, or that shines in the last cave** asks `isSilent` and `isHaven` there, and adds a line to `tests/sim/ending.test.ts`. That test also has the same thing done in a world in which nobody has decided, or it could not fail. `inLastRoom` says which part of the cave goes dark. `interest` is the factor for attention, `muster` the size of a raid.
+5. Where the modulator is, is `holdsOf` (`whereabouts` and those of the Kept who carry it) and in words `tellWhere`. `finale.seeks` makes `leadOf` lead there and the journal say so.
+6. **The bot** decides by input alone: `play({ end: 'silence' })`, or `npm run bot -- --end silence`. It hears Vale out, presses the button at the root, answers the page (`Chamber.asked`), and sends `left` and `return` (`View.away`). Without the modulator it asks once, and leaves it to the other layers to fetch things (`finale.seeks` leads the signal there). With no `end` it leaves the root alone. `Result.end` says what came of it.
 
 ### Being taken, and lost packs
 
@@ -426,7 +431,7 @@ check that it changes nothing by thinking. `npm run bot` plays many seeds at onc
 
 ## Scenes
 
-Short scenes that are told by pictures (#134, #135, #136): the opening, waking up on the shore, being taken alive, and the end of a survivor. All that is in one is data, in `src/data/scenes.ts` or in a file of its own beside it (`captureScene.ts`): `Scene` is a list of `Shot`s. The player for them knows no scene by name.
+Short scenes that are told by pictures (#134, #135, #136, #34): the opening, waking up on the shore, being taken alive, the end of a survivor, and both endings of the story. All that is in one is data, in `src/data/scenes.ts` or in a file of its own beside it (`captureScene.ts`): `Scene` is a list of `Shot`s. The player for them knows no scene by name.
 
 - **`Stage`** (`render/scenes/stage.ts`) shows a shot. `set` is either a stage of its own out of `SETS`, a small made-up piece of land and water (`set.ts`) in a `Scene` of three.js of its own, or `world`, the map of the game around the player (`Engine.act`).
   Places are in metres. On the map of the game they count from the player and "south" is toward the nearest sea, so the same data fits every landing. A shot with a `way` has its south there instead.

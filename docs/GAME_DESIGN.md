@@ -19,7 +19,7 @@ the beacon on for eleven years. It was never a call for help. Her voice was once
 but the modulator failed in the second winter and only the carrier was left. To everyone else a
 bare carrier is a distress beacon. Her warning is what lured the flotilla, and the player, here.
 
-**Final choice**, in the Choir chamber:
+**Final choice**, at the root in the Choir chamber, once the engineer sits:
 
 - **Silence it.** Cut the beacon and burn the root. The Choir dies and Vale, who is half Choir by
   now, dies with it. Nobody will be drawn here again. Afterwards, on the island: the Kept are
@@ -29,10 +29,60 @@ bare carrier is a distress beacon. Her warning is what lured the flotilla, and t
   the beacon mast area is a safe zone and Vale's warning repeats there as on-screen text over a generated signal tone (no speech).
 
 Either way the player leaves by the flotilla tender moored in the sea cave behind the chamber, credits roll,
-and they may then keep surviving on the same island.
+and they may then keep surviving on the same island. "The choice" and "Afterwards" below say how.
 
 Tone: spare, damp, lonely, a little dry. The Kept are colleagues who did not get to leave.
 Never tribal: no masks, bones, totems, face paint, chanting villages, spears or huts.
+
+### The choice
+
+**Where.** The button in front of the root says "Decide" once the engineer sits, and always needs a press of its own. It opens a page, and the world stands still. Vale can be asked first, and as often as one likes.
+
+**The page** says what each choice does, in three short sentences each (the second page says it in full), on two cards of the same size, colour and distance from the thumbs. Nothing is chosen beforehand. Which of the two is on the left goes by the game, so half of all players find them the other way round, and the place says nothing about which is right.
+"Not yet" is on every page of it, always in the same place. It leads back to the room, and nothing has happened.
+
+**Two steps.** A tap on a card only opens the second page. That one says the same once more in full, that it cannot be undone, and has the button that does it: in the row below, and on the other side of the screen from the card that was tapped, so away from that finger. "Not yet" stays between the thumbs. Both ends have the same button in the same
+colour. After each page has been drawn it does nothing for 0.35 s, and a finger that was down before does not count, so neither a double tap nor a held button can go through. A game that is closed on either page has chosen nothing.
+
+**Without the modulator** both cards are there all the same. The second page of "Keep transmitting" then says where the modulator is instead of asking: in the Sump, in a box and whose, in the bag of somebody who fell, on the ground, or with one of the Kept, and in which part of the island or which cave. "Lead me there" lets the signal
+and the goal in the journal lead to it, over whatever gear that takes, until it is in the bag, and then back to the root. The choice waits. Fitting it uses it up.
+
+**It is saved before anything is shown.** The tap on the last button changes the world and writes the save, and only then the scene begins. Whoever closes the game in the scene sees that scene again from its beginning; whoever closes it on a page after it finds that page.
+
+### The two endings
+
+Made of what is true in this game (`src/data/endings.ts`): the survivor as they look, the hour and the weather outside. Neither shows blood or a body. One tap on "Skip" leads to the credits.
+
+| Shot | s | Silence it | Keep transmitting |
+|---|---|---|---|
+| 1 Root | 5 | The survivor at the root. The four relays fail one after another, each with its sound, and it gets dark. Then a fire comes up at the root | The relays run, as they were left, but dimly. The survivor bends over the root with the modulator. Then they get brighter, one after another, and all of them beat together |
+| 2 Vale | 5 | By the light of the fire Vale, who could not leave her place for eleven years, comes to where Tobias sits, and sits down beside him. The survivor stands there, and then goes | Vale stands in her tangle as before. She looks up at her own words, the first line of the warning over the signal, and raises a hand as the survivor goes |
+| 3 Boat | 4 | The way out: a narrow basin among the rocks, open to the sea, and a small orange tender. The light of the fire in the mouth of the cave goes out while the survivor casts off | The same. The cold light of the relays beats in the mouth |
+| 4 Sea | 5 | The island from the sea, at the hour and in the weather of the game. The mast is dark, and there is no sound but water and wind. The tender goes away from it | The same, with the lamps of the mast beating, and the next line of the warning over the signal |
+
+19 s each. Less flashing: the relays go out and come on slowly, and the lamps shine steadily.
+
+**The warning** is text, over a tone that is made by code. Nobody speaks. On the island it is the same few lines, which are in `src/data/after.ts`.
+
+**The credits** are one page: the day, who decided what, the last three survivors who came before and how long they lived, the notes found, what the game is made with and under which licence. One tap ends them. They can be read again from the settings, under Picture, without the numbers of the game for whoever has not finished it.
+
+### Afterwards
+
+After the credits a page says once what is different now, and offers to go on on the island. **How they come to be there again:** the tender holds one person and a little fuel, and beyond the rocks there is only open sea. They turn it round. They come ashore at the landing that is nearest to their base, or at the first one of the game without a base.
+No time has passed, all that they had is with them, and all that they have built stands. The first minute is quiet, as after coming out of a cave.
+
+| | Silence it | Keep transmitting |
+|---|---|---|
+| The mast | Dark and silent for good. No glow, no signal in the radio | Its lamps beat as before. Within 14 m of it is a **safe zone** |
+| The Kept | Nobody leads them. Whatever adds to their attention counts half. A raid is at most 3 strong, and a Caller calls nobody to it. The rest is as before | As before, but none of them goes into the safe zone. Whoever is after a player who goes in there gives up and goes away. If a raid comes for somebody who is in there, it is over for that night. What is built in there is left alone, also when nobody is there to see |
+| The last room | The root is dead: no light in it, nor in what grows on the walls of this room, no breath, no spores from its pores. In the rooms before it some of that still shines. Vale is gone. The engineer sits | The relays are bright. Vale is there and talks. The engineer sits |
+| Heard at the mast | Nothing | The warning, one line every 30 s, as text over its tone, with a mark towards the mast |
+| The journal | Says what was decided, and that nobody will come after this light again | Says what was decided, and that the mast is safe |
+
+- **The spores before the mouth** of the last cave stay in both, and so does what grows in the others: that takes longer to go than anybody will be there.
+- **Decided once.** The next survivor finds the world as it is, is told in one message after coming ashore what was decided and by whom, and nothing asks again. The root has no button any more.
+- **Permanent death** changes nothing about any of this. If somebody falls in the fight, or between the fight and the choice, the next one finds the last room as it was left (section 11), and the modulator by its place (section 7, rule 8).
+- Being taken alive, the cell, ruins and records go on by the same rules as before. There is no more to find out, only days to be lived. A new game can be started from the page after the credits and from the pause page as always.
 
 ### The opening
 
@@ -242,7 +292,7 @@ There is one for every captive who gets out. Others have one again only when the
 - Night light radius 4 m bare, 7 m torch, 8.5 m lantern, 8 m campfire, 6 m standing torch. Beyond: near black with fog.
 - Day sight radius 26 m; fog weather 11 m; caves 3.5 m bare.
 - Kept and animals are drawn only with line of sight and inside the sight radius or a light. Otherwise the player gets a
-  **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette.
+  **cue**: a sound, plus a mark at the screen edge in its direction, plus sometimes foliage moving or a 0.6 s silhouette. The one exception is what fog hides: it is heard dull and from no side, and has no mark (section 10).
 - Cave rooms are black until somebody stands in them or in their doorway, whatever burns in there. Then the whole room comes up within half a second (1.5 s with less flashing) and stays dim for good, for every survivor after this one too. Whoever is in
   a black room is heard and has a mark, but is not drawn, however near they are. The floor of a doorway is worn pale, so that one can see where a room goes on. A cave is dark by day too, and cool: warmth settles at 50 (65 with a torch). Nothing can be built there.
 
@@ -258,7 +308,7 @@ Hollows go by noise alone, so while one is near the screen shows how far the pla
 
 ### Sound
 
-- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`).
+- All of it can be turned off and the game stays playable: whatever has a direction has a mark, whatever has none is seen elsewhere (`SOUND_CUES`, `BEDS`). Only in fog somebody who hears knows more: that something is out there, though not where (section 10).
 - **Loudness**, from loud to quiet: a blow that is coming; calls and alarms; signs of somebody near; the player's own work; harmless animals; the player's own steps; surroundings and music. For a cue of others, the hum before a raid and the warning of a need, music and surroundings step back at once.
 - **In caves** everything echoes, the player's own steps less than the rest, and they are quieter than outside, so that they stand out no more than on grass or sand. That is only what the player hears: the Kept hear a step as far as anywhere else.
 - **Before a raid** the hum is all there is: from dusk on it swells every four seconds, louder until they come, and it is so close together that music and surroundings stay low all the while. The radio's figure for a raid begins when they are there, or already at dusk for whoever has the effects, and so the hum, turned off.
@@ -430,7 +480,7 @@ stays the same. Who has more than that, because the waterskin is gone or from an
 | Lantern | Tidewell cave | 0 | **Key gear.** Light 8.5 m, no fuel. In the bag is enough: it hangs from the off hand, beside any weapon or tool |
 | Filter mask | Sump cave | 0 | **Key gear.** Lets one through spores. In the bag is enough: it goes on by itself where there are any |
 
-Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. The modulator does nothing yet and cannot be lost, like key gear. Weapons are taken in hand by the player. The attack button shows
+Fists do 6. The right tool is chosen automatically for harvesting and barriers, also from the bag. The modulator is used up when it is fitted at the root (section 1, "The choice"). Until then it cannot be lost, like key gear. Weapons are taken in hand by the player. The attack button shows
 what the blow will come from; a bow without arrows is fists.
 
 **What each thing does.** What is worn or hung on works for as long as it is in the bag, and shows on the figure.
@@ -516,7 +566,7 @@ hall, with the cell and the captive's pack off it, and a passage leads east to t
 two between the cell and the light, one by the lantern, one near the machete. They are there at the first visit and again whenever somebody is brought in; one that is put down stays down until then. Bare hands get everywhere except into
 a small nook behind a boulder, which takes a pick and holds only salvage.
 
-**Barriers** stand in the mouths of the other three, and inside two of them. One can see each from outside, and what it says is what to look for, never where: "You need a machete to cut this".
+**Barriers** stand in the mouths of the other three, and inside two of them. One can see each from outside. What gets past them is for the player to find out: nothing names the tool before they have it.
 
 | Barrier | Opened by | Strokes | Heard within | After that |
 |---|---|---|---|---|
@@ -524,9 +574,23 @@ a small nook behind a boulder, which takes a pick and holds only salvage.
 | Rubble | steel pick | 6, in a mouth 7 | 14 m, the last one 18 m | gone for good |
 | Spores | filter mask | none | | they stay, and so does the need for the mask |
 
-- The key gear only has to be in the bag. Without it the button is dimmed and says what is needed, and nothing gets past: no walk, dodge, throw or building. What is cleared, in part as well, belongs to the world, so it stays that way for every survivor.
+- **Growth and rubble hint** (`BARRIERS` in `src/data/places.ts`): "Tough as cable. It wants a proper edge", and "Jammed tight. It wants more than stone". They say what the stuff is like and what will not do. The button is dimmed and shows the barrier, not the tool. The map says the same for as long as a mouth is shut.
+  A hint is true inside a cave as well, says that it can be got past, and sends nobody to look among the recipes. With the tool in the bag the button is bright, shows it, and says "Cut" or "Break".
+- **Spores say nothing.** They show what they do: see below.
+- The key gear only has to be in the bag. Without it nothing gets past: no walk, dodge, throw or building. What is cleared, in part as well, belongs to the world, so it stays that way for every survivor.
 - **The mask has to be in the bag and goes on by itself** near spores and in the whole Choir. In a box at home it does nothing. That makes it the last key to be packed and not a thing that is found and forgotten.
-- One exception, for rule 8 of section 7: whoever has left a pack in a cave can always get back in through its mouth.
+- One exception, for rule 8 of section 7: whoever has left a pack in a cave can always get back in through its mouth. The same goes for a bag that somebody else has left there, and for a required thing. At the Choir they are told "Something was left in there: hold your breath", hold an arm over their face, and are not hurt or pushed.
+
+**Spores without the mask** (`SPORES` in `src/data/hazards.ts`), at the mouth of the Choir and on both sides of the gap in the Sump:
+
+1. **Before:** yellow flakes drift out and are seen from 16 m, and the hum of the Choir is heard. From 2.6 m on the figure clears its throat, bent over a little, at most once in 20 s. Nothing hurts yet, and one can walk up to them and stand there.
+2. **Going in** is a push of the stick into them for 0.2 s, a dodge into them, or the button, which says "Go in" or "Go through" as if nothing were the matter. It takes 12 health. The figure coughs three times, bent over, in a cloud of flakes, and the edge of the screen turns red as with a blow. The Kept hear it within 6 m. No words.
+3. **Back out:** they are driven back for half a second, up to 1.8 m and straight away from the spores, facing them. That is a walk like any other: it goes round what stands there, and stops at walls, water and the edge of a drop. They get their breath back until 1.3 s are over, at less than half their speed.
+   They can dodge out of it at any time, and a blow ends it. It gives no protection against anybody.
+4. **Again** takes a new try: the stick has to have pointed somewhere else or been let go, and the button has to come up. Whoever goes on holding either stands there in front of it and loses nothing more, however long that is. A button that was already down when they came within reach is no try at all. For 3 s after a loss another try only costs breath: they cough and go back.
+5. **It can kill.** There is no health at which it stops. From full health that is nine tries. Whoever falls there has died of spores, or is taken alive the first time, by the same rules as for any other cause. Their things lie where the next one gets to them with bare hands.
+
+With the mask on its way through is free at once: it is on the face from 3.5 m on, one breath through it is heard, and it says "Filter mask on: you can breathe".
 
 **Each cave asks for something else.** The Tidewell teaches going softly past the blind. The other three have one hazard each, which lies on the ground in its own shape as well as its own colour, is told in a few words the first time that it is within 3 m, makes a sound, and has an answer:
 
@@ -574,7 +638,7 @@ within 5 m or hurt). Numbers in `src/data/animals.ts`:
 - **New ones** never come within 30 m of the player or 9 m of anything built, in water, or where they could not leave.
 
 **Weather:** clear 60%, rain 25%, fog 15%, lasting 90–240 s. The Fen has twice the fog. Rain puts out torches held in the open
-after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m.
+after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 11 m, and takes the marks of all that is farther off.
 
 - **The spells:** a new game begins clear. Every spell is drawn on its own, so the same can come twice in a row, and then goes on without a break. In the Fen fog is 30%, and rain and clear keep their
   proportion. What counts is where the player is when the next spell is decided. The weather is one for the whole island, and there is none under ground.
@@ -583,6 +647,25 @@ after 40 s, fills collectors, hides noise by 40% and chills. Fog cuts sight to 1
   Fires, standing torches and the lantern go on burning.
 - **Noise in rain** carries 60% as far and adds 60% as much to attention. A kill counts in full. Animals hear somebody who moves from less far, but see somebody who stands still as before.
 - **Fog is the same for everybody:** beyond 11 m the player sees nobody, not even beside a fire or as a dark shape that calls, and no Kept and no animal sees the player.
+- **In fog one does not know what is out there.** Whatever makes a noise beyond 11 m has no mark. It is heard dull, from no side, and as loud wherever it is, up to 24 m: something is out there, and one does not know where, nor whether it is one of the Kept or a deer.
+  So that this is noticed, a Kept that is hidden by fog is heard to tread or stand up to 17 m away, about every five seconds, also by day. The reason is the wish of a player: while a mark pointed at everybody whom the fog hid, nothing was lost by it. Whoever plays without
+  sound knows less than others in fog, and only there. The fog closes and opens over 10 s, and the marks go with the sight.
+- **What fog sounds like:** a soft hiss close to the ear. The wind is nearly gone, the sea has no side until one sees it, and no bird sings. Animals at their food fall silent for a Kept within 17 m, as always: that says that one is there, and not where.
+- **Nobody is hit out of the fog unwarned.** A Kept that comes out of it is heard clearly and marked in that moment, also if it can be seen, at most every 5 s each. Everything within 11 m is seen, heard and marked as in clear weather: the raised arm, its sound, the red mark, the lit Dodge button.
+  No blow, no leap and no charge of a boar begins beyond 11 m. The shortest times in seconds, measured from 11 m for one that comes at a run and does nothing else, from behind, by day and at night, over 16 runs each (`tests/sim/fog.test.ts`):
+
+  | | speed | the player stands still: until the blow lands | of these with the arm up or the head down | the player runs right at it: until the blow | of these with the arm up or the head down |
+  |---|---:|---:|---:|---:|---:|
+  | Watcher | 5.0 m/s | 2.5 | 0.57 | 1.5 | 0.57 |
+  | Caller | 4.4 m/s | 2.8 | 0.57 | 1.6 | 0.57 |
+  | Breaker | 3.2 m/s | 3.7 | 0.87 | 1.9 | 0.87 |
+  | Boar | 5.2 m/s, 9 in a charge | 2.4 | 1.5 | 1.4 | 0.93 |
+
+- **What is marked through fog all the same,** and heard as ever: whatever is done to something that is built, by raiders, thieves or at a trap; the hum and the glow before a raid, and its arrival; the signal and the flashes of the beacon. The radio in the pack comes from no side in any weather. What the player
+  does is no different, but an arrow that hits something in the fog is only heard. In caves there is no fog, and all noises there have their marks.
+- **What fog is bad for:** going far, and being out when somebody is about, because one learns late from where they come. **What it is good for:** the Kept see 18 m by day and 11 m in it, so one can go past them; and it dulls steps by 40% for deer and hares, so a hunter who walks gets nearer: a deer notices them from 7 m and not from 10.
+  A boar hears them as ever, because its grunt is a warning. It is a time to stay near the base and work, or to go hunting.
+- **It is said once in a game,** when somebody stands in full fog for the first time and nobody is near: "Fog hides where sounds come from. It hides you too".
 
 **Harvest regrowth:** plants 1.5 days, trees 5 days (never within 6 m of a structure), driftwood 1 day,
 wreckage 3 days, boulders 6 days, crates 8 days.
@@ -608,7 +691,10 @@ The button in front of her says "Talk". Her words come on a page of their own, a
 | After somebody has fought him and he hangs on the root again | That he goes on where he was, that he runs without looking, and that in the dark he goes by his ears. In turn with one of the first two |
 | After the fight | That he is not dead, only off duty, and that the way to the root is open. With 10 notes in other words |
 
-She says nothing of what happens to her if the root dies, and that there is something to decide, but not between what. That is for the choice itself (#34).
+| After that, and again whenever she is asked | What is lost with either end: with the one the root, the long note, all that is left of her people's company, and herself; with the other the Kept go on, and so does she. That she does not know it all: not whether the Kept would wake, and not who listens out there. She does not say which she would take. And that a boat lies in the cave behind her |
+| After the modulator is fitted | That the beacon says what she meant it to say. That she has work |
+
+Until the fight is over she says nothing of what happens to her if the root dies, and that there is something to decide, but not between what.
 
 ### The Warden
 
@@ -641,7 +727,7 @@ If the fight has led him through the door and the player goes back in past him, 
 
 **The other Kept** do not come into this room. As long as the player is in it, those who were after them go back to their posts, and whoever had been called goes away.
 
-**Beaten** he sits down at the root, alive. The root lets go of him, and the lights come on again. He stays there, and the room is open: to Vale, to the root, and to what comes next (#34).
+**Beaten** he sits down at the root, alive. The root lets go of him, and the lights come on again. He stays there, and the room is open: to Vale, and to the root, where the choice is made (section 1).
 
 ### The two entrances
 
@@ -688,7 +774,7 @@ what it does to whoever sleeps near it. The Sump says what the beacon is for, an
 
 Who has read one looks at it again in the journal. Those of the expedition write its years; the others write what they know of the date, and the page adds how long ago that is.
 
-Not to be said by anything before the end: that Vale would die with the root (#34), and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
+Not to be said by anything before the fight is over: that Vale would die with the root, and, before somebody has met him, that the engineer is still a danger. A note may let somebody guess it. Vale herself says that he gets up.
 
 **The first words** of a new game are those of the opening (section 1): 52 in all, of Vale, the beacon, the search and the wreck. One tap skips them, and the next survivor only wakes up on the shore. Whoever skipped them is told what they are here for by the first signal, 30 s later: "Find Vale. Your radio picks up her beacon, clearest that way."
 
@@ -703,6 +789,7 @@ Not to be said by anything before the end: that Vale would die with the root (#3
   the goal says so. If some of it does not fit into the bag any more, the rest is enough. Whoever gets out without it hears the signal again. After the next survivor has landed, and after coming in or out of a cave, it comes after a short while.
 - **It is seen** as a mark of its own at the edge of the picture, a point with three arcs in the pale green of an instrument, for 3 s, and 5 s together with its words the first time. All other marks are drops that point.
 - **It sounds** like nothing that warns: one clean, high note, long and then short, always at the same pitch, without any sweep, beating or static. A test measures that against the hum before a raid, the radio of a Caller and the figures of the stages. The words that explain the radio wait while the first signal is being explained, so that nobody has to read about both at once.
+- **After the choice** it is over: there is nowhere left to lead to. While somebody looks for the modulator (section 1, "The choice") it leads to that.
 - **Reading the goal** in the journal brings it 3 s after the bag is closed, for whoever wants to know which way, unless they are close already.
 
 ## 13. Pacing target

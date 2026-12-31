@@ -1,7 +1,7 @@
 import { ITEMS, type ItemId } from '../../data/items.ts';
 import { PLACES, type Barrier, type CaveId } from '../../data/places.ts';
 import { SIGNAL } from '../../data/signal.ts';
-import { GOALS, GOALS_MET, LAST_CAVE } from '../../data/story.ts';
+import { GOALS, GOALS_AFTER, GOALS_MET, GOALS_SEEK, LAST_CAVE } from '../../data/story.ts';
 import { TICK_RATE } from '../../data/tuning.ts';
 import { has } from '../pack.ts';
 import type { Sim } from '../sim.ts';
@@ -9,7 +9,8 @@ import type { AreaId, KeptMode } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
 import { hushed } from './attention.ts';
 import { inFight } from './foes.ts';
-import { sourceOf, whereabouts, type Whereabouts } from './required.ts';
+import { FITS, holdsOf, type Hold } from './ending.ts';
+import { sourceOf } from './required.ts';
 import { darkness } from './time.ts';
 import { leftInside, shutBy } from './ways.ts';
 
@@ -30,34 +31,39 @@ export interface Lead {
 }
 
 /** Where the nearest of an item lies that is not carried. Null as long as its cave has not been laid out, for then only the cave is known. */
-function lying(sim: Sim, item: ItemId): Whereabouts | null {
+function lying(sim: Sim, item: ItemId): Hold | null {
   const { player: p } = sim.state;
   // What lies in the same place as the player is always nearer than what does not.
-  const far = (o: Whereabouts) => (o.area === p.area ? 0 : 1e6) + Math.hypot(o.x - p.x, o.y - p.y);
-  return whereabouts(sim, item).filter((o) => o.id !== undefined).reduce<Whereabouts | null>((best, o) => (best && far(best) <= far(o) ? best : o), null);
+  const far = (o: Hold) => (o.area === p.area ? 0 : 1e6) + Math.hypot(o.x - p.x, o.y - p.y);
+  return holdsOf(sim, item).filter((o) => o.id !== undefined).reduce<Hold | null>((best, o) => (best && far(best) <= far(o) ? best : o), null);
 }
 
-/** What comes next: from the last cave back, over whatever still keeps the player out, to something that they can get to now. */
+/** They have asked at the root to be led to the modulator, and do not have it yet. */
+const seeks = ({ state: { finale: f, player: p } }: Sim): boolean => f.seeks && !f.end && !has(p.pack, FITS);
+
+/** What comes next: from the last cave back, or from the modulator for whoever looks for it, over whatever still keeps the player out, to something that they can get to now. */
 export function leadOf(sim: Sim): Lead {
   let cave: CaveId = LAST_CAVE;
   let item: ItemId | null = null;
+  let need: ItemId | null = seeks(sim) ? FITS : null;
   // Each cave only once: gear that somebody has left behind its own barrier must not send this round in a circle.
-  for (const seen = new Set<CaveId>(); !seen.has(cave); ) {
+  for (const seen = new Set<CaveId>(); ; ) {
+    if (need) {
+      const there = lying(sim, need);
+      if (there) {
+        const inside = getArea(there.area).cave?.id;
+        if (!inside || !shutBy(sim, inside) || leftInside(sim, inside) || inside === sim.state.player.area || seen.has(inside)) return { area: there.area, item: need, held: there.in !== 'source', at: { x: there.x, y: there.y } };
+        cave = inside;
+      } else cave = sourceOf(need)!.area;
+      item = need;
+    }
+    if (seen.has(cave)) break;
     seen.add(cave);
     if (cave === sim.state.player.area) break;
     const barrier = shutBy(sim, cave);
     if (!barrier) break;
-    const key = KEYS[barrier];
-    if (has(sim.state.player.pack, key)) break;
-    const there = lying(sim, key);
-    if (there) {
-      const inside = getArea(there.area).cave?.id;
-      if (!inside || !shutBy(sim, inside) || leftInside(sim, inside) || inside === sim.state.player.area || seen.has(inside)) return { area: there.area, item: key, held: there.in !== 'source', at: { x: there.x, y: there.y } };
-      cave = inside;
-      continue;
-    }
-    item = key;
-    cave = sourceOf(key)!.area;
+    need = KEYS[barrier];
+    if (has(sim.state.player.pack, need)) break;
   }
   return { area: cave, item, held: false, at: null };
 }
@@ -103,7 +109,9 @@ const withoutRadio = ({ state: { player: p, packs } }: Sim): boolean => p.held &
 const closeTo = (sim: Sim, at: { x: number; y: number }): boolean => Math.hypot(at.x - sim.state.player.x, at.y - sim.state.player.y) < SIGNAL.near[sim.area.cave ? 'cave' : 'land'];
 
 export function stepSignal(sim: Sim): void {
-  const { story, tick } = sim.state;
+  const { finale, story, tick } = sim.state;
+  // It has said what it had to say: it is silent now, or it warns, and nobody has to be led anywhere.
+  if (finale.end) return;
   if (tick < story.next) return;
   // The night has passed at once, or half a day in the cell.
   if (tick - story.next > SIGNAL.waits * TICK_RATE) return signalIn(sim, SIGNAL.moved);
@@ -126,8 +134,23 @@ function atTheEnd({ state: { finale: { stage, met, talks } } }: Sim): string {
 
 /** What the player is to do now, in one sentence. It goes by the same lead as the signal and knows when that is quiet, so the two never say different things. */
 export function goalOf(sim: Sim): string {
+  const { end } = sim.state.finale;
+  if (end) return withoutRadio(sim) ? GOALS_AFTER.captive : GOALS_AFTER[end.choice];
+  if (seeks(sim)) return wayToFit(sim);
   // Somebody has found her already.
   return sim.state.finale.met.includes('vale') ? wayTo(sim).replace(GOALS_MET.find, GOALS_MET.met) : wayTo(sim);
+}
+
+/** The same way with other words for whoever looks for the modulator. */
+function wayToFit(sim: Sim): string {
+  const lead = leadOf(sim);
+  const at = heardFrom(sim, lead);
+  if (lead.item !== FITS || withoutRadio(sim)) return wayTo(sim).replace(GOALS_MET.find, GOALS_SEEK.find);
+  const near = at !== null && closeTo(sim, at);
+  if (lead.area === sim.state.player.area) return GOALS_SEEK[near ? 'close' : 'here'];
+  const inside = getArea(lead.area).cave;
+  if (sim.area.cave) return GOALS[near ? 'outNear' : 'out'].replace(GOALS_MET.find, GOALS_SEEK.find);
+  return inside ? GOALS_SEEK[near ? 'caveClose' : 'cave'].replace('{cave}', PLACES[inside.id].name.replace(/^The /, 'the ')) : GOALS_SEEK[near ? 'close' : 'here'];
 }
 
 function wayTo(sim: Sim): string {

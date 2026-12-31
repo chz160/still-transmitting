@@ -92,6 +92,8 @@ export const SOUND_CUES = {
   knock: { mark: 'call', far: true },
   surge: { mark: 'threat', far: true },
   hum: { told: 'a glow at the edge of the picture on the side that they will come from', like: 'sign' },
+  /** The beacon says what it warns of. The words are on the screen at the same time. */
+  warning: { mark: 'beacon', far: true },
   ping: { told: 'the lamps of the beacon light up, and a glow at the edge of the picture while they are outside of it' },
   forage: { mark: 'beast' },
   patter: { mark: 'beast' },
@@ -127,6 +129,8 @@ export const SOUND_CUES = {
   /** A blow that has only met bark. */
   glance: { mark: 'call' },
   mask: { told: 'a message, and the mask on the face' },
+  /** Spores in the throat. Quietly before them, and loud in them. */
+  cough: { told: 'the figure bends over with a hand at its mouth, and in them the spores fly up around it, it is driven back, and health goes' },
   eat: { told: 'the item leaves the hand and its meter fills' },
   warn: { told: 'a message and a label on the need', like: 'sign' },
   fizzle: { told: 'a message, and it gets darker' },
@@ -168,8 +172,14 @@ export const EARSHOT = {
  * so an event that is forgotten here gets a mark too many rather than one too few. `pieceGone` is theirs only if nobody broke the piece.
  */
 export const OWN_EVENTS: ReadonlySet<string> = new Set<SimEvent['type']>([
-  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
+  'step', 'swing', 'rummage', 'nodeHit', 'nodeGone', 'pickup', 'packBack', 'fill', 'playerHurt', 'cough', 'tickle', 'dodge', 'shoot', 'placed', 'relocated', 'worked', 'crack', 'thrown', 'rattle', 'read',
 ]);
+
+/**
+ * What is marked, and heard as clearly as ever, through fog, however far off: whatever is done to something that was built, so that nobody loses their base without knowing. The rest that must not be missed does not go by
+ * distance: the hum and the glow before a raid, its arrival, the radio in the pack, and the beacon.
+ */
+export const THROUGH_FOG: ReadonlySet<string> = new Set<SimEvent['type']>(['pieceHit', 'pieceGives', 'pieceGone', 'sprung', 'stolen']);
 
 export type SignName = 'brush' | 'tread' | 'murmur';
 
@@ -182,6 +192,16 @@ export const SIGNS: Record<SignName, { within: number; every: number }> = {
   /** It stands still: a breath of static. */
   murmur: { within: 11, every: 7 },
 };
+/**
+ * One of the Kept that the fog hides is heard as far off as birds would fall silent for it, and not only as far as one is heard in clear air: otherwise nobody would know that something is out there. It has
+ * no mark, and it comes from no side.
+ */
+export const IN_FOG = { within: 17, every: 5 };
+/**
+ * One that comes out of the fog is heard clearly and marked in that moment, also if it can be seen: until then nobody could know from where. So near they need more than two seconds to land a
+ * blow. At least so many seconds between two times for the same one, or somebody who walks along the edge of the fog would be announced at every step.
+ */
+export const LOOMS = { every: 5 };
 export const SIGN = {
   /** Someone who is hidden for less than this, by a trunk that they pass, is not announced. */
   after: 0.4,

@@ -5,6 +5,7 @@ import type { KeptType } from '../../data/enemies.ts';
 import type { Sim } from '../sim.ts';
 import type { Attention, Kept } from '../types.ts';
 import { getArea, mouthOf } from '../world/world.ts';
+import { isHaven, muster } from './after.ts';
 import { arriveTogether, room } from './keptArrive.ts';
 import { circle } from './keptBrain.ts';
 import { dayNumber, dayTime } from './time.ts';
@@ -40,7 +41,7 @@ export function putOff(sim: Sim, raid: Raid, at: number, near: number): void {
 export function raidParty(sim: Sim): readonly KeptType[] {
   const { value } = sim.state.attention;
   const n = RAID.least + Math.floor(Math.max(0, value - STAGES.raid) / RAID.points) + Math.floor(Math.max(0, dayNumber(sim) - RAID.firstNight) / RAID.days);
-  return RAID.party.slice(0, Math.min(RAID.most, n));
+  return muster(sim, RAID.party.slice(0, Math.min(RAID.most, n)));
 }
 
 /** Brings them in once it is time, and notices when they have had enough. */
@@ -52,11 +53,13 @@ export function stepRaid(sim: Sim): void {
     if (groups[raid.group]?.broken ?? true) endRaid(sim);
     return;
   }
+  // Nobody goes to where the beacon tells them to stay away. They turn round, and that was all for this night. It calms nobody.
+  if (isHaven(sim, sim.state.player)) return void (raid.over = true);
   if ((tick - raid.at) % (RAID.again * TICK_RATE)) return;
   // Whoever is still about from the day makes room.
   for (const g of Object.values(groups)) g.broken = true;
   const about = sim.state.kept.filter((k) => k.area === sim.state.player.area && k.mode !== 'down').length;
-  const all = arriveTogether(sim, (raid.left ?? raidParty(sim)).slice(0, Math.max(1, PACK.most - about)), true, { from: raid.from, side: RAID.side });
+  const all = arriveTogether(sim, muster(sim, raid.left ?? raidParty(sim)).slice(0, Math.max(1, PACK.most - about)), true, { from: raid.from, side: RAID.side });
   if (all.length) comeFor(sim, all);
 }
 

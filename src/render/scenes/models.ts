@@ -2,16 +2,18 @@ import type { BufferGeometry } from 'three';
 import type { LightKind } from '../../data/light.ts';
 import type { NodeKind } from '../../data/nodes.ts';
 import type { PlaceId } from '../../data/places.ts';
-import type { CrewId, ModelRef, SceneModel, Who } from '../../data/scenes.ts';
+import type { CrewId, ModelRef, RoomModel, SceneModel, Who } from '../../data/scenes.ts';
 import { FLOTILLA } from '../../data/survivors.ts';
 import { hash2 } from '../../sim/world/noise.ts';
 import { keptGeometry } from '../actors.ts';
+import { deadHeart } from '../caverns.ts';
 import { lampGeometry } from '../fittings.ts';
-import { VALE_OUTFIT, valeGeometry } from '../models/chamber.ts';
+import { relayGeometry, VALE_OUTFIT, valeGeometry, valeRootGeometry } from '../models/chamber.ts';
 import { landmarkGeometry } from '../models/landmarks.ts';
 import { once } from '../models/once.ts';
 import { outfitFor, outfitOf, personGeometry, type Outfit } from '../models/people.ts';
 import { propGeometry } from '../models/props.ts';
+import { DECOR_MODELS } from '../models/underground.ts';
 import { emptyMesh, meshVox, shade, toGeometry, Vox } from '../voxel.ts';
 
 /** What is only ever seen in a scene, built from blocks like everything else. All of it faces south (+z). */
@@ -169,10 +171,35 @@ function flotsam(): Vox {
 
 const lantern = () => new Vox(4, 7, 4).box(0, 0, 0, 4, 1, 4, 0x3a3835).box(1, 1, 1, 2, 3, 2, 0xffd79a, true).box(0, 4, 0, 4, 1, 4, 0x3a3835).box(1, 5, 1, 2, 1, 2, 0x3a3835);
 
+/** The boat that lay ready behind the last room: for one person, orange all over, and smaller than any of the flotilla. */
+function tender(): Vox {
+  const v = new Vox(11, 10, 19);
+  hull(v, 19, 4.6, 5, { hull: FLOTILLA, rail: 0xf2efe4, bottom: 0x3a3f44, deck: 0x8a673d });
+  v.box(2, 3, 5, 7, 1, 2, 0x5d4630).box(4, 2, 0, 3, 5, 1, 0x3a3f44).box(4, 6, 0, 3, 2, 2, 0x26292c).box(3, 2, 12, 5, 2, 3, 0x44576b);
+  return grain(v, 311, 0.04);
+}
+
+/** Fire, for as long as a scene needs one that grows: tongues that burn by themselves, high in the middle. */
+function blaze(): Vox {
+  const v = new Vox(14, 16, 14);
+  for (let z = 0; z < 14; z++) {
+    for (let x = 0; x < 14; x++) {
+      const d = Math.hypot(x - 6.5, z - 6.5) / 7;
+      const h = d > 1 ? 0 : Math.round((1 - d) ** 0.8 * 15 * (0.35 + 0.65 * hash2(x >> 1, z >> 1, 312)));
+      for (let y = 0; y < h; y++) v.set(x, y, z, y < h * 0.35 ? 0xffe08a : y < h * 0.7 ? 0xffa63d : 0xe2582a, true);
+    }
+  }
+  return v;
+}
+
 /** The blocks, and how large one of them is in metres. */
 const MAKERS: Record<SceneModel, [make: () => Vox, block: number]> = {
   launch: [launch, 1 / 6], boat: [boat, 1 / 6], bow: [() => half(true), 1 / 6], stern: [() => half(false), 1 / 6], wave: [wave, 1 / 5],
-  tent: [tent, 1 / 6], tentDown: [tentDown, 1 / 6], table: [table, 1 / 7], cases: [cases, 1 / 10], case: [single, 1 / 10], flotsam: [flotsam, 1 / 9], lantern: [lantern, 1 / 14],
+  tent: [tent, 1 / 6], tentDown: [tentDown, 1 / 6], table: [table, 1 / 7], cases: [cases, 1 / 10], case: [single, 1 / 10], flotsam: [flotsam, 1 / 9], lantern: [lantern, 1 / 14], tender: [tender, 1 / 6], blaze: [blaze, 1 / 9],
+};
+
+const ROOM: Record<RoomModel, () => BufferGeometry> = {
+  heart: () => once('heart', DECOR_MODELS.heart), deadHeart, relay: () => relayGeometry(true), relayOff: () => relayGeometry(false), valeRoot: valeRootGeometry,
 };
 
 const isScene = (ref: string): ref is SceneModel => ref in MAKERS;
@@ -184,7 +211,8 @@ export function modelGeometry(ref: ModelRef): BufferGeometry {
       return toGeometry(meshVox(emptyMesh(), v, { size, origin: [v.w / 2, 0, v.d / 2] }));
     });
   }
-  const [from, id] = ref.split(':') as ['place' | 'node' | 'light', string];
+  const [from, id] = ref.split(':') as ['place' | 'node' | 'light' | 'room', string];
+  if (from === 'room') return ROOM[id as RoomModel]();
   if (from === 'light') return lampGeometry(id as LightKind);
   return from === 'place' ? landmarkGeometry(id as PlaceId) : propGeometry(id as NodeKind, 0);
 }

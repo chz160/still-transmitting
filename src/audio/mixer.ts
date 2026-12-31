@@ -1,7 +1,7 @@
 import { SOUND_CUES, type SoundName } from '../data/cues.ts';
 import type { Figure, Instrument } from '../data/music.ts';
 import { CROSS } from '../data/music.ts';
-import { BED_NAMES, BUSES, DUCK, ECHO, FEET, FEET_UNDER, FOLLOW, LIMIT, OWN_URGENCY, QUIET, URGENCY, VOICES, VOLUME, type Bed, type Bus, type Part } from '../data/sounds.ts';
+import { BED_NAMES, BUSES, DUCK, DULLED, ECHO, FEET, FEET_UNDER, FOLLOW, LIMIT, OWN_URGENCY, QUIET, URGENCY, VOICES, VOLUME, type Bed, type Bus, type Part } from '../data/sounds.ts';
 import { build, secondsOf, type Bank, type ClipName } from './clips.ts';
 import { TUNED } from './recipes.ts';
 import { noiseFor } from './voice.ts';
@@ -19,6 +19,8 @@ export interface PlayOptions {
   as?: readonly Part[];
   /** The player does this, so nothing has to step back for it. */
   own?: boolean;
+  /** Out of the fog, where nobody can tell what or where it is (`DULLED`). `pan` and the distance do not count then. */
+  dull?: boolean;
 }
 
 /** How loud a bed is and where it comes from. */
@@ -35,7 +37,8 @@ interface Playing {
   urgency: number;
   loud: number;
   out: GainNode;
-  end: AudioNode;
+  /** What `out` goes through on its way. */
+  through: AudioNode[];
   sources: AudioScheduledSourceNode[];
   left: number;
 }
@@ -131,10 +134,12 @@ export class Mixer {
     for (const p of [...this.music]) this.stop(p, this.music, CROSS / 3);
   }
 
-  play(name: SoundName, { gain = 1, pan = 0, rate = 1, as, own = false }: PlayOptions = {}): void {
+  play(name: SoundName, { gain = 1, pan = 0, rate = 1, as, own = false, dull = false }: PlayOptions = {}): void {
+    if (dull) [gain, pan] = [gain * DULLED.gain, 0];
     if (gain < AUDIBLE) return;
     const cue = SOUND_CUES[name];
-    const look = 'mark' in cue ? cue.mark : 'like' in cue ? cue.like : null;
+    // Whatever it is, in the fog it is only something: a deer steps no less to the fore than one of the Kept.
+    const look = dull ? 'sign' : 'mark' in cue ? cue.mark : 'like' in cue ? cue.like : null;
     // Nor does anything step back for what cannot be heard.
     if (!this.volumes.effects) return;
     if (look && !own && DUCK.for.includes(look)) this.duck(secondsOf(name));
@@ -145,7 +150,7 @@ export class Mixer {
     const alike = this.effects.filter((p) => p.name === name);
     if (alike.length >= VOICES.alike && !this.makeRoom(alike, urgency, gain)) return;
     if (this.effects.length >= VOICES.effects && !this.makeRoom(this.effects, urgency, gain)) return;
-    this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency);
+    this.start(as?.length ? as : [name], name, step ? this.feet : this.bus.effects, this.effects, gain, pan, rate * (1 + (this.random() * 2 - 1) * VOICES.vary), urgency, dull);
   }
 
   /** `note` counts half tones from the A below middle C. */
@@ -173,14 +178,21 @@ export class Mixer {
     return true;
   }
 
-  private start(names: readonly ClipName[], name: string, to: AudioNode, list: Playing[], gain: number, pan: number, rate: number, urgency: number): void {
+  private start(names: readonly ClipName[], name: string, to: AudioNode, list: Playing[], gain: number, pan: number, rate: number, urgency: number, dull = false): void {
     const { ctx } = this;
     const out = ctx.createGain();
     const side = ctx.createStereoPanner();
     out.gain.value = gain;
     side.pan.value = Math.max(-1, Math.min(1, pan));
-    out.connect(side).connect(to);
-    const p: Playing = { name, urgency, loud: gain, out, end: side, sources: [], left: 0 };
+    const through: AudioNode[] = [side];
+    if (dull) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = DULLED.above;
+      through.unshift(f);
+    }
+    through.reduce((from: AudioNode, n) => from.connect(n), out).connect(to);
+    const p: Playing = { name, urgency, loud: gain, out, through, sources: [], left: 0 };
     for (const n of names) {
       const clip = this.bank.clips.get(n);
       if (clip) {
@@ -197,8 +209,7 @@ export class Mixer {
     for (const s of p.sources) {
       s.onended = () => {
         if (--p.left) return;
-        p.out.disconnect();
-        p.end.disconnect();
+        for (const n of [p.out, ...p.through]) n.disconnect();
         const at = list.indexOf(p);
         if (at >= 0) list.splice(at, 1);
       };

@@ -29,6 +29,9 @@ export function putDown(sim: Sim, area: AreaId, at: { x: number; y: number }, fa
   const p = s.player;
   s.arrows = s.arrows.filter((a) => a.area === area);
   s.noises = [];
+  sim.cough = null;
+  sim.tried = null;
+  sim.leans = 0;
   Object.assign(p, { area, x: at.x, y: at.y, prevX: at.x, prevY: at.y, vx: 0, vy: 0, facing, act: null, aim: null, dodge: null, striking: false, noise: 0, pressed: { verb: 'moved', id: 0 } });
   // There is no fog in a cave, and whoever comes out into it is in it at once.
   sim.clearFor = clearFor(sim);
@@ -63,6 +66,9 @@ export function shutBy(sim: Sim, id: PlaceId): Barrier | null {
   return (shut === undefined ? keyTo(sim.state.player.pack, cave) === null && !holdsGear(sim, id) : sim.nodeOn(outside, shut) !== null) ? cave : null;
 }
 
+/** The same for somebody who may have left a bag in there: whoever has goes in for it. */
+export const barredBy = (sim: Sim, id: PlaceId): Barrier | null => (leftInside(sim, id) ? null : shutBy(sim, id));
+
 /** Through the mouth of a cave, in or out. */
 export function goThrough(sim: Sim, id: PlaceId): void {
   if (sim.area.cave) comeOut(sim, mouthOf(sim.area.id));
@@ -82,9 +88,14 @@ export function goThrough(sim: Sim, id: PlaceId): void {
  * nobody new. If it held to that moment as well, the night would mostly be over by then, and a cave would be the way to be rid of every raid. But its signs have to be noticed first.
  */
 function comeOut(sim: Sim, mouth: { area: AreaId; x: number; y: number }): void {
+  putDown(sim, mouth.area, { x: mouth.x, y: mouth.y + OUTSIDE }, Math.PI / 2);
+  catchBreath(sim);
+}
+
+/** What has just been said, for whoever is on the open map again. */
+export function catchBreath(sim: Sim): void {
   const s = sim.state;
   const p = s.player;
-  putDown(sim, mouth.area, { x: mouth.x, y: mouth.y + OUTSIDE }, Math.PI / 2);
   if (p.held || !s.quiet || s.tick - s.quiet >= QUIET_AGAIN * TICK_RATE) {
     s.quiet = s.tick + QUIET_OUT * TICK_RATE;
     // Nobody has been waiting at the door.

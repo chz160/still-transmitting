@@ -14,6 +14,8 @@ import { stepPlayer } from './systems/player.ts';
 import { prepareAnimals, stepAnimals } from './systems/animals.ts';
 import { stepKept } from './systems/kept.ts';
 import { stepFinale } from './systems/warden.ts';
+import { isAway, stepAfter } from './systems/after.ts';
+import { stepAway } from './systems/ending.ts';
 import { stepDrops } from './systems/drops.ts';
 import { stepArrows } from './systems/arrows.ts';
 import { stepDecoys } from './systems/decoy.ts';
@@ -22,6 +24,7 @@ import { inTheWayOf, StructureMap, stepStructures } from './systems/structures.t
 import { stepAttention } from './systems/attention.ts';
 import type { Home } from './systems/home.ts';
 import { stepHazards, wearsMask } from './systems/hazards.ts';
+import type { Cough } from './systems/spores.ts';
 import { stepNoise } from './systems/noise.ts';
 import { stepRuins } from './systems/ruins.ts';
 import { stepPlaces } from './systems/places.ts';
@@ -52,8 +55,18 @@ export class Sim {
   /** Where the controls lie over it. In the same way. */
   layout: Layout = LAYOUT;
   /** The tick at which the player was last near each hazard, or had the mask on, so that words about it come only once in a while. And whether the mask is on. Neither changes anything, so not saved. */
-  told: Partial<Record<HazardId | 'mask', number>> = {};
+  told: Partial<Record<HazardId | 'mask' | 'spores' | 'breath', number>> = {};
   masked: boolean;
+  /** They hold their breath before spores that they may go through without the mask (`barredBy`). In the same way. */
+  holdsBreath = false;
+  /** They have gone into spores and cough. Like all that follows about spores it is not saved: see `Cough`. */
+  cough: Cough | null = null;
+  /** The way out of the spores that the stick was last pushed into, for as long as it has not pointed anywhere else since (`letGo`). */
+  tried: { dx: number; dy: number } | null = null;
+  /** The tick at which spores last took health from them (`SPORES.again`). */
+  choked = -Infinity;
+  /** Seconds that they have been leaning into some. */
+  leans = 0;
   /** Where the player lives, or null. Rebuilt in the same way. */
   home: Home | null = null;
   /** What is built where. Fills the lists above. Call `refresh` after any change to `state.structures`. */
@@ -79,8 +92,10 @@ export class Sim {
 
   step(input: Input): void {
     const s = this.state;
-    s.tick++;
     this.events = [];
+    // Between the choice and the way back nobody is there for whom time could pass.
+    if (isAway(this)) return stepAway(this, input);
+    s.tick++;
     this.view = input.view ?? null;
     this.layout = input.layout ?? LAYOUT;
     for (const b of [s.player, ...s.kept, ...s.animals, ...s.arrows]) {
@@ -111,6 +126,7 @@ export class Sim {
     stepPlaces(this);
     stepSignal(this);
     stepDeeds(this);
+    stepAfter(this);
   }
 
   emit(e: SimEvent): void {
