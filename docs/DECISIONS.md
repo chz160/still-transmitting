@@ -1013,9 +1013,11 @@ Asked for by chz160: rain never changed any plans, and staying near the fire or 
 
 ## The balance (#40)
 - **All numbers and tables are in `docs/BALANCE.md`,** with what is measured and what is only assumed. What was not changed has its reason there too.
-- **The Kept remember for longer, and a fire at night counts for more than a kill.** A bot that builds a ring, hunts, fights and sits by a fire was only watched on 310 of 313 evenings. More points for trees and fights would have hit the quiet as well, who work too. Fires at night and long evenings are what the quiet do not have.
-- **A kill counts for 4 and not 9.** Otherwise each raid that was beaten brought the next one, and somebody who defends well was punished for it with a raid every second night.
+- **The Kept remember for longer, and a fire at night counts for more than a kill.** A bot that builds a ring, hunts, fights and sits by a fire was only watched, on 145 of 145 evenings. More points for trees and fights would have hit the quiet as well, who work too. Fires at night and long evenings are what the quiet do not have.
+- **A kill counts for 4 and not 9.** Otherwise each raid that was beaten brought the next one, and somebody who defends well was punished for it, with up to three nights in a row.
 - **A raid leaves 25 behind, not 0.** 0 would be calmer, but the next survivor begins with up to 24, and a death must not be a way to get rid of them (see "One survivor after another").
+- **A fire at night counts 4 a minute and not 3.** With 3 only 2 of 12 first playthroughs had a raid, with 4 it is 5 of 12, and the careful bot still has none.
+- **Nothing was made longer.** The estimate for a person is about 2.8 hours, and the brief says 3 to 5. What is too short is the way from the Rootcellar to the Choir, and numbers could only stretch it. That is a question for chz160.
 - **The bow shoots less often and hits as hard.** Less damage would have cost the hunt an arrow more for each deer. A shot that takes longer also leaves the bow later, by 0.17 s.
 - **Two new styles of the bot instead of a slower careful one.** The careful one is the yardstick of all tables since #16, and CI compares with it.
 - **The newcomer builds a ring before it looks for a cave.** Nobody knows whether people do. It is said beside each number that comes out of it.
