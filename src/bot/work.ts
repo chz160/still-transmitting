@@ -259,7 +259,11 @@ function roomForDrinks(m: Mind, item: ItemId): number {
 export function obtain(m: Mind, item: ItemId, n: number, why: string): Act | null {
   const have = m.have(item);
   if (GEAR.drinks.has(item)) n = Math.min(n, have + roomForDrinks(m, item));
-  if (have >= n) return null;
+  if (have >= n) {
+    // Also what it has got already. With a full bag it would throw that out on the way to where it is used, or put it back into the box, and fetch it again, for ever.
+    m.need(item);
+    return null;
+  }
   keep(m, item, n);
   const box = fromBox(m, item, n - have);
   if (box) return box;
@@ -325,8 +329,6 @@ export function workOn(m: Mind, what: string, s: Readonly<Structure>, is: Is, wh
 /** While there is something to cook, the button at a good fire is for that. Then the wood goes in from the page behind it, as a person would do it. */
 export function feed(m: Mind, fire: Readonly<Structure>, why: string): Act | null {
   const t = m.view.target;
-  // It has to know that for as long as it carries the wood there, or with a full bag it throws that out on the way and has to go back for it.
-  m.need(FIRE.fuel);
   if (t?.verb === 'cook' && t.piece.id === fire.id && m.have(FIRE.fuel) && m.burns(fire) <= FIRE.burns * (FIRE.holds - 1)) return { why: `${why}: feeds the fire`, commands: [{ type: 'feed', id: fire.id }] };
   return obtain(m, 'wood', 1, `${why}: fuel`) ?? workOn(m, 'feed', fire, (t) => t.verb === 'feed', `${why}: feeds the fire`);
 }
