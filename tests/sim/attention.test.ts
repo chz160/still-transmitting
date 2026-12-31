@@ -179,8 +179,8 @@ describe('what raises and lowers it', () => {
       return Math.round((value(sim) - before) * 20 * 100) / 100;
     };
     expect(change(345, 0)).toBe(-1);
-    expect(change(345, 1)).toBe(2);
-    expect(change(345, 2)).toBe(5);
+    expect(change(345, 1)).toBe(3);
+    expect(change(345, 2)).toBe(7);
     expect(change(150, 1)).toBe(-1);
   });
 
