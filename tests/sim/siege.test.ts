@@ -426,7 +426,7 @@ describe('a trap under a Kept', () => {
     expect(k.hp).toBe(KEPT.breaker.hp - 30);
   });
 
-  it('puts nobody out of a fight with a single step, or one that a Caller takes would end a raid', () => {
+  it('brings nobody down and sends no fighter off with a single step, or one that a Caller takes would end a raid', () => {
     for (const type of ['watcher', 'caller', 'breaker'] as const) {
       const sim = field();
       raise(sim, 'spikeTrap', X, Y);

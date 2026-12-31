@@ -86,8 +86,8 @@ export const POLE = { fuel: 'wood' } as const;
 export const BOX = 16;
 
 /**
- * Each use wears a trap by its share of the health. A worn-out one stays where it is and can be repaired. `rearm` is in seconds. The damage is less than what
- * puts any of the Kept out of a fight with a single step, or a raid is over as soon as its Caller sets a foot on one (`tests/sim/siege.test.ts`).
+ * Each use wears a trap by its share of the health. A worn-out one stays where it is and can be repaired. `rearm` is in seconds. One step is to bring
+ * nobody down and to send no fighter off, or a raid is over as soon as its Caller sets a foot on one (`tests/sim/siege.test.ts`).
  */
 export const SPIKES = { damage: 30, uses: 5, rearm: 1.2 };
 
