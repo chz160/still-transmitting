@@ -110,7 +110,7 @@ describe('what raises and lowers it', () => {
       all.push(...sim.events);
     }
     expect(count(all, 'nodeGone')).toBe(1);
-    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (3.5 * ticks) / 30 / 60, 5);
+    expect(value(sim) - before).toBeCloseTo(count(all, 'nodeHit') * 0.25 + 1.5 - (2.5 * ticks) / 30 / 60, 5);
   });
 
   it('finishing one that is down costs as much as a kill, and being dragged off costs nothing', () => {
@@ -125,9 +125,10 @@ describe('what raises and lowers it', () => {
       return { sim, one: all[0]! };
     };
     const saved = downed();
-    wait(saved.sim, 40);
+    // The other two may hit the player meanwhile, and that is heard.
+    const blows = count(wait(saved.sim, 40), 'playerHurt');
     expect(saved.sim.state.kept).not.toContain(saved.one);
-    expect(value(saved.sim)).toBeLessThan(40);
+    expect(value(saved.sim)).toBeLessThan(40 + blows * 0.3);
     const { sim, one } = downed();
     hurtKept(sim, one, 10, 1, 0);
     stepAttention(sim);
@@ -146,12 +147,12 @@ describe('what raises and lowers it', () => {
       wait(sim, 6);
       return Math.round((value(sim) - before) * 10 * 100) / 100;
     };
-    expect(minute(() => {})).toBe(-3.5);
+    expect(minute(() => {})).toBe(-2.5);
     const far = [...LAND(sim)].find((o) => Math.hypot(o.x - home.x, o.y - home.y) > 70)!;
     expect(minute(() => standAt(sim, far.x, far.y))).toBe(-7);
     // Somebody who chops there is not hiding.
     sim.state.attention.loud = { area: 'island', x: p.x + 5, y: p.y };
-    expect(minute(() => {})).toBe(-3.5);
+    expect(minute(() => {})).toBe(-2.5);
   });
 
   it('a noise that carries is remembered, a quiet step is not', () => {
@@ -177,10 +178,10 @@ describe('what raises and lowers it', () => {
       wait(sim, 3);
       return Math.round((value(sim) - before) * 20 * 100) / 100;
     };
-    expect(change(345, 0)).toBe(-3.5);
-    expect(change(345, 1)).toBe(-1.5);
-    expect(change(345, 2)).toBe(0.5);
-    expect(change(150, 1)).toBe(-3.5);
+    expect(change(345, 0)).toBe(-2.5);
+    expect(change(345, 1)).toBe(-0.5);
+    expect(change(345, 2)).toBe(1.5);
+    expect(change(150, 1)).toBe(-2.5);
   });
 
   it('a night slept through takes 8 more', () => {

@@ -19,7 +19,7 @@ const HELP = `npm run bot -- [options]
   --seeds 20         how many games, from seed 1 on (or --from)
   --from 1           the first seed
   --days 3           days to live through, at most 1000
-  --style careful    careful, careless, wakeful (never sleeps, to see what a night is like), or all
+  --style careful    careful, careless, wakeful (never sleeps, to see what a night is like), reckless, settler (a ring of stone before any cave), newcomer (slower, and builds, hunts and sits up), or all
   --map island       island or test
   --end              what it chooses at the root if it gets there: silence, transmit, or both for one after the other by seed; it leaves the root alone if left out
   --story            plays until the story has ended and some days on, and prints what #40 wants to know; --days is then the most that it may take, 40 if left out

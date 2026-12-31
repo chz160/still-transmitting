@@ -228,8 +228,8 @@ A hidden value from 0 to 100. The player must be able to read it from signs, nev
 
 | Raises | | Lowers | |
 |---|---|---|---|
-| Chop hit / tree falls | 0.25 / 1.5 | Time | −3.5 per minute |
-| Mine hit | 0.3 | Over 60 m from the base and last noise | −3.5 per minute more |
+| Chop hit / tree falls | 0.25 / 1.5 | Time | −2.5 per minute |
+| Mine hit | 0.3 | Over 60 m from the base and last noise | −4.5 per minute more |
 | Burning fire at night | 2 per minute | After a raid ends | set to 30 |
 | Killing a Kept | 9 | Sleep | −8 |
 | Fight noise (hit) | 0.3 | A decoy that rattles, above ground | −6 per minute, however many there are |
@@ -493,7 +493,7 @@ stays the same. Who has more than that, because the waterskin is gone or from an
 | Stone axe | craft | 16 | Chops: 5 hits per pine |
 | Stone pick | craft | 12 | Mines stone |
 | Spear | craft | 22 | Longer reach 2.4 m |
-| Bow | craft | 26 | 11 m, uses arrows |
+| Bow | craft | 26 | 11 m, uses arrows, one shot in 1.3 s |
 | Torch | craft | 8 | Light 7 m, burns 180 s |
 | Machete | Tidewell cave | 30 | **Key gear.** Cuts choir growth |
 | Steel pick | Rootcellar cave | 24 | **Key gear.** Breaks rubble, mines twice as fast, also from the bag |
@@ -508,7 +508,7 @@ what the blow will come from; a bow without arrows is fists.
 | Thing | Effect |
 |---|---|
 | Berries / herbs | hunger +10, thirst +5 / hunger +2, health +2 |
-| Raw / cooked / dried meat | hunger +12, health −12 / hunger +38 / hunger +30, thirst −5 |
+| Raw / cooked / dried meat | hunger +12, health −12 / hunger +38 / hunger +50, thirst −5 |
 | Dirty / clean water | thirst +25, health −8 / thirst +40 |
 | Herb tea | thirst +35, warmth +30, health +8, and all stamina at once |
 | Stew | hunger +60, thirst +15, warmth +20, health +10 |

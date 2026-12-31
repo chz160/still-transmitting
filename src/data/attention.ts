@@ -14,9 +14,9 @@ export const ATTENTION = {
   gains: { chop: 0.25, treeFall: 1.5, mine: 0.3, kill: 9, fight: 0.3 },
   /** Per minute, for each campfire that burns at night. */
   fire: 2,
-  /** Per minute, always, and as much again for a player who is this far from both the base and the last loud noise. */
-  fades: 3.5,
-  fadesAway: 3.5,
+  /** Per minute, always, and what comes on top of it for a player who is this far from both the base and the last loud noise. */
+  fades: 2.5,
+  fadesAway: 4.5,
   away: 60,
   /** Sounds that carry this far are the ones that leave a trail to a place. */
   loud: 10,

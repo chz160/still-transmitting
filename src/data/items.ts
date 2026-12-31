@@ -74,7 +74,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   berries: { name: 'Berries', kind: 'food', stack: 10, about: 'A mouthful of sour.', use: { hunger: 10, thirst: 5, time: 0.6 } },
   rawMeat: { name: 'Raw meat', kind: 'food', stack: 10, about: 'Cook it first. It hurts raw.', use: { hunger: 12, health: -12, time: 1 } },
   cookedMeat: { name: 'Cooked meat', kind: 'food', stack: 10, about: 'A proper meal.', use: { hunger: 38, time: 1 } },
-  driedMeat: { name: 'Dried meat', kind: 'food', stack: 10, about: 'Salty. Makes you a little thirsty.', use: { hunger: 30, thirst: -5, time: 0.8 } },
+  driedMeat: { name: 'Dried meat', kind: 'food', stack: 10, about: 'Filling, but salty. Makes you a little thirsty.', use: { hunger: 50, thirst: -5, time: 0.8 } },
   dirtyWater: { name: 'Dirty water', kind: 'food', stack: 10, about: 'Boil it if you can.', use: { thirst: 25, health: -8, time: 0.8 } },
   cleanWater: { name: 'Clean water', kind: 'food', stack: 10, about: 'Safe to drink.', use: { thirst: 40, time: 0.8 } },
   herbTea: { name: 'Herb tea', kind: 'food', stack: 10, about: 'Warms you and gives you your breath back.', use: { thirst: 35, warmth: 30, health: 8, breath: 100, time: 1 } },
