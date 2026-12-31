@@ -11,6 +11,7 @@ import { newGame } from '../../src/sim/newGame.ts';
 import { count, keyTo, mostDrinks, PACK_STACKS, packSize } from '../../src/sim/pack.ts';
 import type { Sim } from '../../src/sim/sim.ts';
 import { bestTool, readyWeapon, weaponStats } from '../../src/sim/systems/context.ts';
+import { canChoose } from '../../src/sim/systems/ending.ts';
 import { softened } from '../../src/sim/systems/gear.ts';
 import { spawnKept } from '../../src/sim/systems/kept.ts';
 import { ownLight, sightRadius } from '../../src/sim/systems/light.ts';
@@ -19,6 +20,7 @@ import { hurtPlayer, quickItem } from '../../src/sim/systems/player.ts';
 import { rainedOn, setWeather } from '../../src/sim/systems/weather.ts';
 import type { Cause, Command } from '../../src/sim/types.ts';
 import { bare, FIELD, standAt } from '../helpers/build.ts';
+import { inTheRoom } from '../helpers/chamber.ts';
 import { run, until } from '../helpers/inputs.ts';
 
 /** On an open field, with this in the bag. */
@@ -85,6 +87,16 @@ function night(item: ItemId | null, held = false): Sim {
   return sim;
 }
 
+/** Whether it opens the choice at the root that nobody has without it. */
+function fits(item: ItemId): boolean {
+  const sim = inTheRoom({ kit: 'fists', stage: 4 });
+  const { x, y } = sim.area.cave!.decor.find((d) => d.kind === 'heart')!;
+  standAt(sim, x + 2.3, y);
+  const before = canChoose(sim, 'transmit');
+  sim.state.player.pack = [{ item, n: 1 }];
+  return !before && canChoose(sim, 'transmit');
+}
+
 /** What an item is good for: what it is put into, what comes of using it, and what it changes for whoever carries it. */
 function goodFor(item: ItemId): string[] {
   const out: string[] = [];
@@ -92,12 +104,13 @@ function goodFor(item: ItemId): string[] {
   if (Object.values(STRUCTURES).some((s) => s.cost[item])) out.push('is built with');
   if (([FIRE.fuel, POLE.fuel] as ItemId[]).includes(item)) out.push('burns');
   if (ITEMS[item].use && Object.values(used(item)).some((v) => v !== 0)) out.push('is used');
+  if (fits(item)) out.push('gives the beacon its voice');
   for (const [name, of] of Object.entries(EFFECTS)) if (JSON.stringify(of(item)) !== JSON.stringify(of(null))) out.push(name);
   return out;
 }
 
 /** What has no use until another issue brings it. An entry goes when that is done: the test fails if it is good for something by then. */
-const WAITS: Partial<Record<ItemId, { for: string; issue: number }>> = { modulator: { for: 'the beacon in the two endings', issue: 34 } };
+const WAITS: Partial<Record<ItemId, { for: string; issue: number }>> = {};
 
 describe('no item is there for nothing', () => {
   it.each(ITEM_IDS.map((id) => [id]))('%s is good for something, or is a named exception with the issue that brings its use', (id) => {
@@ -169,7 +182,7 @@ const PROMISES: Record<ItemId, [string, () => void]> = {
   paddedVest: ['Takes a quarter off every blow.', () => expect([blow('kept'), blow('kept', 'paddedVest'), blow('boar', 'paddedVest')]).toEqual([20, 15, 15])],
   waterskin: ['Room for ten drinks instead of three.', () => expect([mostDrinks({ pack: [{ item: 'waterskin', n: 1 }] }), mostDrinks({ pack: [] })]).toEqual([10, 3])],
   satchel: ['Room for six more things.', () => expect(packSize({ pack: [{ item: 'satchel', n: 1 }] })).toBe(PACK_STACKS + 6)],
-  modulator: ['It gives a signal a voice.', () => expect(WAITS.modulator).toBeDefined()],
+  modulator: ['It gives a signal a voice.', () => expect([fits('modulator'), fits('steelPick')]).toEqual([true, false])],
 
   club: ['Better than fists.', () => expect(tool('club').damage / tool('club').swing).toBeGreaterThan(FISTS.damage / FISTS.swing)],
   stoneAxe: ['Fells trees.', () => expect(bestTool(field('stoneAxe').state.player, 'chop')).toEqual({ item: 'stoneAxe', power: 20 })],

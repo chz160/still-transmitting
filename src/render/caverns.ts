@@ -3,11 +3,12 @@ import type { DecorKind } from '../data/caves.ts';
 import { BREATH, type HazardId } from '../data/hazards.ts';
 import type { CaveId } from '../data/places.ts';
 import type { Sim } from '../sim/sim.ts';
+import { isSilent } from '../sim/systems/after.ts';
 import { breathAt } from '../sim/systems/hazards.ts';
-import { G, SEA, type Area } from '../sim/world/area.ts';
+import { G, inLastRoom, SEA, type Area } from '../sim/world/area.ts';
 import { hash2 } from '../sim/world/noise.ts';
 import { once } from './models/once.ts';
-import { cloudGeometry, DECOR_MODELS, HAZARD_MODELS, HAZARD_VARIANTS, WALL_MODELS, type ScenicKind } from './models/underground.ts';
+import { cloudGeometry, DECOR_MODELS, HAZARD_MODELS, HAZARD_VARIANTS, heart, threads, WALL_MODELS, type ScenicKind } from './models/underground.ts';
 import { flashes } from './flashes.ts';
 import { patch } from './lighting.ts';
 import { block } from './prepare.ts';
@@ -34,6 +35,10 @@ const hazard = (id: HazardId, k: number) => once(`${id} ${k}`, () => HAZARD_MODE
 const decoration = (kind: ScenicKind) => once(kind, DECOR_MODELS[kind]);
 /** Relays go on and off, so they are drawn with the rest of their room (`chamber.ts`). */
 const scenic = (decor: readonly { kind: DecorKind; x: number; y: number }[]) => decor.filter((d): d is { kind: ScenicKind; x: number; y: number } => d.kind !== 'relay');
+/** The root once the beacon is silent. */
+export const deadHeart = () => once('heart, dead', () => heart(false));
+/** What hangs on the walls of its room then. */
+const deadThreads = () => once('wall choir, dead', () => threads(false));
 const wallside = (id: CaveId) => WALL_MODELS[id] && once(`wall ${id}`, WALL_MODELS[id].make);
 const cloud = () => once('cloud', cloudGeometry);
 
@@ -45,6 +50,7 @@ export function cavernModels({ cave }: Area): (() => void)[] {
     ...(id ? Array.from({ length: HAZARD_VARIANTS }, (_, k) => () => void hazard(id, k)) : []),
     ...(id === 'pores' ? [() => void cloud()] : []),
     ...[...new Set(scenic(cave.decor).map((d) => d.kind))].map((kind) => () => void decoration(kind)),
+    ...(cave.decor.some((d) => d.kind === 'heart') ? [() => void deadHeart(), () => void deadThreads()] : []),
     ...(WALL_MODELS[cave.id] ? [() => void wallside(cave.id)] : []),
   ];
 }
@@ -54,6 +60,8 @@ export const allCavernModels: readonly (() => void)[] = [
   ...(Object.keys(HAZARD_MODELS) as HazardId[]).flatMap((id) => Array.from({ length: HAZARD_VARIANTS }, (_, k) => () => void hazard(id, k))),
   () => void cloud(),
   ...(Object.keys(DECOR_MODELS) as ScenicKind[]).map((kind) => () => void decoration(kind)),
+  () => void deadHeart(),
+  () => void deadThreads(),
   ...(Object.keys(WALL_MODELS) as CaveId[]).map((id) => () => void wallside(id)),
 ];
 
@@ -83,6 +91,7 @@ class Patch {
 export class CavernsView {
   readonly group = new Group();
   private area: Area | null = null;
+  private dead = false;
   private patches: Patch[] = [];
   /** The pores, which stand up when the root swells, and what comes out of them. */
   private pores: InstancedMesh[] = [];
@@ -103,7 +112,8 @@ export class CavernsView {
   }
 
   update(sim: Sim): void {
-    if (sim.area !== this.area) this.build(sim.area);
+    const dead = isSilent(sim);
+    if (sim.area !== this.area || dead !== this.dead) this.build(sim.area, dead);
     if (!this.patches.length) return;
     const p = sim.state.player;
     if (!(Math.abs(p.x - this.x) < STEP && Math.abs(p.y - this.z) < STEP)) {
@@ -127,8 +137,9 @@ export class CavernsView {
     mesh.position.y = (SEA / 2) * (1 - by);
   }
 
-  private build(a: Area): void {
+  private build(a: Area, dead: boolean): void {
     this.area = a;
+    this.dead = dead;
     this.x = NaN;
     for (const p of this.patches) {
       p.mesh.removeFromParent();
@@ -142,9 +153,14 @@ export class CavernsView {
     const decor = scenic(a.cave.decor);
     const floor = SEA / 2;
     if (ground) this.lay(ground.id, ground.at);
-    for (const kind of new Set(decor.map((d) => d.kind))) this.add(decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);
+    for (const kind of new Set(decor.map((d) => d.kind))) this.add(dead && kind === 'heart' ? deadHeart() : decoration(kind), decor.filter((d) => d.kind === kind).map((d) => ({ x: d.x, y: floor, z: d.y, quarters: Math.floor(hash2(d.x, d.y, 5) * 4) })), undefined, true);
     const wall = wallside(id);
-    if (wall) this.add(wall, this.walls(a, WALL_MODELS[id]!.share));
+    if (!wall) return;
+    const all = this.walls(a, WALL_MODELS[id]!.share);
+    // Only the last room goes dark. What grows elsewhere takes longer to die.
+    const isDead = (o: { x: number; z: number }) => dead && inLastRoom(a, { x: o.x, y: o.z });
+    this.add(wall, all.filter((o) => !isDead(o)));
+    if (all.some(isDead)) this.add(deadThreads(), all.filter(isDead));
   }
 
   private lay(id: HazardId, tiles: readonly { x: number; y: number }[]): void {

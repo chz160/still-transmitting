@@ -4,13 +4,14 @@ import { DT, PLAYER, TICK_RATE } from '../../data/tuning.ts';
 import { keyTo } from '../pack.ts';
 import type { Sim } from '../sim.ts';
 import { G, groundAt } from '../world/area.ts';
+import { isSilent } from './after.ts';
 import { isOpen } from './caves.ts';
 import { hurtPlayer } from './player.ts';
 
 /** The hazards of the caves: roots that crack, and the root that breathes. The cold of the black water is a need like any other cold (`needs.ts`). */
 
-/** Seconds since the root last began to swell. It goes by the clock of the world, so nothing has to be saved. */
-export const breathAt = (sim: Sim): number => (sim.state.tick / TICK_RATE) % BREATH.every;
+/** Seconds since the root last began to swell. It goes by the clock of the world, so nothing has to be saved. Dead, it rests for good. */
+export const breathAt = (sim: Sim): number => (isSilent(sim) ? BREATH.every - 1 : (sim.state.tick / TICK_RATE) % BREATH.every);
 
 /** Whether spores are coming out of the pores now. */
 export const blows = (sim: Sim): boolean => {
@@ -37,7 +38,8 @@ export function stepHazards(sim: Sim): void {
   if (on) sim.told.mask = sim.state.tick;
   const hazard = sim.area.cave?.hazard;
   if (!hazard) return;
-  tell(sim, hazard.id, hazard.at);
+  // Pores that rest for good are nothing to be warned of.
+  if (hazard.id !== 'pores' || !isSilent(sim)) tell(sim, hazard.id, hazard.at);
   if (hazard.id === 'roots') tread(sim);
   if (hazard.id === 'pores') breathe(sim, hazard.at);
 }

@@ -1,7 +1,7 @@
 import { DECOR, CAVE_DECOR, CAVE_DOORWAYS, CAVE_FLOOR, CAVE_GROUND, CAVE_HAZARDS, CAVE_KEPT, CAVE_LATER, CAVE_LIGHTS, CAVE_THINGS, CAVES, type CavePlan } from '../../data/caves.ts';
 import { NODES } from '../../data/nodes.ts';
 import type { CaveId } from '../../data/places.ts';
-import { addNode, createArea, G, HAZARD_GROUND, SEA, shutCracks, type Area, type Cave } from './area.ts';
+import { addNode, createArea, G, HAZARD_GROUND, inLastRoom, SEA, shutCracks, type Area, type Cave } from './area.ts';
 import type { Lamp } from '../systems/light.ts';
 import { hash2 } from './noise.ts';
 
@@ -83,11 +83,10 @@ export function raiseCave(id: CaveId, { rows, gear, clues }: CavePlan): Area {
   shutCracks(a);
   a.doors = [a.spawn];
   nameRooms(a, cave, rows);
-  const roomAt = (l: { x: number; y: number }) => cave.rooms[Math.floor(l.y) * a.w + Math.floor(l.x)];
   // It has no lamp to stand in: the light falls from the root itself on the floor in front of it.
   const hearts = cave.decor.filter((d) => d.kind === 'heart').map(({ x, y }): Lamp => ({ kind: 'heart', area: id, x, y: y + DECOR.heart.half + 1 }));
   cave.allOn = [...cave.lamps, ...cave.relays, ...hearts];
-  cave.farOff = cave.lamps.filter((l) => !cave.relays.some((r) => roomAt(r) === roomAt(l)));
+  cave.farOff = cave.lamps.filter((l) => !inLastRoom(a, l));
   for (const n of a.nodes) if (NODES[n.kind].barrier) n.name = [...Array(10).keys()].filter((d) => cave.rooms[n.tile]! & (1 << d)).join('-');
   return a;
 }

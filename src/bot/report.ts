@@ -39,6 +39,7 @@ const COLUMNS: readonly [string, (r: Result) => string | number][] = [
   ['got out', (r) => r.escaped],
   ['caves', (r) => r.visits],
   ['notes', (r) => `${r.clues} of ${CLUE_COUNT}`],
+  ['end', (r) => r.end ?? '-'],
   ['gear', (r) => r.gear.join(' ') || '-'],
   ['missed', (r) => missed(r).join(' ') || '-'],
 ];

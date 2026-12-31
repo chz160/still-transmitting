@@ -89,8 +89,8 @@ export class LandmarksView {
     return area.places.filter((p) => toPlace(p, x, y) < radius).map((p) => () => void landmarkGeometry(p.id));
   }
 
-  /** `dark` is 0 by day and 1 at night, `seconds` the time by which the beacon flashes. */
-  update(area: Area, x: number, y: number, radius: number, camera: Camera, dark: number, seconds: number): void {
+  /** `dark` is 0 by day and 1 at night, `seconds` the time by which the beacon flashes, or null once it is silent. */
+  update(area: Area, x: number, y: number, radius: number, camera: Camera, dark: number, seconds: number | null): void {
     if (area !== this.area) {
       this.area = area;
       for (const m of this.shown.values()) this.group.remove(m);
@@ -107,7 +107,7 @@ export class LandmarksView {
       if (!near) continue;
       const floor = heightAt(area, Math.floor(p.x), Math.floor(p.y)) / 2;
       if (!mesh) this.shown.set(p.id, this.raise(p, floor));
-      if (p.id !== 'mast') continue;
+      if (p.id !== 'mast' || seconds === null) continue;
       this.light(p, floor, camera, dark, beaconAt(seconds));
       // The bars around it are cut away in front of the player (`uCut`), and a lamp left hanging there would cover them.
       who.set(x, heightAt(area, Math.floor(x), Math.floor(y)) / 2 + MIDDLE, y);
