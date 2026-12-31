@@ -10,7 +10,7 @@ import { AUDIBLE, Sound, type SoundName } from './audio/sound.ts';
 import { ANIMALS, type AnimalKind } from './data/animals.ts';
 import { CAPTURE } from './data/caves.ts';
 import type { ClueId } from './data/clues.ts';
-import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES } from './data/cues.ts';
+import { HEARING, OWN_EVENTS, SIGHT, SOUND_CUES, THROUGH_FOG } from './data/cues.ts';
 import { KEPT } from './data/enemies.ts';
 import { COMING_AGAIN, FALLS_WITHIN } from './data/feel.ts';
 import { isStroke, NODES } from './data/nodes.ts';
@@ -55,7 +55,7 @@ import { signalHour } from './sim/systems/signal.ts';
 import { besiegers } from './sim/systems/sleep.ts';
 import { middleOf, pieceById, seesPlace } from './sim/systems/structures.ts';
 import { darkness, dayNumber, phase } from './sim/systems/time.ts';
-import { setWeather, skyOver, strength } from './sim/systems/weather.ts';
+import { lostInFog, setWeather, skyOver, strength } from './sim/systems/weather.ts';
 import { Sim } from './sim/sim.ts';
 import type { Cause, GameState, Input, SimEvent, Loot, WorkVerb } from './sim/types.ts';
 import { isWater } from './sim/world/area.ts';
@@ -1361,7 +1361,8 @@ class Game {
       const lit = this.scape.step(this.sim, this.engine.cameraYaw, dt);
       if (this.scape.under !== under) this.sound.setUnder(this.scape.under);
       const mast = lit && playing && this.sim.area.places.find((p) => p.id === 'mast');
-      if (mast) this.playAt('ping', mast.x, mast.y);
+      // Its glow at the edge of the picture shows through fog as well.
+      if (mast) this.playAt('ping', mast.x, mast.y, 1, 1, false, undefined, true);
     }
     // Without effects there is no hum to wait for.
     const hums = this.scape.hums && settings.now.volumes.effects > 0;
@@ -1446,10 +1447,15 @@ class Game {
   /**
    * Plays a sound as heard from a place on the map. What the player would hear and cannot see gets a mark at the edge of the screen, so that
    * the game can be played on mute. Every sound that has a direction comes through here: `SOUND_CUES` says what its mark looks like. `own` is
-   * for what the player does, `as` for what exactly is struck with what.
+   * for what the player does, `as` for what exactly is struck with what. Whatever is too far off to be seen in fog has no
+   * mark and is heard dull and from no side, unless it is to be noticed all the same (`through`). That is the one exception: the player asked for it, although whoever plays on mute knows less then.
    */
-  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1, own = false, as?: readonly Part[]): void {
+  private playAt(name: SoundName, x: number, y: number, gain = 1, rate = 1, own = false, as?: readonly Part[], through = false): void {
     const b = this.engine.bearing(x, y);
+    if (!through && lostInFog(this.sim, { x, y })) {
+      if (b.dist < HEARING.earshot) this.sound.play(name, { gain, rate, own, as, dull: true });
+      return;
+    }
     const loud = gain * Math.max(0, 1 - b.dist / HEARING.earshot) ** 1.5;
     if (loud < AUDIBLE) return;
     this.sound.play(name, { gain: loud, pan: b.dist < 0.5 ? 0 : (b.right / b.dist) * Math.min(1, b.dist / 7), rate, own, as });
@@ -1473,7 +1479,7 @@ class Game {
     for (const e of events) {
       const own = OWN_EVENTS.has(e.type) || (e.type === 'pieceGone' && !e.broken);
       const as = partsOf(this.sim, e);
-      const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own, as);
+      const at = (name: SoundName, x: number, y: number, gain = 1, rate = 1) => this.playAt(name, x, y, gain, rate, own, as, THROUGH_FOG.has(e.type) || (e.type === 'keptHit' && e.trap));
       switch (e.type) {
         case 'step':
           at(isWater(e.ground) ? 'splash' : 'step', e.x, e.y, e.loud >= 8 ? 1 : e.loud >= 4 ? 0.65 : 0.25);

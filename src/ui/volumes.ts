@@ -73,6 +73,6 @@ export class VolumeRows {
       el.classList.toggle('mute', !n);
     }
     // Said where it matters: that nothing is lost.
-    this.root.querySelector('.dim')!.textContent = this.now.effects ? 'Marks at the edge of the screen show what you hear.' : 'Marks at the edge of the screen show what you would hear.';
+    this.root.querySelector('.dim')!.textContent = this.now.effects ? 'Marks at the edge of the screen show what you hear.' : 'Marks at the edge of the screen show what you would hear, but not in fog.';
   }
 }
