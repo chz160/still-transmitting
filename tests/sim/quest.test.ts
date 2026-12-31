@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/bot/bot.ts';
+import { Diary } from '../../src/bot/diary.ts';
 import { tidy } from '../../src/bot/layers/bag.ts';
 import { GOALS } from '../../src/bot/layers/goals.ts';
 import { inherit } from '../../src/bot/layers/quest.ts';
 import { Mind, type Layer } from '../../src/bot/mind.ts';
+import type { Result } from '../../src/bot/play.ts';
 import { spare } from '../../src/bot/work.ts';
 import { visible } from '../../src/bot/view.ts';
 import { ENDS } from '../../src/data/after.ts';
@@ -277,4 +279,15 @@ it('goes through a cave again that it knows, if something must still lie there',
   bot.mind.memory.known.fill(1);
   const { pack } = sim.state.player;
   expect(until(sim, bot, 0.4, () => pack.some((o) => o.item === 'machete') && pack.some((o) => o.item === 'lantern')), bot.doing.why).toBe(true);
+});
+
+it('puts down to the spores what a cough takes, which is no blow', () => {
+  const sim = newGame({ seed: 1, area: 'island' });
+  const m = new Mind({ seed: 1 });
+  m.perceive(sim);
+  const out = { harm: {}, met: { kept: [], animals: [], weather: [] } } as unknown as Result;
+  sim.state.player.hp = 88;
+  sim.events = [{ type: 'cough', x: 0, y: 0, dx: 0, dy: 1, damage: 12 }];
+  new Diary(out, 1).write(sim, { hp: 100, tick: 0 }, m.view);
+  expect(out.harm).toEqual({ spores: 12 });
 });

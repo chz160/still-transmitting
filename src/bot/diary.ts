@@ -47,6 +47,10 @@ export class Diary {
       if (e.type === 'playerHurt') {
         blows += e.damage;
         add(out.harm, this.whose(sim), Math.min(e.damage, was.hp));
+      } else if (e.type === 'cough') {
+        // Went into spores without the mask. That is no blow.
+        blows += e.damage;
+        if (e.damage) add(out.harm, 'spores', Math.min(e.damage, was.hp));
       } else if (e.type === 'used') {
         if (ITEMS[e.item].kind === 'food') add(out.ate, e.item);
         const ill = -(ITEMS[e.item].use?.health ?? 0);
