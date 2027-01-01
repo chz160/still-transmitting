@@ -1884,8 +1884,8 @@ class Game {
     return !this.onScreen(x, y);
   }
 
-  private onScreen(x: number, y: number): boolean {
-    head.set(x, groundY(this.sim.area, x, y) + 1, y).project(this.engine.camera);
+  private onScreen(x: number, y: number, up = 1): boolean {
+    head.set(x, groundY(this.sim.area, x, y) + up, y).project(this.engine.camera);
     return Math.max(Math.abs(head.x), Math.abs(head.y)) <= 0.96;
   }
 
@@ -2089,7 +2089,7 @@ class Game {
           break;
         case 'lampOn':
           // The picture draws back to show them. Whatever is outside of it all the same is not heard either, or it would need a mark, and that would say that somebody is there.
-          if (this.onScreen(e.x, e.y) && isOpen(this.sim, e.x, e.y)) at('lampOn', e.x, e.y);
+          if (this.onScreen(e.x, e.y, LAMP_UP) && isOpen(this.sim, e.x, e.y)) at('lampOn', e.x, e.y);
           break;
         case 'hum': {
           const b = e.at && this.engine.bearing(e.at.x, e.at.y);
@@ -2267,6 +2267,8 @@ class Game {
   }
 }
 
+/** How high the glass of a lamp of the expedition hangs, in metres. One whose foot alone is in the picture is not seen. */
+const LAMP_UP = 1.9;
 const head = new Vector3();
 
 const dayOf = (sim: Sim) => `Day ${dayNumber(sim)}, ${PHASES[phase(sim)]}`;

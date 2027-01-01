@@ -21,7 +21,7 @@ import { G, solidGround } from '../../src/sim/world/area.ts';
 import { getArea, mouthOf } from '../../src/sim/world/world.ts';
 import { armed, breakOut, captive, untilCell } from '../helpers/captive.ts';
 import { standAt } from '../helpers/build.ts';
-import { atMouth, DAY, goTo, hold, MIDNIGHT, NOON, setClock, solve, tell, wait, work } from '../helpers/puzzler.ts';
+import { atMouth, clean, DAY, goTo, hold, MIDNIGHT, NOON, setClock, solve, tell, wait, work } from '../helpers/puzzler.ts';
 import { die, next, reload } from '../helpers/ruins.ts';
 
 const cave = getArea('tidewell');
@@ -167,14 +167,14 @@ describe('the puzzle of the Tidewell', () => {
 
   it('holds at the first throw for whoever has cleaned up before', () => {
     const sim = atMouth();
-    for (const id of PANELS) work(sim, id);
+    clean(sim);
     expect(work(sim, 'tideBox')).toContainEqual(expect.objectContaining({ type: 'lever', holds: true }));
   });
 
   it('waits for the sun if somebody cleans at night, and says so once it has come, wherever they are then', () => {
     for (const far of [false, true]) {
       const sim = atMouth({ at: MIDNIGHT });
-      const wiped = PANELS.flatMap((id) => work(sim, id));
+      const wiped = clean(sim);
       expect(types(wiped)).not.toContain('hum');
       expect(puzzleLine(sim)).toBe(PUZZLE_LINES.tideNight[0]);
       expect(work(sim, 'tideBox')).toContainEqual(expect.objectContaining({ holds: false }));
@@ -186,15 +186,17 @@ describe('the puzzle of the Tidewell', () => {
       setClock(sim, 2.97);
       const dawn = wait(sim, 90);
       const hums = dawn.filter((e) => e.type === 'hum');
+      // It comes from the panels themselves, and for somebody in the cave from the way out.
+      const middle = getArea('island').stations.find((s) => s.id === 'tidePanel2')!;
       expect(hums).toHaveLength(1);
-      expect(hums[0]).toEqual({ type: 'hum', at: far ? { x: mouthOf('tidewell').x, y: mouthOf('tidewell').y } : expect.objectContaining(cave.spawn) });
+      expect(hums[0]).toEqual({ type: 'hum', at: far ? { x: expect.closeTo(middle.x), y: expect.closeTo(middle.y) } : expect.objectContaining(cave.spawn) });
       expect(work(sim, 'tideBox')).toContainEqual(expect.objectContaining({ holds: true }));
     }
   });
 
   it('does not wait for a sun that has shone while nobody looked', () => {
     const sim = atMouth({ at: MIDNIGHT });
-    for (const id of PANELS) work(sim, id);
+    clean(sim);
     // They have slept through more than a day, and it is night again.
     setClock(sim, 4 + MIDNIGHT);
     expect(types(wait(sim, 0.1))).toContain('hum');
@@ -212,7 +214,7 @@ describe('the puzzle of the Tidewell', () => {
   it('can be done in any order, by one survivor after another', () => {
     const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
     for (const [i, order] of orders.entries()) {
-      // Somebody tries the lever before the panel with this number, and dies after everything they do.
+      // The first one only looks at the lock, and all who come after know. Somebody tries the breaker before the panel with this number, and dies after everything they do.
       const sim = atMouth({ seed: i + 1 });
       const names = new Set<string>();
       const dieNow = () => {
@@ -225,6 +227,8 @@ describe('the puzzle of the Tidewell', () => {
         expect(withinReach(sim)({ in: 'source', area: 'tidewell', x: machete.x, y: machete.y })).toBe(true);
         setClock(sim, Math.floor(sim.state.tick / DAY) + 1 + NOON);
       };
+      work(sim, 'tideScreen');
+      dieNow();
       for (const [k, n] of order.entries()) {
         if (k === i % 3) {
           expect(work(sim, 'tideBox')).toContainEqual(expect.objectContaining({ holds: false }));
@@ -272,12 +276,14 @@ describe('the puzzle of the Tidewell', () => {
     // Those anywhere else are whole, so that the light starts beside whoever has thrown the lever.
     for (const [k, l] of own.round.entries()) if (!ROUND.rooms.some((d) => room(l) === 1 << d)) for (const seed of [1, 2, 3, 4, 5]) expect(wholeLamps(seed, 'tidewell')[k]).toBe(true);
     const box = cave.stations.find((s) => s.id === 'tideBox')!;
-    expect(Math.hypot(own.round[0]!.x - box.x, own.round[0]!.y - box.y)).toBeLessThan(4);
+    const first = own.round.find((l) => l.turn === 0)!;
+    expect(Math.hypot(first.x - box.x, first.y - box.y)).toBeLessThan(4);
   });
 
   it('remembers what somebody has looked at, and no more', () => {
     const sim = atMouth();
-    for (const id of [...PANELS, 'tideBox'] as const) work(sim, id);
+    clean(sim);
+    work(sim, 'tideBox');
     expect(roundSeen(sim, 'tidewell')).toBeNull();
     wait(sim, 10);
     work(sim, 'tideScreen');
@@ -331,7 +337,7 @@ describe('the puzzle of the Tidewell', () => {
 describe('the note of the beacon, when somebody takes power from it', () => {
   it('makes the Kept lift their heads, and then go a little faster, but never as fast as a run', () => {
     const sim = atMouth({ peaceful: false });
-    for (const id of PANELS) work(sim, id);
+    clean(sim);
     goTo(sim, 'tideBox');
     sim.state.kept = [];
     const some = ['watcher', 'caller', 'breaker', 'hollow'] as const;
@@ -357,7 +363,7 @@ describe('the note of the beacon, when somebody takes power from it', () => {
 
   it('calls nobody', () => {
     const sim = atMouth();
-    for (const id of PANELS) work(sim, id);
+    clean(sim);
     const { attention, groups } = cloneState(sim.state);
     work(sim, 'tideBox');
     wait(sim, THIN.tideLever + 1);
@@ -382,23 +388,14 @@ describe('a closed cage', () => {
 });
 
 describe('a station', () => {
-  it('lets go of a thumb that goes on tapping after the lever, and not out of the cave with it', () => {
+  it('lets go of a thumb that goes on tapping after the breaker, and not out of the cave with it', () => {
     const sim = atMouth();
-    for (const id of PANELS) work(sim, id);
+    clean(sim);
     goTo(sim, 'tideBox');
-    // Between the box and the way out, where the next press would be for that.
+    // The way out was within reach of whoever stood there, until the box was moved into the cave. Now there is no place from which a thumb gets at both.
     const box = sim.area.stations.find((s) => s.id === 'tideBox')!;
     const { spawn } = sim.area;
-    const spots = Array.from({ length: 400 }, (_, i) => ({ x: box.x + (i % 20) * 0.1, y: box.y + Math.floor(i / 20) * 0.1 }));
-    const between = spots.find(({ x, y }) => {
-      if (Math.hypot(x - spawn.x, y - spawn.y) > PLACE.leaveReach - 0.05 || Math.hypot(x - box.x, y - box.y) > STATION.reach - 0.05) return false;
-      standAt(sim, x, y);
-      // They face the box, and the button stays with what it was for.
-      Object.assign(sim.state.player, { aim: null, facing: Math.atan2(box.y - y, box.x - x) });
-      sim.step(idleInput());
-      return pickTarget(sim)?.verb === 'station';
-    });
-    expect(between).toBeDefined();
+    expect(Math.hypot(box.x - spawn.x, box.y - spawn.y)).toBeGreaterThan(PLACE.leaveReach + STATION.reach);
     const all: SimEvent[] = [];
     for (let i = 0; i < 45; i++) {
       sim.step({ ...idleInput(), action: i % 6 < 3 });
@@ -409,7 +406,6 @@ describe('a station', () => {
     // Whoever walks on can do so at once.
     sim.step({ ...idleInput(), move: { x: 0.5, y: 0 } });
     expect(sim.state.player.act).toBeNull();
-    expect(pickTarget(sim)?.verb).toBe('enter');
   });
 
   it('stands where somebody gets to it, and nothing can be built there', () => {
@@ -443,10 +439,11 @@ describe('a station', () => {
 
   it('is let go of by walking away, and by a blow', () => {
     const sim = atMouth();
+    work(sim, 'tideBox');
     goTo(sim, 'tidePanel2');
     hold(sim, 1);
     expect(sim.state.player.act?.kind).toBe('station');
-    for (let i = 0; i < 40; i++) sim.step({ move: { x: 0, y: 1 }, action: false, dodge: false, commands: [] } as never);
+    for (let i = 0; i < 55; i++) sim.step({ move: { x: 0, y: 1 }, action: false, dodge: false, commands: [] } as never);
     expect(sim.state.player.act).toBeNull();
     expect(progress(sim, 'tidewell')?.steps ?? {}).toEqual({});
     goTo(sim, 'tidePanel2');
@@ -461,7 +458,7 @@ describe('a station', () => {
   it('leaves the thumb free for a blow right after the lever, and for nothing else', () => {
     for (const near of [true, false]) {
       const sim = armed(atMouth());
-      for (const id of PANELS) work(sim, id);
+      clean(sim);
       goTo(sim, 'tideBox');
       hold(sim, STATIONS.tideBox.seconds + 0.1);
       expect(isDone(sim, 'tideLever')).toBe(true);
@@ -475,7 +472,8 @@ describe('a station', () => {
 
   it('takes an answer only from somebody who stands at it', () => {
     const sim = atMouth();
-    for (const id of [...PANELS, 'tideBox', 'tideScreen'] as const) work(sim, id);
+    clean(sim);
+    for (const id of ['tideBox', 'tideScreen'] as const) work(sim, id);
     const screen = cave.stations.find((s) => s.id === 'tideScreen')!;
     const far = STATION.reach + PLACE.enterReach + 0.5;
     for (const at of [own.round[0]!, { x: screen.x - far, y: screen.y + 1 }]) {
@@ -492,7 +490,7 @@ describe('the light of the lamps', () => {
   /** Somebody who has come in, cleaned up, and been nowhere but at the box. */
   function fresh(): Sim {
     const sim = atMouth();
-    for (const id of PANELS) work(sim, id);
+    clean(sim);
     goTo(sim, 'tideBox');
     return sim;
   }

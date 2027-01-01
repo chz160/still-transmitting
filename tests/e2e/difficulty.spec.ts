@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { SOUND_CUES, type SoundName } from '../../src/data/cues.ts';
 import { DIFFICULTIES, marks, SHOWN, type Difficulty } from '../../src/data/difficulty.ts';
+import { SAID } from '../../src/data/puzzles.ts';
 import { SIGNAL_BY_EAR, SIGNAL_WORDS } from '../../src/data/signal.ts';
 import { seal } from '../../src/sim/save.ts';
 import { dayTime } from '../../src/sim/systems/time.ts';
@@ -23,6 +24,7 @@ interface Inner {
   playAt(name: string, x: number, y: number): void;
   setDifficulty(to: Difficulty): void;
   sound: { log: string[]; play(name: string, o?: { pan?: number; behind?: number }): void };
+  hud: { onEvents(events: Partial<SimEvent>[]): void };
   players: { figure(name: string, gain?: number): void };
   wire: { root: HTMLElement; clear(): void };
 }
@@ -259,6 +261,34 @@ test.describe('what is shown', () => {
       expect(seen.pans, d).toHaveLength(1);
       expect(Math.abs(seen.pans[0]!), d).toBeLessThanOrEqual(1);
       expect([seen.glow > 0.3, seen.marks.includes('threat')], d).toEqual([SHOWN.raid[d], SHOWN.raid[d]]);
+    }
+  });
+
+  // They are no warning but part of what has to be worked out, and say nothing about anybody.
+  test('what the puzzles show and say is the same on all of them', async ({ page }) => {
+    await open(page);
+    const calm = evening('watch', { from: 150 });
+    Object.assign(calm.state, { visits: null, kept: [], animals: [] });
+    calm.state.story.next = 1e9;
+    for (const d of DIFFICULTIES) {
+      await load(page, calm, d);
+      const seen = await page.evaluate(() => {
+        const inner = window.__game as unknown as Inner;
+        const { x, y } = window.__game.sim.state.player;
+        const after = (events: Partial<SimEvent>[]) => {
+          for (const e of document.querySelectorAll('.cues i, .toast')) e.remove();
+          inner.sound.log.length = 0;
+          inner.react(events);
+          inner.hud.onEvents(events);
+          return { marks: [...document.querySelectorAll<HTMLElement>('.cues i')].map((e) => e.dataset.look), said: [...document.querySelectorAll('.toast')].map((e) => e.textContent), heard: [...inner.sound.log] };
+        };
+        return { hum: after([{ type: 'hum', at: { x: x - 20, y } }]), panels: after([{ type: 'station', station: 'tidePanel1', job: 'Look', x, y }]), near: after([{ type: 'lampOn', x: x + 1, y }]), far: after([{ type: 'lampOn', x: x + 60, y }]) };
+      });
+      expect(seen.hum, d).toEqual({ marks: ['call'], said: [SAID.hum], heard: ['mains'] });
+      expect(seen.panels, d).toEqual({ marks: [], said: [SAID.panels], heard: [] });
+      // What is outside of the picture has no mark, and so no sound.
+      expect(seen.near, d).toEqual({ marks: [], said: [], heard: ['lampOn'] });
+      expect(seen.far, d).toEqual({ marks: [], said: [], heard: [] });
     }
   });
 

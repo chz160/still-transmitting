@@ -12,7 +12,7 @@ export function buildCave(id: CaveId): Area {
 }
 
 /** The same for any plan. A mistake in one is an error here, and not something that a player finds. */
-export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable = [] }: CavePlan): Area {
+export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable = [], lampsFrom }: CavePlan): Area {
   const m = CAVE_GROUND.margin;
   const a = createArea(id, Math.max(...rows.map((r) => r.length)) + m * 2, rows.length + m * 2);
   a.ground.fill(G.wall);
@@ -76,7 +76,7 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
       else if (c === CAVE_LAMP) {
         const side = [[0, -1], [-1, 0], [1, 0], [0, 1]].find(([dx, dy]) => (rows[y + dy!]?.[x + dx!] ?? '#') === '#');
         if (!side) throw new Error(`${id}: there is no rock for the lamp at ${x},${y}`);
-        cave.round.push({ ...at, dx: side[0]!, dy: side[1]! });
+        cave.round.push({ ...at, dx: side[0]!, dy: side[1]!, turn: 0 });
       }
       else if (c === CAVE_TABLE) {
         cave.table.push(at);
@@ -101,11 +101,11 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
   }
   const { table } = cave;
   // It hangs over the middle, from no rock.
-  if (table.length) cave.round.push({ x: (table[0]!.x + table.at(-1)!.x) / 2, y: table[0]!.y, dx: 0, dy: 0 });
+  if (table.length) cave.round.push({ x: (table[0]!.x + table.at(-1)!.x) / 2, y: table[0]!.y, dx: 0, dy: 0, turn: 0 });
   shutCracks(a);
   a.doors = [a.spawn];
   nameRooms(a, cave, rows);
-  inTurn(a, cave);
+  inTurn(a, cave, lampsFrom && { x: lampsFrom[0] + m, y: lampsFrom[1] + m });
   // It has no lamp to stand in: the light falls from the root itself on the floor in front of it.
   const hearts = cave.decor.filter((d) => d.kind === 'heart').map(({ x, y }): Lamp => ({ kind: 'heart', area: id, x, y: y + DECOR.heart.half + 1 }));
   cave.allOn = [...cave.lamps, ...cave.relays, ...hearts];
@@ -114,14 +114,21 @@ export function raiseCave(id: CaveId, { rows, gear, clues, stations = {}, cable 
   return a;
 }
 
-/** Sorts the lamps by the way that somebody would walk to them from where the power comes in, so that the light runs away from there. */
-function inTurn(a: Area, cave: Cave): void {
-  const from = a.stations.find((s) => STATIONS[s.id].label === 'Throw');
-  if (!from) return;
-  const far = new Map([[Math.floor(from.y) * a.w + Math.floor(from.x), 0]]);
-  for (const [t, d] of far) for (const n of [t - 1, t + 1, t - a.w, t + a.w]) if (a.ground[n] !== G.wall && !far.has(n)) far.set(n, d + 1);
-  const way = (l: { x: number; y: number }) => far.get(Math.floor(l.y) * a.w + Math.floor(l.x)) ?? Infinity;
-  cave.round.sort((p, q) => way(p) - way(q));
+/**
+ * The lamps come on by the way that somebody would walk to them from where the power comes in, so that the light runs away from there. In the list they stand by the same way from `known`, because what has been
+ * seen of them is kept by their places in it, and so is which of them are broken.
+ */
+function inTurn(a: Area, cave: Cave, known?: { x: number; y: number }): void {
+  const box = a.stations.find((s) => STATIONS[s.id].label === 'Flip');
+  if (!box) return;
+  const near = (from: { x: number; y: number }) => {
+    const far = new Map([[Math.floor(from.y) * a.w + Math.floor(from.x), 0]]);
+    for (const [t, d] of far) for (const n of [t - 1, t + 1, t - a.w, t + a.w]) if (a.ground[n] !== G.wall && !far.has(n)) far.set(n, d + 1);
+    const way = (l: { x: number; y: number }) => far.get(Math.floor(l.y) * a.w + Math.floor(l.x)) ?? Infinity;
+    return (p: { x: number; y: number }, q: { x: number; y: number }) => way(p) - way(q);
+  };
+  cave.round.sort(near(known ?? box));
+  [...cave.round].sort(near(box)).forEach((l, turn) => (l.turn = turn));
 }
 
 /** Finds out what belongs together between the doorways. Each room goes by the digit on its floor, and a doorway belongs to all rooms that it touches. */

@@ -6,12 +6,15 @@ import type { CaveId, PlaceId } from './places.ts';
  * at which they are done. All of it is data: `sim/systems/puzzles.ts` knows no step by name but for what it sets off, and one test walks through every order of them.
  */
 
-/** What goes on a ring of its own instead of into the bag. None of the bag's places are needed for it, and it cannot be put down, stored or used up. */
+/**
+ * What goes on a ring of its own instead of into the bag. None of the bag's places are needed for it, and it cannot be put down, stored or used up. Saved under these names. Players read `PARTS`: to them the
+ * breaker is what they flip, and what burns out in it is a fuse.
+ */
 export type PartId = 'handle' | 'breaker' | 'wheel' | 'coat' | 'crystal';
 /** `back`: what the journal says to whoever comes after somebody who died with it. */
 export const PARTS: Record<PartId, { name: string; back: string }> = {
   handle: { name: 'Handle', back: 'The handle hangs on its hook again.' },
-  breaker: { name: 'Breaker', back: 'The spare breaker is back in its box.' },
+  breaker: { name: 'Fuse', back: 'The spare fuse is back in its box.' },
   wheel: { name: 'Wheel', back: 'The wheel is back where it belongs.' },
   coat: { name: 'Coat', back: 'The coat hangs on its rail again.' },
   crystal: { name: 'Crystal', back: 'The crystal is back in the mast.' },
@@ -53,7 +56,7 @@ export const STEP_IDS = Object.keys(STEPS) as StepId[];
 
 export type StationId = 'tideScreen' | 'tideBox' | 'tidePanel1' | 'tidePanel2' | 'tidePanel3' | 'cellButton' | 'rootBox' | 'rootTable' | 'rootHook' | 'towerWinch' | 'rootDesk' | 'rootSeat';
 
-export type StationLabel = 'Look' | 'Throw' | 'Wipe' | 'Press' | 'Fit' | 'Take' | 'Wind' | 'Ring' | 'Sit';
+export type StationLabel = 'Look' | 'Flip' | 'Wipe' | 'Press' | 'Fit' | 'Take' | 'Wind' | 'Ring' | 'Sit';
 
 export interface StationDef {
   puzzle: CaveId;
@@ -67,7 +70,7 @@ export interface StationDef {
   step?: StepId;
   /** It hangs on the wall, or is no more than a place to sit, and stands in nobody's way. */
   wall?: true;
-  /** Out on the island, at a landmark: metres from the middle of its plan. It has to be on something solid there, or a map that people have built on would change under them. */
+  /** Out on the island, at a landmark: metres from the middle of its plan. It has to be on something solid there, of the landmark or of what `OUTWORKS` has. */
   outside?: { place: PlaceId; dx: number; dy: number };
   /** Where the map puts the mark for it. Several that belong together share one, that of the first. Without this there is none. */
   mark?: StationId;
@@ -76,12 +79,12 @@ export interface StationDef {
 /** In saved games a station goes by its place in this list, so new ones are added at the end. */
 export const STATIONS: Record<StationId, StationDef> = {
   tideScreen: { puzzle: 'tidewell', label: 'Look', seconds: 0, press: true, step: 'tideCount', mark: 'tideScreen' },
-  tideBox: { puzzle: 'tidewell', label: 'Throw', seconds: 0.5, press: true, step: 'tideLever', mark: 'tideBox' },
-  tidePanel1: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe1', outside: { place: 'tidewell', dx: -3.25, dy: 1.7 }, mark: 'tidePanel2' },
-  tidePanel2: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe2', outside: { place: 'tidewell', dx: -2.7, dy: 1.7 }, mark: 'tidePanel2' },
-  tidePanel3: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe3', outside: { place: 'tidewell', dx: -2.15, dy: 1.7 }, mark: 'tidePanel2' },
+  tideBox: { puzzle: 'tidewell', label: 'Flip', seconds: 0.5, press: true, step: 'tideLever', mark: 'tideBox' },
+  tidePanel1: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe1', outside: { place: 'tidewell', dx: -12.35, dy: -10.3 }, mark: 'tidePanel2' },
+  tidePanel2: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe2', outside: { place: 'tidewell', dx: -11.8, dy: -10.3 }, mark: 'tidePanel2' },
+  tidePanel3: { puzzle: 'tidewell', label: 'Wipe', seconds: 3, step: 'tideWipe3', outside: { place: 'tidewell', dx: -11.25, dy: -10.3 }, mark: 'tidePanel2' },
   cellButton: { puzzle: 'tidewell', label: 'Press', seconds: 0, press: true, wall: true },
-  rootBox: { puzzle: 'rootcellar', label: 'Throw', seconds: 0.5, press: true, step: 'rootLever', mark: 'rootBox' },
+  rootBox: { puzzle: 'rootcellar', label: 'Flip', seconds: 0.5, press: true, step: 'rootLever', mark: 'rootBox' },
   rootTable: { puzzle: 'rootcellar', label: 'Ring', seconds: 0, press: true, step: 'rootBell', mark: 'rootTable' },
   rootHook: { puzzle: 'rootcellar', label: 'Take', seconds: 0, press: true, step: 'rootHandle' },
   towerWinch: { puzzle: 'rootcellar', label: 'Wind', seconds: 4, press: true, step: 'rootWind', outside: { place: 'tower', dx: -1.5, dy: 1.5 }, mark: 'towerWinch' },
@@ -89,6 +92,21 @@ export const STATIONS: Record<StationId, StationDef> = {
   rootSeat: { puzzle: 'rootcellar', label: 'Sit', seconds: 0.5, press: true, wall: true },
 };
 export const STATION_IDS = Object.keys(STATIONS) as StationId[];
+
+/**
+ * What belongs to a landmark and stands away from it, in metres from the middle of its plan. `rock`: whole tiles that it stands on, which nobody can walk or build on. They have to be in the water in front of the
+ * shore, where nothing grows and nobody has ever been able to build, so that nothing is under them in an older game. `cable` leads there from the mouth, on the side on which nobody comes.
+ */
+export const OUTWORKS: Partial<Record<PlaceId, { puzzle: CaveId; rock: { x: number; y: number; w: number; h: number }; cable: readonly (readonly [dx: number, dy: number])[] }>> = {
+  tidewell: {
+    puzzle: 'tidewell',
+    rock: { x: -12.5, y: -11, w: 2, h: 1 },
+    cable: [
+      [-0.5, 0.2], [-0.75, 1.15], [-1.1, 2.2], [-2.3, 2.35], [-3.5, 2.3], [-4, 1.6], [-3.95, -0.5], [-4.1, -2.4], [-4.9, -3.8], [-6.1, -4.8], [-7.2, -5.8], [-8.3, -6.8], [-9.2, -7.9], [-9.9, -9],
+      [-10.3, -9.7], [-10.6, -10.05],
+    ],
+  },
+};
 
 export const STATION = {
   /** Seconds from one stroke of the cloth to the next. */
@@ -113,7 +131,7 @@ export const ROUND = {
   rooms: [2, 5, 7] as readonly number[],
   /** So many hang in each of these. By the seed at least one burns, and at most all. Those anywhere else always do. */
   each: 4,
-  /** Seconds after the lever until the first comes on, and from one to the next. */
+  /** Seconds after the breaker until the first comes on, and from one to the next. */
   first: 0.7,
   every: 0.42,
   /** While they come on the picture draws back: so much of its size is left, so much of the way to the middle of the lamps it goes, in so many seconds, and it stays there for so long after the last. Whoever walks on has it back at once. */
@@ -199,7 +217,9 @@ export const HINT_AFTER = 480;
 /** Words that are said on the spot. */
 export const SAID = {
   dead: 'Dead. A cable runs from it into the dark.',
-  drops: 'Nothing comes in from outside.',
+  drops: 'You flip the breaker. Nothing happens.',
+  /** The panels, to whoever has no reason yet to touch them. Nothing in it may sound as if there were one. */
+  panels: 'Old solar panels, thick with dirt.',
   night: 'Clean. Now they want a sun.',
   hum: 'A low hum. Something has power again.',
   wrong: 'That is not what I see. Go round again.',
@@ -208,7 +228,8 @@ export const SAID = {
   right: 'Last round: A. Pell, 5 May, fifth year. Relieved by {name}.',
   bell: 'A bell for supper. It is dead.',
   rung: 'They have eaten. Tomorrow again.',
-  burnt: 'The breaker is burnt out.',
+  burns: 'You flip the breaker. The fuse burns out.',
+  burnt: 'The fuse is burnt out.',
   lid: 'Somebody has drawn this inside the lid.',
   winch: 'It wants a handle with a square hole.',
   rhythm: 'How did it go?',
@@ -220,17 +241,17 @@ export const SAID = {
 /** What the journal says under the goal: at once, and after `HINT_AFTER`. Never an order. */
 export const PUZZLE_LINES = {
   tideWire: ['The machete is behind wire, and the lock is dead.', 'A yellow cable runs from the lock to the way in.'],
-  tideDrops: ['The lever drops back. No power comes into this cave.', 'The cable goes on outside. Something out there has not been cleaned for years.'],
+  tideDrops: ['The breaker drops back. No power comes into this cave.', 'The cable goes on outside. Something out there has not been cleaned for years.'],
   tideNight: ['The panels are clean, and it is dark.', 'The panels need daylight.'],
-  tideHum: ['Something is humming outside the Tidewell.', 'The lever in the Tidewell might hold now.'],
+  tideHum: ['Something is humming outside the Tidewell.', 'The breaker in the Tidewell might hold now.'],
   tideLit: ['The lamps in the Tidewell burn again.', 'The screen beside the wire is not dark any more.'],
   rootDoor: ['Somebody stands in the doorway and lets nobody through. He does not mean any harm.', 'He taps the same thing with his spoon, again and again.'],
   rootDead: ['There is a supper bell on the long table. It is dead.', 'The cable from the bell goes to a box near the way in.'],
-  rootLid: ['The breaker is burnt. Inside the lid is a drawing: four legs and a ladder.', 'There is one thing on the island with four legs and a ladder.'],
+  rootLid: ['The fuse is burnt. Inside the lid is a drawing: four legs and a ladder.', 'There is one thing on the island with four legs and a ladder.'],
   rootTower: ['A box hangs from the tower. The winch has no handle.', 'Six hooks in the Rootcellar, and five coats.'],
   rootPin: ['You have a handle with a square hole.', 'The winch at the tower has a square pin.'],
-  rootNew: ['The new breaker is in the box.', 'The lever on the box is still down.'],
-  rootSpare: ['You have spare breakers.', 'There is a gap in the box where the old one burnt.'],
+  rootNew: ['The new fuse is in the box.', 'The breaker on the box is still down.'],
+  rootSpare: ['You have spare fuses.', 'There is a gap in the box where the old one burnt.'],
   rootRings: ['The bell works. It has a long and a short ring.', 'The man in the doorway has a rhythm of his own.'],
   tideAsks: ['The door asks how many lamps burn.', 'Some lamps in the Tidewell are broken. The door wants only those that burn.'],
 } as const satisfies Record<string, readonly [string, string]>;

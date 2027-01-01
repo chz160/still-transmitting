@@ -4,7 +4,7 @@ import { heightAt, type Area, type Place } from '../sim/world/area.ts';
 import { toPlace } from '../sim/world/island.ts';
 import type { Bulk } from './cover.ts';
 import { flashes } from './flashes.ts';
-import { outsideGeometry, outsideModels, type Outside } from './models/outside.ts';
+import { outsideGeometry, outsideModels, toOutwork, type Outside } from './models/outside.ts';
 import { LANDMARK_BLOCK, landmarkGeometry, landmarkModel, MAST_AT, MAST_LAMPS } from './models/landmarks.ts';
 import { castPart } from './voxel.ts';
 
@@ -48,6 +48,9 @@ function haloGeometry(): BufferGeometry {
 const MIDDLE = 0.85;
 const LAMP_CLEAR = 1.5;
 
+/** How near the nearest part is of all that is drawn with a landmark. */
+const toView = (a: Area, p: Place, x: number, y: number): number => Math.min(toPlace(p, x, y), toOutwork(a, p, x, y));
+
 /** The wrecks, huts, cave mouths and the mast. */
 export class LandmarksView {
   readonly group = new Group();
@@ -89,7 +92,7 @@ export class LandmarksView {
 
   /** Makes each model that `update` will ask for there, one at a time. */
   models(area: Area, x: number, y: number, radius: number): (() => void)[] {
-    return area.places.filter((p) => toPlace(p, x, y) < radius).flatMap((p) => [() => void landmarkGeometry(p.id), ...(outsideModels[p.id] ?? [])]);
+    return area.places.filter((p) => toView(area, p, x, y) < radius).flatMap((p) => [() => void landmarkGeometry(p.id), ...outsideModels(area, p)]);
   }
 
   /** `dark` is 0 by day and 1 at night, `seconds` the time by which the beacon flashes, or null once it is silent. */
@@ -104,7 +107,7 @@ export class LandmarksView {
     const other = key !== this.outside;
     this.outside = key;
     for (const p of area.places) {
-      const near = toPlace(p, x, y) < radius;
+      const near = toView(area, p, x, y) < radius;
       const mesh = this.shown.get(p.id);
       if (mesh && !near) {
         this.group.remove(mesh);
@@ -112,8 +115,8 @@ export class LandmarksView {
       }
       if (!near) continue;
       const floor = heightAt(area, Math.floor(p.x), Math.floor(p.y)) / 2;
-      if (!mesh) this.shown.set(p.id, this.raise(p, floor, outside));
-      else if (other) mesh.geometry = outsideGeometry(p.id, outside);
+      if (!mesh) this.shown.set(p.id, this.raise(area, p, floor, outside));
+      else if (other) mesh.geometry = outsideGeometry(area, p, outside);
       if (p.id !== 'mast' || seconds === null) continue;
       this.light(p, floor, camera, dark, beaconAt(seconds));
       // The bars around it are cut away in front of the player (`uCut`), and a lamp left hanging there would cover them.
@@ -126,8 +129,8 @@ export class LandmarksView {
     }
   }
 
-  private raise(p: Place, floor: number, outside: Outside): Mesh {
-    const mesh = new Mesh(outsideGeometry(p.id, outside), this.material);
+  private raise(area: Area, p: Place, floor: number, outside: Outside): Mesh {
+    const mesh = new Mesh(outsideGeometry(area, p, outside), this.material);
     mesh.position.set(p.x, floor, p.y);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;

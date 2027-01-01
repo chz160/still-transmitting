@@ -16,7 +16,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import { applyNow } from '../../src/sim/systems/commands.ts';
 import { pickTarget } from '../../src/sim/systems/context.ts';
 import { defeat } from '../../src/sim/systems/needs.ts';
-import { canDo, gateOpen, isDone, rightCount } from '../../src/sim/systems/puzzles.ts';
+import { canDo, gateOpen, isDone, knowsWhy, rightCount } from '../../src/sim/systems/puzzles.ts';
 import { whereabouts } from '../../src/sim/systems/required.ts';
 import { hurtStructure, middleOf } from '../../src/sim/systems/structures.ts';
 import { rhythmOf } from '../../src/sim/systems/supper.ts';
@@ -149,7 +149,11 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
       note('puzzle', step);
       return true;
     }
-    const station = stationFor(step)!;
+    // Nobody can clean anything before they have met the reason for it, at the box or at the lock.
+    const why = STEPS[step].puzzle === 'tidewell' && STATIONS[stationFor(step)!].outside && !knowsWhy(sim);
+    const station = why ? mood.pick(['tideBox', 'tideScreen'] as const) : stationFor(step)!;
+    const done = () => (why ? knowsWhy(sim) : isDone(sim, step));
+    const told = why ? `why ${step}` : step;
     if (STATIONS[station].outside ? !goOut() : !goIn(id)) return false;
     const it = sim.area.stations.find((s) => s.id === station)!;
     const reach = around();
@@ -167,17 +171,17 @@ export function ordeal(seed: number, turns: number, { log, from }: { log?: ((lin
         until(sim, 2, () => false, tapping);
         if (sim.area.stations.every((s) => s.id !== station)) return false;
         // That thumb may have been on it in the end.
-        if (isDone(sim, step)) {
-          note('puzzle', step);
+        if (done()) {
+          note('puzzle', told);
           return true;
         }
       }
       const t = pickTarget(sim);
       if (t?.verb !== 'station' || t.station !== station) continue;
-      until(sim, STATIONS[station].seconds + 2, () => isDone(sim, step), () => ({ action: true }));
-      if (!isDone(sim, step)) run(sim, 0.1, { commands: [{ type: 'report', count: rightCount(sim.state.seed, id) }, { type: 'ring', rhythm: [...rhythmOf(sim)] }] });
-      if (!isDone(sim, step)) fail(`${step} cannot be done at ${station}`);
-      note('puzzle', step);
+      until(sim, STATIONS[station].seconds + 2, done, () => ({ action: true }));
+      if (!done()) run(sim, 0.1, { commands: [{ type: 'report', count: rightCount(sim.state.seed, id) }, { type: 'ring', rhythm: [...rhythmOf(sim)] }] });
+      if (!done()) fail(`${told} cannot be done at ${station}`);
+      note('puzzle', told);
       return true;
     }
     return fail(`nobody can lay a hand on ${station}: the button says ${JSON.stringify(pickTarget(sim)?.verb)}`);

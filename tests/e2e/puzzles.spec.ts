@@ -86,6 +86,48 @@ async function goOut(page: Page): Promise<void> {
   await press(page);
 }
 
+test('somebody who has not been in the cave can look at the panels outside, and no more', async ({ page }) => {
+  await begin(page);
+  await beside(page, 'tidePanel2', 'Look');
+  // The line comes and goes by the clock and not by the frames that are made here. So what was to be seen of it is written down as it happens, however slow the machine is.
+  await page.evaluate((text) => {
+    const w = window as unknown as { __line: { most: number; came: number } };
+    w.__line = { most: 0, came: 0 };
+    const here = () => [...document.querySelectorAll('.toast')].find((e) => e.textContent === text);
+    new MutationObserver((all) => void (w.__line.came += all.flatMap((m) => [...m.addedNodes]).filter((n) => n.textContent === text).length)).observe(document.querySelector('.toasts')!, { childList: true });
+    setInterval(() => {
+      const e = here();
+      if (e) w.__line.most = Math.max(w.__line.most, Number(getComputedStyle(e).opacity));
+    }, 30);
+  }, SAID.panels);
+  const line = () => page.evaluate(() => (window as unknown as { __line: { most: number; came: number } }).__line);
+  // It can be read while the thumb is still down, and it comes once.
+  await thumb(page, true);
+  await expect.poll(async () => (await frames(page, 2), (await line()).most), { timeout: 30_000 }).toBe(1);
+  await page.evaluate(() => {
+    window.__gl.skip = true;
+    window.__frames(300);
+    window.__gl.skip = false;
+  });
+  expect((await line()).came).toBe(1);
+  await thumb(page, false);
+  await frames(page, 2);
+  expect((await line()).came).toBe(1);
+  // Whoever taps on sees it all the time, and not its beginning again and again. The first one is held, so that it is still there.
+  await press(page);
+  await toast(page).evaluate((e) => e.getAnimations().forEach((o) => o.pause()));
+  await press(page);
+  await expect(page.locator('.toast')).toHaveText([SAID.panels]);
+  expect((await line()).came).toBe(3);
+  expect(await toast(page).evaluate((e) => Number(e.getAnimations()[0]!.effect!.getComputedTiming().delay))).toBeLessThan(0);
+  expect(await page.evaluate(() => window.__game.sim.state.puzzles)).toEqual({});
+  await page.locator('[data-b=bag]').tap();
+  await frames(page, 2);
+  await page.locator('[data-tab=map]').tap();
+  await frames(page, 2);
+  await expect(page.locator('.map .worked')).toHaveCount(0);
+});
+
 test('from the first look to the machete, with one thumb', async ({ page }) => {
   await begin(page);
   await goIn(page);
@@ -96,7 +138,7 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await expect(toast(page)).toHaveText(SAID.dead);
   await expect(page.locator('.station')).toHaveCount(0);
 
-  await beside(page, 'tideBox', 'Throw');
+  await beside(page, 'tideBox', 'Flip');
   await press(page);
   await frames(page, 60);
   await expect(toast(page)).toHaveText(SAID.drops);
@@ -115,7 +157,7 @@ test('from the first look to the machete, with one thumb', async ({ page }) => {
   await expect(toast(page)).toHaveText(SAID.hum);
 
   await goIn(page);
-  await beside(page, 'tideBox', 'Throw');
+  await beside(page, 'tideBox', 'Flip');
   await press(page, 20);
   expect(await stepsOf(page)).toContain('tideLever');
   // The beacon has less for a while: heard in the radio, and seen at the edge for as long.
@@ -246,9 +288,9 @@ test('from the doorway and back to it, with one thumb', async ({ page }) => {
   await beside(page, 'rootTable', 'Look');
   await press(page);
   await expect(toast(page)).toHaveText(SAID.bell);
-  await beside(page, 'rootBox', 'Throw');
+  await beside(page, 'rootBox', 'Flip');
   await press(page, 25);
-  await expect(toast(page)).toHaveText(SAID.burnt);
+  await expect(toast(page)).toHaveText(SAID.burns);
   expect(await heard(page)).toContain('burns');
   // The thumb is let go of for a moment after that.
   await frames(page, 40);
@@ -275,7 +317,7 @@ test('from the doorway and back to it, with one thumb', async ({ page }) => {
   await press(page, 20);
   expect((await parts(page)).breaker).toBe('fitted');
   await frames(page, 40);
-  await beside(page, 'rootBox', 'Throw');
+  await beside(page, 'rootBox', 'Flip');
   await press(page, 20);
   expect(await stepsOf(page, 'rootcellar')).toContain('rootLever');
   await expect(page.locator('.cues i[data-look=thin]')).toHaveCount(1);

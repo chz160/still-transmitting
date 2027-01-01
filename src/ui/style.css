@@ -2091,6 +2091,13 @@ button.tile {
 .map .worked .finished {
   background: #ffe9b0;
 }
+.map .away {
+  pointer-events: none;
+}
+.map .away .worked {
+  top: 0;
+  translate: -50% -50%;
+}
 /* Somebody who rests there. */
 .map .pin.rest::before {
   inset: 16px;

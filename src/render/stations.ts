@@ -12,7 +12,7 @@ import {
   bellGeometry, boxGeometry, buttonGeometry, cableGeometry, cageGeometry, chairGeometry, deskGeometry, fuseBoxGeometry, garlandGeometry, handleGeometry, LEVER_AT, leverGeometry, panelsGeometry, puzzleModels, saltGeometry,
   screenGeometry, stoolGeometry, TABLE_HIGH, tableGeometry, watchLamp, WINCH, winchGeometry, type Fuse, type LampState, type Needle, type Winch,
 } from './models/puzzles.ts';
-import { RACK, type Outside } from './models/outside.ts';
+import { standsOn, type Outside } from './models/outside.ts';
 import { castPart } from './voxel.ts';
 
 /** Radians that the lever leans forward: down, and thrown. */
@@ -189,7 +189,7 @@ export class StationsView {
       change('cage', () => cageGeometry(open));
       change('rootBox', () => fuseBoxGeometry(fuse));
       change('rootTable', () => bellGeometry(powered));
-      change('garland', () => garlandGeometry(cave.table.length, n > cave.round.findIndex(overTable)));
+      change('garland', () => garlandGeometry(cave.table.length, cave.round.some((l) => overTable(l) && l.turn < n)));
       const handle = this.things.get('rootHook');
       if (handle) handle.visible = hung;
     }
@@ -204,7 +204,7 @@ export class StationsView {
     for (const mesh of this.lamps.values()) mesh.count = 0;
     cave!.round.forEach((l, k) => {
       if (overTable(l)) return;
-      const mesh = this.lamps.get(whole[k] ? (k < n ? 'lit' : 'dark') : 'broken')!;
+      const mesh = this.lamps.get(whole[k] ? (l.turn < n ? 'lit' : 'dark') : 'broken')!;
       // The model has the rock at its back, on the side away from the viewer.
       const turn = Math.atan2(-l.dx, -l.dy);
       mesh.setMatrixAt(mesh.count++, m.compose(at.set(l.x, groundY(this.area!, l.x, l.y), l.y), q.setFromAxisAngle(UP, turn), one));
@@ -266,10 +266,11 @@ export class StationsView {
     const p = outside && sim.area.places.find((o) => o.id === outside.place);
     if (!p) return null;
     let o = this.outlines.get(id);
-    const floor = groundY(sim.area, p.x, p.y);
     if (!o) {
       const winch = id === 'towerWinch';
-      this.outlines.set(id, (o = { geometry: winch ? winchGeometry() : panelsGeometry([false], null), matrix: new Matrix4().makeTranslation(p.x + outside.dx, floor + (winch ? 0 : RACK.y), p.y + (winch ? outside.dy + WINCH.wire.z : RACK.z)) }));
+      const [x, y] = [p.x + outside.dx, p.y + outside.dy];
+      const floor = winch ? groundY(sim.area, p.x, p.y) : standsOn(sim.area, x, y);
+      this.outlines.set(id, (o = { geometry: winch ? winchGeometry() : panelsGeometry([false], null), matrix: new Matrix4().makeTranslation(x, floor, y + (winch ? WINCH.wire.z : 0)) }));
     }
     return o;
   }

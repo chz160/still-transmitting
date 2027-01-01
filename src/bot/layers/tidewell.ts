@@ -11,9 +11,11 @@ const PANELS: readonly StationId[] = ['tidePanel1', 'tidePanel2', 'tidePanel3'];
 export class Tidewell extends Solver {
   /** It has laid a hand on the screen while that was dark. */
   private tried = false;
-  /** The lever has dropped back, and since then something has begun to hum. */
+  /** The breaker has dropped back, and since then something has begun to hum. */
   private dropped = false;
   private hums = false;
+  /** The farthest piece of the cable that it has seen outside. */
+  private end: (Point & { far: number }) | null = null;
   /** The lamps that it has seen, and whether it has stood close enough to each since there is light. */
   private lamps = new Map<string, Point & { room: number; sure: boolean }>();
 
@@ -23,7 +25,7 @@ export class Tidewell extends Solver {
 
   override notice(v: View): void {
     super.notice(v);
-    const { caged, drops, lamps, hands, hum } = v;
+    const { caged, drops, lamps, hands, hum, cable } = v;
     if (caged) this.shut = true;
     else if (drops.some((d) => d.item === this.gear)) this.shut = false;
     if (hum || this.seen.get('tideBox')?.wants) this.hums = true;
@@ -31,6 +33,7 @@ export class Tidewell extends Solver {
       const key = `${l.x},${l.y}`;
       this.lamps.set(key, { ...l, sure: l.sure || this.lamps.get(key)?.sure === true });
     }
+    for (const c of cable) if (c.puzzle === this.cave && c.far > (this.end?.far ?? -1)) this.end = c;
     if (hands.laid === 'tideScreen') this.tried = true;
     if (hands.lever === 'drops') this.dropped = true;
   }
@@ -48,25 +51,30 @@ export class Tidewell extends Solver {
     return PANELS.flatMap((id) => this.seen.get(id) ?? []).filter((s) => s.wants);
   }
   where(): Point | null {
-    return this.left[0] ?? null;
+    return this.left[0] ?? this.end;
+  }
+
+  /** Whether it has seen what the cable leads to. */
+  private get found(): boolean {
+    return this.seen.has(PANELS[0]!);
   }
 
   override waits(): boolean {
-    return !this.left.length && this.seen.has(PANELS[0]!);
+    return !this.left.length && this.found;
   }
   work(m: Mind): Act | null {
     for (const s of this.left) {
       const act = this.workOn(m, s, 'cleans what stands outside');
       if (act) return act;
     }
-    return null;
+    return this.end && !this.found ? this.follow(m, this.end, 'follows the cable') : null;
   }
 
   within(m: Mind, go: Go, fight: Fights): Act | null {
     const { view: v } = m;
     if (!this.lit) {
       if (!this.tried) return this.use(m, go, fight, 'tideScreen', 'looks at what is beside the wire');
-      if (!this.dropped || this.hums) return this.use(m, go, fight, 'tideBox', 'throws the lever');
+      if (!this.dropped || this.hums) return this.use(m, go, fight, 'tideBox', 'flips the breaker');
       return null;
     }
     // The journal has its picture as soon as somebody has read what is asked for.

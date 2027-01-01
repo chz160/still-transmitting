@@ -516,8 +516,9 @@ export const BACKUP_SCREENS: Screen[] = Object.entries({
 /** What belongs to the puzzles of the caves: the stations, their pages, and what is said about them elsewhere. Their buttons fill a small screen, so these are looked at on every phone. */
 export const PUZZLE_SCREENS: Screen[] = [
   { name: 'a station that is dead', open: (s) => (s.cave('E'), s.hush(), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 })), sees: '.toast' },
-  { name: 'a lever that is thrown', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
-  { name: 'a lever that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
+  { name: 'panels that nobody has a reason to clean', open: (s) => (s.outside(), s.hush(), s.on({ type: 'station', station: 'tidePanel2', job: 'Look', x: 0, y: 0 })), sees: '.toast' },
+  { name: 'a breaker that is flipped', open: (s) => (s.cave('J'), s.hush(), s.play(8, true)), sees: '.btn.main.works' },
+  { name: 'a breaker that drops back', open: (s) => (s.cave('J'), s.hush(), s.play(30, true)), sees: '.toast' },
   { name: 'the note gets thin', open: (s) => (s.cave('J'), s.hush(), s.on({ type: 'thin', seconds: 20 })), sees: '.cues [data-look=thin]' },
   { name: 'something has power again', open: (s) => (s.hush(), s.on({ type: 'hum', at: { x: 0, y: 40 } })), sees: '.toast' },
   { name: 'the ring above the bag', open: (s) => ((s.g.sim.state.parts = { handle: 'held', breaker: 'held', wheel: 'held', coat: 'held', crystal: 'held' }), s.full(), s.bag('bag')), sees: '.parts .part' },
@@ -529,7 +530,7 @@ export const PUZZLE_SCREENS: Screen[] = [
   { name: 'the screen, what was there before that', open: (s) => (s.power('tideAsk', 'tideCount'), s.on({ type: 'station', station: 'tideScreen', x: 0, y: 0 }), s.tap('[data-act=older]')), sees: '.station [data-act=newer]' },
   { name: 'journal, a cave that has been begun', open: (s) => (s.power('tideAsk'), (s.g.sim.state.puzzles.tidewell!.noted = 0b110101011), (s.g.sim.state.puzzles.tidewell!.idle = 999), s.bag('journal')), sees: '.round i' },
   { name: 'journal, a part that has gone back', open: (s) => (s.fell({ ring: ['handle', 'breaker'] }), s.power(), s.bag('journal')), sees: '.puzzle' },
-  { name: 'a breaker that burns out', open: (s) => (s.atStation('rootBox'), s.play(20, true)), sees: '.toast' },
+  { name: 'a fuse that burns out', open: (s) => (s.atStation('rootBox'), s.play(20, true)), sees: '.toast' },
   { name: 'a lid with something in it', open: (s) => (s.atStation('rootBox', 'rootBurnt'), s.play(3, true)), sees: '.station.lid svg' },
   { name: 'a bell that is dead', open: (s) => (s.atStation('rootTable'), s.play(3, true)), sees: '.toast' },
   { name: 'the bell, before anybody has rung it', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever'), s.play(3, true)), sees: '.station.bell .dit' },
@@ -543,6 +544,7 @@ export const PUZZLE_SCREENS: Screen[] = [
   { name: 'a new part on the ring', open: (s) => (s.atStation('rootHook'), s.play(3, true)), sees: '.ring .part' },
   { name: 'journal, what has been seen of a rhythm', open: (s) => (s.atStation('rootTable', 'rootBurnt', 'rootHandle', 'rootWind', 'rootFit', 'rootLever'), (s.g.sim.state.seed = 1), (s.g.sim.state.puzzles.rootcellar!.noted = 0b110111), s.bag('journal')), sees: '.heard .still' },
   { name: 'map, a mark at the tower', open: (s) => (s.atStation('towerWinch'), s.bag('map', '.pin[data-place=tower]')), sees: '.pin[data-place=tower] .worked i' },
+  { name: 'map, a mark beside the place that it belongs to', open: (s) => (s.power(), (s.g.sim.state.puzzles.tidewell!.steps = {}), s.outside(), s.bag('map')), sees: '.away .worked i' },
   { name: 'map, a cave in which somebody has begun', open: (s) => (s.power('tideAsk'), s.outside(), s.bag('map', '.pin[data-place=tidewell]')), sees: '.worked .finished' },
 ];
 
